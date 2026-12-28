@@ -1585,7 +1585,8 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     else if (fn.refused !== null) notRun.push({ key: fn.key, exported: true, reason: `no oracle: ${fn.refused}` })
     else {
       try {
-        if (hasInputs(fn)) sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module))
+        // One value is drawn too: fast-check overflows on a value some 3,000 records deep, and in the run nothing would catch that (T-P6-484).
+        if (hasInputs(fn)) fc.sample(sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), { seed: functionSeed(opts.seed, fn.key), numRuns: 1 })
         runnable.push(fn)
       } catch (failure) {
         // A parameter type without a form (T-VAL-06): the codec's refusal text, which the

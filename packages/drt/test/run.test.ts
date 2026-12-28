@@ -336,6 +336,16 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)
 
+  it("a parameter whose values fast-check cannot draw takes only its own function out of the run (T-P6-484)", async () => {
+    const chain = Array.from({ length: 10_000 }, (_, i) => ({ k: "record", id: `t:fx#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === 9_999 ? NUM : { k: "ref", decl: `t:fx#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
+    const report = await runDrt({
+      functions: [fn("echo", [{ k: "ref", decl: "t:fx#C0" as TypeId }], NUM), fn("quarter", [NUM], NUM)],
+      codec: valueCodec(typeTable([...decls, ...chain])), oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test",
+    })
+    expect(report.notRun).toEqual([{ key: "v:fx.ts#echo", exported: true, reason: "no generator: Maximum call stack size exceeded" }])
+    expect(report.totals.compared).toBe(1)
+  }, 120000)
+
   it("the report is tsl-drt-report/2: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {
     const report = await run([fn("quarter", [NUM], NUM)], 5)
     expect(report.format).toBe("tsl-drt-report/2")
