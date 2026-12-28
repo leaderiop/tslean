@@ -3,7 +3,7 @@ id: T-P6-470
 title: "`analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back"
 phase: P6
 lane: smt
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T05:12Z
 size: S
@@ -48,10 +48,10 @@ Measured on the code of `main` (86f2a4f0d with T-P6-459, which does not touch th
 3. State the time per check before and after.
 
 ## Acceptance criteria
-- [ ] A row, red before: many checks in one process stay under a stated bound
-- [ ] `analyze` on 100 and on 300 small functions: the same memory, within a stated margin
-- [ ] The answers on the corpus and on the bench are unchanged
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A row, red before: many checks in one process stay under a stated bound
+- [x] `analyze` on 100 and on 300 small functions: the same memory, within a stated margin
+- [x] The answers on the corpus and on the bench are unchanged
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -92,3 +92,15 @@ Not run: whole suites of the other packages, `compare-outputs` (no Lean text is 
 - `check-isolation`: 6 of its 13 rows are red without the reset of the parameters, those with 20 ms among them.
 - Time and memory, one after the other, three times, load 60 to 110: 100 functions 69, 65, 82 s and 8.2 GB before; 60, 63, 94 s and 342 MB after. Processor time 54 to 55 s before, 49 to 54 s after. The two reports are the same bytes. Suite of `smt` with 2 workers: 42 s, 7.8 GB before; 39 and 30 s, 0.8 GB after; 369 green.
 - Not new, and open: a check that really fills the 2 GiB of the program ends the whole process of `analyze`, before and after this change.
+
+### 2026-12-28T06:07Z · obj-O1-rev-262 · review → done
+- Did: the author (agent ae1bee9ebdd48c5d7) has read my repair e368900ee and approves it. The branch is put on main 571f36f7f, the three commits unchanged (`git range-diff`): code head 3088b21d4.
+- Acceptance, by the reviewer:
+  - Rows, red before: `solver-memory`, 300 checks and 150 refused scripts under 600 MB each; both red with the old `check.ts`.
+  - The same memory: `analyze` on 100 functions 342 to 344 MB, on 300 functions 357 MB (154 s).
+  - Answers: each script that the suite of `smt` and `analyze`, `analyze-type-valid`, `analyze-bigint`, `report` and `report-wide` send, given to the old and the new code: 579 checks, 304 different scripts. 578 have the same status, model and error text. One differs, with a limit of 1 ms: `unsat` new, `unknown` old; at such a limit it depends on the time. In that run, where every check ran twice, two rows failed (`analyze.test` at its time limit of 30 s, `report.test` in its first command). On the code as it is, both files are green. The 3,074 scripts of the entry above are the author's count.
+  - `pnpm check`: deferred to the sentinel (§9.2).
+- Tests on 3088b21d4: `analyze`, `report`, `solver-memory`, `check-isolation` → 113 passed. The suite of `smt` was green (369) on e368900ee, before the branch was put on main.
+- Baseline-only: no
+- Regenerated artifacts: none
+- Open, for a task of its own (the author files it): checks that wait in the queue of an instance whose program has ended are still answered by it, as before this change; they should move to a fresh instance. A row for the retry after a failed compilation. A check that really fills the 2 GiB ends the whole process.
