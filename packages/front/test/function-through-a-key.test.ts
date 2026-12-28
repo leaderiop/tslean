@@ -14,6 +14,8 @@ import { BUILT_INS } from "./support/members-given.ts"
 const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }
 const RUN = `console.log = () => {}
 const given = []
+// The functions of the objects that BUILT_INS answers for, before a program can add one.
+const functions = Object.fromEntries(Object.entries({ Object, Reflect, JSON, Proxy }).map(([owner, object]) => [owner, Object.getOwnPropertyNames(object).filter((name) => typeof object[name] === "function")]))
 // A program can change a built-in object, which all share.
 const shared = [Object.prototype, Function.prototype, Function, Object, Proxy, Reflect].map((object) => [object, Object.getOwnPropertyDescriptors(object)])
 const restore = () => {
@@ -30,12 +32,12 @@ for (const [file, expected] of JSON.parse(process.argv[1])) {
   given.push(program.read())
   restore()
 }
-process.stdout.write(JSON.stringify(given))`
+process.stdout.write(JSON.stringify({ given, functions }))`
 
 const root = mkdtempSync(join(tmpdir(), "tsl-function-key-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 const folder = (at: number): string => join(root, String(at))
-let given: readonly unknown[] = []
+let ran: { readonly given: readonly unknown[]; readonly functions: Readonly<Record<string, readonly string[]>> }
 
 beforeAll(() => {
   for (const [at, { text, other }] of PROGRAMS.entries()) {
@@ -44,20 +46,21 @@ beforeAll(() => {
     if (other !== undefined) writeFileSync(join(folder(at), "b.ts"), other)
     writeFileSync(join(folder(at), "tsconfig.json"), JSON.stringify({ compilerOptions: OPTIONS, include: ["*.ts"] }))
   }
-  given = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify(PROGRAMS.map(({ node }, at) => [pathToFileURL(join(folder(at), "a.ts")).href, node]))], { encoding: "utf8" })) as unknown[]
+  ran = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify(PROGRAMS.map(({ node }, at) => [pathToFileURL(join(folder(at), "a.ts")).href, node]))], { encoding: "utf8" })) as typeof ran
 })
 
 describe("Function out of keys that nobody knows", () => {
   it.each(PROGRAMS.map(({ name, node, status }, at) => [name, at, node, status] as const))("%s", async (_, at, node, status) => {
-    expect(given[at]).toBe(node)
+    expect(ran.given[at]).toBe(node)
     const { outcomes } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
     expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe(status)
   })
 })
 
 describe("the table of what gives members back (T-P6-497)", () => {
-  it.each(Object.entries({ Object, Reflect, JSON, Proxy }))("answers for every function of %s that Node has", (owner, object) => {
-    const functions = Object.getOwnPropertyNames(object).filter((name) => typeof (object as unknown as Record<string, unknown>)[name] === "function")
+  it.each(["Object", "Reflect", "JSON", "Proxy"])("answers for every function of %s that Node has", (owner) => {
+    const functions = ran.functions[owner]!
+    expect(functions.length).toBeGreaterThan(0)
     expect(functions.filter((name) => !(name in BUILT_INS[owner as keyof typeof BUILT_INS]))).toEqual([])
   })
 
