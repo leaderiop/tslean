@@ -3,15 +3,21 @@ id: T-P6-468
 title: "One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O1
+claimed_at: 2026-12-28T05:08Z
 size: M
 priority: critical-path
-depends_on: [T-P6-455, T-P6-457]
+depends_on: [T-P6-455, T-P6-457, T-P6-466]
 human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/builtin-at.ts"
+  - "packages/front/test/value-of-a-claimed-literal.test.ts"
+  - "packages/front/test/fixtures/value-of-a-claimed-literal/**"
+  - "packages/front/test/panic-survivors.test.ts"
+  - "packages/front/test/regexp-constants.test.ts"
   - "packages/front/test/what-a-write-reaches.test.ts"
   - "packages/front/test/computed-key-of-a-class.test.ts"
   - "packages/front/test/support/computed-keys.ts"
@@ -80,3 +86,7 @@ It holds, with these exceptions. Those marked (Node) were run on 2026-12-28:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T05:08Z · obj-O6-rev-382 · claimed for obj-O1; a ninth exception
+Base: `tsl/T-P6-466`, on the joint head of T-P6-455 and T-P6-457. Review: a868d9042a7000864.
+9. An instance used at a type with an optional member is read under a name that its class does not declare (Node): with `C.prototype.n = 5` in refused code, `const p: { readonly v: number; readonly n?: number } = new C(1); p.n ?? 0` is 5, and the model says 0. So a name that some record type of the lowered program can leave out counts as read of every class.
