@@ -12,12 +12,18 @@ depends_on: [T-P6-522]
 human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
-  - "packages/front/src/lower/true-type.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/foreign-writes.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/types-that-lie.test.ts"
+  - "packages/front/test/node-modules-that-run-code.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
-  - ".plan/mutation-scope.json"
-  - "tests/mutation-scope.test.ts"
+  - "packages/front/test/fixtures/panic-module-state/input.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "docs/cli.md"
   - "spec/components/005-tsir-v0.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-547.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
