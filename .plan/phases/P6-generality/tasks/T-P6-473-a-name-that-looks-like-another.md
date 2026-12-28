@@ -3,7 +3,7 @@ id: T-P6-473
 title: "A name or a text in a printed statement that looks like another one shows which characters it has"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T09:05Z
 size: S
@@ -66,9 +66,9 @@ T-P6-469 refuses a name that Lean's parser does not read back as itself. These r
 4. (Added 2026-12-28 on the coordinator's order.) `scripts/lean-scenarios.mjs --write` records nothing while the library of the repository is not built from its sources as they are, and leaves a scenario as it is when a run ended for a reason that is no answer of Lean. Found here: recorded after a rebase and before a build, `broken-proof` had "no such file" as its expected answer.
 
 ## Acceptance criteria
-- [ ] Rows with a real `verify`: `Νat`, a Cyrillic letter, a character without width, a direction mark in a name and in a string
-- [ ] A row with `α`, `hβ`, `x₁`, `ℕ` and `Σ'` in a statement: printed as today
-- [ ] The corpus report does not change, or the handoff says which names are marked and why
+- [x] Rows with a real `verify`: `Νat`, a Cyrillic letter, a character without width, a direction mark in a name and in a string
+- [x] A row with `α`, `hβ`, `x₁`, `ℕ` and `Σ'` in a statement: printed as today
+- [x] The corpus report does not change, or the handoff says which names are marked and why
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -84,3 +84,17 @@ T-P6-469 refuses a name that Lean's parser does not read back as itself. These r
 - Hand mutants: 21, all killed; 17 of them were judged by the Lean libraries of the rows directly, not through the test file.
 - Instruction 4: three rows in `lean-scenarios.test.ts` (30 passed); tried with a changed source of the library: exit 1, nothing written.
 - Open: `axiom-audit.test.ts` as a whole and the quick checks on the last head, after the timed run of T-P6-493.
+
+### 2026-12-28T16:45Z · obj-O1-rev-430 · review → done (head 1a222dd90, on T-P6-469 at 14d023cd2)
+- Did: independent review. Source, spec and rows were approved at 259179bea, after four holes of the first round were repaired: a small Greek letter in a word, the words of Lean that are no constants, names like those Lean makes, a pair with one name in each library. This entry is for the rebased head.
+- `git range-diff 5a9f1d7ff..259179bea 14d023cd2..1a222dd90`: six commits "=", two "!", both only in the import lines of `packages/cli/src/pipeline/verify.ts`: T-P6-513 adds `COMPILED_BEFORE_ID` and `compiledPackages`, this task `withFindings`; all three are there and used. In the joined file `compiledPackages` (which can run `lake env`) still stands before `workspaceMarks`.
+- Tree: 4189922c71dfe98081bfa83808ab93014f91386f
+- By the author, not repeated by the reviewer. On this head: tsc and check-lean-seam green; axiom-audit, verdict, verify-shipped-build and lean-scenarios 96 passed; the corpus report made again has the verdict pass, 956 theorems, all PROVEN, 18 with `hides`, and report, digest and scenarios came out unchanged. On 259179bea: all hand mutants killed, 29 with the two that its last rows are for; they were not run again here. The audit of the proofs takes about 2.7 s longer and the introspection about 3.3 s.
+- Not run on this head: the five quick checks and the wide test files; the gate runs them. `pnpm check`: deferred to the sentinel (§9.2).
+- Valid for one more move, onto main with T-P6-469, if the range-diff shows only "=". Otherwise the head goes back to the reviewer.
+- Acceptance, by reading: the direction mark in a text has its row in `proven-limits.test.ts`, with a real `verify`; the names (`Νat`-like capitals, Cyrillic, no width, a direction mark) have theirs in `axiom-audit.test.ts`, with the real audit of a built library, not with a whole `verify`. The corpus report did not change.
+- Baseline-only: no
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: the reviewer ran no test on this head, because T-P6-513's gate was running.
+- Next: the landing, after T-P6-469.
