@@ -41,8 +41,15 @@ option of the strict family (`alwaysStrict`, `noImplicitAny`, `noImplicitThis`,
 `useUnknownInCatchVariables`) is required at its effective value, and a flag
 that is off emits its own `TSL-E002` at the project config, naming the flag.
 JavaScript sources are verified only when the checker checks them (ADR-EL-006
-clause (b)): `allowJs` on without `checkJs` on emits `TSL-E007` at the project
-config, after the `TSL-E002` refusals.
+clause (b)): when the program holds a JavaScript file (`.js`, `.jsx`, `.mjs`,
+`.cjs`) and `checkJs` is not on, the project is refused with one `TSL-E007` at
+the project config, after the `TSL-E002` refusals. The message names the files
+in the order of their paths, five at most, and counts the rest. The setting
+`allowJs` alone refuses nothing. A file whose last `@ts-check`/`@ts-nocheck`
+pragma, read as below, is `@ts-check` was checked and does not count; a file
+that comes in through a package always counts. The whole project is refused, not
+only what reaches the file, because a file nobody checked can change what
+another file reads.
 A project source under `@ts-nocheck` is not checked, whatever its language and
 whatever `strict` and `checkJs` say, so the project is refused with `TSL-E008`,
 one per such file, located at the pragma comment and naming the file, after the
@@ -84,7 +91,7 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 | `TSL-E004` | loader | A requested file is outside the selected TypeScript project. | `src/example.ts is not included by the project.` | Include the file in the selected project or select its owning `tsconfig.json`. |
 | `TSL-E005` | loader | The project's configuration or a source file of its graph lies outside the repository root: the `tsconfig.json` itself, an `include` or `files` entry, or a relative or `paths`-mapped import. Library and `node_modules` files are not project sources. | `Project source outside the repository root: shared/a.ts (named by the tsconfig include or files)` | Select a `tsconfig.json` in a directory that contains every source file of the project, or keep the project's include, files, paths and imports inside its own directory. |
 | `TSL-E006` | loader | A source file of the project nests syntax deeper than the front reads (256 levels below the file): a long call chain, a left-nested sum or string concatenation, deeply parenthesised or nested array, object or function literals, an `else if` ladder, deeply nested generic types. The refusal is of the project, located at the first node past the bound. | `Source nested deeper than 256 levels at index.ts:1:293` | Name intermediate results with `const` bindings, or split a long chain, sum, ladder or literal into steps. |
-| `TSL-E007` | loader | JavaScript sources are not type-checked: `allowJs` is on and `checkJs` is not (ADR-EL-006 clause (b)). The checker reports no error in a JavaScript file then, so its types are not evidence; the project configuration is refused at the project config, and no JavaScript declaration is extracted. | `JavaScript sources are not type-checked: allowJs is on and checkJs is off, so the checker reports no error in a JavaScript file and its types are not evidence.` | Set `"checkJs": true` in `tsconfig.json` and fix what it reports, or remove `"allowJs"`. |
+| `TSL-E007` | loader | The program holds a JavaScript file that the checker did not check: `checkJs` is not on and the file has no `// @ts-check` (ADR-EL-006 clause (b)). The checker reports no error in it, so its types are not evidence; the project is refused at the project config, and no declaration of it is extracted. | `JavaScript sources are not type-checked: checkJs is off, so the checker reports no error in next.config.js, src/legacy.js, and the types there are not evidence.` | Set `"checkJs": true` in `tsconfig.json`, or write `// @ts-check` at the top of each named file, and fix what the checker reports; or leave the files out of the project. |
 | `TSL-E008` | loader | A project source is not type-checked: it carries a `@ts-nocheck` pragma (a `//` comment among its leading comments, the last `@ts-check`/`@ts-nocheck` there winning), so the checker reports no error in it, even under `strict` and `checkJs`, and its types are not evidence. The project is refused, one diagnostic per such file, located at the pragma; no declaration is extracted. Declaration files are out of scope. | `Source file is not type-checked: src/legacy.ts carries a @ts-nocheck comment, so the checker reports no error in it and its types are not evidence.` | Remove the `@ts-nocheck` comment and fix what the checker reports, or leave the file out of the project. |
 | `TSL-E009` | loader | Reserved. | — | Do not emit. |
 | `TSL-E010` | loader | Reserved. | — | Do not emit. |

@@ -216,23 +216,6 @@ function strictOptionErrors(options: CompilerOptions, tsconfig: string, repoRoot
   }))
 }
 
-/** TSL-E007 at the tsconfig (ADR-EL-006 clause (b), T-P6-04): `allowJs` is on and `checkJs` is not, so the checker
- * reports no error in a JavaScript source and its types are not evidence. Refused like a strict-family flag that is
- * off: the configuration, never a per-declaration pass, so no JavaScript declaration the checker did not check is
- * ever extracted. */
-function javaScriptCheckErrors(options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
-  if (options.allowJs !== true || options.checkJs === true) return []
-  return [{
-    code: "TSL-E007",
-    category: "error",
-    message: "JavaScript sources are not type-checked: allowJs is on and checkJs is off, so the checker reports no error in a JavaScript file and its types are not evidence.",
-    span: configSpan(tsconfig, repoRoot),
-    hint: CHECK_JS_HINT,
-  }]
-}
-
-const CHECK_JS_HINT = 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".'
-
 /** The single-line pragma form as the TypeScript 7 (Go) checker reads it: `//` or `///`, then only spaces and tabs (a
  * vertical tab, form feed or Unicode blank there makes it no pragma), `@`, then the pragma name, which is the longest run
  * of ASCII letters and `-` (case-insensitive) and ends at the first other character, whatever it is: `ts-nocheck1`,
@@ -246,19 +229,51 @@ interface CommentSpan {
   readonly end: number
 }
 
-/** The `@ts-nocheck` comment that makes the checker skip `file`, if any. The TypeScript 7 API does not hand out the
+/** What the leading comments of `file` say about its checking, if anything. The TypeScript 7 API does not hand out the
  * parser's `checkJsDirective`, so it is read as the parser reads it: among the file's leading comments
  * (`getLeadingCommentRanges(text, 0)`, which steps over a shebang), each `//` comment whose pragma name is `ts-check` or
  * `ts-nocheck` (without case) sets the directive, and the last one wins. A block comment never matches the pattern,
  * which starts with `//`, so the comment kind needs no test of its own. `ts-nocheck` disables checking: the checker
- * then reports no semantic error in the file, TypeScript or JavaScript. */
-function noCheckPragma(file: SourceFile): CommentSpan | undefined {
+ * then reports no semantic error in the file, TypeScript or JavaScript. `ts-check` enables it in a JavaScript file,
+ * whatever `checkJs` says. */
+function checkDirective(file: SourceFile): { readonly enabled: boolean; readonly span: CommentSpan } | undefined {
   let directive: { readonly enabled: boolean; readonly span: CommentSpan } | undefined
   for (const range of getLeadingCommentRanges(file.text, 0) ?? []) {
     const name = SINGLE_LINE_PRAGMA.exec(file.text.slice(range.pos, range.end))?.[1]?.toLowerCase()
     if (name === "ts-check" || name === "ts-nocheck") directive = { enabled: name === "ts-check", span: { pos: range.pos, end: range.end } }
   }
-  return directive === undefined || directive.enabled ? undefined : directive.span
+  return directive
+}
+
+const JAVASCRIPT = /\.[cm]?jsx?$/
+
+/** At most this many files are named in a message (the rest are counted). */
+const NAMED_FILES = 5
+
+const CHECK_JS_HINT =
+  'Set "checkJs": true in tsconfig.json, or write // @ts-check at the top of each named file, and fix what the checker reports; or leave the files out of the project.'
+
+/** TSL-E007 at the tsconfig (ADR-EL-006 clause (b), T-P6-04, T-P6-538): the program holds a JavaScript file that the
+ * checker did not check, because `checkJs` is not on and the file has no `// @ts-check`. The setting `allowJs` alone does
+ * no harm. The project is refused whole, not only what reaches the file: its types are not evidence, and it can change
+ * what a file that never names it reads, while the rules that look for that rely on checked types. A file of a package counts too,
+ * whatever it says of itself, because the loader asks for no diagnostics of a package. */
+function uncheckedJavaScriptErrors(program: Program, options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  if (options.checkJs === true) return []
+  const files = program.getSourceFileNames().filter((name) => {
+    if (!JAVASCRIPT.test(name)) return false
+    const file = program.getSourceFileMetadata(name)?.isFromExternalLibrary === true ? undefined : program.getSourceFile(name)
+    return file === undefined || checkDirective(file)?.enabled !== true
+  }).map((name) => relativeToRoot(slash(name), slash(repoRoot)) ?? fromRootParent(name, repoRoot)).sort()
+  if (files.length === 0) return []
+  const more = files.length > NAMED_FILES ? `, and ${files.length - NAMED_FILES} more` : ""
+  return [{
+    code: "TSL-E007",
+    category: "error",
+    message: `JavaScript sources are not type-checked: checkJs is off, so the checker reports no error in ${files.slice(0, NAMED_FILES).join(", ")}${more}, and the types there are not evidence.`,
+    span: configSpan(tsconfig, repoRoot),
+    hint: CHECK_JS_HINT,
+  }]
 }
 
 const NO_CHECK_HINT = "Remove the @ts-nocheck comment and fix what the checker reports, or leave the file out of the project."
@@ -271,8 +286,9 @@ function noCheckErrors(sourceFiles: ReadonlyArray<SourceFile>, repoRoot: string)
   return sourceFiles.flatMap((file): ReadonlyArray<ProjectError> => {
     const relative = relativeToRoot(slash(file.fileName), slash(repoRoot))
     if (relative === undefined || file.isDeclarationFile) return []
-    const pragma = noCheckPragma(file)
-    if (pragma === undefined) return []
+    const directive = checkDirective(file)
+    if (directive === undefined || directive.enabled) return []
+    const pragma = directive.span
     const position = file.getLineAndCharacterOfPosition(pragma.pos)
     return [{
       code: "TSL-E008",
@@ -283,9 +299,6 @@ function noCheckErrors(sourceFiles: ReadonlyArray<SourceFile>, repoRoot: string)
     }]
   })
 }
-
-/** At most this many offending files are named in the TSL-E005 message (the rest are counted). */
-const NAMED_OUTSIDE_FILES = 5
 
 interface OutsideFile {
   readonly path: string
@@ -317,7 +330,7 @@ function outsideRootError(
   tsconfig: string,
   repoRoot: string,
 ): ProjectError {
-  const shown = outside.slice(0, NAMED_OUTSIDE_FILES).map((file) =>
+  const shown = outside.slice(0, NAMED_FILES).map((file) =>
     `${fromRootParent(file.path, repoRoot)} (${file.via === "root" ? "named by the tsconfig include or files" : "imported by the project"})`,
   )
   const more = outside.length > shown.length ? `; and ${outside.length - shown.length} more` : ""
@@ -416,7 +429,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const outside = outsideRootFiles(sourceFiles, opened.rootFiles, repoRoot)
     const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
     const strictErrors = strictOptionErrors(options, tsconfig, repoRoot)
-    const javaScriptErrors = javaScriptCheckErrors(options, tsconfig, repoRoot)
+    const javaScriptErrors = uncheckedJavaScriptErrors(program, options, tsconfig, repoRoot)
     const uncheckedSources = noCheckErrors(sourceFiles, repoRoot)
     const loaded: LoadedProject = {
       program,

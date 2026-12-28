@@ -137,7 +137,7 @@ describe("a project source under @ts-nocheck is refused (TSL-E008)", () => {
   })
 
   it("reports TSL-E008 after TSL-E002 and TSL-E007, each on its own, and before the checker's errors", () => {
-    const files = { "a.ts": 'export const a: number = "x"\n', "b.ts": "// @ts-nocheck\nexport const b = 1\n" }
+    const files = { "a.ts": 'export const a: number = "x"\n', "b.ts": "// @ts-nocheck\nexport const b = 1\n", "c.js": "export const c = 1\n" }
     const errors = withProject(
       temporaryProject(files, { strict: true, noImplicitAny: false, allowJs: true, noEmit: true, types: [] }),
       ({ errors }) => errors,

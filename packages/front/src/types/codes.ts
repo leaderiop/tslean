@@ -110,7 +110,7 @@ export function typeCodeText(code: TypeDiagnosticCode): { readonly title: string
  * - `declarationFile`: the value read or called is declared only in declaration files (`JSON.parse`, `new Map()`); the
  *   mapper never maps a site inside a declaration file (it lowers project modules only);
  * - `implicit`: a JavaScript parameter with no annotation (under `checkJs` and `noImplicitAny` this is TS7006, so no
- *   admitted project reaches the mapper with it; `allowJs` without `checkJs` is refused at the project, TSL-E007);
+ *   admitted project reaches the mapper with it; a JavaScript file that nobody checked refuses the project, TSL-E007);
  * - `implicitVariable`: a variable declared with neither a type nor an initializer (`let y`), in TypeScript or
  *   JavaScript: its declared type is the checker's evolving `any`, which `noImplicitAny` admits when every use is typed;
  * - `indirect`: no `any` is written at the site; it is reached through another declaration (an inferred type, a

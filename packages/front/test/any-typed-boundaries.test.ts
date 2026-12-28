@@ -9,8 +9,8 @@ import { ANY_ORIGIN_TEXT } from "../src/types.ts"
  * T-P6-04 (ADR-EL-006 clauses (b) and (d), H-14).
  * (d) `any` is never verified, whatever its origin; TSL-E100 names the origin, so the generality census separates a
  *     written `any` from an untyped JavaScript binding (`constructOf` keys on the detail after the title).
- * (b) `allowJs` without `checkJs` refuses the project configuration (TSL-E007): the checker reports no error in a
- *     JavaScript file then, so none of its declarations may be extracted.
+ * (b) A JavaScript file that the checker did not check refuses the project (TSL-E007), so none of its declarations may
+ *     be extracted. Which files count: `unchecked-javascript.test.ts` (T-P6-538).
  */
 
 const FIXTURES = "packages/front/test/fixtures/any-typed-boundaries"
@@ -140,16 +140,16 @@ describe("TSL-E100 names the origin of the `any` (ADR-EL-006 clause (d))", () =>
   })
 })
 
-describe("allowJs without checkJs refuses the project configuration (ADR-EL-006 clause (b), TSL-E007)", () => {
+describe("an unchecked JavaScript file refuses the project (ADR-EL-006 clause (b), TSL-E007)", () => {
   it("refuses the configuration at the tsconfig, located, with the registered title and hint", () => {
     const errors = withProject({ repoRoot: repositoryRoot(), tsconfig: tsconfigOf("unchecked") }, ({ errors }) => errors)
     expect(errors).toEqual([
       {
         code: "TSL-E007",
         category: "error",
-        message: "JavaScript sources are not type-checked: allowJs is on and checkJs is off, so the checker reports no error in a JavaScript file and its types are not evidence.",
+        message: `JavaScript sources are not type-checked: checkJs is off, so the checker reports no error in ${FIXTURES}/unchecked/input.js, and the types there are not evidence.`,
         span: { file: tsconfigOf("unchecked"), start: 0, end: 0, line: 1, column: 1 },
-        hint: 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".',
+        hint: 'Set "checkJs": true in tsconfig.json, or write // @ts-check at the top of each named file, and fix what the checker reports; or leave the files out of the project.',
       },
     ])
   })

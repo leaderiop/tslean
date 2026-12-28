@@ -2,7 +2,7 @@
 > **Status:** Accepted — accepted at the P0 exit (CCR-EL-130, `.plan/reports/P0-exit.md`); amended 2026-12-01 (H-14, owner-approved; CCR-EL-262), status unchanged.
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-05](../../.research/evidence/EVIDENCE-LOG.md#ev-05-the-extractor-accepts-code-that-tsc-rejects) and [EV-20](../../.research/evidence/EVIDENCE-LOG.md#ev-20-semantic-diagnostics-include-effect-language-service-suggestions)
-> **Change:** CCR-EL-092, CCR-EL-262 (2026-12-01: the H-14 amendment "Types are an input", clauses (a) to (e); the Decision paragraph rewritten to match; the former title "Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required")
+> **Change:** CCR-EL-092, CCR-EL-262 (2026-12-01: the H-14 amendment "Types are an input", clauses (a) to (e); the Decision paragraph rewritten to match; the former title "Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required"); CCR-EL-528 (2026-12-28, T-P6-538: clause (b) is decided by the files the program holds, not by the setting `allowJs`)
 > **Planned change (CCR-EL-415):** [ADR-EL-018](./018-checked-any.md) (Proposed) narrows clause (d) to the uses of `any` when T-P11-20 lands, and replaces it, with "no dynamic type is added", when T-P13-02 lands. [ADR-EL-023](./023-contracts-with-a-witness.md) (Proposed) changes clause (c) for results of external calls when T-P11-26 lands. Until then this text holds in full.
 
 ## Context
@@ -45,7 +45,7 @@ A checker type is evidence only where the pinned checker actually checked it, an
 
 **(a) Per-flag strict gate.** The project gate checks each strict-family flag on its own. If any one is off, the gate refuses with `TSL-E002`, naming the flag, even when `strict: true` is set.
 
-**(b) JavaScript sources.** `allowJs` without `checkJs` refuses the project configuration.
+**(b) JavaScript sources.** A JavaScript file that the checker did not check refuses the project. (Until CCR-EL-528: "`allowJs` without `checkJs` refuses the project configuration.", also for a project without such a file.)
 
 **(c) Accepted type sources.** TypeScript syntax, checker inference inside checked files, and JSDoc in checked JavaScript. A `.d.ts` or `@types` file types only external or ambient boundaries, through the assumption path; it never types an implementation body.
 

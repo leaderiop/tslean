@@ -37,7 +37,7 @@ export const CODES = {
   "TSL-E007": {
     block: "loader",
     title: "JavaScript sources are not type-checked",
-    hint: 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".',
+    hint: 'Set "checkJs": true in tsconfig.json, or write // @ts-check at the top of each named file, and fix what the checker reports; or leave the files out of the project.',
   },
   "TSL-E008": {
     block: "loader",
