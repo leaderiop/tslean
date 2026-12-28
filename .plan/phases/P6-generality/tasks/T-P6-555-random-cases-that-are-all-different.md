@@ -43,6 +43,7 @@ touches:
   - "packages/translate/test/fixtures/constant-long-text/**"
   - "packages/translate/test/recorded/**"
   - "packages/tsir/test/reported-value.test.ts"
+  - "scripts/lib/gate-rules.mjs"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
