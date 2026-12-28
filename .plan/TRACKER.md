@@ -11,8 +11,8 @@
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 12 |
-| `done` | 759 |
+| `review` | 11 |
+| `done` | 760 |
 | `dropped` | 24 |
 | **total** | **1038** |
 
@@ -908,7 +908,7 @@ Sizes: S = 466, M = 419, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-432](phases/P6-generality/tasks/T-P6-432-a-dictionary-with-a-prototype-of-its-own.md) | `d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so | front | M | ★ | T-P6-421, T-P6-440 |  | `done` | obj-O9 |
 | [T-P6-433](phases/P6-generality/tasks/T-P6-433-the-idle-processor-decides-how-many-suites-run.md) | Six suites waited while 58 % of the processor was idle, because one suite only may run beside a full check: the idle processor and the memory decide, up to the number of runs the idle rule can carry | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-434](phases/P6-generality/tasks/T-P6-434-one-function-per-question-to-an-unknown.md) | One corpus function per question to an `unknown` value, so that Node and Lean are compared on each | drt | M | ★ | T-P6-412, T-P6-421 |  | `review` | obj-O9 |
-| [T-P6-435](phases/P6-generality/tasks/T-P6-435-no-run-ends-in-a-stack-overflow.md) | Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before | translate | M |  | T-P6-410 |  | `review` | obj-O7 |
+| [T-P6-435](phases/P6-generality/tasks/T-P6-435-no-run-ends-in-a-stack-overflow.md) | Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before | translate | M |  | T-P6-410 |  | `done` | obj-O7 |
 | [T-P6-436](phases/P6-generality/tasks/T-P6-436-the-tracer-does-not-read-a-path-again.md) | 95 % of the calls the tracer looks at say what its log already holds, and it resolves their paths again each time: it skips a call it has recorded, as long as no name has changed since | process | M |  | T-P6-420 |  | `dropped` | obj-O3-375 |
 | [T-P6-437](phases/P6-generality/tasks/T-P6-437-the-gate-follows-main.md) | gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges | process | S |  | T-P6-418, T-P6-433 |  | `done` | obj-O3-375 |
 | [T-P6-438](phases/P6-generality/tasks/T-P6-438-intersection-narrows-a-field.md) | An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }` | front | M |  | T-P6-413 |  | `done` | obj-O5 |

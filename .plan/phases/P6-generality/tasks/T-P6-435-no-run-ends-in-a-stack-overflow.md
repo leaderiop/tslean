@@ -3,7 +3,7 @@ id: T-P6-435
 title: "Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T21:55Z
 size: M
@@ -89,7 +89,7 @@ Not measured yet: a ring of types where each has a function-typed member. `decla
 ## Acceptance criteria
 - [x] Tests, red before: each shape at a size that overflows today, in seconds; the last constant below the budget keeps its value, the first one past it is refused at its name, and the other declarations are emitted
 - [x] The largest constant that is accepted elaborates in Lean
-- [ ] `node scripts/compare-outputs.mjs`: no program changed; `record-tsir.mjs --check` equal
+- [x] `node scripts/compare-outputs.mjs`: no program changed; `record-tsir.mjs --check` equal
 - [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -136,3 +136,10 @@ Branch `tsl/T-P6-435-flat-walks`, four commits on T-P6-410 (cae98a7d3), which is
 - Wide tests of the front end: 1,795 of 1,796. The red one, a row of `lower-panic-fixtures`, is red on 56b120b04 without these commits; its repair comes with that join.
 - Tests of the translator, `drt`, `smt` and the five files of PROTOCOL §9.2: 2,184 passed.
 On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one recording again (f66f3196…, a new sentence of T-P6-467 in the note of an assumption), and the quick checks are green.
+
+### 2026-12-28T13:41Z · obj-O7-rev-421 · review → done
+- Verdict: APPROVED, five commits, 3b05db3af to eaf74d9f7 on `tsl/O7-gate-1-on-main`. By `git range-diff` with the commits approved before (up to d84bcc3d3) four are equal, and 3b05db3af differs in the two places the entry above names.
+- `model-run/statements.ts`, read again: what is not a throw of the program leaves the `try` at once, before the handler and the finalizer, as T-P6-464 wants it; every nested block, the finalizer too, runs with `yield*`, so the walk stays flat.
+- `compare-outputs` ran for the four tasks together: 0 of 703 programs changed. Accepted for this task; it was not run for these five commits alone.
+- Not run by me on this head: the tests, `record-tsir` and `compare-outputs`; the numbers are the author's, in the entry above. The base moves once more; the author repeats the quick checks and the gate runs the tests.
+- `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).
