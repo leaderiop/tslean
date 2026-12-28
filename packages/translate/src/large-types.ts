@@ -165,7 +165,7 @@ export function largeTypeIn(source: TsirFunction | TsirConst, decls: TypeDecls):
       return
     }
     const type = node["type"]
-    if (typeof type !== "object" || type === null || !("k" in type)) return
+    if (typeof type !== "object" || type === null || typeof (type as { readonly k?: unknown }).k !== "string") return
     const span = node["span"] as { readonly line: number; readonly column: number } | undefined
     const place = typeof node["name"] === "string" ? `the local \`${node["name"]}\`` : span === undefined ? "a value in its body" : `a value at line ${span.line}, column ${span.column}`
     found = large.why(type as TsirType, place)

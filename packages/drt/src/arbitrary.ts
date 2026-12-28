@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, deeper, isUnknownType, memberKindOf, tagsLeftOut, typeofOfKind, typeKey, walked } from "@ts-lean/tsir"
+import { TslValueError, deeper, isUnknownType, maxOf, memberKindOf, tagsLeftOut, typeofOfKind, typeKey, walked } from "@ts-lean/tsir"
 import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm, Walk } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -384,10 +384,10 @@ class Sizes {
         case "enum": return 1
         case "alias": return this.#type(decl.target, level)
         // Every member is a leaf, or an array of them, but the record.
-        case "typeofUnion": return level < 0 ? 1 : Math.max(...decl.members.map((member) => this.#type(member, level)))
+        case "typeofUnion": return level < 0 ? 1 : maxOf(decl.members.map((member) => this.#type(member, level)))
         case "union": {
           const variants = decl.variants.filter((variant) => (level < 0 ? this.#ranks.get(variant.record) === rank - 1 : this.#ranks.has(variant.record)))
-          return Math.max(...variants.map((variant) => this.#decl(variant.record, level)))
+          return maxOf(variants.map((variant) => this.#decl(variant.record, level)))
         }
         case "record": return decl.fields.reduce((sum, field) => sum + (!field.optional ? this.#type(field.type, level) : level < 0 ? 0 : this.#type(presentType(field.type), level)), 1)
       }
