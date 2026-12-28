@@ -3,7 +3,7 @@ id: T-P6-534
 title: "A row that ran into its time limit makes no later row of a-defect-is-loud false"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T17:15Z
 size: S
@@ -34,8 +34,8 @@ A row of `a-defect-is-loud.test.ts` that runs out of time is red alone, and the 
 2. One function with a counterexample is enough; the others have none.
 
 ## Acceptance criteria
-- [ ] With a limit that the first row cannot meet, the row after it is green (tried by hand, both ways)
-- [ ] The rows expect what they expected
+- [x] With a limit that the first row cannot meet, the row after it is green (tried by hand, both ways)
+- [x] The rows expect what they expected
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -59,3 +59,11 @@ A row of `a-defect-is-loud.test.ts` that runs out of time is red alone, and the 
 - Acceptance: packages/cli/test/a-defect-is-loud.test.ts → 26 passed; tsc 0
 - Tree: 9ba159e53b1aed7f9500c6d4f346b0c95fc07ca1
 - Probes: an added row with two `analyze` commands and a limit of 0.3 s: with the wait for one command the row after it is red too, with the loop only the added row
+
+### 2026-12-28T17:25Z · a091-successor · review → done
+- Verdict: APPROVED, code 24fdb70fd. It holds for a rebase with the same content.
+- By reading: the wait covers the command that runs when the row runs out of time, and each one that the row starts when it goes on. The timer between two looks lets the row go on first; in these rows nothing slow is awaited between two commands. The 120 s and the deviation from Instruction 2 are right.
+- Changed on request: 15f80764c waited for one command only. In a small test file of the same shape the row after was red then, and green with the loop.
+- Run by me, at low weight, on 24fdb70fd: `packages/cli/test/a-defect-is-loud.test.ts`, 26 of 26.
+- **Not run by me**: tsc, and the trial with two `analyze` commands; both are the author's.
+- Open: `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
