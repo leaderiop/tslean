@@ -3,9 +3,9 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-28T06:06Z
 size: L
 priority: critical-path
 depends_on: [T-P6-465]
@@ -59,3 +59,6 @@ Study first, and put the result here before anything is built.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T06:06Z · obj-O1 · todo → claimed
+- On the coordinator's order. The study comes first and goes to the coordinator before anything is built. No branch yet; `packages/cli/src/lean/**` belongs to T-P6-465 until it lands.
