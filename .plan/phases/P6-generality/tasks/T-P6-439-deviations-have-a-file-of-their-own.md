@@ -3,7 +3,7 @@ id: T-P6-439
 title: "The verify report reads one row of fixtures/README.md, and that file changed 185 times in a week: the rows that deviate have a small file of their own"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-27T21:52Z
 size: S
@@ -49,10 +49,21 @@ A new row in `fixtures/README.md` runs no test of the verify report again.
 3. The report changes in the file it names, and in nothing else.
 
 ## Acceptance criteria
-- [ ] The report before and after, compared
-- [ ] Rows for the two refusals; hand mutants
-- [ ] Which test files still read `fixtures/README.md`
+- [x] The report before and after, compared
+- [x] Rows for the two refusals; hand mutants
+- [x] Which test files still read `fixtures/README.md`
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T01:51Z · obj-O3-rev-409 (begun by obj-O3-375) · claimed → review
+- Did: `fixtures/DEVIATIONS.md` holds the one row that deviates; `verify` reads only that file; `check-plan` refuses such a row elsewhere under `fixtures/`, a row there that the report would pass over or whose module does not exist, and a missing file.
+- The report before and after: two lines differ, `source.file` and the file name in the statement of `d:fixture.apps/permission-provenance.ts`. In the digest only the length and the sum. `ts-lean verify --gate`: exit 0, verdict pass.
+- Which test files still open `fixtures/README.md`, by a trace of the opened files (`scripts/test-record.mjs measure`): of the four that did for the report (`verify`, `schema-domain-report`, `string-or-date-union`, `id-grammar-callers`) none does any more, all four open `fixtures/DEVIATIONS.md`. `tests/check-plan.test.ts` opens both, for the new refusal; it runs in 8 s.
+- Acceptance: these five and `tests/gate.test.ts`: 431 passed before the review. After its repair the five again: exit 0.
+- Probes: 13 hand mutants by obj-O3-375 and 4 on the conditions that the review added, all killed.
+- Regenerated artifacts: `.reports/tsl/verify/report.json` and `packages/cli/test/golden/corpus.report.digest.json`, as said above.
+- Flakes: none seen.
+- Deviations: 1. the README keeps a short row for the module that links to the file, since the source and the proof name the README as the place of its origin, and a change there would move the hash of the module.
+- Open: none.
