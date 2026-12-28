@@ -19,8 +19,10 @@ export interface CutValue {
 }
 export type Reported = { readonly whole: TslValue } | CutValue
 
-/** `value` as it is reported, with a text of at most `chars` characters. Its JSON is some six times as long at the most. */
-export function reportedValue(value: TslValue, chars: number = REPORTED_CHARS): Reported {
+/** `given` as it is reported, with a text of at most `chars` characters. Its JSON is some six times as long at the most. */
+export function reportedValue(given: TslValue, chars: number = REPORTED_CHARS): Reported {
+  // Unfolded first (its equal parts stay one object), so the form and the hash are the same however a value came.
+  const value = resolveShared(given)
   const whole = isSmall(value) ? value : withEqualPartsOnce(value)
   const text = valueText(whole)
   return text.length <= chars ? { whole } : cutTo(text, chars, JSON.stringify(toJson(whole)))
@@ -139,7 +141,7 @@ function withEqualPartsOnce(value: TslValue): TslValue {
     seen.set(v, at)
     return at
   }
-  const last = number(resolveShared(value))
+  const last = number(value)
 
   const slots: TslValue[] = []
   const written: { readonly value: TslValue; readonly chars: number; readonly levels: number }[] = []

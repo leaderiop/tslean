@@ -123,6 +123,13 @@ describe("reportedValue", () => {
     expect(reportedJson(str("ab"), 3)).toEqual({ cut: { begins: '"ab', written: 3, of: 4, sha256: sha('"ab"') } })
   })
 
+  it("a small value that comes with shared parts is written, and cut, as the same value written out", () => {
+    const part = str("a".repeat(150))
+    const [came, out] = [{ k: "shared", slots: [part], root: arr({ k: "ref", slot: 0 }, { k: "ref", slot: 0 }) } as TslValue, arr(part, part)]
+    expect(reportedJson(came)).toEqual(toJson(out))
+    expect(reportedJson(came, 100)).toEqual(reportedJson(out, 100))
+  })
+
   it("two values of one length that begin alike do not look equal, in the report and on stdout", () => {
     const one = (last: string): TslValue => str("a".repeat(500) + last)
     const [x, y] = [reportedValue(one("x"), 100), reportedValue(one("y"), 100)]
