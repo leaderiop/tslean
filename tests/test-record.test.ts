@@ -1,14 +1,15 @@
-import { spawnSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { runCommand } from "./support/run-command.mjs"
 import {
-  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
+  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
+import { readLeft } from "../scripts/lib/leftovers.mjs"
 
 /**
  * What each test file reads (T-P6-374): the tracer on real programs, the rules from its log to a key, and whole
@@ -1470,6 +1471,57 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     for (const name of ["red", "empty", "late"]) expect(await measured(`tests/${name}.test.ts`), name).toHaveProperty("red")
   })
 
+  /** The pid that a test wrote down. */
+  const pidIn = (name: string) => Number(readFileSync(path.join(root, "data", name), "utf8"))
+  /** The kernel needs a few milliseconds behind the signal. */
+  const isGone = (pid: number) => vi.waitFor(() => expect(existsSync(`/proc/${pid}/exe`)).toBe(false), 10_000)
+  const LEAVES = (name: string, how: string) => `  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], ${how})\n  child.unref()\n  fs.writeFileSync("data/${name}", String(child.pid))`
+  const SPAWN = 'import { spawn } from "node:child_process"'
+
+  it.each([
+    ["traced", true, '{ stdio: "ignore", detached: true }'],
+    ["traced, and it holds the output", true, '{ stdio: "inherit" }'],
+    ["without the tracer", false, '{ stdio: "ignore", detached: true }'],
+    ["without the tracer, and it holds the output", false, '{ stdio: "inherit" }'],
+  ])("a process that a green test leaves alive: the run ends it, is red, and names it (T-P6-452): %s", async (_, traced, how) => {
+    test("leaves", LEAVES("pid", how), SPAWN)
+    const file = "tests/leaves.test.ts"
+    const run = traced ? await measured(file) : await runAlone({ root, file, settings })
+    expect(run).toMatchObject({ spent: expect.stringMatching(/^tests\/leaves\.test\.ts LEFT ALIVE 1 process, ended now/) })
+    expect("red" in run ? run.red : run.output).toMatch(new RegExp(`pid ${pidIn("pid")}, \\d+ s old: \\S*node\\S* -e setInterval`))
+    expect(run).not.toHaveProperty("key")
+    await isGone(pidIn("pid"))
+  })
+
+  it("a process that ends soon after the tests is no fault", async () => {
+    test("soon", `  spawn("sleep", ["1"], { stdio: "ignore", detached: true }).unref()\n  expect(1).toBe(1)`, SPAWN)
+    expect(await measured("tests/soon.test.ts")).toMatchObject({ none: null, counts: { passed: 1 } })
+  })
+
+  it("a file that takes longer than its limit is ended with all it started, and named", async () => {
+    test("hangs", `${LEAVES("hung", '{ stdio: "ignore" }')}\n  execFileSync("sleep", ["600"])`, SPAWN)
+    // On a busy machine the first limits can pass before the test has begun.
+    for (const limitMs of [4000, 12_000, 40_000]) {
+      const run = await runAlone({ root, file: "tests/hangs.test.ts", settings, tracer, limitMs })
+      expect(run).toMatchObject({ green: false, spent: expect.stringContaining("tests/hangs.test.ts was ended after") })
+      if (existsSync(path.join(root, "data/hung"))) break
+    }
+    await isGone(pidIn("hung"))
+  })
+
+  it("the limit is far beyond what a file took: half an hour at least, ten times the longest", () => {
+    expect([undefined, 3000, 60_000, 411_000].map((ms) => limitOf(ms) / 60_000)).toEqual([30, 30, 30, 68.5])
+  })
+
+  it("a process that is left without its first thread is ended and named too", () => {
+    const source = path.join(root, "first.c")
+    writeFileSync(source, "#include <pthread.h>\n#include <unistd.h>\nstatic void *stay(void *x) { for (;;) sleep(1); return x; }\nint main(void) { pthread_t t; if (fork()) return 0; pthread_create(&t, 0, stay, 0); pthread_exit(0); }\n")
+    execFileSync("cc", ["-pthread", "-o", path.join(root, "first"), source])
+    const log = path.join(root, "first.log")
+    expect(spawnSync(tracer, ["-g", "1000", log, path.join(root, "first")]).status).toBe(124)
+    expect(readLeft(`${log}.left`).left).toHaveLength(1)
+  })
+
   it.each([
     ["the date", "  expect(new Date().getTime()).toBeLessThan(Date.UTC(2028, 0, 1))", "depends on the date"],
     ["the date, in a program it starts", '  expect(Number(execFileSync(process.execPath, ["-p", "Date.now()"], { encoding: "utf8" }))).toBeLessThan(Date.UTC(2028, 0, 1))', "depends on the date"],
@@ -1621,7 +1673,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(existsSync(path.join(dir, "store/tests__reads.test.ts"))).toBe(false)
   })
 
-  it.runIf(overlays)("prove: a complete list is the same with everything else spoiled; a path taken off a list is found", () => {
+  it.runIf(overlays)("prove: a complete list is the same with everything else spoiled", () => {
     install()
     expect(cli("measure")).toMatchObject({ status: 0 })
     writeFileSync(path.join(dir, "edits.json"), JSON.stringify([{ file: "data/other.txt", from: "8", to: "80" }, { file: "src/b.ts", from: "7", to: "70" }]))
@@ -1629,7 +1681,11 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(whole, whole.text).toMatchObject({ status: 0 })
     expect(whole.text).toContain("2 test files with everything else spoiled, 0 not the same; 3 skips of a listed edit proved")
     expect(git("status", "--porcelain")).toBe("")
+  })
 
+  it.runIf(overlays)("prove: a path taken off a list is found", () => {
+    install()
+    expect(cli("measure", "tests/reads.test.ts")).toMatchObject({ status: 0 })
     const store = path.join(dir, "store")
     const record = readRecord(store, "tests/reads.test.ts")!
     const short = { ...record, looks: record.looks.filter((name: string) => name !== "src/b.ts") }

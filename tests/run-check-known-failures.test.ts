@@ -161,6 +161,10 @@ describe("run-check.mjs --ratchet-report (the real entry point)", () => {
     expect(cli(report([...healthy(), ...stillFailing()]), { TSL_RATCHET_VITEST_STATUS: "0" }).status).toBe(1)
     expect(cli(report([...healthy(), ...stillFailing()]), { TSL_RATCHET_VITEST_TEXT: "⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯" }).status).toBe(1)
   })
+  it("exit 1 and the reason when the run left processes alive (T-P6-452)", () => {
+    const left = cli(report([...healthy(), ...stillFailing()]), { TSL_RATCHET_VITEST_STATUS: "1", TSL_RATCHET_VITEST_TEXT: "error during close Error: LEFT ALIVE 2 processes, ended now." })
+    expect(left).toMatchObject({ status: 1, out: expect.stringContaining("LEFT ALIVE 2 processes at the end of the vitest run") })
+  })
 })
 
 describe("partial runs never look green (finding F2)", () => {
@@ -286,7 +290,8 @@ describe("the heavy phase cannot hang on the slot semaphore (non-blocking review
 
   it("a full slot directory times out after TSL_SLOT_WAIT_MIN instead of waiting forever (exit 6, holders named)", async () => {
     const dir = mkdtempSync(path.join(scratch, "slots-"))
-    const holder = await acquireSlot({ dir, slots: 1, owner: { label: "test holder" } })
+    // A single step stands back (T-P6-447): the place of its own sort is what it waits for.
+    const holder = await acquireSlot({ dir, slots: 1, low: true, owner: { label: "test holder" } })
     try {
       const started = Date.now()
       const result = heavy({ TSL_SLOT_DIR: dir, TSL_SLOTS: "1", TSL_SLOT_WAIT_MIN: "0.01", TSL_CHECK_SLOT_HELD: "" })

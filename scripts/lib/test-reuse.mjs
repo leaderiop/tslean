@@ -51,7 +51,7 @@ import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -344,6 +344,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
+  const longestOf = (file) => readRecords(directory, file).filter(({ ms, none }) => ms > 0 && none !== RED_ALONE).map(({ ms }) => ms).sort((a, b) => b - a)[0]
   /** Of each file that was red alone and goes to vitest: `kept`, where its output is, and `read`, what the run read with the inputs it had (`declared-inputs.mjs`). */
   const redAlone = new Map()
   const red = []
@@ -409,7 +410,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const run = async ({ file }) => {
     running.set(file, Date.now())
       const earlier = readRecords(directory, file, now)
-    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, limitMs: limitOf(longestOf(file)), declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const record = await once()
     const since = running.get(file)
     const took = Date.now() - since
@@ -431,9 +432,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
       const loads = loadsDuring(load.samples, [since, since + took])
       const kept = `, ${keepRedOutput(directory, { file, commit: commitOf(root), startedAt: since, ms: took, loads, output })}`
-      if (!unproven.has(file) && loads.length > 0 && Math.max(...loads) <= MAX_START_LOAD) {
+      // What it left alive, or that it did not end, vitest would not see (T-P6-452): no second try there.
+      if ((record.spent ?? null) !== null || (!unproven.has(file) && loads.length > 0 && Math.max(...loads) <= MAX_START_LOAD)) {
         red.push(file)
-        log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone${kept}: ${failureIn(record.red)}\n${record.red}`)
+        log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone${kept}: ${record.spent?.split("\n")[0] ?? failureIn(record.red)}\n${record.red}`)
         writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
         return
       }

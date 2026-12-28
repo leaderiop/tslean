@@ -273,15 +273,23 @@ export function sliceOfRuns() {
 }
 
 /**
+ * What a run has of the processor beside others (T-P6-447). It is shared between scopes first, and `nice` counts only inside one: beside a busy scope nice 19
+ * got as much as nice 0. A scope has a weight of 100. One that nobody waits for gets this, and has the whole processor when nobody else wants it.
+ */
+export const STAND_BACK_WEIGHT = 5
+const LOW = "tsl-low-"
+const unitName = (prefix) => `${prefix}${process.pid}-${randomBytes(4).toString("hex")}.scope`
+
+/**
  * The words that start a command in a scope of its own with `limit` GiB, or null when the user has no systemd. The command keeps the process id, the
  * folder, the environment and the open files, but for `INVOCATION_ID`,
- * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more.
+ * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more. `low`: nobody waits for it.
  */
-export function scoped(limit) {
+export function scoped(limit, { low = false } = {}) {
   if (!canScope()) return null
-  const unit = `tsl-run-${process.pid}-${randomBytes(4).toString("hex")}.scope`
+  const unit = unitName(low ? LOW : "tsl-run-")
   const { max, swap } = limitsOf(limit)
-  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
+  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", ...(low ? ["-p", `CPUWeight=${STAND_BACK_WEIGHT}`] : []), "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
 }
 
 /** `{ peak }` in GiB of a scope that the kernel ended for its memory, `peak` null when systemd does not know it; else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */
@@ -332,21 +340,50 @@ export const describeUse = ({ peak, held }, limit) => `at most ${peak.toFixed(1)
 /**
  * Puts this process, and with it every child it starts from now on, into a scope with `limit` GiB: for a run nobody started in one. Returns null without
  * systemd, else `{ inside, kills(), stop }`: whether it was moved in time, how many processes the kernel has ended in it, and that of `watchScope`. The
- * kernel ends the largest process, so this one lives on and can say so.
+ * kernel ends the largest process, so this one lives on and can say so. `low` as for `scoped`.
  */
-export function enterScope(limit) {
+export function enterScope(limit, { low = false } = {}) {
   const { max, swap } = limitsOf(limit)
-  const unit = `tsl-check-${process.pid}-${randomBytes(4).toString("hex")}.scope`
-  const properties = ["PIDs", "au", "1", String(process.pid), "MemoryMax", "t", String(max), "MemorySwapMax", "t", String(swap), "OOMPolicy", "s", "continue"]
-  const call = spawnSync("busctl", ["--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))", unit, "fail", "4", ...properties, "0"], { stdio: "ignore", timeout: 10_000 })
-  if (call.status !== 0) return null
-  // systemd answers before it has moved the process, and a child started before that stays outside.
-  for (let left = 500; left > 0 && folderOf("self", unit) === null; left--) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+  const unit = unitName(low ? LOW : "tsl-check-")
+  if (!moveInto(unit, [["MemoryMax", "t", max], ["MemorySwapMax", "t", swap], ["OOMPolicy", "s", "continue"], ...(low ? [["CPUWeight", "t", STAND_BACK_WEIGHT]] : [])])) return null
   return {
     inside: folderOf("self", unit) !== null,
     kills: () => Number(/^oom_kill (\d+)$/m.exec(text(path.join(folderOf("self", unit) ?? "/", "memory.events")) ?? "")?.[1] ?? 0),
     stop: watchScope("self", unit),
   }
+}
+
+/** Moves this process into a new scope with these properties; false without systemd. */
+function moveInto(unit, properties) {
+  const values = [["PIDs", "au", 1, process.pid], ...properties].flat().map(String)
+  const call = spawnSync("busctl", ["--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))", unit, "fail", String(properties.length + 1), ...values, "0"], { stdio: "ignore", timeout: 10_000 })
+  if (call.status !== 0) return false
+  // systemd answers before it has moved the process, and a child started before that stays outside.
+  for (let left = 500; left > 0 && folderOf("self", unit) === null; left--) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+  return true
+}
+
+/** Does a gate wait for this process? Then one of those that started it is scripts/gate.mjs or scripts/gate-together.mjs. `read` gives the text of a file, or null. */
+export function belowGate(pid = process.pid, read = text) {
+  for (let at = pid, left = 64; at > 1 && left > 0; left--) {
+    if (/\0?[^\0]*scripts\/gate(?:-together)?\.mjs\0/.test(read(`/proc/${at}/cmdline`) ?? "")) return true
+    at = Number(/^PPid:\s+(\d+)$/m.exec(read(`/proc/${at}/status`) ?? "")?.[1] ?? 0)
+  }
+  return false
+}
+
+/** May this process leave its scope for one with a low weight? Not when a run of ours or somebody else has given it one with a weight or a limit on its memory, and not below a gate. */
+export function mayStepAside(read = text) {
+  const group = /^0::(.*)$/m.exec(read("/proc/self/cgroup") ?? "")?.[1]
+  if (group === undefined || /^tsl-/.test(path.basename(group))) return false
+  const own = (name) => read(path.join("/sys/fs/cgroup", group, name))?.trim()
+  return Number(own("cpu.weight") ?? 100) >= 100 && (own("memory.max") ?? "max") === "max" && !belowGate(process.pid, read)
+}
+
+/** For a run outside the queue: lets this process and its children stand back, where it may. */
+export function stepAside(read = text) {
+  if (!mayStepAside(read)) return false
+  return moveInto(unitName(LOW), [["CPUWeight", "t", STAND_BACK_WEIGHT]])
 }
 
 /** `{ group, count }`: the group that this process is in, and how many processes the kernel has ended in it for memory; null when nobody can tell. */

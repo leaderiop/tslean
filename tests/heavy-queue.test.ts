@@ -113,9 +113,24 @@ describe("the order of the queue (T-P6-376)", () => {
 })
 
 describe("heavy.mjs: limits and order", () => {
-  it("four suites run together, the fifth waits; a full check waits for all but one", async () => {
+  it("four suites that stand back hold no place of a landing or of a full check (T-P6-447)", async () => {
+    for (const label of ["a", "b", "c", "e"]) start(["--kind", "suite", "--", ...step(label)])
+    await until(() => expect(log()).toHaveLength(4))
+    start(["--kind", "suite", "--", ...step("fifth")])
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    expect(heavy(["--status"]).stdout).toMatch(/waiting 1: suite \(stands back\) .*; no place beside the live runs \(full: 0, suite: 4\)/)
+    start(["--kind", "suite", "--train", "--", ...step("landing")])
+    start(["--kind", "full", "--", ...step("full")])
+    await until(() => expect(log()).toEqual(expect.arrayContaining(["in landing", "in full"])))
+    expect(log()).not.toContain("in fifth")
+    for (const label of ["a", "b", "c", "e", "fifth", "landing", "full"]) go(label)
+    await Promise.all(children.map(exited))
+    expect(log()).toContain("out fifth")
+  }, 60_000)
+
+  it("four suites of landings run together, the fifth waits; a full check waits for all but one", async () => {
     for (const label of ["a", "b", "c", "e", "d"]) {
-      start(["--kind", "suite", "--", ...step(label)])
+      start(["--kind", "suite", "--train", "--", ...step(label)])
       await until(() => expect(names("slot-").length + names("wait-").length).toBe("abced".indexOf(label) + 1))
     }
     await until(() => expect(log().sort()).toEqual(["in a", "in b", "in c", "in e"]))
@@ -153,7 +168,7 @@ describe("heavy.mjs: limits and order", () => {
     await until(() => expect(names("wait-")).toHaveLength(3))
     const status = heavy(["--status"]).stdout.split("\n")
     expect(status.filter((line) => line.startsWith("slot-"))).toHaveLength(4)
-    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c .*; no place beside the live runs \(full: 1, suite: 3\)$/)
+    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c .*; no place beside the live runs \(full: 1, suite: 0\)$/)
     expect(status.find((line) => line.startsWith("waiting 2")), "only the head has a reason").not.toContain("no place")
     for (const label of suites) go(label)
     await until(() => expect(log()).toHaveLength(7))
@@ -429,7 +444,7 @@ describe("the idle guard (T-P6-136)", () => {
     child.kill("SIGTERM")
     await exited(child)
     const idle = heavy(["--kind", "suite", "--", "true"], { TSL_HEAVY_SETTLE_MS: "", TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "100" })
-    expect([idle.status, idle.stderr]).toEqual([0, expect.stringMatching(/slot-suite-1 after [0-5] s/)])
+    expect([idle.status, idle.stderr]).toEqual([0, expect.stringMatching(/slot-low-suite-0 after [0-5] s/)])
   }, 60_000)
   it("heavy.mjs counts what a group of low weight uses, and says so", async () => {
     const slice = path.join(dir, "slice")
@@ -437,36 +452,45 @@ describe("the idle guard (T-P6-136)", () => {
     writeFileSync(path.join(slice, "low.scope", "cpu.weight"), "5\n")
     // More than any machine does: the group used every processor all the time, so 100/105 of what it used and of what was idle is there for a run.
     let used = 0
-    const use = () => writeFileSync(path.join(slice, "low.scope", "cpu.stat"), `usage_usec ${(used += 1e12)}\nnice_usec 0\n`)
+    const use = () => writeFileSync(path.join(slice, "low.scope", "cpu.stat"), `usage_usec ${(used += 1e12)}\n`)
     use()
     const timer = setInterval(use, 20)
+    // The first landing starts on a busy processor, so another one is live.
+    const first = start(["--kind", "suite", "--train", "--", ...step("first")])
+    await until(() => expect(log()).toEqual(["in first"]))
     try {
-      const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", "true"], { env: environment({ TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "1.01", TSL_HEAVY_IDLE_WINDOW_MS: "100", TSL_HEAVY_SLICE: slice }), stdio: ["ignore", "ignore", "pipe"] })
+      const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--train", "--", "true"], { env: environment({ TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "1.01", TSL_HEAVY_IDLE_WINDOW_MS: "100", TSL_HEAVY_SLICE: slice }), stdio: ["ignore", "ignore", "pipe"] })
       children.push(child)
       let stderr = ""
       child.stderr.on("data", (chunk) => (stderr += chunk))
-      await new Promise((resolve) => child.on("close", resolve))
-      expect(stderr).toMatch(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle and \d+\.\d % was used by runs of low weight that give way, over the last/)
+      await exited(child)
+      expect(stderr).toMatch(/slot-suite-1 after \d+ s \([\d.]+ % of the processor was idle and \d+\.\d % was used by runs of low weight that give way, over the last/)
     } finally {
       clearInterval(timer)
+      go("first")
+      await exited(first)
     }
   }, 60_000)
   it("heavy.mjs uses it unless TSL_HEAVY_MAX_LOAD is set, and prints what it read", async () => {
     const idle = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_IDLE_WINDOW_MS: "100" }
     const started = heavy(["--kind", "suite", "--", "true"], { ...idle, TSL_HEAVY_MIN_IDLE: "0" })
-    expect([started.status, started.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle over the last \d+ s\), load /)])
+    expect([started.status, started.stderr]).toEqual([0, expect.stringMatching(/slot-low-suite-0 after \d+ s \([\d.]+ % of the processor was idle over the last \d+ s\), load /)])
     expect(heavy(["--kind", "suite", "--", "true"]).stderr).toMatch(/after \d+ s \(the 1-minute load is [\d.]+\)/)
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "" }).stdout).toMatch(/, [\d.]+ % of the processor idle and 0\.0 % used by runs of low weight that give way over the last 2 s \(a run starts at 25 % or more over 20 s\), 1-minute load [\d.]+, /)
     const knobs = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0.5", TSL_HEAVY_IDLE_WINDOW_MS: "5000" }
     expect(heavy(["--status"], knobs).stdout).toContain("(a run starts at 50 % or more over 5 s)")
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "7" }).stdout).toMatch(/, 1-minute load [\d.]+ \(a run starts at 7 or less\)\n/)
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "0" }).stdout, "a limit of 0 is a limit").toContain("(a run starts at 0 or less)")
+    const first = start(["--kind", "suite", "--", ...step("first")], idle)
+    await until(() => expect(log()).toEqual(["in first"]))
     const child = start(["--kind", "suite", "--", ...step("held")], { ...idle, TSL_HEAVY_MIN_IDLE: "1.01" })
     await until(() => expect(names("wait-")).toHaveLength(1))
     await settle()
-    expect(log()).toEqual([])
+    expect(log()).toEqual(["in first"])
     child.kill("SIGTERM")
     await exited(child)
+    go("first")
+    await exited(first)
   }, 60_000)
 })
 
@@ -569,7 +593,7 @@ describe("heavy.mjs and run-check.mjs", () => {
   it("a nested heavy run is refused with exit 6, from heavy.mjs and from a running check", () => {
     const nested = heavy(["--kind", "suite", "--", node, HEAVY, "--kind", "suite", "--", "true"])
     expect(nested.status).toBe(6)
-    expect(nested.stderr).toContain("refusing a nested heavy run: this process already runs under slot-suite-0")
+    expect(nested.stderr).toContain("refusing a nested heavy run: this process already runs under slot-low-suite-0")
     expect(heavy(["--kind", "suite", "--", "true"], { TSL_CHECK_SLOT_HELD: String(process.pid) }).status).toBe(6)
   })
   it("the token counts only for a live slot of the directory in force", async () => {
@@ -632,7 +656,7 @@ export const run = () => {
   it("a full check is refused in a suite slot, before any step", () => {
     const result = run([HEAVY, "--kind", "suite", "--", node, RUN_CHECK])
     expect(result.status).toBe(6)
-    expect(result.out).toContain("refusing to run the full check in slot-suite-0")
+    expect(result.out).toContain("refusing to run the full check in slot-low-suite-0")
     expect(result.out).not.toContain("STEP ")
   }, 60_000)
 })

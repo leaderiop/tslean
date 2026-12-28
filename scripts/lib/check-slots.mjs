@@ -30,7 +30,7 @@
  * The heavy-run queue (T-P6-115) is the same mechanism with a `kind`. A run that
  * asks for a kind first enters the directory as a ticket `wait-<pid>-<rand>` (the
  * same owner record), and is admitted by renaming that ticket to
- * `slot-<kind>-<i>`. `nextInQueue` decides who is next from the names of the live
+ * `slot-<kind>-<i>`, or to `slot-low-<kind>-<i>` when it stands back (`mayStart`). `nextInQueue` decides who is next from the names of the live
  * slots and the owner records of the tickets; the decision and the rename happen
  * under a one-slot semaphore of this module in `<dir>/gate`, so two waiters never
  * admit themselves on the same picture. Dead tickets, slots and gate holders are
@@ -45,7 +45,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import os from "node:os"
 import path from "node:path"
 
-const SLOT_NAME = /^slot-(?:(full|suite)-)?\d+/
+const SLOT_NAME = /^slot-(low-)?(?:(full|suite)-)?\d+/
 const TICKET_NAME = /^wait-/
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -81,8 +81,8 @@ export const MAX_START_LOAD = 24
 export const START_SETTLE_MS = 60_000
 
 /**
- * Processor time since boot, in ticks over all cores: `{ idle, total }`, or null where `file` cannot be read. `idle` is the time a
- * run of the queue can have: idle time, and the time of niced processes, which the scheduler takes back for a run at the normal priority.
+ * Processor time since boot, in ticks over all cores: `{ idle, total }`, or null where `file` cannot be read. `idle` is the time that
+ * nobody used. The time of niced processes is not free (T-P6-447): a run of the queue has a scope of its own, and `nice` counts only inside one.
  */
 export function readCpuTimes(file = "/proc/stat") {
   let text
@@ -94,7 +94,7 @@ export function readCpuTimes(file = "/proc/stat") {
   // user nice system idle iowait irq softirq steal; the guest times after them are already part of user and nice.
   const ticks = (/^cpu +(.*)$/m.exec(text)?.[1] ?? "").trim().split(/\s+/).slice(0, 8).map(Number)
   if (ticks.length < 8 || !ticks.every(Number.isFinite)) return null
-  return { idle: ticks[1] + ticks[3] + ticks[4], total: ticks.reduce((sum, value) => sum + value, 0) }
+  return { idle: ticks[3] + ticks[4], total: ticks.reduce((sum, value) => sum + value, 0) }
 }
 
 /** The idle share of the processor between two readings, or null when no time passed between them. */
@@ -109,7 +109,7 @@ const USEC_PER_TICK = 10_000
 
 /**
  * What the groups of low weight in the control group `slice` have used: `Map<name, { weight, ticks }>`. Only the children of `slice`, because
- * the kernel compares the weights of siblings; `slice` must be where the scope of the run will be. Niced time is left out: `readCpuTimes` has it as idle.
+ * the kernel compares the weights of siblings; `slice` must be where the scope of the run will be.
  */
 export function readLowWeight(slice) {
   const groups = new Map()
@@ -124,9 +124,8 @@ export function readLowWeight(slice) {
       const weight = Number(readFileSync(path.join(slice, name, "cpu.weight"), "utf8").trim() || Number.NaN)
       if (!(weight >= 1 && weight <= LOW_WEIGHT)) continue // 0 is SCHED_IDLE, which `cpu.idle` sets: nobody uses it here
       const stat = readFileSync(path.join(slice, name, "cpu.stat"), "utf8")
-      const [used, niced] = ["usage_usec", "nice_usec"].map((field) => new RegExp(`^${field} (\\d+)$`, "m").exec(stat)?.[1])
-      // A kernel that does not tell the niced time apart could have it counted twice.
-      if (used !== undefined && niced !== undefined) groups.set(name, { weight, ticks: (Number(used) - Number(niced)) / USEC_PER_TICK })
+      const used = /^usage_usec (\d+)$/m.exec(stat)?.[1]
+      if (used !== undefined) groups.set(name, { weight, ticks: Number(used) / USEC_PER_TICK })
     } catch {
       // the group has ended, or has no processor controller
     }
@@ -400,6 +399,13 @@ export const STRESS_YIELD_MS = 15 * 60_000
 export const FULL_YIELD_MS = 15 * 60_000
 
 /**
+ * How long a run that stands back lets the others go first (T-P6-447). After that it starts without looking at them, so landings that follow one another
+ * for hours cannot keep it out. The first of them needs no idle processor: a scope with a low weight takes little from a landing. Nor does the first of
+ * the others, for other users can fill the processor for as long as they like. The memory counts for all.
+ */
+export const LOW_YIELD_MS = 30 * 60_000
+
+/**
  * The tickets in the order of the queue: a full check that has waited for `FULL_YIELD_MS`, trains, then by arrival, and behind them the stress parts that have waited for
  * less than `STRESS_YIELD_MS`. Every waiter must see the same order, or two of them could each wait for the other: while the
  * ticket of a `heavy.mjs` from before that rule is there, which goes by arrival alone, all go by arrival. For the full check its own
@@ -440,18 +446,38 @@ export function nextInQueue(live, waiting, limits = RUN_LIMITS) {
   return null
 }
 
-/** The live queued runs of `dir`: `{ name, kind, owner }`. The kind comes from the name, so an unreadable owner still counts. */
+/** A run that stands back has room beside less than `limit` live runs, and always when it is the only one of its sort. */
+const lowFits = (live, limit) => live.length < limit || !live.some((run) => run.low)
+
+/**
+ * Whether `run` is next (T-P6-447). `live` holds `{ kind, low }` of every live run, `waiting` is the ordered queue with `run` in it.
+ *
+ * A run that stands back holds no place that another run waits for: the others count neither the live runs that stand back nor the waiting ones. It
+ * takes a place that they leave free, lets every run before it in the queue go first until it has waited for `LOW_YIELD_MS`, and one of them may always be live.
+ */
+export function mayStart(run, live, waiting, now = Date.now(), limits = RUN_LIMITS) {
+  const others = waiting.filter((other) => other.low !== true)
+  const kinds = live.filter(({ low }) => !low).map(({ kind }) => kind)
+  if (run.low !== true) return nextInQueue(kinds, others, limits)?.token === run.token
+  if (!lowFits(live, limits.together) || waiting.find((other) => other.low === true)?.token !== run.token) return false
+  if (now - run.startedAt >= LOW_YIELD_MS) return true
+  // As for the other suites: a full check that waits for a live full check holds nothing back.
+  const before = waiting.slice(0, waiting.findIndex((other) => other.token === run.token))
+  return before.every((other) => other.kind === "full" && other.train !== true && kinds.includes("full"))
+}
+
+/** The live queued runs of `dir`: `{ name, kind, low, owner }`. Kind and sort come from the name, so an unreadable owner still counts. */
 function liveRuns(dir) {
   return occupants(dir).flatMap((name) => {
-    const kind = SLOT_NAME.exec(name)?.[1]
-    return kind === undefined ? [] : [{ name, kind, owner: readOwner(path.join(dir, name)) }]
+    const [, low, kind] = SLOT_NAME.exec(name) ?? []
+    return kind === undefined ? [] : [{ name, kind, low: low !== undefined, owner: readOwner(path.join(dir, name)) }]
   })
 }
 
 /** Why the head of the queue has no place, or null when the limits leave it one. */
-function noPlace(live, waiting) {
-  if (waiting.length === 0 || nextInQueue(live, waiting.slice(0, 1)) !== null) return null
-  const count = (kind) => live.filter((run) => run === kind).length
+function noPlace(live, head) {
+  if (head.low === true ? lowFits(live, RUN_LIMITS.together) : nextInQueue(live.filter(({ low }) => !low).map(({ kind }) => kind), [head]) !== null) return null
+  const count = (kind) => live.filter((run) => run.kind === kind && (head.low === true || !run.low)).length
   return `no place beside the live runs (full: ${count("full")}, suite: ${count("suite")})`
 }
 
@@ -463,11 +489,13 @@ const describeOwner = (owner) => (owner === null ? "unreadable owner" : `pid ${o
 /** What runs and what waits, one line each (`heavy.mjs --status`). A run that is next has written into its ticket why it waits. */
 export function describeQueue(dir) {
   const waiting = queue(dir)
-  const full = noPlace(liveRuns(dir).map((run) => run.kind), waiting)
-  const why = (owner, index) => (index === 0 && full !== null ? full : owner.waitsFor)
+  const live = liveRuns(dir)
+  // The first run of each sort: a run that stands back is no head for the others.
+  const heads = [waiting.find((run) => run.low !== true), waiting[0]]
+  const why = (owner) => (heads.includes(owner) ? noPlace(live, owner) : null) ?? owner.waitsFor
   return [
     ...occupants(dir).map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`),
-    ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : ""} ${describeOwner(owner)}${why(owner, index) ? `; ${why(owner, index)}` : ""}`),
+    ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : owner.low === true ? " (stands back)" : ""} ${describeOwner(owner)}${why(owner) ? `; ${why(owner)}` : ""}`),
   ]
 }
 
@@ -491,13 +519,14 @@ export class SlotTimeoutError extends Error {}
  *
  * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head (but see `FULL_YIELD_MS`), `stress: true`
  * lets the other runs pass for a time (`arrange`). A guard is
- * optional: with `minIdle` the run also waits until at least that share of the processor was idle, or used by groups that give way to it
- * (`low` of a reading of `readCpu`), over the last `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
+ * optional: with `minIdle` the run also waits (but not when `low` is given and no live run has the same value: T-P6-447) until at least that share of the
+ * processor was idle, or used by groups that give way to it (`low` of a reading of `readCpu`), over the last `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
  * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
  * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
  * nothing else held it back; a reading that cannot be taken holds nothing back. `slot.measure` is what the guard read; the owner
  * record keeps it as `measure`.
+ * With `low: true` the run stands back (T-P6-447, `mayStart`): it holds none of the places that the others wait for, with a kind or without.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command).
  */
 export async function acquireSlot(opts = {}) {
@@ -506,6 +535,7 @@ export async function acquireSlot(opts = {}) {
   if (kind !== null && !RUN_KINDS.includes(kind)) throw new RangeError(`run kind must be one of ${RUN_KINDS.join(", ")}, got "${kind}"`)
   const slots = kind === null ? (opts.slots ?? slotCapacity()) : kind === "full" ? RUN_LIMITS.full : RUN_LIMITS.together
   if (!Number.isInteger(slots) || slots < 1) throw new RangeError(`slot capacity must be an integer >= 1, got ${slots}`)
+  const sort = opts.low === true ? "low-" : ""
   const log = opts.log ?? (() => {})
   const timeoutMs = opts.timeoutMs ?? null // null = wait forever; run-check passes a bound
   if (timeoutMs !== null && (!Number.isFinite(timeoutMs) || timeoutMs < 0)) throw new RangeError(`slot wait timeout must be a number >= 0, got ${timeoutMs}`)
@@ -515,7 +545,7 @@ export async function acquireSlot(opts = {}) {
   const token = randomBytes(8).toString("hex")
   let owner = {
     ...(opts.owner ?? {}),
-    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ages: true }),
+    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ...(opts.low === undefined ? {} : { low: opts.low }), ages: true }),
     token,
     pid: process.pid,
     host: os.hostname(),
@@ -577,7 +607,8 @@ export async function acquireSlot(opts = {}) {
     shortAt = null
     const live = liveRuns(dir)
     const waiting = queue(dir)
-    if (nextInQueue(live.map((run) => run.kind), waiting)?.token !== token) return `place ${waiting.findIndex((run) => run.token === token) + 1} of ${waiting.length} in the queue`
+    const seen = opts.low === true ? waiting : waiting.filter((run) => run.low !== true)
+    if (!mayStart(owner, live, waiting)) return `place ${seen.findIndex((run) => run.token === token) + 1} of ${seen.length} in the queue`
     if (meter === null && opts.maxLoad === undefined) return null
     const minMemory = opts.minMemory + (kind === "suite" ? (opts.memoryPerLiveSuite ?? 0) * live.filter((run) => run.kind === "suite").length : 0)
     const memoryReadings = [
@@ -594,10 +625,12 @@ export async function acquireSlot(opts = {}) {
       if (cpu.share === null) return `${NEXT}measuring how much of the processor is idle`
       const yielded = cpu.yielded > 0 ? ` and ${percent(cpu.yielded)} was used by runs of low weight that give way,` : ""
       processor = `${percent(cpu.share)} of the processor was idle${yielded} over the last ${Math.round(cpu.ms / 1000)} s`
-      if (cpu.share + cpu.yielded < opts.minIdle) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
+      const alone = opts.low !== undefined && !live.some((run) => run.low === opts.low)
+      if (cpu.share + cpu.yielded < opts.minIdle && !alone) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
     }
     const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
-    const last = Math.max(0, ...live.map((run) => run.owner?.admittedAt ?? 0))
+    // What a run that stands back uses is free for the others at once, so its start gives them nothing to wait for.
+    const last = Math.max(0, ...live.filter((run) => opts.low !== false || !run.low).map((run) => run.owner?.admittedAt ?? 0))
     if (Math.abs(Date.now() - last) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
     measure = [processor, ...memoryReadings.map(({ reading }) => reading)].join(", ")
     const short = memoryReadings.filter(({ lack }) => lack !== "")
@@ -624,7 +657,7 @@ export async function acquireSlot(opts = {}) {
       reason = heldBack()
       if (reason !== null) return explain(reason)
       writeOwner(mine, { admittedAt: Date.now(), measure, waitsFor: null })
-      const slot = take(`slot-${kind}-`, slots)
+      const slot = take(`slot-${sort}${kind}-`, slots)
       return slot === null ? { reason: "its slot names are taken" } : { slot: { ...slot, measure } }
     } finally {
       gate.release()
@@ -660,7 +693,9 @@ export async function acquireSlot(opts = {}) {
       reapStaleSlots(dir)
       let reason = null
       if (kind === null) {
-        const slot = take("slot-", slots)
+        // One that stands back leaves the others all their places, as in the queue.
+        const live = opts.low === true ? occupants(dir).flatMap((name) => ((found) => (found === null ? [] : [{ low: found[1] !== undefined }]))(/^slot-(low-)?\d+/.exec(name))) : []
+        const slot = opts.low === true && !lowFits(live, slots) ? null : take(`slot-${sort}`, slots)
         if (slot !== null) return slot
       } else {
         const outcome = await admit()

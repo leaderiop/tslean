@@ -539,6 +539,7 @@ export const SPAWNING_TESTS = [
   "tests/gate-table.test.ts",
   "tests/heavy-guards.test.ts",
   "tests/long-run-options.test.ts",
+  "tests/leftovers.test.ts",
   "tests/heavy-queue.test.ts",
   "tests/memory-scope.test.ts",
   "tests/temporary-room.test.ts",
@@ -743,6 +744,9 @@ export default defineConfig({
   test: {
     isolate: false,
     pool: "forks",
+    // A run that nobody started through the queue stands back behind the landings (T-P6-447). Then: what a test file leaves alive makes the run red (T-P6-452).
+    globalSetup: ["scripts/lib/stand-back.mjs", "scripts/lib/leftovers-global.mjs"],
+    setupFiles: ["scripts/lib/leftovers-setup.mjs"],
     sequence: { sequencer: LongestFirstSequencer },
     projects: PROJECT_DEFINITIONS.map((definition) => ({
       extends: true,

@@ -144,7 +144,7 @@ describe.runIf(linux)("shared modules", () => {
     const settings = (await testFiles(root)).get(A)!
     const real = buildTracer(store)
     const tracer = path.join(dir, "tracer")
-    writeFileSync(tracer, `#!/bin/sh\nlog=$1\n'${real}' "$@"\nstatus=$?\n${broken}\nexit $status\n`, { mode: 0o755 })
+    writeFileSync(tracer, `#!/bin/sh\nlog=$3\n'${real}' "$@"\nstatus=$?\n${broken}\nexit $status\n`, { mode: 0o755 })
     const env = environment()
     await new Promise((resolve) => setTimeout(resolve, 40))
     return withScratch(root, async () => {

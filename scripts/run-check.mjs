@@ -84,7 +84,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
-import { describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
+import { belowGate, describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
@@ -571,13 +571,14 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
     finish(4)
   }
   let slot
+  const standsBack = kind === null && !belowGate() // a single step by hand: nobody waits for it
   await mustPass("slot-wait", async () => {
     try {
       slot = await acquireSlot({
         dir: slotDir,
-        ...(kind === null ? { slots } : { kind }),
+        ...(kind === null ? { slots, low: standsBack } : { kind }),
         timeoutMs: waitMin * 60_000,
-        owner: { label: `pnpm check in ${ROOT}`, task: path.basename(ROOT) },
+        owner: { label: `${kind === null ? `run-check.mjs ${process.argv.slice(2).join(" ").slice(0, 200)}${belowGate() ? ", of a gate," : ""}` : "pnpm check"} in ${ROOT}`, task: path.basename(ROOT) },
         log: (message) => console.error(`run-check: ${message}`),
       })
     } catch (error) {
@@ -592,7 +593,7 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
   if (kind !== null) capTestWorkers(process.env, kind)
   liveDir = path.join(runTmp, "live")
   process.env[LIVE_DIR] = liveDir
-  memoryScope = enterScope(memoryLimit)
+  memoryScope = enterScope(memoryLimit, { low: standsBack })
   if (memoryScope === null) console.error("run-check: no scope of systemd here: nothing limits the memory of this check")
   else if (!memoryScope.inside) console.error("run-check: systemd has not moved this check into its scope in 10 s: what starts before that has no limit on its memory")
   console.log(`run-check: heavy phase holds ${slot.name}${kind === null ? ` of ${slots}` : ""} in ${slotDir}`)
@@ -653,7 +654,12 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = 
     console.error("ratchet: vitest exited 0 but the report contains failing tests; the report cannot be trusted")
     sound = false
   }
-  if (vitestStatus !== 0 && failedTests === 0 && verdict.fileFailures.length === 0) {
+  // Each is named above with its test file (scripts/lib/leftovers-global.mjs).
+  const left = /LEFT ALIVE \d+ process(?:es)?/.exec(text)?.[0]
+  if (vitestStatus !== 0 && left !== undefined) {
+    console.error(`ratchet: ${left} at the end of the vitest run: that fails the run even when every test passed`)
+    sound = false
+  } else if (vitestStatus !== 0 && failedTests === 0 && verdict.fileFailures.length === 0) {
     console.error(`ratchet: vitest exited ${vitestStatus} with no failing test in its report (crash, timeout or unhandled error)`)
     sound = false
   }

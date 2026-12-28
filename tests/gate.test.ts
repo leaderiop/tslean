@@ -356,6 +356,28 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate("--wait")).toEqual({ status: 0, out: expect.stringContaining("green front-stress") })
   })
 
+  it("a gate that is ended takes the stress part with it that it started; one that ends leaves it running", async () => {
+    const { dir, gate, start, ran, commit, work } = world({ "front/x": "1", "a/x": "1" })
+    for (const file of ["first-is-enough", "hold-stress", "slow", "hold-a"]) writeFileSync(path.join(dir, file), "")
+    const child = start()
+    const notes = path.join(dir, "ran.txt")
+    const has = (line: string) => existsSync(notes) && readFileSync(notes, "utf8").split("\n").includes(line)
+    await until(() => has("start stress") && has("start a"))
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    child.kill("SIGTERM")
+    expect(await ended).toBe(143)
+    await until(() => /missing +front-stress [^\n]*\n[^\n]*\n +it was interrupted/.test(gate("--list").out))
+    for (const file of ["hold-stress", "slow", "hold-a"]) rmSync(path.join(dir, file))
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    expect(ran()).not.toContain("end stress")
+    writeFileSync(path.join(dir, "hold-stress"), "")
+    commit(work, { "front/x": "2" })
+    expect(gate().status).toBe(0)
+    expect(gate("--list").out).toMatch(/running +front-stress/)
+    rmSync(path.join(dir, "hold-stress"))
+    expect(gate("--wait").status).toBe(0)
+  })
+
   it("a red stress part refuses the merge when it is known, and --wait says that main is red; --whole-front asks nobody", () => {
     const { dir, gate, ran } = world({ "front/x": "1", ...DONE })
     writeFileSync(path.join(dir, "first-is-enough"), "")

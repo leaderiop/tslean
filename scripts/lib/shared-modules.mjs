@@ -46,7 +46,7 @@ export async function prepareModules({ root, modules, settings, tracer, env = pr
     const list = path.join(folder, "files.json")
     writeFileSync(list, JSON.stringify(modules.map((file) => path.join(root, file))))
     const run = await runAlone({ root, file: list, settings, env, tracer, signal, modules: folder, program: "shared-modules-run.mjs" })
-    const log = run.ended === 0 ? readLog(run.log, { root, own: [run.own, folder], gitFolders: gitFoldersOf(root), tools: toolFolders(env) }) : { none: `the run that makes them ended with ${run.ended}: ${run.output.slice(-1000)}` }
+    const log = run.ended === 0 && run.spent === null ? readLog(run.log, { root, own: [run.own, folder], gitFolders: gitFoldersOf(root), tools: toolFolders(env) }) : { none: `the run that makes them ended with ${run.ended}: ${run.output.slice(-1000)}` }
     if (log.none !== null) throw new Error(log.none)
     chmodSync(entries, 0o500)
     const made = stateOf(entries)

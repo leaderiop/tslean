@@ -12,7 +12,8 @@
  * and no other; only a full check that has waited 15 minutes goes before it. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * or used by programs of a low weight (`CPUWeight` of at most 20) in the same slice, which give way to it: their part without what their weights leave them,
  * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
- * a pause of 60 s. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
+ * a pause of 60 s. A suite without `--train` stands back (T-P6-447): its scope has a low weight, the time it uses is free for the others,
+ * it holds no place that a landing or a full check waits for, and after 30 minutes it starts beside them. The first of these suites, and the first of all other runs, start also on a busy processor. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
  * machine must not be waiting for its swap (T-P6-282, MAX_START_PRESSURE); a run waits 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
  * TSL_VITEST_WORKERS.
  *
@@ -115,26 +116,29 @@ function watchdog(group) {
 const readMemory = () => readAvailableMemory((process.env.TSL_SLOT_DIR && process.env.TSL_HEAVY_MEMINFO) || undefined)
 const readPressure = () => readMemoryPressure((process.env.TSL_SLOT_DIR && process.env.TSL_HEAVY_PRESSURE) || undefined)
 
+/** Somebody waits for a landing and for the check of main; the others stand back, and do not start on top of each other. */
+const waits = (kind, train) => train || kind === "full"
+
 /**
- * Reads the processor, with what the groups of low weight beside the scope of this run use. Without a scope a run has no weight of its own, and
- * nothing counts as giving way. With a private slot directory only made-up groups are read.
+ * Reads the processor, with what the groups of low weight beside the scope of this run use. For a run that stands back nothing gives way, nor for one without
+ * a scope, which has no weight of its own. With a private slot directory only made-up groups are read.
  */
-function processorReader() {
-  const slice = process.env.TSL_SLOT_DIR ? process.env.TSL_HEAVY_SLICE || null : knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : sliceOfRuns()
+function processorReader(low) {
+  const slice = low ? null : process.env.TSL_SLOT_DIR ? process.env.TSL_HEAVY_SLICE || null : knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : sliceOfRuns()
   return () => {
-    const cpu = readCpuTimes()
+    const cpu = readCpuTimes((process.env.TSL_SLOT_DIR && process.env.TSL_HEAVY_STAT) || undefined)
     return cpu === null || slice === null ? cpu : { ...cpu, low: readLowWeight(slice) }
   }
 }
 
 /** The guard of this queue for a run of `kind`. A load limit that somebody sets replaces all of it. */
-function startGuard(kind) {
+function startGuard(kind, train) {
   const maxLoad = knob("TSL_HEAVY_MAX_LOAD", undefined)
   if (maxLoad !== undefined) return { maxLoad }
   return {
     minIdle: knob("TSL_HEAVY_MIN_IDLE", MIN_START_IDLE),
     idleWindowMs: knob("TSL_HEAVY_IDLE_WINDOW_MS", IDLE_WINDOW_MS),
-    readCpu: processorReader(),
+    readCpu: processorReader(kind !== undefined && !waits(kind, train)),
     maxLoad: MAX_START_LOAD,
     minMemory: START_MEMORY[kind],
     memoryPerLiveSuite: MEMORY_PER_LIVE_SUITE,
@@ -288,14 +292,19 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 /** How a run ends that died of its memory: as after the SIGKILL it was, never 0. */
 const OUT_OF_MEMORY = 137
 
+/** The commit of this worktree, null outside a repository. */
+const headNow = () => spawnSync("git", ["rev-parse", "--short=9", "HEAD"], { encoding: "utf8" }).stdout?.trim() || null
+const headAtFirst = headNow()
+
 const queued = Date.now()
 const slot = await acquireSlot({
   dir,
   kind,
   train,
   stress,
+  low: !waits(kind, train),
   signals: false,
-  ...startGuard(kind),
+  ...startGuard(kind, train),
   settleMs: knob("TSL_HEAVY_SETTLE_MS", undefined),
   pollMs: knob("TSL_HEAVY_POLL_MS", 2000),
   owner: { label: `${command.join(" ")} in ${process.cwd()}` },
@@ -303,6 +312,8 @@ const slot = await acquireSlot({
 })
 // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
 const startedAt = Date.now()
+const head = headNow()
+if (head !== headAtFirst) console.error(`heavy: THE WORKTREE HAS MOVED while this run waited, from ${headAtFirst} to ${head}: it judges ${head}`)
 const suite = lookUp()
 requireRoom()
 const plain = commandOfSuite()
@@ -321,7 +332,7 @@ delete env.INVOCATION_ID // of the unit this runs in: no part of a run
 if (suite?.key !== undefined) markSuite(records, suite.key, run)
 // A command that is missing starts in no scope: the error of `spawn` below names it.
 const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
-const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit)
+const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train) })
 console.error(`heavy: this run may take ${limit} GiB of memory (${scope === null ? "no scope of systemd here: its processes are added up twice a second" : scope.unit})`)
 const [program, ...programArguments] = [...(scope?.words ?? []), ...plain, ...reportsLive(plain)]
 const running = spawn(program, programArguments, { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })

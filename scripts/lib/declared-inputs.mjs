@@ -289,7 +289,7 @@ export function startViews(root, directory, textOf = () => SPOILED) {
  * Runs a file that is declared with `reads` in its view, and returns its record as `measure` does. A skipped test may be one that cannot
  * run in a view: then there is no key.
  */
-async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, kills }) {
+async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, kills, limitMs }) {
   const harm = harmSince(kills)
   // Before the view is made: it holds the texts of now, and a change after this moment ends the key.
   const startedAt = Date.now()
@@ -299,19 +299,19 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const inView = async (how, clock) => {
     const view = views.view(file, list, { alone: true, ...how })
     try {
-      return await runAlone({ root, file, settings, env, signal, wrap: view.wrap, clock })
+      return await runAlone({ root, file, settings, env, signal, wrap: view.wrap, clock, limitMs })
     } finally {
       view.remove()
     }
   }
   const none = []
   let run = await inView({}, declared.clock !== true)
-  if (!run.green && declared.clock !== true) {
+  if (!run.green && declared.clock !== true && run.spent === null) {
     none.push("depends on the date")
     run = await inView({}, false)
   }
   const read = { ...list, installed: [], seen: new Map(), startedAt }
-  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms, read }
+  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, spent: run.spent, ms: run.ms, read }
   const { ms, counts } = run
   const gone = await inView({ gone: true }, false)
   if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ms: ms + gone.ms, read }

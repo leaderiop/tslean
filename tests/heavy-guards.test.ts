@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, arrange, defaultSlotDir, FULL_YIELD_MS, idleMeter, idleShare, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, arrange, defaultSlotDir, FULL_YIELD_MS, idleMeter, idleShare, LOW_YIELD_MS, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
@@ -89,6 +89,68 @@ describe("which run is next", () => {
     expect(next(["full", "suite", "suite", "suite"], [full, suite])).toBe(null)
     expect(next(["full"], [train, suite])).toBe(null)
     expect(next(["suite", "suite", "suite", "suite"], [suite, full])).toBe(null)
+  })
+})
+
+describe("a run that stands back holds no place that another run waits for (T-P6-447)", () => {
+  const NOW = 10_000_000_000
+  type Ticket = { token: string; kind: string; low: boolean; startedAt: number; train?: boolean; stress?: boolean }
+  const ticket = (token: string, minutesAgo: number, extra: object = {}): Ticket => ({ token, kind: "suite", low: false, train: false, stress: false, startedAt: NOW - minutesAgo * 60_000, ...extra })
+  const low = (token: string, minutesAgo: number, extra: object = {}) => ticket(token, minutesAgo, { low: true, ...extra })
+  const lows = (count: number) => Array.from({ length: count }, () => ({ kind: "suite", low: true }))
+  const others = (count: number, kind = "suite") => Array.from({ length: count }, () => ({ kind, low: false }))
+  /** The tokens of all waiting runs that may start now. */
+  const next = (live: { kind: string; low: boolean }[], ...waiting: Ticket[]) => arrange(waiting, NOW).filter((run: Ticket) => mayStart(run, live, arrange(waiting, NOW), NOW)).map((run: Ticket) => run.token)
+
+  it("a landing starts beside four live runs that stand back, and so does a full check", () => {
+    expect(next(lows(4), ticket("landing", 0, { train: true }))).toEqual(["landing"])
+    expect(next(lows(4), ticket("full", 0, { kind: "full" }))).toEqual(["full"])
+    expect(next([...lows(4), ...others(3)], ticket("landing", 0, { train: true }))).toEqual(["landing"])
+    expect(next(others(4), ticket("landing", 0, { train: true })), "its own sort does hold places").toEqual([])
+  })
+  it("a landing does not wait for one that stands back and is before it in the queue", () => {
+    const waited = LOW_YIELD_MS / 60_000
+    expect(next(lows(4), low("low", waited + 5), ticket("landing", 0, { train: true }))).toEqual(["landing"])
+    expect(next(lows(4), low("low", 9), ticket("full", 0, { kind: "full" }))).toEqual(["full"])
+  })
+  it("one that stands back takes a place that is free, after all that are before it", () => {
+    expect(next([...others(1), ...lows(2)], low("low", 1), low("later", 0))).toEqual(["low"])
+    expect(next([...others(1), ...lows(3)], low("low", 1))).toEqual([])
+    expect(next(others(4), low("low", 1)), "the first of them needs no place").toEqual(["low"])
+    expect(next(others(4), low("low", 1), ticket("landing", 0, { train: true }))).toEqual([])
+    expect(next(others(1), low("low", 1), ticket("landing", 0, { train: true }))).toEqual(["landing"])
+    expect(next(others(1, "full"), low("low", 1), ticket("full", 2, { kind: "full" })), "a second full check waits for the first, not for this").toEqual(["low"])
+  })
+  it("after a time it starts beside landings that follow one another for hours", () => {
+    const waited = LOW_YIELD_MS / 60_000
+    const landing = ticket("landing", 0, { train: true })
+    expect(next(others(4), low("low", waited), landing)).toEqual(["low"])
+    expect(next(others(4), low("low", waited - 0.01), landing)).toEqual([])
+    expect(next(others(4), low("stress", waited, { stress: true }), landing), "a stress part too").toEqual(["stress"])
+    expect(next([...others(4), ...lows(1)], low("low", waited), landing), "one at a time").toEqual([])
+  })
+  it("the slots say it: four live suites that stand back, then a landing at once, with or without a kind", async () => {
+    const live = []
+    for (let index = 0; index < 4; index++) live.push(await acquireSlot({ dir: slots, kind: "suite", low: true, settleMs: 0, pollMs: 20 }))
+    expect(names("slot-")).toEqual(["slot-low-suite-0", "slot-low-suite-1", "slot-low-suite-2", "slot-low-suite-3"])
+    await expect(acquireSlot({ dir: slots, kind: "suite", low: true, timeoutMs: 0 })).rejects.toThrow(/place 1 of 1 in the queue/)
+    live.push(await acquireSlot({ dir: slots, kind: "suite", train: true, low: false, timeoutMs: 0 }))
+    expect(live.at(-1)!.name).toBe("slot-suite-0")
+    // The steps have places of their own.
+    live.push(await acquireSlot({ dir: slots, slots: 1, low: true, timeoutMs: 0 }))
+    await expect(acquireSlot({ dir: slots, slots: 1, low: true, timeoutMs: 0 })).rejects.toThrow(SlotTimeoutError)
+    live.push(await acquireSlot({ dir: slots, slots: 1, low: false, timeoutMs: 0 }))
+    expect(live.slice(-2).map(({ name }) => name)).toEqual(["slot-low-0", "slot-0"])
+    for (const slot of live) slot.release()
+    expect(names("slot-")).toEqual([])
+  })
+  it("the start of one that stands back gives a landing no pause", async () => {
+    const room = { dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 50, pollMs: 20, settleMs: 60_000 }
+    const first = await acquireSlot({ ...room, low: true, readCpu: processor(1).read })
+    const landing = await acquireSlot({ ...room, low: false, train: true, readCpu: processor(1).read, timeoutMs: 10_000 })
+    await heldBackBy(/started less than 60 s ago/, (stoppable) => acquireSlot({ ...room, low: false, readCpu: stoppable(processor(1).read) }))
+    landing.release()
+    first.release()
   })
 })
 
@@ -242,6 +304,24 @@ describe("the idle guard (T-P6-136)", () => {
     expect(Number.parseFloat(slot.measure!)).toBeGreaterThanOrEqual(25)
     slot.release()
   })
+  it("one suite that stands back starts on a busy processor, a second one waits until the first has ended (T-P6-447)", async () => {
+    const busy = (stoppable = (read: () => { idle: number; total: number } | null) => read) => guarded(stoppable(processor(0).read), 60, { low: true, settleMs: 0 })
+    const first = await busy()
+    await heldBackBy(/^0\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, busy)
+    first.release()
+    ;(await busy()).release()
+    const landing = await guarded(processor(1).read, 1)
+    ;(await busy()).release() // beside a landing it starts
+    landing.release()
+  })
+  it("the first landing starts on a processor that others fill, the next one waits for room", async () => {
+    const landing = (stoppable = (read: () => { idle: number; total: number } | null) => read) => guarded(stoppable(processor(0).read), 60, { low: false, settleMs: 0 })
+    const low = await guarded(processor(1).read, 1, { low: true })
+    const first = await landing()
+    await heldBackBy(/^0\.0 % of the processor was idle/, landing)
+    low.release()
+    first.release()
+  })
   it("a run starts at the bound", async () => {
     let ticks = 0
     const slot = await guarded(() => ({ idle: ++ticks, total: ticks * 4 }), 60)
@@ -277,32 +357,31 @@ describe("the idle guard (T-P6-136)", () => {
       writeFileSync(file, text)
       return readCpuTimes(file)
     }
-    expect(read("cpu  1 2 4 8 16 32 64 128 256 512\ncpu0 9 9 9 9 9 9 9 9 9 9\n"), "iowait and niced time are free for a run, guest time is not counted twice").toEqual({ idle: 26, total: 255 })
+    expect(read("cpu  1 2 4 8 16 32 64 128 256 512\ncpu0 9 9 9 9 9 9 9 9 9 9\n"), "iowait is free for a run, niced time is not (T-P6-447), guest time is not counted twice").toEqual({ idle: 24, total: 255 })
     for (const text of ["", "intr 1 2 3 4 5 6 7 8\n", "cpu  1 2 3 4\n", "cpu  1 2 3 x 5 6 7 8\n"]) expect(read(text), text).toBe(null)
     expect(idleShare({ idle: 1, total: 4 }, { idle: 2, total: 8 })).toBe(0.25)
     expect(idleShare({ idle: 1, total: 4 }, { idle: 1, total: 4 })).toBe(null)
   })
   describe("runs of low weight", () => {
-    const group = (name: string, weight: string, usage: number, niced: number | null = 0) => {
+    const group = (name: string, weight: string, usage: number) => {
       mkdirSync(path.join(dir, "slice", name), { recursive: true })
       writeFileSync(path.join(dir, "slice", name, "cpu.weight"), `${weight}\n`)
-      writeFileSync(path.join(dir, "slice", name, "cpu.stat"), `usage_usec ${usage}\nuser_usec 1\nsystem_usec 2\n${niced === null ? "" : `nice_usec ${niced}\n`}`)
+      writeFileSync(path.join(dir, "slice", name, "cpu.stat"), `usage_usec ${usage}\nuser_usec 1\nsystem_usec 2\nnice_usec 400000\n`)
     }
     const low = (groups: Record<string, [weight: number, ticks: number]>) => new Map(Object.entries(groups).map(([name, [weight, ticks]]) => [name, { weight, ticks }]))
     const start = { idle: 0, total: 0 }
 
     it("reads the groups beside the run whose weight is at most a fifth of its own", () => {
       group("five.scope", "5", 1_000_000)
-      group("twenty.scope", "20", 1_000_000, 400_000)
+      group("twenty.scope", "20", 600_000)
       group("above.scope", "21", 1_000_000)
       group("normal.scope", "100", 1_000_000)
       group("idle-class.scope", "0", 1_000_000)
       group("empty.scope", "", 1_000_000)
-      group("no-niced-time.scope", "5", 1_000_000, null)
       group("normal.scope/below.scope", "5", 1_000_000)
       mkdirSync(path.join(dir, "slice", "no-controller.scope"))
       writeFileSync(path.join(dir, "slice", "cpu.weight"), "5\n")
-      expect(readLowWeight(path.join(dir, "slice")), "niced time is idle already").toEqual(low({ "five.scope": [5, 100], "twenty.scope": [20, 60] }))
+      expect(readLowWeight(path.join(dir, "slice")), "niced or not: its weight is what counts").toEqual(low({ "five.scope": [5, 100], "twenty.scope": [20, 60] }))
       expect(readLowWeight(path.join(dir, "no-such-slice"))).toEqual(new Map())
     })
     it("counts what the weights take from them, not all they use", () => {

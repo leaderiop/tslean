@@ -32,9 +32,14 @@
  * those this file knows. A program of another architecture is killed: its calls have other numbers. In all these cases
  * nothing is missed in silence.
  *
+ * A process that outlives the command would hold this one for ever (T-P6-452). `trace -g <ms> <log> <command>` gives what is left that much time
+ * after the end of the command, then ends it, and writes a line for each to `<log>.left`: its number, its age in seconds, its command line. The exit
+ * code is 124 then. Without `-g` it waits for all of them. The last line of that file is how many ms all of them took to end.
+ *
  * Linux on x86-64 only. Elsewhere this file does not compile, nothing is measured, and every test file runs.
  */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -59,11 +64,13 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/time.h>
 #include <sys/vfs.h>
 #include <sys/uio.h>
 #include <sys/un.h>
 #include <sys/user.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef __x86_64__
@@ -1161,14 +1168,82 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
   t->call = NULL;
 }
 
+static long now_ms(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_BOOTTIME, &t);
+  return t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+/* Reads /proc/<pid>/<name>, at most `size` - 1 bytes. */
+static ssize_t read_proc(pid_t pid, const char *name, char *text, size_t size) {
+  char path[64];
+  snprintf(path, sizeof path, "/proc/%d/%s", pid, name);
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  ssize_t length = fd < 0 ? -1 : read(fd, text, size - 1);
+  if (fd >= 0) close(fd);
+  text[length < 0 ? 0 : length] = 0;
+  return length;
+}
+
+static long field_of(const char *status, const char *name) {
+  const char *at = strstr(status, name);
+  return at == NULL ? -1 : strtol(at + strlen(name), NULL, 10);
+}
+
+/* Ends every process that is still traced, and writes each to `left` the first time. How many there were. */
+static int end_all(FILE *left) {
+  static pid_t seen[4096];
+  static size_t many = 0;
+  int found = 0;
+  DIR *proc = opendir("/proc");
+  if (proc == NULL) return 0;
+  for (struct dirent *entry; (entry = readdir(proc)) != NULL;) {
+    pid_t pid = (pid_t)strtol(entry->d_name, NULL, 10);
+    static char text[8192];
+    if (pid <= 0 || read_proc(pid, "status", text, sizeof text) <= 0 || field_of(text, "TracerPid:") != getpid() || (strstr(text, "State:\tZ") != NULL && field_of(text, "Threads:") <= 1)) continue; /* a dead one; with threads left only its first thread is */
+    found++;
+    size_t at = 0;
+    while (at < many && seen[at] != pid) at++;
+    if (at == many && many < sizeof seen / sizeof *seen) {
+      seen[many++] = pid;
+      long long started = 0;
+      if (read_proc(pid, "stat", text, sizeof text) > 0 && strrchr(text, ')') != NULL) sscanf(strrchr(text, ')') + 2, "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %*u %*u %*d %*d %*d %*d %*d %*d %lld", &started);
+      long age = now_ms() / 1000 - (long)(started / sysconf(_SC_CLK_TCK));
+      ssize_t length = read_proc(pid, "cmdline", text, sizeof text);
+      for (ssize_t i = 0; i < length - 1; i++)
+        if (text[i] == 0 || text[i] == '\n') text[i] = ' ';
+      fprintf(left, "%d %ld %s\n", pid, age, text);
+    }
+    kill(pid, SIGKILL);
+  }
+  closedir(proc);
+  return found;
+}
+
+static void tick(int signal_number) { (void)signal_number; }
+
 int main(int argc, char **argv) {
+  long grace = -1;
+  if (argc > 2 && strcmp(argv[1], "-g") == 0) {
+    grace = strtol(argv[2], NULL, 10);
+    argv[2] = argv[0];
+    argv += 2;
+    argc -= 2;
+  }
   if (argc < 3) {
-    fprintf(stderr, "usage: %s <log> <command> [argument...]\n", argv[0]);
+    fprintf(stderr, "usage: %s [-g <ms>] <log> <command> [argument...]\n", argv[0]);
     return 125;
   }
   out = fopen(argv[1], "we");
   if (out == NULL) die(argv[1]);
   setvbuf(out, NULL, _IOFBF, 1 << 20);
+  FILE *left = NULL;
+  if (grace >= 0) {
+    char name[PATH_MAX];
+    snprintf(name, sizeof name, "%s.left", argv[1]);
+    left = fopen(name, "we");
+    if (left == NULL) die(name);
+  }
   int ready[2];
   if (pipe2(ready, O_CLOEXEC) != 0) die("pipe");
   pid_t child = fork();
@@ -1189,17 +1264,30 @@ int main(int argc, char **argv) {
   if (write(ready[1], "g", 1) != 1) die("pipe");
   /* The signals that end a run go to the command; this process stays to the end of its log. */
   signal(SIGINT, SIG_IGN);
-  int code = 125;
+  int code = 125, over = 0;
+  long ended = 0;
   for (;;) {
     int status;
     pid_t tid = waitpid(-1, &status, __WALL);
+    int why = errno; /* of waitpid: `end_all` changes it */
+    /* Also while the others keep this loop busy: one that computes and starts processes is no reason to wait. */
+    if (grace >= 0 && ended != 0 && now_ms() - ended >= grace) over += end_all(left);
     if (tid < 0) {
-      if (errno == EINTR) continue;
+      if (why == EINTR) continue;
       break;
     }
     if (WIFEXITED(status) || WIFSIGNALED(status)) {
       forget(tid);
-      if (tid == child) code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+      if (tid == child) {
+        code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+        ended = now_ms();
+        if (grace >= 0) {
+          struct sigaction wake = {.sa_handler = tick}; /* waitpid comes back with EINTR */
+          struct itimerval every = {{0, 100000}, {0, 100000}};
+          sigaction(SIGALRM, &wake, NULL);
+          setitimer(ITIMER_REAL, &every, NULL);
+        }
+      }
       continue;
     }
     int signal_number = WSTOPSIG(status), event = status >> 16;
@@ -1228,5 +1316,9 @@ int main(int argc, char **argv) {
     }
   }
   if (ferror(out) || fclose(out) != 0) die(argv[1]);
-  return code;
+  if (left != NULL) {
+    fprintf(left, "settled %ld\n", ended == 0 ? 0 : now_ms() - ended);
+    if (ferror(left) || fclose(left) != 0) die("the list of what was left");
+  }
+  return over > 0 ? 124 : code;
 }

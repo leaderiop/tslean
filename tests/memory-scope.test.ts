@@ -1,10 +1,11 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { describeDeath, killOrder, killTree, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { belowGate, describeDeath, enterScope, killOrder, killTree, liveFiles, mayStepAside, memoryOfTree, noteLive, reportsLive, scoped, STAND_BACK_WEIGHT, stepAside, watchTree } from "../scripts/lib/memory-scope.mjs"
+import setupStandBack from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
@@ -79,7 +80,7 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
     expect(await big.ended).toBe(137)
     expect(big.out()).toMatch(/heavy: RED, ended for its memory: the limit is 0\.4 GiB, its peak was (?:0\.[3-9]|1\.\d) GiB\. No test file is known to have been live\. Nothing of this run counts as green\./)
     expect(readdirSync(path.join(dir, "slots")).filter((name) => name.startsWith("slot-"))).toHaveLength(1)
-    const unit = /tsl-run-\S+\.scope/.exec(big.out())?.[0]
+    const unit = /tsl-low-\S+\.scope/.exec(big.out())?.[0]
     expect(unit === undefined, "the two ways").toBe(!HAS_SYSTEMD || "TSL_HEAVY_NO_SCOPE" in way)
     if (unit !== undefined) expect(spawnSync("systemctl", ["--user", "show", unit, "-p", "ActiveState", "--value"], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).stdout.trim(), "the dead scope is not left behind as failed").toBe("inactive")
     writeFileSync(path.join(dir, "go"), "")
@@ -450,5 +451,218 @@ describe("a check nobody put into a scope", () => {
     writeFileSync(path.join(dir, "calm"), "")
     expect(check().status).toBe(0)
     expect(records(), "a step that ends well has one").toHaveLength(1)
+  })
+})
+
+/** T-P6-447: what nobody waits for stands back. */
+describe("the weight of a run", () => {
+  const LIB = JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))
+  const WHERE = `const { readFileSync } = require("node:fs"); const group = readFileSync("/proc/self/cgroup", "utf8").trim().slice(3); console.log("AT " + group.split("/").at(-1) + " " + readFileSync("/sys/fs/cgroup" + group + "/cpu.weight", "utf8").trim())`
+  const heavy = (kind: string, ...flags: string[]) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [HEAVY, "--kind", kind, ...flags, "--", process.execPath, "-e", WHERE], { env: environment({}), encoding: "utf8" })
+    expect(status, stderr).toBe(0)
+    return /AT (.*)/.exec(stdout)?.[1]
+  }
+  it.skipIf(!HAS_SYSTEMD)("a suite has a low one; one of a landing, and a full check, have the normal one", () => {
+    expect(heavy("suite")).toMatch(new RegExp(`^tsl-low-.* ${STAND_BACK_WEIGHT}$`))
+    expect(heavy("suite", "--train")).toMatch(/^tsl-run-.* 100$/)
+    expect(heavy("full")).toMatch(/^tsl-run-.* 100$/)
+  })
+
+  /** Runs `code` in a scope with this weight, or in the group of a check that somebody waits for. */
+  const node = (script: string, file = "x.mjs", scope: string[] = []) => {
+    const at = path.join(dir, file)
+    mkdirSync(path.dirname(at), { recursive: true })
+    writeFileSync(at, script)
+    // A scope of its own first: these rows may themselves run in one of the queue.
+    return spawnSync("systemd-run", ["--user", "--scope", "--quiet", ...scope, process.execPath, at], { encoding: "utf8", env: environment({}) })
+  }
+  const ASIDE = `import { createRequire } from "node:module"\nimport { stepAside } from ${LIB}\nconst require = createRequire(import.meta.url)\nconsole.log(stepAside(), stepAside())\n${WHERE}`
+  it.skipIf(!HAS_SYSTEMD)("a run outside the queue takes a low one, once; not one that has a low one, one of the queue, or one below a gate", () => {
+    expect(node(ASIDE).stdout).toMatch(new RegExp(`^true false\nAT tsl-low-.* ${STAND_BACK_WEIGHT}\n$`))
+    expect(node(ASIDE, "x.mjs", ["-p", "CPUWeight=20"]).stdout).toMatch(/^false false\nAT run-.* 20\n$/)
+    expect(node(ASIDE, "x.mjs", ["-p", "MemoryMax=4G"]).stdout, "it would lose the limit that somebody gave it").toMatch(/^false false\nAT run-.* 100\n$/)
+    expect(node(ASIDE, "x.mjs", [`--unit=tsl-run-${process.pid}-row.scope`]).stdout).toMatch(/^false false\nAT tsl-run-.* 100\n$/)
+    for (const gate of ["scripts/gate.mjs", "scripts/gate-together.mjs"]) expect(node(`import { spawnSync } from "node:child_process"\nprocess.stdout.write(spawnSync("sh", ["-c", "node " + ${JSON.stringify(path.join(dir, "x.mjs"))} + "; exit 0"]).stdout)`, gate).stdout, gate).toMatch(/^false false\nAT run-.* 100\n$/)
+  })
+  it.skipIf(!HAS_SYSTEMD)("a single step stands back, unless a gate runs it", () => {
+    const steps = path.join(dir, "steps")
+    mkdirSync(steps)
+    writeFileSync(path.join(steps, "70-where.mjs"), `import { createRequire } from "node:module"\nexport const title = "where"\nexport function run() { const require = createRequire(import.meta.url); ${WHERE}; return 0 }`)
+    const script = `import { spawnSync } from "node:child_process"\nconst { stdout, stderr } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-where"], { cwd: ${JSON.stringify(process.cwd())}, encoding: "utf8", env: { ...process.env, TSL_CHECK_STEPS_DIR: ${JSON.stringify(steps)}, TSL_CHECK_FRESH: "", GITHUB_ACTIONS: "" } })\nprocess.stdout.write(stdout + stderr)`
+    expect(node(script).stdout).toMatch(new RegExp(`^AT tsl-low-.* ${STAND_BACK_WEIGHT}$`, "m"))
+    expect(node(script, "scripts/gate.mjs").stdout).toMatch(/^AT tsl-check-.* 100$/m)
+  })
+  it("a gate is one of those that started the process, not a program that names it", () => {
+    expect(belowGate(process.pid)).toBe(false)
+    const { stdout } = node(`import { belowGate } from ${LIB}\nconsole.log(belowGate())`, "scripts/gate-other.mjs")
+    if (HAS_SYSTEMD) expect(stdout).toBe("false\n")
+  })
+
+  /** The files of `/proc` and `/sys` that decide, with this process in `group`; a file that is not named is not there. */
+  type Started = Record<number, readonly [parent: number, ...words: string[]]>
+  const machine = ({ group = "/user.slice/app.scope", weight, memory, started = {} }: { group?: string | null; weight?: string; memory?: string; started?: Started } = {}) => {
+    const files = new Map<string, string>()
+    if (group !== null) files.set("/proc/self/cgroup", `0::${group}\n`)
+    if (weight !== undefined) files.set(`/sys/fs/cgroup${group}/cpu.weight`, `${weight}\n`)
+    if (memory !== undefined) files.set(`/sys/fs/cgroup${group}/memory.max`, `${memory}\n`)
+    for (const [pid, [parent, ...words]] of Object.entries(started)) {
+      files.set(`/proc/${pid}/cmdline`, words.map((word) => `${word}\0`).join(""))
+      files.set(`/proc/${pid}/status`, `Name:\tx\nPid:\t${pid}\nPPid:\t${parent}\nTracerPid:\t0\n`)
+    }
+    return (file: string) => files.get(file) ?? null
+  }
+  it("which run may take a low weight: one in a scope that says nothing", () => {
+    expect(mayStepAside(machine())).toBe(true)
+    expect(mayStepAside(machine({ weight: "100", memory: "max" }))).toBe(true)
+    expect(mayStepAside(machine({ weight: "200" }))).toBe(true)
+    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "sh"] } }))).toBe(true)
+    expect(mayStepAside(machine({ weight: "99" })), "it has a low weight").toBe(false)
+    expect(mayStepAside(machine({ memory: "4294967296" })), "it has a limit").toBe(false)
+    for (const kind of ["low", "run", "check"]) expect(mayStepAside(machine({ group: `/user.slice/tsl-${kind}-1-a.scope` })), kind).toBe(false)
+    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs"] } })), "a gate waits for it").toBe(false)
+    expect(mayStepAside(machine({ group: null })), "nobody can say").toBe(false)
+  })
+  it("which run a gate waits for: one that it started, over any number of others", () => {
+    const below = (...gate: string[]) => belowGate(30, machine({ started: { 30: [20, "node", "run-check.mjs"], 20: [10, "sh", "-c", "x"], 10: [1, ...gate] } }))
+    expect(below("node", "/home/x/scripts/gate.mjs", "--stress")).toBe(true)
+    expect(below("node", "scripts/gate-together.mjs")).toBe(true)
+    expect(below("node", "scripts/gate-other.mjs")).toBe(false)
+    expect(below("node", "scripts/gate.mjs.bak")).toBe(false)
+    expect(below("sh", "-c", "tail -f scripts/gate.mjs | cat"), "it only names it").toBe(false)
+    expect(belowGate(30, machine({ started: { 30: [1, "node"], 40: [30, "node", "scripts/gate.mjs"] } })), "one that it started").toBe(false)
+    expect(belowGate(30, machine({ started: { 30: [20, "node"] } })), "its parent has ended").toBe(false)
+    expect(belowGate(30, machine({ started: { 30: [20, "node"], 20: [30, "node"] } })), "a number that was given again").toBe(false)
+  })
+
+  describe("what systemd is asked for, by stand-ins that write it down; that it does so is for the rows with a real scope", () => {
+    const asked = () => (existsSync(path.join(dir, "asked")) ? readFileSync(path.join(dir, "asked"), "utf8").trim().split("\n") : [])
+    beforeEach(() => {
+      const bin = path.join(dir, "bin")
+      mkdirSync(bin)
+      writeFileSync(path.join(bin, "systemd-run"), `#!/bin/sh\necho "$*" >> "${dir}/asked"\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n`, { mode: 0o755 })
+      writeFileSync(path.join(bin, "busctl"), `#!/bin/sh\necho "$*" >> "${dir}/asked"\nexit 1\n`, { mode: 0o755 })
+      vi.stubEnv("PATH", `${bin}:${process.env.PATH}`)
+    })
+    afterEach(() => void vi.unstubAllEnvs())
+
+    it("a scope: the limit on the memory always, the weight only for one that stands back", () => {
+      const [normal, low] = [scoped(1)!, scoped(1, { low: true })!]
+      for (const { words } of [normal, low]) expect(words).toEqual(expect.arrayContaining(["MemoryMax=1073741824", "MemorySwapMax=0", "OOMPolicy=kill"]))
+      expect(normal.words.join(" ")).not.toContain("CPUWeight")
+      expect(low.words.join(" ")).toContain(`-p CPUWeight=${STAND_BACK_WEIGHT} -- `)
+      expect(normal.unit).toMatch(/^tsl-run-/)
+      expect(low.unit).toMatch(/^tsl-low-/)
+    })
+    it("a process that moves: the same, and nothing for one that may not", () => {
+      expect([enterScope(1), enterScope(1, { low: true }), stepAside(machine()), stepAside(machine({ weight: "20" }))]).toEqual([null, null, false, false])
+      const limit = `PIDs au 1 ${process.pid} MemoryMax t 1073741824 MemorySwapMax t 0 OOMPolicy s continue`
+      const calls = asked().map((line) => / StartTransientUnit \S+ (tsl-[a-z]+)-\S+ (.*)$/.exec(line)?.slice(1))
+      expect(calls).toEqual([
+        ["tsl-check", `fail 4 ${limit} 0`],
+        ["tsl-low", `fail 5 ${limit} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+        ["tsl-low", `fail 2 PIDs au 1 ${process.pid} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+      ])
+    })
+    it("a run of the queue: the weight for a suite, not for a landing or a full check", () => {
+      const words = (kind: string, ...flags: string[]) => {
+        rmSync(path.join(dir, "asked"), { force: true })
+        const { status, stderr } = spawnSync(process.execPath, [HEAVY, "--kind", kind, ...flags, "--", "true"], { env: environment({}), encoding: "utf8" })
+        expect(status, stderr).toBe(0)
+        const said = asked().join("\n")
+        expect(said).toContain("MemoryMax=")
+        return said
+      }
+      expect(words("suite")).toContain(`CPUWeight=${STAND_BACK_WEIGHT}`)
+      expect(words("suite", "--train")).not.toContain("CPUWeight")
+      expect(words("full")).not.toContain("CPUWeight")
+    })
+    it("a single step: the weight, but not below a gate", () => {
+      const steps = path.join(dir, "steps")
+      mkdirSync(steps)
+      writeFileSync(path.join(steps, "70-none.mjs"), 'export const title = "none"\nexport const run = () => 0\n')
+      const words = (starter: string) => {
+        rmSync(path.join(dir, "asked"), { force: true })
+        const at = path.join(dir, starter)
+        mkdirSync(path.dirname(at), { recursive: true })
+        writeFileSync(at, 'import { spawnSync } from "node:child_process"\nprocess.exitCode = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-none"], { stdio: "inherit" }).status')
+        const { status, stdout, stderr } = spawnSync(process.execPath, [at], { env: { ...environment({ TSL_CHECK_STEPS_DIR: steps, TSL_CHECK_FRESH: "", TSL_PARTIAL_OK: "1" }), GITHUB_ACTIONS: undefined }, encoding: "utf8" })
+        expect(status, stdout + stderr).toBe(0)
+        const said = asked().join("\n")
+        expect(said).toContain("MemoryMax t ")
+        return said
+      }
+      // A gate may wait for these rows themselves; then none of their steps stands back.
+      if (!belowGate()) expect(words("start.mjs")).toContain(`CPUWeight t ${STAND_BACK_WEIGHT}`)
+      expect(words("scripts/gate.mjs")).not.toContain("CPUWeight")
+    })
+  })
+  it("a plain run of vitest stands back, but not on GitHub, where nobody else is", () => {
+    let times = 0
+    try {
+      vi.stubEnv("GITHUB_ACTIONS", undefined)
+      setupStandBack(undefined, () => ++times > 0)
+      expect(times).toBe(1)
+      vi.stubEnv("GITHUB_ACTIONS", "true")
+      setupStandBack(undefined, () => ++times > 0)
+      expect(times).toBe(1)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it("a busy processor lets a landing start when our own runs that stand back have it, and holds back a run that can wait", async () => {
+    const [stat, scopes] = [path.join(dir, "stat"), path.join(dir, "scopes")]
+    mkdirSync(path.join(scopes, "tsl-low-1-a.scope"), { recursive: true })
+    writeFileSync(path.join(scopes, "tsl-low-1-a.scope/cpu.weight"), `${STAND_BACK_WEIGHT}\n`)
+    let ticks = 0
+    const tick = () => {
+      ticks += 100
+      writeFileSync(`${stat}.new`, `cpu  ${ticks} 0 0 0 0 0 0 0 0 0\n`)
+      renameSync(`${stat}.new`, stat)
+      writeFileSync(path.join(scopes, "tsl-low-1-a.scope/cpu.stat"), `usage_usec ${(ticks / 2) * 10_000}\n`)
+    }
+    tick()
+    const timer = setInterval(tick, 20)
+    const guard = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_IDLE_WINDOW_MS: "200", TSL_HEAVY_STAT: stat, TSL_HEAVY_SLICE: scopes, TSL_HEAVY_NO_SCOPE: "1", TSL_HEAVY_MEMINFO: path.join(dir, "none"), TSL_HEAVY_PRESSURE: path.join(dir, "none") }
+    try {
+      // The first of each sort never waits for the processor.
+      const hold = `while [ ! -e ${dir}/go ]; do sleep 0.05; done`
+      const landing = (...command: string[]) => {
+        const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--train", "--", ...command], { env: environment(guard), stdio: "ignore" })
+        children.push(child)
+        return child
+      }
+      const live = () => (existsSync(path.join(dir, "slots")) ? readdirSync(path.join(dir, "slots")).filter((name) => /^slot-(low-)?suite-/.test(name)).length : 0)
+      const first = run(["sh", "-c", hold], guard)
+      const held = landing("sh", "-c", hold)
+      await vi.waitFor(() => expect(live()).toBe(2), 20_000)
+      const waiting = run(["true"], guard)
+      await vi.waitFor(() => expect(waiting.out()).toContain("measuring how much"), 20_000)
+      await new Promise((resolve) => setTimeout(resolve, 1500)) // many windows
+      expect(await ended(landing("true"))).toBe(0)
+      expect(waiting.child.exitCode).toBe(null)
+      writeFileSync(path.join(dir, "go"), "")
+      expect([await first.ended, await ended(held), await waiting.ended]).toEqual([0, 0, 0])
+    } finally {
+      clearInterval(timer)
+    }
+  })
+
+  it("a run whose worktree moved while it waited says so", async () => {
+    const git = (...args: string[]) => spawnSync("git", ["-C", dir, "-c", "user.name=x", "-c", "user.email=x", ...args], { encoding: "utf8" })
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "1")
+    mkdirSync(path.join(dir, "slots"))
+    const first = run(["sh", "-c", `while [ ! -e ${dir}/go ]; do sleep 0.05; done`], { TSL_HEAVY_MAX_LOAD: "1000000" }, { cwd: dir })
+    await vi.waitFor(() => expect(first.out()).toContain("heavy: slot-low-suite-0"), 20_000)
+    const second = run(["true"], { TSL_HEAVY_SETTLE_MS: "2500" }, { cwd: dir })
+    await vi.waitFor(() => expect(second.out()).toContain("waiting"), 20_000)
+    git("commit", "-q", "--allow-empty", "-m", "2")
+    await second.ended
+    expect(second.out()).toMatch(/THE WORKTREE HAS MOVED while this run waited, from \w+ to \w+/)
+    writeFileSync(path.join(dir, "go"), "")
+    await first.ended
+    expect(first.out()).not.toContain("HAS MOVED")
   })
 })

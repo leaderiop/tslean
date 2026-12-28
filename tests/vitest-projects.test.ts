@@ -46,15 +46,26 @@ function resolveRelative(from: string, specifier: string): string | undefined {
   return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile())
 }
 
+/** Whether a file names a child-process API, and the files that its relative imports lead to. Many tests import the same ones. */
+const read = new Map<string, { readonly calls: boolean; readonly imports: readonly string[] }>()
+function contentOf(file: string): { readonly calls: boolean; readonly imports: readonly string[] } {
+  const known = read.get(file)
+  if (known !== undefined) return known
+  const text = readFileSync(file, "utf8")
+  const calls = CHILD_PROCESS_API.test(text)
+  const imports = calls ? [] : [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap((match) => resolveRelative(file, match[1] as string) ?? [])
+  read.set(file, { calls, imports })
+  return { calls, imports }
+}
+
 /** First file reachable through relative imports (including the file itself) that references a child-process API. */
 export function reachesChildProcess(file: string, seen = new Set<string>()): string | undefined {
   if (seen.has(file)) return undefined
   seen.add(file)
-  const text = readFileSync(file, "utf8")
-  if (CHILD_PROCESS_API.test(text)) return file
-  for (const match of text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)) {
-    const next = resolveRelative(file, match[1] as string)
-    const hit = next === undefined ? undefined : reachesChildProcess(next, seen)
+  const { calls, imports } = contentOf(file)
+  if (calls) return file
+  for (const next of imports) {
+    const hit = reachesChildProcess(next, seen)
     if (hit !== undefined) return hit
   }
   return undefined

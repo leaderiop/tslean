@@ -137,6 +137,8 @@ function checksOf(base, tasks, values, to = treeNow()) {
 // --- running ---------------------------------------------------------------
 
 const running = new Set()
+/** The stress part that this gate has started. It outlives a gate that ends, and not one that is ended: nobody would read its result (T-P6-447). */
+let ownStress = null
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
     for (const { pid } of running) {
@@ -146,6 +148,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
         // it has just ended
       }
     }
+    ownStress?.kill("SIGTERM") // a gate itself: it ends its check, or has ended
     process.exit(128 + os.constants.signals[signal])
   })
 }
@@ -536,6 +539,7 @@ const STRESS_START_MS = Number(process.env.TSL_GATE_STRESS_START_MS ?? 120_000)
 /** Starts the stress part, which outlives this gate, and waits until its record says so. */
 async function startStress() {
   const part = spawn(process.execPath, [import.meta.filename, "--stress"], { cwd: root, detached: true, stdio: "ignore" })
+  ownStress = part
   let ended = false
   for (const end of ["exit", "error"]) part.on(end, () => (ended = true))
   part.unref()

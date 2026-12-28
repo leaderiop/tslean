@@ -229,7 +229,7 @@ describe("heavy.mjs --kind suite: reuse", () => {
     expect(texts.filter((text) => text === SUMMARY)).toHaveLength(1)
     expect(texts.filter((text) => text.startsWith("heavy: REUSED"))).toHaveLength(1)
     expect(runs()).toBe(1)
-    expect(slots().filter((name) => name.startsWith("slot-suite") || name.startsWith("wait-"))).toEqual([])
+    expect(slots().filter((name) => /^slot-(low-)?suite/.test(name) || name.startsWith("wait-"))).toEqual([])
   }, 60_000)
 })
 

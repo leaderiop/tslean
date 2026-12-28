@@ -298,6 +298,15 @@ export const deep = 7
     expect(shape(await start(quiet))).toEqual({ vitest: [], reused: [LEAF], alone: [] })
   })
 
+  it("a file that leaves a process alive is red at once, also one never seen before and on a busy machine: vitest is not asked, and there is no record (T-P6-452)", async () => {
+    test(LEAF, '  const child = spawn("sleep", ["600"], { stdio: "ignore", detached: true })\n  child.unref()\n  expect(child.pid).toBeGreaterThan(0)', 'import { spawn } from "node:child_process"')
+    const one = await start({ select: (file) => file === LEAF, loadNow: () => 1000 })
+    expect(shape(one)).toEqual({ vitest: [], reused: [], alone: [] })
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ × \\|unit\\| ${LEAF} RED after \\d+ms alone, its output is in [^:]*: ${LEAF} LEFT ALIVE 1 process, [^]* s old: sleep 600`)))
+    expect(await one.settle(null)).toEqual([`${LEAF} is red: it failed alone, see above`])
+    expect(readRecords(store, LEAF).filter(({ key }) => key !== null)).toEqual([])
+  })
+
   it("a red run alone of a test that was never green alone, or has another text now, is for vitest", async () => {
     const quiet = { select: (file: string) => file === LEAF, loadNow: () => 0 }
     put("packages/p/src/deep.ts", "export const deep = 8\n")

@@ -38,6 +38,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { timeOfFiles } from "./file-time.mjs"
 import { counts as isCurrent } from "./marks.mjs"
+import { describeLeft, endMarked, LEFT_GRACE_MS, MARK as RUN_MARK, newMark, readLeft } from "./leftovers.mjs"
 import { endOf, harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { besidesFront } from "./front-doors.mjs"
 import { askedOf, noteInto, readNotes } from "./noted-extractions.mjs"
@@ -449,7 +450,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
 // --- keys -------------------------------------------------------------------
 
 /** What the package managers, the heavy-run queue and the check tell their children about a run: which one it is and how it is scheduled. */
-const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_HEAVY_LIVE_DIR|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE)|TSL_TEST_MARKS)$/
+const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_HEAVY_LIVE_DIR|TSL_RUN_MARK|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE)|TSL_TEST_MARKS)$/
 
 /** The folders `npx`, `npm` and `pnpm` put before a PATH. */
 const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
@@ -785,22 +786,31 @@ export function buildTracer(dir) {
   return program
 }
 
+/** Every file may take this long (T-P6-452). */
 const HARD_LIMIT_MS = 30 * 60_000
 /** How long an ended run waits for what holds its output, and then once more for what does not end: about 10 s after the kill, which can
  * take 5 s itself (`STOP_MS`), and twice when an interrupt and the limit both come. */
 const PATIENCE_MS = 5_000
+/**
+ * Far beyond every good run: of 8,915 records on 2026-12-28 the longest was 682 s, and a file took up to 56 times what it had taken the time before, when
+ * the recorded answers of Lean were not there (3 s, then 189 s). A run that stands back on a full machine is slower still. A busy machine makes no file red here.
+ */
+export const limitOf = (longest) => Math.max(HARD_LIMIT_MS, 10 * (longest ?? 0))
 
 /**
  * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
  * Vitest's workers are processes (T-P6-564): one whose test hangs would go on without the program that started it, so both end the whole tree, inside `abort()`, since an
  * interrupted check exits right after it. The answer is never green then, and comes when what was told to end has ended too. `limitMs` and `kill`: other ones, for the tests.
+ * `late`: the limit ended it. With `mark` it ends what the command leaves alive, and gives it as `left`: a process that holds the output would keep this waiting for ever.
  * @param {string} command
  * @param {readonly string[]} args
- * @param {Omit<import("node:child_process").ExecFileOptions, "signal"> & { signal?: AbortSignal | undefined, limitMs?: number, kill?: (pid: number) => ReadonlyMap<number, string | null | undefined> }} options
- * @returns {Promise<{ status: number, output: string, memory: number }>}
+ * @param {Omit<import("node:child_process").ExecFileOptions, "signal"> & { signal?: AbortSignal | undefined, limitMs?: number, kill?: (pid: number) => ReadonlyMap<number, string | null | undefined>, mark?: string | null }} options
+ * @returns {Promise<{ status: number, output: string, memory: number, stopped: boolean, late: boolean, left: { pid: number, age?: number, command?: string, file?: string, unknown?: boolean }[] }>}
  */
-export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill = killTree, ...options }) =>
+export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill = killTree, mark = null, ...options }) =>
   new Promise((resolve) => {
+    let left = Promise.resolve([])
+    let late = false
     let ended = false
     let givenUp
     const told = new Map()
@@ -808,10 +818,12 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
       clearTimeout(limit)
       clearTimeout(givenUp)
       signal?.removeEventListener("abort", end)
-      const answer = { status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() }
+      const answer = { status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, late, output: `${stdout}${stderr}`, memory: stop() }
       // Node waits for the command only, and what is below it can take longer to die.
-      endOf(told, PATIENCE_MS).then(() => resolve(answer))
+      Promise.all([left, endOf(told, PATIENCE_MS)]).then(([left]) => resolve({ ...answer, left }))
     })
+    // Nobody waits for the processes of a run that was ended.
+    if (mark !== null) child.once("exit", () => (left = late || signal?.aborted ? endMarked(mark, 0) : endMarked(mark)))
     const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
     const end = () => {
       ended = true
@@ -822,7 +834,10 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
       // What has left the tree can hold the output open for as long as it lives: the answer waits a moment for the last lines, and not for that.
       givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), PATIENCE_MS)
     }
-    const limit = setTimeout(end, limitMs)
+    const limit = setTimeout(() => {
+      late = true
+      end()
+    }, limitMs)
     if (signal?.aborted) end()
     else signal?.addEventListener("abort", end, { once: true })
   })
@@ -837,12 +852,15 @@ const notesOf = (tracer, file) => tracer !== null && !file.startsWith("packages/
  * and without them most of the time of a run is Lean. `wrap` puts a
  * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
  *
+ * `spent`, null for a good run, is why this one is red whatever its tests said (T-P6-452): it took longer than `limitMs`, or it left processes alive, which the
+ * tracer, or the mark of scripts/lib/leftovers.mjs, found LEFT_GRACE_MS after the end of the tests. Each is named with its command line and its age. `settledMs` is how long all of them took to end.
+ *
  * @param {{
  *   root: string, file: string, settings: object, env?: NodeJS.ProcessEnv, tracer?: string | null, clock?: boolean, wrap?: readonly string[], signal?: AbortSignal,
  *   limitMs?: number, modules?: string | null, program?: string,
  * }} run
  */
-export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal, limitMs, modules = null, program = "test-record-run.mjs" }) {
+export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal, limitMs = limitOf(), modules = null, program = "test-record-run.mjs" }) {
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
   try {
     const log = path.join(own, "trace.log")
@@ -860,10 +878,13 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     const first = [...(clock ? [`--import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`] : []), ...(notesOf(tracer, file) ? [noteInto(notes)] : [])]
     const options = first.length === 0 ? {} : { NODE_OPTIONS: [env.NODE_OPTIONS ?? "", ...first].join(" ").trim() }
     const startedAt = Date.now()
-    const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
+    const command = [...wrap, ...(tracer === null ? [] : [tracer, "-g", String(LEFT_GRACE_MS), log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
     const ended = noteLive(file, env[LIVE_DIR])
-    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, limitMs, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
+    const mark = tracer === null ? newMark() : null
+    const { left: found, status, late, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, limitMs, mark, env: { ...runEnvironment(env), ...(mark === null ? {} : { [RUN_MARK]: mark }), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
     ended()
+    const { left, settledMs } = tracer === null || late ? { left: found } : readLeft(`${log}.left`)
+    const spent = late ? `${file} was ended after ${Math.round(limitMs / 60_000)} min: no good run of it takes that long` : left.length > 0 ? `${file} ${describeLeft(left)}` : null
     let counts = null
     let retried = 0
     try {
@@ -871,7 +892,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null, ended: status, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), notes: notesOf(tracer, file) ? readNotes(notes) : null, own, output }
+    return { green: status === 0 && counts !== null && spent === null, ended: status, spent, settledMs, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), notes: notesOf(tracer, file) ? readNotes(notes) : null, own, output: spent === null ? output : `${output}\n${spent}` }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }
@@ -978,14 +999,14 @@ export function changedDuring(root, tree, { looks, lists, installed, seen }, sta
  * without `clock` under the right date alone. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, clock = true, ignores = () => false, kills, modules = null }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, clock = true, ignores = () => false, kills, limitMs, modules = null }) {
   const harm = harmSince(kills)
   const folder = modules?.folder ?? null
-  let run = await runAlone({ root, file, settings, env, tracer, clock, signal, modules: folder })
+  let run = await runAlone({ root, file, settings, env, tracer, clock, signal, limitMs, modules: folder })
   let dated = null
-  if (!run.green && again && clock) {
+  if (!run.green && again && clock && run.spent === null) {
     dated = "depends on the date"
-    run = await runAlone({ root, file, settings, env, tracer, clock: false, signal, modules: folder })
+    run = await runAlone({ root, file, settings, env, tracer, clock: false, signal, limitMs, modules: folder })
   }
   const log = readLog(run.log, { root, own: [run.own, ...(folder === null ? [] : [folder])], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
   const asked = run.notes === null || log.loading === null ? null : askedOf(run.notes, log.loading, run.ms)
@@ -993,14 +1014,14 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   const took = modules !== null && log.looks.some((name) => modules.files.has(name))
   // An entry can be made of a text or a settings file that was there for a moment. The run read what is there now, and has the wrong code: it is
   // made again without them. A red run only for such a change, else a test would get a second try. A log that is not whole says of no run what it took.
-  if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, clock, ignores, kills })
+  if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, clock, ignores, kills, limitMs })
   // What the translation of the shared modules looked at, in place of this run. Which of them the run loaded, only its own log tells: it opens the text of each to
   // find the translation.
   const listed = () => completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists], opened: log.opened } : log)
   if (!run.green) {
     // No list where it could name too little, or a source in place of an old build (T-P6-638). It must not cost what the run said.
     const whole = async () => (log.none !== NOT_WHOLE && (await builtFromSources(root, tree, log.looks, env, signal)) ? { read: { ...listed(), installed: log.installed, seen: log.seen, startedAt: run.startedAt } } : {})
-    return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms, counts: run.counts, ...(await whole().catch(() => ({}))), ...(asked === null ? {} : { asked }) }
+    return { file, red: run.output.slice(-4000), output: run.output, spent: run.spent, ms: run.ms, counts: run.counts, ...(await whole().catch(() => ({}))), ...(asked === null ? {} : { asked }) }
   }
   const { looks, lists } = listed()
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
@@ -1017,7 +1038,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)
-  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }), ...(asked === null ? {} : { asked, rest: keyOf(besidesFront({ file, looks, lists })) }) }
+  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, settledMs: run.settledMs, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }), ...(asked === null ? {} : { asked, rest: keyOf(besidesFront({ file, looks, lists })) }) }
   const harmed = harm() // the last question: every run is over
   return { ...record, key: record.none === null ? key : null, ...(harmed === null ? {} : { harmed }) }
 }
