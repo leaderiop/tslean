@@ -210,6 +210,16 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(shape(await start(at(DATA, list(`${FIXTURES}in.json`)))).alone).toEqual([DATA])
   })
 
+  it("is not blamed for a process that the file leaves alive only where the other files are gone: the file is red for that, with no second try", async () => {
+    test(DATA, `  if (!fs.existsSync("${FIXTURES}in.json")) spawn("sleep", ["61"], { detached: true, stdio: "ignore" }).unref()`, 'import { spawn } from "node:child_process"')
+    commit("2")
+    expect(shape(await start(at(DATA, list("packages/p/src/"))))).toEqual({ vitest: [], reused: [], alone: [] })
+    const log = out.join("\n")
+    expect(log).toMatch(new RegExp(` × \\|unit\\| ${DATA} RED after \\d+ms alone: ${DATA} LEFT ALIVE 1 process`))
+    expect(log).toContain("sleep 61")
+    expect(log).not.toContain("red without the files outside its declared list")
+  })
+
   it("that was refused is not half proved the next time: a run that only spoils is not enough, whatever else has changed", async () => {
     test(DATA, `  expect(fs.existsSync("${FIXTURES}in.json")).toBe(true)`)
     commit("2")

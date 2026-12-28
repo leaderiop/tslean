@@ -314,6 +314,8 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, spent: run.spent, ms: run.ms, read }
   const { ms, counts } = run
   const gone = await inView({ gone: true }, false)
+  // That it did not end, or left a process alive, says nothing about its list.
+  if (gone.spent !== null) return { file, red: gone.output.slice(-4000), output: gone.output, spent: gone.spent, ms: ms + gone.ms, read }
   if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ms: ms + gone.ms, read }
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
