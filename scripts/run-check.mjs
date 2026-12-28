@@ -661,6 +661,15 @@ const LOAD_FOR_TESTS =
 /** What the tests of the full check found green, once they ran. */
 let green = new Set()
 
+/** A step that only names a test file: vitest has run it, so its result is the one of that file. */
+async function judgeCheckStep(step) {
+  await mustPass(stepName(step), async () => {
+    const problem = judgeByTests(step.judgedBy, green, loadKnownFailures(KNOWN_FAILURES_FILE))
+    console.log(`> check-step ${step.file}: ${problem ?? `${step.judgedBy} was green in the tests above`}`)
+    return problem === null ? 0 : 1
+  })
+}
+
 /** The vitest phase of a full check: the files that have no current record, then what the reuse has to say about it. Only `named` ones, if any. */
 async function runTests(runTmp, named = []) {
   const isNamed = (file, name) => file === name || (name.endsWith("/") && file.startsWith(name))
@@ -955,13 +964,7 @@ await together(
   () => mustPass("vitest", () => runTests(runTmp)),
   () => steps("beside-tests"),
 )
-for (const step of judged) {
-  await mustPass(stepName(step), async () => {
-    const problem = judgeByTests(step.judgedBy, green, loadKnownFailures(KNOWN_FAILURES_FILE))
-    console.log(`> check-step ${step.file}: ${problem ?? `${step.judgedBy} was green in the tests above`}`)
-    return problem === null ? 0 : 1
-  })
-}
+for (const step of judged) await judgeCheckStep(step)
 // The tests have just written what they read: does the gate before a merge choose each reader of a data file? (T-P6-480)
 await mustPass("gate-readers", () => run("node", ["scripts/check-gate-readers.mjs"]))
 
