@@ -23,7 +23,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `no-prototype.ts` (T-P6-423, new code), `builtin-at.ts` (T-P6-321, new code), `types/other-modules.ts` (T-P6-413, new code),
  * `lower/expr/callback-place.ts` (T-P6-334, new code), `lower/syntax-shape.ts` (T-P6-489, new code), `callback-arguments.ts` and
  * `lower/expr/own-parameters.ts` (T-P6-303, new code), `adapters/node-resolve.ts` (T-P6-467, new code), `compiler-options.ts`
- * (T-P6-542, new code). */
+ * (T-P6-542, new code), `lower/node-exports.ts` and `lower/node-modules.ts` (T-P6-522, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "adapters/node-resolve.ts",
@@ -38,6 +38,8 @@ const FRONT_CORE = front([
   "lower/claimed-results.ts",
   "lower/expr/own-parameters.ts",
   "lower/module-init.ts",
+  "lower/node-exports.ts",
+  "lower/node-modules.ts",
   "lower/receiver-mutation.ts",
   "lower/syntax-shape.ts",
   "lower/unknown-uses.ts",

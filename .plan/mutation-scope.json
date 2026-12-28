@@ -13,6 +13,8 @@
     "packages/front/src/lower/claimed-results.ts",
     "packages/front/src/lower/expr/own-parameters.ts",
     "packages/front/src/lower/module-init.ts",
+    "packages/front/src/lower/node-exports.ts",
+    "packages/front/src/lower/node-modules.ts",
     "packages/front/src/lower/receiver-mutation.ts",
     "packages/front/src/lower/syntax-shape.ts",
     "packages/front/src/lower/unknown-uses.ts",
