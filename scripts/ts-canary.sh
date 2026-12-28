@@ -16,7 +16,7 @@
 #   The pinned version itself must pass clean: it is the same package the
 #   repo already vendors, so any diff means the check is order-dependent.
 #
-# Exit codes: 0 ok/skipped · 1 shape or behaviour break · 4 usage error.
+# Exit codes: 0 ok/skipped · 1 shape or behaviour break · 4 nothing measured: usage error, no worktree, or the candidate is not in place.
 set -u
 
 REPO_ROOT=$(git rev-parse --show-toplevel) || exit 4
@@ -53,7 +53,8 @@ say "ts-canary: candidate typescript@$VERSION (pin $PIN)"
 
 # --- throwaway detached worktree ---------------------------------------------
 
-TMPDIR_CANARY=$(mktemp -d)
+# Beside the checkout and never inside one: a module that the candidate no longer has would be found in the `node_modules` further up (T-P6-500).
+TMPDIR_CANARY=$(mktemp -d "${REPO_ROOT%/*}/tsl-ts-canary.XXXXXX") || exit 4
 WORKTREE="$TMPDIR_CANARY/repo"
 cleanup() {
   git worktree remove --force "$WORKTREE" >/dev/null 2>&1
@@ -76,16 +77,25 @@ if ! pnpm install --offline --frozen-lockfile >/dev/null 2>&1; then
   exit 0
 fi
 
-INSTALL_LOG=$(pnpm add -D "typescript@$VERSION" 2>&1)
+# Every manifest that names typescript: packages/front has a pin of its own, and `pnpm add` at the root leaves it (T-P6-500).
+# `pnpm update` would move other packages too.
+MANIFESTS=$(git grep -lE '"typescript": "[^"]*"' -- package.json 'packages/*/package.json')
+sed -i -E "s/\"typescript\": \"[^\"]*\"/\"typescript\": \"$VERSION\"/" $MANIFESTS
+INSTALL_LOG=$(pnpm install --no-frozen-lockfile 2>&1)
 if [ $? -ne 0 ]; then
   # npm listed the version a moment ago, so this is no "offline": say what the installer said.
   say "ts-canary: failed — could not install typescript@$VERSION (exit 4)"
   say "$INSTALL_LOG" | tail -3
   exit 4
 fi
-
-INSTALLED=$(node -p "require('typescript/package.json').version" 2>/dev/null)
-say "ts-canary: installed typescript@$INSTALLED"
+for manifest in $MANIFESTS; do
+  INSTALLED=$(node -p "require('./$(dirname "$manifest")/node_modules/typescript/package.json').version" 2>/dev/null)
+  if [ "$INSTALLED" != "$VERSION" ]; then
+    say "ts-canary: failed — $manifest has typescript@${INSTALLED:-nothing}, not $VERSION: nothing was measured (exit 4)"
+    exit 4
+  fi
+  say "ts-canary: installed typescript@$INSTALLED for $manifest"
+done
 
 # --- shape: does the front-end still compile? --------------------------------
 
@@ -102,7 +112,7 @@ BEHAVIOUR="ok"
 BEHAVIOUR_DETAIL=""
 if ! node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check >"$TMPDIR_CANARY/goldens.log" 2>&1; then
   BEHAVIOUR="broken"
-  BEHAVIOUR_DETAIL=$(grep -E "stale golden|diff" "$TMPDIR_CANARY/goldens.log" | head -8)
+  BEHAVIOUR_DETAIL=$(grep -E "stale golden|diff|Error" "$TMPDIR_CANARY/goldens.log" | head -8)
 fi
 
 # --- front-end tests (behaviour at unit scale) --------------------------------

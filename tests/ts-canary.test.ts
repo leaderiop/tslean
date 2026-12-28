@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -22,20 +22,30 @@ esac
 exit "$NPM_EXIT"`)
 program("git", `
 case "$1 $2" in
-  "worktree add") [ "$WORKTREE_WORKS" = yes ] && mkdir -p "$4" ;;
+  "worktree add") [ "$WORKTREE_WORKS" = yes ] && mkdir -p "$4/packages/front" && printf '%s\\n' '{ "typescript": "7.0.2" }' | tee "$4/package.json" > "$4/packages/front/package.json" ;;
+  "grep -lE") printf 'package.json\\npackages/front/package.json\\n' ;;
   "worktree remove") exit 0 ;;
   *) exec ${git} "$@" ;;
 esac`)
 program("pnpm", `
-[ "$1" = add ] || exit 0
-echo "ERR_PNPM_FETCH_403  GET https://example.invalid/typescript: Forbidden"
-exit 1`)
+case "$*" in
+  *--offline*) exit 0 ;;
+  exec*|vitest*) exit 0 ;;
+esac
+[ "$INSTALL" = refused ] && { echo "ERR_PNPM_FETCH_403  GET https://example.invalid/typescript: Forbidden"; exit 1; }
+for at in . packages/front; do
+  mkdir -p "$at/node_modules/typescript"
+  sed 's/"typescript"/"version"/' "$at/package.json" > "$at/node_modules/typescript/package.json"
+done
+[ "$INSTALL" = old-front ] && echo '{ "version": "7.0.2" }' > packages/front/node_modules/typescript/package.json
+pwd > "$WHERE"
+exit 0`)
 
-interface Answer { readonly json: string; readonly plain?: string; readonly exit?: number; readonly worktree?: boolean }
-const canary = ({ json, plain = "", exit = 0, worktree = false }: Answer, args: readonly string[] = []) =>
+interface Answer { readonly json: string; readonly plain?: string; readonly exit?: number; readonly worktree?: boolean; readonly install?: string }
+const canary = ({ json, plain = "", exit = 0, worktree = false, install = "" }: Answer, args: readonly string[] = []) =>
   runCommand("sh", ["scripts/ts-canary.sh", ...args], {
     cwd: REPO,
-    env: { ...process.env, PATH: `${scratch}:${process.env["PATH"]}`, NPM_JSON: json, NPM_PLAIN: plain, NPM_EXIT: String(exit), WORKTREE_WORKS: worktree ? "yes" : "no" },
+    env: { ...process.env, PATH: `${scratch}:${process.env["PATH"]}`, NPM_JSON: json, NPM_PLAIN: plain, NPM_EXIT: String(exit), WORKTREE_WORKS: worktree ? "yes" : "no", INSTALL: install, WHERE: join(scratch, "where") },
   })
 const candidate = (out: string): string | undefined => /candidate typescript@(.*) \(pin /.exec(out)?.[1]
 
@@ -64,10 +74,25 @@ describe("the version that the canary for TypeScript tries (T-P6-500)", () => {
   })
 
   it("a version that npm lists and that cannot be installed is no skip: the installer's words are shown", () => {
-    const run = canary({ json: '["7.0.2","7.1.2"]', worktree: true })
+    const run = canary({ json: '["7.0.2","7.1.2"]', worktree: true, install: "refused" })
     expect(run.stdout).toContain("ts-canary: failed — could not install typescript@7.1.2 (exit 4)")
     expect(run.stdout).toContain("ERR_PNPM_FETCH_403")
     expect(run.stdout).not.toContain("skipped")
+    expect(run.code).toBe(4)
+  })
+
+  it("puts the candidate in every package that has a pin, beside the checkout and not inside one", () => {
+    const run = canary({ json: '["7.0.2","7.1.2"]', worktree: true })
+    expect(run.stdout).toContain("ts-canary: installed typescript@7.1.2 for package.json\n")
+    expect(run.stdout).toContain("ts-canary: installed typescript@7.1.2 for packages/front/package.json\n")
+    const where = readFileSync(join(scratch, "where"), "utf8").trim()
+    expect(dirname(dirname(where))).toBe(dirname(REPO))
+    expect(existsSync(where)).toBe(false)
+  })
+
+  it("measures nothing when a package still has another version", () => {
+    const run = canary({ json: '["7.0.2","7.1.2"]', worktree: true, install: "old-front" })
+    expect(run.stdout).toContain("packages/front/package.json has typescript@7.0.2, not 7.1.2: nothing was measured (exit 4)")
     expect(run.code).toBe(4)
   })
 })
