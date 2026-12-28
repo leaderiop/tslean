@@ -31,7 +31,7 @@ function functionOf(ctx: LowerContext, symbol: SymbolRef | undefined): FunctionT
 const functionOfConst = new WeakMap<Node, Node | null>()
 
 /** The function a name is bound to: a function declaration, or the function literal a `const` is given, through the constants on the way.
- * Constants that are each other's value have none; they are refused before their users are lowered (`TSL-E241`). */
+ * Constants that are each other's value have none: they are extracted, and the translator refuses them and their users. */
 function functionNodeOf(ctx: LowerContext, symbol: SymbolRef | undefined): Node | undefined {
   const way = new Set<Node>()
   const found = (): Node | null => {

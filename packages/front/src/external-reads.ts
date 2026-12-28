@@ -239,6 +239,10 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
     readonly partial: Map<unknown, readonly Source[]>
     lowest: number
   }
+  /** What `find` finds for `key`, found once. In a circle of names a call is judged by what is found of its callee so far, and an unknown one is
+   * no plain part of a union: this is exact only because no accepted type lets the answer of a call flow back into the name that is called. It
+   * would be a function type that contains itself (`type R = () => R`, `TSL-E118`), or a name with functions of two levels (`TSL-E101`,
+   * `TSL-E103`, `TSL-E213`, `TSL-E230`). Whoever accepts one has to settle such a circle as a whole here. */
   function* once(key: unknown, asked: Asked, find: () => Walk<readonly Source[]>): Walk<readonly Source[]> {
     const known = complete.get(key)
     if (known !== undefined) return known
