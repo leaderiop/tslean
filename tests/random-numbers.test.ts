@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { below, fractions, STEP, words } from "./support/random.ts"
@@ -58,8 +57,8 @@ const MAY: Readonly<Record<string, string>> = {
 const own = (text: string): boolean => OWN.some((pattern) => pattern.test(text))
 
 describe("no test and no script makes its own random numbers", () => {
-  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", "tests", "scripts", "features", "spec/scripts", ":(glob)packages/*/test/**"], { cwd: ROOT, encoding: "utf8", maxBuffer: 2 ** 26 })
-    .split("\n").filter((file) => /\.(ts|mts|mjs|js)$/.test(file) && existsSync(path.join(ROOT, file)))
+  const files = globSync(["tests/**", "scripts/**", "features/**", "spec/scripts/**", "packages/*/test/**"], { cwd: ROOT, exclude: ["**/node_modules/**"] }).sort()
+    .filter((file) => /\.(ts|mts|mjs|js)$/.test(file) && !file.includes("/node_modules/"))
     .filter((file) => file !== "tests/support/random.ts" && file !== "tests/random-numbers.test.ts")
   const text = new Map(files.map((file) => [file, readFileSync(path.join(ROOT, file), "utf8")]))
 
