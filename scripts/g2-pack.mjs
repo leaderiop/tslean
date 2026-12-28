@@ -12,6 +12,7 @@ import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { RECORDS, registerText } from "./lib/spec-changes.mjs"
 
 const OUT = ".reports/g2"
 fs.mkdirSync(OUT, { recursive: true })
@@ -149,9 +150,10 @@ summary.criteria.documentedLimitations = {
 }
 
 /* ---------- CCR + KPI maintenance proxies ---------- */
-const readme = fs.readFileSync("spec/README.md", "utf8")
+const records = fs.existsSync(RECORDS) ? fs.readdirSync(RECORDS).sort().map((name) => RECORDS + name) : []
+const register = registerText((file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null), records)
 summary.kpis.changeControl = {
-  ccrsRegistered: (readme.match(/CCR-EL-\d+/g) ?? []).length,
+  ccrsRegistered: (register.match(/CCR-EL-\d+/g) ?? []).length,
 }
 const gateStart = Date.now()
 summary.inventory = {

@@ -4,6 +4,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import yaml from "js-yaml"
 import { lintSnippets } from "./lib/plan-lint-snippets.mjs"
+import { OLD, RECORDS, registerText } from "./lib/spec-changes.mjs"
 
 export const PHASE_ORDER = ["M0", "P0", "P1", "P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15"]
 export const STATUS_ORDER = ["todo", "claimed", "in-progress", "blocked", "needs-human", "review", "done", "dropped"]
@@ -33,8 +34,8 @@ const programmeOfEpic = (epic) => PROGRAMMES.find((programme) => programme.epics
 /** PROTOCOL §8 append-only files (merged by rebasing, exempt from V8/V9/V10 and the eligibility overlap test).
  * `tests/check-plan.test.ts` asserts that PROTOCOL §8 names every entry; keep the two in sync. */
 export const APPEND_ONLY = [
-  "spec/README.md", "spec/*/index.yaml", "spec/components/008-tsl-diagnostics.md", "spec/traceability.md",
-  "fixtures/README.md", "lean/TsLean.lean", "lean/TsLean/Tests.lean", "lean/TsLean/Examples.lean",
+  "spec/README.md", "spec/changes/**", "spec/*/index.yaml", "spec/components/008-tsl-diagnostics.md", "spec/traceability.md",
+  "fixtures/README.md", "fixtures/provenance/**", "lean/TsLean.lean", "lean/TsLean/Tests.lean", "lean/TsLean/Examples.lean",
   "proof/TsLeanProofs.lean", "lakefile.toml", "THIRD_PARTY_NOTICES.md", ".plan/GLOSSARY.md",
   // PROTOCOL §8 "new DoD merge-gate rows" (every new check step adds one).
   "spec/process/definitions-of-done.md",
@@ -309,7 +310,9 @@ export function loadPlan(root = process.cwd()) {
   const registeredCcrs = new Set()
   const registeredCcrOwners = new Map()
   try {
-    const register = readFileSync(path.join(root, "spec", "README.md"), "utf8")
+    const folder = path.join(root, RECORDS)
+    const names = existsSync(folder) ? readdirSync(folder).sort().map((name) => RECORDS + name) : []
+    const register = registerText((file) => (file === OLD && !names.includes(OLD) ? null : readFileSync(path.join(root, file), "utf8")), names)
     for (const match of register.matchAll(/CCR-EL-(\d+)/g)) {
       registeredCcrs.add(match[0])
       ccrHighWater = Math.max(ccrHighWater, Number(match[1]))

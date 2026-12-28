@@ -13,6 +13,7 @@
  */
 import { execSync } from "node:child_process"
 import fs from "node:fs"
+import { OLD, RECORDS, registerText } from "./lib/spec-changes.mjs"
 
 const git = (args) => execSync(`git ${args}`, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] })
 
@@ -48,8 +49,9 @@ for (const c of log) {
 
   let ccrSet = prevCcrs
   try {
-    const readme = git(`show ${c.hash}:spec/README.md`)
-    ccrSet = new Set(readme.match(CCR) ?? [])
+    const names = git(`ls-tree -r --name-only ${c.hash} -- ${RECORDS}`).split("\n").filter(Boolean)
+    const register = registerText((file) => (file === OLD && !names.includes(OLD) ? null : git(`show ${c.hash}:"${file}"`)), names)
+    ccrSet = new Set(register.match(CCR) ?? [])
   } catch { /* README not yet present */ }
   const ccrsAdded = [...ccrSet].filter((id) => !prevCcrs.has(id))
 
