@@ -8,7 +8,7 @@ owner: obj-O5
 claimed_at: 2026-12-28T04:52Z
 size: M
 priority: normal
-depends_on: [T-P6-462]
+depends_on: [T-P6-462, T-P6-459]
 human_gate: null
 touches:
   - "packages/cli/src/lean-comparison.ts"
