@@ -9,6 +9,11 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.505 | 2026-12-28 | [CCR-EL-540](changes/CCR-EL-540.md) | T-P6-540 | components/009-drt-encoding | |
+| 1.504 | 2026-12-28 | [CCR-EL-527](changes/CCR-EL-527.md) | T-P6-527 | components/009-drt-encoding | |
+| 1.503 | 2026-12-28 | [CCR-EL-490](changes/CCR-EL-490.md) | T-P6-463 | components/010-smt-analyzer | |
+| 1.502 | 2026-12-28 | [CCR-EL-479](changes/CCR-EL-479.md) | T-P6-448 | components/008-tsl-diagnostics, components/009-drt-encoding, components/010-smt-analyzer, components/013-tsl-report | |
+| 1.501 | 2026-12-28 | [CCR-EL-514](changes/CCR-EL-514.md) | T-P6-522 | components/005-tsir-v0, components/008-tsl-diagnostics | |
 | 1.500 | 2026-12-28 | [CCR-EL-531](changes/CCR-EL-531.md) | T-P6-542 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
 | 1.499 | 2026-12-28 | [CCR-EL-530](changes/CCR-EL-530.md) | T-P6-541 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
 | 1.498 | 2026-12-28 | [CCR-EL-528](changes/CCR-EL-528.md) | T-P6-538 | components/008-tsl-diagnostics, subset/002-supported-subset-v1, decisions/006-type-valid-input-only | |

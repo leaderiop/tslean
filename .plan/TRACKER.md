@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 207 |
-| `claimed` | 33 |
+| `claimed` | 32 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 20 |
-| `done` | 788 |
+| `review` | 15 |
+| `done` | 794 |
 | `dropped` | 26 |
 | **total** | **1092** |
 
@@ -921,7 +921,7 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `dropped` | obj-O5 |
 | [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-447](phases/P6-generality/tasks/T-P6-447-a-landing-goes-before-work-that-can-wait.md) | Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
-| [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `review` | obj-O7 |
+| [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `done` | obj-O7 |
 | [T-P6-449](phases/P6-generality/tasks/T-P6-449-mutating-member-taken-by-a-pattern.md) | A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })` | front | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-450](phases/P6-generality/tasks/T-P6-450-tuples-as-structures.md) | A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end | translate | L |  | T-P6-382, T-P6-412, T-P6-413, T-P6-426, T-P6-448 |  | `todo` | — |
 | [T-P6-451](phases/P6-generality/tasks/T-P6-451-a-field-name-read-as-ours.md) | A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null` | front | S | ★ | — |  | `done` | obj-O1-rev-430 |
@@ -936,7 +936,7 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-460](phases/P6-generality/tasks/T-P6-460-a-refusal-of-the-landing-says-why.md) | Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-461](phases/P6-generality/tasks/T-P6-461-function-through-two-keys.md) | Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time | front | M | ★ | T-P6-455, T-P6-457 |  | `claimed` | obj-O6 |
 | [T-P6-462](phases/P6-generality/tasks/T-P6-462-literal-at-a-union.md) | An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program | front | S |  | T-P6-438 |  | `done` | obj-O5 |
-| [T-P6-463](phases/P6-generality/tasks/T-P6-463-names-in-the-solvers-model.md) | `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug | smt | S |  | T-P6-448 |  | `review` | obj-O7 |
+| [T-P6-463](phases/P6-generality/tasks/T-P6-463-names-in-the-solvers-model.md) | `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug | smt | S |  | T-P6-448 |  | `done` | obj-O7 |
 | [T-P6-464](phases/P6-generality/tasks/T-P6-464-a-defect-refuses-one-declaration.md) | A defect of the translator in one declaration ends the run for the whole program | translate | M |  | T-P6-462, T-P6-459 |  | `done` | obj-O5 |
 | [T-P6-465](phases/P6-generality/tasks/T-P6-465-no-code-of-a-library-in-the-process-we-believe.md) | A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe | process | L | ★ | T-P6-429, T-P6-454 |  | `done` | obj-O2 |
 | [T-P6-466](phases/P6-generality/tasks/T-P6-466-a-class-is-state-too.md) | A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2` | front | S | ★ | T-P6-441, T-P6-455, T-P6-457 |  | `done` | obj-O1 |
@@ -991,16 +991,16 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `claimed` | obj-O1 |
 | [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `done` | obj-O3-a091 |
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515 |  | `todo` | — |
-| [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `claimed` | obj-O1-rev-401 |
+| [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `claimed` | obj-O1 |
-| [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `review` | obj-O1 |
+| [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `done` | obj-O1 |
 | [T-P6-523](phases/P6-generality/tasks/T-P6-523-a-chain-of-names-is-followed-once.md) | Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow | front | S |  | T-P6-410 |  | `done` | obj-O7 |
 | [T-P6-524](phases/P6-generality/tasks/T-P6-524-one-file-one-verdict.md) | A real red of one test file makes the daily check call the records of other files wrong | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-525](phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md) | Two DRT rows about waiting processes are right on a loaded machine too | drt | S |  | — |  | `done` | obj-O2 |
 | [T-P6-526](phases/P6-generality/tasks/T-P6-526-more-test-files-at-a-time.md) | A check takes more than 8 test files at a time while the machine is idle, if that costs no flake and no processor seconds | process | M | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
-| [T-P6-527](phases/P6-generality/tasks/T-P6-527-the-start-of-the-oracle-is-no-verdict.md) | An oracle that starts slowly is not reported as a program without an end | drt | S | ★ | — |  | `review` | obj-O2 |
+| [T-P6-527](phases/P6-generality/tasks/T-P6-527-the-start-of-the-oracle-is-no-verdict.md) | An oracle that starts slowly is not reported as a program without an end | drt | S | ★ | — |  | `done` | obj-O2 |
 | [T-P6-528](phases/P6-generality/tasks/T-P6-528-the-guard-refuses-a-failure-without-a-name.md) | The guard refuses a test row that takes any failure of the model; the last three files name theirs | translate | S |  | T-P6-518, T-P6-503, T-P6-498, T-P6-350, T-P6-351, T-P6-353 |  | `todo` | — |
 | [T-P6-529](phases/P6-generality/tasks/T-P6-529-the-list-of-types-is-ours-not-the-checkers.md) | The sequence of a module's types, and the fault a refused type names first, do not follow the checker's order | front | S |  | T-P6-504 |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-530](phases/P6-generality/tasks/T-P6-530-ranks-of-a-chain-of-types.md) | The generator of test values goes over all types once for each type of a chain, so a long chain of types takes minutes and turns gates red | drt | S | ★ | T-P6-484 |  | `done` | obj-O7 |
@@ -1013,7 +1013,7 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-537](phases/P6-generality/tasks/T-P6-537-a-declaration-for-all-files-that-fills-in-nothing.md) | A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package | front | S |  | T-P6-498 |  | `todo` | — |
 | [T-P6-538](phases/P6-generality/tasks/T-P6-538-a-project-that-allows-javascript.md) | A project with `allowJs` is refused for the JavaScript files it holds, not for the setting | front | S |  | T-P6-04, T-P6-37 |  | `done` | obj-O1-rev-262 |
 | [T-P6-539](phases/P6-generality/tasks/T-P6-539-a-file-of-the-program-that-require-loads.md) | `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2 | front | S | ★ | T-P6-522 |  | `review` | obj-O1 |
-| [T-P6-540](phases/P6-generality/tasks/T-P6-540-the-wait-for-a-stopped-thread-counts-that-thread.md) | The wait for a stopped thread counts the processor time of that thread, not of the whole process | drt | S |  | — |  | `review` | obj-O2 |
+| [T-P6-540](phases/P6-generality/tasks/T-P6-540-the-wait-for-a-stopped-thread-counts-that-thread.md) | The wait for a stopped thread counts the processor time of that thread, not of the whole process | drt | S |  | — |  | `done` | obj-O2 |
 | [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `done` | obj-O1-rev-262 |
 | [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `done` | obj-O1-rev-262 |
 | [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `review` | obj-O1 |
