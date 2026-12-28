@@ -3,7 +3,7 @@ id: T-P6-428
 title: "A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-27T22:01Z
 size: M
@@ -82,3 +82,8 @@ Counted at the tip of T-P6-415 by a pattern (the enclosing test has `status … 
 - Two `toContain("error")` that said nothing beside `expectRejected` are gone.
 - The files of these changes, and the 8 whose guards call something that can panic: 13 files → 252 of 252 passed. Type check, seam gate and spec checks → exit 0.
 - Next: rebase once after landing 3, then the final review.
+
+### 2026-12-28T12:00Z · obj-O2 · review → done
+- Rebased onto the second train (6f993aea7). Ten controls that came with the last trains name their error now: seven after landing 3, and callback-signatures, marked-optional-at-open-union and operand-of-a-spread. The seam gate finds no bare form.
+- Run: those ten files with their tests; type check, seam gate. The other changed test files run in the gate that lands this, whose suites hold them.
+- **review: approved** at 62425cfc8 by a23725fad9c9aea9e (range-diff read, the new commit whole); the final yes stands on the green gate.
