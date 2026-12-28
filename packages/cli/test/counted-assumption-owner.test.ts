@@ -187,3 +187,13 @@ describe("the declaration a counted assumption was recorded in (T-P6-101)", () =
     expect(validateReport(report)).toEqual([])
   })
 })
+
+it("what an import means for Node is one entry of every module, and each declaration rests on it (T-P6-546)", () => {
+  const files = { id: "a:files.1", k: "external", span: { file: FILE, start: 0, end: 0, line: 1, column: 1 }, note: "the files" }
+  const [module] = ctx.modules
+  const modules = [{ ...module!, assumptions: [...module!.assumptions, files] }, { ...module!, path: "src/other.ts", functions: [], constants: [], types: [], assumptions: [files] }] as unknown as typeof ctx.modules
+  const withFiles = assembleReport({ ...ctx, modules }, steps) as Report
+  expect(withFiles.assumptions.filter((entry) => entry.id.startsWith("a:files"))).toEqual([expect.objectContaining({ id: "a:files.1", kind: "external", scope: "module", statement: "the files", decls: [], source: null, modules: [FILE, "src/other.ts"] })])
+  expect(withFiles.declarations.filter(({ assumptions }) => !assumptions.includes("a:files.1"))).toEqual([])
+  expect(validateReport(withFiles)).toEqual([])
+})

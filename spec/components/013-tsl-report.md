@@ -917,6 +917,7 @@ register entry `b:not-compared` gives the reason.
 | Kind | Id | Scope | Source |
 | --- | --- | --- | --- |
 | `realm` | `a:realm.1` … `a:realm.9` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
+| `external` | `a:files.1` | every module, when the program has an import whose file for Node is not known from the files alone (EL-COMP-008) | TSIR module `assumptions` (T-P6-546) |
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
@@ -993,7 +994,7 @@ TSIR's when one verified module carries it, and `<id>@<module>`
 do: one entry per module, with that module's `statement`, `source`, `modules`
 and `decls`, and the declaration's row and the theorems that reach it list
 that entry. A reliance is resolved by its id and its module, never by the id
-alone. Only the module-wide `a:realm.<n>` is one entry of every module.
+alone. Only the module-wide `a:realm.<n>` and `a:files.1` are one entry of every module.
 
 **Input-domain discharge (T-P5-12, EL-COMP-011 §6).** An `input-domain` entry,
 and no other, carries `discharge: { before, after, reason, schema, evidence }`:

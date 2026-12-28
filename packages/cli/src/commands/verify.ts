@@ -351,7 +351,7 @@ export function fixtureDeviations(root: string, file: string): { module: string;
   return out
 }
 
-/** A module-wide realm assumption, `a:realm.<n>`: every module carries it, and it is located nowhere. Every other
+/** A module-wide assumption, `a:realm.<n>` or `a:files.1` (T-P6-546): every module carries it, and it is located nowhere. Every other
  * assumption is one trust point of one module, `a:realm.4.<name>` included. */
 const MODULE_WIDE_ID = /^a:(?:realm\.\d+|files\.1)$/
 

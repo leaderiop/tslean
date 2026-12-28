@@ -553,7 +553,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         own: sourceFiles.filter((file) => !file.isDeclarationFile).map((file) => file.fileName),
         running: program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)),
         realPath,
-        shown,
+        inRoot: (path) => relativeToRoot(slash(path), slash(repoRoot)) ?? relativeToRoot(slash(path), realPath(repoRoot)),
         // ModuleKind.CommonJS
         toCommonJs: (options as { readonly module?: number }).module === 1,
       },

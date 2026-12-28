@@ -1,6 +1,6 @@
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { existsSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 
 import { filesOfNode, type ImportKind, type NodeFile } from "./node-file.ts"
@@ -34,8 +34,8 @@ interface ProgramFiles {
   /** Every file of the program that runs, packages too. */
   readonly running: ReadonlyArray<string>
   readonly realPath: (path: string) => string
-  /** A path as a message shows it. */
-  readonly shown: (path: string) => string
+  /** A path as a message shows it; `undefined` for one outside the repository root. */
+  readonly inRoot: (path: string) => string | undefined
   /** The compiler makes `require` of every import (`module: commonjs`). */
   readonly toCommonJs: boolean
 }
@@ -69,7 +69,7 @@ function kindsOf(file: string, form: ImportTarget["form"], toCommonJs: boolean, 
   return typeOf(file) === "module" ? ["import"] : ["import", "require"]
 }
 
-export function importFindings({ importsOf, own, running, realPath: readRealPath, shown, toCommonJs }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
+export function importFindings({ importsOf, own, running, realPath: readRealPath, inRoot, toCommonJs }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
   const nodeFile = filesOfNode()
   const realPaths = new Map<string, string>()
   const realPath = (path: string): string => {
@@ -79,10 +79,15 @@ export function importFindings({ importsOf, own, running, realPath: readRealPath
   }
   const inProgram = new Set(running.map(realPath))
 
+  // A text in the program must not name a place of this machine: such a file is named within its package.
+  const shown = (path: string): string => inRoot(path) ?? `${basename(packageOf(path))}${path.slice(packageOf(path).length)}`
+
   /** What is wrong with `found` in the place of the checker's file; `undefined`: they are the same. */
   const judge = (target: string, text: string, found: NodeFile): Omit<ImportFinding, "file" | "at"> | undefined => {
     const real = realPath(target)
     const isRunning = inProgram.has(real) && !target.includes(", ")
+    const isBuild = (source: string, output: string): boolean => TYPESCRIPT.test(source) && JAVASCRIPT.test(output) && packageOf(source) === packageOf(output)
+    const built = (output: string): string => `Node loads ${shown(output)}, which has to be what the compiler makes of it`
     const other = (says: string): Omit<ImportFinding, "file" | "at"> => ({ differs: true, says })
     const open = (says: string): Omit<ImportFinding, "file" | "at"> => ({ differs: false, says })
     if (found.is === "file") {
@@ -95,9 +100,7 @@ export function importFindings({ importsOf, own, running, realPath: readRealPath
       // A declaration file has no code: what Node loads for it is not in the program, unless it is one of its files.
       if (inProgram.has(found.path) || (!isRunning && TYPESCRIPT.test(found.path))) return other(`Node loads ${name}`)
       if (!isRunning) return undefined
-      return TYPESCRIPT.test(real) && JAVASCRIPT.test(found.path) && packageOf(real) === packageOf(found.path)
-        ? open(`Node loads ${name}, which has to be what the compiler makes of it`)
-        : other(`Node loads ${name}`)
+      return isBuild(real, found.path) ? open(built(found.path)) : other(`Node loads ${name}`)
     }
     if (!isRunning) return undefined
     if (found.is === "builtin") return other("Node loads its own module")
@@ -110,7 +113,10 @@ export function importFindings({ importsOf, own, running, realPath: readRealPath
       const wanted = found.wanted.replace(/\/$/, "")
       if (/^\.{0,2}(\/|$)/.test(text) && [wanted, join(wanted, "index")].includes(withoutEnding(target))) return undefined
     }
-    return open("Node finds no file")
+    // The same words as for one that is built: they must not depend on whether somebody has run the build.
+    // The package can be reached through a link, and the missing file has no real path of its own.
+    const output = found.wanted === undefined || /^\.{0,2}(\/|$)/.test(text) ? undefined : `${realPath(packageOf(found.wanted))}${found.wanted.slice(packageOf(found.wanted).length)}`
+    return open(output !== undefined && isBuild(real, output) ? built(output) : "Node finds no file")
   }
 
   const findings: ImportFinding[] = []
@@ -121,7 +127,9 @@ export function importFindings({ importsOf, own, running, realPath: readRealPath
       const all = kindsOf(file, at.form, toCommonJs, typeOf).flatMap((kind) => {
         const { answer, otherwise } = nodeFile(file, text, kind)
         const with_ = otherwise.flatMap(({ conditions, answer: found }) => {
-          const wrong = judge(target, text, found)
+          // Of a declaration file nothing is a result, so it matters only that Node loads a file of the program.
+          const matters = inProgram.has(realPath(target)) || (found.is === "file" && inProgram.has(found.path))
+          const wrong = matters ? judge(target, text, found) : undefined
           return wrong === undefined ? [] : [{ differs: false, says: `with ${conditions.map((name) => `--conditions=${name}`).join(" ")} ${wrong.says}` }]
         })
         const wrong = judge(target, text, answer)

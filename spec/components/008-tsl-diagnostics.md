@@ -52,7 +52,32 @@ end): it changes neither types nor values, it must have a certain value, it
 changes the types, the files or the program and is modelled, or it is refused.
 An option that says which file an import means (`paths`, `rootDirs`,
 `moduleSuffixes`, `customConditions` and their like) is of the third class: a
-result is about the files that the checker found with it.
+result is about the files that the checker found with it, and each import is
+compared with the file that Node loads for it, by what is found and never by the
+option (`import`, `export … from`, `import()`, a side effect, `import … =
+require`; not an import that only asks for types).
+
+- **Another file**: the project is refused with `TSL-E010` at the import. So is
+  a second module of the same file (`./s.ts?x`), a module of Node that `paths`
+  replaces, a file of the program behind a declaration file, and `./v.js` where
+  the compiler makes it of another source than the one the checker read.
+- **Not known from the files alone**: accepted, and the report has one entry of
+  the whole program, `a:files.1`, ASSUMED. It names each such import with the
+  checker's file, five at most, and counts the rest: Node finds no file (`@/v`
+  through `paths`, which a bundler resolves); Node loads JavaScript of the same
+  package as the TypeScript source (`dist/v.js` for `src/v.ts`, or `v.js` beside
+  `v.ts`), which has to be what the compiler makes of it, in the same words
+  whether `dist` is built or not; the file is another one when Node is started
+  with `--conditions`; or the name begins with `#/`, which Node knows since 24.14
+  and 25.4 only.
+- **The same**: nothing is said. `./v.js`, `./v` and `.` count as the source that
+  stands there.
+
+What Node loads is told by the resolution algorithm of its documentation
+(`packages/front/src/node-file.ts`), which reads package.json files and runs
+nothing. It does not ask the Node that runs ts-lean, so the answer does not
+depend on its version. It is for a Node that is started without
+`--preserve-symlinks`, hooks (`--import`), a package map or `NODE_PATH`.
 JavaScript sources are verified only when the checker checks them (ADR-EL-006
 clause (b)): when the program holds a JavaScript file (`.js`, `.jsx`, `.mjs`,
 `.cjs`) and `checkJs` is not on, the project is refused with one `TSL-E007` at
@@ -139,7 +164,7 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 | `TSL-E007` | loader | The program holds a JavaScript file that the checker did not check: `checkJs` is not on and the file has no `// @ts-check` (ADR-EL-006 clause (b)). The checker reports no error in it, so its types are not evidence; the project is refused at the project config, and no declaration of it is extracted. | `JavaScript sources are not type-checked: checkJs is off, so the checker reports no error in next.config.js, src/legacy.js, and the types there are not evidence.` | Set `"checkJs": true` in `tsconfig.json`, or write `// @ts-check` at the top of each named file, and fix what the checker reports; or leave the files out of the project. |
 | `TSL-E008` | loader | A project source is not type-checked: it carries a `@ts-nocheck` pragma (a `//` comment among its leading comments, the last `@ts-check`/`@ts-nocheck` there winning), so the checker reports no error in it, even under `strict` and `checkJs`, and its types are not evidence. The project is refused, one diagnostic per such file, located at the pragma; no declaration is extracted. Declaration files are out of scope. | `Source file is not type-checked: src/legacy.ts carries a @ts-nocheck comment, so the checker reports no error in it and its types are not evidence.` | Remove the `@ts-nocheck` comment and fix what the checker reports, or leave the file out of the project. |
 | `TSL-E009` | loader | The program holds one source file under two paths: a symbolic link and what it points to, or two ways through a linked folder. Node goes by the real path and loads it once; the checker reads two files, so a write through one path is not seen through the other. The project is refused at the project config. A hard link is two modules for Node too, and declaration files are out of scope. | `One file under two paths: l.ts and s.ts. Node loads it once, and the checker reads it as two files, so what is written through one path is not seen through the other.` | Import the file by one path only, or leave the link out of the project. |
-| `TSL-E010` | loader | Reserved. | — | Do not emit. |
+| `TSL-E010` | loader | An import means one file for the checker and another for Node (`types` in a package.json, `customConditions`, `moduleSuffixes`, `paths` over an installed package, a link in another folder, a `%` in the text). It stands at the import. An import whose file cannot be known is accepted, with the entry `a:files.1` in the report. | `Import means another file for Node: "#v" is v1.ts for the checker, and Node loads v2.ts.` | Let TypeScript and Node find the same file: import it by its relative path, or give the `types` condition, `paths` and `moduleSuffixes` the file that runs. |
 
 ## Type mapper block (`TSL-E100`–`TSL-E120`)
 

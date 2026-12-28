@@ -5,12 +5,12 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { entryFor } from "./adapters/node-resolve.ts"
 
 /**
- * Which file does Node load for an import (T-P6-546)?
+ * Which file does Node load when a file imports something (T-P6-546)?
  *
  * This is the resolution algorithm of Node's documentation ("Resolution Algorithm Specification" in esm.md, and "All together" in
- * modules.md), and no call into the Node that runs ts-lean. Such a call would depend on that Node: `require.resolve` takes
+ * modules.md), and no call into the Node that runs ts-lean. Such a call would depend on that Node: the `resolve` of `require` takes
  * `conditions` on 22.22 and 26 without saying so in its documentation, and 22.12, the oldest that ts-lean runs on, ignores them and
- * answers for `require`; `import.meta.resolve` ignores the file that imports unless Node has a flag. A call also goes through the
+ * answers for `require`; the one of `import.meta` ignores the file that imports unless Node has a flag. A call also goes through the
  * hooks that somebody registered. Here files are read, and nothing of the project runs.
  *
  * The algorithm of 22.12, 22.22 and 26 was compared. One rule that chooses a file has changed: names that begin with `#/`. The
@@ -38,7 +38,7 @@ export interface NodeAnswer {
 }
 
 /** The file that Node loads for the import of `text` in the file `importer`. */
-export type FileOfNode = (importer: string, text: string, kind: ImportKind) => NodeAnswer
+export type FileOfNode = (importer: string, text: string, how: ImportKind) => NodeAnswer
 
 /** The modules of Node that need no `node:`, on 22.22.0. 26 lacks the six in `REMOVED`; newer modules all need `node:`. */
 const BUILTINS: ReadonlySet<string> = new Set(
@@ -77,7 +77,7 @@ type Found = NodeFile | undefined | null | "invalid"
 
 type Manifest = Readonly<Record<string, unknown>>
 
-const isObject = (value: unknown): value is Manifest => typeof value === "object" && value !== null && !Array.isArray(value)
+const isRecord = (value: unknown): value is Manifest => typeof value === "object" && value !== null && !Array.isArray(value)
 
 /** With one memory for the files that were read, for as long as they do not change. */
 export function filesOfNode(): FileOfNode {
@@ -90,7 +90,7 @@ export function filesOfNode(): FileOfNode {
       if (statSync(path, { throwIfNoEntry: false })?.isFile() === true) {
         try {
           const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown
-          value = isObject(parsed) ? parsed : "unreadable"
+          value = isRecord(parsed) ? parsed : "unreadable"
         } catch {
           value = "unreadable"
         }
@@ -103,7 +103,7 @@ export function filesOfNode(): FileOfNode {
   const isFolder = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
   const fileAt = (path: string, query = ""): NodeFile => (isFile(path) ? { is: "file", path: realpathSync(path), query } : { is: "none", wanted: path })
 
-  const atUrl = (url: URL, kind: ImportKind): NodeFile => {
+  const atUrl = (url: URL, how: ImportKind): NodeFile => {
     if (url.protocol === "node:") return { is: "builtin" }
     if (url.protocol !== "file:") return { is: "unknown", why: `it is no file but an address (${url.protocol})` }
     if (/%2f|%5c/i.test(url.pathname) || url.host !== "") return NONE
@@ -113,7 +113,7 @@ export function filesOfNode(): FileOfNode {
     } catch {
       return NONE
     }
-    return fileAt(path, kind === "import" ? url.search + url.hash : "")
+    return fileAt(path, how === "import" ? url.search + url.hash : "")
   }
 
   /** The folder of the package that `folder` belongs to. */
@@ -125,9 +125,9 @@ export function filesOfNode(): FileOfNode {
     return undefined
   }
 
-  const answerOf = (importer: string, text: string, kind: ImportKind): NodeAnswer => {
+  const answerOf = (importer: string, text: string, how: ImportKind): NodeAnswer => {
     const otherwise: Array<{ conditions: ReadonlyArray<string>; answer: NodeFile }> = []
-    const held = new Set([...DEFAULT_CONDITIONS, kind])
+    const held = new Set([...DEFAULT_CONDITIONS, how])
     let from: string
     try {
       from = realpathSync(importer)
@@ -144,7 +144,7 @@ export function filesOfNode(): FileOfNode {
         if (!internal || target.startsWith("/") || target.startsWith("../") || urlOf(target) !== undefined) return "invalid"
         const found = ofPackage(filled(target), folder, given)
         // `require("#fs")` with `"#fs": "fs"` is an error in Node, and the `import` is not.
-        return found.is === "builtin" && kind === "require" ? NONE : found
+        return found.is === "builtin" && how === "require" ? NONE : found
       }
       if (leavesPackage(target.slice(2))) return "invalid"
       if (star !== undefined && leavesPackage(star)) return NONE
@@ -152,7 +152,7 @@ export function filesOfNode(): FileOfNode {
       const url = urlOf(target, base.href)
       if (url === undefined || !url.pathname.startsWith(new URL(".", base).pathname)) return "invalid"
       const whole = urlOf(filled(url.href))
-      return whole === undefined ? NONE : atUrl(whole, kind)
+      return whole === undefined ? NONE : atUrl(whole, how)
     }
 
     /** `given`: the conditions that Node has to be started with to come here. */
@@ -168,7 +168,7 @@ export function filesOfNode(): FileOfNode {
         }
         return last
       }
-      if (!isObject(target)) return "invalid"
+      if (!isRecord(target)) return "invalid"
       if (Object.keys(target).some((key) => /^(0|[1-9]\d*)$/.test(key))) return NONE
       for (const [condition, inner] of Object.entries(target)) {
         if (held.has(condition) || given.includes(condition)) {
@@ -189,10 +189,10 @@ export function filesOfNode(): FileOfNode {
     }
 
     const ofExports = (folder: string, exports: unknown, subpath: string, given: ReadonlyArray<string>): NodeFile => {
-      const keys = isObject(exports) ? Object.keys(exports) : []
+      const keys = isRecord(exports) ? Object.keys(exports) : []
       const paths = keys.filter((key) => key.startsWith("."))
       if (paths.length > 0 && paths.length < keys.length) return NONE
-      return ofEntries(folder, isObject(exports) && paths.length > 0 ? exports : { ".": exports }, subpath, false, given)
+      return ofEntries(folder, isRecord(exports) && paths.length > 0 ? exports : { ".": exports }, subpath, false, given)
     }
 
     /** `require` tries endings, and what a folder names as its own. */
@@ -237,11 +237,11 @@ export function filesOfNode(): FileOfNode {
       for (let at = folder, below = ""; at !== below; below = at, at = dirname(at)) {
         const place = join(at, "node_modules", packageName)
         // `require` does not look for a folder node_modules in one of that name.
-        if ((kind === "require" && basename(at) === "node_modules") || !isFolder(place)) continue
+        if ((how === "require" && basename(at) === "node_modules") || !isFolder(place)) continue
         const manifest = manifestIn(place)
         if (manifest === "unreadable") return unreadable(place)
         if (manifest?.exports !== undefined && manifest.exports !== null) return ofExports(place, manifest.exports, subpath, given)
-        if (kind === "import") return rest === undefined ? mainFile(place, manifest) : atUrl(new URL(subpath, pathToFileURL(`${place}/package.json`).href), kind)
+        if (how === "import") return rest === undefined ? mainFile(place, manifest) : atUrl(new URL(subpath, pathToFileURL(`${place}/package.json`).href), how)
         const found = required(`${place}${rest ?? ""}`)
         if (found.is !== "none") return found
         if (missing.is === "none" && missing.wanted === undefined) missing = found
@@ -252,32 +252,32 @@ export function filesOfNode(): FileOfNode {
     const folder = dirname(from)
     const relative = /^\.{0,2}\//.test(text) || text === "." || text === ".."
     const choose = (): NodeFile => {
-      if (relative && kind === "require") return required(isAbsolute(text) ? text : `${folder}/${text}`)
+      if (relative && how === "require") return required(isAbsolute(text) ? text : `${folder}/${text}`)
       if (relative) {
         const url = urlOf(text, pathToFileURL(from).href)
-        return url === undefined ? NONE : atUrl(url, kind)
+        return url === undefined ? NONE : atUrl(url, how)
       }
       if (text.startsWith("#")) {
         const scope = scopeOf(folder)
         const manifest = scope === undefined ? undefined : manifestIn(scope)
         if (scope === undefined || manifest === undefined || text === "#") return NONE
         if (manifest === "unreadable") return unreadable(scope)
-        if (!isObject(manifest.imports)) return NONE
+        if (!isRecord(manifest.imports)) return NONE
         const found = ofEntries(scope, manifest.imports, text, true, [])
         return text.startsWith("#/") && found.is === "file" ? { ...found, note: "Node knows names that begin with #/ since 24.14 and 25.4, and finds no file before" } : found
       }
       if (text.startsWith("node:")) return { is: "builtin" }
-      const url = kind === "import" ? urlOf(text) : undefined
-      return url === undefined ? ofPackage(text, folder, []) : atUrl(url, kind)
+      const url = how === "import" ? urlOf(text) : undefined
+      return url === undefined ? ofPackage(text, folder, []) : atUrl(url, how)
     }
     const answer = choose()
     return { answer, otherwise }
   }
 
   const answers = new Map<string, NodeAnswer>()
-  return (importer, text, kind) => {
-    const key = `${kind} ${dirname(importer)}\0${basename(importer)}\0${text}`
-    const known = answers.get(key) ?? answerOf(importer, text, kind)
+  return (importer, text, how) => {
+    const key = `${how} ${dirname(importer)}\0${basename(importer)}\0${text}`
+    const known = answers.get(key) ?? answerOf(importer, text, how)
     answers.set(key, known)
     return known
   }
@@ -286,4 +286,4 @@ export function filesOfNode(): FileOfNode {
 const fileOf = (found: Found): NodeFile => (found === undefined || found === null || found === "invalid" ? NONE : found)
 
 /** One question. For more than one about files that stay as they are, `filesOfNode()` remembers what it read. */
-export const nodeFile: FileOfNode = (importer, text, kind) => filesOfNode()(importer, text, kind)
+export const nodeFile: FileOfNode = (importer, text, how) => filesOfNode()(importer, text, how)

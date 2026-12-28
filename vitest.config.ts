@@ -144,6 +144,8 @@ export const SPAWNING_TESTS = [
   "packages/front/test/specs-wiring.test.ts",
   "packages/front/test/compiler-options.test.ts",
   "packages/front/test/linked-files.test.ts",
+  "packages/front/test/imported-files.test.ts",
+  "packages/front/test/node-file.test.ts",
   "packages/translate/test/absence-routes.test.ts",
   "packages/translate/test/alias-groups.test.ts",
   "packages/translate/test/array-index-callbacks.test.ts",

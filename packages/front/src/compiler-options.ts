@@ -74,7 +74,7 @@ export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = table([
   [
     `allowArbitraryExtensions customConditions deduplicatePackages maxNodeModuleJsDepth moduleDetection moduleResolution moduleSuffixes paths pathsBasePath
      resolveJsonModule resolvePackageJsonExports resolvePackageJsonImports rootDirs typeRoots types`,
-    { class: "modelled", where: "`withProject` in project.ts: the program holds the files that the checker found with it, and a result is about those files; that Node can load another one is T-P6-546" },
+    { class: "modelled", where: "`withProject` in project.ts: the program holds the files that the checker found with it. `importFindings` in imported-files.ts compares each import with the file that Node loads, by what is found and not by the option (TSL-E010, `a:files.1`)" },
   ],
   ["disableSourceOfProjectReferenceRedirect", { class: "modelled", where: "chooses between the sources and the declarations of a referenced project; a project with references is opened without them, so both are read as the import names them (`compareWithOwn` in project-references.ts)" }],
   // What the compiler makes of the source.

@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
 
@@ -147,7 +147,7 @@ describe("whether Node loads the file cannot be known: one entry, and the projec
     [
       "a package of the workspace, not built",
       { files: { "pk/package.json": pkg({ name: "pk", exports: { types: "./src/v.ts", default: "./dist/v.js" } }), "pk/src/v.ts": v(1), "a.ts": from("pk") }, links: { "node_modules/pk": "../pk" } },
-      ['"pk" is pk/src/v.ts: Node finds no file'],
+      ['"pk" is pk/src/v.ts: Node loads pk/dist/v.js, which has to be what the compiler makes of it'],
       "none",
     ],
   ])("%s", async (_, project, entry, value) => {
@@ -164,9 +164,23 @@ describe("whether Node loads the file cannot be known: one entry, and the projec
     expect([inNode(root), inNode(root, "--conditions=dev")]).toEqual(["1", "2"])
   })
 
+  it("not a condition of a package whose declaration file is read", async () => {
+    const root = projectOf({ files: { "node_modules/p/package.json": '{"name":"p","type":"module","exports":{"types":"./i.d.ts","bun":"./i.ts","default":"./i.js"}}', "node_modules/p/i.d.ts": DECLARED, "node_modules/p/i.ts": v(2), "node_modules/p/i.js": "export const v = () => 1\n", "a.ts": from("p") } })
+    expect(errorsOf(root)).toEqual([])
+    expect(await entryOf(root)).toEqual([])
+  })
+
+  it("a file outside the root is named within its package, not by a place of the machine", async () => {
+    const outside = projectOf({ files: { "package.json": pkg({ name: "pk", exports: { types: "./src/v.ts", default: "./dist/v.js" } }), "src/v.ts": v(1) } })
+    const root = projectOf({ files: { "a.ts": from("./l/src/v.ts"), "b.ts": from("pk") } , links: { "l": outside, "node_modules/pk": outside } })
+    writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", ...BUNDLER, strict: true, noEmit: true, types: [], allowImportingTsExtensions: true, paths: { pk: ["./l/src/v.ts"] } }, files: ["b.ts"] }))
+    expect(errorsOf(root)).toEqual([])
+    expect(await entryOf(root)).toEqual([`"pk" is l/src/v.ts: Node loads ${basename(outside)}/dist/v.js, which has to be what the compiler makes of it`])
+  })
+
   it("a name that some versions of Node do not know", async () => {
     const root = projectOf({ files: { "package.json": pkg({ imports: { "#/*": "./*.ts" } }), "v.ts": v(1), "a.ts": from("#/v") }, options: BUNDLER })
-    if (errorsOf(root).length > 0) return // TypeScript itself may refuse the name.
+    expect(errorsOf(root)).toEqual([])
     expect(await entryOf(root)).toEqual([expect.stringMatching(/^"#\/v" is v\.ts: Node knows names that begin with #\/ since 24\.14/)])
   })
 
