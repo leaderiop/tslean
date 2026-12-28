@@ -38,6 +38,7 @@ touches:
   - "packages/cli/test/model-stops.test.ts"
   - "packages/cli/test/module-isolation.test.ts"
   - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
   - "packages/cli/test/report.test.ts"
   - "packages/cli/test/support/claims-world.ts"
   - "packages/cli/test/verify.test.ts"
