@@ -70,3 +70,9 @@ Who reads the terminal of a command knows which comparison did not happen, why, 
 - Tests: `lean-comparison`, `report`, `analyze`, `analyze-lean-replay`, `drt-nothing-compared` and `verify-project` pass. 11 mutants: two survived, got rows, and are killed. All quick checks of the gate but `plan-state` are green on this head.
 
 **Second part, after T-P6-429 is on `main`:** check step 90 fails when the report of `analyze` counts "oracle unavailable" or a crash, or has a `translatorFailure`, and says which; one row with an oracle that is killed in `analyze` only.
+
+### 2026-12-28T05:26Z · obj-O1-rev-262 · review
+- Result: approved at 63c96b608, except for my repair 09bcd5e8f on `tsl/T-P6-459-review`, which somebody else reads. Status stays `review` until then and until the second part is decided.
+- Repaired, rows first and seen red: 1. `report` ended with a TypeError on an `--smt` document with a damaged Lean side or a row `null`, where it gave its verdict before. It says now that the side cannot be read. 2. A message of several lines was printed as several, and a line of it could read as a result.
+- Checked: "the translator refused the whole program" is said only then: in 61 projects of the fixtures with 2,831 functions the table of the translator lacks none.
+- Tests: the six files of the task, 187, green at 63c96b608; report, lean-comparison and analyze, 119, green with the repair; types and lint clean. The author's mutants I did not repeat.

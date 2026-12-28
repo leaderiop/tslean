@@ -60,3 +60,9 @@ Branch `tsl/O7-let-in-models`, on T-P6-448 (d726c7ab7), for both change `reify.t
 ### 2026-12-28T05:12Z · obj-O7 · the finding of the review is repaired, head 85b7c6823
 Rebased on T-P6-448 (ce190c103), which bounds what a report has of a value. New rows: a parameter that is read, 16 levels in three functions, 17 levels, and 10 levels in thirty functions; each input reads back whole, and the function beside them keeps its finding. By hand, 16 levels: three functions 40 kB (no report before), thirty functions 383 kB and exit 0, in 623 s with 7.1 GB. That memory is the solver's and not of the values: T-P6-470.
 123 tests passed in `report-size`, `model-let`, `reify` and `replay-rules`, two commits of T-P6-448 before this head.
+
+### 2026-12-28T05:26Z · obj-O1-rev-262 · review
+- Result: approved at 85b7c6823; it lands after T-P6-448, whose bounded writer it needs. Status stays `review` until the gate.
+- The program that ended without a report (three functions of 16 levels and `other`) now gives exit 0, a report of 66 kB and all four REFUTED, each confirmed by the real TypeScript and equal in Lean.
+- Checked at 85969ded2, and `reify.ts` is the same since: 13,168 random `let` terms against a reader of my own; 240 values printed by Z3; two false readings on purpose, which gave no false counterexample.
+- Tests on this head: rev463 (mine, not kept), model-let, reify, replay-rules, report-size: 126, green. The author's mutants I did not repeat.
