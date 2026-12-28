@@ -13,6 +13,10 @@ declare module "node:crypto" {
   export function randomBytes(size: number): { toString(encoding: "hex"): string }
 }
 
+declare module "node:os" {
+  export function homedir(): string
+}
+
 declare module "node:path" {
   export const delimiter: string
 }
@@ -30,6 +34,11 @@ declare module "node:child_process" {
 declare module "node:fs" {
   export function mkdirSync(path: string, options?: { readonly recursive?: boolean }): unknown
   export function realpathSync(path: string): string
+  export function writeFileSync(path: string, data: Uint8Array): void
+  export function renameSync(from: string, to: string): void
+  export function openSync(path: string, flags: "r"): number
+  export function fsyncSync(fd: number): void
+  export function closeSync(fd: number): void
   export function statSync(path: string, options: { readonly bigint: true }): { readonly ino: bigint; readonly size: bigint; readonly ctimeNs: bigint }
 }
 

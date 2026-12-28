@@ -202,16 +202,46 @@ every target. The lakefiles that `verify` writes, here and for `--project`, say
 `LAKE_ARTIFACT_CACHE=false`, which holds for a package that says nothing, as the
 repository's own: Lake believes what lies in its artifact cache.
 
-Open until the build runs behind a wall (T-P6-472): the Lean code of a proof
-library runs with the rights of the user while it is built, at `--lake-root` and
-with `--project --proofs`. The repository's own compiled files stay from one run
-to the next, and such code can change one there. The run that builds it finds a
-changed file that it reads itself (§3), but a later run believes the file, as Lake
-does: with a changed `TsLean/Num.olean` a theorem of another project about
-`Number.isFinite` was PROVEN that is false in Node. The code can also change the
-copies of other packages, a source, or what `verify` reads after the build. The
-detail of the build step says that the code was not shut off. Every package is
-built in each run (T-P6-517).
+**The wall (T-P6-472).** The packages of a user are built behind a wall, and so is a
+library of `--proofs` with `--project`. It is made by `bwrap`, with namespaces of
+its own for users, files, processes, network, messages and the name of the host.
+
+- What is behind it can read the programs of the system, the Lean toolchain and,
+  of each package, its settings, its `.lake`, and the root file and the folder of
+  each library. Nothing else of the user is there. What a link in a package of
+  the user leads to is not opened.
+- It can write the `.lake` of the one package that is built, and a `/tmp` and a
+  `/dev` of its own. The packages are built one after the other, each after those
+  that it requires, so the code of one cannot change a compiled file of another, of the
+  generated library or of the repository.
+- It has no variable of the run, a home folder of its own, no network, no `/run`
+  with the services of the system and of the user, and no key of the kernel's
+  keyrings. All its processes end with the call.
+- The kernel audit and the introspection (§3) read the compiled files behind the
+  same wall.
+
+What is of the repository is built before and outside, by its own code. `verify`
+tries the wall before it builds anything: a probe behind it writes into each
+folder that is only read, looks into the folders above its own and into the
+user's home, and compares its namespaces. When one answer is not the right one
+there is no wall, and the build step fails with the reason; no code of the
+library runs. This is the case on every system but Linux (T-P6-550).
+
+With `--trust-proof-build` the library is then built all the same, with the rights
+of the user. A theorem that passes is CONDITIONAL (§3) and rests on
+`a:proof-build`, which lists the packages; the verdict line says so too. `--gate`
+refuses the flag, the combined report of such a run does not pass, and
+every check of this repository asks for PROVEN. Nothing that such a run leaves is
+believed by another one: a mark lies in `.lake/ts-lean-trusted` of the repository
+while it goes on, no other run uses the compiled files there until then, and at
+its end all of them are removed. After a killed run the next command does that
+first. Where the wall holds, the flag has no effect.
+
+What stays open: the libraries of one package can change each other; a compiled
+file that is no valid Lean data could steer the program that reads it, which is
+behind the wall but writes the report of what it read (T-P6-474); an error in the
+kernel of the system or in `bwrap`; and what a library was allowed to do before the
+run, by an editor or by hand. Every package is built in each run (T-P6-517).
 
 ### 1.3 `ts-lean verify --project`
 
@@ -251,10 +281,11 @@ each other without case:
    requires) to `<workspace>/<Root>.lean` and `<Root>/**`, with the
    ownership rule of §1.1 (`TSL-E510` fails the step).
 3. **build** — the generated `lakefile.toml` requires `--root` (this
-   repository, for `TsLean`) by path and declares `<Root>` and, when given,
-   the proof library (`--proofs <LeanLib> --proof-dir <dir>`: the library's
-   source directory, holding `<LeanLib>.lean`); `lake build <Root>
-   [<LeanLib>]` succeeds. The workspace's `lean-toolchain` is the
+   repository, for `TsLean`) by path and declares `<Root>`; `lake build
+   <Root>` succeeds. A proof library (`--proofs <LeanLib> --proof-dir <dir>`:
+   the library's source directory, holding `<LeanLib>.lean`) has a workspace of
+   its own in it, `tsl-proofs`, that requires both, and is built there behind the
+   wall of §1.2. The workspace's `lean-toolchain` is the
    repository's. A generated module brings `TsLean` and `Std` in, not Lean's
    compiler: a proof that needs a part of it (a macro that converts one kind
    of syntax into another, a lemma about a type of the compiler) says `import
@@ -327,7 +358,7 @@ serialized):
                "tsirSchemaVersion": "tsir/0.4", "tsirProducedVersion": "tsir/0.4",
                "leanToolchain": "leanprover/lean4:4.34.0", "proofLibrary": "TsLeanProofs",
                "modules": [ { "path": "apps/simplify-policy.ts", "tsirHash": "<64 hex digits>" } ],
-               "claimLevels": { "PROVEN": "…", "UNPROVEN": "…", "BOUNDED": "…", "TESTED": "…", "REFUTED": "…", "ASSUMED": "…",
+               "claimLevels": { "PROVEN": "…", "CONDITIONAL": "…", "UNPROVEN": "…", "BOUNDED": "…", "TESTED": "…", "REFUTED": "…", "ASSUMED": "…",
                                 "unconfirmed": "…", "unknown": "…", "untested": "…", "stale": "…" } },
   "steps": [ { "step": "extract", "status": "pass", "detail": "…", "failures": [] } ],
   "summary": { "declarations": 323, "extracted": 248, "extractionRefused": 75, "translated": 248,
@@ -548,17 +579,14 @@ compiled file was not found to be marked. The compiled file of a module of
 `TsLean` that only the proof library imports is not compared: that build may
 have made it.
 
-`verify` does not promise more than that. Building a proof library runs its code
-with the rights of the user who called `verify`. Such code can change Lean,
-`ts-lean`, or what an earlier run left. It can also stay behind after the build,
-and then change what `verify` reads and what it reports: it can find the value of
-the run and put another file in the place of the report. The audit looks for the
-usual ways to run code (`#eval`, `run_cmd`, `elab`, `initialize`, a
-`lakefile.lean`). It reads them after they have run, and it does not find all of
-them: a macro can make a command without the word for it in the source. Use only
-proof libraries you trust, or read their source. The entry
-`b:proof-library-build` of the register says this in each report with a theorem
-(§4). T-P6-472 is to shut the build off from what `verify` reads and writes.
+Building a library runs its code. The wall of §1.2 keeps that code from everything
+else that `verify` reads and writes, and says what stays open. The audit also looks
+for the usual ways to run code (`#eval`, `run_cmd`, `elab`, `initialize`, a
+`lakefile.lean`); it reads them after they have run, and it does not find all of
+them: a macro can make a command without the word for it in the source. The entry
+`b:proof-library-build` of the register says in each report with a theorem (§4) how
+the library was built, or, for the repository's own, that its code had the rights
+of the user.
 
 What a statement *means* is for its reader to judge: a constant or an instance
 of the proof library that it uses has the meaning the library gives it.
@@ -655,6 +683,10 @@ recorded evidence of every theorem (§6).
 - **PROVEN**: the kernel replay passed and the axioms that the theorem reaches
   (what `#print axioms` prints) are within {`propext`, `Classical.choice`, `Quot.sound`}.
   It holds under the hypotheses and assumptions listed with it.
+- **CONDITIONAL**: as PROVEN, in a run where the build code of the proof library
+  was trusted (`--trust-proof-build`, §1.2). It rests on `a:proof-build`, is never
+  counted as proven, and `summary.conditional` counts it (the key is there only when
+  there is one).
 - **UNPROVEN**: anything else (`sorryAx`, a local `axiom`, the auxiliary
   axiom of `native_decide` / `decide +native`, a failed replay). Never a
   claim; the theorems step fails with `UNPROVEN: depends on <axioms>` (the
@@ -928,6 +960,7 @@ register entry `b:not-compared` gives the reason.
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
 | `model-boundary` | `b:proof-library-build` | every theorem of the report | §3 *What a proof library can change* |
+| `proof-build` | `a:proof-build` | every theorem of a report of `--trust-proof-build` without a wall, in the place of `b:proof-library-build` | §1.2 |
 
 Each entry has `level`, `statement`, `modules`, `decls` and `source`
 (repository location or `null`). Every entry's `level` is `ASSUMED`

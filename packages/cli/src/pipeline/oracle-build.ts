@@ -60,7 +60,7 @@ function prepareProgramOracle(program: OracleProgram, dir: string, without: Read
   const { files, projectRefusals } = translation
   if (projectRefusals.length > 0) return unavailableBecause([`the program does not translate: ${projectRefusals[0]!.code} ${projectRefusals[0]!.message}`])
   if (files[`${root}/Oracle.lean`] === undefined) return unavailableBecause(["the translation has no oracle module"])
-  const problem = prepareWorkspace(dir, { repository: program.repository, packageName, root, proofs: null, oracle: { exe: "tsl-oracle", root: `${root}.Oracle` } })
+  const problem = prepareWorkspace(dir, { repository: program.repository, packageName, root, oracle: { exe: "tsl-oracle", root: `${root}.Oracle` } })
   if (problem !== null) return unavailableBecause([problem.problem])
   try {
     writeLeanTree(dir, translation.files, root)

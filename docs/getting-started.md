@@ -117,10 +117,31 @@ is printed as `1 = 0`. The line ends with the statement in full. Read that one.
 
 The report prints each statement with Lean's own notation and with every name
 in full, whatever notation your library defines: read it there, not in the
-library's source. Building a proof library runs its code with your rights. Such
-code can stay behind after the build and change what `verify` reads, and the
-audit does not find all of it: use only proof libraries you trust, or read
-their source (`spec/components/013-tsl-report.md` §3).
+library's source. Building a proof library runs its code. `verify` builds and reads
+it behind a wall that it makes with `bwrap` (the package `bubblewrap`; Linux only),
+so that code cannot change your files or what the report says. Without that wall
+`verify` refuses to build the library and says why. If you know its code, you can
+take that on yourself with `--trust-proof-build`: a theorem is then `CONDITIONAL`,
+not `PROVEN` (`docs/cli.md`; `spec/components/013-tsl-report.md` §3 says what the wall
+leaves open).
+
+Where the wall was tried, on x86-64, in December 2026:
+
+| System | bubblewrap | The wall |
+|---|---|---|
+| Fedora 44, kernel 7.2.9 | 0.12.0 | holds |
+| Ubuntu 26.04.1 (GitHub's runner), kernel 7.0.0-1024-azure | 0.11.1 | holds |
+| Ubuntu 24.04.5 (GitHub's runner), kernel 7.0.0-1020-azure | 0.9.0 | none: `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted` |
+
+On Ubuntu 24.04 the likely cause is that AppArmor restricts user namespaces
+(`kernel.apparmor_restrict_unprivileged_userns` is 1): a program gets rights in one
+only when an AppArmor profile allows it. An administrator can add such a profile for
+`bwrap`. [Ubuntu's release notes](https://documentation.ubuntu.com/release-notes/24.04/)
+describe how, and the AppArmor project has
+[a profile for `bwrap`](https://gitlab.com/apparmor/apparmor/-/blob/master/profiles/apparmor/profiles/extras/bwrap-userns-restrict).
+We have not tried it on 24.04; the profile there may be written for a newer AppArmor.
+Leave the restriction itself on: it protects the whole system. `ts-lean` changes no
+setting.
 
 The report is written to `.reports/tsl/verify/report.json` (`tsl-report/1`),
 or to the file named by `--report`. The generated Lake workspace goes to
@@ -147,7 +168,9 @@ read, and compiled files that lie there are not used. Known limits:
   puts it. `verify` refuses other ways to say where a source is, and names them.
 - Only the root file and the folder of each library are copied. A package that
   needs other files to build (`include_str` of a file elsewhere, C code, a ready
-  build) does not build.
+  build) does not build. The same holds with `--project`: of the folder that you
+  give with `--proof-dir`, only `<LeanLib>.lean` and `<LeanLib>/` can be read, and
+  what a link in it leads to cannot.
 
 ## 4. When a proof does not check
 

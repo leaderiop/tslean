@@ -34,7 +34,7 @@ let modules: readonly TsirModule[]
 let pin: Record<string, unknown>
 
 const report = (drt: { readonly report: string; readonly doc: unknown } | null): Report =>
-  assembleReport({ root: REPO, lakeRoot: REPO, proofs: "TsLeanProofs", manifest, modules, maps: [], leanModules: new Map(), intro: null, drt } as Parameters<typeof assembleReport>[0], steps) as Report
+  assembleReport({ root: REPO, lakeRoot: REPO, proofs: "TsLeanProofs", manifest, modules, maps: [], leanModules: new Map(), intro: null, drt, proofBase: REPO, proofBuild: null } as Parameters<typeof assembleReport>[0], steps) as Report
 
 beforeAll(() => {
   ;({ manifest, modules } = readTsirGoldens(join(REPO, "fixtures/golden/tsir")))

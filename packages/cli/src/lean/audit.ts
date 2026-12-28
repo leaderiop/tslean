@@ -1,3 +1,5 @@
+import { statSync } from "node:fs"
+import { join, resolve } from "node:path"
 import { kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
 import type { AuditFinding, AuditSummary } from "./kernel-audit.ts"
 import { auditPackages, readLakefile } from "./lakefile.ts"
@@ -84,6 +86,16 @@ const outputTail = (run: LeanRun): string => [...run.diagnostics.map(renderDiagn
 
 const incomplete = (detail: string): LeanAuditFinding => ({ kind: "incomplete", detail })
 
+/** The sources of `library`, relative to `workspace`: a library of the package there, or of the first that it requires; `null` when none has it. */
+function filesOf(workspace: string, library: string): readonly string[] | null {
+  for (const each of auditPackages(workspace).packages) {
+    const dir = resolve(workspace, each)
+    const config = each !== "." && statSync(join(dir, "lakefile.toml"), { throwIfNoEntry: false }) === undefined ? undefined : readLakefile(dir).libraries.find((l) => l.name === library)
+    if (config !== undefined) return sourceFiles(config, dir).map((file) => (each === "." ? file : join(each, file)))
+  }
+  return null
+}
+
 /** Audit `library` of the Lake package at `workspace`, which must be built.
  * Never throws for a Lean-side failure (that is a finding); throws
  * `LeanToolchainError` only when lake cannot run. Paths in findings are
@@ -98,9 +110,9 @@ export function auditLibrary(tc: LeanToolchain, workspace: string, library: stri
   })
   let libraryFiles: string[]
   try {
-    const config = readLakefile(workspace).libraries.find((l) => l.name === library)
-    if (config === undefined) throw new Error(`library ${library} is not declared in lakefile.toml`)
-    libraryFiles = sourceFiles(config, workspace)
+    const found = filesOf(workspace, library)
+    if (found === null) throw new Error(`library ${library} is not declared in lakefile.toml`)
+    libraryFiles = [...found]
     if (libraryFiles.length === 0) throw new Error(`no Lean sources found for ${library}`)
   } catch (error) {
     return result([incomplete(error instanceof Error ? error.message : String(error))], null, 0)
@@ -150,8 +162,7 @@ export function cleanAudits(workspace: string, libraries: readonly string[], sum
   if (packages.findings.length > 0 || summaries.length !== libraries.length) return null
   const audits: LeanAudit[] = []
   for (const [i, library] of libraries.entries()) {
-    const config = readLakefile(workspace).libraries.find((l) => l.name === library)
-    const own = config === undefined ? [] : sourceFiles(config, workspace)
+    const own = filesOf(workspace, library) ?? []
     if (own.length === 0) return null
     const scanned = scanLibrary(workspace, own, summaries[i]!, packages.packages)
     if (scanned.findings.length > 0) return null

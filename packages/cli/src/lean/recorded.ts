@@ -53,12 +53,16 @@ export function recordedToolchain(s: LeanScenario, dir: string, options: { reado
     next += 1
     return call
   }
+  const build: LeanToolchain["build"] = (workspace, targets) => {
+    const call = take({ op: "build", workspace: recordedWorkspace(workspace, dir, repo), targets })
+    return (call as Extract<RecordedCall, { op: "build" }>).result
+  }
   return {
     id: `recorded:${s.name}`,
-    build(workspace, targets) {
-      const call = take({ op: "build", workspace: recordedWorkspace(workspace, dir, repo), targets })
-      return (call as Extract<RecordedCall, { op: "build" }>).result
-    },
+    build,
+    buildAsync: async (workspace, targets) => build(workspace, targets),
+    // Nothing runs, so nothing has to be shut off.
+    openWall: () => ({ start: (path, args) => ({ path, args, env: {} }), close() {} }),
     elaborate(workspace, program) {
       const call = take({ op: "elaborate", workspace: recordedWorkspace(workspace, dir, repo), program: programKey(program) })
       return (call as Extract<RecordedCall, { op: "elaborate" }>).result
@@ -81,7 +85,10 @@ interface Tap {
 
 /** Wraps `inner` so that every call is passed, in the recorded form, to `seen`. */
 function tap(inner: LeanToolchain, id: string, dir: string, repo: string, seen: (call: RecordedCall) => void): Tap {
-  const normalization = (op: "build" | "elaborate" | "inspect", workspace: string): Parameters<typeof normalizeRun>[1] => ({ dir, repo, sortDiagnostics: op === "build", ownFile: (file) => statSync(join(workspace, file), { throwIfNoEntry: false }) !== undefined })
+  /** Whether `file` is of the scenario: from `workspace`, or from the one that it is in (the proofs have a workspace in the generated one). */
+  const own = (workspace: string, file: string): boolean =>
+    statSync(join(workspace, file), { throwIfNoEntry: false }) !== undefined || (resolve(workspace).startsWith(`${resolve(dir)}/`) && own(join(workspace, ".."), file))
+  const normalization = (op: "build" | "elaborate" | "inspect", workspace: string): Parameters<typeof normalizeRun>[1] => ({ dir, repo, sortDiagnostics: op === "build", ownFile: (file) => own(workspace, file) })
   const run = (r: LeanRun, op: "build" | "elaborate", workspace: string): LeanRun => normalizeRun(r, normalization(op, workspace))
   return {
     toolchain: {
@@ -92,15 +99,24 @@ function tap(inner: LeanToolchain, id: string, dir: string, repo: string, seen: 
         seen({ op: "build", workspace: w, targets: [...targets], result: run(result, "build", workspace) })
         return result
       },
+      ...(inner.buildAsync === undefined ? {} : {
+        async buildAsync(workspace, targets, options) {
+          const w = recordedWorkspace(workspace, dir, repo)
+          const result = await inner.buildAsync!(workspace, targets, options)
+          seen({ op: "build", workspace: w, targets: [...targets], result: run(result, "build", workspace) })
+          return result
+        },
+      }),
+      ...(inner.openWall === undefined ? {} : { openWall: (workspace) => inner.openWall!(workspace) }),
       elaborate(workspace, program) {
         const w = recordedWorkspace(workspace, dir, repo)
         const result = inner.elaborate(workspace, program)
         seen({ op: "elaborate", workspace: w, program: programKey(program), result: run(result, "elaborate", workspace) })
         return result
       },
-      inspect(workspace, program) {
+      inspect(workspace, program, options) {
         const w = recordedWorkspace(workspace, dir, repo)
-        const result = inner.inspect(workspace, program)
+        const result = inner.inspect(workspace, program, options)
         seen({ op: "inspect", workspace: w, program: programKey(program), result: normalizeInspection(result, normalization("inspect", workspace)) })
         return result
       },

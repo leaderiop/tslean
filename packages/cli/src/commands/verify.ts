@@ -10,7 +10,7 @@ import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
 import type { InputDomainEvidence } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
 import type { CallerInput } from "../caller-inputs.ts"
@@ -18,13 +18,13 @@ import { comparisonProblems, comparisonText, comparisonsOf } from "../node-compa
 import type { NodeComparison } from "../node-comparison.ts"
 import { DRT_REPORT_FORMAT, wasCompared } from "@ts-lean/drt"
 import type { FunctionReport } from "@ts-lean/drt"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, toolchainHint } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
 import { DEFECT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
-import { byString, entryOf, indexMaps, toPosix, tsPath } from "../pipeline/locate.ts"
+import { byString, entryOf, indexMaps, relative, toPosix, tsPath } from "../pipeline/locate.ts"
 import type { SourceIndex } from "../pipeline/locate.ts"
 import type { ModuleBuild } from "../pipeline/module-builds.ts"
 import type { Location, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
@@ -111,16 +111,19 @@ export interface VerifyArgs {
   /** `--lake-timeout`: the bound on each `lake` call, in seconds. */
   lakeTimeout?: number
   gate: boolean
+  /** `--trust-proof-build`: without a wall, the code of the proof library is built all the same. */
+  trustProofBuild: boolean
   help: boolean
 }
 
 export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
-  const args: VerifyArgs = { root: ".", proofs: "TsLeanProofs", proofsGiven: false, report: ".reports/tsl/verify/report.json", gate: false, help: false }
+  const args: VerifyArgs = { root: ".", proofs: "TsLeanProofs", proofsGiven: false, report: ".reports/tsl/verify/report.json", gate: false, trustProofBuild: false, help: false }
   const valued = new Set(["--root", "--lake-root", "--proofs", "--proof-dir", "--report", "--digest", "--project", "-p", "--workspace", "--namespace", "--lake-timeout"])
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
     const value = (): string | undefined => argv[++i]
     if (a === "--gate") args.gate = true
+    else if (a === "--trust-proof-build") args.trustProofBuild = true
     else if (a === "--help" || a === "-h") args.help = true
     else if (valued.has(a)) {
       const v = value()
@@ -143,6 +146,7 @@ export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
       else args.project = v
     } else return `unknown option ${a}`
   }
+  if (args.gate && args.trustProofBuild) return "--gate accepts no result that rests on --trust-proof-build"
   if (!/^[A-Z][A-Za-z0-9_]*$/.test(args.proofs)) return `--proofs must be a Lean library name, got ${args.proofs}`
   if (args.namespace !== undefined) {
     const problem = leanRootProblem(args.namespace)
@@ -154,10 +158,10 @@ export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
 export const VERIFY_HELP = `ts-lean verify — extract, translate, build, audit and report theorem status
 
 Usage: ts-lean verify [--gate] [--report <file>] [--digest <file>] [--root <dir>]
-                      [--lake-root <dir>] [--proofs <LeanLib>]
+                      [--lake-root <dir>] [--proofs <LeanLib>] [--trust-proof-build]
        ts-lean verify --project <tsconfig> [--workspace <dir>] [--namespace <Root>]
                       [--proofs <LeanLib> --proof-dir <dir>] [--gate] [--report <file>]
-                      [--digest <file>] [--root <dir>]
+                      [--digest <file>] [--root <dir>] [--trust-proof-build]
 
 The repository corpus (no --project): extract (the TS source extracts to the
 committed TSIR goldens) → translate (the goldens, strictly decoded,
@@ -194,6 +198,12 @@ Options:
                          ${PROJECT_LEAN_ROOT}; not a library of --root)
   --proof-dir <dir>      Source directory of the project's proof library
                          (<dir>/<LeanLib>.lean and <dir>/<LeanLib>/**)
+  --trust-proof-build    A proof library runs its code while it is built. verify
+                         shuts it off (bwrap, on Linux) and refuses to build it
+                         where it cannot. With this flag it builds it there all
+                         the same: a theorem that passes is CONDITIONAL, never
+                         PROVEN, since it holds if that code is honest. Not
+                         with --gate
   --lake-timeout <seconds>
                          The bound on each lake call (default ${LAKE_TIMEOUT_SECONDS}, or the
                          environment variable ${LAKE_TIMEOUT_ENV}). A lake build that
@@ -405,6 +415,10 @@ function registerIds(modules: readonly TsirModule[]): (module: string, id: strin
 export interface BuildContext {
   readonly root: string
   readonly lakeRoot: string
+  /** The folder from which a file of the proof library is named. */
+  readonly proofBase: string
+  /** How the proofs of others were built; `null` when none were. */
+  readonly proofBuild: VerifyEvidence["proofBuild"]
   /** The proof library, or `null` when a project is verified without one. */
   readonly proofs: string | null
   /** The verified project (default: the repository corpus). */
@@ -579,7 +593,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const proofDir = (() => {
     if (proofs === null) return "."
     try {
-      return readLakefile(ctx.lakeRoot).libraries.find((l) => l.name === proofs)?.srcDir ?? "."
+      return toPosix(relative(ctx.proofBase, join(ctx.lakeRoot, readLakefile(ctx.lakeRoot).libraries.find((l) => l.name === proofs)?.srcDir ?? "."))) || "."
     } catch {
       return "."
     }
@@ -593,12 +607,13 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const comparisons = comparisonsOf(runnable, comparedThrough(drt.compared, new Map(rows.map((r) => [r.id, r.deps])), drt.isStale), ctx.drt ?? null, drt.isStale)
   for (const r of runnable) r.node = comparisons.get(r.id)!
   const notCompared = new Set(runnable.filter((r) => r.node!.compared === "never").map((r) => r.id))
+  const trusted = ctx.proofBuild?.wall === false
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
     const externals = [...t.reaches].sort(byString)
     const reach = new Set<string>(about)
     for (const id of about) for (const dep of rowById.get(id)?.deps ?? []) reach.add(dep)
-    const assumptions = new Set<string>()
+    const assumptions = new Set<string>(trusted ? [PROOF_BUILD_ASSUMPTION] : [])
     let fault = false
     for (const id of reach) {
       const row = rowById.get(id)
@@ -623,7 +638,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: id }
     })
     // The one rule (claims.judgeTheorem): this assembler decides no claim level of its own.
-    const status = judgeTheorem({ name: t.name, kernelChecked, axioms: t.axioms }).level
+    const status = judgeTheorem({ name: t.name, kernelChecked, axioms: t.axioms, ...(trusted ? { buildTrusted: true } : {}) }).level
     for (const id of about) rowById.get(id)?.theorems.push({ name: t.name, status })
     return {
       name: t.name,
@@ -661,11 +676,20 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       source: null,
     }, null, [])
   }
-  if (theorems.length > 0) {
+  if (theorems.length > 0 && ctx.proofBuild?.wall === false) {
+    addRegister({
+      id: PROOF_BUILD_ASSUMPTION,
+      kind: "proof-build",
+      statement: `the build code of these packages is honest: ${ctx.proofBuild.packages.join(", ")}. It ran with your rights and without a wall (--trust-proof-build), so it could change what verify read, and with it what this report says`,
+      scope: "theorem",
+      source: null,
+    }, null, [])
+  }
+  if (theorems.length > 0 && ctx.proofBuild?.wall !== false) {
     addRegister({
       id: "b:proof-library-build",
       kind: "model-boundary",
-      statement: `building the proof library ${proofs ?? ""} runs its code with your rights. Such code can stay behind after the build and change what verify reads, and with it what this report says. The audit looks for such code and does not find all of it. Use only proof libraries you trust, or read their source`,
+      statement: ctx.proofBuild !== null ? `building the proof library ${proofs ?? ""} ran the code of the packages ${ctx.proofBuild.packages.join(", ")} behind a wall (bwrap): it could write only the compiled files of its own package. The libraries of one package can change each other. A compiled file that is no valid Lean data could still steer the program that reads it, which runs behind the same wall` : `building the proof library ${proofs ?? ""} runs its code with your rights. Such code can stay behind after the build and change what verify reads, and with it what this report says. The audit looks for such code and does not find all of it. Use only proof libraries you trust, or read their source`,
       scope: "theorem",
       source: null,
     }, null, [])
@@ -712,7 +736,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       declarationsWithProvenTheorems: count(rows, (r) => r.theorems.some((t) => t.status === "PROVEN")),
       theorems: theorems.length,
       proven: count(theorems, (t) => t.status === "PROVEN"),
-      unproven: count(theorems, (t) => t.status !== "PROVEN"),
+      ...(theorems.some((t) => t.status === "CONDITIONAL") ? { conditional: count(theorems, (t) => t.status === "CONDITIONAL") } : {}),
+      unproven: count(theorems, (t) => t.status === "UNPROVEN"),
       provenNotCompared: count(theorems, (t) => t.status === "PROVEN" && t.boundaries.includes(NOT_COMPARED_BOUNDARY)),
       theoremsAboutNoDeclaration: count(theorems, (t) => t.about.length === 0),
       theoremsWithExternalHypotheses: count(theorems, (t) => t.hypotheses.some((h) => h.kind === "external")),
@@ -831,7 +856,7 @@ export function validateReport(report: unknown): string[] {
     if ((report.verdict === "pass") !== allPass) problems.push("report.verdict: must be pass exactly when every step passed")
   }
   const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "provenNotCompared", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
-  if (keys("report.summary", report.summary, summaryKeys)) {
+  if (keys("report.summary", report.summary, summaryKeys, ["conditional"])) {
     for (const k of summaryKeys) if (typeof report.summary[k] !== "number") problems.push(`report.summary.${k}: not a number`)
   }
   if (!Array.isArray(report.assumptions)) problems.push("report.assumptions: not an array")
@@ -866,7 +891,7 @@ export function validateReport(report: unknown): string[] {
     if (Array.isArray(d.assumptions)) for (const a of d.assumptions) if (!registered.has(a)) problems.push(`${at}.assumptions: ${String(a)} is not in the register`)
     if (!Array.isArray(d.theorems)) problems.push(`${at}.theorems: not an array`)
     else d.theorems.forEach((t, j) => {
-      if (keys(`${at}.theorems[${j}]`, t, ["name", "status"])) oneOf(`${at}.theorems[${j}].status`, t.status, ["PROVEN", "UNPROVEN"])
+      if (keys(`${at}.theorems[${j}]`, t, ["name", "status"])) oneOf(`${at}.theorems[${j}].status`, t.status, ["PROVEN", "CONDITIONAL", "UNPROVEN"])
     })
   })
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
@@ -874,7 +899,7 @@ export function validateReport(report: unknown): string[] {
     const at = `report.theorems[${i}]`
     if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "hides", "full", "boundaries", "statement"])) return
     str(`${at}.name`, t.name)
-    oneOf(`${at}.status`, t.status, ["PROVEN", "UNPROVEN"])
+    oneOf(`${at}.status`, t.status, ["PROVEN", "CONDITIONAL", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
     if (typeof t.kernelChecked !== "boolean") problems.push(`${at}.kernelChecked: not a boolean`)
     strArr(`${at}.about`, t.about)
@@ -969,12 +994,13 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     lines.push(`verify: input domain ${a.id}: ${d.before} → ${d.after} (${detail})`)
   }
   const s = report.summary as Record<string, number>
-  lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
+  lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}${s.conditional === undefined ? "" : `, ${s.conditional} CONDITIONAL`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.
   lines.push(`verify: ${realmRelianceLine(realm)}`)
-  lines.push(`verify: verdict ${String(report.verdict)}`)
+  const underTrust = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === PROOF_BUILD_ASSUMPTION)
+  lines.push(`verify: verdict ${String(report.verdict)}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
   return lines.join("\n")
 }
 
@@ -1012,11 +1038,11 @@ export function reportDigest(text: string): unknown {
 }
 
 /** The evidence of one pipeline run as the report assembler reads it. */
-export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs">, evidence: VerifyEvidence): BuildContext {
+export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs" | "foreign">, evidence: VerifyEvidence): BuildContext {
   const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
   // The corpus' DRT evidence is its committed PR report (T-P5-12); a project has none.
   const drt = target.layout === CORPUS.layout ? { report: DRT_EVIDENCE, doc: readJson(join(root, DRT_EVIDENCE)) } : null
-  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
+  return { root, lakeRoot: target.workspace, proofBase: target.foreign?.base ?? target.workspace, proofBuild: evidence.proofBuild, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
 }
 
 /** A JSON file's value, or `null` when it is missing or not JSON. */
@@ -1029,7 +1055,7 @@ function readJson(path: string): unknown {
 }
 
 /** The `tsl-report/1` document of one pipeline run: evidence in, report out. */
-export function reportOf(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs">, evidence: VerifyEvidence): Record<string, unknown> {
+export function reportOf(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs" | "foreign">, evidence: VerifyEvidence): Record<string, unknown> {
   const steps: ReportStep[] = evidence.steps.map((s) => ({ step: s.step, status: s.status, detail: s.detail, failures: s.failures }))
   return assembleReport(evidenceContext(root, target, evidence), steps) as Record<string, unknown>
 }
@@ -1119,6 +1145,12 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
   }
   const tc = await toolchain(root, deps, timeoutSeconds, guard.signal)
   if (typeof tc === "number") return tc
+  const kept = settleKeptLibrary(root)
+  if (kept !== null && "problem" in kept) {
+    console.error(`verify: ${kept.problem}`)
+    return 2
+  }
+  if (kept !== null) console.error(`verify: ${kept.removed}`)
   let target: VerifyTarget
   const lakeRoot = resolve(args.lakeRoot ?? args.root)
   // The packages of the user are built in a folder of this run, which goes with it.
@@ -1139,7 +1171,7 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
     target = made
   }
   try {
-    const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal })
+    const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild })
     const { code, report } = finish(args, root, target, evidence)
     if (report === null) return 1
     return evidence.refused ? 2 : code

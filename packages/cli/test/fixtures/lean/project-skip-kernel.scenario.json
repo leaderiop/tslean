@@ -36,7 +36,7 @@
     },
     {
       "op": "build",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "targets": [
         "ProjProofs"
       ],
@@ -48,7 +48,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
@@ -67,7 +67,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
@@ -86,7 +86,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
@@ -103,7 +103,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",

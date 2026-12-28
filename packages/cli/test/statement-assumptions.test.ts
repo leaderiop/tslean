@@ -223,6 +223,8 @@ beforeAll(async () => {
   const toolchain: LeanToolchain = {
     ...real,
     buildAsync: (workspace, targets, o) => {
+      // The proofs have a workspace of their own, without the generated library.
+      if (workspace.endsWith("/tsl-proofs")) return real.buildAsync!(workspace, targets, o)
       const file = join(workspace, "TsLeanProject/A.lean")
       const text = readFileSync(file, "utf8")
       const at = text.indexOf("def viaSafe ")

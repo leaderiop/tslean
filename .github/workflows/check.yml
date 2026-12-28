@@ -46,7 +46,9 @@ jobs:
       - run: node scripts/plan-checks.mjs
 
   check:
-    runs-on: ubuntu-latest
+    # The image by its name: the wall of T-P6-472 was tried on this one, and `ubuntu-latest` moves by itself. On ubuntu-24.04
+    # there is none (run 52370195031). Another image goes in here when the step on the wall below is green on it.
+    runs-on: ubuntu-26.04
     env:
       # T-P4-22, owner decision 2026-12-13: "do not run mutation tests on ci". The ci profile
       # (scripts/lib/check-profile.mjs) skips check-step 68, excludes the Stryker-launching test files and makes
@@ -90,6 +92,19 @@ jobs:
           key: lean-${{ hashFiles('lean-toolchain') }}
 
       - run: pnpm install --frozen-lockfile
+
+      # T-P6-472: `verify` builds the proofs of others behind a wall that bwrap makes, and refuses to build them without
+      # one. Whether a runner lets bwrap make it is tried here, by the probe that `verify` uses, so that a runner that
+      # does not says so in one line and not in twenty red tests. No setting of the system is changed for it.
+      - name: The wall around the proofs of others (bwrap)
+        run: |
+          command -v bwrap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends bubblewrap; }
+          node --experimental-strip-types --input-type=module -e '
+            import { processToolchain, resolveLake } from "./packages/cli/src/lean/index.ts"
+            const wall = processToolchain(resolveLake()).openWall(process.cwd())
+            if ("reason" in wall) { console.error(`there is no wall on this runner: ${wall.reason}`); process.exit(1) }
+            wall.close()
+            console.log("the wall holds")'
 
       # The sibling checkout ../qadi at the committed pin (scripts/qadi-pin.json, T-TRK-29): the 20
       # tests/differential/*.differential.test.ts files import its sources, the front census (check-step 71,

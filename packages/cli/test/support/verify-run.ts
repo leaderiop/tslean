@@ -24,9 +24,9 @@ export const REPO = resolve(import.meta.dirname, "../../../..")
 export const CLI = join(REPO, "packages/cli/src/main.ts")
 export const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
-export function runCli(args: readonly string[], cwd = REPO): { code: number; stdout: string; stderr: string } {
+export function runCli(args: readonly string[], cwd = REPO, env = ENV): { code: number; stdout: string; stderr: string } {
   // A `verify` builds Lean, and the longest rows that call this have 900 s.
-  return runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd, limitMs: 800_000 })
+  return runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd, env, limitMs: 800_000 })
 }
 
 /** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. */
@@ -54,8 +54,8 @@ export function keptElaborations(real: LeanToolchain): { readonly recording: Lea
   return {
     recording: {
       ...real,
-      inspect(workspace, program) {
-        const run = real.inspect(workspace, program)
+      inspect(workspace, program, options) {
+        const run = real.inspect(workspace, program, options)
         const key = keyOf(workspace, program)
         kept.set(key, [...(kept.get(key) ?? []), run])
         return run

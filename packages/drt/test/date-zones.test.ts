@@ -58,7 +58,7 @@ beforeAll(async () => {
   expect(functions.every((f) => f.readsLocalTime === true)).toBe(true)
   const dir = mkdtempSync(join(tmpdir(), "tsl-date-zones-"))
   dirs.push(dir)
-  const problem = prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: ROOT, proofs: null, oracle: { exe: "tsl-oracle", root: `${ROOT}.Oracle` } })
+  const problem = prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: ROOT, oracle: { exe: "tsl-oracle", root: `${ROOT}.Oracle` } })
   expect(problem).toBeNull()
   for (const [rel, text] of Object.entries(translation.files)) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true })

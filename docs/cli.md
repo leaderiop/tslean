@@ -80,6 +80,23 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   the temporary directory.) Lower
   `--lake-timeout` to shorten that wait. SIGKILL cannot be handled and leaves
   those directories behind; they are safe to delete.
+- `verify` runs the code of a proof library behind a wall, made by `bwrap` (the
+  package `bubblewrap`), on Linux with user namespaces. A library that you give
+  (`--proofs` with `--project`, or `--lake-root`) is built there, and its
+  compiled files are read there. What is behind it writes only the compiled files
+  of the package that is built. It sees no file of yours but the sources, no
+  variable, no network and no other process, and every process of it ends with it.
+- Where the wall cannot be made, `verify` says why and builds nothing. This is so
+  on macOS and Windows, and on a system that does not let you make user
+  namespaces, as many containers. `docs/getting-started.md` says where it was
+  tried, and what can be done on Ubuntu 24.04.
+- `--trust-proof-build` builds the library there all the same, with your rights.
+  A theorem that passes is then `CONDITIONAL`, not `PROVEN`: it holds if the
+  build code of the listed packages is honest (`a:proof-build`). `--gate` refuses
+  the flag. Such a run removes the compiled files of the `--root` repository at
+  its end, and the next command builds them again. While it runs, no other
+  `verify` or oracle build uses them; after a killed one the next command removes
+  them first.
 
 **An error of ts-lean itself (`translate`, `verify`, `drt`, `analyze`).** When
 the translator meets an error of its own in a function or a constant, it refuses

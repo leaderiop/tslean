@@ -118,7 +118,7 @@ describe("ts-lean verify: a module Lean rejects (T-P6-317)", { timeout: 300000 }
     const r = await verify(() => {}, { proofs: "import TsLeanProject.Good\n\nnamespace IsoProofs\nopen TsLean TsLeanProject.Good\n\ntheorem fine : 1 = 1 := rfl\n\ntheorem wrong : good (ε := Empty) (JsNum.int 2) = pure (JsNum.int 5) := by\n  rfl\n\nend IsoProofs\n" })
     expect(r.code).toBe(1)
     expect(new Set(Object.values(buildsOf(r.report)))).toEqual(new Set(["built"]))
-    expect(r.report.steps[2]!.detail).toBe("lake build TsLeanProject IsoProofs: 1 error(s); 7 of 7 generated modules built")
+    expect(r.report.steps[2]!.detail).toBe("lake build TsLeanProject IsoProofs (the code of the proofs ran behind a wall): 1 error(s); 7 of 7 generated modules built")
     expect(r.report.steps[2]!.failures[0]).toMatchObject({ ts: [{ decl: "v:good.ts#good" }] })
     expect(r.report.theorems).toEqual([])
     expect(r.stdout).toContain("TSL-C3 (H-15): 6/6 declarations end to end")

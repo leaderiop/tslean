@@ -9,7 +9,7 @@ import type { GoldenSchemaDomain, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, loadSchema } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 import { translating } from "./defects.ts"
 import { failedTargets } from "./locate.ts"
@@ -171,6 +171,13 @@ export const boundedToolchain = (timeoutSeconds: number | undefined): LeanToolch
 /** What Lean gave up on in a failed build, by TSIR id (`gaveUpIn`). */
 export type GaveUp = (build: LeanRun) => ReadonlyMap<string, string>
 
+/** The oracle is built from the compiled files of `root`, which a run that trusted code of others may have left changed (T-P6-472). */
+function settle(root: string): void {
+  const kept = settleKeptLibrary(root)
+  if (kept !== null && "problem" in kept) throw new LeanToolchainError(kept.problem, ["lake", "build"])
+  if (kept !== null) console.error(`ts-lean: ${kept.removed}`)
+}
+
 /** `lake build tsl-oracle` in `root` through the port (after
  * `checkToolchainVersion`): the executable's `OracleCommand`, or a failed
  * `build` outcome whose detail is the message (the toolchain problem, or the
@@ -180,6 +187,7 @@ export function buildOracle(tc: LeanToolchain, root: string, gaveUp: GaveUp = ()
   let build
   try {
     checkToolchainVersion(tc, root)
+    settle(root)
     build = tc.build(root, ["tsl-oracle"])
   } catch (error) {
     const problem = toolchainProblem(error)
@@ -206,6 +214,7 @@ export async function buildOracleAsync(tc: LeanToolchain, root: string, options:
   let build
   try {
     await checkToolchainVersionAsync(tc, root, options)
+    settle(root)
     build = tc.buildAsync === undefined ? tc.build(root, ["tsl-oracle"]) : await tc.buildAsync(root, ["tsl-oracle"], options)
   } catch (error) {
     if (options.signal?.aborted === true) throw error

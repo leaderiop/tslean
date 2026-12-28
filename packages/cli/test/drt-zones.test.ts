@@ -75,7 +75,7 @@ beforeAll(async () => {
   root = await rootOf("local.ts", (file) => writeFileSync(file, readFileSync(join(REPO, "packages/drt/test/fixtures/date-zones/input.ts"), "utf8")))
   const translation = translate(readTsirGoldens(join(root, CORPUS.goldens)).modules, { root: "TslZones" })
   const dir = temp()
-  expect(prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: "TslZones", proofs: null, oracle: { exe: "tsl-oracle", root: "TslZones.Oracle" } })).toBeNull()
+  expect(prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: "TslZones", oracle: { exe: "tsl-oracle", root: "TslZones.Oracle" } })).toBeNull()
   for (const [rel, text] of Object.entries(translation.files)) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true })
     writeFileSync(join(dir, rel), text)

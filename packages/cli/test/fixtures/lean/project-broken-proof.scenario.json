@@ -36,7 +36,7 @@
     },
     {
       "op": "build",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "targets": [
         "ProjProofs"
       ],
@@ -44,7 +44,7 @@
         "exit": 1,
         "diagnostics": [
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 7,
             "column": 2,
             "severity": "error",
@@ -60,7 +60,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",

@@ -330,7 +330,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
   } as unknown as TsirModule
   const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((s) => ({ step: s, status: "pass", detail: "", failures: [] }))
   const ctx = {
-    root: REPO, lakeRoot: REPO, proofs: "TsLeanProofs",
+    root: REPO, lakeRoot: REPO, proofBase: REPO, proofBuild: null, proofs: "TsLeanProofs",
     manifest: {
       goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: [path],
       refused: [{ decl: `v:${path}#h`, codes: ["TSL-E400"], span: span(path, 130, 140) }], typeSpans: [], errorDiagnostics: [],

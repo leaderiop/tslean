@@ -2,8 +2,11 @@ import { copyFileSync, lstatSync, mkdirSync, readdirSync, realpathSync, writeFil
 import { dirname, join, resolve } from "node:path"
 import { packageLakefile, readLakefile, relativePath, unreadPlace } from "./lakefile.ts"
 import type { Lakefile } from "./lakefile.ts"
-import { NO_ARTIFACT_CACHE } from "./workspace.ts"
+import { NO_ARTIFACT_CACHE, manifestText } from "./workspace.ts"
 import type { WorkspaceProblem } from "./workspace.ts"
+
+export { proofBuild } from "./proof-build.ts"
+export type { ProofBuild } from "./proof-build.ts"
 
 /** The workspace of `ts-lean verify --lake-root` (T-P6-515): a copy of the sources of the user's package and of every package it
  * requires, in a folder of the run. Lake takes a compiled file for that of the source when the trace beside it says so, whoever made
@@ -126,28 +129,17 @@ const lakefileOf = ({ name, from, lakefile, requires }: Package): string =>
     "",
   ].join("\n")
 
-/** A name as Lake writes it: one that is no Lean identifier is in quotes. */
-const quoted = (name: string): string => (/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(name) ? name : `«${name}»`)
-
-/** The manifest of the workspace, as Lake would write it: every package, by its folder. With it Lake looks for none, and it writes no
- * file that the audit then takes for one that was changed during the build. */
+/** The manifest of the workspace: every package, by its folder. */
 function manifestOf(packages: readonly Package[]): string {
   const direct = new Set(packages[0]!.requires.map((r) => r.name))
   const folders = new Map(packages.flatMap((p) => p.requires.map((r) => [r.name, r.path] as const)))
-  return `${JSON.stringify({
-    version: "1.2.0",
-    packagesDir: ".lake/packages",
-    packages: [...folders].map(([name, dir]) => ({ type: "path", scope: "", name: quoted(name), manifestFile: "lake-manifest.json", inherited: !direct.has(name), dir, configFile: "lakefile.toml" })),
-    name: quoted(packages[0]!.name),
-    lakeDir: ".lake",
-    fixedToolchain: false,
-  }, null, 1)}\n`
+  return manifestText(packages[0]!.name, [...folders].map(([name, dir]) => ({ name, dir, inherited: !direct.has(name) })))
 }
 
 /** What to say when a build of the copies failed for something that is not there, or `null`. Lean and Lake only say that it is missing. */
 export const notCopied = (messages: readonly string[]): string | null =>
   messages.some((text) => /no such file or directory|unknown module prefix|unknown target|bad import|does not exist/i.test(text))
-    ? "something that the build needs was not there. With --lake-root it has only the root file and the folder of each library (A.lean and A/ for the library A): put a file that Lean reads during the build (include_str) into that folder. Of a lakefile it has the name, the libraries with their srcDir and the required packages: a module that belongs to no [[lean_lib]] is not there, and other keys have no effect"
+    ? "something that the build needs was not there. It has only the root file and the folder of each library (A.lean and A/ for the library A): put a file that Lean reads during the build (include_str) into that folder. Of a lakefile it has the name, the libraries with their srcDir and the required packages: a module that belongs to no [[lean_lib]] is not there, and other keys have no effect"
     : null
 
 /** The folder of the workspace that {@link copyPackages} makes in `to`. */

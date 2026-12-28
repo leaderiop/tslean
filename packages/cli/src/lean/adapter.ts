@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import type { LakeBinary } from "./discovery.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
+import type { NoWall, Wall } from "./wall.ts"
 
 /** The `LeanToolchain` port (D-07): the four things anything in this
  * repository asks of Lean. {@link callsOver} runs `lake` as a process; what ends that process when the caller is gone is
@@ -59,16 +60,28 @@ export interface LeanStarter {
   /** {@link build} without blocking the event loop, so the caller can react to a signal while `lake` runs. Optional:
    * an adapter without it (the recorded ones, which never wait) is called through `build`. `signal` aborts the run:
    * the lake process this call started (and its process group) is killed, and the call rejects with a
-   * {@link LeanToolchainError} saying it was interrupted. */
-  buildAsync?(workspace: string, targets: readonly string[], options?: { readonly signal?: AbortSignal }): Promise<LeanRun>
+   * {@link LeanToolchainError} saying it was interrupted.
+   * With `behind`, lake runs behind a wall (T-P6-472), can write only into those folders, can read only `reads` and the toolchain, and is the toolchain's own. */
+  buildAsync?(workspace: string, targets: readonly string[], options?: { readonly signal?: AbortSignal; readonly behind?: { readonly wall: Wall; readonly writes: readonly string[]; readonly reads: readonly string[] } }): Promise<LeanRun>
   /** {@link version} without blocking the event loop (same contract as {@link buildAsync}). */
   versionAsync?(workspace: string, options?: { readonly signal?: AbortSignal }): Promise<string>
+}
+
+export interface InspectOptions {
+  readonly wall?: Wall
+  /** What it can read behind the wall, beside the toolchain. */
+  readonly reads?: readonly string[]
+  /** Where the compiled modules are. Without it Lake is asked, which no one may do where code of others could write. */
+  readonly folders?: readonly string[]
 }
 
 export interface LeanToolchain extends LeanStarter {
   /** Runs a program about the libraries of `workspace` in which none of them takes part (T-P6-465, `inspect.ts`): with the
    * toolchain's own `lean`, by its full path, whose search path holds the toolchain only. */
-  inspect(workspace: string, program: LeanProgram): LeanInspection
+  inspect(workspace: string, program: LeanProgram, options?: InspectOptions): LeanInspection
+  /** A wall behind which a build and a program can run, with the toolchain of `workspace` to read (`wall.ts`), or why there
+   * is none. The caller closes it. An adapter without it starts no process: a recorded one. */
+  openWall?(workspace: string): Wall | NoWall
   /** The folders in which Lean looks for the compiled modules of the packages of `workspace`, as Lake itself says; not that of the toolchain. */
   moduleFolders?(workspace: string): readonly string[]
 }
@@ -260,9 +273,11 @@ export function leanBeside(lake: LakeBinary): string {
 }
 
 /** Another program than lake for a call, with its environment. */
-interface OtherProgram {
+export interface OtherProgram {
   readonly path: string
   readonly env: Env
+  /** What an error names in the place of the whole command. */
+  readonly shown?: readonly string[]
 }
 
 /** The calls of one `lake`: what every door gives, and how a door runs a `lean` by its path. */
@@ -270,7 +285,7 @@ export function callsOver(
   guard: Guard,
   lake: LakeBinary,
   options: CallOptions = {},
-): { readonly starter: LeanStarter; run(args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } } {
+): { readonly starter: LeanStarter; runAsync(args: readonly string[], cwd: string, signal: AbortSignal | undefined, lean?: OtherProgram): Promise<{ readonly exit: number; readonly output: string }>; run(args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } } {
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER
   const timeoutMs = options.timeoutMs === undefined ? undefined : Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)
   /** What stands in front of a build. Lake has no lock, and two builds of one workspace overwrite each other's files: one fails, or
@@ -303,7 +318,7 @@ export function callsOver(
   const mayNotHaveStarted = (status: number | null): boolean => status === 126 || status === 127 || status === 69
   /** Runs lake, or a `lean` with its environment; the combined stdout + stderr, and the exit code. */
   const run = (args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } => {
-    const command = [lean?.path ?? lake.path, ...args]
+    const command = lean?.shown ?? [lean?.path ?? lake.path, ...args]
     // A bound makes `lake` the leader of its own process group and kills it with SIGKILL (a lake that ignores SIGTERM
     // would otherwise never let `spawnSync` return); the group is then killed too, so no `lean` child outlives it.
     const bounded = timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const, detached: true as const }
@@ -328,7 +343,7 @@ export function callsOver(
    * call settles, so a child that keeps the pipes open after lake exited is bounded too. */
   const runAsync = (args: readonly string[], cwd: string, signal: AbortSignal | undefined, lean?: OtherProgram): Promise<{ readonly exit: number; readonly output: string }> =>
     new Promise((resolvePromise, reject) => {
-      const command = [lean?.path ?? lake.path, ...args]
+      const command = lean?.shown ?? [lean?.path ?? lake.path, ...args]
       if (signal?.aborted === true) {
         reject(new LeanToolchainError("lake was interrupted before it started", command))
         return
@@ -442,5 +457,5 @@ export function callsOver(
       return r.output.trim()
     },
   }
-  return { starter, run }
+  return { starter, run, runAsync }
 }

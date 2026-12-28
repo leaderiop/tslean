@@ -67,12 +67,17 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     expect(next.stdout).toBe(proven.stdout)
     const refused = shown.run()
     expect(refused.code).toBe(1)
-    expect(refused.stdout).toMatch(/verify: build: fail — lake build TsLeanProject P: 1 error\(s\)/)
+    expect(refused.stdout).toMatch(/verify: build: fail — lake build TsLeanProject P \(the code of the proofs ran behind a wall\): 1 error\(s\)/)
     // The traces are those of the program that is shown; only the compiled files are of the other one.
     const from = join(other.out, "workspace", BUILD)
     for (const name of ["Index.olean", "Index.ilean"]) cpSync(join(from, "TsLeanProject", name), join(shown.out, "workspace", BUILD, "TsLeanProject", name))
-    mkdirSync(join(shown.dir, BUILD), { recursive: true })
-    for (const name of ["P.olean", "P.ilean", "P.trace"]) cpSync(join(from, name), join(shown.dir, BUILD, name))
+    for (const name of ["P.olean", "P.ilean", "P.trace"]) {
+      // Beside the proofs, and where the library of the proofs is built.
+      for (const to of [join(shown.dir, BUILD), join(shown.out, "workspace/tsl-proofs", BUILD)]) {
+        mkdirSync(to, { recursive: true })
+        cpSync(join(other.out, "workspace/tsl-proofs", BUILD, name), join(to, name))
+      }
+    }
     const again = shown.run()
     expect(again.code, again.stdout + again.stderr).toBe(1)
     expect(again.stdout).toBe(refused.stdout)
@@ -89,7 +94,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     expect(second.stdout).toBe(first.stdout)
   }, 900000)
 
-  it("a new project at --lake-root passes in its first run and in the next, and the report says that its code was not shut off", () => {
+  it("a new project at --lake-root passes in its first run and in the next, and the report says that its code was shut off", () => {
     const dir = tempDir("tsl-verify-lake-root-")
     put(join(dir, "d"), { "lean-toolchain": PIN, "lakefile.toml": 'name = "d"\n\n[[lean_lib]]\nname = "D"\n', "D.lean": "theorem D.t : True := trivial\n" })
     put(join(dir, "w"), {
@@ -112,7 +117,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     const report = JSON.parse(text) as Report
     expect(validateReport(report)).toEqual([])
     expect(report.theorems.map((t) => [t.name, t.status])).toEqual([["MyP.t", "PROVEN"]])
-    expect(first.stdout).toMatch(/^verify: build: pass — lake build TsLeanCorpus MyP \(every package from a copy of its sources; Lean code in them ran with your rights and was not shut off\): ok$/m)
+    expect(first.stdout).toMatch(/^verify: build: pass — lake build TsLeanCorpus MyP \(the code of the proofs ran behind a wall\): ok$/m)
     // Neither names a folder of the machine, and the copies are gone.
     expect(text).not.toContain("tsl-lake-root-")
     expect(readdirSync(own).filter((name) => name.startsWith("tsl-lake-root-"))).toEqual([])
@@ -205,7 +210,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     const good = verify()
     expect(good.code, good.stdout + good.stderr).toBe(0)
     // The same workspace, as it was before our lakefile said no.
-    const workspace = join(dir, "out/workspace")
+    const workspace = join(dir, "out/workspace/tsl-proofs")
     const lakefile = readFileSync(join(workspace, "lakefile.toml"), "utf8")
     expect(lakefile).toContain("enableArtifactCache = false\n")
     writeFileSync(join(workspace, "lakefile.toml"), lakefile.replace("enableArtifactCache = false\n", ""))

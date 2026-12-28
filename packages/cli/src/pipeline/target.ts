@@ -5,9 +5,10 @@ import type { ModuleSourceMap, SourceOperation, Translation } from "@ts-lean/tra
 import type { TsirModule } from "@ts-lean/tsir"
 import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
-import { prepareWorkspace, checkWorkspace, emptyWorkspace, foreignEntry, isInside, readLakefile } from "../lean/index.ts"
+import { prepareProofs, prepareWorkspace, proofsWorkspace, checkWorkspace, emptyWorkspace, foreignEntry, isInside, readLakefile } from "../lean/index.ts"
 import type { WorkspaceProblem } from "../lean/index.ts"
-import { copiedWorkspace, copyPackages } from "../lean/package-copy.ts"
+import { copiedWorkspace, copyPackages, proofBuild } from "../lean/package-copy.ts"
+import type { ProofBuild } from "../lean/package-copy.ts"
 import { TranslatorFailure, defectLine } from "./defects.ts"
 import { extractTypeValid } from "./extract.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
@@ -24,6 +25,17 @@ import type { ReportFailure, StepOutcome } from "./steps.ts"
  * (committed goldens, committed Lean corpus, the repository's own Lake
  * workspace) and {@link projectTarget} (extract to a generated Lake workspace
  * and build there). */
+
+/** The proof library of a user, in a workspace that we wrote. */
+export interface ForeignProofs {
+  /** The repository, whose compiled files stay from run to run. */
+  readonly repository: string
+  readonly workspace: string
+  /** The folder from which a failure names a file. */
+  readonly base: string
+  /** What to build there, once the generated library is built. */
+  plan(): ProofBuild
+}
 
 /** What extraction left for translation to read: the directory of TSIR module documents and their manifest. */
 export interface ExtractedTsir {
@@ -64,8 +76,8 @@ export interface VerifyTarget {
   readonly audits: readonly { readonly cwd: string; readonly lib: string }[]
   /** The proof library, or `null` (a project verified without one). */
   readonly proofs: string | null
-  /** The proof library and the packages it requires are the user's (`--lake-root`), and the run builds copies of them. */
-  readonly packagesOfUser: boolean
+  /** The proofs are the user's, and so is the code that runs while they are built (T-P6-472); `null` when all code is of this repository. */
+  readonly foreign: ForeignProofs | null
   /** Absolute directories a tool's message may name; the report names none. */
   readonly pathsToRelativize: readonly string[]
 }
@@ -166,10 +178,10 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
       }
     },
     prepare: () => otherToolchain(root, lakeRoot) ?? (copies === null ? null : copyPackages(lakeRoot, root, copies)),
-    builds: [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: workspace, targets: [proofs] }],
-    audits: [{ cwd: root, lib: CORPUS.leanRoot }, { cwd: workspace, lib: proofs }],
+    builds: [{ cwd: root, targets: [CORPUS.leanRoot] }, ...(copies === null ? [{ cwd: workspace, targets: [proofs] }] : [])],
+    audits: [{ cwd: copies === null ? root : workspace, lib: CORPUS.leanRoot }, { cwd: workspace, lib: proofs }],
     proofs,
-    packagesOfUser: copies !== null,
+    foreign: copies === null ? null : { repository: root, workspace, base: workspace, plan: () => proofBuild(workspace, { proofs, repository: root, generated: root, root: CORPUS.leanRoot }) },
     pathsToRelativize: copies === null ? [lakeRoot, root] : [workspace, copies, lakeRoot, root],
   }
 }
@@ -213,9 +225,11 @@ export function projectTarget(root: string, tsconfig: string, options: {
   if (foreign !== null) return foreign
   const tsirDir = join(workspace, "tsir")
   const libs = proofs === null ? [leanRoot] : [leanRoot, proofs.lib]
+  /** The workspace in which Lean finds all that the run reads. */
+  const read = proofs === null ? workspace : proofsWorkspace(workspace)
   return {
     layout,
-    workspace,
+    workspace: read,
     translateNeedsExtract: true,
     async extract() {
       // The project type-checks and extracts; its TSIR and manifest go to
@@ -255,11 +269,16 @@ export function projectTarget(root: string, tsconfig: string, options: {
         return step("translate", "fail", noTranslation(error))
       }
     },
-    prepare: () => prepareWorkspace(workspace, { repository: root, packageName, root: leanRoot, proofs: proofs === null || proofDir === null ? null : { lib: proofs.lib, dir: proofDir }, oracle: null }),
-    builds: libs.map((lib) => ({ cwd: workspace, targets: [lib] })),
-    audits: libs.map((lib) => ({ cwd: workspace, lib })),
+    prepare() {
+      const spec = { repository: root, packageName, root: leanRoot, oracle: null }
+      const problem = prepareWorkspace(workspace, spec)
+      if (problem === null && proofs !== null && proofDir !== null) prepareProofs(workspace, spec, proofs.lib, proofDir)
+      return problem
+    },
+    builds: [{ cwd: workspace, targets: [leanRoot] }],
+    audits: libs.map((lib) => ({ cwd: read, lib })),
     proofs: proofs === null ? null : proofs.lib,
-    packagesOfUser: false,
+    foreign: proofs === null ? null : { repository: root, workspace: read, base: workspace, plan: () => proofBuild(read, { proofs: proofs.lib, repository: root, generated: workspace, root: leanRoot }) },
     pathsToRelativize: [workspace, projectDir, root],
   }
 }

@@ -1,14 +1,16 @@
 import { randomBytes } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { LeanToolchainError, callsOver, leanBeside, plainEnv } from "./adapter.ts"
-import type { CallOptions, LeanToolchain } from "./adapter.ts"
+import type { CallOptions, LeanToolchain, OtherProgram } from "./adapter.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
 import type { LakeBinary } from "./discovery.ts"
 import { helperEnded, watchedCommand } from "./helper-watch.ts"
 import { INSPECT_ENV, readReport } from "./inspect.ts"
 import { pinnedToolchain } from "./version.ts"
+import { openWall } from "./wall.ts"
+import type { Walled } from "./wall.ts"
 
 export { LeanToolchainError, LeanToolchainTimeout } from "./adapter.ts"
 export type { LeanDiagnostic, LeanInspection, LeanProgram, LeanRun, LeanStarter, LeanToolchain } from "./adapter.ts"
@@ -16,7 +18,7 @@ export type { LeanDiagnostic, LeanInspection, LeanProgram, LeanRun, LeanStarter,
 /** The production adapter: every call is on the list of the watchdog (T-P6-391), so lake and the `lean` processes it starts
  * end with this process at once, however it ends, or plainly where there is no watchdog. */
 export function processToolchain(lake: LakeBinary, options: CallOptions = {}): LeanToolchain {
-  const { starter, run } = callsOver({ start: watchedCommand, ended: helperEnded }, lake, options)
+  const { starter, run, runAsync } = callsOver({ start: watchedCommand, ended: helperEnded }, lake, options)
   const leans = new Map<string, string>()
   /** The toolchain's own `lean` for `workspace`, asked of the installation that holds `lake`, never of the project: `lake env
    * lean` is the first `lean` on a PATH that begins with the project's `.lake/build/bin`, and elan takes a folder for a
@@ -45,13 +47,32 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
     if (r.exit !== 0 || line === undefined) throw new LeanToolchainError(`lake env does not say where the compiled modules are (exit ${r.exit}): ${r.output.trim().split("\n").slice(-5).join(" | ")}`, [lake.path, "env"])
     return line.slice("LEAN_PATH=".length)
   }
+  /** A command behind a wall, for {@link run}: with its arguments, and what an error calls it. */
+  const walled = ({ path, args, env }: Walled, shown: readonly string[]): { readonly args: readonly string[]; readonly program: OtherProgram } => ({ args, program: { path, env, shown: ["bwrap", "…", ...shown] } })
   return {
     ...starter,
+    openWall: (workspace) => openWall({
+      reads: [dirname(dirname(leanOf(workspace, tmpdir())))],
+      run: (program) => {
+        const { args, program: bwrap } = walled(program, ["sh"])
+        return run(args, tmpdir(), bwrap)
+      },
+    }),
+    async buildAsync(workspace, targets, callOptions = {}) {
+      const { behind, signal } = callOptions
+      if (behind === undefined) return starter.buildAsync!(workspace, targets, callOptions)
+      // The toolchain's own lake and lean: elan would look for its settings in the home of the user.
+      const bin = dirname(leanOf(workspace, tmpdir()))
+      const args = ["build", ...targets]
+      const call = walled(behind.wall.start(join(bin, "lake"), args, { cwd: workspace, writes: behind.writes, reads: behind.reads, env: { PATH: `${bin}:/usr/bin:/bin`, LAKE_ARTIFACT_CACHE: "false" } }), ["lake", ...args])
+      const r = await runAsync(call.args, workspace, signal, call.program)
+      return { exit: r.exit, ...parseLeanDiagnostics(r.output, workspace) }
+    },
     moduleFolders(workspace) {
       const toolchains = join(leanOf(workspace, tmpdir()), "../../lib/lean")
       return modulePath(workspace).split(":").filter((folder) => folder !== "" && folder !== toolchains)
     },
-    inspect(workspace, program) {
+    inspect(workspace, program, options = {}) {
       const dir = mkdtempSync(join(tmpdir(), "tsl-lean-"))
       try {
         const path = leanOf(workspace, dir)
@@ -60,8 +81,11 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
         const key = randomBytes(16).toString("hex")
         writeFileSync(file, program.text, "utf8")
         writeFileSync(report, "", "utf8")
-        const env = plainEnv({ [INSPECT_ENV.searchPath]: modulePath(workspace), [INSPECT_ENV.report]: report, [INSPECT_ENV.key]: key })
-        const r = run([file], dir, { path, env })
+        const asked = { [INSPECT_ENV.searchPath]: options.folders === undefined ? modulePath(workspace) : [...options.folders, join(path, "../../lib/lean")].join(":"), [INSPECT_ENV.report]: report, [INSPECT_ENV.key]: key }
+        const call = options.wall === undefined
+          ? { args: [file], program: { path, env: plainEnv(asked) } }
+          : walled(options.wall.start(path, [file], { cwd: dir, writes: [dir], reads: options.reads ?? [], env: asked }), ["lean", program.file])
+        const r = run(call.args, dir, call.program)
         return { exit: r.exit, ...parseLeanDiagnostics(r.output.split(dir).join(`<${program.name}>`), workspace), report: readReport(readFileSync(report, "utf8"), key) }
       } finally {
         rmSync(dir, { recursive: true, force: true })

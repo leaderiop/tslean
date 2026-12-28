@@ -26,6 +26,7 @@ export type Claim =
 
 /** Not a claim: reported with its reason, never counted as evidence. */
 export type NoClaim =
+  | { readonly level: "CONDITIONAL"; readonly reason: string }
   | { readonly level: "UNPROVEN"; readonly reason: string }
   | { readonly level: "unconfirmed"; readonly reason: string }
   | { readonly level: "unknown"; readonly reason: string }
@@ -46,6 +47,8 @@ export interface TheoremEvidence {
   readonly name: string
   readonly kernelChecked: boolean
   readonly axioms: readonly string[]
+  /** The proof library was built without a wall, and its code trusted (`--trust-proof-build`). Absent: no. */
+  readonly buildTrusted?: true
 }
 
 /** D-06's replay record, as claims needs it (smt's ReplayEvidence maps onto it in T-CLAIM-03). */
@@ -106,15 +109,23 @@ export interface ModuleHashes {
   readonly modules: readonly { readonly path: string; readonly tsirHash: string }[]
 }
 
+/** The register entry of a run that built the proofs of others without a wall (T-P6-472). */
+export const PROOF_BUILD_ASSUMPTION = "a:proof-build"
+
+/** Why a combined report of such a run never passes: no theorem of it is PROVEN, also none that is about no declaration. */
+const TRUSTED_BUILD = `the proof library was built without a wall and its code trusted (${PROOF_BUILD_ASSUMPTION})`
+
 /* ---------------- judges: pure; the only producers of level words ---------------- */
 
 /** PROVEN iff the kernel replay checked the theorem and every axiom it rests on
  * is allowed; UNPROVEN's reason is "depends on <disallowed, …>" or "the kernel
- * replay did not check it". */
-export function judgeTheorem(e: TheoremEvidence): { readonly level: "PROVEN" } | { readonly level: "UNPROVEN"; readonly reason: string } {
+ * replay did not check it". CONDITIONAL in the place of PROVEN when the proofs were
+ * built without a wall (T-P6-472): their code could change what was read. */
+export function judgeTheorem(e: TheoremEvidence): { readonly level: "PROVEN" } | { readonly level: "CONDITIONAL" | "UNPROVEN"; readonly reason: string } {
   const disallowed = e.axioms.filter((a) => !ALLOWED_AXIOMS.includes(a))
   if (disallowed.length > 0) return { level: "UNPROVEN", reason: `depends on ${disallowed.join(", ")}` }
   if (!e.kernelChecked) return { level: "UNPROVEN", reason: "the kernel replay did not check it" }
+  if (e.buildTrusted === true) return { level: "CONDITIONAL", reason: `it holds if the build code of the proof library is honest (${PROOF_BUILD_ASSUMPTION})` }
   return { level: "PROVEN" }
 }
 
@@ -384,6 +395,8 @@ export function freshness(expected: ModuleHashes, evidence: ModuleHashes, source
 export const CLAIM_LEVEL_DEFINITIONS: Readonly<Record<Judgement["level"], string>> = {
   PROVEN:
     "a Lean theorem that exists in the built proof library, replayed through the kernel with everything it depends on outside the Lean toolchain, axioms within {propext, Classical.choice, Quot.sound}; it holds under the assumptions and hypotheses listed with it",
+  CONDITIONAL:
+    "a theorem that is checked as a PROVEN one is, in a run where the build code of the proof library was trusted (`--trust-proof-build`): that code could change what the check reads, so it holds if the code is honest (`a:proof-build` of the assumption register); never PROVEN",
   UNPROVEN: "a theorem whose axioms include anything else (e.g. sorryAx), or that the kernel replay did not check; never a claim",
   BOUNDED: "every query of the spec was answered unsat within depth N; a statement about inputs up to that bound, not a proof",
   TESTED: "K differential-testing cases agreed with the real TypeScript under run seed S, with no divergence and no harness failure; K counts agreeing cases only, never outside-the-model ones",
@@ -652,10 +665,13 @@ function modulesViolations(at: string, modules: unknown, nonEmpty: boolean): str
   return out
 }
 
+/** What a recorded theorem says of its build: the assumption is among those that it rests on. */
+const trustedBuild = (assumptions: unknown): { readonly buildTrusted?: true } => (Array.isArray(assumptions) && assumptions.includes(PROOF_BUILD_ASSUMPTION) ? { buildTrusted: true } : {})
+
 /** The re-judged level of a recorded top-level theorem, or undefined when its evidence is malformed (a shape problem reported elsewhere). */
-function rejudge(t: unknown): "PROVEN" | "UNPROVEN" | undefined {
+function rejudge(t: unknown): "PROVEN" | "CONDITIONAL" | "UNPROVEN" | undefined {
   if (!obj(t) || !Array.isArray(t.axioms) || !t.axioms.every((a) => typeof a === "string") || typeof t.kernelChecked !== "boolean") return undefined
-  return judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms: t.axioms as string[] }).level
+  return judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms: t.axioms as string[], ...trustedBuild(t.assumptions) }).level
 }
 
 /**
@@ -732,7 +748,8 @@ function declarationViolations(doc: Readonly<Record<string, unknown>>): string[]
     declarationsWithProvenTheorems: provenRows.size,
     theorems: theorems.length,
     proven: count(theorems, (t) => rejudge(t) === "PROVEN"),
-    unproven: count(theorems, (t) => rejudge(t) !== "PROVEN"),
+    ...(theorems.some((t) => rejudge(t) === "CONDITIONAL") ? { conditional: count(theorems, (t) => rejudge(t) === "CONDITIONAL") } : {}),
+    unproven: count(theorems, (t) => rejudge(t) !== "PROVEN" && rejudge(t) !== "CONDITIONAL"),
     theoremsAboutNoDeclaration: count(theorems, (t) => obj(t) && Array.isArray(t.about) && t.about.length === 0),
     theoremsWithExternalHypotheses: count(theorems, (t) => obj(t) && Array.isArray(t.hypotheses) && t.hypotheses.some((h) => obj(h) && h.kind === "external")),
   }
@@ -799,11 +816,11 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
       const axioms = Array.isArray(t.axioms) && t.axioms.every((a) => typeof a === "string") ? (t.axioms as string[]) : undefined
       if (axioms === undefined) return void out.push(`${at}.axioms: not a string array`)
       if (typeof t.kernelChecked !== "boolean") return void out.push(`${at}.kernelChecked: not a boolean`)
-      const judged = judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms })
+      const judged = judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms, ...trustedBuild(t.assumptions) })
       if (t.status !== judged.level) {
         out.push(
-          judged.level === "UNPROVEN"
-            ? `${at}: ${JSON.stringify(t.status)} but ${judged.reason} (re-judged UNPROVEN)`
+          judged.level !== "PROVEN"
+            ? `${at}: ${JSON.stringify(t.status)} but ${judged.reason} (re-judged ${judged.level})`
             : `${at}: ${JSON.stringify(t.status)} but the evidence is PROVEN`,
         )
       }
@@ -820,6 +837,11 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!obj(a) || a.level !== judgeAssumption({ id: String(obj(a) ? a.id : ""), kind: String(obj(a) ? a.kind : "") }).level) out.push(`assumptions[${i}]: level is not ASSUMED`)
     })
     pushAll(out, dischargeViolations(doc.assumptions))
+    if (doc.assumptions.some((a) => obj(a) && a.id === PROOF_BUILD_ASSUMPTION)) {
+      arr(doc.theorems).forEach((t, i) => {
+        if (obj(t) && !arr(t.assumptions).includes(PROOF_BUILD_ASSUMPTION)) out.push(`theorems[${i}].assumptions: missing ${PROOF_BUILD_ASSUMPTION}, on which every theorem of this run rests`)
+      })
+    }
   }
   return out
 }
@@ -1334,6 +1356,7 @@ export function combineClaims(
     .sort((a, b) => byString(a.id, b.id))
   const registerModules = new Set(register.flatMap((r) => r.modules))
   const registerKind = new Map(register.map((r) => [r.id, r.kind]))
+  if (registerKind.has(PROOF_BUILD_ASSUMPTION)) reasons.push(TRUSTED_BUILD)
 
   // --- freshness (per module, per source)
   const stale: { source: "smt" | "drt"; module: string; reason: string }[] = []
@@ -1464,6 +1487,7 @@ export function combineClaims(
       name: String(t.name),
       kernelChecked: t.kernelChecked === true,
       axioms: strs(t.axioms),
+      ...trustedBuild(t.assumptions),
     }
     const fid = theoremBoundaries(about, depsOf, fidelityOf)
     // verify judged `not-compared` from its own DRT report; this document judges it from the one it combines.
@@ -1599,6 +1623,8 @@ function theoremBindingViolations(
       if (t.boundaries.includes("model-fault")) modelFaultUsed = true
       if (new Set(t.assumed).size !== t.assumed.length || t.assumed.join("\u0000") !== [...t.assumed].sort(byString).join("\u0000")) out.push(`${here}.assumed: not sorted and unique`)
       const want = new Set(reached.flatMap((r) => r.assumed.map((a) => a.register)))
+      // It is of the run and not of a declaration: every theorem of the run rests on it, or none.
+      if (registerKind.has(PROOF_BUILD_ASSUMPTION)) want.add(PROOF_BUILD_ASSUMPTION)
       const have = new Set(t.assumed.filter((a) => registerKind.get(a) !== "external-hypothesis"))
       for (const a of [...want].sort(byString)) if (!have.has(a)) out.push(`${here}.assumed: missing ${a} (an assumption of a declaration it reaches)`)
       for (const a of [...have].sort(byString)) if (!want.has(a)) out.push(`${here}.assumed: ${a} is not an assumption of any declaration it reaches`)
@@ -1875,7 +1901,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!obj(ev) || !Array.isArray(ev.axioms) || !ev.axioms.every((a) => typeof a === "string") || typeof ev.kernelChecked !== "boolean" || ev.name !== t.name) {
         return void out.push(`${here}.evidence: not {name, kernelChecked, axioms} of ${t.name}`)
       }
-      pushAll(out, propertyMismatch(here, t, headline([judgeTheorem({ name: t.name, kernelChecked: ev.kernelChecked, axioms: ev.axioms as string[] })])))
+      pushAll(out, propertyMismatch(here, t, headline([judgeTheorem({ name: t.name, kernelChecked: ev.kernelChecked, axioms: ev.axioms as string[], ...trustedBuild(t.assumed) })])))
       const about = Array.isArray(t.about) && t.about.every((a) => typeof a === "string") ? (t.about as string[]) : undefined
       if (about === undefined) return void out.push(`${here}.about: not a string array`)
       if (!about.includes(d.id as string)) out.push(`${here}: not about declaration ${JSON.stringify(d.id)}`)
@@ -1923,6 +1949,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     const must: string[] = []
     if (inputs !== undefined && obj(inputs.verify) && inputs.verify.verdict !== "pass") must.push("the verify report's own verdict is not pass")
     if (inputs !== undefined && obj(inputs.drt) && inputs.drt.verdict !== "pass") must.push("the drt report's own verdict is not pass")
+    if (arr(doc.register).some((r) => obj(r) && r.id === PROOF_BUILD_ASSUMPTION)) must.push(TRUSTED_BUILD)
     if (arr(doc.contradictions).length > 0) must.push("a contradiction is recorded")
     if (arr(doc.stale).length > 0) must.push("stale evidence is recorded")
     if (arr(doc.findings).length > 0) must.push("a replay finding is recorded")

@@ -36,7 +36,7 @@
     },
     {
       "op": "build",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "targets": [
         "ProjProofs"
       ],
@@ -44,42 +44,42 @@
         "exit": 0,
         "diagnostics": [
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 8,
             "column": 17,
             "severity": "warning",
             "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
           },
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 10,
             "column": 25,
             "severity": "warning",
             "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
           },
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 11,
             "column": 30,
             "severity": "warning",
             "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
           },
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 13,
             "column": 26,
             "severity": "warning",
             "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
           },
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 16,
             "column": 23,
             "severity": "warning",
             "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
           },
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 20,
             "column": 27,
             "severity": "warning",
@@ -91,7 +91,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",

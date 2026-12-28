@@ -78,19 +78,17 @@ const leanSources = (dir: string): readonly string[] =>
  * each build of a workspace. A real toolchain is left as it is. */
 function withCompiledFiles(tc: LeanToolchain): LeanToolchain {
   if (!tc.id.startsWith("recorded:")) return tc
-  return {
-    ...tc,
-    build: (workspace, targets) => {
-      const run = tc.build(workspace, targets)
-      for (const source of leanSources(workspace)) {
-        const compiled = join(workspace, ".lake/build/lib/lean", source.replace(/\.lean$/, ".olean"))
-        mkdirSync(dirname(compiled), { recursive: true })
-        // As lake: a module that is built already is left alone, so its file is not a changed one.
-        if (statSync(compiled, { throwIfNoEntry: false }) === undefined) writeFileSync(compiled, "")
-      }
-      return run
-    },
+  const build: LeanToolchain["build"] = (workspace, targets) => {
+    const run = tc.build(workspace, targets)
+    for (const source of leanSources(workspace)) {
+      const compiled = join(workspace, ".lake/build/lib/lean", source.replace(/\.lean$/, ".olean"))
+      mkdirSync(dirname(compiled), { recursive: true })
+      // As lake: a module that is built already is left alone, so its file is not a changed one.
+      if (statSync(compiled, { throwIfNoEntry: false }) === undefined) writeFileSync(compiled, "")
+    }
+    return run
   }
+  return { ...tc, build, buildAsync: async (workspace, targets) => build(workspace, targets) }
 }
 
 /** `ts-lean verify --project` as `runVerifyPipeline(projectTarget(…))` on a materialized scenario (T-PIPE-04): the

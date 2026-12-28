@@ -49,7 +49,7 @@ beforeAll(async () => {
   }))
   const dir = mkdtempSync(join(tmpdir(), "tsl-clock-reads-"))
   dirs.push(dir)
-  expect(prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: ROOT, proofs: null, oracle: { exe: "tsl-oracle", root: `${ROOT}.Oracle` } })).toBeNull()
+  expect(prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: ROOT, oracle: { exe: "tsl-oracle", root: `${ROOT}.Oracle` } })).toBeNull()
   for (const [rel, text] of Object.entries(translation.files)) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true })
     writeFileSync(join(dir, rel), text)

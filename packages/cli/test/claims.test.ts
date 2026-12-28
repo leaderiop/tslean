@@ -52,6 +52,12 @@ describe("judgeTheorem", () => {
   it("is UNPROVEN without the kernel replay even on allowed axioms", () => {
     expect(t(["propext"], false)).toEqual({ level: "UNPROVEN", reason: "the kernel replay did not check it" })
   })
+  it("is CONDITIONAL, never PROVEN, when the code of the proof library was trusted; UNPROVEN stays UNPROVEN (T-P6-472)", () => {
+    const trusted = (axioms: string[], kernelChecked = true) => judgeTheorem({ name: "T", kernelChecked, axioms, buildTrusted: true })
+    expect(trusted(["propext"])).toEqual({ level: "CONDITIONAL", reason: "it holds if the build code of the proof library is honest (a:proof-build)" })
+    expect(trusted(["sorryAx"]).level).toBe("UNPROVEN")
+    expect(trusted(["propext"], false).level).toBe("UNPROVEN")
+  })
 })
 
 // Each case mirrors a case of analyze.test.ts "bench entry verdict" / "aggregateVerdict" (T-PS-21).
@@ -243,10 +249,11 @@ describe("freshness", () => {
 describe("CLAIM_LEVEL_DEFINITIONS", () => {
   it("defines every level and non-claim, PROVEN and UNPROVEN as verify prints them", () => {
     expect(Object.keys(CLAIM_LEVEL_DEFINITIONS).sort()).toEqual(
-      ["ASSUMED", "BOUNDED", "PROVEN", "REFUTED", "TESTED", "UNPROVEN", "stale", "unconfirmed", "unknown", "untested"].sort(),
+      ["ASSUMED", "BOUNDED", "CONDITIONAL", "PROVEN", "REFUTED", "TESTED", "UNPROVEN", "stale", "unconfirmed", "unknown", "untested"].sort(),
     )
     expect(CLAIM_LEVEL_DEFINITIONS.PROVEN).toContain("axioms within {propext, Classical.choice, Quot.sound}")
     expect(CLAIM_LEVEL_DEFINITIONS.UNPROVEN).toContain("never a claim")
+    expect(CLAIM_LEVEL_DEFINITIONS.CONDITIONAL).toContain("never PROVEN")
   })
 })
 
@@ -298,6 +305,19 @@ describe("claimInvariants: tsl-report/1", () => {
   })
   it("accepts UNPROVEN where the evidence is rejected", () => {
     expect(claimInvariants(docOf([theorem({ status: "UNPROVEN", axioms: ["sorryAx"] })]))).toEqual([])
+  })
+  it("a theorem that rests on a:proof-build is CONDITIONAL, counted apart, and in no document PROVEN (T-P6-472)", () => {
+    const trusted = (status: string) => theorem({ status, assumptions: ["a:proof-build"] })
+    const counts = { ...SUMMARY, proven: 0, unproven: 0, declarationsWithProvenTheorems: 0 }
+    expect(claimInvariants(docOf([trusted("CONDITIONAL")], { summary: { ...counts, conditional: 1 } }))).toEqual([])
+    expect(claimInvariants(docOf([trusted("PROVEN")]))[0]).toBe('theorems[0]: "PROVEN" but it holds if the build code of the proof library is honest (a:proof-build) (re-judged CONDITIONAL)')
+    // Counted as unproven, or not at all: the numbers do not say what the rows say.
+    expect(claimInvariants(docOf([trusted("CONDITIONAL")], { summary: { ...counts, unproven: 1 } }))).not.toEqual([])
+    expect(claimInvariants(docOf([trusted("CONDITIONAL")], { summary: counts }))).not.toEqual([])
+    // The register says that the run trusted that code: no theorem of it is without the assumption.
+    expect(claimInvariants(verifyDoc({ assumptions: [{ id: "a:proof-build", kind: "proof-build", level: "ASSUMED" }] }))).toEqual(["theorems[0].assumptions: missing a:proof-build, on which every theorem of this run rests"])
+    // Without the assumption the word has no evidence.
+    expect(claimInvariants(docOf([theorem({ status: "CONDITIONAL" })]))[0]).toContain("the evidence is PROVEN")
   })
   it("requires every register entry to be ASSUMED", () => {
     expect(claimInvariants(verifyDoc({ assumptions: [{ id: "A", kind: "k", level: "PROVEN" }] }))).toEqual(["assumptions[0]: level is not ASSUMED"])
@@ -891,6 +911,30 @@ describe("combineClaims: every level of every property", () => {
     expect(r.verdict).toBe("fail")
     expect(r.verdictReasons).toContain("v:a.ts#f: spec is REFUTED")
     expect(claimInvariants(plain(r))).toEqual([])
+  })
+  it("does not pass with proofs whose build code was trusted, whatever their theorems are about (T-P6-472)", () => {
+    const reason = "the proof library was built without a wall and its code trusted (a:proof-build)"
+    const trusted = (about: string[]) =>
+      build((w) => {
+        const row = w.verify.declarations.find((d: any) => d.id === "v:a.ts#f")
+        Object.assign(w.verify.theorems[0], { status: "CONDITIONAL", about, assumptions: ["a:1", "a:proof-build"] })
+        row.theorems = about.length === 0 ? [] : [{ name: "thm_f", status: "CONDITIONAL" }]
+        w.verify.assumptions.push({ id: "a:proof-build", kind: "proof-build", level: "ASSUMED", modules: ["a.ts", "b.ts"], decls: [] })
+        Object.assign(w.verify.summary, { proven: 0, conditional: 1, declarationsWithProvenTheorems: 0, theoremsAboutNoDeclaration: about.length === 0 ? 1 : 0 })
+      })
+    const about = trusted(["v:a.ts#f"])
+    expect(decl(about, "v:a.ts#f").theorems[0].headline.level).toBe("CONDITIONAL")
+    expect(about.verdictReasons).toEqual([reason, "v:a.ts#f: theorem thm_f is CONDITIONAL"])
+    expect(claimInvariants(plain(about))).toEqual([])
+    // A theorem that leaves the assumption out would be read as PROVEN: the register says that it rests on it.
+    const left = plain(about)
+    const claim = decl(left, "v:a.ts#f").theorems[0]
+    claim.assumed = ["a:1"]
+    claim.headline = { level: "PROVEN" }
+    expect(claimInvariants(left)).toContain("declarations[1].theorems[0].assumed: missing a:proof-build (an assumption of a declaration it reaches)")
+    const none = trusted([])
+    expect(none.verdictReasons).toEqual([reason])
+    expect(claimInvariants({ ...plain(none), verdict: "pass", verdictReasons: [] })).toEqual([`verdict: pass but ${reason}`])
   })
   it("embeds a counterexample's evidence as {query, tier, replay} only: no exactness (C08.12), a stray one in a document is ignored", () => {
     for (const row of [refutedRow(), refutedRow({ verdict: "unconfirmed", reason: "did not reproduce" })]) {

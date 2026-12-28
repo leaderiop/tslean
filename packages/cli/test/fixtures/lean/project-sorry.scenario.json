@@ -36,7 +36,7 @@
     },
     {
       "op": "build",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "targets": [
         "ProjProofs"
       ],
@@ -44,14 +44,14 @@
         "exit": 0,
         "diagnostics": [
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 6,
             "column": 8,
             "severity": "warning",
             "message": "declaration uses `sorry`"
           },
           {
-            "file": "../proofs/ProjProofs.lean",
+            "file": "../../proofs/ProjProofs.lean",
             "line": 18,
             "column": 28,
             "severity": "warning",
@@ -63,7 +63,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
@@ -92,7 +92,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
@@ -118,7 +118,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
@@ -135,7 +135,7 @@
     },
     {
       "op": "inspect",
-      "workspace": "workspace",
+      "workspace": "workspace/tsl-proofs",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",

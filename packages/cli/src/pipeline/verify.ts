@@ -3,17 +3,18 @@ import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem } from "../claims.ts"
-import { LeanToolchainError, LeanToolchainTimeout } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
 import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
-import type { LeanRun, LeanToolchain } from "../lean/index.ts"
+import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
 import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
-import { byString, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
+import { join } from "node:path"
+import { byString, relative, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
 import { runSteps, step } from "./steps.ts"
-import type { ReportFailure, StepOutcome } from "./steps.ts"
-import type { ExtractedTsir, TranslatedLean, VerifyTarget } from "./target.ts"
+import type { ReportFailure, StepOutcome, StepPlan } from "./steps.ts"
+import type { ExtractedTsir, ForeignProofs, TranslatedLean, VerifyTarget } from "./target.ts"
 
 /** The verify pipeline (T-PIPE-04, D-07 Decision 3/4): steps 1-5 on a
  * {@link VerifyTarget}, once, whatever the target. It returns EVIDENCE: what
@@ -40,6 +41,8 @@ export interface VerifyEvidence {
   /** Of a passing build: the theorems and every translated declaration. Of a failed one: the declarations of the
    * modules that were built, and no theorem (the audit did not run). `null`: no module was built, or it is not known. */
   readonly introspection: Introspection | IntrospectionFailure | null
+  /** How the packages of others were built: their names, and whether behind a wall (`wall.ts`). `null`: none was. */
+  readonly proofBuild: { readonly wall: boolean; readonly packages: readonly string[] } | null
   /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
   readonly refused: boolean
 }
@@ -57,6 +60,12 @@ interface Built {
   readonly introspection: Introspection | IntrospectionFailure
   /** The audits, all clean, when they came with the introspection. */
   readonly audits: readonly LeanAudit[] | null
+}
+
+/** What names a file of the workspace of the proofs, with the file named from the folder that a reader knows. */
+const from = ({ workspace, base }: ForeignProofs) => <T extends object>(each: T): T => {
+  const { file } = each as { readonly file?: unknown }
+  return workspace === base || typeof file !== "string" || file.startsWith("/") || file.startsWith("<") ? each : { ...each, file: toPosix(relative(base, join(workspace, file))) }
 }
 
 /** `3` for 3000 ms, `0.5` for 500 ms: a bound as a message spells it. */
@@ -90,14 +99,21 @@ async function yieldForSignal(signal: AbortSignal | undefined): Promise<void> {
  *
  * One Lean run gives the audits and the introspection when every library is clean (T-P6-424). When it does not, for a
  * finding, or because the run failed or was ended, the introspection and each library's audit run one by one. */
-export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal }): Promise<VerifyEvidence> {
-  const tc = deps.toolchain
+export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal; readonly trustProofBuild?: boolean }): Promise<VerifyEvidence> {
+  const { toolchain } = deps
+  /** What reads the libraries: behind the wall, once there is one, and told where they are. */
+  let tc = toolchain
   const signal = deps.signal
   const { layout } = target
   const audits: LeanAudit[] = []
   let introspection: Introspection | IntrospectionFailure | null = null
   /** The files of the workspaces when the generated library was built and the proof library was not (T-P6-465). */
   let marks: ReadonlyMap<string, FileMarks> = new Map()
+  const { foreign } = target
+  let wall: Wall | null = null
+  let proofBuild: VerifyEvidence["proofBuild"] = null
+  /** Removes the compiled files of the repository, once code of others is about to be built beside them without a wall. */
+  let giveUpKept: (() => void) | null = null
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
@@ -106,8 +122,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     return [...new Map(ts.map((x) => [x.decl, x])).values()]
   }
 
-  const lakeBuild = async (cwd: string, targets: readonly string[]): Promise<LeanRun> =>
-    tc.buildAsync === undefined ? tc.build(cwd, targets) : await tc.buildAsync(cwd, targets, signal === undefined ? {} : { signal })
+  const lakeBuild = async (cwd: string, targets: readonly string[], behind: { readonly behind?: { readonly wall: Wall; readonly writes: readonly string[]; readonly reads: readonly string[] } } = {}): Promise<LeanRun> =>
+    toolchain.buildAsync === undefined ? toolchain.build(cwd, targets) : await toolchain.buildAsync(cwd, targets, { ...(signal === undefined ? {} : { signal }), ...behind })
   /** Reads the declarations `maps` name (and the theorems of `proofs`) from the environment of the built `imports`. */
   const introspected = async (translated: TranslatedLean, request: { readonly proofs: string | null; readonly imports?: readonly string[] }): Promise<Introspection | IntrospectionFailure> => {
     let read: Introspection | IntrospectionFailure
@@ -141,13 +157,22 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     return read
   }
 
-  const steps = await runSteps<ExtractedTsir, TranslatedLean, Built>({
+  const plan: StepPlan<ExtractedTsir, TranslatedLean, Built> = {
     translateNeedsExtract: target.translateNeedsExtract,
     extract: () => target.extract(),
     translate: (extracted, gaveUp) => target.translate(extracted, gaveUp),
     // 3. build.
     async build(translated) {
       index = indexMaps(translated.maps, translated.leanModules)
+      // Once for the run: what Lean gave up on is left out and built again (T-P6-448).
+      if (foreign !== null && wall === null) {
+        const offered = (toolchain.buildAsync === undefined ? undefined : toolchain.openWall?.(foreign.repository)) ?? { reason: "this toolchain has none" }
+        if ("start" in offered) wall = offered
+        else if (deps.trustProofBuild !== true) {
+          const why = `the proof library ${target.proofs!} runs its code while it is built, and nothing here can shut that code off: ${offered.reason}. Nothing was built. Run verify on Linux with bubblewrap (the program bwrap), or, if you know that code, with --trust-proof-build: what is proven then rests on it`
+          return step("build", "fail", "the proofs were not built: there is no wall for their code", [{ message: why, lean: null, theorem: null, ts: [] }])
+        }
+      }
       const problem = target.prepare()
       if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
       const failures: ReportFailure[] = []
@@ -161,17 +186,20 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         if (generated && translated.declarationsAt !== null) for (const [id, said] of gaveUpIn(run, translated.declarationsAt)) gaveUp.set(id, said)
       }
       /** `lake build`, or `null` when it gave no answer (then a failure of the step). */
-      const built = async (cwd: string, targets: readonly string[]): Promise<LeanRun | null> => {
+      const built = async (cwd: string, targets: readonly string[], behind?: Parameters<typeof lakeBuild>[2]): Promise<LeanRun | null> => {
         try {
-          return await lakeBuild(cwd, targets)
+          return await lakeBuild(cwd, targets, behind)
         } catch (error) {
           if (signal?.aborted === true || !(error instanceof LeanToolchainError)) throw error
           failures.push({ message: lakeCallProblem(`lake build ${targets.join(" ")}`, error), lean: null, theorem: null, ts: [] })
           return null
         }
       }
+      const mark = (): void => {
+        marks = new Map([...new Set(target.audits.map((each) => each.cwd))].map((cwd) => [cwd, workspaceMarks(cwd)]))
+      }
       for (const b of target.builds) {
-        if (target.proofs !== null && b.targets.includes(target.proofs)) marks = new Map([...new Set(target.audits.map((a) => a.cwd))].map((cwd) => [cwd, workspaceMarks(cwd)]))
+        if (target.proofs !== null && b.targets.includes(target.proofs)) mark()
         const run = await built(b.cwd, b.targets)
         const generated = b.targets.includes(layout.leanRoot)
         if (run !== null && run.exit !== 0) failed(run, b.cwd, generated)
@@ -184,11 +212,33 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         // leave compiled files that the next build takes for its own.
         if (gaveUp.size > 0) break
       }
+      if (foreign !== null && failures.length === 0) {
+        const plan = foreign.plan()
+        proofBuild = { wall: wall !== null, packages: plan.builds.map((each) => each.package) }
+        const readBehind = wall
+        const { folders, reads } = plan
+        tc = { ...toolchain, inspect: (workspace, program) => toolchain.inspect(workspace, program, { folders, ...(readBehind === null ? {} : { wall: readBehind, reads }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
+        // The modules of ours that only the proofs need: nobody could write them behind the wall.
+        if (plan.ours.length > 0) {
+          const run = await built(foreign.repository, plan.ours.map((name) => `+${name}`))
+          if (run !== null && run.exit !== 0) failed(run, foreign.repository, false)
+        }
+        mark()
+        if (wall === null) giveUpKept = giveUpKeptLibrary(foreign.repository)
+        for (const each of failures.length === 0 ? plan.builds : []) {
+          const run = await built(foreign.workspace, each.targets, wall === null ? {} : { behind: { wall, writes: each.writes, reads } })
+          if (run !== null && run.exit !== 0) failed({ ...run, diagnostics: run.diagnostics.map(from(foreign)) }, foreign.base, false)
+          // What the next package needs is not there.
+          if (run === null || run.exit !== 0) break
+        }
+      }
       const passed = failures.length === 0
-      const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}${target.packagesOfUser ? " (every package from a copy of its sources; Lean code in them ran with your rights and was not shut off)" : ""}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`
+      const targets = [...target.builds.flatMap((b) => b.targets), ...(foreign === null ? [] : [target.proofs!])]
+      const how = foreign === null ? "" : wall === null ? " (the code of the proofs ran with your rights: --trust-proof-build)" : " (the code of the proofs ran behind a wall)"
+      const detail = `lake build ${targets.join(" ")}${how}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`
       if (gaveUp.size > 0) return { ...step<Built>("build", "fail", detail, failures), gaveUp }
       if (!passed) {
-        const missing = target.packagesOfUser ? notCopied(failures.map((f) => f.message)) : null
+        const missing = foreign !== null ? notCopied(failures.map((f) => f.message)) : null
         if (missing !== null) failures.push({ message: missing, lean: null, theorem: null, ts: [] })
         const ok = [...translated.leanModules.values()].filter((name) => modulesBuilt?.get(name) === "built")
         if (ok.length === 0) return step("build", "fail", detail, failures)
@@ -210,7 +260,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const alone: { readonly cwd: string; readonly audit: LeanAudit }[] = []
       for (const a of built.audits === null ? target.audits : []) {
         try {
-          alone.push({ cwd: a.cwd, audit: auditLibrary(tc, a.cwd, a.lib) })
+          const audit = auditLibrary(tc, a.cwd, a.lib)
+          alone.push({ cwd: a.cwd, audit: foreign !== null && a.cwd === foreign.workspace ? { ...audit, findings: audit.findings.map(from(foreign)) } : audit })
         } catch (error) {
           if (!(error instanceof LeanToolchainError)) throw error
           failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
@@ -223,14 +274,14 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         for (const f of audit.findings) {
           if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {
             const lean = { file: toPosix(f.file), line: f.line, column: 1 }
-            const at = locateLean(index, cwd, lean, layout)
+            const at = locateLean(index, cwd === foreign?.workspace ? foreign.base : cwd, lean, layout)
             failures.push({ message: f.detail, lean, theorem: at.theorem, ts: at.ts })
           } else if (f.kind === "uses-axiom") {
             const t = intro?.theorems.find((x) => x.name === f.decl)
             failures.push({ message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: tsOf(t?.about ?? []) })
           } else if (f.kind === "toolchain-name" && f.file !== undefined && f.line !== undefined) {
             const lean = { file: toPosix(f.file), line: f.line, column: 1 }
-            const at = locateLean(index, cwd, lean, layout)
+            const at = locateLean(index, cwd === foreign?.workspace ? foreign.base : cwd, lean, layout)
             failures.push({ message: `${f.decl}: ${f.detail}`, lean, theorem: at.theorem, ts: at.ts })
           } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
         }
@@ -265,8 +316,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       // One rule (claims.judgeTheorem). A failed kernel replay is one failure of its own below, so
       // the per-theorem failures are the axiom judgements (the replay taken as checked); the counts
       // are the judgements under the real replay.
-      const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ name: t.name, kernelChecked: true, axioms: t.axioms }), overall: judgeTheorem({ name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms }) }))
-      const unproven = judged.filter((j) => j.overall.level === "UNPROVEN")
+      const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ name: t.name, kernelChecked: true, axioms: t.axioms }), overall: judgeTheorem({ name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms, ...(proofBuild?.wall === false ? { buildTrusted: true } : {}) }) }))
+      const at = (level: "PROVEN" | "CONDITIONAL" | "UNPROVEN"): number => judged.filter((j) => j.overall.level === level).length
       const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
       const failures = judged.flatMap((j) => (j.byAxioms.level === "UNPROVEN" ? [{ message: `UNPROVEN: ${j.byAxioms.reason}`, lean: null, theorem: j.t.name, ts: tsOf(j.t.about) }] : []))
       const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
@@ -274,10 +325,18 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
       const listed = target.proofs === null
         ? `no proof library: 0 theorems, nothing is claimed; ${intro.decls.filter((d) => d.present).length} of ${intro.decls.length} translated declarations in the built environment`
-        : `${intro.theorems.length} theorems in ${target.proofs}, ${intro.theorems.length - unproven.length} PROVEN, ${unproven.length} UNPROVEN`
+        : `${intro.theorems.length} theorems in ${target.proofs}, ${at("PROVEN")} PROVEN, ${at("CONDITIONAL") === 0 ? "" : `${at("CONDITIONAL")} CONDITIONAL, `}${at("UNPROVEN")} UNPROVEN`
       return step("theorems", all.length === 0 ? "pass" : "fail", `${listed}; ${kernel}`, all)
     },
-  })
+  }
+  let steps: Awaited<ReturnType<typeof runSteps<ExtractedTsir, TranslatedLean, Built>>>
+  try {
+    steps = await runSteps(plan)
+  } finally {
+    // Whatever became of the run. No process of the build is left: each lake call ends those it started.
+    ;(giveUpKept as (() => void) | null)?.()
+    ;(wall as Wall | null)?.close()
+  }
 
   const relative = relativeTo(target.pathsToRelativize)
   const ordered = steps.map((s): StepOutcome<unknown> => ({ ...s, detail: relative(s.detail), failures: s.failures.map((f) => ({ ...f, message: relative(f.message) })) }))
@@ -292,6 +351,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     audits,
     moduleBuilds: modulesBuilt,
     introspection,
+    proofBuild,
     refused: steps[0].value === null && translation === null,
   }
 }
