@@ -15,4 +15,4 @@ CCR-EL-528 — T-P6-538: rule TYPE-IN-2 asks for the files, not for the setting.
 
 ## spec/decisions/006-type-valid-input-only.md
 
-CCR-EL-528 — T-P6-538: clause (b) in the same words; the former sentence is kept beside it.
+CCR-EL-528 — T-P6-538: clause (b), decided by the leader on 2026-12-28 under the owner's standing delegation, reported to the owner; replaces the sentence approved in H-14. The former sentence is kept beside the new one.

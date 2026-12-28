@@ -45,7 +45,7 @@ A checker type is evidence only where the pinned checker actually checked it, an
 
 **(a) Per-flag strict gate.** The project gate checks each strict-family flag on its own. If any one is off, the gate refuses with `TSL-E002`, naming the flag, even when `strict: true` is set.
 
-**(b) JavaScript sources.** A JavaScript file that the checker did not check refuses the project. (Until CCR-EL-528: "`allowJs` without `checkJs` refuses the project configuration.", also for a project without such a file.)
+**(b) JavaScript sources.** A JavaScript file that the checker did not check refuses the project. (CCR-EL-528: decided by the leader on 2026-12-28 under the owner's standing delegation, reported to the owner; replaces the sentence approved in H-14: "`allowJs` without `checkJs` refuses the project configuration.")
 
 **(c) Accepted type sources.** TypeScript syntax, checker inference inside checked files, and JSDoc in checked JavaScript. A `.d.ts` or `@types` file types only external or ambient boundaries, through the assumption path; it never types an implementation body.
 
