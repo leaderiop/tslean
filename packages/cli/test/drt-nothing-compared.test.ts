@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 import { NOT_COMPARED_BOUNDARY, claimInvariants, notComparedDeclarations } from "../src/claims.ts"
 import { NOTHING_COMPARED_EXIT, comparedLines, exitOf, exitOfBoth, owed, runDrtCommand, verdictLine } from "../src/commands/drt.ts"
 import { renderSummary } from "../src/commands/report.ts"
-import { comparedFunctions } from "../src/commands/verify.ts"
+import { comparedFunctions, staleComparison } from "../src/commands/verify.ts"
 import { combine, plain, resum, world } from "./support/claims-world.ts"
 import type { World } from "./support/claims-world.ts"
 
@@ -137,6 +137,15 @@ describe("a declaration is compared by itself or through a compared one that cal
     const calls = comparedFunctions({ ...doc, modules: doc.modules }, now)
     expect([...notComparedDeclarations(["v:a.ts#f", "v:b.ts#h"], calls.compared, new Map([["v:a.ts#f", ["v:b.ts#h"]]]), calls.isStale)]).toEqual(["v:a.ts#f", "v:b.ts#h"])
     for (const none of [{ ...doc, format: "tsl-drt-report/1" }, null, undefined]) expect(left(none)).toHaveLength(5)
+  })
+
+  it("a report that ran on another TSIR of a module is named, with what to run (T-P6-441)", () => {
+    const doc = { modules: [{ path: "a.ts", tsirHash: "1" }, { path: "b.ts", tsirHash: "old" }, { path: "gone.ts", tsirHash: "3" }] }
+    expect(staleComparison("pr.json", doc, new Map([["a.ts", "1"], ["b.ts", "2"], ["new.ts", "4"]]))).toBe(
+      "verify: STALE COMPARISON: pr.json ran on another TSIR of b.ts, so no comparison with Node counts there; run `pnpm ts-lean drt --profile pr`, commit pr.json, then verify again",
+    )
+    expect(staleComparison("pr.json", doc, new Map([["a.ts", "1"], ["b.ts", "old"]]))).toBeNull()
+    expect(staleComparison("pr.json", null, new Map([["a.ts", "1"]]))).toBeNull()
   })
 })
 

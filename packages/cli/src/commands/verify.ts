@@ -279,6 +279,16 @@ export function comparedFunctions(doc: unknown, modules: ReadonlyMap<string, str
   return { compared: (doc.functions as readonly FunctionReport[]).filter((f) => o(f) && wasCompared(f)).map((f) => f.key), isStale: (id) => moduleOf(id) !== "" && !fresh.has(moduleOf(id)) }
 }
 
+/** What to say, and to do, where the DRT report ran on another TSIR of a module than the one verified now: its comparisons with Node
+ * count for nothing, and without a word the report only has more theorems that were never compared. Any change of a module's TSIR does
+ * it, the text of an assumption too (T-P6-441). `null` where the report is of this TSIR. */
+export function staleComparison(report: string, doc: unknown, modules: ReadonlyMap<string, string>): string | null {
+  const pinned = (doc as { readonly modules?: unknown } | null | undefined)?.modules
+  if (!Array.isArray(pinned)) return null
+  const old = (pinned as readonly { readonly path: string; readonly tsirHash: string }[]).filter((m) => modules.has(m.path) && modules.get(m.path) !== m.tsirHash).map((m) => m.path)
+  return old.length === 0 ? null : `verify: STALE COMPARISON: ${report} ran on another TSIR of ${old.join(", ")}, so no comparison with Node counts there; run \`pnpm ts-lean drt --profile pr\`, commit ${report}, then verify again`
+}
+
 /* ---------------- the report ---------------- */
 
 interface DeclRow {
@@ -923,6 +933,10 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
   if (args.digest !== undefined) writeReport(resolve(args.digest), reportDigest(text))
   const counted = reportDeclarations(evidence.manifest, report.declarations as readonly DeclRow[])
   console.log(textSummary(report, args.gate, tslC3(counted), realmReliance(counted, evidence.manifest.realmReliances)))
+  if (target.layout === CORPUS.layout) {
+    const stale = staleComparison(DRT_EVIDENCE, readJson(join(root, DRT_EVIDENCE)), new Map(evidence.modules.map((m) => [m.path as string, moduleHash(m)])))
+    if (stale !== null) console.log(stale)
+  }
   console.log(`verify: report ${args.report}${args.digest === undefined ? "" : `, digest ${args.digest}`}`)
   return { code: report.verdict === "pass" ? 0 : 1, report }
 }

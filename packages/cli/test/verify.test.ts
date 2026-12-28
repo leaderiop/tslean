@@ -24,7 +24,8 @@ import type { Report } from "./support/verify-run.ts"
  *
  *   pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json
  *
- * whenever the corpus, its goldens or the proofs change. */
+ * whenever the corpus, its goldens or the proofs change. A change of the corpus TSIR, the text of an assumption too, needs
+ * `pnpm ts-lean drt --profile pr` first: the comparison with Node counts only for the TSIR it ran on. */
 
 const GOLDEN = join(REPO, "packages/cli/test/golden/corpus.report.digest.json")
 
@@ -44,6 +45,8 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
     const a = await verifyInProcess(["--gate", "--root", REPO, "--report", join(dir, "a.json"), "--digest", join(dir, "a.digest.json")], lean.recording)
     expect(a.code, a.stdout).toBe(0)
     expect(a.stdout).toContain("verify: verdict pass")
+    // The line says what to run. Without it the digest below differs only in how many theorems were never compared.
+    expect(a.stdout.split("\n").filter((line) => line.includes("STALE COMPARISON"))).toEqual([])
     const text = readFileSync(join(dir, "a.json"), "utf8")
     const report = JSON.parse(text) as Report
     expect(validateReport(report)).toEqual([])

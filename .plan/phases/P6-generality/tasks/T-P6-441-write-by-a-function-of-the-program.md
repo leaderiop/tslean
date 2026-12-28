@@ -114,3 +114,6 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 
 ### 2026-12-28T01:53Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: `verify` names the modules whose comparison with Node is of another TSIR and says what to run; without it the report only has more theorems that were never compared (asked by the coordinator).
+
+### 2026-12-28T01:56Z · obj-O1 · a stale comparison says so
+- `verify` prints `STALE COMPARISON` with the modules and the command to run, when `.reports/tsl/drt/pr.json` ran on another TSIR than the one it verifies; before, 13 more theorems counted as never compared and nothing said why. `verify.test.ts` holds that line empty before it compares the digest: 1 passed with the new file, red with that of main, and its message is the instruction. `drt-nothing-compared` has the row of the function. The report itself has no new key, and its digest is the golden.
