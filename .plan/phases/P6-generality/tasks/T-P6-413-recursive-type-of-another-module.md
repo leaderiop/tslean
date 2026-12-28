@@ -48,6 +48,8 @@ touches:
   - ".reports/tsl/census/**"
   - "packages/cli/test/drt-types-of-a-module-cycle.test.ts"
   - "packages/translate/test/recorded/requests/cli/drt-types-of-a-module-cycle.json"
+  - "packages/front/test/generic-recursive-interfaces.test.ts"
+  - "packages/front/test/fixtures/generic-recursive-interfaces/other.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -98,3 +100,6 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-27T22:57Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the DRT of the types that `Shapes.lean` holds.
+
+### 2026-12-28T00:13Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the test of generic recursive interfaces, which asked for the refusal that this task removes.
