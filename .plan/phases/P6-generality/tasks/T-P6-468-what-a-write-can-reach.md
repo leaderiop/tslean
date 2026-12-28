@@ -1,0 +1,82 @@
+---
+id: T-P6-468
+title: "One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-455, T-P6-457]
+human_gate: null
+touches:
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/test/what-a-write-reaches.test.ts"
+  - "packages/front/test/computed-key-of-a-class.test.ts"
+  - "packages/front/test/support/computed-keys.ts"
+  - "packages/front/test/dictionary-prototype.test.ts"
+  - "packages/translate/test/unsound-programs.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/**"
+  - "packages/translate/test/recorded/**"
+  - ".reports/tsl/census/qadi.json"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
+kpis: [TSL-C3, TSL-S2]
+adrs: [ADR-EL-005]
+evidence: []
+ccr: CCR-EL-495
+---
+
+# T-P6-468 — a write is judged by the names it can change, not only by the objects it can reach
+
+> **Filed 2026-12-28T04:05Z under PROTOCOL §16** by obj-O6, on the coordinator's order. Found while T-P6-455 was written. a4acaf9379d5cf3d7 builds it, on the joint head of T-P6-455 and T-P6-457.
+
+## Goal
+Code that the model does not run refuses a declaration only where a write in it can change a name that the declaration reads.
+
+## Why
+```ts
+export class Money { readonly v: number; constructor(v: number) { this.v = v } static zero(): number { return 0 } }
+export const start = (): number => Money.zero()
+export const show = (f: (m: Money) => void): void => { console.log("show"); f(new Money(1)) }
+export const clear = (d: Record<string, { n: number }>, k: string): void => { d[k]!.n = 0 }
+```
+`start` is right and equals Node. On main it is extracted; with T-P6-455 it is refused (TSL-E217, `Money.zero` TSL-E244). `show` and `clear` are not extracted, `show` hands an instance on, and `k` could be "constructor". No cast and no `any` is needed.
+The same with a key of `Object.keys(d)` and with the index of a `forEach`. `d.forEach((x) => { x.n = 0 })` loses nothing.
+No real project of the repository and nothing in qadi loses a declaration by it today. This is a loss of coverage, not a false result.
+
+## The cut (the coordinator's)
+`d[k]!.n = 0` writes a property called `n`, whatever object the key leads to. Here it can change `Money.n`, never `Money.zero`. A write whose last name is known reaches the reads of that name only. A setter of that name is code of the program and counts as called. A write whose last key is unknown reaches every name.
+
+It holds, with these exceptions. Those marked (Node) were run on 2026-12-28:
+1. `__proto__` as the last name changes every inherited name (Node: an instance loses its methods, a class its inherited statics). So do `Object.setPrototypeOf` and `Reflect.setPrototypeOf`.
+2. `Object.freeze`, `seal` and `preventExtensions` have no last name: later writes throw (Node).
+3. Code that reads all names reads `n` too: `for…in`, which also sees a name on `Object.prototype` (Node), and a spread, `Object.keys`, `entries` and `JSON.stringify` of the class itself (Node, for a spread). So does a read under a key nobody knows.
+4. The engine reads some names that no source shows: `toString`, `valueOf`, `toJSON`, `then`, `next`, `return`, `done`, `value`, `constructor` of a list (`map` makes its result with it, Node), and the names of a property descriptor: `get` on `Object.prototype` makes `Object.defineProperty(o, "x", { value: 1 })` throw (Node). `length` of a list removes elements (Node). A closed list of harmless names cannot be written; a list of these can.
+5. An assignment in a constructor (`this.v = v`) counts as a read of `v` where the field is not defined on the object first (`useDefineForClassFields` off): a setter or a read-only `v` on the prototype then decides. With the field defined, nothing on the prototype changes it (T-P6-466). Not run here.
+6. A setter can be one of a library or of a subclass. One that the scan does not see is a function nobody knows.
+7. `Object.assign` with a literal has known names only without a spread and without a computed key. `__proto__: x` in the literal sets the prototype of the literal and copies nothing (Node: no key).
+8. The names of a key that the source fixes (`stringKeys` answers them) are known names. A number and a symbol are names too: `xs[0] = …` writes an element, and a symbol such as `Symbol.iterator` is read by the engine.
+
+## Read first
+- `packages/front/src/lower/module-init.ts`: `WriteKind`, `writesTarget`, `memberWrite`, `takes`, `keyedRead`, `stringKeys`, `changes`, and `exposed` and `strange` in `refusals`
+- EL-COMP-005 §2.1; the handoff of T-P6-455
+- T-P6-466, a class is state too
+
+## Instructions
+1. Count first: how many declarations of all programs change with the cut, by name, both directions.
+2. A write carries its last name, or none when it is not known. What it can change is asked with the names that a reader reads of the class, the prototype or the constant.
+3. One rule for `=`, `+=`, `++`, `delete`, a pattern and `Object.assign` with a literal. Every other writer keeps "every name".
+4. Rows: the program above and its three neighbours; for each of the eight points a program that stays refused, run in Node, beside one that is accepted. A write of `zero` itself stays refused.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/what-a-write-reaches.test.ts` → exit 0: the rows of instruction 4; `start` is extracted, red before
+- [ ] No row of `computed-key-of-a-class.test.ts` and of `unsound-programs.test.ts` that is false in Node becomes accepted
+- [ ] Hand-applied mutants are killed, one for each of the eight points
+- [ ] `node scripts/compare-outputs.mjs --base <base>`: every change named and explained
+- [ ] EL-COMP-005 §2.1 states the rule
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
