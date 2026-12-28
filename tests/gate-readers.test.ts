@@ -4,7 +4,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
 import { readLog, testFiles } from "../scripts/lib/test-record.mjs"
-import { BROKEN_LOG, chosenFor, leftOut, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
+import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
@@ -203,6 +203,14 @@ describe("the guard over the records (T-P6-480)", () => {
       expect(left(files, file), file).toEqual([])
       expect([existsSync(path.join(ROOT, file)), why.length > 10], file).toEqual([true, true])
     }
+  })
+
+  it("a finding of a record of other code is no `ok`: the last line says what is owed, and how to ask now", () => {
+    expect(lastLine([], "3 of 4")).toBe("check-gate-readers: ok: the gate chooses every known reader of a data file and every test that lists the others (3 of 4)")
+    const owed = lastLine(["tests/b.test.ts", "tests/a.test.ts", "tests/b.test.ts"], "3 of 4")
+    expect(owed).toMatch(/^check-gate-readers: OWED: 2 test files are named above\. .*a gate that runs them will be red/)
+    expect(owed).toContain("Ask now: node scripts/test-record.mjs run tests/a.test.ts tests/b.test.ts, then this check again (3 of 4)")
+    expect(owed).not.toContain("ok")
   })
 
   it("without records it says that it compared nothing, and is no failure", () => {

@@ -133,6 +133,16 @@ export function speaksForTree({ fits, commit, looks }, tree, commitTree) {
   return there !== null && looks.filter((file) => DECIDES.test(file)).every((file) => there.state(file) === tree.state(file))
 }
 
+/**
+ * The last line of a run that found nothing red. `owed` are the tests that a record of other code accuses: that is no fault of this tree, so the exit is 0,
+ * and no `ok` either. A gate that runs such a test makes its record here, and is red then if the code here reads the same.
+ */
+export function lastLine(owed, compared) {
+  const tests = [...new Set(owed)].sort()
+  if (tests.length === 0) return `check-gate-readers: ok: the gate chooses every known reader of a data file and every test that lists the others (${compared})`
+  return `check-gate-readers: OWED: ${tests.length} test files are named above. Each needs its row, or a gate that runs them will be red, unless the code here reads something else. Ask now: node scripts/test-record.mjs run ${tests.join(" ")}, then this check again (${compared})`
+}
+
 /** The records of the test files of `root` that say what they read in this tree. `fits`: made with every input as it is now. */
 export async function recordsHere(root, directory, any = false) {
   const tree = worktree(root)
@@ -195,16 +205,16 @@ async function main(root, directory, args) {
     }
     return trees.get(commit)
   }
-  let notJudged = 0
-  /** Says it of a record that speaks for this tree, and counts the others. */
+  const owed = []
+  /** Says it of a record that speaks for this tree, and keeps the others for the last line. */
   const isRed = (test, said) => {
     const record = records.get(test)
     if (speaksForTree(record, tree, commitTree)) {
       console.error(`check-gate-readers: ${test} ${said}`)
       return true
     }
-    notJudged += 1
-    console.log(`check-gate-readers: NOT JUDGED: in ${record.root} at ${record.commit} ${test} ${said}. The code there is not the code here, so this says nothing about this tree; the full check judges it`)
+    owed.push(test)
+    console.log(`check-gate-readers: NOT JUDGED: in ${record.root} at ${record.commit} ${test} ${said}. The code there is not the code here: see the last line`)
     return false
   }
   const byTest = new Map()
@@ -216,7 +226,8 @@ async function main(root, directory, args) {
   if (red > 0) {
     console.error(`check-gate-readers: ${red} test files. The tables are in scripts/lib/gate-rules.mjs. Files without a rule there ask for every check; a test that something else stands for goes into NAMES_ONLY or LISTS_ELSEWHERE of this script, with the reason (${compared}).`)
     process.exitCode = 1
-  } else if (process.exitCode === undefined) console.log(`check-gate-readers: ok: the gate chooses every known reader of a data file and every test that lists the others (${compared}${notJudged === 0 ? "" : `, ${notJudged} not judged`})`)
+  }
+  if (owed.length > 0 || process.exitCode === undefined) console.log(lastLine(owed, compared))
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
