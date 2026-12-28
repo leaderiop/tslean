@@ -2823,10 +2823,17 @@ class ModuleInitAnalysis {
     return addReaching(new Set([...this.lowered, ...open]), edges.keys(), (rel) => edges.get(rel)!)
   }
 
+  /** The files whose text may name something. Each text is searched once: a file has as many units as declarations. */
+  private filesWhere(mayName: (text: string) => boolean): ReadonlySet<SourceFile> {
+    const files = new Set([...this.unitByKey.values()].map(({ file }) => file))
+    return new Set([...files].filter((file) => mayName((file as unknown as { readonly text?: string }).text ?? "")))
+  }
+
   refusals(present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
     // 0. A debugger changes the locals of a running function and constants that are numbers, so no list of state is enough (T-P6-522).
+    const ofDebugger = this.filesWhere(mayNameDebugger)
     for (const unit of this.unitByKey.values()) {
-      if (!mayNameDebugger((unit.file as unknown as { readonly text?: string }).text ?? "")) continue
+      if (!ofDebugger.has(unit.file)) continue
       const at = this.takesDebugger(unit)
       if (at === undefined) continue
       const place = spanOf(at, unit.file, this.repoRoot)
@@ -2867,8 +2874,9 @@ class ModuleInitAnalysis {
       }
     }
     // The import counts wherever it stands: code that it runs needs no name of the state, and a session of the inspector reads the scopes of every module.
+    const ofEngine = this.filesWhere(mayNameEngine)
     for (const unit of this.unitByKey.values()) {
-      const at = this.importsLoader(unit) ? unit.statement : mayNameEngine((unit.file as unknown as { readonly text?: string }).text ?? "") ? this.namesEngine(unit) : undefined
+      const at = this.importsLoader(unit) ? unit.statement : ofEngine.has(unit.file) ? this.namesEngine(unit) : undefined
       if (at === undefined) continue
       builds.push({ unit, at })
       for (const file of this.unitsByFile.keys()) scopes.add(file)

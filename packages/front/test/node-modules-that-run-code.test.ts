@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { moduleInitRefusals } from "../src/lower/module-init.ts"
@@ -415,6 +415,26 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     writeFileSync(join(dir, "a.ts"), source({ ...row, body: `const hidden = ${JSON.stringify(HIDDEN)}; ${row.body}` }).replace("export const S", "const S"))
     expect(nodeReads(dir)).toMatch(/read 2$/)
     expect(await statusOfRead(dir)).toMatch(/^refused .+/)
+  })
+  it("searches the text of a file no more often when it has more declarations", async () => {
+    // Once for each declaration made 20,000 interfaces of one file take 25 s of processor time instead of 5.
+    const searches = async (declarations: number): Promise<number> => {
+      const dir = mkdtempSync(join(tmpdir(), "tsl-node-modules-"))
+      scratch.push(dir)
+      const text = Array.from({ length: declarations }, (_, i) => `export interface I${i} { readonly a: number }\nexport const c${i}: number = ${i}`).join("\n")
+      writeFileSync(join(dir, "a.ts"), text)
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...OPTIONS, types: [] }, include: ["a.ts"] }))
+      const test = vi.spyOn(RegExp.prototype, "test")
+      try {
+        await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+        return test.mock.calls.filter(([searched]) => searched === text).length
+      } finally {
+        test.mockRestore()
+      }
+    }
+    const few = await searches(2)
+    expect(few).toBeGreaterThan(0)
+    expect(await searches(40)).toBe(few)
   })
   it("the message names the import", async () => {
     expect(await statusOfRead(directory(FALSE[0]!))).toBe("refused what is imported here (a.ts:1:1)")
