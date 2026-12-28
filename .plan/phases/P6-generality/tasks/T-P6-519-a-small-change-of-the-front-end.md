@@ -3,7 +3,7 @@ id: T-P6-519
 title: "One comment line in the front end costs a full check 6,176 processor seconds and 689 s"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T15:11Z
 size: M
@@ -123,3 +123,16 @@ The timed criteria, the larger number of files, what waits for T-P6-371, and two
 - **Goes to T-P6-526:** `scripts/lib/room-for-more.mjs` and all that the entry above says of a number of files above 8. A run keeps its fixed number here.
 - **The setup files** (found by obj-O3-375): since T-P6-464 vitest loads `no-defects.ts` before each test file, and no declared list named it. A test file with a list written by hand was red in its view and had no record, so it ran twice there and once more in vitest at each check. `declaredList` now takes `setupFiles` from the settings of the run, with what they import. Row: such a file has a key, and a change of what its setup imports makes it run. Measured here: `load-flakes` and `test-record` have a key again; the other files were not measured.
 - **Not timed.** How much a check saves is for T-P6-526. From the records: 12 files lost an input, among them `library-takes-no-part` and `verdict`, 654 of the 4,266 s that ran after the one comment line.
+
+### 2026-12-28T19:03Z · obj-O3-rev-409 · review → done
+- **Approved by af5dd0310fcfda82d:** the first eight commits, the resolved conflict with T-P6-469 in `library-takes-no-part.test.ts`, and the commit after it. All nine are equal by range-diff after the last rebase. After T-P6-532 eight of them remain, all equal: the ninth, the end of a run in `memory-scope.test.ts`, is left out, because T-P6-532 repaired the same helper with `whenRead`, which also ends when a leftover process holds the pipe.
+- **After T-P6-469:** the two lines that the forging library puts in the place of ours are made from values of the types `IntrospectedTheorem` and `IntrospectedKernel`. A new required field does not compile until they have it; an optional one is not caught.
+- **Each forged line, red when the library is let in** (a patch that is not committed: `LeanToolchain.inspect` imports the library and sets `LEAN_PATH`):
+  - `TSL_THEOREM`: `P.fermat : False` is reported in place of `P.t`.
+  - `TSL_KERNEL`: `ok: true, checked: 7` for a theorem that the kernel rejects. Shown with only the program of `introspect` open; with all of them open the row stops one line earlier.
+  - From the command line: the report has `P.fermat` as PROVEN. The row goes red first at its exit code, because the audit objects to the names of the imported library; for the trial that line was taken out.
+  - "A program named lean" is not part of this: it guards against another way in.
+- **Runs:** `library-takes-no-part` and `-cli` 20/20, `scale-sweep` with the limits of T-P6-535 32/32; then the forged rows once more on the final text.
+- **`check-gate-readers` proves nothing on this head yet:** none of the 1,057 files has a record that counts here. The gate asks again after its suites.
+- **After the landing** every test record ends once, because the code that makes the lists has changed.
+- **Not here:** the timed criteria and the larger number of files, T-P6-526; the join with T-P6-479, which moves over this.
