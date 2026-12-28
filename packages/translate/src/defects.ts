@@ -24,7 +24,7 @@ const ranOut = (error: unknown): boolean => error instanceof RangeError && /call
 export function defectOf(id: string, module: string, error: unknown): Defect {
   const what = error instanceof Error ? (error.name === "Error" ? error.message : `${error.name}: ${error.message}`) : String(error)
   const detail = ranOut(error)
-    ? `ts-lean ran out of stack in this declaration (${what}). It is no gap in what ts-lean covers: with a larger stack, or on another machine, the declaration may be translated`
+    ? `ts-lean ran out of stack in this declaration (${what}). This is not a missing feature: with a larger stack, or on another machine, the declaration may be translated`
     : `a defect of ts-lean, not of the program: ${what}`
   return { id, module, detail, error }
 }

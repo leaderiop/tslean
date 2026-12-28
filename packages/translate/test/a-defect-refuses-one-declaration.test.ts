@@ -43,7 +43,7 @@ const thrownBy = (run: () => never): unknown => {
 }
 const ERRORS: readonly (readonly [string, () => unknown, RegExp])[] = [
   ["an error", () => new Error("planted"), /^a defect of ts-lean, not of the program: planted$/],
-  ["a stack overflow", () => thrownBy(overflow), /^ts-lean ran out of stack in this declaration \(RangeError: Maximum call stack size exceeded\)\. It is no gap in what ts-lean covers/],
+  ["a stack overflow", () => thrownBy(overflow), /^ts-lean ran out of stack in this declaration \(RangeError: Maximum call stack size exceeded\)\. This is not a missing feature/],
 ]
 
 describe("the rest of the program is as if the declaration were refused for any other reason", () => {
