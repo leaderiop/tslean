@@ -3,7 +3,7 @@ id: T-P6-527
 title: "An oracle that starts slowly is not reported as a program without an end"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T16:53Z
 size: S
@@ -56,9 +56,9 @@ Read in the code, not run yet:
 5. When the report or its meaning changes, write a `spec/changes/CCR-EL-nnn.md` for EL-COMP-009.
 
 ## Acceptance criteria
-- [ ] A run, or the reading of the code, says whether a fast case can be counted as one without an end
-- [ ] When it can: a row with an oracle that starts slowly, red before the repair, in which no case is judged by the start
-- [ ] When it can: a case that has no end is still reported as one
+- [x] A run, or the reading of the code, says whether a fast case can be counted as one without an end
+- [x] When it can: a row with an oracle that starts slowly, red before the repair, in which no case is judged by the start
+- [x] When it can: a case that has no end is still reported as one
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -84,3 +84,12 @@ Read in the code, not run yet:
 - Acceptance: packages/drt/test/endless-cases.test.ts → 67 passed, before the last edit, which changed only how the row looks for `setsid`; after it the four rows of its group passed; tsc 0
 - Tree: fd3c0656f2f059e4726ddb01896bc4dfd0591dae
 - Probes: with a bound of 200 s in place of 2 the row is red (5.0 s)
+
+### 2026-12-28T17:29Z · a091-successor · review → done
+- Verdict: APPROVED, code cfeb5ae47. It holds for a rebase with the same content.
+- By reading, `packages/drt/src/run.ts`: between the exit of an oracle and the end of its output no request is sent and no timer runs; an answer that is still read goes to its own request, and the end is judged once. An oracle that did not start in time is a `harness` failure of every request and never a pass; it costs its 60 s once per lane. When that happens in the middle of a chunk, the answers before it do not count either, which is the safe side.
+- Changed on request: the row about the 2 s bound was green without the bound, since `helperEnded` had killed what the oracle left. The child now leaves the group, and the row expects the wait too. In a trial of mine the verdict came 1 ms after the exit before, and 2000 ms after it with a child in a group of its own.
+- Accepted: a process that ended with nothing sent is replaced and not counted as a restart. An oracle that answers one request and then always ends could repeat this only if its end were seen before its answer each time.
+- Run by me, at low weight: on a843d27bf `endless-cases`, `probe` and `helper-ends` of packages/drt and `drt-gate` of packages/cli, 154 of 154; on cfeb5ae47 `endless-cases`, 67 of 67.
+- **Not run by me**: tsc, the author's other files, the new rows on the old code, and the DRT feature.
+- Open: the start still counts for the first case after an oracle that ended at its first request (entry above); `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
