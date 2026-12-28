@@ -3,7 +3,7 @@ id: T-P6-562
 title: 'compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed'
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: obj-O7
 claimed_at: 2026-12-28T20:06Z
 size: S
@@ -75,3 +75,19 @@ Branch `tsl/T-P6-562-a-skip-is-named`, e5c7a9491, on main bfd606dc6 and later pl
 - **Tests:** 87 of 87 at b3546a087; one row was extended after that.
 - **Mutants:** 13. 11 killed at once; one survived (the long text below something thrown) and is killed by the extended row; one, without the memory for shared values, ended by the time limit of the test and not by an assertion: it is the old fault itself.
 - **Not tested:** exit 3 through the command. The row asks the function that decides the code, since the limits of 120 s and 20 s cannot be set from outside.
+
+### 2026-12-28T21:19Z · obj-O9 · review of e5c7a9491: changes requested
+The repair of the known fault holds. A run can still end with 0 without a comparison, in four ways; 1, 2 and 3 were tried with stand-in programs in the tool's own test repository.
+1. **The tool's own failure counts as the program's answer.** A result nested 100,000 deep overflows the stack of the writer in `output-worker.mjs`, on both sides. The report says "the same error on both sides", exit 0, although the outcome had changed. An error of the writer has to stop the comparison, as a value it can not write does.
+2. **An error of the translator hides the rest of its result.** The stage throws `defects[0]`, so the Lean and the outcomes that were made are not looked at: a changed outcome gave exit 0. No program of today has one. That is "not compared", not an answer; an error thrown by the front end or by `translate` itself may stay one.
+3. **A program that only one side has** is counted, not named, and what became of it is not said: a new one that ends its process and a new one that throws gave exit 0. Name new and gone ones, and give a new one without an answer or an end a code that is not 0.
+4. **Two programs are in no count:** `constants-of-a-type/claims.json` and `spread-of-a-variant/refused.json` in `packages/translate/test/fixtures` are configurations that tests extract, but the list takes only names `tsconfig*.json`. So 703 is the number of names of that form, and nothing compares it with what the fixtures hold. Rename them or take them in, with a row that fails on the next one.
+
+**The mutant without the memory:** agreed that it is caught, and it can be a clean kill. With `limits: { front: 5, translate: 5 }` in the row of the 40 pairs it fails by an assertion (`unfinished`), and the real code passes. Please put that in.
+
+**Since when:** the dates hold; `shared-types` came to main with d23ee80b8 and `no-prototype-deep` with c425e451d, both 2026-12-28 12:29. To correct in the list:
+- T-P6-353 is missing: both of its runs (668 programs) had `shared-types` and say "1 without an end"; the first one speaks for T-P6-350 and 351 too.
+- T-P6-382 is missing: its own handoff says that the tool has no answer for `shared-types`, so it was known before it landed.
+- T-P6-468 is not affected: neither a76ca303f nor 75e5d1f52 has the two programs. The first runs of T-P6-476 and 484 stay open.
+
+**Run by the reviewer:** `tests/compare-outputs.test.ts` 87 of 87. 0104f8575 → bd062885d: 2 of 703 changed, exit 1, the two by name; all from the store, so it repeats the author's results and does not make them again. The comparison by hand was not repeated. Read, not tried: a job without an answer can not vanish between the list and the result, and exit 1 before 3 is fine, since the names are printed.
