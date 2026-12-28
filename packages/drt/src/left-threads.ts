@@ -123,7 +123,8 @@ export async function leftEnded(): Promise<void> {
 
 /** The process exits, and would wait for the threads that are left. It becomes another program in their place, one that only gives the exit
  * code; where Node cannot do that (before 22.15, Windows) it ends itself, which is never a success, and says so, to the process that waits for it too
- * ({@link leaveExitCodeIn}). A runner must not be closed in an exit listener: a worker first remembered then comes too late for this. */
+ * ({@link leaveExitCodeIn}). A runner must not be closed in an exit listener: a worker first remembered
+ * then comes too late for this. Nor may a listener that was there before the first such worker call `process.exit`: this one then has no turn. */
 function leave(code: number): void {
   if (left.size === 0) return
   // The listeners that came after this one have their turn first: they remove files and end processes. As in Node, one that throws or that
