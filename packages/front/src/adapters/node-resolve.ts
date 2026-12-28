@@ -25,7 +25,7 @@ const above = (dir: string): readonly string[] => (dirname(dir) === dir ? [dir] 
 
 /** The entry of `exports` for `subpath`, as Node picks it: the key itself, else the pattern with the longest text before its `*`, else
  * the longer pattern. */
-function entryFor(exports: Record<string, unknown>, subpath: string): { readonly target: unknown; readonly star: string } | undefined {
+export function entryFor(exports: Record<string, unknown>, subpath: string): { readonly target: unknown; readonly star: string } | undefined {
   if (Object.hasOwn(exports, subpath) && !subpath.includes("*")) return { target: exports[subpath], star: "" }
   const patterns = Object.keys(exports).flatMap((key) => {
     const [before, after, more] = key.split("*") as [string, string?, string?]

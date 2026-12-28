@@ -353,7 +353,7 @@ export function fixtureDeviations(root: string, file: string): { module: string;
 
 /** A module-wide realm assumption, `a:realm.<n>`: every module carries it, and it is located nowhere. Every other
  * assumption is one trust point of one module, `a:realm.4.<name>` included. */
-const MODULE_WIDE_ID = /^a:realm\.\d+$/
+const MODULE_WIDE_ID = /^a:(?:realm\.\d+|files\.1)$/
 
 /** The declaration a located assumption's id names (`a:realm.4.<name>`, `a:effect.sequential.<name>`,
  * `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
@@ -533,7 +533,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       // `a:unwritten.C.1` of a class: its members, but for the construction, which runs what the source shows (EL-COMP-007 §9).
       const members = named !== undefined || name === null ? [] : owners.filter((o) => o.name.startsWith(`${name}.`) && o.name !== `${name}.constructor`).map((o) => o.id)
       const decls = named !== undefined ? [named] : members.length > 0 ? members : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
-      const kind = moduleWide ? "realm" : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
+      const kind = moduleWide ? a.k : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
       const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {
         if (row.module !== mod.path) continue

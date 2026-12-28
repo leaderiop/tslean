@@ -49,6 +49,11 @@ export const CODES = {
     title: "One file under two paths",
     hint: "Import the file by one path only, or leave the link out of the project.",
   },
+  "TSL-E010": {
+    block: "loader",
+    title: "Import means another file for Node",
+    hint: "Let TypeScript and Node find the same file: import it by its relative path, or give the types condition, paths and moduleSuffixes the file that runs.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

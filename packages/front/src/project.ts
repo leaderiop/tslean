@@ -5,6 +5,7 @@ import { basename, dirname, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
 import { optionProblems } from "./compiler-options.ts"
+import { filesNote, importFindings, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import {
   compareWithOwn,
@@ -33,7 +34,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010"
   readonly typescriptCode?: number
 }
 
@@ -73,6 +74,8 @@ export interface LoadedProject {
   readonly sourceFiles: ReadonlyArray<SourceFile>
   readonly errors: ReadonlyArray<ProjectError>
   readonly advisory: ReadonlyArray<ProjectAdvisory>
+  /** What is assumed of the imports for which Node alone does not load the checker's file (`imported-files.ts`). */
+  readonly filesNote: string | undefined
   readonly options: CompilerOptions
   readonly timings: ProjectTimings
 }
@@ -357,6 +360,17 @@ function twoPathErrors(program: Program, tsconfig: string, repoRoot: string): Re
   }]
 }
 
+/** TSL-E010 at an import for which Node loads another file than the checker read (T-P6-546). */
+function otherFileError({ file, at, says }: ImportFinding, shown: (path: string) => string, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+  return {
+    code: "TSL-E010",
+    category: "error",
+    message: `Import means another file for Node: "${at.text}" is ${shown(at.target!)} for the checker, and ${says}.`,
+    span: positionSpan({ fileName: file, pos: at.pos, end: at.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
+    hint: "Let TypeScript and Node find the same file: import it by its relative path, or give the types condition, paths and moduleSuffixes the file that runs.",
+  }
+}
+
 interface OutsideFile {
   readonly path: string
   /** `root`: named by the tsconfig `include`/`files`; `import`: reached through an import. */
@@ -532,6 +546,19 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const strictErrors = strictOptionErrors(options, tsconfig, repoRoot)
     const javaScriptErrors = uncheckedJavaScriptErrors(program, options, tsconfig, repoRoot)
     const uncheckedSources = noCheckErrors(sourceFiles, repoRoot)
+    const shown = (path: string): string => relativeToRoot(slash(path), slash(repoRoot)) ?? fromRootParent(path, repoRoot)
+    const findings = importFindings(
+      {
+        importsOf: (file) => opened.importTargets(file) ?? [],
+        own: sourceFiles.filter((file) => !file.isDeclarationFile).map((file) => file.fileName),
+        running: program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)),
+        realPath,
+        shown,
+        // ModuleKind.CommonJS
+        toCommonJs: (options as { readonly module?: number }).module === 1,
+      },
+      (file) => program.getSourceFileMetadata(file)?.packageJsonType,
+    )
     const loaded: LoadedProject = {
       program,
       adapter,
@@ -544,11 +571,13 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...uncheckedSources,
         ...twoPathErrors(program, tsconfig, repoRoot),
         ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
+        ...findings.filter(({ differs }) => differs).map((finding) => otherFileError(finding, shown, program, tsconfig, repoRoot)),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>
         advisoryFromTypeScript(diagnostic, program, repoRoot, tsconfig),
       ),
+      filesNote: filesNote(findings, shown),
       options,
       timings: { programOpenMs, diagnosticsMs },
     }

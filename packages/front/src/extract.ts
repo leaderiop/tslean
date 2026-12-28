@@ -12,6 +12,7 @@ import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeD
 import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined, extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, writersNotVerified, type LateRefusal } from "./lower/module.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
+import { filesAssumption } from "./imported-files.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
@@ -273,6 +274,7 @@ export async function extractProgram(
         const own = (id: string): boolean => idModule(id) === module.path
         const assumptions = module.assumptions as unknown as Assumption[]
         pushAll(assumptions, realmAssumptions(span))
+        if (project.filesNote !== undefined) assumptions.push(filesAssumption(project.filesNote, span))
         pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
         // Every surviving async function: no concurrent interleaving is modelled (T-P5-05, realm assumption 4, located).
         pushAll(assumptions, asyncAssumptions(module))

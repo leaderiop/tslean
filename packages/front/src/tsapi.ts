@@ -1028,6 +1028,8 @@ export interface ImportTarget {
   readonly pos: number
   readonly end: number
   readonly target?: string
+  /** What loads it: `import … from` and `export … from`, `import()`, `require`, or nothing, because only types are asked for. */
+  readonly form: "static" | "dynamic" | "require" | "type"
 }
 
 /** A configuration that was read and not opened. */
@@ -1105,6 +1107,19 @@ const overlay = ([path, text]: readonly [path: string, text: string]): FileSyste
   fileExists: (name) => (name === path ? true : undefined),
 })
 
+/** What the text of an import stands in. */
+function formOf(text: Node): ImportTarget["form"] {
+  const at = text.parent as Node & { readonly isTypeOnly?: boolean; readonly importClause?: { readonly phaseModifier?: SyntaxKind; readonly isTypeOnly?: boolean }; readonly expression?: Node }
+  switch (at.kind) {
+    case SyntaxKind.ImportDeclaration: return at.importClause?.isTypeOnly === true || at.importClause?.phaseModifier === SyntaxKind.TypeKeyword ? "type" : "static"
+    case SyntaxKind.ExportDeclaration: return at.isTypeOnly === true ? "type" : "static"
+    case SyntaxKind.ExternalModuleReference: return (at.parent as Node & { readonly isTypeOnly?: boolean }).isTypeOnly === true ? "type" : "require"
+    case SyntaxKind.CallExpression: return at.expression?.kind === SyntaxKind.ImportKeyword ? "dynamic" : "require"
+    case SyntaxKind.LiteralType: return "type"
+    default: return "static"
+  }
+}
+
 function openedProject(project: Project): OpenedProject {
   // Where the file system does not tell the cases apart, a declaration has its path in lower case.
   let names: ReadonlyMap<string, string> | undefined
@@ -1126,7 +1141,7 @@ function openedProject(project: Project): OpenedProject {
         // An augmentation of the module declares it too, from another file.
         const module = declarations.find((declaration) => declaration.kind === SyntaxKind.SourceFile)
         const target = module !== undefined ? nameOf(module.path) : declarations.map((declaration) => declaration.path).join(", ")
-        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }) }
+        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), form: formOf(node) }
       })
     },
   }

@@ -1,0 +1,200 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { afterEach, describe, expect, it } from "vitest"
+
+import { runCommand } from "../../../tests/support/run-command.mjs"
+import { extractProgram } from "../src/extract.ts"
+import { FILES_ID } from "../src/imported-files.ts"
+import { withProject } from "../src/project.ts"
+import { programConfig } from "./support/program-config.ts"
+
+/** T-P6-546 (ADR-EL-006): a result is about the file that runs, or the report names the import where it may not be. How Node
+ * resolves is `node-file.test.ts`. */
+
+const directories: string[] = []
+afterEach(() => {
+  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
+})
+
+type Files = Readonly<Record<string, string>>
+interface Project {
+  readonly files: Files
+  readonly links?: Files
+  readonly options?: object
+}
+
+const v = (value: number): string => `export const v = (): number => ${value}\n`
+const from = (text: string): string => `import { v } from "${text}"\nexport const f = (): number => v()\n`
+const pkg = (value: object): string => JSON.stringify({ type: "module", name: "me", ...value })
+const DECLARED = "export declare const v: () => number\n"
+const BUNDLER = { module: "esnext", moduleResolution: "bundler" }
+
+function projectOf({ files, links = {}, options = {} }: Project): string {
+  const root = mkdtempSync(join(tmpdir(), "tsl-files-"))
+  directories.push(root)
+  const compilerOptions = { target: "esnext", module: "nodenext", strict: true, noEmit: true, types: [], allowImportingTsExtensions: true, ...options }
+  for (const [name, text] of Object.entries({ "package.json": pkg({}), "tsconfig.json": programConfig({ compilerOptions, files: ["a.ts"] }), ...files })) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    writeFileSync(join(root, name), text)
+  }
+  for (const [name, target] of Object.entries(links)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    symlinkSync(target, join(root, name))
+  }
+  return root
+}
+
+/** The refusals of a project, without what each says to do. */
+const errorsOf = (repoRoot: string): ReadonlyArray<string> =>
+  withProject({ repoRoot, tsconfig: "tsconfig.json" }, ({ errors }) => errors.map(({ code, message, span }) => `${code} ${span.file}:${span.line} ${message.replace(/^[^:]*: /, "")}`))
+
+/** What the entry says of each import, in every module of the program; `[]` without an entry. */
+async function entryOf(repoRoot: string): Promise<ReadonlyArray<string>> {
+  const { program } = await extractProgram("tsconfig.json", { repoRoot })
+  const notes = program.modules.map((module) => module.assumptions.filter(({ id }) => (id as string) === FILES_ID).map(({ note }) => note))
+  expect(new Set(notes.map(String)).size, "one entry, the same in every module").toBe(1)
+  return notes[0]!.flatMap((note) => note.replace(/^.*?has to load the same file\. /, "").split("; "))
+}
+
+/** What `f` of a.ts gives in Node: a number, or `none` when a file is missing. */
+function inNode(root: string, ...options: ReadonlyArray<string>): string {
+  const script = `const { f } = await import(${JSON.stringify(pathToFileURL(join(root, "a.ts")).href)}); console.log(f())`
+  const { code, stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", ...options, "--input-type=module", "-e", script])
+  return code === 0 ? stdout.trim() : /ERR_\w*(?:NOT_FOUND|NOT_DEFINED|UNSUPPORTED_DIR_IMPORT)/.test(stderr) ? "none" : stderr
+}
+
+const types = (first: object): Files => ({ "package.json": pkg({ imports: { "#v": first } }), "v1.ts": v(1), "v2.ts": v(2), "a.ts": from("#v") })
+
+describe("Node loads another file: the project is refused at the import", () => {
+  it.each<[string, Project, string]>([
+    ["types in imports", { files: types({ types: "./v1.ts", default: "./v2.ts" }) }, '"#v" is v1.ts for the checker, and Node loads v2.ts.'],
+    ["customConditions", { files: types({ dev: "./v1.ts", default: "./v2.ts" }), options: { customConditions: ["dev"] } }, '"#v" is v1.ts for the checker, and Node loads v2.ts.'],
+    ["types in exports of the own package", { files: { "package.json": pkg({ exports: { types: "./v1.ts", default: "./v2.ts" } }), "v1.ts": v(1), "v2.ts": v(2), "a.ts": from("me") } }, '"me" is v1.ts for the checker, and Node loads v2.ts.'],
+    ["moduleSuffixes", { files: { "v.ts": v(2), "v.x.ts": v(1), "a.ts": from("./v.ts") }, options: { moduleSuffixes: [".x", ""] } }, '"./v.ts" is v.x.ts for the checker, and Node loads v.ts.'],
+    [
+      "paths over an installed package",
+      { files: { "v1.ts": v(1), "node_modules/p/package.json": '{"name":"p","type":"module","main":"i.js"}', "node_modules/p/i.js": "export const v = () => 2\n", "a.ts": from("p") }, options: { paths: { p: ["./v1.ts"] } } },
+      '"p" is v1.ts for the checker, and Node loads node_modules/p/i.js.',
+    ],
+    ["a % in a path", { files: { "s%41.ts": v(1), "sA.ts": v(2), "a.ts": from("./s%41.ts") } }, '"./s%41.ts" is s%41.ts for the checker, and Node loads sA.ts.'],
+    ["a link in another folder, whose own import goes by the real place", { files: { "real/t.ts": 'export { v } from "./v.ts"\n', "real/v.ts": v(2), "l/v.ts": v(1), "a.ts": from("./l/t.ts") }, links: { "l/t.ts": "../real/t.ts" } }, '"./v.ts" is l/v.ts for the checker, and Node loads real/v.ts.'],
+    ["a source behind a declaration file", { files: { "package.json": pkg({ imports: { "#v": { types: "./v.d.ts", default: "./v2.ts" } } }), "v.d.ts": DECLARED, "v2.ts": v(2), "a.ts": from("#v") } }, '"#v" is v.d.ts for the checker, and Node loads v2.ts.'],
+  ])("%s", (_, project, message) => {
+    const root = projectOf(project)
+    expect(errorsOf(root)).toEqual([expect.stringMatching(/^TSL-E010 [\w/]+\.ts:1 /)])
+    expect(errorsOf(root)[0]).toContain(message)
+    expect(inNode(root)).toBe("2")
+  })
+
+  it("a module of Node that paths replace", () => {
+    const root = projectOf({ files: { "v1.ts": "export const sep = 1\n", "a.ts": 'import { sep } from "node:path"\nexport const f = (): number => sep\n' }, options: { paths: { "node:path": ["./v1.ts"] } } })
+    expect(errorsOf(root)).toEqual(['TSL-E010 a.ts:1 "node:path" is v1.ts for the checker, and Node loads its own module.'])
+    expect(inNode(root)).toBe("/")
+  })
+
+  it("a second module of the same file", () => {
+    const root = projectOf({ files: { "package.json": pkg({ imports: { "#s": { types: "./s.ts", default: "./s.ts?x" } } }), "s.ts": "export const S: { v: number } = { v: 1 }\n", "a.ts": 'import { S } from "#s"\nimport { S as T } from "./s.ts"\nS.v = 2\nexport const f = (): number => T.v\n' } })
+    expect(errorsOf(root)).toEqual(['TSL-E010 a.ts:1 "#s" is s.ts for the checker, and Node loads s.ts?x, a module of its own.'])
+    expect(inNode(root)).toBe("1")
+  })
+
+  it("what the compiler makes of another source: the program is not there yet", () => {
+    const root = projectOf({ files: { "v.ts": v(2), "v.x.ts": v(1), "a.ts": from("./v.js") }, options: { moduleSuffixes: [".x", ""] } })
+    expect(errorsOf(root)).toEqual(['TSL-E010 a.ts:1 "./v.js" is v.x.ts for the checker, and Node loads what the compiler makes of v.ts.'])
+  })
+
+  const TWO = { types: "./v1.ts", default: "./v2.ts" }
+  it.each<[string, string]>([
+    ["export … from", 'export { v } from "#v"\n'],
+    ["export *", 'export * from "#v"\n'],
+    ["a side effect", 'import "#v"\n'],
+    ["import()", 'export const g = async (): Promise<number> => (await import("#v")).v()\n'],
+    ["some names that are types", 'import { type V, v } from "#v"\nexport const f = (x: V): V => (v() > 0 ? x : x)\n'],
+  ])("whatever loads it: %s", (_, text) => {
+    const root = projectOf({ files: { ...types(TWO), "v1.ts": `${v(1)}export type V = number\n`, "a.ts": text } })
+    expect(errorsOf(root)).toEqual([expect.stringMatching(/^TSL-E010 a\.ts:1 "#v" is v1\.ts/)])
+  })
+
+  it("import … = require, and an import in a CommonJS file", () => {
+    const imports = { "#v": { types: { require: "./v1.cts", default: "./v2.cts" }, import: "./v1.cts", require: "./v2.cts" } }
+    const files = { "package.json": pkg({ imports }), "v1.cts": v(1), "v2.cts": v(2), "tsconfig.json": programConfig({ compilerOptions: { target: "esnext", module: "nodenext", strict: true, noEmit: true, types: [] }, files: ["a.cts"] }) }
+    for (const text of ['import p = require("#v")\nexport const f = (): number => p.v()\n', from("#v")]) {
+      expect(errorsOf(projectOf({ files: { ...files, "a.cts": text } }))).toEqual([expect.stringMatching(/^TSL-E010 a\.cts:1 "#v" is v1\.cts for the checker, and Node loads v2\.cts/)])
+    }
+  })
+
+  it("not an import that only asks for types", () => {
+    const root = projectOf({ files: { ...types(TWO), "v1.ts": "export type V = number\n", "a.ts": 'import type { V } from "#v"\nexport type { V as W } from "#v"\nexport const f = (x: V): import("#v").V => x\n' } })
+    expect(errorsOf(root)).toEqual([])
+  })
+})
+
+describe("whether Node loads the file cannot be known: one entry, and the project is accepted", () => {
+  it.each<[string, Project, ReadonlyArray<string>, string]>([
+    ["paths for files of the project", { files: { "src/v.ts": v(1), "a.ts": from("@/v") }, options: { ...BUNDLER, paths: { "@/*": ["./src/*"] } } }, ['"@/v" is src/v.ts: Node finds no file'], "none"],
+    ["rootDirs", { files: { "gen/v.ts": v(1), "a.ts": from("./v.ts") }, options: { rootDirs: [".", "gen"] } }, ['"./v.ts" is gen/v.ts: Node finds no file'], "none"],
+    ["moduleSuffixes without an ending", { files: { "v.x.ts": v(1), "a.ts": from("./v") }, options: { ...BUNDLER, moduleSuffixes: [".x", ""] } }, ['"./v" is v.x.ts: Node finds no file'], "none"],
+    ["a # in a path", { files: { "s#1.ts": v(1), "a.ts": from("./s#1.ts") } }, ['"./s#1.ts" is s#1.ts: Node finds no file'], "none"],
+    ["a compiled file beside its source", { files: { "v.ts": v(1), "v.js": "export const v = () => 2\n", "a.ts": from("./v.js") } }, ['"./v.js" is v.ts: Node loads v.js, which has to be what the compiler makes of it'], "2"],
+    [
+      "a package of the workspace, built",
+      { files: { "pk/package.json": pkg({ name: "pk", exports: { types: "./src/v.ts", default: "./dist/v.js" } }), "pk/src/v.ts": v(1), "pk/dist/v.js": "export const v = () => 1\n", "a.ts": from("pk") }, links: { "node_modules/pk": "../pk" } },
+      ['"pk" is pk/src/v.ts: Node loads pk/dist/v.js, which has to be what the compiler makes of it'],
+      "1",
+    ],
+    [
+      "a package of the workspace, not built",
+      { files: { "pk/package.json": pkg({ name: "pk", exports: { types: "./src/v.ts", default: "./dist/v.js" } }), "pk/src/v.ts": v(1), "a.ts": from("pk") }, links: { "node_modules/pk": "../pk" } },
+      ['"pk" is pk/src/v.ts: Node finds no file'],
+      "none",
+    ],
+  ])("%s", async (_, project, entry, value) => {
+    const root = projectOf(project)
+    expect(errorsOf(root)).toEqual([])
+    expect(await entryOf(root)).toEqual(entry)
+    expect(inNode(root)).toBe(value)
+  })
+
+  it("a condition that Node is started with", async () => {
+    const root = projectOf({ files: types({ dev: "./v2.ts", default: "./v1.ts" }) })
+    expect(errorsOf(root)).toEqual([])
+    expect(await entryOf(root)).toEqual(['"#v" is v1.ts: with --conditions=dev Node loads v2.ts'])
+    expect([inNode(root), inNode(root, "--conditions=dev")]).toEqual(["1", "2"])
+  })
+
+  it("a name that some versions of Node do not know", async () => {
+    const root = projectOf({ files: { "package.json": pkg({ imports: { "#/*": "./*.ts" } }), "v.ts": v(1), "a.ts": from("#/v") }, options: BUNDLER })
+    if (errorsOf(root).length > 0) return // TypeScript itself may refuse the name.
+    expect(await entryOf(root)).toEqual([expect.stringMatching(/^"#\/v" is v\.ts: Node knows names that begin with #\/ since 24\.14/)])
+  })
+
+  it("names five imports at most, each once, and counts the rest", async () => {
+    const names = ["1", "2", "3", "4", "5", "6", "7"]
+    const files = Object.fromEntries(names.map((name) => [`src/v${name}.ts`, `export const v${name} = ${name}\n`]))
+    const all = names.map((name) => `import { v${name} } from "@/v${name}"\n`).join("")
+    const root = projectOf({ files: { ...files, "b.ts": `${all}export const g = v1\n`, "a.ts": `${all}import { g } from "./b.ts"\nexport const f = (): number => g + v7\n` }, options: { ...BUNDLER, paths: { "@/*": ["./src/*"] } } })
+    expect(await entryOf(root)).toEqual([...names.slice(0, 5).map((name) => `"@/v${name}" is src/v${name}.ts: Node finds no file`), "and 2 more"])
+  })
+})
+
+describe("Node loads the file that the checker read: nothing is said", () => {
+  it.each<[string, Project]>([
+    ["by its path", { files: { "v.ts": v(1), "a.ts": from("./v.ts") } }],
+    ["the name of what the compiler makes of it", { files: { "v.ts": v(1), "a.ts": from("./v.js") } }],
+    ["the same for a .mts and a .tsx", { files: { "v.mts": v(1), "w.tsx": v(1), "a.ts": `${from("./v.mjs")}export { v as w } from "./w.js"\n` }, options: { jsx: "preserve" } }],
+    ["without an ending", { files: { "v.ts": v(1), "a.ts": from("./v") }, options: BUNDLER }],
+    ["a folder", { files: { "v/index.ts": v(1), "a.ts": from("./v") }, options: BUNDLER }],
+    ["the folder itself", { files: { "d/index.ts": v(1), "d/b.ts": 'export { v } from "."\nexport { v as w } from "./"\n', "a.ts": from("./d/b.ts") }, options: BUNDLER }],
+    ["imports in package.json", { files: types({ types: "./v1.ts", default: "./v1.ts" }) }],
+    ["a link", { files: { "v.ts": v(1), "a.ts": from("./l.ts") }, links: { "l.ts": "v.ts" } }],
+    ["a workspace package that is its source", { files: { "pk/package.json": pkg({ name: "pk", exports: "./v.ts" }), "pk/v.ts": v(1), "a.ts": from("pk") }, links: { "node_modules/pk": "../pk" } }],
+    ["the declaration file of a package", { files: { "node_modules/p/package.json": '{"name":"p","type":"module","main":"i.js","types":"i.d.ts"}', "node_modules/p/i.d.ts": DECLARED, "node_modules/p/i.js": "export const v = () => 1\n", "a.ts": from("p") } }],
+    ["compiled to CommonJS", { files: { "package.json": '{"name":"me"}', "v.ts": v(1), "a.ts": from("./v") }, options: { module: "commonjs", moduleResolution: "bundler" } }],
+  ])("%s", async (_, project) => {
+    const root = projectOf(project)
+    expect(errorsOf(root)).toEqual([])
+    expect(await entryOf(root)).toEqual([])
+  })
+})
