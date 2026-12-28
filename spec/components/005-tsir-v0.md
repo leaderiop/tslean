@@ -248,7 +248,7 @@ unmodelled code then counts as any object, unless one of these holds: the call g
 callee is the program's and is read where it stands; or the callee is known to be a built-in, and its row of the catalogue (`choosesThisAt`)
 says that this call does not. A built-in is known where the checker resolves the callee to a member or a global that only the ES library
 declares, and a row lists it. An alias, a name taken by a pattern, a computed key, a receiver of type `any` or of a type of the program is not known.
-A tag of a template is a callee, and the texts its first argument. A member with the name of one that chooses `this`, read as a value and not
+A tag of a template is a callee. `super(…)`, and `new` of a class of the program without a constructor, call the base. A member with the name of one that chooses `this`, read as a value and not
 called there, counts too: the library can be who calls it (`m.forEach(Array.from)`).
 
 What a constant holds is read from the literal that makes it, never from its type: a `const` whose initializer is a literal, at any depth,

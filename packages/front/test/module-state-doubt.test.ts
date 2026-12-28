@@ -685,6 +685,11 @@ export function look(C: new () => Bag): boolean { ${REFUSED} const xs: Set<objec
   ["Reflect.set", { "a.ts": `${STATE}export function run(): void { ${REFUSED} Reflect.set(K, "x", 2) }` }, ["K", "read"]],
   ["Reflect.defineProperty", { "a.ts": `${STATE}export function run(): void { ${REFUSED} Reflect.defineProperty(K, "x", { value: 2 }) }` }, ["K", "read"]],
   ["a tag nobody knows", { "a.ts": `${STATE}${WRITER}export function run(g: any): void { ${REFUSED} g\`\${K}\` }` }, ["K", "read"]],
+  ["a tag that a call gives", { "a.ts": `${STATE}${WRITER}const tag = (): any => JSON.parse("0")
+export function run(): void { ${REFUSED} tag()\`\${K}\` }` }, ["K", "read"]],
+  ["a function of the host", { "a.ts": `${STATE}${WRITER}export function run(): void { ${REFUSED} void structuredClone(K) }` }, ["K", "read"]],
+  ["an object literal of the program that is called a set", { "a.ts": `${STATE}${WRITER}export const fake = (): Set<object> => ({ has(o: any): boolean { ${REFUSED} o.x = 2; return true } }) as unknown as Set<object>
+export function look(xs: Set<object>): boolean { ${REFUSED} return xs.has(K) }` }, ["K", "read"]],
   ["a built-in the catalogue does not list", { "a.ts": `${STATE}${WRITER}export function run(): void { ${REFUSED} void new Intl.NumberFormat("en", K as any) }` }, ["K", "read"]],
   ["a function that a package keeps for the program", { "a.ts": `import { holder } from "kept"
 ${STATE}${WRITER}export function run(): void { ${REFUSED} holder.cb(K) }`, "node_modules/kept/package.json": '{ "name": "kept", "version": "1.0.0", "types": "index.d.ts" }', "node_modules/kept/index.d.ts": "export declare const holder: { cb: (o: object) => void }" }, ["K", "read"]],

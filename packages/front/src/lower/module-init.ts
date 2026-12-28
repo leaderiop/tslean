@@ -666,9 +666,10 @@ class ModuleInitAnalysis {
   /** A call can run a function on an object the code gives it (`xs.forEach(f, K)`). It cannot where it gives fewer
    * than two arguments, the function and the object (a member that holds one of them already was made by `bind`, whose read is a write
    * of any object), where it gives no object, where the code of the callee is the program's and is read where it stands, or where the
-   * callee is known to be a built-in whose row says so. No base of a class chooses a `this`: `super(f, K)` is none. Every other callee can be such a built-in under another name (`const { from } = Array`, `xs[k](f, K)`). */
-  private choosesThis(callee: Node, args: readonly Node[], constructing: boolean): boolean {
-    if (callee.kind === SyntaxKind.ImportKeyword || callee.kind === SyntaxKind.SuperKeyword || this.programCode(callee, constructing)) return false
+   * callee is known to be a built-in whose row says so. Every other callee can be such a built-in under another name (`const { from } = Array`, `xs[k](f, K)`). */
+  private choosesThis(called: Node, args: readonly Node[], constructing: boolean): boolean {
+    const callee = this.constructorOf(called)
+    if (callee.kind === SyntaxKind.ImportKeyword || this.programCode(callee, constructing)) return false
     const spread = args.some((arg) => arg.kind === SyntaxKind.SpreadElement)
     if (!spread && args.length < 2) return false
     // The callee first: of a known one that chooses none, no argument has to be read (`Math.max(1e999, 1)`).
@@ -676,6 +677,28 @@ class ModuleInitAnalysis {
     if (at === null) return false
     if (typeof at !== "number") return !args.every((arg) => this.isPrimitiveValue(arg))
     return spread || (at < args.length && !this.isPrimitiveValue(args[at] as Node))
+  }
+
+  /** What gets the arguments: of `super(…)` the base, and of a class of the program that has no constructor its base too. A base
+   * nobody knows is a callee nobody knows. */
+  private constructorOf(callee: Node): Node {
+    const seen = new Set<Node>()
+    for (let at = callee; ; ) {
+      if (seen.has(at)) return at
+      seen.add(at)
+      const declaration = at.kind === SyntaxKind.SuperKeyword ? enclosingClass(at) : at.kind === SyntaxKind.ClassExpression ? at : at.kind === SyntaxKind.Identifier ? this.classDeclarationOf(at) : undefined
+      if (declaration === undefined) {
+        // `const C = class extends B {}`, `const C = D`.
+        const init = at.kind === SyntaxKind.Identifier && this.isClass(at) ? (this.declarationsAt(at)[0] as unknown as { readonly initializer?: Node }).initializer : undefined
+        if (init === undefined) return at
+        at = strip(init)
+        continue
+      }
+      const own = at.kind !== SyntaxKind.SuperKeyword && (declaration as unknown as { readonly members: readonly Node[] }).members.some((member) => member.kind === SyntaxKind.Constructor)
+      const base = heritageOf(declaration)[0]
+      if (own || base === undefined) return at
+      at = strip((children(base)[0] as unknown as { readonly expression: Node }).expression)
+    }
   }
 
   /** A member that gives a function its `this`, read as a value: who gets it can call it with a function and an object, and so can the
@@ -2206,6 +2229,12 @@ function constructionCode(declaration: Node): Node[] {
 }
 
 /** The `extends` clause of a class, if any. */
+function enclosingClass(node: Node): Node | undefined {
+  let at: Node | undefined = node.parent
+  while (at !== undefined && at.kind !== SyntaxKind.ClassDeclaration && at.kind !== SyntaxKind.ClassExpression) at = at.parent
+  return at
+}
+
 function heritageOf(declaration: Node): Node[] {
   return ((declaration as unknown as { readonly heritageClauses?: readonly Node[] }).heritageClauses ?? []).filter((c) => (c as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword)
 }
