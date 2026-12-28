@@ -3,6 +3,7 @@ import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinConstants } from "@ts-lean/tsir/builtins"
 import { lean } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 const SPAN = { file: "probe.ts", start: 0, end: 0, line: 1, column: 1 }
 
@@ -45,7 +46,7 @@ describe("library constant rows (T-P0-54)", () => {
       // No binding: the probe's body is the one `return <term>`.
       expect(emitted.bodyLines.length, spellings[0]).toBe(1)
       const term = emitted.bodyLines[0]!.replace(/^return /, "")
-      const expected = Number.isNaN(value) ? ".nan" : value === Infinity ? ".posInf" : value === -Infinity ? ".negInf" : Number.isInteger(value) ? `.int (${value})` : ".frac"
+      const expected = numberTerm(value)
       lines.push(`#guard ((${term} : JsNum) == (${expected} : JsNum))`)
     }
     const result = await lean(`${lines.join("\n")}\n`)

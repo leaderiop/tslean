@@ -8,6 +8,8 @@
  * value as `other` of its `typeof` tag (a `Date`, a `Map`, a class instance: `object`). */
 
 export function leanNum(v: number): string {
+  // Else `null` and `undefined` were a fraction.
+  if (typeof v !== "number") throw new Error(`${String(v)} is no number`)
   if (Number.isNaN(v)) return "TsLean.JsNum.nan"
   if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
   if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"

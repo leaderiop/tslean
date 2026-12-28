@@ -46,9 +46,9 @@ const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
     array-index-callbacks array-of-nils-into-unknown array-sort array-to-sorted claimed-module-function
     claimed-rest-parameter clock-reads codec-block collection-constructors-annotated collection-constructors
     constant-alias-name constant-calls-function constant-false-tag-cast constant-held-function-call constant-initialiser-16
-    constant-kernel-budget constant-long-text constant-undefined-field constants-of-a-type es-global-functions
+    constant-kernel-budget constant-long-text constant-undefined-field constants-of-a-type
     expression-chain-depth false-theorems flow-conversions fresh-shapes gen-type-arguments
-    index-eval-order json-parse-of-a-tag lambda-builders lambda-result-exactness libconst-rows
+    index-eval-order json-parse-of-a-tag lambda-builders lambda-result-exactness
     library-callback-flows literal-alias-text literal-keyed-collections literal-keyed-lookups literal-tag-unions
     local-types-scope lone-surrogate-literals loops loose-equality-same-type map-get-interpreted map-size-write-back
     model-run mutation-emit-print mutation-expr-s02 mutation-expr-s06 mutation-expr mutation-model-run-library
@@ -57,7 +57,7 @@ const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
     oracle-post-state port-operation-argument predicate-intersection-narrowing reads-of-an-absent-tuple record-member-codec
     record-plain-map-reads reflection-on-const-object-literals regex-match-all regex-match set-spread-beside-a-nil shadowing
     shapes shared-member-variants splice-rebinding string-or-array-unions string-or-date-union string-trim
-    support/false-theorems.ts support/runs-as-node.ts support/unsound-programs.ts text-cast-to-a-tag unary-plus
+    support/false-theorems.ts support/runs-as-node.ts support/unsound-programs.ts text-cast-to-a-tag
     unchecked-index-names unchecked-index-uses undefined-initialised-local union-keyed-maps
     union-narrowing-paths unknown-constructor-match unknown-element-after-nil-test unknown-element-nil-test
     unknown-inspection unknown-passthrough-params unknown-record-entries unknown-tuple-member-narrowing

@@ -5,7 +5,7 @@ import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as units } from "./support/value-printer.ts"
+import { numberTerm, stringTerm as units } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -38,15 +38,7 @@ function formsOf(mod: TsirModule, name: string): unknown[] {
 }
 
 /** A JavaScript number as the model's expected `run` (an unsafe integer or a fraction erased to `frac`). */
-function num(v: number): string {
-  if (Number.isNaN(v)) return "some (.ok .nan)"
-  if (v === Infinity) return "some (.ok .posInf)"
-  if (v === -Infinity) return "some (.ok .negInf)"
-  if (!Number.isInteger(v)) return "some (.ok .frac)"
-  return Number.isSafeInteger(v) ? `some (.ok (.int (${BigInt(v)})))` : "some (.error (.model .unsafeNumber))"
-}
-
-const numIn = (v: number): string => (Number.isNaN(v) ? ".nan" : v === Infinity ? ".posInf" : v === -Infinity ? ".negInf" : Number.isInteger(v) ? `(.int (${BigInt(v)}))` : ".frac")
+const num = (v: number): string => (Number.isInteger(v) && !Number.isSafeInteger(v) ? "some (.error (.model .unsafeNumber))" : `some (.ok ${numberTerm(v)})`)
 
 const NUMBER = ["lib:es/globalThis#Number", "globalThis.Number"]
 
@@ -89,7 +81,7 @@ describe("unary `+` translates through the ToNumber row of `Number(x)` (T-P6-30)
       guards.push(`#guard (parsePair (ε := Empty) ${units(major)} ${units(minor)}).run = ${num(call("parsePair", major, minor))}`)
     }
     for (const n of [0, -7, 255, 2 ** 53 - 1, NaN, Infinity, -Infinity]) {
-      guards.push(`#guard (plusNumber (ε := Empty) ${numIn(n)}).run = ${num(call("plusNumber", n))}`)
+      guards.push(`#guard (plusNumber (ε := Empty) ${numberTerm(n)}).run = ${num(call("plusNumber", n))}`)
     }
     guards.push(`#guard (plusNumber (ε := Empty) .frac).run = some (.ok .frac)`)
     // a fraction read from a string is erased, and the sum of a fraction fails the model, never a rounded integer (ADR-EL-008)

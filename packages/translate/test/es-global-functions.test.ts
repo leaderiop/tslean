@@ -11,7 +11,7 @@ import type { Translation } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as units } from "./support/value-printer.ts"
+import { numberTerm, stringTerm as units } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -44,15 +44,7 @@ function formsOf(mod: TsirModule, name: string): unknown[] {
 }
 
 /** A JavaScript number as the model's expected `run` (an unsafe integer or a fraction erased to `frac`). */
-function num(v: number): string {
-  if (Number.isNaN(v)) return "some (.ok .nan)"
-  if (v === Infinity) return "some (.ok .posInf)"
-  if (v === -Infinity) return "some (.ok .negInf)"
-  if (!Number.isInteger(v)) return "some (.ok .frac)"
-  return Number.isSafeInteger(v) ? `some (.ok (.int (${BigInt(v)})))` : "some (.error (.model .unsafeNumber))"
-}
-
-const numIn = (v: number): string => (Number.isNaN(v) ? ".nan" : v === Infinity ? ".posInf" : v === -Infinity ? ".negInf" : Number.isInteger(v) ? `(.int (${BigInt(v)}))` : ".frac")
+const num = (v: number): string => (Number.isInteger(v) && !Number.isSafeInteger(v) ? "some (.error (.model .unsafeNumber))" : `some (.ok ${numberTerm(v)})`)
 
 describe("ES global functions and primitive conversions (T-P6-18)", () => {
   it("the FACADE rows emit by the argument's primitive kind; an argument of no kind is a translator refusal", () => {
@@ -108,14 +100,14 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
       guards.push(`#guard (segmentValue (ε := Empty) ${units(s)}).run = ${num(call("segmentValue", s) as number)}`)
       guards.push(`#guard (truthyString (ε := Empty) ${units(s)}).run = some (.ok ${call("truthyString", s) as boolean})`)
       guards.push(`#guard (showString (ε := Empty) ${units(s)}).run = some (.ok ${units(call("showString", s) as string)})`)
-      for (const radix of [2, 16, 36, 1]) guards.push(`#guard (parseRadix (ε := Empty) ${units(s)} ${numIn(radix)}).run = ${num(call("parseRadix", s, radix) as number)}`)
+      for (const radix of [2, 16, 36, 1]) guards.push(`#guard (parseRadix (ε := Empty) ${units(s)} ${numberTerm(radix)}).run = ${num(call("parseRadix", s, radix) as number)}`)
     }
     for (const n of [0, -7, 255, 2 ** 53 - 1, NaN, Infinity, -Infinity]) {
-      guards.push(`#guard (showNumber (ε := Empty) ${numIn(n)}).run = some (.ok ${units(call("showNumber", n) as string)})`)
-      guards.push(`#guard (truthyNumber (ε := Empty) ${numIn(n)}).run = some (.ok ${call("truthyNumber", n) as boolean})`)
-      guards.push(`#guard (isNotANumber (ε := Empty) ${numIn(n)}).run = some (.ok ${call("isNotANumber", n) as boolean})`)
-      guards.push(`#guard (isFiniteNumber (ε := Empty) ${numIn(n)}).run = some (.ok ${call("isFiniteNumber", n) as boolean})`)
-      guards.push(`#guard (sameNumber (ε := Empty) ${numIn(n)}).run = ${num(call("sameNumber", n) as number)}`)
+      guards.push(`#guard (showNumber (ε := Empty) ${numberTerm(n)}).run = some (.ok ${units(call("showNumber", n) as string)})`)
+      guards.push(`#guard (truthyNumber (ε := Empty) ${numberTerm(n)}).run = some (.ok ${call("truthyNumber", n) as boolean})`)
+      guards.push(`#guard (isNotANumber (ε := Empty) ${numberTerm(n)}).run = some (.ok ${call("isNotANumber", n) as boolean})`)
+      guards.push(`#guard (isFiniteNumber (ε := Empty) ${numberTerm(n)}).run = some (.ok ${call("isFiniteNumber", n) as boolean})`)
+      guards.push(`#guard (sameNumber (ε := Empty) ${numberTerm(n)}).run = ${num(call("sameNumber", n) as number)}`)
     }
     // A fraction is erased: `String(1.5)` and an unsafe integer fail the model, never a guessed string.
     guards.push(`#guard (showNumber (ε := Empty) .frac).run = some (.error (.model .nonIntegral))`)
@@ -181,7 +173,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
       const v = node[n]
       if (typeof v === "boolean") return `#guard (${n} == ${v})`
       if (typeof v === "string") return `#guard decide (${n} = ${units(v)})`
-      return `#guard decide (${n} = ${numIn(v as number)})`
+      return `#guard decide (${n} = ${numberTerm(v as number)})`
     })
     const namespace = namespacePrefix(rel, DEFAULT_LEAN_ROOT)
     const body = (t: Translation): string => {
