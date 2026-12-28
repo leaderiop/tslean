@@ -3,7 +3,7 @@ id: T-P6-453
 title: "Independent spec changes conflict because each writes the next revision number and a row at the same place: one file per change record and per fixture row, numbers and order made by the landing"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T00:19Z
 size: M
@@ -144,15 +144,33 @@ Directly after today's landing (heads before 14:00, merge about 16:10), before t
 4. The move, by the script, at the agreed moment.
 
 ## Acceptance criteria
-- [ ] Two branches, each with a new change of the same document and a new fixture, land one after the other without a conflict (row in a repository of its own)
-- [ ] The comparison of part 4 is exact, and red for one changed character and for one missing row
-- [ ] The conflicts of part 1 are made again with the new form: 212 are gone, or the difference is explained
-- [ ] `check-ccr` refuses an unregistered id, a record without a document and a history row in a header; hand mutants
-- [ ] `tests/check-plan.test.ts` before and after the text of PROTOCOL
+- [x] Two branches, each with a new change of the same document and a new fixture, land one after the other without a conflict (row in a repository of its own)
+- [x] The comparison of part 4 is exact, and red for one changed character and for one missing row
+- [x] The conflicts of part 1 are made again with the new form: 212 are gone, or the difference is explained
+- [x] `check-ccr` refuses an unregistered id, a record without a document and a history row in a header; hand mutants
+- [x] `tests/check-plan.test.ts` before and after the text of PROTOCOL
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T01:49Z · obj-O3-rev-409 · claimed → review
+- Did: `scripts/spec-changes.mjs` and its rules in `scripts/lib/spec-changes.mjs`; the landing makes the table (`scripts/gate.mjs`); the lock command refuses a stale tracker; the readers of the register; PROTOCOL §8 and §9.2; the rule in `.harness/` with a record of its own; the move of the history, 995 rows of 33 documents.
+- **The last commit is the move, made by the script. It is made again on the `main` of the landing:** leave it out of the rebase, run `node scripts/spec-changes.mjs --move spec`, commit `spec/`, `features/README.md` and `fixtures/README.md`, then `node scripts/spec-changes-compare.mjs HEAD^ HEAD`.
+- **What an author does with an open branch,** in its worktree, the lowest branch of a stack first:
+  1. before the rebase: `node /home/yopu/Project/Perso/tslean/scripts/spec-changes.mjs --take` (each commit gets its rows as a record; what it prints as LEFT TO YOU stays for you);
+  2. `git rebase main`, as always;
+  3. `node scripts/spec-changes.mjs --proof refs/tsl/before-take/<branch>`: it has to say "nothing is missing".
+- The past conflicts (`git merge-file` on both sides in the new form): 211 of the 212 are gone. The one left is `tsl/train-303-358-382`, which carried an edited copy of a fixture row. 3 of the other 156 are gone too.
+- All 71 open branches that touch these files, in a clone, with the move made on e3a78a830. In the old form 57 of them stop at header rows, in the new form none. 18 go through whole, and the proof finds nothing missing. 51 stop at real text, generated files or lists; their proof has not run, since it needs the finished rebase. 2 are refused, both earlier states of tasks that have landed (T-P6-398, T-P6-408), and the message says so. **To be made again on the day of the landing.**
+- Found by that trial and repaired, a row each: a date row that a rebase had moved between the history rows; a stacked branch whose predecessor cites other revision numbers on `main` was refused.
+- Acceptance: `tests/spec-changes.test.ts` 47 passed. Before the last commit, with `tests/gate.test.ts`, both files of `gate-together`, `tests/with-main-lock.test.ts` and `tests/test-tree-purity.test.ts`: 268 passed. The 14 test files that read `spec/` ran on the moved tree of c9be51a34: 512 of 513, and the red one (a write by a relative path) is repaired and green.
+- The checks of registries, links, CCRs and the merge-gate table: exit 0.
+- Probes: 22 hand mutants, 21 killed. The survivor turns off `lostIn`, a second look at each commit that only speaks when another part is wrong.
+- Regenerated artifacts: unchanged.
+- Flakes: none seen.
+- Deviations: 1. a record without a document and a history row in a header are refused by `spec-changes.mjs --check`, which `run-check.mjs` runs, and not by `check-ccr`. 2. The fixtures are T-P6-456.
+- Open: a revision number that is cited in prose stays as it is; nobody gives those numbers any more.
 
 ## Decisions and design as built (2026-12-28)
 
