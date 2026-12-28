@@ -23,8 +23,8 @@ const TSCONFIG = "packages/front/test/fixtures/primitive-unions/tsconfig.json"
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"error"`: Lean must NOT produce `.ok` (a cast the value does not satisfy, a fractional number the model erases). */
-  readonly lean?: "error"
+  /** The failure of the model: a cast the value does not satisfy (`unsupported`), a fractional number it erases (`nonIntegral`). */
+  readonly lean?: "nonIntegral" | "unsupported"
 }
 
 /** The functions that have rows. */
@@ -55,7 +55,7 @@ const ROWS: Row[] = [
   ...PATHS.map((path) => ({ fn: "joinPath", args: [path] })),
   ...SN_VALUES.map((x) => ({ fn: "describe", args: [x] })),
   // `x + 1` on a fractional number: the model's `frac` erases its digits, so its ToString is a model failure.
-  { fn: "describe", args: [1.5], lean: "error" },
+  { fn: "describe", args: [1.5], lean: "nonIntegral" },
   ...["x", "", true, false].map((x) => ({ fn: "kindOf", args: [x] })),
   ...["", "ab"].map((s) => ({ fn: "widen", args: [s] })),
   ...["abc", "", 5, -2, Number.NaN, true, false].map((x) => ({ fn: "lengthOrValue", args: [x] })),
@@ -63,7 +63,7 @@ const ROWS: Row[] = [
   ...SN_VALUES.map((x) => ({ fn: "truthy", args: [x] })),
   { fn: "castToString", args: ["abc"] },
   // `x as string` on a number: Node returns the number unchanged (a type-unsound cast), the model fails its assumption.
-  { fn: "castToString", args: [3], lean: "error" },
+  { fn: "castToString", args: [3], lean: "unsupported" },
   ...LABELLED.map((l) => ({ fn: "labelText", args: [l] })),
   ...LABELLED.map((l) => ({ fn: "noteFlag", args: [l] })),
   ...[true, false].map((flag) => ({ fn: "pick", args: [flag] })),
@@ -92,7 +92,7 @@ function guardFor(row: Row, node: unknown, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `(${row.fn} (ε := Empty) ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}`
-  if (row.lean === "error") return `${head} (the ASSUMED cast is violated)\n${endGuard(call, ENDS.modelFails())}`
+  if (row.lean !== undefined) return `${head} (${row.lean === "unsupported" ? "the ASSUMED cast is violated" : "the model erases the fraction"})\n${endGuard(call, ENDS.modelFails(row.lean))}`
   return `${head}\n${resultGuard(call, node, fn.result, mod)}`
 }
 

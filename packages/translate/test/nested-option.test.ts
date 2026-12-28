@@ -8,7 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { leanTerm } from "./support/value-printer.ts"
+import { ENDS, endGuard, leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -31,9 +31,10 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"fractional"`: Node truncates the index and returns a value, Lean fails `nonIntegral`. `"model fault"`: Node returns
-   * a value, Lean must fail the model (an erased fraction compared, or a false type-predicate claim; T-BLT-34). */
-  readonly lean?: "fractional" | "model fault"
+  /** `"fractional"`: Node truncates the index and returns a value, Lean fails `nonIntegral`. `"fraction made"`:
+   * Node returns a value, Lean fails `nonIntegral` on a fraction the function computes. `"false claim"`: Node returns a value,
+   * Lean fails `unsupported` on what a type predicate claims (T-BLT-34). */
+  readonly lean?: "fractional" | "fraction made" | "false claim"
 }
 
 type Fn = (...args: unknown[]) => unknown
@@ -125,9 +126,8 @@ function guardFor(row: Row, node: unknown, mod: TsirModule, generic: ReadonlySet
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const params = fn.params.map((p, i) => term(row.args[i], p.type, mod))
   const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${params.join(" ")})`
-  const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}${row.lean === "fractional" ? " (fractional index: Lean fails nonIntegral)" : row.lean === "model fault" ? " (Lean: model fault)" : ""}`
-  if (row.lean === "fractional") return `${head}\n#guard (match ${call}.run with | some (.error (.model .nonIntegral)) => true | _ => false)`
-  if (row.lean === "model fault") return `${head}\n#guard (match ${call}.run with | some (.error (.model _)) => true | _ => false)`
+  const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}${row.lean === "fractional" ? " (fractional index: Lean fails nonIntegral)" : row.lean === undefined ? "" : ` (${row.lean}: the model fails)`}`
+  if (row.lean !== undefined) return `${head}\n${endGuard(call, ENDS.modelFails(row.lean === "false claim" ? "unsupported" : "nonIntegral"))}`
   return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node, fn.result, mod)}) | _ => false)`
 }
 
@@ -448,7 +448,7 @@ const GAP_ROWS: Row[] = [
   ...NUMS.flatMap((ys) => GAP_INDEXES.flatMap((i) => [u, 7].map((d) => ({ fn: "nullishOpt", args: [ys, i, d] })))),
   ...GAP_XS.flatMap((xs) => GAP_INDEXES.flatMap((i) => [0, 7].map((d) => ({ fn: "nullishNum", args: [xs, i, d] })))),
   // the right operand is lazy: evaluated (a model fault in Lean) only when the left is absent
-  ...GAP_XS.flatMap((xs) => GAP_INDEXES.map((i): Row => ({ fn: "nullishLazy", args: [xs, i, 1], ...(present(xs, i) ? {} : { lean: "model fault" as const }) }))),
+  ...GAP_XS.flatMap((xs) => GAP_INDEXES.map((i): Row => ({ fn: "nullishLazy", args: [xs, i, 1], ...(present(xs, i) ? {} : { lean: "fraction made" as const }) }))),
   ...[[], [1], [1, 2], [3, 1], [2, 0, 5]].flatMap((xs) => [
     { fn: "reduceOpt", args: [xs] },
     { fn: "reduceOptInit", args: [xs, 5] },
@@ -457,9 +457,9 @@ const GAP_ROWS: Row[] = [
   ]),
   ...GAP_YS.flatMap((ys) => ["filterDefined", "filterExplicit", "filterPlain"].map((fn) => ({ fn, args: [ys] }))),
   // the lying explicit predicate (`x is number` for `x !== 3`): an absent element it keeps is a model fault, never a list
-  ...GAP_YS.map((ys): Row => ({ fn: "filterLie", args: [ys], ...(ys.some((y) => y === undefined) ? { lean: "model fault" as const } : {}) })),
+  ...GAP_YS.map((ys): Row => ({ fn: "filterLie", args: [ys], ...(ys.some((y) => y === undefined) ? { lean: "false claim" as const } : {}) })),
   // the callback runs on every element: an element `1` anywhere faults the model
-  ...[[], [2, u, 3], [2, 1], [1], [u, 4, 1]].map((ys): Row => ({ fn: "filterOrder", args: [ys], ...(ys.includes(1) ? { lean: "model fault" as const } : {}) })),
+  ...[[], [2, u, 3], [2, 1], [1], [u, 4, 1]].map((ys): Row => ({ fn: "filterOrder", args: [ys], ...(ys.includes(1) ? { lean: "fraction made" as const } : {}) })),
   // the VALUE of a right operand with bindings: an absent left with x = 2 is `some 2`, with x = 0 `none` (F1, R13)
   ...GAP_XS.flatMap((xs) => GAP_INDEXES.flatMap((i) => [0, 2].map((x) => ({ fn: "nullishBound", args: [xs, i, x] })))),
   // the index form of a type predicate (`filter:idx`, F2, R14)

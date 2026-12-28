@@ -109,7 +109,7 @@ function guardFor(row: Row, node: { readonly value: unknown } | { readonly throw
   const call = `${row.fn} ${err}${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}`
   if (row.fails === true && "thrown" in node) throw new Error(`${row.fn}: Node throws`)
   if (row.standInFails === true && !("thrown" in node)) throw new Error(`${row.fn}: Node does not throw`)
-  const guard = row.fails === true || row.standInFails === true ? endGuard(call, ENDS.modelFails()) : "thrown" in node ? throwGuard(call, node.thrown, fn.throws, e.mod) : resultGuard(call, node.value, fn.result, e.mod)
+  const guard = row.fails === true || row.standInFails === true ? endGuard(call, ENDS.modelFails(row.fails === true ? "nonIntegral" : "unsupported")) : "thrown" in node ? throwGuard(call, node.thrown, fn.throws, e.mod) : resultGuard(call, node.value, fn.result, e.mod)
   return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${"thrown" in node ? "throws" : inWords(node.value)}\n${guard}`
 }
 

@@ -29,9 +29,9 @@ const REL = `${DIR}/input.ts`
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** The model fails (`nonIntegral`) where JavaScript prints a fraction. */
-  readonly modelFailure?: true
-  /** T-BLT-32: the right operand that faults the model is evaluated, so Lean is not `.ok` (Node returns a value). */
+  /** The model fails where JavaScript prints a fraction (`nonIntegral`) or an integer that is not safe (`unsafeNumber`). */
+  readonly modelFailure?: "nonIntegral" | "unsafeNumber"
+  /** T-BLT-32: the right operand that faults the model is evaluated, so Lean fails with `nonIntegral` (Node returns a value). */
   readonly leanError?: true
 }
 
@@ -100,8 +100,8 @@ const ROWS: readonly Row[] = [
   { fn: "strPlusLit", args: [] },
   { fn: "litConcat", args: [] },
   ...[12, -5, 0, NaN, Infinity, -Infinity].map((n): Row => ({ fn: "strPlusNum", args: [n] })),
-  { fn: "strPlusNum", args: [0.5], modelFailure: true },
-  { fn: "strPlusNum", args: [2 ** 60], modelFailure: true },
+  { fn: "strPlusNum", args: [0.5], modelFailure: "nonIntegral" },
+  { fn: "strPlusNum", args: [2 ** 60], modelFailure: "unsafeNumber" },
   { fn: "boolConcat", args: [true] }, { fn: "boolConcat", args: [false] },
   { fn: "undefConcat", args: [undefined] }, { fn: "undefConcat", args: [7] },
   ...[0, NaN, 3, -0].map((n): Row => ({ fn: "ifNum", args: [n] })),
@@ -167,10 +167,10 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
       const node = exports[row.fn]!(...row.args)
       const fn = mod.functions.find((f) => f.name === row.fn)!
       const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")}`
-      const guard = row.modelFailure === true || row.leanError === true ? endGuard(call, ENDS.modelFails()) : valueGuard(call, leanTerm(node, fn.result, mod))
-      if (row.modelFailure === true) expect(typeof node, `${row.fn}: Node renders ${String(node)}`).toBe("string")
+      const guard = row.modelFailure !== undefined || row.leanError === true ? endGuard(call, ENDS.modelFails(row.modelFailure ?? "nonIntegral")) : valueGuard(call, leanTerm(node, fn.result, mod))
+      if (row.modelFailure !== undefined) expect(typeof node, `${row.fn}: Node renders ${String(node)}`).toBe("string")
       if (row.leanError === true) expect(node, `${row.fn}: Node returns a value`).not.toBeUndefined()
-      return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${inWords(node)}${row.modelFailure === true ? " (the model fails: a fraction or an unsafe integer has no exact digits)" : row.leanError === true ? " (the faulting right operand runs: Lean is not .ok)" : ""}\n${guard}`
+      return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${inWords(node)}${row.modelFailure !== undefined ? " (the model fails: a fraction or an unsafe integer has no exact digits)" : row.leanError === true ? " (the faulting right operand runs: Lean fails)" : ""}\n${guard}`
     })
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)

@@ -36,7 +36,7 @@ interface Row {
   /** Node's documented answer (checked against the fresh run with `Object.is`). */
   readonly node: number
   /** The model must fail: a non-integral argument (`frac`), or a key outside the key type's members. */
-  readonly fails?: true
+  readonly fails?: "nonIntegral" | "unsupported"
 }
 
 const KEYS = ["trunc", "round", "floor", "ceil"] as const
@@ -60,8 +60,8 @@ const ROWS: readonly Row[] = [
     { fn: "diffRound", args: [v, key], node: Object.is(v, -0) ? 0 : v },
   ])),
   ...KEYS.flatMap((key) => HALF.flatMap(([v, answers]): Row[] => [
-    { fn: "rounded", args: [v, key], node: answers[key], fails: true },
-    { fn: "diffRound", args: [v, key], node: answers[key] === 0 ? 0 : answers[key], fails: true },
+    { fn: "rounded", args: [v, key], node: answers[key], fails: "nonIntegral" },
+    { fn: "diffRound", args: [v, key], node: answers[key] === 0 ? 0 : answers[key], fails: "nonIntegral" },
   ])),
   { fn: "extreme", args: [-3, 2, "max"], node: 2 },
   { fn: "extreme", args: [-3, 2, "min"], node: -3 },
@@ -79,15 +79,15 @@ const ROWS: readonly Row[] = [
   { fn: "viaPredicate", args: [-3, "floor"], node: -3 },
   { fn: "viaPredicate", args: [7, ""], node: -1 },
   // a key outside the members (a lying type predicate): Node calls `Math.abs` / `Math.sign`; the model fails, never `ceil`
-  { fn: "viaPredicate", args: [-3, "abs"], node: 3, fails: true },
-  { fn: "viaPredicate", args: [-3, "sign"], node: -1, fails: true },
+  { fn: "viaPredicate", args: [-3, "abs"], node: 3, fails: "unsupported" },
+  { fn: "viaPredicate", args: [-3, "sign"], node: -1, fails: "unsupported" },
 ]
 
 function guardFor(row: Row, generic: ReadonlySet<string>, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const shown = `${row.fn}(${row.args.map((a) => (Object.is(a, -0) ? "-0" : JSON.stringify(a) ?? String(a))).join(", ")}) — Node: ${Object.is(row.node, -0) ? "-0" : String(row.node)}`
-  if (row.fails) return `-- ${shown} (outside the model's domain, or the ASSUMED key membership is violated)\n${endGuard(call, ENDS.modelFails())}`
+  if (row.fails) return `-- ${shown} (${row.fails === "nonIntegral" ? "a fraction is outside the model's domain" : "the ASSUMED key membership is violated"})\n${endGuard(call, ENDS.modelFails(row.fails))}`
   return `-- ${shown}\n${resultGuard(call, row.node, fn.result, mod)}`
 }
 

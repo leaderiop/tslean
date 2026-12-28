@@ -31,8 +31,9 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"error"`: the model fails where Node gives a value (it is not compared). */
-  readonly lean?: "error"
+  /** The failure of the model where Node gives a value (it is not compared): a fraction (`nonIntegral`), or an assumption that
+   * does not hold (`unsupported`). */
+  readonly lean?: "nonIntegral" | "unsupported"
   /** Node throws a RangeError of a member that has no row, and the stand-in of this file fails the model there. */
   readonly standInFails?: true
 }
@@ -86,8 +87,8 @@ const ROWS: readonly Row[] = [
   // The same with an argument the model fails on (`x + 0.5` is not an integer) where Node does not: absent, it never
   // runs (`some (.ok none)`); present and on a plain receiver it does run, so the absent row cannot pass vacuously.
   { fn: "lazyArg", args: [undefined, 3] },
-  { fn: "lazyArg", args: [{ a: [1] }, 3], lean: "error" },
-  { fn: "eagerArg", args: [{ a: [1] }, 3], lean: "error" },
+  { fn: "lazyArg", args: [{ a: [1] }, 3], lean: "nonIntegral" },
+  { fn: "eagerArg", args: [{ a: [1] }, 3], lean: "nonIntegral" },
   // a chain two links deep, and a chain whose continuation is a field then a call
   { fn: "deep", args: [{ a: { b: [1, 2] } }] },
   { fn: "deep", args: [{}] },
@@ -121,9 +122,9 @@ function guardFor(row: Row, node: { readonly value: unknown } | { readonly throw
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${fn.params.map((p, i) => leanTerm(row.args[i], p.type, mod)).join(" ")}`
   const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${"thrown" in node ? "throws" : inWords(node.value)}`
-  if (row.lean === "error" && "thrown" in node) throw new Error(`${row.fn}: Node throws`)
+  if (row.lean !== undefined && "thrown" in node) throw new Error(`${row.fn}: Node throws`)
   if (row.standInFails === true && !("thrown" in node)) throw new Error(`${row.fn}: Node does not throw`)
-  if (row.lean === "error" || row.standInFails === true) return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
+  if (row.lean !== undefined || row.standInFails === true) return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails(row.lean ?? "unsupported"))}`
   return `${head}\n${"thrown" in node ? throwGuard(call, node.thrown, fn.throws, mod) : resultGuard(call, node.value, fn.result, mod)}`
 }
 
@@ -362,15 +363,15 @@ describe("review pins: the pure Option.map form and the unit result", () => {
 })
 
 /** T-BLT-31: the T-BLT-12 reviewer's probes (`broad.ts`), every one on the extractor's own module, with fresh Node values.
- * `lean: "error"` rows are model failures where Node answers (a fractional search value, a fractional callback result,
+ * `lean` rows are model failures where Node answers (a fractional search value, a fractional callback result,
  * the `!` of a miss). */
 const A1 = { a: [1, 2, 3] }
 const BROAD_ROWS: readonly Row[] = [
   { fn: "argFault", args: [undefined, 1] },
-  { fn: "argFault", args: [A1, 1], lean: "error" },
+  { fn: "argFault", args: [A1, 1], lean: "nonIntegral" },
   { fn: "argIdx", args: [undefined, [1], 5] },
   { fn: "argIdx", args: [A1, [1, 2], 1] },
-  { fn: "argIdx", args: [A1, [1, 2], 5], lean: "error" },
+  { fn: "argIdx", args: [A1, [1, 2], 5], lean: "unsupported" },
   { fn: "three", args: [undefined, 1] },
   { fn: "three", args: [{}, 1] },
   { fn: "three", args: [{ a: {} }, 1] },
@@ -386,7 +387,7 @@ const BROAD_ROWS: readonly Row[] = [
   { fn: "capture", args: [A1, 10] },
   { fn: "cbFault", args: [undefined] },
   { fn: "cbFault", args: [{ a: [] }] },
-  { fn: "cbFault", args: [A1], lean: "error" },
+  { fn: "cbFault", args: [A1], lean: "nonIntegral" },
   { fn: "eachUnit", args: [undefined, 1] },
   { fn: "eachUnit", args: [A1, 1] },
   { fn: "eachVal", args: [undefined] },
@@ -407,17 +408,17 @@ const BROAD_ROWS: readonly Row[] = [
   { fn: "cond", args: [A1, 9] },
   { fn: "tern", args: [undefined, true, 1] },
   { fn: "tern", args: [A1, false, 1] },
-  { fn: "tern", args: [A1, true, 1], lean: "error" },
+  { fn: "tern", args: [A1, true, 1], lean: "nonIntegral" },
   { fn: "andShort", args: [undefined, true, 1] },
   { fn: "andShort", args: [A1, false, 1] },
-  { fn: "andShort", args: [A1, true, 1], lean: "error" },
+  { fn: "andShort", args: [A1, true, 1], lean: "nonIntegral" },
   { fn: "orShort", args: [undefined, true, 1] },
   { fn: "orShort", args: [A1, true, 1] },
   { fn: "orShort", args: [undefined, false, 1] },
-  { fn: "orShort", args: [A1, false, 1], lean: "error" },
+  { fn: "orShort", args: [A1, false, 1], lean: "nonIntegral" },
   { fn: "inLambda", args: [[undefined, A1, { a: [] }], 2] },
   { fn: "inLambdaFault", args: [[undefined, undefined], 2] },
-  { fn: "inLambdaFault", args: [[undefined, A1], 2], lean: "error" },
+  { fn: "inLambdaFault", args: [[undefined, A1], 2], lean: "nonIntegral" },
   { fn: "viaIdx", args: [[A1], 0] },
   { fn: "viaIdx", args: [[A1], 3] },
   { fn: "viaFn", args: [undefined, 1] },
@@ -430,14 +431,14 @@ const BROAD_ROWS: readonly Row[] = [
   { fn: "chain2", args: [{ a: [1] }] },
   { fn: "bang", args: [A1, 2] },
   { fn: "bang", args: [A1, 9] },
-  { fn: "bang", args: [undefined, 1], lean: "error" },
+  { fn: "bang", args: [undefined, 1], lean: "unsupported" },
   { fn: "two", args: [undefined, undefined, 1, 1] },
   { fn: "two", args: [A1, undefined, 1, 1] },
-  { fn: "two", args: [undefined, A1, 1, 1], lean: "error" },
+  { fn: "two", args: [undefined, A1, 1, 1], lean: "nonIntegral" },
   { fn: "nestedArg", args: [undefined, undefined, 1] },
   { fn: "nestedArg", args: [undefined, A1, 1] },
   { fn: "nestedArg", args: [A1, undefined, 1] },
-  { fn: "nestedArg", args: [A1, A1, 1], lean: "error" },
+  { fn: "nestedArg", args: [A1, A1, 1], lean: "nonIntegral" },
   { fn: "lenOf", args: [undefined, -1] },
   { fn: "lenOf", args: [{ s: "ab" }, 2] },
   { fn: "lenOf", args: [{ s: "ab" }, -1], standInFails: true },
