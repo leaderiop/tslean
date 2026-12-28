@@ -41,6 +41,10 @@ touches:
   - "scripts/check-lean-seam.mjs"
   - "spec/process/definitions-of-done.md"
   - "packages/cli/test/lean-toolchain.test.ts"
+  - "packages/cli/src/lean/kept-library.ts"
+  - "packages/cli/src/lean/node-lean.d.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/kept-library.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -87,6 +91,11 @@ Tried on main at 87e5b9e52 with the real command and `--lake-root`. The source s
 - [ ] A row that compares the whole folder of the user before and after a run
 - [ ] The time of a run with a real library of ours at `--lake-root`, before and after: what the store of T-P6-517 must bring
 - [ ] The entry `b:compiled-before` of T-P6-513 goes; the report says what 5 says
+- [ ] A key that decides where a source is and that our reader does not know is refused by name (from the review)
+- [ ] Lake's artifact cache is not read for the repository's own package either (from the review), with a row through `verify --project`
+- [ ] A form that is lost says why and what the user can do
+- [ ] The kept library (T-P6-472 has the program): before Lean code of others is built, a list of the compiled files is left beside them, and it goes only when they were compared after the build; a change removes all compiled files and traces, and the run says so; the list of a killed run is compared before the next run believes anything
+- [ ] Rows on a copy: the program of T-P6-472 with its three runs, and the same with the second run killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
