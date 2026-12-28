@@ -720,9 +720,9 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
   const moduleOf = (workspace: string, ago: number, after: number | null, name = "W"): void => {
     const [lib, ir, at] = [join(workspace, ".lake/build/lib/lean"), join(workspace, ".lake/build/ir"), Date.now() / 1000 - ago]
     for (const dir of [lib, ir]) mkdirSync(dir, { recursive: true })
-    for (const [file, time] of [[join(lib, `${name}.olean`), at], [join(lib, `${name}.ilean`), at], [join(ir, `${name}.c`), at], ...(after === null ? [] : [[join(lib, `${name}.trace`), at + after] as const])] as const) {
-      writeFileSync(file, "")
-      execFileSync("touch", ["-d", `@${time}`, file], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as never)
+    for (const [output, time] of [[join(lib, `${name}.olean`), at], [join(lib, `${name}.ilean`), at], [join(ir, `${name}.c`), at], ...(after === null ? [] : [[join(lib, `${name}.trace`), at + after] as const])] as const) {
+      writeFileSync(output, "")
+      execFileSync("touch", ["-d", `@${time}`, output], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as never)
     }
   }
   it("a build of what is built already ends while another one holds the lock; one of the rest waits, and what it asked is not in its answer", async () => {
