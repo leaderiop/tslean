@@ -3,7 +3,7 @@ id: T-P6-443
 title: "Finished branches land one behind the other, and each landing makes the gates of the others run again: one gate judges several approved branches together and lands them together"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T22:07Z
 size: M
@@ -52,7 +52,7 @@ Replayed over 161 pairs of landings since 2026-12-24, 922 of 1,139 seconds of th
 - [x] Rows in repositories of their own for 1 to 4 and 6; hand mutants
 - [x] The replay of the same 161 pairs: seconds asked for and time to land, before and after
 - [x] `tests/check-plan.test.ts` before and after the text of PROTOCOL
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -74,3 +74,12 @@ Replayed over 161 pairs of landings since 2026-12-24, 922 of 1,139 seconds of th
 - **After the second look:** the landing is printed before anything else is asked, and a question that cannot be asked afterwards is said at its branch, exit code 1. When main gains a commit of a branch during the merge itself, no ranges are printed. What halving found is said as it was asked: red with this one, green on the tree that ends with that one.
 - **Known limits:** a commit of another task whose subject does not begin with that task is taken for the branch's own; the touches usually catch it. When the table of the gate misses a row, a branch between two that were asked can be the cause, and the one above it goes out first.
 - **Open:** not yet tried on real branches. Branches that add to the same long list conflict and the later one goes out: T-P6-453 takes the largest of these lists.
+
+### 2026-12-28T01:12Z · obj-O3-rev-409 · review → done
+- Did: two rounds of review. The first asked for changes, with six red rows; the second read 822d0e261 and found one defect: after a landing, a question that could not be asked ended the command with "REFUSED" and exit code 3, without the way back and without who went out. The row for it is red on 822d0e261 and green on a35c9367a.
+- Acceptance: `vitest run tests/gate-together-made.test.ts tests/gate-together.test.ts` on a35c9367a: exit 0, 50 passed.
+- Not run by the reviewer: the hand mutants of the author, and the replay of the landings. Not tried on real branches yet, so the first use should be with two branches and without `--merge` first.
+- Regenerated artifacts: unchanged.
+- Flakes: none seen.
+- Open: the two known limits above.
+- Next: `scripts/gate-together.mjs --merge` may be used from now on.
