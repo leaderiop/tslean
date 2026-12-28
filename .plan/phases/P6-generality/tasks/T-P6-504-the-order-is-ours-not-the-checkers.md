@@ -120,3 +120,16 @@ Two reasons why this is more than a golden:
 
 - `[k]` counted as the key `k`, because an identifier has a text too. Only a string, a number or a template without holes in the brackets is read as the key now. The reviewer's program is a row; it is red on the line before.
 - The code is approved with this line (ab8aa09ce4c03d8c2). Still owed: the two runs after gate 2.
+
+### 2026-12-28T21:45Z · obj-O1-rev-401 · on main after gate 2, the owed runs made, together with T-P6-529
+
+- One branch for both tasks: `tsl/T-P6-529-list-of-types`, on main 0901ad3d0, tree 2449539275a44012934204660b45ab6b20e39a0e before this entry. `tsl/T-P6-504-order-is-ours` alone is out of date.
+- Rebase: conflicts in the list of the panic sweep (both sides joined), in the comment of `tests/mutation-scope.test.ts`, and in generated files. Generated again: goldens and corpus Lean (no difference), 4 recordings.
+- `pnpm ts-lean drt --profile pr`: exit 0, 227 of 227 functions, 44007 cases. `verify --gate`: pass, 956 of 956 PROVEN, `provenNotCompared` 0; the claims part of the digest is equal to main's.
+- `drt-mutation.mjs --scope program`: exit 0; 53 results were stale (the 6 programs below), all 53 killed again. `--check-fresh --scope program` exit 0.
+- `static-steps` (with step 86), `source-readers`, `guards`, `source-rows`: exit 0. The 19 changed or central test files, each alone: green. Not run: features, step 89, `pnpm check`.
+- Programs of the corpus that change, with their Lean. The causes are the order of fields, the order of variants, and with it the generated name of a union nobody declares: `matcher-union`, `payment-service`, `policy-history-options`, `policy-relationship-signature`, `schema-union-widening`, `tagged-data-union`. T-P6-529 changes none.
+- Recordings that differ from main, 39 in all:
+  - by this task only, equal but for the order of `types`, `fields` and `variants`: `class-type-positions`, `refused-owner`, `synthesized-names` (front); `derived-field-names`, `field-name-capture`, `generic-nil-alias`, `index-variant-narrowing`, `intersection-narrows-a-field`, `literal-of-unknown-values`, `many-conditional-spreads`, `narrowed-nilable-variant`, `narrowed-to-some-variants`, `predicate-over-a-present-undefined`, `recursive-type-of-another-module`, `schema-tagged-struct`, `tag-of-a-claimed-variant` (translate)
+  - by this task only, with a new generated name of a union too: `json-parse-of-a-tag`, `literal-at-a-record`, `member-of-an-undeclared-union`, `subset-of-a-named-union`, `unknown-field-by-union-key`, `tag-of-the-target`, `generic-held-through-a-union`, `constants-of-a-type` (translate)
+  - the 15 that T-P6-529 changes, with their causes in its handoff; in `literal-at-a-union` and some others the order of this task comes on top.
