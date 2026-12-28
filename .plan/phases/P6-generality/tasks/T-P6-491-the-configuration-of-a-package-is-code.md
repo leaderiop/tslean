@@ -57,3 +57,38 @@ Study first, and send the result before anything is built.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T13:23Z · obj-O1 · the study (nothing is built; the task stays todo until T-P6-472 is done and the coordinator has chosen)
+Lake 4.34.0, its source (`Lake/Load/{Workspace,Resolve,Materialize,Package}.lean`, `Load/Lean/Elab.lean`) and trials with a mark in a folder of the trial.
+
+**What runs foreign code**
+
+| When | What | Tried |
+|---|---|---|
+| every call of Lake | a `lakefile.lean`: it is elaborated, or its kept `.lake/config/<name>/lakefile.olean` is loaded when hash, platform and Lean fit | elaborated: yes; kept file: read only |
+| every call | another configuration than the audit reads: the **manifest** names the folder and the file (`dir`, `configFile`), and so does `.lake/package-overrides.json`. With `lakefile.toml` files only, `"configFile": "other.lean"` runs | yes, all three |
+| every call, for a package from git | `git rev-parse` and `git diff` in the package. The `.git/config` that came with it can name a program (`core.fsmonitor`) | yes |
+| a call without a manifest, and `lake update` | clones what is missing, reads each configuration, then runs the `post_update` hooks of all packages. mathlib fetches its cache in such a hook | read; the clone was seen |
+| `lake update` | may write `lean-toolchain` and start another Lake through elan | read |
+
+**What T-P6-472 does with that.** The four new ways ran through the real pipeline with `required`:
+- As the CLI does it (`--lake-root`): **no mark, and `bwrap` is true.** The first library is built in our own repository, and the first call of Lake in the foreign workspace is the one behind the wall. With `--project` the workspace is ours and has no foreign configuration.
+- With both libraries in one foreign workspace, as only the rows of T-P6-472 have it: **the mark is there, and the report says `bwrap`.** No command reaches this, but the pipeline allows it.
+- So the sentence that a `lakefile.lean` runs before the wall is up is true of that second arrangement only. In the first, `lakefile.lean` and a hook left no mark under `auto`, where the run said "none", and `required` refuses it without need. That errs on the safe side.
+- A missing package fails today already where there is a wall, since there is no network behind it. Only `off`, or a system without a wall, fetches.
+
+**Ways to fetch**
+
+| | what is run | what stays open |
+|---|---|---|
+| A. `verify` never fetches. A missing package fails the step, with its name and what to do | nothing | the user's own `lake update` runs the packages with the user's rights, before `verify` and not by it |
+| B. We fetch by the manifest: `git` at the full revision, `https` only, hooks, filters, submodules and the user's settings off, into a folder of ours | `git`, no code of a package | a manifest is needed. The addresses are the foreign project's, so it can make this machine ask any `https` address. mathlib without its cache builds for hours. Not tried |
+| C. `lake update` behind the wall with the network open | configurations and hooks | they read the packages and can send what they read. No wall in the sense of T-P6-472 |
+
+**Recommendation**
+1. One rule in the pipeline instead of a search for bad configurations: **Lake is never called outside the wall in a workspace that is not ours.** A target says which workspaces are ours; every other call goes behind the wall, or there is no wall and the report says so. It covers manifest, overrides, `git` and hooks without naming them. `configurationRuns` goes. A `lakefile.lean` is still refused by the audit, and the report may then say `bwrap`.
+2. The audit reads the packages that Lake used, from the manifest and the overrides, or refuses a manifest that names another folder or file than the `lakefile.toml`. Today it can judge the sources of another package than the one that was built.
+3. **A** for fetching. It takes nothing away where there is a wall. **B** is a task of its own when a real project needs it. **C** not at all.
+4. **T-P6-474 with the same wall, in a slice of its own.** The wall already allows a second call that sees what the first one wrote. So the reader of the compiled files can run in the same layer after the build, and only its answer comes out, as data that a program of ours checks. Then no compiled file has to leave the wall. 1 to 3 do not wait for it, and it has its own open question: the form of that data and its cost on a large library.
+
+**Not tried:** the kept `lakefile.olean`, B in any form, a real mathlib workspace, the times. The rows and the times of the criteria come with the build.

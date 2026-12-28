@@ -262,6 +262,7 @@ Cases:
 - T-P6-358 — A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`)
 - T-P6-394 — `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project
 - T-P6-399 — A test that is not a boolean is emitted raw in a conditional spread (`...(x.o ? { b: x.o } : {})`), and Lean rejects the module
+- T-P6-511 — A list that a constant hands to a library function (`hydrationDropReasons` of qadi) comes back, by a change of the program or by a statement about the function (after T-P6-467)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - (T-P6-353 takes the named function, `five as F`; the function written under the cast stays open.) `const c = ((n: number) => n + 1) as F` (and `as F | undefined`, or `five as F | undefined`): the constant is refused, `TSL-E502`, and all that reads it; the same cast in a function is accepted, and so is `5 as number | undefined` in a constant. A cast that only widens should be accepted (seen in T-P6-353).
