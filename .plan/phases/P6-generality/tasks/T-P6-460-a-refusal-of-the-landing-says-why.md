@@ -3,7 +3,7 @@ id: T-P6-460
 title: "Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T02:45Z
 size: S
@@ -45,10 +45,10 @@ Nobody is refused the lock for what another waiter does, and who has to judge an
 3. `--without` stays: the reason of a person is the last word. Decide, with a reason that a row shows, whether the gate may go on by itself when every missing line was changed by a later commit of a task.
 
 ## Acceptance criteria
-- [ ] Rows for 1 and 2, red before; hand mutants
-- [ ] The answer to 3
-- [ ] The message for the case of T-P6-421, made on the real history
-- [ ] What the change does to the stored test records
+- [x] Rows for 1 and 2, red before; hand mutants
+- [x] The answer to 3
+- [x] The message for the case of T-P6-421, made on the real history
+- [x] What the change does to the stored test records
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -59,3 +59,13 @@ Nobody is refused the lock for what another waiter does, and who has to judge an
 
 ### 2026-12-28T02:45Z · obj-O7-rev-421 · filed and claimed
 - Lands after T-P6-419 and what goes with it (landing 3), and after T-P6-453, which changes `gate.mjs` and `tests/with-main-lock.test.ts` too.
+
+### 2026-12-28T03:05Z · obj-O7-rev-421 · claimed → review
+- **The lock.** `takeOver` calls `git --no-optional-locks status`. The row lets git's own hook `post-index-change` say whether the index was written, which happens under `index.lock`: one takeover, no race. Red in 3 of 3 runs before, green after. Two older rows put a git of their own first in `PATH` and knew `status` only as the first word; they look at all words now.
+- **The gate.** Under each earlier landing that stops it, the message lists by file the lines that are missing and the lines the landing had removed that are there again, each under the later commit of main that changed it, or "this branch". Five lines for each commit, then how many more.
+- **May the gate go on by itself, when each line was changed by a later commit of a task? No.** The row "a rebase of another task that lost the landing" makes the loss: a branch of T-P0-02 made before the landing, rebased with the conflict resolved for its own side. Main then has one commit "T-P0-02: two" that changed the line, exactly as for a change that was meant (the row above it), and the message is the same. `--without` with the reason of a person stays.
+- **The case of T-P6-421**, on 60af4b91f over 04de45a35, takes 2.8 s: it names 1aafeabc5 (T-P6-423) and da7478ede (T-P6-440), as found by hand, and also f563ad7d5 and 6fa56386b, which changed header rows of the spec, and the lines the branch itself changed. A generated file is listed like any other.
+- **Hand mutants:** 7 on the message, 4 killed at once. One survived for want of a row; it is there now and kills it. Two showed code that was not needed, and it is gone.
+- **Stored test records:** 8 that could be reused end, 145 s of test time (the newest records of 971 files). The tests of the gate have no record that can be reused.
+- **Tests:** `with-main-lock` 24 passed; the rows on an earlier landing 16 passed; `gate`, `gate-together` whole passed before the last simplification of `gate-rebase.mjs`. The gate has not run.
+- **Not changed:** a `git status` that somebody else runs in the primary checkout at the moment of a takeover still refuses. `gate-together.mjs` still sends to `gate.mjs --merge` for the lines.
