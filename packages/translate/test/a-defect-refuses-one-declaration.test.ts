@@ -115,6 +115,8 @@ describe("what is refused", () => {
   it("an error outside the emission of a declaration ends the run: nothing says whose it is", () => {
     const broken = { ...functions(1, false), types: null } as unknown as TsirModule
     expect(() => translate([broken])).toThrow(TypeError)
+    expect(() => translate([functions(1, false)], { root: "small" })).toThrow("the root namespace must be one capitalised Lean identifier")
+    expect(defectLog).toEqual([])
   })
 })
 

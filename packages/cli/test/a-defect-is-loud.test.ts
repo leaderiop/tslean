@@ -97,7 +97,8 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
   })
 
   it("drt compares nothing and ends with 4", async () => {
-    expect(await met(EQ, () => runDrtCommand(["--root", REPO, "--no-build", "--out", join(root, "drt")]))).toEqual({ code: 4, err: [said(EQ)], out: [] })
+    // Nothing else is asked for: without the error this run ends with 2 at once.
+    expect(await met(EQ, () => runDrtCommand(["--root", REPO, "--no-build", "--out", join(root, "drt"), "--only", "v:none"]))).toEqual({ code: 4, err: [said(EQ)], out: [] })
   })
 
   it("the oracle of a program says it", async () => {
