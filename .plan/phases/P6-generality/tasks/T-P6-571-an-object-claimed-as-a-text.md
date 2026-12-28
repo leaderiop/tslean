@@ -11,7 +11,6 @@ priority: critical-path
 depends_on: [T-P6-560]
 human_gate: null
 touches:
-  - "packages/front/src/lower/made-members.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/foreign-writes.ts"
   - "packages/front/test/types-that-lie.test.ts"
