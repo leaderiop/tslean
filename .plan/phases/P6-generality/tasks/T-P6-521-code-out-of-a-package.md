@@ -182,6 +182,19 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 | `import * as nodeFs` with a cast (`given-time.ts`) | yes, two names are taken out of it |
 | `host.listeners("exit")` and `listener.call(process, code)` (`left-threads.ts:134`, `:135`) | no: whoever registered the listener gets `process` |
 
+**Decided by the coordinator on both, 2026-12-28.** This replaces "Proposed for these" and the open cells of the tables above.
+1. A parameter counts as known when EVERY use of its function in the project is a direct call with a known signal. The limits, each one a row:
+   - the function is never a value: not stored, passed, returned, or a method reached by a computed name or through an interface
+   - the parameter is never assigned in the body, nor reached through `arguments`
+   - a missing argument uses a default that is known
+   - an exported function counts only when the whole project is read and no unread code can import it; built code or a package that can call it makes it unknown
+   - one step only: a parameter that comes from another parameter is unknown, unless the rows show that following it is as simple
+2. `process` handed on does NOT go under the printed condition. Our own code changes (T-P6-559), or the 25 stay lost and that task says why.
+3. The printed condition is a named assumption where a project uses a package, a worker, a child process or built code. The debugger from outside stands once, in the fixed part of the report and in the documentation.
+4. 10 and 30 are refused on every system. 30 (macOS) is from the documentation; it was not tried.
+
+`packages/cli` and `packages/drt` use packages (`effect`, `fast-check`), so an exported `killGroup` stays unknown. T-P6-559 makes it private to its file.
+
 ## What the reviewer will attack (a868d9042a7000864)
 - The name as a path (`"constructor.constructor"`, `"a[constructor]"`), in a list, in an object (`{ path: "constructor" }`), through a `const`, a parameter or a default, in a template or a tag, joined from parts. Where the source cannot show the text, the condition has to carry it.
 - Uses of a package that are no direct call: a tag, a function handed on (`list.map(pkg.f)`), `extends pkg.Base`, `const { get } = pkg`, a re-export through a file of the project, `import()`, `require`.
