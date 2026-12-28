@@ -2,7 +2,8 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { testFiles } from "../scripts/lib/test-record.mjs"
+import { settingsOf, testFiles, worktree } from "../scripts/lib/test-record.mjs"
+import { wronglyLeftOut } from "./support/settings-left-out.ts"
 
 /** The gates and the scripts that ask git which files the repository has, run on it. Such a result depends on every file and on the index, so it can never
  * be reused; these rows stand alone so that the tests of the gates themselves can (T-P6-404). */
@@ -38,6 +39,12 @@ describe("the test files", () => {
     expect(files.get("tests/test-record.test.ts")).not.toHaveProperty("tags")
     expect(files.get("features/authorization.steps.test.ts")).toHaveProperty("tags")
     expect([...files.keys()].filter((file) => file.includes("node_modules"))).toEqual([])
+  })
+  // It stands here since a declared file (scripts/lib/declared-inputs.mjs) sees only its own line of the settings.
+  it("of our own settings only names of other test files are left out, and those say nothing but which project a file is in", async () => {
+    const { dropped, wrong } = await wronglyLeftOut(settingsOf(worktree(REPO)).map(([, text]: [string, string | null]) => text ?? ""), path.join(REPO, "vitest.config.ts"))
+    expect(dropped).toBeGreaterThan(100)
+    expect(wrong).toEqual([])
   })
 })
 

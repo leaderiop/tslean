@@ -2,12 +2,12 @@ import { spawnSync } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsOf, settingsText,
+  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
+import { wronglyLeftOut } from "./support/settings-left-out.ts"
 
 /**
  * What each test file reads (T-P6-374): the tracer on real programs, the rules from its log to a key, and whole
@@ -547,31 +547,11 @@ describe("the state of a tree and the keys", () => {
     expect(settingsText(text, "tests/c.test.ts")).not.toContain("tests/a.test.ts")
   })
 
-  /** What the settings `texts`, the first of them in `file`, let the keys leave out although it may matter: other lines than names of test files, and names in a setting that is not the files of a project. */
-  const wronglyLeftOut = async (texts: string[], file: string) => {
-    const dropped = texts.flatMap((text) => {
-      const kept = settingsText(text, "tests/no-such.test.ts").split("\n")
-      let at = 0
-      return text.split("\n").filter((line) => (line === kept[at] ? (at++, false) : true))
-    })
-    const { default: config } = await import(pathToFileURL(file).href)
-    const { projects, ...common } = config.test
-    const rest = [{ ...config, test: common }, ...projects.map(({ test: { include: _include, exclude: _exclude, ...others }, ...project }: { test: Record<string, unknown> }) => ({ ...project, test: others }))]
-    return {
-      dropped: dropped.length,
-      wrong: [...dropped.filter((line) => !/^\s*"[\w./-]+\.test\.ts",?\s*(?:\/\/.*)?$/.test(line)), ...[...JSON.stringify(rest).matchAll(/"[^"]*\.test\.ts"/g)].map(([name]) => name)],
-    }
-  }
-  it("of our own settings only names of other test files are left out, and those say nothing but which project a file is in", async () => {
-    const { dropped, wrong } = await wronglyLeftOut(settingsOf(worktree(process.cwd())).map(([, text]: [string, string | null]) => text ?? ""), path.resolve("vitest.config.ts"))
-    expect(dropped).toBeGreaterThan(100)
-    expect(wrong).toEqual([])
-  })
   it.each([
     ["for all projects", (list: string) => `test: { setupFiles: ${list}, projects: [{ test: { name: "unit", include: LISTED, exclude: [] } }] }`],
     ["of one project", (list: string) => `test: { projects: [{ test: { name: "unit", include: LISTED, exclude: [], setupFiles: ${list} } }] }`],
     ["beside the tests", (list: string) => `resolve: { alias: { some: ${list}[0] } }, test: { projects: [] }`],
-  ])("the row above sees a test file that is named in another setting, %s", async (_, settings) => {
+  ])("the row over our own settings (tests/gates-on-the-repository.test.ts) sees a test file that is named in another setting, %s", async (_, settings) => {
     const given = (name: string, list: string) => {
       const text = `export const LISTED = [\n  "tests/a.test.ts",\n]\nexport default { ${settings(list)} }\n`
       put(`${name}.mjs`, text)
