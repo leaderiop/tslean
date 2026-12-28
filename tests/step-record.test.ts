@@ -640,6 +640,12 @@ describe("the steps that declare their inputs", () => {
     TSL_CHECK_JOBS: "how many programs run side by side, which check-pool.mjs keeps out of the results",
     SOURCE_DATE_EPOCH: "check-determinism.mjs sets it for the census it starts",
   }
+  /** The same for one step alone: another step that reads the variable needs a reason of its own. */
+  const ANSWERED_IN: Record<string, Record<string, string>> = {
+    "90-report-claims": {
+      TSL_CHECK_FRESH: "with 1 no record is read, so none stands for the comparison it adds; and it only adds one, so a green record made with it holds for a check without it",
+    },
+  }
   /** `env.NAME`, `env["NAME"]` and `env[CONSTANT]`, on `process.env` or on a parameter named like it. */
   const READS = /\b(?:env|\w+Env)(?:\?\.|\.|(?=\[))(?:([A-Z][A-Z0-9_]*)\b|\[\s*(?:["'](\w+)["']|([^\]]+?))\s*\])/g
   const readsOf = (text: string, constants: ReadonlyMap<string, string>): string[] =>
@@ -674,7 +680,7 @@ describe("the steps that declare their inputs", () => {
         return (error as Error).message.includes(variable)
       }
     }
-    expect(read.filter((variable) => !isHashed(variable) && !isRefused(variable) && !Object.hasOwn(ANSWERED, variable))).toEqual([])
+    expect(read.filter((variable) => !isHashed(variable) && !isRefused(variable) && !Object.hasOwn({ ...ANSWERED, ...ANSWERED_IN[name] }, variable))).toEqual([])
   })
 
   it("are these", async () => {
