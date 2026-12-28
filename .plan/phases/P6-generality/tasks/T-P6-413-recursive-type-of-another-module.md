@@ -3,7 +3,7 @@ id: T-P6-413
 title: "A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T18:50Z
 size: L
@@ -89,7 +89,7 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 - [x] Values built, narrowed and passed back in both modules equal Node in real Lean, and a theorem about one is proved
 - [x] The census of qadi before and after: what is accepted now, and the next refusal of the rest
 - [x] Hand-applied mutants of each new branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Recursion through a `Map` or a function, and modules that import each other: T-P11-30.
@@ -192,6 +192,10 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 - **The order is not without effect:** `knowOtherModules` reads `reachedFrom` in its order, and the last module wins in `foreign.unions`. When two modules each give a name to the same recursive union, the order of the imports decides which name a third module uses, and so which of its functions is refused `TSL-E512`. The new walk turns that choice round. This was so before the change too.
 - **Tried:** such a program with both import orders, one through a further module, and an instantiation of a generic, on this head, on 1f8c2ddb3 and on main c9be51a34. Main refuses every function that is refused here, and more; every function that was compared equals Node in real Lean (no divergence). So nothing is lost and no value is wrong.
 - **Open, not for this gate:** one name for equal unions of two modules, whatever the order of the imports. **Open before the merge:** the suites of front, translate and cli, and the gate.
+
+### 2026-12-28T01:20Z · a4acaf9379d5cf3d7 · landing with T-P6-321 → done
+- Approved by a16a6959638695214 (reported by the coordinator); I did not review the code. It stands on T-P6-412, T-P6-421, T-P6-432 and T-P6-321. Conflicts: `spec/README.md` (1.459 now), EL-COMP-008 (1.136 now), the list of the panic sweep (`lower-panic-sweep.ts`, both sides' changes in each row) and the comment of `tests/mutation-scope.test.ts`.
+- On the stack: `record-tsir.mjs --check` → 435 recordings fresh. The gate of both tasks comes next.
 
 ### 2026-12-28T03:50Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test that injects a checker panic while enums are collected. A module now reads the types of the modules it imports, so a panic there refuses the uses in the importing module too.

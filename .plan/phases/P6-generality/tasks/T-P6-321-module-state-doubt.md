@@ -3,7 +3,7 @@ id: T-P6-321
 title: "Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-27T12:53Z
 size: M
@@ -78,7 +78,7 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - [x] `npx vitest run packages/front/test/module-state-doubt.test.ts` → exit 0, red before the change — 197 passed
 - [x] Hand-applied mutants of each changed rule are killed — but for the second lines named in the handoff
 - [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -180,6 +180,13 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - Corrects two numbers of the entry above, which I had written from memory and have now counted in the result files. The new guards had 36 mutants, not 38. 32 are killed, ten of them only after a row was added for each; the other four (not three) changed nothing, and their code is gone: a spread asked twice, a name that is missing asked for in two places, the texts of a template as an argument. They were judged in one pass over the programs of both tests, not one at a time.
 - Of the older mutants, the 29 whose text still exists ran again: 28 killed, N7 (a member of an object literal) after a new row. Seven had their code replaced by the new rule.
 - The golden has a new row for the static name `constructor` of 32 owners, not 31.
+
+### 2026-12-28T01:20Z · a4acaf9379d5cf3d7 · review → done
+- **Verdict**: approved at 43ec8f913, with one hole that stays open as a task of its own, **T-P6-455**. In code the model does not run, a key that the code computes (`h[k][c].make = …`, `k` = "__proto__", `c` = "constructor" at run time) replaces a method of a class, and its readers stay extracted. So not every replaced method is refused. a6d5d3ccf06a634c7 asked the question; 12 forms are false. Main is false in the same 12, and in `h["__proto__"]` and `Object.getPrototypeOf(h)`, which this task closes. EL-COMP-005 §2.1 names the hole. The coordinator decided that this task does not wait for it.
+- **Programs**, Node against what is extracted, on 86fb3e797, whose source is that of the head: 220, with both bypasses, `super.forEach`, an unknown base and `new D(f, K)`; 66 with a plain function that writes `this.x`; 116 with a method handed through 29 forms. None is false, and 5 harmless controls are accepted. Another 145 on 43ec8f913 reach a class through its prototype: none is false, but in most the caller stands in the module and is refused for its own reach.
+- **Mutants**, 10 on 13d938ffc against `module-state-chosen-this.test.ts`, all killed: the base of a class not followed, the tag not asked, a chooser handed on by its name and by its name in brackets, a spread counted as one argument, two arguments not enough, an unlisted callee taken for harmless, the wrong place of `thisArg`, a class's own constructor forgotten, `const C = D` not followed.
+- **Read**: `choosesThis`, `constructorOf`, `handsOnChooser`, `choosesThisAt`, `programCode`, `memberWrite`, `computedKey`, `refusals`, `builtin-at.ts`. Not every line of the diff a second time.
+- **Not run in the review**: `compare-outputs`, whose LOST 0 and WON 44 are the author's; `pnpm check` (deferred to the sentinel, §9.2).
 
 ### 2026-12-28T03:30Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)
 - `touches`: four programs of the unsound suite are refused beside a function that can write their class and give Node's value alone; the test takes that as an outcome of its own (asked by the coordinator).

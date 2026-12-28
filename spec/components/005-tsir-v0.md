@@ -284,6 +284,9 @@ covered: the function a client gives it is code outside the model, and the assum
 `instanceof C`, a called static method and what a member does with its own parameters use the class without handing its object on. An
 instance leads to its class by its prototype only (`constructor` builds code, below), so where some unmodelled code of the program reads one
 (`Object.getPrototypeOf`, `Object` or `Reflect` as a value, `o.__proto__`), every class in a reach counts as handed on.
+*Open* (T-P6-455): a key that the code computes is not counted as such a read, and neither is a name in brackets in a pattern, though each can
+be `__proto__` or `constructor` (`h[k]`, `const { ["__proto__"]: p } = h`). So a method of a class can be replaced that way and its readers stay
+extracted, where the class is reached and an instance is handed to a function the code does not show.
 
 When a write in the reach of a unit can change it, a declaration in that reach that holds state is
 *tainted* — except a lookup table no code of the reach can hand to a write
