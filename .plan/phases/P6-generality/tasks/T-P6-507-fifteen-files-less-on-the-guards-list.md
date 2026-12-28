@@ -3,7 +3,7 @@ id: T-P6-507
 title: "The 35 calls without a limit in the 15 listed test files that no open branch changes"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T12:12Z
 size: S
@@ -59,3 +59,14 @@ Points 2 and 4 to 7 of the instructions of T-P6-495. A row that needs the raw re
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T12:43Z · obj-O7-rev-421 · claimed → review (branch tsl/T-P6-507-fifteen-files, code 24b8310d7 on main 7e21be415)
+- Did: 35 calls in 15 files use `runCommand` or `outputOf`, and the 15 files are off `LEFT`; no other number changed. Three calls keep `spawnSync` with a limit and SIGKILL at the call: two in `tests/worker-result.test.ts`, which judges the raw result of a killed child, and one in `tests/test-reuse-during.test.ts`, which needs the process id of a program that has ended. A fourth is `cc --version` in `tests/support/reuse-repository.ts`: a machine without a compiler still skips the rows, and a compiler that hangs is an error now and no skip.
+- Limits: 100 s, but for what builds Lean: 400 s in three rows of `analyze-lean-replay`, 250 s in `overloaded-declaration`, 800 s in `verify-run` and for the oracle of the drt steps; `run-check` keeps its 60 s and 240 s. The 800 s of `verify-run` are longer than the limit of some rows (300 s): a command that hangs there ends the row late, and red.
+- `runCli` of three files caught every failure and answered exit code 1, also for a command that was killed. It throws now.
+- `limitMs` in `run-command.d.mts` may be `undefined`, as the code already takes it.
+- `scripts/with-main-lock.mjs` listens for signals before it starts its command. The new row widens the window with a hook: red with the old script (the script ends by SIGTERM, not with 143), green with the new one.
+- Checks at weight 5 with 2 workers. 24 files on 75010221f: 649 of 651. The two red rows: the one of `run-check` that was red on main too (T-P6-508), and "SIGTERM ends the command" of `with-main-lock`, which this repairs; before the repair it was green in 6 of 6 repeats. With T-P6-508 underneath: the 24 files that read other test files, 1,535 passed; `with-main-lock` 29 passed; Test Files  6 passed (6);Tests  770 passed (770) on this head; `tsc`, the seam check and front hygiene ok.
+- Not run: `pnpm check` (the gate and the sentinel, PROTOCOL §9.2); the 24 converted files a second time after the rebase.
+- Regenerated artifacts: none
+- Open: the other 25 files, and `ps`: T-P6-495.
