@@ -76,6 +76,9 @@ function readRecords(files, text) {
   return { records: all.filter((record) => typeof record !== "string"), faults: all.filter((record) => typeof record === "string") }
 }
 
+/** The number of the next landing under this id. */
+const nextOf = (id, records) => 1 + Math.max(1, ...records.filter((record) => record.id === id).map(({ file }) => Number(/\.(\d+)\.md$/.exec(file)?.[1] ?? 1)))
+
 function check() {
   const documents = documentsHere()
   if (!existsSync(TABLE) && !documents.some((doc) => read(doc).includes(pointerOf(doc)))) return say("ok, the change of form is not made yet")
@@ -110,6 +113,19 @@ function check() {
   // `git revert` removes the record too. Whoever puts it back has to say that its change does not hold any more.
   for (const file of new Set(linesOf(git("log", "--diff-filter=D", "--no-renames", "--format=", "--name-only", "HEAD", "--", RECORDS)))) {
     if (files.has(file) && !records.some(({ takesBack }) => takesBack === file)) faults.push(`${file}: a commit took its change back, and no record says so: a new one with \`takes-back: ${path.basename(file, ".md")}\``)
+  }
+  // A change that was taken back and lands again: its commits bring the old record, which is there already, so nothing would say that it holds.
+  const subjects = base === null ? [] : linesOf(git("log", "--format=%s", `${base}..HEAD`))
+  const touched = base === null ? [] : linesOf(git("diff", "--name-only", "--no-renames", base, "HEAD"))
+  for (const { file: by, takesBack } of records.filter((record) => record.takesBack !== null && !fresh.includes(record.file))) {
+    const name = path.basename(takesBack, ".md")
+    const id = name.replace(/\.\d+$/, "")
+    const old = records.find(({ file }) => file === takesBack)
+    const tasks = old?.tasks ?? [...(before.get(id) ?? [])]
+    const docs = old?.documents.map(({ doc }) => doc) ?? parseOld(read(OLD)).filter(({ doc, lines }) => doc !== REGISTER && lines.some((line) => rowOf(line)?.text.startsWith(id))).map(({ doc }) => doc)
+    const said = records.some((record) => record.file !== takesBack && record.takesBack === null && !records.some((other) => other.takesBack === record.file) && (record.id === id || (fresh.includes(record.file) && record.tasks.some((task) => tasks.includes(task)))))
+    if (!said && tasks.some((task) => subjects.some((subject) => subject.startsWith(`${task}:`))) && docs.some((doc) => touched.includes(doc)))
+      faults.push(`${by} took ${name} back, and this branch lands ${tasks.join(", ")} again: a second landing has a record of its own, ${RECORDS}${id}.${nextOf(id, records)}.md`)
   }
   const fixtures = here(PROVENANCE)
   if (fixtures.length > 0) {
@@ -287,7 +303,16 @@ function take() {
   if (last.left.length > 0) process.exitCode = 1
 }
 
-/** After the rebase: is all of the branch as it was at `old`, and all of main, in HEAD? */
+const countOf = (text) => {
+  const count = new Map()
+  for (const line of text.split("\n")) count.set(line, (count.get(line) ?? 0) + 1)
+  return count
+}
+
+/**
+ * After the rebase: is all of the branch as it was at `old`, and all of main, in HEAD, and is what the branch took out not back? It compares which lines a document
+ * has, not where: a line that landed at another place, or once where it was twice, is not seen.
+ */
 function proof(old) {
   const onMain = mainHolds()
   const head = git("rev-parse", "HEAD")
@@ -314,13 +339,23 @@ function proof(old) {
       if (!has.has(line) && !inFile) faults.push(`of the branch: ${doc}: ${line.slice(0, 160)}`)
     }
   }
+  const back = []
+  // A line that the branch took out is out: whoever keeps both sides of a conflict has it back beside its replacement. Main may have added copies of it.
+  for (const doc of linesOf(git("diff", "--name-only", "--no-renames", base, old)).filter(hasHeader)) {
+    const [first, was, main_, now] = [base, old, main, head].map((commit) => countOf(at(commit, doc) ?? ""))
+    for (const [line, times] of now) {
+      if (!first.has(line) || was.has(line) || labelOf(line) !== null) continue
+      if (times > Math.max(0, (main_.get(line) ?? 0) - first.get(line))) back.push(`${doc}: ${line.slice(0, 160)}`)
+    }
+  }
   // Of main a branch may lack only the lines that it took out itself.
   for (const doc of linesOf(git("diff", "--name-only", "--no-renames", main, head)).filter(hasHeader)) {
     const [has, was, first] = [head, old, base].map((commit) => new Set((at(commit, doc) ?? "").split("\n")))
     for (const line of (at(main, doc) ?? "").split("\n")) if (!has.has(line) && !(first.has(line) && !was.has(line))) faults.push(`of main: ${doc}: ${line.slice(0, 160)}`)
   }
   for (const fault of faults) console.error(`spec-changes: MISSING ${fault}`)
-  if (faults.length > 0) process.exitCode = 1
+  for (const fault of back) console.error(`spec-changes: BACK AGAIN, though the branch took it out: ${fault}`)
+  if (faults.length + back.length > 0) process.exitCode = 1
   else say(`nothing is missing: ${count.rows} history row(s) and ${count.lines} other line(s) of the branch, and everything of main`)
 }
 

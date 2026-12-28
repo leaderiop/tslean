@@ -282,7 +282,10 @@ export function recordsOf(changes, { known, has, names }) {
   const skipped = []
   for (const { doc, rows } of changes) if (doc === REGISTER) for (const { text } of rows) for (const id of subjectsOf(text)) if (!leader.has(id)) leader.set(id, subjectsOf(text)[0])
   // The newest row is the first of a document; a record tells them in the order in which they came.
+  const seen = new Set() // an old rebase can have left a row twice
   for (const { doc, rows } of changes) for (const row of [...rows].reverse()) {
+    if (seen.has(`${doc}\n${row.key}`)) continue
+    seen.add(`${doc}\n${row.key}`)
     if (has(doc, row)) {
       skipped.push(`${doc}: ${row.key}`)
       continue

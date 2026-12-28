@@ -290,6 +290,36 @@ describe("the table", () => {
     expect(world.changes("--check")).toMatchObject({ code: 1, out: expect.stringContaining("does not say that spec/changes/CCR-EL-012.md takes it back") })
   })
 
+  it("a change that lands again after it was taken back has a record of its own", () => {
+    const world = landed()
+    world.git("revert", "--no-edit", "HEAD~3")
+    world.git("checkout", "HEAD~1", "--", "spec/changes/CCR-EL-010.md")
+    world.record("CCR-EL-012", "T-P0-10", "takes-back: CCR-EL-010\n")
+    world.commit("taken back")
+    world.changes("--write")
+    world.commit("table")
+    world.git("switch", "-q", "-c", "again")
+    world.edit("spec/a.md", "The body.", "The body of the first landing.")
+    const start = world.git("rev-parse", "HEAD")
+    world.commit("T-P0-11: another task may change the document")
+    expect(world.changes("--check").code).toBe(0)
+    world.git("commit", "-q", "--amend", "-m", "T-P0-10: the same change again")
+    expect(world.git("rev-parse", "HEAD~1")).toBe(start)
+    expect(world.changes("--check")).toMatchObject({ code: 1, out: expect.stringContaining("spec/changes/CCR-EL-012.md took CCR-EL-010 back, and this branch lands T-P0-10 again: a second landing has a record of its own, spec/changes/CCR-EL-010.2.md") })
+    world.record("CCR-EL-010.2", "T-P0-10")
+    world.commit("T-P0-10: its record")
+    expect(world.changes("--check").code).toBe(0)
+    // Once it has landed, a later change of the task is no landing again.
+    world.git("switch", "-q", "main")
+    world.git("merge", "-q", "--ff-only", "again")
+    world.changes("--write")
+    world.commit("table")
+    world.git("switch", "-q", "-c", "later")
+    world.edit("spec/a.md", "The last line.", "A last line.")
+    world.commit("T-P0-10: a correction")
+    expect(world.changes("--check").code).toBe(0)
+  })
+
   it("refuses a record that takes back what is not there", () => {
     const world = landed()
     world.record("CCR-EL-012", "T-P0-10", "takes-back: CCR-EL-099\n")
@@ -344,6 +374,30 @@ describe("a branch that was begun before", () => {
     })
     expect(world.changes("--take").out).toContain("3 row(s) taken")
     expect(world.read("spec/changes/CCR-EL-010.md")).toContain("## spec/a.md\n\nCCR-EL-010: §1 has a longer body\n\nCCR-EL-010: §3 as well\n")
+    world.git("rebase", "main")
+    expect(world.changes("--proof", old).code).toBe(0)
+  })
+
+  it("--proof sees a sentence that the branch took out and a rebase put back beside its replacement", () => {
+    const { world, old } = begun((w) => {
+      w.edit("spec/a.md", "The last line.", "Another last line.")
+      w.commit("replaces a sentence")
+    })
+    world.changes("--take")
+    world.git("rebase", "main")
+    expect(world.changes("--proof", old).code).toBe(0)
+    world.edit("spec/a.md", "Another last line.", "Another last line.\nThe last line.")
+    world.commit("keeps both sides")
+    expect(world.changes("--proof", old)).toMatchObject({ code: 1, out: expect.stringContaining("BACK AGAIN, though the branch took it out: spec/a.md: The last line.") })
+  })
+
+  it("writes a row that an old rebase left twice once into the record", () => {
+    const { world, old } = begun((w) => {
+      w.edit("spec/a.md", "> | Change History | 1.2", "> | Change History | 1.9 (2026-12-20): CCR-EL-010: §1 has a longer body |\n> | Change History | 1.2")
+      w.commit("a doubled row")
+    })
+    expect(world.changes("--take").code).toBe(0)
+    expect(world.read("spec/changes/CCR-EL-010.md").split("§1 has a longer body")).toHaveLength(2)
     world.git("rebase", "main")
     expect(world.changes("--proof", old).code).toBe(0)
   })
