@@ -365,7 +365,8 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const ended = new Promise((resolve) => child.on("exit", resolve))
     child.kill("SIGTERM")
     expect(await ended).toBe(143)
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    rmSync(path.join(dir, "hold-a")) // what is still there goes on now
+    await new Promise((resolve) => setTimeout(resolve, 1500))
     const lines = ran()
     expect(lines).not.toContain("end a")
     expect(lines).not.toContain("child of a")
