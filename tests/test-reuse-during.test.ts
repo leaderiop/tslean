@@ -173,12 +173,12 @@ describe.runIf(linux)("what a run leaves", () => {
   it("the Node that runs the tests is in the key, not only the one of the path", () => {
     const one = sharedPart(root, environment())
     expect(sharedPart(root, environment())).toBe(one)
-    const versions = process.versions
+    const own = Object.getOwnPropertyDescriptor(process, "versions")!
     try {
-      Object.defineProperty(process, "versions", { value: { ...versions, node: "0" }, configurable: true })
+      Object.defineProperty(process, "versions", { ...own, value: { ...process.versions, node: "0" } })
       expect(sharedPart(root, environment())).not.toBe(one)
     } finally {
-      Object.defineProperty(process, "versions", { value: versions, configurable: true })
+      Object.defineProperty(process, "versions", own)
     }
   })
 })

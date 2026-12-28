@@ -46,6 +46,11 @@ const ERRORS: readonly (readonly [string, () => unknown, RegExp])[] = [
   ["a stack overflow", () => thrownBy(overflow), /^ts-lean ran out of stack in this declaration \(RangeError: Maximum call stack size exceeded\)\. This is not a missing feature/],
 ]
 
+it("a plant leaves nothing of itself in the emission log, which the next test files of the worker share", () => {
+  planting(new Map(), () => translate(corpus()))
+  expect(Object.keys(emissionLog)).toEqual([...emissionLog.keys()].map(String))
+})
+
 describe("the rest of the program is as if the declaration were refused for any other reason", () => {
   it.each(ERRORS)("%s in each emission of three modules, at five depths", { timeout: 300_000 }, (_, error, says) => {
     const modules = corpus()

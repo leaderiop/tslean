@@ -67,7 +67,8 @@ export function plant(plants: ReadonlyMap<string, Plant>, count: ReadonlySet<str
     operations,
     stop: () => {
       for (const { proto, name, own } of methods) proto[name] = own
-      emissionLog.push = push
+      // The log inherits its `push`: put back by assignment, it would be a member of its own, and `toEqual([])` counts that one (T-P6-581).
+      Reflect.deleteProperty(emissionLog, "push")
     },
   }
 }
