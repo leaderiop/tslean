@@ -32,6 +32,10 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "tests/test-record.test.ts"
   - "vitest.config.ts"
+  - "scripts/lib/declared-inputs.mjs"
+  - "tests/declared-inputs.test.ts"
+  - "tests/support/user-systemd.ts"
+  - "tests/test-reuse-during.test.ts"
 kpis: []
 adrs: []
 evidence: []

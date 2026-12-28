@@ -34,6 +34,8 @@ touches:
   - "spec/process/definitions-of-done.md"
   - "tests/pipe-11-lean-run.test.ts"
   - "tests/tslean-imports.test.ts"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: []
 adrs: []
 evidence: []
