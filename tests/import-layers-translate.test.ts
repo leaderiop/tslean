@@ -37,7 +37,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   // It evaluates a constant and asks the expressions what their emission checks; it emits nothing.
   run: { files: ["model-run.ts", "model-run/"], below: ["text", "types", "scope", "conversions", "expressions"] },
   module: {
-    files: ["dead-functions.ts", "defects.ts", "emitters.ts", "funs.ts", "index.ts", "monotone.ts", "oracle.ts", "sourcemap.ts", "translation.ts"],
+    files: ["dead-functions.ts", "defects.ts", "emitters.ts", "funs.ts", "gave-up.ts", "index.ts", "monotone.ts", "oracle.ts", "sourcemap.ts", "translation.ts"],
     below: ["text", "types", "scope", "conversions", "expressions", "statements", "run"],
   },
 }
