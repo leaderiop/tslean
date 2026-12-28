@@ -23,6 +23,12 @@ touches:
   - "packages/translate/test/primitive-or-record-union.test.ts"
   - "packages/translate/test/uncalled-local-function.test.ts"
   - "packages/translate/test/value-printer-guard.test.ts"
+  - "packages/translate/test/flatmap-result.test.ts"
+  - "packages/translate/test/generic-nil-alias.test.ts"
+  - "packages/translate/test/lean-reserved-names.test.ts"
+  - "packages/translate/test/spread-merge.test.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/union-helper-names.test.ts"
 kpis: []
 adrs: []
 evidence: []
