@@ -25,6 +25,7 @@ touches:
   - "packages/cli/test/verify.test.ts"
   - "packages/translate/test/sourcemap.test.ts"
   - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/version.test.ts"
   - "scripts/drt-mutation.mjs"
   - "scripts/run-check.mjs"
 kpis: [TSL-S2]
