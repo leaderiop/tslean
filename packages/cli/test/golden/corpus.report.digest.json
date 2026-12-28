@@ -122,7 +122,9 @@
     "a:trust-7": "any",
     "a:trust-8": "any",
     "a:trust-9": "any",
+    "a:unwritten.Directory.1": "external",
     "a:unwritten.ERROR_CODES.1": "external",
+    "a:unwritten.SignatureHistory.1": "external",
     "a:unwritten.SignatureHistory.signaturesFor.1": "external",
     "a:unwritten.activate.1": "external",
     "a:unwritten.authorize.1": "external",
@@ -143,9 +145,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1819360,
+    "bytes": 1821372,
     "format": "tsl-report/1",
-    "sha256": "8fb8d2eb76da446a697ac594dd0ea15d04ecc421124012503734f73318bb47e1"
+    "sha256": "05de9e03c7648b64ef1462c1a23a0b8507275cc4a86018239fbe08ff7bb51c71"
   },
   "steps": {
     "audit": "pass",
