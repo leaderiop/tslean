@@ -69,3 +69,8 @@ Found on 2026-12-28: processor time is shared between the scopes of systemd firs
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T18:53Z · obj-O3-375 · claimed → claimed, two points of the review of a16a6959638695214
+- A scope that begins or ends inside the window of the measurement counts as busy (row "a group that is in one reading only"). This can only delay a start.
+- `ownStress` is there so that a gate that is ended by a signal takes its stress part with it (row in `tests/gate.test.ts`). That the stress part does not stand back comes from `belowGate`, not from `ownStress`.
+- Branch `tsl/T-P6-452-on-479`, together with T-P6-452. It is rebased once more when T-P6-479 is final.

@@ -110,3 +110,8 @@ The runner starts only from the command that made this check, with the same word
 **Not known yet:** whether the tracer (`ptrace`), `leftovers.test.ts` and the building of the tracer work in the box. Line 5 answers that before any mutant.
 
 **What the user decides:** (a) no hand mutants for T-P6-447 and T-P6-452, and the criterion says so; (b) the box and its check only, and its result is shown before any mutant; (c) the box, its check, and then the mutants in it.
+
+### 2026-12-28T18:53Z · obj-O3-375 · claimed → claimed, corrected after the review of a16a6959638695214
+- **Wrong above:** "Stays open: the time limit and the processes left in `measureInView`". Both are there: it gives `limitMs` to `runAlone`, which looks for what is left. Only a row that shows it was missing.
+- The review found one fault there: the run without the other files (`gone`) lost its reason, and its red was put on the declared list. Repaired in e6d510dde (branch `tsl/T-P6-452-on-479`), with a row for a process that is left alive only in that run. `tests/declared-inputs.test.ts` 26/26. There is no row for the time limit in `measureInView`.
+- The row was not seen red without the repair: that would be a hand mutant, and none runs before the owner has answered.
