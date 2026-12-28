@@ -64,6 +64,7 @@
   {"tsconfig":"packages/translate/test/fixtures/empty-list-as-an-argument/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/empty-list-at-a-union/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/empty-list-below-an-operator/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/equal-recursive-types/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/error-constructors/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/es-global-functions/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/every-test-is-a-boolean/tsconfig.json"},
