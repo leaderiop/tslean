@@ -11,6 +11,8 @@ priority: normal
 depends_on: [T-P6-439, T-P6-453]
 human_gate: null
 touches:
+  - ".harness/04-behavior-testing/README.md"
+  - ".harness/20-appendices/templates.md"
   - ".plan/PROTOCOL.md"
   - "fixtures/README.md"
   - "fixtures/provenance/**"
@@ -18,12 +20,13 @@ touches:
   - "scripts/lib/spec-changes.mjs"
   - "scripts/spec-changes-compare.mjs"
   - "scripts/spec-changes.mjs"
+  - "spec/changes/CCR-EL-501.md"
   - "tests/gate.test.ts"
   - "tests/spec-changes.test.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-501
 ---
 
 # T-P6-456 — One file for each fixture row
