@@ -3,7 +3,7 @@ id: T-P6-523
 title: "Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T15:12Z
 size: S
@@ -42,8 +42,8 @@ Measured at c8681b554, one run each on a busy machine:
 3. Compare the outcome of both forms on generated programs with chains, rings and branches.
 
 ## Acceptance criteria
-- [ ] Four times as many names take less than five times the steps, and a long chain of answering functions ends; each row is red on the old code.
-- [ ] No outcome, no assumption and no Lean text of a recorded or generated program changes. The exception: constants that are each other's value are refused by the translator, and no longer by the front end.
+- [x] Four times as many names take less than five times the steps, and a long chain of answering functions ends; each row is red on the old code.
+- [x] No outcome, no assumption and no Lean text of a recorded or generated program changes. The exception: constants that are each other's value are refused by the translator, and no longer by the front end.
 
 ## Out of scope
 - `evaluationBlocker`: T-P6-350 repairs it.
@@ -70,3 +70,11 @@ Measured at c8681b554, one run each on a busy machine:
 ### 2026-12-28T15:52Z · obj-O7 · an existing test is changed on purpose, 6aa8ac3b2
 - `packages/front/test/callback-signatures.test.ts`, the row of T-P6-303 for two constants in two modules that are each other's value. It expected `TSL-E241` for the two and for their user. That was the old search running out of stack. The point of the row stays: the search ends, and nothing of the circle gets through.
 - Now it says: both constants are extracted, their user is refused (`TSL-E309`), and the translator refuses both constants (`TSL-E511`). a16a6959638695214 found it red and proposed this form. The whole file is green: 105 of 105.
+
+### 2026-12-28T17:40Z · obj-O1-rev-262 · review → done
+- Verdict: APPROVED, code 9aeb30f23 (the same three commits as fb55bc4aa, 26d6f7f1d and 6aa8ac3b2, by range-diff). It holds for a rebase with the same content.
+- **Run by me, on fb55bc4aa:** 374,611 questions about 10,000 generated typed programs: the new form, the old one and a reference give the same answer, whatever the order of the questions. A part kept as whole, planted in a copy of my own, loses 677 of them. In untyped programs the new and the old form both lose about 1 % against the reference, and the new one loses none that the old one had; no accepted program has such types.
+- **Also by me:** four whole programs extracted by the old and the new form. Three are byte for byte the same, the fourth differs only by its circle of constants. `long-programs`, `function-parameter-determinism`, `callback-signatures` and `supplied-function-hand-off`: 255 of 256; the red row is the one of T-P6-303.
+- **Findings, repaired:** the outcome of function constants that are each other's value does change, against the first entry; the old row of T-P6-303 was red. The new row says what happens now, and that nothing of the circle is emitted.
+- **Run by the author, on 9aeb30f23:** the front tests, 15,491 of 15,491; `compare-outputs` against 122aeb8f8, no change in 703 programs, 2 without an end on both sides; step 89 and four quick checks, green.
+- Not run by me: the last two commits (read only) and the wide runs. The suites of the other packages come in the joint gate; `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
