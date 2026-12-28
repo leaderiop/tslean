@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { difference, jsonDifference, lineDifference, report } from "../scripts/compare-outputs.mjs"
+import { difference, exitCode, jsonDifference, lineDifference, report } from "../scripts/compare-outputs.mjs"
 import { childrenOf } from "../packages/drt/test/support/children.ts"
 import { compareOutputs, programsOf, refusePackagesAbove, unitOf, unitsNamedIn } from "../scripts/lib/output-baseline.mjs"
 import { MAX_AGE_MS, prune, readBlob, readResult, sha256, writeBlob, writeResult } from "../scripts/lib/output-store.mjs"
@@ -509,8 +509,8 @@ describe("a result that cannot be trusted is not stored", () => {
     fixture(B, "!untranslatable\n")
     expect((await compare()).throwing).toEqual([])
     commit()
-    expect(await compare()).toMatchObject({ changed: [], notCompared: [], throwing: [`${A}/tsconfig.json`, `${B}/tsconfig.json`], after: { ran: 0 } })
-    expect((await compare({ stage: "front" })).throwing).toEqual([`${A}/tsconfig.json`])
+    expect(await compare()).toMatchObject({ changed: [], notCompared: [], throwing: [{ program: `${A}/tsconfig.json`, stage: "front" }, { program: `${B}/tsconfig.json`, stage: "translate" }], after: { ran: 0 } })
+    expect((await compare({ stage: "front" })).throwing).toEqual([{ program: `${A}/tsconfig.json`, stage: "front" }])
     // Two stages that throw, one on each side, are a change.
     fixture(A, "!untranslatable\n")
     expect(await compare({ filters: [A] })).toMatchObject({ changed: [{ program: `${A}/tsconfig.json` }], throwing: [] })
@@ -531,7 +531,7 @@ describe("a result that cannot be trusted is not stored", () => {
     expect(first.changed[0]?.parts[0]?.to).toBe("front does not end within 0.5 s of processor time")
     expect(first.unfinished).toEqual([])
     commit()
-    expect(await compare({ limits })).toMatchObject({ changed: [], unfinished: [`${A}/tsconfig.json`], before: { ran: 0 }, after: { ran: 0 } })
+    expect(await compare({ limits })).toMatchObject({ changed: [], unfinished: [{ program: `${A}/tsconfig.json`, stage: "front" }], before: { ran: 0 }, after: { ran: 0 } })
     // Another limit is another question.
     expect(await ran({ limits: { front: 0.6, translate: 0.5 } })).toEqual([3, 0])
   })
@@ -588,6 +588,44 @@ describe("the outcome holds every value in full", () => {
     expect(outcomes(result).map(([, text]) => text?.split("\n")[2])).toEqual([undefined, "x Map[]", "x[] 1", "x Map [1,2]"])
   })
 
+  /** `depth` pairs, each of the one below it twice: 2^depth ways to the end. As source text. */
+  const chain = (depth: number, end: string) => `(() => { let x = ${end}; for (let i = 0; i < ${depth}; i++) x = [x, x]; return x })()`
+
+  it("a chain of 40 pairs has an end, is compared, and a change at its end is found (T-P6-562)", async () => {
+    fixture(A, `!value ${chain(40, '"here"')}\n`)
+    commit()
+    expect(await compare({ stage: "front", filters: [A] })).toMatchObject({ changed: [], unfinished: [] })
+    fixture(A, `!value ${chain(40, '"gone"')}\n`)
+    const result = await compare({ stage: "front", filters: [A] })
+    expect(result.unfinished).toEqual([])
+    expect(outcomes(result)).toHaveLength(1)
+    expect(outcomes(result)[0]?.[1]?.length).toBeLessThan(40_000)
+  })
+
+  it("a part that is shared reads as its copies do, and the root is not in the name of a long value", async () => {
+    // Below, at and above the length from which a value is written once.
+    const long = (end: string) => `{ at: ${end}, text: "${"x".repeat(5000)}" }`
+    const result = await pairs("value", [
+      [`(() => { const x = ${long("1")}; return [x, x] })()`, `[${long("1")}, ${long("1")}]`],
+      [`[${long("1")}, ${long("2")}]`, `[${long("2")}, ${long("1")}]`],
+      [chain(12, '"a"'), `[${chain(11, '"a"')}, ${chain(11, '"a"')}]`],
+    ])
+    // The TSIR of the stand-in has the source, so only the outcomes say what was read.
+    expect(outcomes(result).filter(([, text]) => text !== undefined).map(([program]) => program)).toEqual(["fixtures/v1/tsconfig.json"])
+    // A long value that holds the path of the checkout: the commit has a checkout of its own, the worktree is another one.
+    fixture(A, `!value { at: { file: process.cwd(), text: "${"x".repeat(5000)}" } }\n`)
+    commit()
+    expect(await compare({ stage: "front", filters: [A], base: "HEAD~1" })).toMatchObject({ changed: [{ program: `${A}/tsconfig.json` }] })
+    expect(await compare({ stage: "front", filters: [A], fresh: true })).toMatchObject({ changed: [], unlike: [] })
+  })
+
+  it("a long value stands once, below the fields that name it, and an item of a list in full", async () => {
+    const text = "x".repeat(5000)
+    const result = await pairs("fields", [["{}", `(() => { const x = { text: "${text}" }; return { a: [x, [x]], b: { x } } })()`]])
+    const written = `{"text":"${text}"}`
+    expect(outcomes(result)[0]?.[1]?.split("\n").slice(2)).toEqual([`a[] ${written}`, `a[] [#${sha256(written)}]`, `b {"x":#${sha256(written)}}`, `#${sha256(written)} = ${written}`])
+  })
+
   it("whatever is thrown is told in full", async () => {
     const result = await pairs("raise", [['"one"', '"two"'], ['Object.assign(new Error("x"), { code: 1 })', 'Object.assign(new Error("x"), { code: 2 })']])
     expect(outcomes(result).map(([, text]) => text)).toEqual(['front throws "two"', 'front throws Error {"name":"Error","message":"x","code":2}'])
@@ -628,6 +666,7 @@ describe("the command", () => {
       `NOT COMPARED, no answer: ${A}/tsconfig.json (front)`,
       "    before: front ends its process (its process ended with 7: )",
       "    after: front ends its process (its process ended with 7: )",
+      `the same error on both sides, no output: ${B}/tsconfig.json (front)`,
       `not the same answer twice, not stored: ${A}/tsconfig.json (front)`,
       `compare-outputs: 0 of 3 programs changed (outcome 0, TSIR 0, Lean 0); 0 new, 0 gone; 1 NOT COMPARED; 1 with an error thrown on both sides; ${base} → worktree; before ${after}\n`,
     ].join("\n")
@@ -639,6 +678,16 @@ describe("the command", () => {
     const { status, stdout } = start()
     expect(status).toBe(2)
     expect(stdout).toContain("1 of 3 programs changed")
+  })
+
+  it("a program without an end on both sides is named, and exit 3 where nothing else changed (T-P6-562)", () => {
+    const result = { programs: 3, changed: [], added: [], removed: [], notCompared: [], unfinished: [{ program: "b", stage: "translate" }], throwing: [], unlike: [], unsteady: [], before: { ran: 0, stored: 3 }, after: { ran: 0, stored: 3 } }
+    expect(exitCode(result)).toBe(3)
+    expect(exitCode({ ...result, unfinished: [] })).toBe(0)
+    expect(exitCode({ ...result, unfinished: [], throwing: [{ program: "c", stage: "front" }] })).toBe(0)
+    expect(exitCode({ ...result, changed: [{ program: "a", parts: [] }] })).toBe(1)
+    expect(exitCode({ ...result, notCompared: [{ program: "a", stage: "front", before: null, after: null }] })).toBe(2)
+    expect(exitCode({ ...result, unlike: ["a (front)"] })).toBe(2)
   })
 
   it("compares with the commit the branch started from, says what changed, and ends with one line", () => {
@@ -739,12 +788,14 @@ describe("its parts", () => {
 
   it("the report names the side that has an answer, and counts what has no output on both", () => {
     const side = { ran: 0, stored: 3 }
-    const result = { programs: 3, changed: [], added: [], removed: [], notCompared: [{ program: "a", stage: "front", before: null, after: "front ends its process" }], unfinished: ["b"], throwing: ["c"], unlike: [], unsteady: [], before: side, after: side }
+    const result = { programs: 3, changed: [], added: [], removed: [], notCompared: [{ program: "a", stage: "front", before: null, after: "front ends its process" }], unfinished: [{ program: "b", stage: "translate" }], throwing: [{ program: "c", stage: "front" }], unlike: [], unsteady: [], before: side, after: side }
     expect(report(result, { base: "1", head: null, lines: 3 }).split("\n")).toEqual([
       "NOT COMPARED, no answer: a (front)",
       "    before: an answer",
       "    after: front ends its process",
-      expect.stringContaining("; 1 NOT COMPARED; 1 without an end on both sides; 1 with an error thrown on both sides; "),
+      "NOT COMPARED, no end on both sides: b (translate)",
+      "the same error on both sides, no output: c (front)",
+      expect.stringContaining("; 1 NOT COMPARED; 1 NOT COMPARED, without an end on both sides; 1 with an error thrown on both sides; "),
     ])
   })
 

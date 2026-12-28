@@ -16,10 +16,12 @@
  * A program is a tsconfig below `packages/<pkg>/test/fixtures` or `fixtures`; a source no tsconfig names is not run. A result is
  * kept for all agents of the machine and used again only when nothing that made it has changed: `scripts/lib/output-baseline.mjs`.
  *
- * Exit 0: every program both sides have was compared, and none changed. 1: some did, each is listed. 2: no comparison, or one
+ * Exit 0: every program both sides have was compared, and none changed. 1: some did, each is listed. 3: none of those compared did,
+ * but some do not end on either side, so nothing is known of them: compare them by hand. 2: no comparison, or one
  * that cannot be trusted: a stored result was wrong, or a program gave no answer on a side (its process died or hung twice, or it
- * threw two different errors). A program only one side has is counted as new or gone and is no change. The last line is for the
- * handoff; it also counts the programs that have no output to compare, because they throw or do not end on both sides.
+ * threw two different errors). A program only one side has is counted as new or gone and is no change. One that throws
+ * the same error on both sides was compared: the error is its answer. Whatever the exit code, each program that does not end or throws
+ * is named. The last line is for the handoff.
  */
 import os from "node:os"
 import { pathToFileURL } from "node:url"
@@ -81,6 +83,13 @@ export function difference({ kind, from, to }, limit) {
 const kindsOf = ({ parts }) => [...new Set(parts.map(({ kind }) => kind))]
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`
 
+/** What the command says to a script: the header names each code. */
+export function exitCode({ unlike, notCompared, changed, unfinished }) {
+  if (unlike.length + notCompared.length > 0) return 2
+  if (changed.length > 0) return 1
+  return unfinished.length > 0 ? 3 : 0
+}
+
 export function report(result, { base, head, lines }) {
   const out = []
   for (const [index, entry] of result.changed.entries()) {
@@ -88,6 +97,8 @@ export function report(result, { base, head, lines }) {
     if (index < SHOWN) for (const part of entry.parts) out.push(`  ${part.kind}${part.kind === "outcome" ? ` of ${part.name}` : ""}`, ...difference(part, lines).map((line) => `    ${line}`))
   }
   for (const { program, stage, before, after } of result.notCompared) out.push(`NOT COMPARED, no answer: ${program} (${stage})`, ...[["before", before], ["after", after]].map(([name, failure]) => short(`    ${name}: ${failure ?? "an answer"}`)))
+  for (const { program, stage } of result.unfinished) out.push(`NOT COMPARED, no end on both sides: ${program} (${stage})`)
+  for (const { program, stage } of result.throwing) out.push(`the same error on both sides, no output: ${program} (${stage})`)
   for (const program of result.unsteady) out.push(`not the same answer twice, not stored: ${program}`)
   for (const program of result.unlike) out.push(`THE STORE WAS WRONG, and is corrected: ${program}`)
   const count = (kind) => result.changed.filter((entry) => kindsOf(entry).includes(kind)).length
@@ -97,7 +108,7 @@ export function report(result, { base, head, lines }) {
       `compare-outputs: ${result.changed.length} of ${plural(result.programs, "program")} changed (outcome ${count("outcome")}, TSIR ${count("TSIR")}, Lean ${count("Lean")})`,
       `${result.added.length} new, ${result.removed.length} gone`,
       ...(result.notCompared.length > 0 ? [`${result.notCompared.length} NOT COMPARED`] : []),
-      ...(result.unfinished.length > 0 ? [`${result.unfinished.length} without an end on both sides`] : []),
+      ...(result.unfinished.length > 0 ? [`${result.unfinished.length} NOT COMPARED, without an end on both sides`] : []),
       ...(result.throwing.length > 0 ? [`${result.throwing.length} with an error thrown on both sides`] : []),
       `${base.slice(0, 9)} → ${head === null ? "worktree" : head.slice(0, 9)}`,
       side("before", result.before),
@@ -142,7 +153,7 @@ async function main(argv) {
     const chosen = options(argv)
     const result = await compareOutputs({ ...chosen, log: (line) => console.error(`compare-outputs: ${line}`) })
     console.log(report(result, chosen))
-    return result.unlike.length + result.notCompared.length > 0 ? 2 : result.changed.length > 0 ? 1 : 0
+    return exitCode(result)
   } catch (error) {
     console.error(`compare-outputs: ${error.message}`)
     return 2

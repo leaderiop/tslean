@@ -448,7 +448,8 @@ async function outputsOf(side, programs, context) {
 
 /**
  * Compares the output of every program at `base` with that of the worktree at `root`, or of the commit `head`.
- * `stage` "front" or "translate" compares the output of one package only. A program of `notCompared` has a side with no answer.
+ * `stage` "front" or "translate" compares the output of one package only. A program of `notCompared` has a side with no answer, one of
+ * `unfinished` does not end on either side: whether it changed is not known. One of `throwing` throws the same error on both sides.
  */
 export async function compareOutputs({ root, base, head = null, filters = [], stage = null, parts, fresh = false, limits = LIMITS, hangs = hangsAfter, store = storeDirectory(), log = () => {} }) {
   const children = new Set()
@@ -486,7 +487,10 @@ export async function compareOutputs({ root, base, head = null, filters = [], st
       const unanswered = (name) => a[name].failed === NO_ANSWER || b[name].failed === NO_ANSWER
       const silent = context.stages.find(unanswered)
       if (silent !== undefined) notCompared.push({ program, stage: silent, before: failureText(a[silent]), after: failureText(b[silent]) })
-      for (const [failed, programs] of Object.entries(failedOnBoth)) if (context.stages.some((name) => a[name].failed === failed && b[name].failed === failed)) programs.push(program)
+      for (const [failed, programs] of Object.entries(failedOnBoth)) {
+        const stage = context.stages.find((name) => a[name].failed === failed && b[name].failed === failed)
+        if (stage !== undefined) programs.push({ program, stage })
+      }
       const parts = compared.filter((name) => !unanswered(name)).flatMap((name) => [
         { kind: "outcome", name, from: a[name].outcome, to: b[name].outcome },
         { kind: name === "front" ? "TSIR" : "Lean", name, from: a[name].text, to: b[name].text },

@@ -15,7 +15,7 @@ import { registerHooks } from "node:module"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { Worker } from "node:worker_threads"
-import { readBlob, writeBlob } from "./output-store.mjs"
+import { readBlob, sha256, writeBlob } from "./output-store.mjs"
 
 const root = process.cwd()
 const store = process.argv[2]
@@ -39,43 +39,86 @@ const neutral = (text) => text.replaceAll(escapedRoot, "<root>")
 /** A value this file has no complete spelling for. Its comparison would miss a change, so there is none. */
 class Unknown extends Error {}
 
-const inBraces = (value, keys, within) => `{${keys.map((key) => `${JSON.stringify(key)}:${spell(value[key], within)}`).join(",")}}`
+/** A nested value with a longer text than this is written once, below the text that it is in. */
+const WHOLE = 4000
 
 /**
- * A value in full: two values with the same text are the same. Plain data is spelled as JSON; what JSON has no word for gets one
+ * The words of one text: two values with the same text are the same. Plain data is written as JSON; what JSON has no word for gets one
  * without quotes, which no string can look like. The stack of an error is left out: it names lines of code that did not decide it.
+ *
+ * A value can be used in many places: a chain of 30 pairs has 2^30 ways to its end. So a long nested value stands as `#` and the hash
+ * of its text, and `below()` has that text, once. The name comes from what the value holds, never from what is shared: a copy of a part
+ * reads as the part itself.
  */
-function spell(value, within = []) {
-  if (typeof value === "string") return JSON.stringify(value)
-  if (typeof value === "bigint") return `${value}n`
-  if (typeof value === "number") return Object.is(value, -0) ? "-0" : String(value)
-  if (value === null || value === undefined || typeof value === "boolean") return String(value)
-  if (typeof value !== "object") throw new Unknown(`its result holds a ${typeof value}`)
-  if (within.includes(value)) throw new Unknown("its result holds a value that holds itself")
-  const inside = [...within, value]
-  const list = (items) => `[${items.map((item) => spell(item, inside)).join(",")}]`
-  const own = Reflect.ownKeys(value)
-  if (own.some((key) => typeof key === "symbol")) throw new Unknown("its result holds a field named by a symbol")
-  const type = Object.getPrototypeOf(value)
-  if (type === Object.prototype || type === null) return inBraces(value, own, inside)
-  // An array without holes and with no field of its own has its items and its length.
-  if (type === Array.prototype && own.length === value.length + 1) return list(value)
-  if (type === Map.prototype && own.length === 0) return `Map${list([...value])}`
-  if (type === Set.prototype && own.length === 0) return `Set${list([...value])}`
-  if (type === Date.prototype && own.length === 0) return `Date(${value.getTime()})`
-  if (type === RegExp.prototype && own.length === 1) return `RegExp(${JSON.stringify(String(value))},${value.lastIndex})`
-  if (value instanceof Error) return `${type.constructor.name} ${inBraces(value, [...new Set(["name", "message", ...own])].filter((key) => key !== "stack"), inside)}`
-  throw new Unknown(`its result holds a value of the class ${type.constructor?.name}`)
+function words() {
+  const known = new Map()
+  const texts = new Map()
+  const open = new Set()
+
+  function nested(value) {
+    if (typeof value !== "object" || value === null) return whole(value)
+    const before = known.get(value)
+    if (before !== undefined) return before
+    const text = whole(value)
+    const name = text.length > WHOLE ? `#${sha256(text)}` : text
+    if (name !== text) texts.set(name, text)
+    known.set(value, name)
+    return name
+  }
+
+  /** The value itself in full; what is nested in it may be a name. */
+  function whole(value) {
+    // The root goes before a name is made: a name must be the same in every checkout.
+    if (typeof value === "string") return neutral(JSON.stringify(value))
+    if (typeof value === "bigint") return `${value}n`
+    if (typeof value === "number") return Object.is(value, -0) ? "-0" : String(value)
+    if (value === null || value === undefined || typeof value === "boolean") return String(value)
+    if (typeof value !== "object") throw new Unknown(`its result holds a ${typeof value}`)
+    if (open.has(value)) throw new Unknown("its result holds a value that holds itself")
+    open.add(value)
+    const text = ofObject(value)
+    open.delete(value)
+    return text
+  }
+
+  const list = (items) => `[${items.map(nested).join(",")}]`
+  const inBraces = (value, keys) => `{${keys.map((key) => `${neutral(JSON.stringify(key))}:${nested(value[key])}`).join(",")}}`
+
+  function ofObject(value) {
+    const own = Reflect.ownKeys(value)
+    if (own.some((key) => typeof key === "symbol")) throw new Unknown("its result holds a field named by a symbol")
+    const type = Object.getPrototypeOf(value)
+    if (type === Object.prototype || type === null) return inBraces(value, own)
+    // An array without holes and with no field of its own has its items and its length.
+    if (type === Array.prototype && own.length === value.length + 1) return list(value)
+    if (type === Map.prototype && own.length === 0) return `Map${list([...value])}`
+    if (type === Set.prototype && own.length === 0) return `Set${list([...value])}`
+    if (type === Date.prototype && own.length === 0) return `Date(${value.getTime()})`
+    if (type === RegExp.prototype && own.length === 1) return `RegExp(${JSON.stringify(String(value))},${value.lastIndex})`
+    if (value instanceof Error) return `${type.constructor.name} ${inBraces(value, [...new Set(["name", "message", ...own])].filter((key) => key !== "stack"))}`
+    throw new Unknown(`its result holds a value of the class ${type.constructor?.name}`)
+  }
+
+  return { whole, below: () => [...texts].map(([name, text]) => `${name} = ${text}`) }
 }
 
-/** Every field of a result, one line for each item of a list or a map. */
-const lines = (result) =>
-  Object.entries(result).flatMap(([field, value]) => {
-    const whole = spell(value)
-    if (Array.isArray(value) && value.length > 0) return value.map((item) => `${field}[] ${spell(item)}`)
-    if (value instanceof Map && value.size > 0) return [...value].map((entry) => `${field} Map ${spell(entry)}`)
-    return [`${field} ${whole}`]
+const spell = (value) => {
+  const { whole, below } = words()
+  return [whole(value), ...below()].join("\n")
+}
+
+/** Every field of a result, one line for each item of a list or a map, and below them the long values that they name. */
+function lines(result) {
+  const { whole, below } = words()
+  const fields = Object.entries(result).flatMap(([field, value]) => {
+    // What a list or a map has besides its items is refused with the whole of it, whose own names are not needed.
+    words().whole(value)
+    if (Array.isArray(value) && value.length > 0) return value.map((item) => `${field}[] ${whole(item)}`)
+    if (value instanceof Map && value.size > 0) return [...value].map((entry) => `${field} Map ${whole(entry)}`)
+    return [`${field} ${whole(value)}`]
   })
+  return [...fields, ...below()]
+}
 
 const keep = (text) => writeBlob(store, text)
 
