@@ -198,6 +198,9 @@ export function mutantKeys({ repo, root, corpus, scope, prog, mutantLean, settin
   const code = reader(repo)
   const read = root === repo ? code : reader(root)
   const inputs = { program: {}, shared: {} }
+  /** Asked once, as every other file is read once: {@link gateView} reads all goldens each time (T-P6-569). */
+  let asked
+  const goldens = () => (asked ??= { view: gateView(root) }).view
   const set = (part, entries) => {
     const h = setHash(entries)
     inputs[part][h] ??= sorted(entries)
@@ -231,7 +234,7 @@ export function mutantKeys({ repo, root, corpus, scope, prog, mutantLean, settin
       const line = new RegExp(`TsLeanCorpus\\.(?:Oracle\\.)?${lean.slice("TsLeanCorpus.".length).replace(/\./g, "\\.")}\\.`)
       entries[`table of ${path}`] = sha((read.text(ROOT_ORACLE) ?? ABSENT).split("\n").filter((l) => line.test(l)).map((l) => l.replace(/^\s*(\+\+\s*)?/, "")).join("\n"))
     }
-    const view = gateView(root)
+    const view = goldens()
     // The TSIR of the module and of every module whose declarations it names (a type of a parameter, a call).
     const tsir = new Set([path])
     for (const at of tsir) for (const other of view?.texts.keys() ?? []) if (view.texts.get(at)?.includes(`:${other}#`)) tsir.add(other)
@@ -266,7 +269,7 @@ export function mutantKeys({ repo, root, corpus, scope, prog, mutantLean, settin
   const libraryOf = memo((modules, buggy) => {
     const files = new Set(modules.replace(/^!/, "").split(" ").filter((m) => m !== "").flatMap(leanFilesOf))
     for (const f of leanClosure(read, [...leanImports(oracleFrame(read.text(ROOT_ORACLE) ?? "")), ...(buggy ? leanImports(mutantLean) : [])])) files.add(f)
-    return { ...hashes(read, [...files].filter((f) => !isCorpus(f))), [`${ROOT_ORACLE} without its modules`]: sha(oracleFrame(read.text(ROOT_ORACLE) ?? ABSENT)), "the versions of the TSIR": (gateView(root)?.versions ?? [ABSENT]).join(" ") }
+    return { ...hashes(read, [...files].filter((f) => !isCorpus(f))), [`${ROOT_ORACLE} without its modules`]: sha(oracleFrame(read.text(ROOT_ORACLE) ?? ABSENT)), "the versions of the TSIR": (goldens()?.versions ?? [ABSENT]).join(" ") }
   })
 
   /** The generated files of the synthetic program (every one its oracle is built from) and what it is made of. */
@@ -285,7 +288,7 @@ export function mutantKeys({ repo, root, corpus, scope, prog, mutantLean, settin
 
   const programSet = memo((id, modules, escalated) => set("program", {
     ...Object.assign({}, ...modules.map((m) => moduleInputs(m))),
-    ...(escalated ? { "nightly case count": String(gateView(root)?.nightlyCases ?? ABSENT) } : {}),
+    ...(escalated ? { "nightly case count": String(goldens()?.nightlyCases ?? ABSENT) } : {}),
   }))
   const sharedSet = memo((id, make, node) => set("shared", { ...make(), node }))
 

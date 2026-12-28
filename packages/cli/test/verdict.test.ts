@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanInspection, LeanProgram, LeanToolchain } from "../src/lean/index.ts"
-import { auditAndIntrospect, verdictProgram, auditLibrary, introspect } from "../src/lean/judge.ts"
+import { auditAndIntrospect, verdictProgram, auditLibrary, introspect, workspaceMarks } from "../src/lean/judge.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
 import type { SourceMapEntry } from "@ts-lean/translate"
 import { step } from "../src/pipeline/steps.ts"
@@ -219,8 +219,20 @@ for (const [what, [text, header]] of Object.entries(PLANTED)) {
 }
 
 describe("the one run in the real Lean", { timeout: 900000 }, () => {
-  const lean = processToolchain(resolveLake())
+  const real = processToolchain(resolveLake())
   let dir = ""
+  const answers = new Map<string, LeanInspection>()
+  /** Several rows ask Lean the same of the same libraries. The same program is run once, as long as no file of the package
+   * has changed: compiled, source or setting (T-P6-569). */
+  const lean: LeanToolchain = {
+    ...real,
+    inspect(workspace, program) {
+      const key = JSON.stringify([workspace, program, [...workspaceMarks(workspace)]])
+      const run = answers.get(key) ?? real.inspect(workspace, program)
+      answers.set(key, run)
+      return run
+    },
+  }
   beforeAll(() => {
     dir = lakePackage(SOURCES)
     const run = lean.build(dir, Object.keys(SOURCES))

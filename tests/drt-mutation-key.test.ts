@@ -195,6 +195,26 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     expect([...named.keys()].some((id) => id.startsWith("apps/iterative-role-names.ts#"))).toBe(true)
   })
 
+  it("one calculation reads each golden once, and takes no text that comes while it is under way (T-P6-569)", () => {
+    const file = join(root, `${goldens}/${LATTICE}`)
+    const original = readFileSync(file, "utf8")
+    const { lean, all } = enumerateMutants(root, corpusFiles(root))
+    const parse = vi.spyOn(JSON, "parse")
+    try {
+      const keys = mutantKeys({ repo: root, root, corpus: lean, scope: scopeOf(lean), prog: program, mutantLean: MUTANT_LEAN, settings })
+      const keyOf = (m: Mutant): MutantKey => keys.keyOf(m, { escalated: false, node: "v0" })
+      // First every mutant but those of the lattice, whose keys are asked for after the change.
+      const lattice = (m: Mutant): boolean => m.id.startsWith("apps/label-lattice.ts#")
+      const others = all.filter((m) => !lattice(m) && !synthetic(m) && !covering("LabelLattice").includes(m.id))
+      const now = new Map(others.map((m) => [m.id, keyOf(m)]))
+      expect(parse.mock.calls.filter(([text]) => text === original)).toHaveLength(1)
+      writeFileSync(file, moveCode(original))
+      for (const m of all) now.set(m.id, keyOf(m))
+      expect(compare(before, now).size).toBe(0)
+    } finally {
+      writeFileSync(file, original)
+    }
+  })
   it("the assumptions of a module, and what the manifest says of the project: none; its versions are an input of every mutant of the corpus", () => {
     expect(plant(`${goldens}/${LATTICE}`, edited((m) => ({ ...m, assumptions: [] }))).size).toBe(0)
     expect(plant(`${goldens}/${LATTICE}`, edited((m) => ({ ...m, assumptions: [...(m.assumptions as object[]), { id: "a:planted", k: "realm", note: "planted" }] }))).size).toBe(0)
