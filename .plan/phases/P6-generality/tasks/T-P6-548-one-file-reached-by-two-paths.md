@@ -3,23 +3,25 @@ id: T-P6-548
 title: "One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-a091
+claimed_at: 2026-12-28T19:22Z
 size: M
 priority: critical-path
 depends_on: [T-P6-545]
 human_gate: null
 touches:
   - "packages/front/src/project.ts"
-  - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/compiler-options.ts"
   - "packages/front/test/linked-files.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/subset/002-supported-subset-v1.md"
+  - "spec/changes/CCR-EL-545.md"
+  - "packages/front/src/diagnostics.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-545
 ---
 
 # T-P6-548 — One file has one state
