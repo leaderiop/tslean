@@ -193,9 +193,10 @@ const WRITERS_NAMED: ReadonlyMap<string, readonly WriteKind[]> = (() => {
 const LITERALS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral])
 
 /** The names of the members that give a function its `this`. */
+const CHOOSERS_NAMED: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.facts.choosesThisAt !== null && row.ref.placement !== "constructor").map((row) => row.ref.member))
+
 /** A member with one of these names gives back what it is read out of. */
 const GIVES_ITSELF: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, facts }) => ref.placement === "instance" && facts.result.k === "operand" && facts.result.operand === "receiver").map((row) => row.ref.member))
-const CHOOSERS_NAMED: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.facts.choosesThisAt !== null && row.ref.placement !== "constructor").map((row) => row.ref.member))
 
 const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
 
