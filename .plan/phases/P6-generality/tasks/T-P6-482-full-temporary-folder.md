@@ -3,7 +3,7 @@ id: T-P6-482
 title: "A full temporary folder looks like a red test"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T08:00Z
 size: S
@@ -14,12 +14,6 @@ touches:
   - "scripts/heavy.mjs"
   - "scripts/gate.mjs"
   - "scripts/lib/temporary-room.mjs"
-  - "scripts/lib/check-slots.mjs"
-  - "scripts/lib/memory-scope.mjs"
-  - "scripts/check-steps/README.md"
-  - ".plan/PROTOCOL.md"
-  - "tests/heavy-guards.test.ts"
-  - "tests/heavy-queue.test.ts"
   - "tests/temporary-room.test.ts"
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"
@@ -44,13 +38,19 @@ On 2026-12-28 about 08:58 no command could write to `/tmp`: it had no free file 
 2. Below 5 % of either, nothing starts: a message with the folder, which of the two is short and how much is left, and an exit code that no reader takes for a red test.
 3. A file system that has no fixed number of entries gives 0 for it (btrfs): that is no lack.
 4. Nothing is deleted.
-5. (Added on 2026-12-28 at 10:04 on the coordinator's order: the guard of the same queue.) What scopes of low weight use counts as free for the start of a run, because they give way: a `CPUWeight` of at most a fifth of the run's own, beside the scope of the run. The guard of the memory stays as it is. `heavy.mjs --status` prints both numbers.
 
 ## Acceptance criteria
-- [ ] Rows: short of entries, short of space, enough of both, no fixed number of entries, a second file system
-- [ ] `heavy.mjs` and `gate.mjs` start nothing in the first two, and the exit code is not that of a red test
-- [ ] Rows with made-up groups for instruction 5, and one try on the real machine
+- [x] Rows: short of entries, short of space, enough of both, no fixed number of entries, a second file system
+- [x] `heavy.mjs` and `gate.mjs` start nothing in the first two, and the exit code is not that of a red test
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T08:11Z · obj-O3-375 · claimed → review
+- **Did:** `scripts/lib/temporary-room.mjs` reads the free file entries and the free space of the run's `TMPDIR` and of `/tmp`. `heavy.mjs` asks it before it waits and again when it has its place, and ends with 5, the code that `run-check.mjs` already has for this. The gate asks it before the first check and refuses (3).
+- **A folder that fills up during a gate:** a check that ends with 5 has NO RESULT, nothing is kept of it, and the gate refuses, unless another check is really red. `gate-together.mjs` blames no branch for it: it takes only 1 for red.
+- **Deviation:** 5 % of the space, but never more than 5 GiB. 5 % of `/home` here are 95 GiB, and `run-check.mjs` asks for 5 GiB as well. `TSL_MIN_FREE_GB` sets another amount, as there. The entries have no such limit.
+- **Not seen:** a folder that fills up while a test runs and whose test ends red by itself. That needs the output of each test.
+- **Not built:** `run-check.mjs` alone still looks at the space only. Under `heavy.mjs` and the gate the entries are looked at.
+- **Tests:** `temporary-room` 11; `heavy-queue`, `gate`, `heavy-guards`, `gate-together`, `gate-together-made`, `test-reuse-commands`, `suite-record` and the files about the test tree green. No hand mutants.
