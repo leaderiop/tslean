@@ -112,5 +112,5 @@ Another set of 34 files, small process: wall 163 and 131 s, processor 354 and 32
 - **Not run by anybody:** the whole suite as processes. Main's full check is that run. It has to show the files and rows of `vitest list` for its commit, and its highest memory against 40 GiB; about 20 GiB at 8 workers is computed, not measured.
 
 ### 2026-12-29 · obj-O2 · landed
-- In main be8d0de0d, all 33 checks of the joint gate green, so each suite of the gate has now run with processes, one suite at a time: cli 1,313 s, translate 1,941 s, front (first part) 916 s, script tests 738 s, with other work on the machine.
+- In main be8d0de0d, all 33 checks of the joint gate green, so each suite has now run with processes, as runs of their own side by side, and with other work on the machine: cli 1,313 s (76 files, highest memory 13.4 GiB of its limit of 16), translate 1,941 s (400 files, 7.9 GiB), front, whole, 916 s (316 files, 4.5 GiB), script tests 738 s.
 - **Still owed by main's full check**: the whole suite in one run; its files and rows against `vitest list`; its highest memory against 40 GiB; the time of the drt-primitive-unions tests.
