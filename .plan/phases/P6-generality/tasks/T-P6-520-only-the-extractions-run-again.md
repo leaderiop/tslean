@@ -3,9 +3,9 @@ id: T-P6-520
 title: "After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-rev-409
+claimed_at: 2026-12-28T15:58Z
 size: L
 priority: critical-path
 depends_on: [T-P6-519]
@@ -113,3 +113,7 @@ A change that makes the front end slower or hungrier with the same output: the t
 **Known limit, added:** state that the front end keeps from one request to the next in one process. The extractions run again in another order and beside others, so they do not show a change that brings such a leak. Only the daily check without reuse does.
 
 Each of 1 to 7 has a row. The order stays: the note, the line of the tracer and the count come first, and the count can end the task.
+
+### 2026-12-28T15:58Z · obj-O3-rev-409 · design approved by obj-O3-375, claimed
+- Point 2 is narrower, on the reviewer's word: only a string that names a path of `packages/front/src` makes the file run, or one that names `packages/front` alone or a folder above it that is walked. A changed fixture of `packages/front/test` makes the file run already, as an input of its own.
+- The count comes first, with a patch that does not land: it can end the task.
