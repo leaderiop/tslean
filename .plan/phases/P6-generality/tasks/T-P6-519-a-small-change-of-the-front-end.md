@@ -85,15 +85,13 @@ Rows from the log of an earlier check, counts from one probe of 24 s. Scaled to 
 5. A repair that saves processor seconds comes before one that only saves time.
 
 ## Acceptance criteria
-- [ ] Two full checks of one commit on a quiet computer: the second takes less than 60 s (from T-P6-493; 102 s there)
-- [ ] The same line in the same file, before and after this task, on a quiet computer: wall time and processor seconds of both are in the handoff, and both are lower
-- [ ] The repeats of the study are gone, with the same rows, the same faults and the same checks; scale-sweep says when a row measured again
+The timed criteria, the larger number of files, what waits for T-P6-371, and two of the five longest files are in T-P6-526, on the coordinator's order.
+- [x] The repeat that the study found in scale-sweep is gone, with the same rows and the same checks; it says when a row measured again
 - [x] A lazy import that the run does not load is no input: the four rows above, and `prove` is green for every file that lost an input
 - [x] The limit that held at 9 of 32 processors is named with its measurement
-- [ ] For each of the five longest files: what it did more than once, and what became of it
-- [ ] The number of files that the change concerns, before and after T-P6-371, and the imports that bring in the others
+- [x] For `library-takes-no-part`, `verdict` and `scale-sweep`, three of the five longest files: what was done for nothing or more than once, and what became of it
 - [x] For 71, 81, 88 and 89: the input that ends the reuse, and whether the step needs it
-- [ ] The number of tests is not smaller than before, and no declared input is a guess
+- [x] The number of tests is not smaller than before, and no declared input is a guess
 
 ## Out of scope
 - The import cycle itself: T-P6-371
@@ -119,3 +117,9 @@ Rows from the log of an earlier check, counts from one probe of 24 s. Scaled to 
 **Found beside it:** `tests/memory-scope.test.ts` read the output of a run at `exit`, when its last lines can still be in the pipe. Red once under load, with the right exit code; it waits for `close` now.
 
 **Open:** the two timed checks; point 3 after T-P6-371; the join with T-P6-479, where `measure` has to hand on `opened: log.opened`.
+
+### 2026-12-28T17:40Z · obj-O3-rev-409 · split on the coordinator's order; what lands here
+- **Lands:** the lazy import, the row of `library-takes-no-part` in a file of its own, the chain of `scale-sweep` extracted once, the end of a run in `memory-scope.test.ts`, and the setup files below.
+- **Goes to T-P6-526:** `scripts/lib/room-for-more.mjs` and all that the entry above says of a number of files above 8. A run keeps its fixed number here.
+- **The setup files** (found by obj-O3-375): since T-P6-464 vitest loads `no-defects.ts` before each test file, and no declared list named it. A test file with a list written by hand was red in its view and had no record, so it ran twice there and once more in vitest at each check. `declaredList` now takes `setupFiles` from the settings of the run, with what they import. Row: such a file has a key, and a change of what its setup imports makes it run. Measured here: `load-flakes` and `test-record` have a key again; the other files were not measured.
+- **Not timed.** How much a check saves is for T-P6-526. From the records: 12 files lost an input, among them `library-takes-no-part` and `verdict`, 654 of the 4,266 s that ran after the one comment line.
