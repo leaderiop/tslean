@@ -222,7 +222,8 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
   }, 60_000)
 
   it("case 5: a function whose strings fit in depth encodes byte-identically to main", () => {
-    // Golden sha256 of each script, captured from main's encode.ts (caa941ed) before the change.
+    // Golden sha256 of each script, captured from main's encode.ts (caa941ed) before the change. Since T-P6-448
+    // the declaration of the module's record, which none of them uses, is left out; nothing else differs.
     const shortLit = guarded("shortLit", eq(v("s", STR), s("ab")))
     const shortLen = guarded("shortLen", op("gt", len(v("s", STR)), n(2)))
     const arr = moduleOf(
@@ -231,10 +232,10 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
       [iff(and(eq(v("s", STR), s("abc")), op("gt", len(v("xs", { k: "array", elem: STR, readonly: true } as TsirType)), n(1))), [ret(n(-1))]), ret(n(0))],
       [ge0],
     )
-    expect(scriptHash(shortLit, "shortLit", 3)).toBe("62678e9c55985de82fb04726266e41ea508ae9278d74ef629ee4d7e28b1182d2")
-    expect(scriptHash(shortLen, "shortLen", 3)).toBe("c93404e95a4cb70a468661faddfc060419940f16e1b870ad42f2c808a7501c10")
-    expect(scriptHash(priceOf(true), "price", 5)).toBe("fc34aa076d0ad335b019a37f98d95a0326f6ab280e3a6d42c853f9e9077671e3")
-    expect(scriptHash(arr, "arr", 3)).toBe("850a6c4835a4a638c96027541e481dcecbb5a6176857924c9922a16bfdb5931f")
+    expect(scriptHash(shortLit, "shortLit", 3)).toBe("81e56560f9cb55c191628bd15901f530d3a62fe59c4428679b806264866a79fb")
+    expect(scriptHash(shortLen, "shortLen", 3)).toBe("2fc3b0515f53fbcea718fc21099891bc99b7b8b3cc73a991b6a6a71a85e9bcf3")
+    expect(scriptHash(priceOf(true), "price", 5)).toBe("6b3a9fd4361f17c01831b127e8d2ad9b30337e53a156d9c71773f6430099d30f")
+    expect(scriptHash(arr, "arr", 3)).toBe("c5248389b257910c37419d66e7951c31d81ccdb96636d3726a8d2c31c535e322")
   })
 
   it("case 6: localization reports the smallest unroll depth without dropping a counterexample that needs L = 5", async () => {

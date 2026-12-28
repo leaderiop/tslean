@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import { SCHEMA_VERSION, SHARED_TYPE_MIN, decodeTsirModule, sharedTypeName, toCanonicalJson, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TslValue } from "@ts-lean/tsir"
 import { codecView, leanDecoder, leanEncoder } from "../src/codec.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
+import { TYPE_TREE_LIMIT, typeTree } from "../src/large-types.ts"
 import { indexProgram } from "../src/program.ts"
 import { typeText, typeTextKey } from "../src/shapes.ts"
 import { holdsVoid } from "../src/void-values.ts"
@@ -15,6 +16,14 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 import { ENDS, NotOfItsType, endGuard, leanTerm, numberTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
+
+/** Lean's compiler does not end on 30 levels, so they are refused (T-P6-448). What this file reads of them is how our text grows. */
+const withoutLimit = (): void => {
+  typeTree.limit = Infinity
+}
+afterEach(() => {
+  typeTree.limit = TYPE_TREE_LIMIT
+})
 
 /** T-P6-382: the Lean text of a tuple or a function type that repeats a part was written out at every mention, so it doubled with every
  * level. A large one is an `abbrev` among the shapes of the program now, and a small one is written as before. */
@@ -288,6 +297,7 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
   })
 
   it("30 levels are a text that grows by a constant for each of them", async () => {
+    withoutLimit()
     const mod = await moduleAt(`${DIR}/deep.ts`)
     const lines = moduleText(mod)
     for (const name of ["swap", "pick", "apply", "held", "updated", "guarded", "box", "generic"]) expect(textOf(lines.join("\n"), name).length).toBeLessThan(2000)
@@ -304,6 +314,7 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
   })
 
   it("an alias in the group of a recursive record is read once, whatever its type repeats, and one that holds itself is not followed", () => {
+    withoutLimit()
     const num: TsirType = { k: "num" }
     const deep = Array.from({ length: 30 }).reduce<TsirType>((t) => ({ k: "tuple", elems: [t, t], readonly: true }), num)
     const [node, held]: readonly TsirType[] = [{ k: "ref", decl: "t:edges.ts#Node" }, { k: "ref", decl: "t:edges.ts#Held" }]
@@ -339,6 +350,7 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
   })
 
   it("a refusal says no more of a large type than that it is there", async () => {
+    withoutLimit()
     const outcomes = [...translate((await recorded(`${DIR}/tsconfig.json`)).program.modules).declarations.values()].filter((d) => d.status === "refused")
     const details = outcomes.map((d) => ("detail" in d ? String(d.detail) : ""))
     expect(details).toHaveLength(3)

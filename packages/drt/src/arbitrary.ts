@@ -170,10 +170,14 @@ function declGraph(
   into: Map<TypeId, TsirTypeDecl>,
 ): void {
   const types = codec.types
+  const met = new Set<TsirType>()
   const each = function* (parts: readonly TsirType[]): Walk<void> {
     for (const part of parts) yield* deeper(visit(part))
   }
   const visit = function* (t: TsirType): Walk<void> {
+    // A tuple can hold one type at many places (T-P6-448).
+    if (met.has(t)) return
+    met.add(t)
     switch (t.k) {
       case "ref": {
         if (into.has(t.decl)) return
@@ -302,19 +306,92 @@ function heldBy(types: readonly TsirType[]): ReadonlySet<TypeId> {
 
 /** The rank of a type under `ranks` (see `finiteRanks`); `undefined` when the
  * type has no finite value. */
-function typeRank(ty: TsirType, ranks: ReadonlyMap<TypeId, number>): number | undefined {
+function typeRank(ty: TsirType, ranks: ReadonlyMap<TypeId, number>, met = new Map<TsirType, number | undefined>()): number | undefined {
   switch (ty.k) {
     case "ref": return ranks.get(ty.decl)
     case "tuple": {
-      let highest = 0
+      // One type can be at many places of it: each is asked once (T-P6-448).
+      if (met.has(ty)) return met.get(ty)
+      let highest: number | undefined = 0
       for (const elem of ty.elems) {
-        const rank = typeRank(elem, ranks)
-        if (rank === undefined) return undefined
-        highest = Math.max(highest, rank)
+        const rank = typeRank(elem, ranks, met)
+        highest = rank === undefined || highest === undefined ? undefined : Math.max(highest, rank)
       }
+      met.set(ty, highest)
       return highest
     }
     default: return 0
+  }
+}
+
+/** The most values one generated value is made of (T-P6-448). A type that mentions another twice has a value of it for each path, and every
+ * sample is a tree (EL-COMP-009 §8.7), so a chain of 30 such types has no value that fits in memory. */
+export const VALUE_LIMIT = 100_000
+
+/** How many values a value of a type is made of: the smallest one, and about how many one has that {@link buildTypeAt} draws at a level (no
+ * less than any part of it, so the parts fit where the whole does). */
+class Sizes {
+  readonly #decls: ReadonlyMap<TypeId, TsirTypeDecl>
+  readonly #ranks: ReadonlyMap<TypeId, number>
+  readonly #maxLength: number
+  /** By the level; -1 for the smallest values. */
+  readonly #known = new Map<number, Map<TsirType | TypeId, number>>()
+
+  constructor(decls: ReadonlyMap<TypeId, TsirTypeDecl>, ranks: ReadonlyMap<TypeId, number>, maxLength: number) {
+    this.#decls = decls
+    this.#ranks = ranks
+    this.#maxLength = maxLength
+  }
+
+  smallest(ty: TsirType): number {
+    return this.#type(ty, -1)
+  }
+
+  /** The deepest level, `from` at most, at which a drawn value of `ty` keeps to {@link VALUE_LIMIT}; -1 when only a smallest one does. */
+  level(ty: TsirType, from: number): number {
+    let level = from
+    while (level >= 0 && this.#type(ty, level) > VALUE_LIMIT) level -= 1
+    return level
+  }
+
+  #once(key: TsirType | TypeId, level: number, size: () => number): number {
+    const known = this.#known.get(level) ?? new Map<TsirType | TypeId, number>()
+    this.#known.set(level, known)
+    let found = known.get(key)
+    if (found === undefined) known.set(key, (found = size()))
+    return found
+  }
+
+  #type(ty: TsirType, level: number): number {
+    const some = (part: TsirType, times = Math.max(1, this.#maxLength / 2)): number => (level < 0 ? 1 : 1 + times * this.#type(part, level))
+    switch (ty.k) {
+      case "tuple": return this.#once(ty, level, () => ty.elems.reduce((sum, elem) => sum + this.#type(elem, level), 1))
+      case "array": return some(ty.elem)
+      case "map": return some(ty.value)
+      case "option": return some(ty.some, 1)
+      // At level 0 a reference is a smallest value.
+      case "ref": return this.#decl(ty.decl, level <= 0 ? -1 : level - 1)
+      default: return 1
+    }
+  }
+
+  #decl(id: TypeId, level: number): number {
+    const decl = this.#decls.get(id)
+    const rank = this.#ranks.get(id)
+    if (decl === undefined || rank === undefined) return 0
+    return this.#once(id, level, () => {
+      switch (decl.k) {
+        case "enum": return 1
+        case "alias": return this.#type(decl.target, level)
+        // Every member is a leaf, or an array of them, but the record.
+        case "typeofUnion": return level < 0 ? 1 : Math.max(...decl.members.map((member) => this.#type(member, level)))
+        case "union": {
+          const variants = decl.variants.filter((variant) => (level < 0 ? this.#ranks.get(variant.record) === rank - 1 : this.#ranks.has(variant.record)))
+          return Math.max(...variants.map((variant) => this.#decl(variant.record, level)))
+        }
+        case "record": return decl.fields.reduce((sum, field) => sum + (!field.optional ? this.#type(field.type, level) : level < 0 ? 0 : this.#type(presentType(field.type), level)), 1)
+      }
+    })
   }
 }
 
@@ -667,6 +744,22 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
   return taggedRecord(decl, fc.record(model, { requiredKeys: required }), b)
 }
 
+function boundsOf(ty: TsirType, codec: ValueCodec, maxLength: number): { readonly decls: ReadonlyMap<TypeId, TsirTypeDecl>; readonly ranks: ReadonlyMap<TypeId, number>; readonly sizes: Sizes } {
+  const decls = new Map<TypeId, TsirTypeDecl>()
+  declGraph(ty, codec, decls)
+  const ranks = finiteRanks(decls)
+  return { decls, ranks, sizes: new Sizes(decls, ranks, maxLength) }
+}
+
+/** The depth {@link arbitraryFor} draws the values of `ty` to because deeper ones would be too large (T-P6-448); -1 when it draws only the
+ * smallest ones, `undefined` when it draws them as deep as those of any type. */
+export function shallowerDepth(ty: TsirType, codec: ValueCodec): number | undefined {
+  const { ranks, sizes } = boundsOf(ty, codec, DEFAULT_MAX_LENGTH)
+  if (typeRank(ty, ranks) === undefined) return undefined
+  const level = sizes.level(ty, DEFAULT_MAX_DEPTH)
+  return level === DEFAULT_MAX_DEPTH ? undefined : level
+}
+
 /** Build a fast-check arbitrary for every `TsirType` the model supports.
  *
  * Numbers are weighted toward special and boundary values, strings include
@@ -706,10 +799,11 @@ export function arbitraryFor(
   // The form decides first: a type without one is refused with the codec's own
   // text (the oracle's refusal, byte for byte), a raw position has no generator.
   formAt(ty, codec)
-  const decls = new Map<TypeId, TsirTypeDecl>()
-  declGraph(ty, codec, decls)
-  const ranks = finiteRanks(decls)
+  const { decls, ranks, sizes } = boundsOf(ty, codec, maxLength)
   if (typeRank(ty, ranks) === undefined) throw noFiniteValue(ty, decls)
+  const least = sizes.smallest(ty)
+  if (least > VALUE_LIMIT) throw new Error(`not compared with Node beyond ${VALUE_LIMIT} parts of a value, and the smallest value of the type ${ty.k === "ref" ? decls.get(ty.decl)!.name : ty.k} has ${least < 1e6 ? least : least.toExponential(1)}`)
+  const level = sizes.level(ty, maxDepth)
   return fc
     .letrec(
       (tie) => {
@@ -724,7 +818,7 @@ export function arbitraryFor(
             if (ranks.has(id)) nodes[refKey(id, level)] = buildDeclAt(decl, level, b)
           }
         }
-        nodes.__root = buildTypeAt(ty, maxDepth, b, options.pool)
+        nodes.__root = level < 0 ? smallestType(ty, b, options.pool) : buildTypeAt(ty, level, b, options.pool)
         return nodes
       },
     )

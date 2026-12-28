@@ -1211,6 +1211,16 @@ are drawn as follows, under the declaration's seed (§8.6), and every sample
 still inhabits its declared types (a sample that does not is a `harness`
 failure, §8.1):
 
+- **Types whose values are too large** (T-P6-448). Every sample is a tree, so a
+  type that mentions the next one twice has a value for each path: 30 levels
+  of `readonly [T1, T1]` have one of 2^31 parts. A generated value keeps to
+  about 100,000 parts, by an estimate that counts an optional value as present
+  and a list at its mean length. A parameter that would have more is drawn to a
+  smaller depth, at the least with its smallest values: `shallower` of the
+  declaration's report holds the parameter and the depth (-1 for the smallest
+  values only; absent when there is none), and a warning says it. A declaration
+  whose smallest input has more is not run: it is listed under `notRun` with
+  "not compared with Node beyond 100000 parts of a value" and the size.
 - **Directed literal pools.** For every comparison in a declaration's
   module of a record field or a parameter with a literal (`self.tag ===
   "compare"`, `op === "Eq"`, `t.level >= 3`), the literal joins that field's

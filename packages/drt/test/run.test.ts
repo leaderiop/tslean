@@ -198,6 +198,20 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(byKey.get("v:fx.ts#echo")!.ok).toBe(200)
   }, 120000)
 
+  it("a type whose values are too large is bounded, and the report says so; the other functions run (T-P6-448)", async () => {
+    const chain = (levels: number, next: (t: TsirType) => TsirType): TsirType => Array.from({ length: levels }).reduce<TsirType>((t) => next(t), NUM)
+    const pairs = chain(30, (t) => ({ k: "tuple", elems: [t, t], readonly: true }))
+    // Its smallest value is a pair of nothing; one that is drawn as deep as others has far more than the limit.
+    const lists = chain(40, (t) => ({ k: "tuple", elems: [{ k: "array", elem: t, readonly: true }, { k: "option", some: t, none: "undef" }], readonly: true }))
+    const report = await run([fn("negZero", [NUM], NUM), fn("quarter", [pairs], NUM), fn("initRecord", [lists], NUM)], 5)
+    expect(report.functions.map((f) => [f.key, f.shallower])).toEqual([["v:fx.ts#initRecord", [{ param: 0, depth: -1 }]], ["v:fx.ts#negZero", undefined]])
+    expect(report.notRun.map((n) => [n.key, n.reason])).toEqual([["v:fx.ts#quarter", expect.stringContaining("not compared with Node beyond 100000 parts of a value")]])
+    const said = "v:fx.ts#initRecord: parameter 1 is not compared with Node beyond 100000 parts of a value: only the smallest values of its type were drawn"
+    expect(report.warnings).toContain(said)
+    // Derived from the function's own record, so a merged report says it once.
+    expect(mergeReports([report]).warnings.filter((w) => w === said)).toHaveLength(1)
+  }, 120000)
+
   it("T-P6-49: a returned instance of an admitted record class agrees with the model's record; an extra own property still diverges; class members are not run, by name", async () => {
     const init: TsirType = { k: "ref", decl: INIT } as unknown as TsirType
     const report = await run([

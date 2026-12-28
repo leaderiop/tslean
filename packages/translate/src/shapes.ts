@@ -1,6 +1,7 @@
 import { forEachNode, isDateMember, isShared, isUnknownType, MEMBER_KINDS, mentionedFirst, namedOnce, ONE_NODE, partsOfType, pushAll, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirField, TsirModule, TsirType, TsirTypeDecl, Written } from "@ts-lean/tsir"
+import { largeDeclaration } from "./large-types.ts"
 import { projName } from "./names.ts"
 import { globalName, leanType } from "./types.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
@@ -350,7 +351,7 @@ function unshaped(decl: TsirTypeDecl, { decls, byId }: ProgramShapes): readonly 
 function shapeOne(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
   let shape: Shape | undefined
   try {
-    shape = opened(decl.id, shapes, () => {
+    shape = largeDeclaration(decl.id, shapes.decls) !== undefined ? undefined : opened(decl.id, shapes, () => {
       switch (decl.k) {
         case "record":
           return recordShape(decl, shapes)

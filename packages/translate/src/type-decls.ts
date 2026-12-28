@@ -3,6 +3,7 @@ import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 import type { LeanNames } from "./lean-names.ts"
+import { largeDeclaration } from "./large-types.ts"
 import { canonicalShape, structureFields, typeText } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive, mentionedFirst } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionMemberIdents } from "./unions.ts"
@@ -10,11 +11,11 @@ import { assertNever } from "./refusal.ts"
 import { TYPEOF_UNION_SITE_LINE, typeofUnionHelperLines, typeofUnionInductiveLines, typeofUnionMemberIdents } from "./typeof-unions.ts"
 
 /** What {@link emitTypes} emits for a module: the lines, the 0-based line of each type declaration (the line holding
- * its site name, or its refusal comment), and the declarations it refused (`TSL-E503`) with why. */
+ * its site name, or its refusal comment), and the declarations it refused (`TSL-E503`, `TSL-E500`) with why. */
 export interface TypeEmission {
   readonly lines: readonly string[]
   readonly sites: ReadonlyMap<string, number>
-  readonly refused: ReadonlyMap<string, string>
+  readonly refused: ReadonlyMap<string, { readonly code: "TSL-E500" | "TSL-E503"; readonly detail: string }>
 }
 
 /** Type declarations for the module (T-P2-09-F3): function parameters,
@@ -38,7 +39,13 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
   const lines: string[] = []
   const sites = new Map<string, number>()
-  const refused = new Map<string, string>()
+  const refused = new Map<string, { readonly code: "TSL-E500" | "TSL-E503"; readonly detail: string }>()
+  /** A declaration without an emission is a type nothing is known of, so that its name exists; what uses it is refused too. */
+  const refuseType = (decl: TsirTypeDecl, code: "TSL-E500" | "TSL-E503", detail: string): void => {
+    mark(decl.id)
+    refused.set(decl.id, { code, detail })
+    lines.push(`-- ${code}: ${detail}`, `opaque ${names.site(decl.id, decl.k)} : Type`)
+  }
   /** The declaration `id` is placed `offset` lines after the next line pushed. */
   const mark = (id: string, offset = 0): void => {
     sites.set(id, lines.length + offset)
@@ -110,6 +117,11 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   const mentioned = (head: string): readonly string[] => groupOf(head).flatMap((member) => depsOf(byId.get(member)!)).filter((dep) => byId.has(dep)).map(headOf)
   const emitGroupOf = (head: string): void => {
     const decl = byId.get(head)!
+    // Lean's compiler does not end on it (T-P6-448). The members of a group reach each other, so they have one answer.
+    if (largeDeclaration(decl.id, program) !== undefined) {
+      for (const member of groupOf(head)) refuseType(byId.get(member)!, "TSL-E500", lineCommentText(`type ${byId.get(member)!.name} ${largeDeclaration(member, program)!}`))
+      return
+    }
     if (!isRecursive(graph, groups, decl.id)) return emitDecl(decl)
     const members = groupOf(head).map((id) => byId.get(id)!)
     // The whole recursive group at once, in module declaration order.
@@ -128,10 +140,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     const cyclic = new Set([...aliases.values()].filter((a) => reachesAlias(a.target, a.id as string, aliases, new Set())).map((a) => a.id as string))
     for (const a of aliases.values()) {
       if (!cyclic.has(a.id as string)) continue
-      mark(a.id)
-      refused.set(a.id as string, `type alias ${lineCommentText(a.name)} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
-      lines.push(`-- TSL-E503: type alias ${lineCommentText(a.name)} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
-      lines.push(`opaque ${names.site(a.id, "alias")} : Type`)
+      refuseType(a, "TSL-E503", `type alias ${lineCommentText(a.name)} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
     }
     emitGroup(ordered.filter((d) => !cyclic.has(d.id as string)), new Map([...aliases].filter(([id]) => !cyclic.has(id))))
   }

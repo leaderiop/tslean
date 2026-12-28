@@ -180,6 +180,18 @@ describe("encodeFunction", () => {
     expect(script).toMatch(/\(= true true\)/)
   })
 
+  it("declares the records a query has a value of, and those of their fields and lists, in the order they need; no other (T-P6-448)", () => {
+    const record = (name: string, type: TsirType) => ({ k: "record", id: `t:ledger#${name}`, name, exact: true, fields: [{ name: "f", type, optional: false }] })
+    const ref = (name: string) => ({ k: "ref", decl: `t:ledger#${name}` }) as TsirType
+    const mod = {
+      ...transferModule,
+      types: [record("Outer", { k: "array", elem: ref("Middle"), readonly: true } as TsirType), record("Other", ref("Inner")), record("Middle", ref("Inner")), record("Inner", NUM)],
+      functions: [{ ...(transferFn as object), id: "v:ledger#one", name: "one", params: [{ id: "l:o", name: "o", type: ref("Outer") }], result: NUM, body: [{ k: "return", value: { k: "lit", value: 1, type: NUM } }] }],
+    } as unknown as TsirModule
+    const { script } = encodeFunction(mod, "one", 3)
+    expect([...script.matchAll(/\(declare-datatypes \(\(\|rec:t:ledger#(\w+)\|/g)].map((match) => match[1])).toEqual(["Inner", "Middle", "Outer"])
+  })
+
   it("declares record datatypes with qualified selectors", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
     expect(script).toContain("(declare-datatypes ((|rec:t:ledger#Entry| 0)) (((|mk:t:ledger#Entry| (|sel:t:ledger#Entry/name| (Seq (_ BitVec 16))) (|sel:t:ledger#Entry/balance| JsNum)))))")

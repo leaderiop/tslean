@@ -1,0 +1,145 @@
+import { addReaching, declEdges, deeper, forEachNode, partsOfType, unaliased, walked } from "@ts-lean/tsir"
+import type { TsirConst, TsirFunction, TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
+import type { TypeDecls } from "./types.ts"
+
+/* The size at which Lean's compiler gives a type up (T-P6-448). It writes the arguments of a type constructor out wherever a
+ * compiled declaration has the type: `Prod`, `List`, `Option`, a function type, also behind an `abbrev`. So a chain of pairs, each of the
+ * next one twice, costs 2^n steps though its text has n lines. It stops at the name of a type without parameters, so a record, a union and
+ * an enum count once. Lean's elaborator does not write types out. */
+
+/** How many parts of one type Lean's compiler gets to write out.
+ *
+ * Measured on Lean 4.34 with `def f (x : T) : T := x`, for chains of pairs, triples, tuples of five, lists and options of pairs: it builds
+ * all up to 1,062,881 parts (12 levels of triples, 10 s) and none from 1,179,646 on (lists of pairs), where it is past the heartbeats of a
+ * declaration (`maxHeartbeats`, 200000). Those count its work and not the time, so the limit is the same on every machine. The time to that
+ * error doubles with each level: 10 s at 20 levels of pairs, 2 minutes at 24, and 30 did not end in 4 minutes, with 5.4 GB. The limit is the
+ * smallest size that failed, less one: nothing that Lean builds is refused. A chain of function types fails from 524,287 parts on; between
+ * the two it is Lean that says so, at the declaration. */
+export const TYPE_TREE_LIMIT = 1_179_645
+
+/** The check: another `limit` is the tests' control. */
+export const typeTree = { limit: TYPE_TREE_LIMIT }
+
+/** Which types and declarations of one program are over the limit. */
+class LargeTypes {
+  readonly #decls: TypeDecls
+  readonly #limit = typeTree.limit
+  readonly #sizes = new Map<TsirType, number>()
+  readonly #large = new Map<string, string>()
+
+  constructor(decls: TypeDecls) {
+    this.#decls = decls
+    for (const [id, decl] of decls) {
+      const why = this.#own(decl)
+      if (why !== undefined) this.#large.set(id, why)
+    }
+    const next = (id: string): readonly string[] => declEdges(decls.get(id)!).map((edge) => edge.id)
+    // What holds one of them has no type in Lean either.
+    for (const id of addReaching(new Set(this.#large.keys()), decls.keys(), next)) {
+      if (this.#large.has(id)) continue
+      const held = next(id).find((other) => this.#large.has(other))!
+      this.#large.set(id, `holds \`${decls.get(held)!.name}\`, which ${this.#large.get(held)!}`)
+    }
+  }
+
+  /** In how many parts Lean writes `type` out. */
+  size(type: TsirType): number {
+    return walked(this.#sizeOf(type))
+  }
+
+  /** Why the declaration `id` has no Lean type; `undefined` when it has one. */
+  declaration(id: string): string | undefined {
+    return this.#large.get(id)
+  }
+
+  /** Why a declaration with a value of `type` at `place` cannot be compiled; `undefined` when `type` itself is no reason. */
+  why(type: TsirType, place: string): string | undefined {
+    const size = this.size(type)
+    if (size <= this.#limit) return undefined
+    return `has ${place} of the type \`${this.#outline(type, 2)}\`, which Lean's compiler writes out in ${count(size)} parts, over the limit of ${count(this.#limit)}: ${ADVICE}`
+  }
+
+  #own(decl: TsirTypeDecl): string | undefined {
+    if (decl.k === "alias") return this.why(decl.target, "a target")
+    if (decl.k !== "record") return undefined
+    for (const field of decl.fields) {
+      const why = this.why(field.type, `the field \`${field.name}\``)
+      if (why !== undefined) return why
+    }
+    return undefined
+  }
+
+  *#sizeOf(type: TsirType): Walk<number> {
+    const at = unaliased(type, this.#decls)
+    const known = this.#sizes.get(at)
+    if (known !== undefined) return known
+    // An alias that reaches itself through containers only is refused where it is declared (`TSL-E503`).
+    this.#sizes.set(at, 1)
+    // A tuple of n members is a right-nested product, n - 1 pairs, and one of a single member is the member.
+    let size = at.k === "tuple" && at.elems.length > 0 ? at.elems.length - 1 : 1
+    for (const part of partsOfType(at)) size += yield* deeper(this.#sizeOf(part))
+    this.#sizes.set(at, size)
+    return size
+  }
+
+  /** `type` as TypeScript writes it, `…` for what is more than `levels` deep. */
+  #outline(type: TsirType, levels: number): string {
+    const at = unaliased(type, this.#decls)
+    const inner = (part: TsirType): string => (levels === 0 && partsOfType(part).length > 0 ? "…" : this.#outline(part, levels - 1))
+    switch (at.k) {
+      case "tuple": return `readonly [${at.elems.map(inner).join(", ")}]`
+      case "array": return `readonly ${inner(at.elem)}[]`
+      case "option": return `${inner(at.some)} | ${at.none === "null" ? "null" : "undefined"}`
+      case "fn": return `(${at.params.map((param, i) => `p${i}: ${inner(param)}`).join(", ")}) => ${inner(at.result)}`
+      case "ref": return this.#decls.get(at.decl)?.name ?? at.decl
+      case "num": return "number"
+      case "str": return "string"
+      case "bool": return "boolean"
+      default: return partsOfType(at).length === 0 ? at.k : `${at.k}<${partsOfType(at).map(inner).join(", ")}>`
+    }
+  }
+}
+
+/** What a user can do today, and what will make it needless. */
+const ADVICE = "declare one level of it as an interface with two fields, whose name Lean's compiler does not write out (T-P6-450 removes this refusal for tuples)"
+
+const count = (size: number): string => (size < 1e7 ? String(size) : `about ${size.toExponential(0).replace("e+", " · 10^")}`)
+
+const programs = new WeakMap<TypeDecls, LargeTypes>()
+
+function largeTypes(decls: TypeDecls): LargeTypes {
+  let known = programs.get(decls)
+  if (known === undefined) programs.set(decls, (known = new LargeTypes(decls)))
+  return known
+}
+
+/** Why the type declaration `id` of `decls` has no emission: it holds a type over the limit, itself or in a declaration it mentions. */
+export const largeDeclaration = (id: string, decls: TypeDecls): string | undefined => largeTypes(decls).declaration(id)
+
+/** Why Lean's compiler would not end on `source`: the first type over the limit that it has, by the place a reader looks at first; a
+ * parameter, the result or the constant, then a value in the body. */
+export function largeTypeIn(source: TsirFunction | TsirConst, decls: TypeDecls): string | undefined {
+  const large = largeTypes(decls)
+  const places: readonly (readonly [TsirType, string])[] = "body" in source
+    ? [...source.params.map((param) => [param.type, `the parameter \`${param.name}\``] as const), [source.result, "a result"]]
+    : [[source.type, "a value"]]
+  for (const [type, place] of places) {
+    const why = large.why(type, place)
+    if (why !== undefined) return why
+  }
+  let found: string | undefined
+  forEachNode(source, (node) => {
+    if (found !== undefined) return
+    if (node["k"] === "ref" && typeof node["decl"] === "string") {
+      const why = large.declaration(node["decl"])
+      if (why !== undefined) found = `uses \`${decls.get(node["decl"])!.name}\`, which has no Lean type: ${why}`
+      return
+    }
+    const type = node["type"]
+    if (typeof type !== "object" || type === null || !("k" in type)) return
+    const span = node["span"] as { readonly line: number; readonly column: number } | undefined
+    const place = typeof node["name"] === "string" ? `the local \`${node["name"]}\`` : span === undefined ? "a value in its body" : `a value at line ${span.line}, column ${span.column}`
+    found = large.why(type as TsirType, place)
+  })
+  return found
+}

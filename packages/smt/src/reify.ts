@@ -30,6 +30,9 @@ export class EncoderBug extends Error {
   }
 }
 
+/** An input that replay does not make, because its values are too many (T-P6-448). The model is right as far as anyone knows. */
+class InputTooLarge extends Error {}
+
 export interface ModelEntry {
   readonly name: string
   readonly sort: string
@@ -350,8 +353,14 @@ export interface ReifiedInputs {
   readonly fractions: readonly string[]
 }
 
-/** The deterministic default of an unconstrained parameter's type. */
-function defaultOf(type: TsirType, what: string, types: ModuleDecls): unknown {
+/** The most values the default of one parameter is made of (T-P6-448). A record that holds the next one twice has a value for each path, and
+ * sharing one object is no answer: the function may write to it. */
+const DEFAULT_VALUE_LIMIT = 100_000
+
+/** The deterministic default of an unconstrained parameter's type. Throws for one of more than {@link DEFAULT_VALUE_LIMIT} values, so the
+ * counterexample stays unconfirmed, with this reason. */
+function defaultOf(type: TsirType, what: string, types: ModuleDecls, made = { values: 0 }): unknown {
+  if (++made.values > DEFAULT_VALUE_LIMIT) throw new InputTooLarge(`${what.split(".")[0]!}: a value of its type has more than ${DEFAULT_VALUE_LIMIT} parts, and replay makes none that large`)
   switch (type.k) {
     case "num": return 0
     case "bigint": return 0n
@@ -361,7 +370,7 @@ function defaultOf(type: TsirType, what: string, types: ModuleDecls): unknown {
     case "array": return []
     default: {
       const record = recordOf(type, types)
-      if (record !== undefined) return recordValue(record, types, (field) => defaultOf(field.type, `${what}.${field.name}`, types))
+      if (record !== undefined) return recordValue(record, types, (field) => defaultOf(field.type, `${what}.${field.name}`, types, made))
       throw new EncoderBug(`${what}: no default for an unbound ${type.k} input`)
     }
   }
@@ -806,7 +815,8 @@ async function replayOnce(
   try {
     inputs = reifyInputs(cex.model, fn, fractionSet, tsir)
   } catch (error) {
-    return { kind: "unconfirmed", evidence: unconfirmed(cex, error instanceof Error ? error.message : String(error)) }
+    const evidence = unconfirmed(cex, error instanceof Error ? error.message : String(error))
+    return { kind: "unconfirmed", evidence: error instanceof InputTooLarge ? { ...evidence, reason: `not replayed: ${error.message}` } : evidence }
   }
   const { args } = inputs
   const recorded = { defaulted: inputs.defaulted, fractions: inputs.fractions }

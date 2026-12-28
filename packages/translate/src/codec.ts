@@ -3,6 +3,7 @@ import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { addReaching, declEdges, declarationGroups, mentionedFirst, settle } from "@ts-lean/tsir"
 import type { KeyForm, MemberKind, TsirModule, TypeId, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag, Written } from "@ts-lean/tsir"
 import { FORM_REFUSALS, tagsLeftOut, typeofOfKind, variantName } from "@ts-lean/tsir"
+import { largeDeclaration } from "./large-types.ts"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
 import { projName } from "./names.ts"
@@ -92,6 +93,7 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
   const view: CodecView = { codec, names, decls: types, refused, groups: declarationGroups(types), structural, holdUnknown }
   // Intrinsic refusals first, then closure: rendering a declaration consults `refused` for its references, so a
   // declaration that mentions a refused one is refused too (a fixpoint).
+  for (const id of types.keys()) if (largeDeclaration(id, types) !== undefined) refused.set(id, "Lean has no type for it")
   settle(types.keys(), (id, reads) => {
     const decl = types.get(id)!
     if (!hasCodec(decl) || refused.has(decl.id)) return false

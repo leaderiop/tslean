@@ -267,7 +267,8 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   `NaN`/`Infinity`/`-Infinity`, strings from their UTF-16 unit sequences,
   arrays element by element, and a record `(mk:R v1 … vn)` to a plain
   object with R's declared fields (an unbound record parameter gets the
-  record of its fields' defaults).
+  record of its fields' defaults; one of more than 100,000 parts is not
+  made, and the counterexample stays unconfirmed with that reason, T-P6-448).
 - **Fractions.** `(jsFrac k f)` is the number k + f. Replay decodes it
   first to the binary64 number nearest that value (refused when that
   number is an integer), then, when that does not confirm, maps each

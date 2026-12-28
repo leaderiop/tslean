@@ -377,12 +377,21 @@ export function sortFor(
   }
 }
 
+/** The most records one value of a declared record may be made of (T-P6-448). The solver writes a datatype out for each path to it, in the
+ * 2 GiB of its instance. Measured with declarations alone, down to a field of `Int`: 64.6 million records (17 levels of three) take 2.2 GB, and
+ * 67.1 million (26 levels of two) end in "Cannot enlarge memory arrays". The limit is what failed, less one. With fields that are numbers it
+ * ends so from 16.8 million on; that query is `unknown` with the solver's error, as before. */
+export const RECORD_TREE_LIMIT = 2 ** 26 - 2
+
 /** The encodable record declarations of a module, in dependency order. A
- * record with an optional field, a field of an unencodable type, or a
- * recursive shape is left out; values of that type are unsupported. */
+ * record with an optional field, a field of an unencodable type, a
+ * recursive shape or more than {@link RECORD_TREE_LIMIT} records in a value
+ * is left out; values of that type are unsupported. */
 export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl> {
   const map = new Map<string, RecordDecl>()
   const types = programTypeTable([tsir])
+  /** By the sort: the records in a value of it. The solver's smallest list is empty. */
+  const sizes = new Map<string, number>()
   let progress = true
   while (progress) {
     progress = false
@@ -396,7 +405,11 @@ export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl>
         fields.push({ name: field.name, sort })
       }
       if (fields.length !== decl.fields.length) continue
-      map.set(decl.id, { id: decl.id, name: decl.name, sort: recordSortSymbol(decl.id), fields, constants: new Map(decl.constants?.map(({ name, value }) => [name, value])) })
+      const sort = recordSortSymbol(decl.id)
+      const size = fields.reduce((sum, field) => sum + (sizes.get(field.sort) ?? 0), 1)
+      if (size > RECORD_TREE_LIMIT) continue
+      sizes.set(sort, size)
+      map.set(decl.id, { id: decl.id, name: decl.name, sort, fields, constants: new Map(decl.constants?.map(({ name, value }) => [name, value])) })
       progress = true
     }
   }
@@ -409,13 +422,20 @@ export function selectorOf(record: RecordDecl, field: string): string {
   return selectorSymbol(record.id, field)
 }
 
-function recordDeclsText(records: ReadonlyMap<string, RecordDecl>): string {
+/** The datatypes of the records that `text`, the rest of a query, has a value of, and those their fields need. A
+ * value is a declared constant, a field of one or a new value of the same sort: a clause has no object literal. The others stay out: the solver
+ * builds each one before it asks anything, so one large record took the answer from every function of its module (T-P6-448). */
+function recordDeclsText(records: ReadonlyMap<string, RecordDecl>, text: string): string {
+  const named = new Set(text.match(/\|[^|]*\|/g))
   const lines: string[] = []
-  for (const decl of records.values()) {
+  // From the last one on: a record stands behind those that its fields are of.
+  for (const decl of [...records.values()].reverse()) {
+    if (!named.has(decl.sort)) continue
+    for (const field of decl.fields) for (const symbol of field.sort.match(/\|[^|]*\|/g) ?? []) named.add(symbol)
     const fields = decl.fields.map((field) => `(${selectorOf(decl, field.name)} ${field.sort})`).join(" ")
     lines.push(`(declare-datatypes ((${decl.sort} 0)) (((${recordCtorSymbol(decl.id)} ${fields}))))`)
   }
-  return lines.join("\n")
+  return lines.reverse().join("\n")
 }
 
 /** The SMT symbol of the parameter or local with TSIR id `id`: a quoted
@@ -607,7 +627,8 @@ class Encoder {
     this.declarations.push("(declare-const model-escape Bool)")
     this.assertions.push(`(assert (= model-escape ${orAll(this.escapeTerms)}))`)
     if (this.unsupported.length > 0) this.assertions.push("(assert bound-exceeded)")
-    const script = [PRELUDE, recordDeclsText(this.records), ...this.declarations, ...this.assertions]
+    const body = [...this.declarations, ...this.assertions]
+    const script = [PRELUDE, recordDeclsText(this.records, body.join("\n")), ...body]
       .filter((part) => part !== "")
       .join("\n")
     return {

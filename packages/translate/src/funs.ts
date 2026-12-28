@@ -6,6 +6,7 @@ import { emitStmts } from "./stmt.ts"
 import { emitExpr } from "./expr.ts"
 import { paren } from "./leandoc.ts"
 import { print } from "./print.ts"
+import { largeTypeIn } from "./large-types.ts"
 import { mangleIdent } from "./names.ts"
 import type { DeclRefusal, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -87,6 +88,8 @@ const NONE: ReadonlySet<TsirExpr> = new Set()
 export function emitFunction(source: TsirFunction, recursive: boolean, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): FunctionEmission {
   // Every local is emitted under a name no visible binding shares (T-P0-58).
   const own = lean.forDeclaration(source.id as string)
+  const large = largeTypeIn(own.source as TsirFunction, program.facts.types)
+  if (large !== undefined) refuse("TSL-E500", large)
   const used = withoutDeadFunctions(own.source as TsirFunction, program)
   // A local that is only asked for what its type decides (`typeof g === "function"`) is not in the text of the test, which a first
   // emission shows; its names are thrown away.
@@ -454,6 +457,8 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const names = lean.forDeclaration(constant.id as string)
   const source = names.source as TsirConst
   const value = source.value
+  const largeType = largeTypeIn(source, program.facts.types)
+  if (largeType !== undefined) refuse("TSL-E500", largeType)
   // A constant has no enclosing function to `return` from: its scope's result is `void` (what a lambda inheriting it
   // coerces to is nothing), exactly the "no result type" an unset field used to mean.
   // A constant that meets a function-typed record field is typed under `TslValue`, not an auto-bound `ε` (T-OUT-11).

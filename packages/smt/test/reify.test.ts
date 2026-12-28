@@ -140,6 +140,22 @@ describe("reifyArgs", () => {
     expect(reifyInputs(model, fn, FRACTION_SETS[1]).args.slice(3)).toEqual([-0.5, -1.5, -0.5])
   })
 
+  it("makes no default of more than 100,000 values: records that hold the next one twice (T-P6-448)", () => {
+    const levels = 30
+    const chain = {
+      path: "input.ts",
+      types: Array.from({ length: levels }, (_, i) => {
+        const type = i === levels - 1 ? NUM : { k: "ref", decl: `t:input.ts#R${i + 1}` }
+        return { k: "record", id: `t:input.ts#R${i}`, name: `R${i}`, exact: true, fields: ["a", "b"].map((name) => ({ name, type, optional: false })) }
+      }),
+      functions: [], constants: [],
+    } as unknown as TsirModule
+    const at = (i: number) => scalarFn([{ name: "r", type: { k: "ref", decl: `t:input.ts#R${i}` } as TsirType }])
+    expect(() => reifyInputs("", at(0), "model", chain)).toThrow("reify f/r: a value of its type has more than 100000 parts, and replay makes none that large")
+    // 16 levels: 2^16 - 1 records and numbers.
+    expect(JSON.stringify(reifyInputs("", at(levels - 15), "model", chain).args).match(/[{0]/g)).toHaveLength(2 ** 16 - 1)
+  })
+
   it("gives a parameter absent from the model its type's default and records it", () => {
     const fn = scalarFn([
       { name: "x", type: NUM },

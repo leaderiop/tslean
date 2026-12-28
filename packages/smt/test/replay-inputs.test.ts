@@ -173,3 +173,30 @@ describe("the expected value of a violated equality ensures (T-PS-20)", () => {
     expect(evidence.expected).toEqual({ value: a + a })
   }, SOLVER_TEST_TIMEOUT_MS)
 })
+
+describe("records that hold the next one twice, 30 levels (T-P6-448)", () => {
+  const LEVELS = 30
+  const source = "export function low(a: number): number {\n  return a === 5 ? 0 : 1\n}\n"
+  const chained = (params: readonly string[]): { tsir: TsirModule; path: string } => {
+    const { tsir, path } = fixture("low", params, [iff(op("eq", v("a"), n(5)), [ret(n(0))], [ret(n(1))])], source)
+    const types = Array.from({ length: LEVELS }, (_, i) => {
+      const type = i === LEVELS - 1 ? NUM : { k: "ref", decl: `t:index.ts#R${i + 1}` }
+      return { k: "record", id: `t:index.ts#R${i}`, name: `R${i}`, exact: true, fields: ["a", "b"].map((name) => ({ name, type, optional: false })) }
+    })
+    const [low] = tsir.functions
+    const own = low!.params.map((p) => (p.name === "r" ? { ...p, type: { k: "ref", decl: "t:index.ts#R0" } } : p))
+    return { tsir: { ...tsir, types, functions: [{ ...low!, params: own }] } as unknown as TsirModule, path }
+  }
+
+  it("a function that does not use them has its answer: the solver is not asked to build them", async () => {
+    const { tsir, path } = chained(["a"])
+    const { evidence } = await refute(tsir, path, "low")
+    expect([evidence.confirmed, evidence.args]).toEqual([true, [5]])
+  }, SOLVER_TEST_TIMEOUT_MS)
+
+  it("one that takes the largest has a counterexample that is not replayed, and that is no bug of the encoder", async () => {
+    const { tsir, path } = chained(["a", "r"])
+    const { evidence } = await refute(tsir, path, "low")
+    expect([evidence.confirmed, evidence.reason]).toEqual([false, "not replayed: reify low/r: a value of its type has more than 100000 parts, and replay makes none that large"])
+  }, SOLVER_TEST_TIMEOUT_MS)
+})

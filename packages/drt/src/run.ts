@@ -4,7 +4,7 @@ import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
 import { TslValueError, fromJson, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
-import { argumentsArbitrary } from "./arbitrary.ts"
+import { argumentsArbitrary, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
@@ -908,6 +908,9 @@ export interface FunctionReport {
   /** Of the cases with no answer, how many got no full limit, because {@link CONFIRMED_ENDLESS} others of the declaration had
    * none within it (T-P6-408, EL-COMP-009 §8.5). They are in `outside` or `divergences` as well. Absent: none. */
   readonly cutShort?: number
+  /** The parameters whose values were drawn less deep than those of other types, since deeper ones are too large, each with the depth; -1:
+   * its smallest values only (`shallowerDepth`, T-P6-448). Absent: none. */
+  readonly shallower?: readonly { readonly param: number; readonly depth: number }[]
 }
 
 export interface DivergenceRecord {
@@ -1337,6 +1340,12 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
       }
     })
   }
+  const shallower = fn.params.flatMap((type, param) => {
+    // A parameter with a schema is drawn from it.
+    if ((fn.schemaDomains ?? []).some((domain) => domain.param === param && domain.schema !== undefined)) return []
+    const depth = shallowerDepth(type, opts.codec)
+    return depth === undefined ? [] : [{ param, depth }]
+  })
   const report: FunctionReport = {
     key: fn.key,
     seed,
@@ -1351,6 +1360,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     divergences,
     harness: harness.length,
     ...(cutShort === 0 ? {} : { cutShort }),
+    ...(shallower.length === 0 ? {} : { shallower }),
   }
   return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults }
 }
@@ -1767,6 +1777,7 @@ function finalizeReport(
     const clock = f.outside[CLOCK_READ] ?? 0
     if (clock > 0) warnings.push(clockWarning(f.key, clock, f.cases))
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
+    for (const { param, depth } of f.shallower ?? []) warnings.push(`${f.key}: parameter ${param + 1} is not compared with Node beyond ${VALUE_LIMIT} parts of a value: ${depth < 0 ? "only the smallest values of its type were drawn" : `its values were drawn to depth ${depth}`}`)
     if (f.cutShort !== undefined) warnings.push(cutShortWarning(f.key, f.cutShort, opts.timeoutMs))
     if (!wasCompared(f)) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }

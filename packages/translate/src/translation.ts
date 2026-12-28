@@ -389,7 +389,7 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
       const why = types.refused.get(id)
       declarations.set(id, why === undefined
         ? { ...base, status: "emitted", lean: lean.ref(id, decl.k), invented: [], operations: [] }
-        : { ...base, status: "refused", code: "TSL-E503", detail: why })
+        : { ...base, status: "refused", code: why.code, detail: why.detail })
     }
     for (const constant of module.constants) {
       const id = constant.id as string

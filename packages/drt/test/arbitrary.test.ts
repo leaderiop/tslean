@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import { FORM_REFUSALS, TslValueError, decodeTsirModule, fromJson, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec } from "@ts-lean/tsir"
-import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, finiteRanks, SPECIAL_NUMBERS } from "../src/index.ts"
+import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, finiteRanks, shallowerDepth, SPECIAL_NUMBERS, VALUE_LIMIT } from "../src/index.ts"
 import { callsMade } from "../../front/test/support/calls-made.ts"
 import { caseArbitrary, functionSeed, literalPools, makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
@@ -765,6 +765,55 @@ describe("the literal pools of a module (T-P6-382)", () => {
     for (const maxDepth of [0, 1, 3]) {
       for (const value of fc.sample(arbitraryFor(root, valueCodec(typeTable(decls)), { maxDepth }), { seed: SEED, numRuns: 10 })) expect(value).toEqual({ pair: [expect.any(Number), expect.any(String)] })
     }
+  })
+})
+
+describe("a type whose values are too large (T-P6-448)", () => {
+  const partsOf = (x: unknown): number => (typeof x === "object" && x !== null ? Object.values(x).reduce((sum: number, part) => sum + partsOf(part), 1) : 1)
+  const chain = (levels: number, next: (t: TsirType) => TsirType): TsirType => Array.from({ length: levels }).reduce<TsirType>((t) => next(t), numTy)
+  const pair = (t: TsirType): TsirType => ({ k: "tuple", elems: [t, t], readonly: true })
+  const records = (levels: number): ValueCodec => valueCodec(typeTable(Array.from({ length: levels + 1 }, (_, i): TsirTypeDecl => {
+    const type: TsirType = i === levels ? numTy : { k: "ref", decl: `t:m#R${i + 1}` as TypeId }
+    return { k: "record", id: `t:m#R${i}` as TypeId, name: `R${i}`, exact: true, fields: [{ name: "a", type, optional: false }, { name: "b", type, optional: false }] }
+  })))
+  const first: TsirType = { k: "ref", decl: "t:m#R0" as TypeId }
+
+  it("without a smallest value that fits is refused at once, with the size: 30 levels of pairs, of records", () => {
+    const refusal = /^not compared with Node beyond 100000 parts of a value, and the smallest value of the type (tuple|R0) has 2\.1e\+9$/
+    expect(() => arbitraryFor(chain(30, pair), codec)).toThrow(refusal)
+    expect(() => arbitraryFor(first, records(29))).toThrow(refusal)
+  })
+
+  it("is drawn up to the limit", () => {
+    // 2^16 - 1 parts, and 2^17 - 1.
+    expect(partsOf(fc.sample(arbitraryFor(chain(15, pair), codec), { numRuns: 1, seed: SEED })[0])).toBe(2 ** 16 - 1)
+    expect(() => arbitraryFor(chain(16, pair), codec)).toThrow(/has 131071$/)
+    expect(partsOf(fc.sample(arbitraryFor(first, records(14)), { numRuns: 1, seed: SEED })[0])).toBe(2 ** 16 - 1)
+  })
+
+  it("only when it is drawn deep is drawn less deep, and says so", () => {
+    const listed = (t: TsirType): TsirType => ({ k: "tuple", elems: [{ k: "array", elem: t, readonly: true }, { k: "option", some: t, none: "undef" }], readonly: true })
+    expect(shallowerDepth(chain(6, listed), codec)).toBeUndefined()
+    expect(shallowerDepth(chain(40, listed), codec)).toBe(-1)
+    expect(fc.sample(arbitraryFor(chain(40, listed), codec), { numRuns: 1, seed: SEED })).toEqual([[[], undefined]])
+    // Lists of the next record: each level of the depth makes a value 200 times as large.
+    const wide = valueCodec(typeTable([{ k: "record", id: "t:m#W" as TypeId, name: "W", exact: true, fields: Array.from({ length: 100 }, (_, i) => ({ name: `f${i}`, type: { k: "array", elem: { k: "ref", decl: "t:m#W" as TypeId }, readonly: true } as TsirType, optional: false })) }]))
+    const w: TsirType = { k: "ref", decl: "t:m#W" as TypeId }
+    expect(shallowerDepth(w, wide)).toBe(1)
+    for (const value of fc.sample(arbitraryFor(w, wide), { numRuns: 3, seed: SEED })) expect(partsOf(value)).toBeLessThan(2 * VALUE_LIMIT)
+  })
+
+  it("is not one of the corpus: those are drawn as before", () => {
+    const { modules, codec: own } = corpus()
+    const shallower = modules.flatMap((mod) => mod.functions.flatMap((fn) => fn.params.flatMap(({ name, type }) => {
+      try {
+        const depth = shallowerDepth(type, own)
+        return depth === undefined ? [] : [`${fn.id} ${name}: ${depth}`]
+      } catch {
+        return [] // no generator at all
+      }
+    })))
+    expect(shallower).toEqual([])
   })
 })
 
