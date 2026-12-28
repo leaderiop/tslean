@@ -18,8 +18,9 @@ const SHARED = "lib.ts"
 const EXPECTED = JSON.parse(readFileSync(join(REPO, DIR, "expected-failures.json"), "utf8")) as Record<string, readonly string[]>
 /** The programs that are refused beside the refused code that can write their class, and give Node's value alone (T-P6-321). `h18a2` calls a
  * member of an object that it says is a `C2`, and `r20m5` one of what a list holds, so each can run any function of the program on the
- * class; the functions of `t449.ts`, which are refused, write any object they are given. */
-const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5" }
+ * class; the functions of `t449.ts`, which are refused, write any object they are given. Those of `t468.ts` hide a member that a class
+ * inherits. */
+const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5", "t468.ts#t468listed": "initializer of dListed", "t468.ts#t468own": "initializer of dOwn" }
 const suite = readSuite(DIR)
 
 /** A run that Node has still to do. */

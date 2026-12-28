@@ -3,7 +3,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
+import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../src/extract.ts"
+import { READ_BY_THE_LANGUAGE, READ_UNDECLARED } from "../src/lower/module-init.ts"
 
 /** T-P6-468: `d[k].n = 0` can reach any object, and changes the member `n` of it. A class keeps its members where the model reads no `n` of
  * it. Node runs each program: a refused row is one that changes `read`, an accepted one is one that does not. */
@@ -52,6 +54,8 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "a setter of the class that writes another": { writes: "(h as any)[c].n = () => 5", reads: "C.make()", cls: withMember("static set n(x: any) { (this as any).make = x }") },
   "every inherited name": { writes: "(h as any)[c].__proto__ = { base: () => 5 }", reads: "C.base()", cls: `class B { static base(): number { return 1 } }\n${EXTENDS}` },
   "a name that the language reads": { writes: "(h as any)[k].toJSON = () => 5", reads: "JSON.stringify(new C(1)).length" },
+  "a member of every object, hidden": { writes: "(h as any)[k].hasOwnProperty = () => true", reads: 'new C(1).hasOwnProperty("zz") ? 2 : 1' },
+  "another member of every object, hidden": { writes: "(h as any)[k].propertyIsEnumerable = () => false", reads: 'new C(1).propertyIsEnumerable("v") ? 2 : 1' },
   "a number, for a name that is one": { writes: "(h as any)[c][0] = () => 5", reads: 'C["0"]()', cls: withMember('static "0"(): number { return 1 }') },
   "a number, for NaN": { writes: "(h as any)[c][0 / 0] = () => 5", reads: "C.NaN()", cls: withMember("static NaN(): number { return 1 }") },
   "a boolean, for a name that is one": { writes: "(h as any)[c][!0 as any] = () => 5", reads: "C.true()", cls: withMember("static true(): number { return 1 }") },
@@ -111,8 +115,63 @@ describe("a write of a member called by its name changes the classes that are re
     const statusOf = (name: string): string | undefined => outcomes.find((o) => o.decl.endsWith(`#${name}`))?.status
     expect(["byPort", "byClass"].map(statusOf)).toEqual(["refused", "extracted"])
   })
+  // The translator refuses each such claim (TSL-E512, TSL-E500: `packages/translate/test/field-added-by-predicate.test.ts`). When it admits
+  // one, this read is false, and the name must count as read of the class (EL-COMP-005 §2.1).
+  it("a name that a cast claims, and that is not optional, is left to the translator", async () => {
+    const row: Row = { writes: "(h as any)[k].n = 5", reads: "(new C(1) as C & { readonly n: number }).n ?? 0" }
+    expect(await run(row)).toEqual({ changed: true, status: "extracted" })
+  })
   it.each(Object.entries(KEPT))("kept: %s", async (_, row) => {
     expect(await run(row)).toEqual({ changed: false, status: "extracted" })
+  })
+})
+
+/** What reads a member of `o`, an instance of a class, or of the class `C`, with no such name in the source: the language and the library. */
+const READS = [
+  "JSON.stringify(o)", "`${o}`", "+o", "o + ''", "o < o", "o == 1", "[o].toLocaleString()", "[o].join()", "[o, o].sort()", "Promise.all([o])", "Promise.resolve(o)", "(async () => await o)()",
+  "({ ...o })", "Object.keys(o)", "Object.entries(o)", "Object.assign({}, o)", "Object.fromEntries([[1, o]])", "[].concat(o)", "Array.from(o)", "[o].flat()", "structuredClone(o)", "o instanceof C",
+  "Object.defineProperty({}, 'x', o)", "Object.create({}, { x: o })", "Object.getOwnPropertyDescriptor(o, 'v')", "Object.freeze(o)",
+  "new Set([1]).union(o)", "new Set([1]).isSupersetOf(o)", "new Error('x', o)", "Error.prototype.toString.call(o)", "new Date(o)", "Date.prototype.toJSON.call(o)", "new RegExp(o)", "String.raw(o)",
+  "RegExp.prototype.toString.call(o)", "Object.getOwnPropertyDescriptor(RegExp.prototype, 'flags').get.call(o)", "RegExp.prototype.test.call(o, 'a')", "'a'.replace({ [Symbol.replace]: RegExp.prototype[Symbol.replace], flags: '', exec: once(o) }, 'b')",
+  "[...{ [Symbol.iterator]: () => o }]", "[...{ [Symbol.iterator]: () => ({ next: once(o) }) }]", "(() => { for (const x of { [Symbol.iterator]: () => Object.assign(o, { next: () => ({ done: false }) }) }) break })()",
+  "(() => { const g = (function* () { yield* { [Symbol.iterator]: () => Object.assign(o, { next: () => ({ done: false }) }) } })(); g.next(); g.throw(1) })()",
+  "`${C}`", "JSON.stringify(C)", "class extends C {}", "Reflect.construct(Object, [], C)", "C.bind(null)", "Function.prototype.toString.call(C)", "Array.of.call(C)",
+]
+/** The members of every object and of every function, called by their name. */
+const CALLED = Object.getOwnPropertyNames(Object.prototype).filter((name) => name !== "constructor")
+
+/** The names that Node looks for on what an instance and its class inherit, while it runs each expression. */
+const lookedUp = async (expressions: readonly string[]): Promise<ReadonlySet<string>> => {
+  const names = new Set<string>()
+  const noting = (inherited: object): object => new Proxy(inherited, {
+    get: (target, key, receiver) => (note(key), Reflect.get(target, key, receiver)),
+    has: (target, key) => (note(key), Reflect.has(target, key)),
+  })
+  const note = (key: string | symbol): void => void (typeof key === "string" && names.add(key))
+  const once = (first: unknown) => { let left = 1; return () => (left-- > 0 ? first : { done: true }) }
+  for (const expression of expressions) {
+    class C {}
+    Object.setPrototypeOf(C.prototype, noting(Object.prototype))
+    Object.setPrototypeOf(C, noting(Function.prototype))
+    try {
+      await new Function("o", "C", "once", `return (${expression})`)(new C(), C, once)
+    } catch {
+      // Node threw after it looked.
+    }
+  }
+  return names
+}
+
+describe("the names that are read of a class or an instance that declares none of them", () => {
+  it("every member of an instance that the catalogue has a row of, and every member of every object and function in Node", () => {
+    const names = [...catalogueRows().filter(({ ref }) => ref.placement === "instance").map(({ ref }) => ref.member), ...Object.getOwnPropertyNames(Object.prototype), ...Object.getOwnPropertyNames(Function.prototype)]
+    expect([...new Set(names)].filter((name) => !READ_UNDECLARED.has(name))).toEqual([])
+  })
+  it("every name that Node looks for although the source names none, and no other is listed by hand", async () => {
+    const names = await lookedUp([...READS, ...CALLED.map((name) => `o.${name}`)])
+    // An element: no class whose names are known has one.
+    expect([...names].filter((name) => !READ_UNDECLARED.has(name) && !/^\d+$/.test(name))).toEqual([])
+    expect([...READ_BY_THE_LANGUAGE].filter((name) => !names.has(name))).toEqual([])
   })
 })
 

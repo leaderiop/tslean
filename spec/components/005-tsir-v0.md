@@ -237,13 +237,17 @@ and never `Money.zero`. For a class declared at the top level the names read are
 - those that the class declares. A setter is one of them, so one that writes another member counts. A base in the program is a class of its own
   and is judged by its names: when it is refused, so is what reads it through the class. Every name is read where a base is not a class of the
   program, or a member has a name that is computed, a number or a boolean;
-- those that the language reads of an object, whatever the source says: `__proto__`, `prototype` and `constructor`, the members that convert,
-  await, iterate and call, those of a property descriptor and those of an error (`USED_BY_THE_LANGUAGE` in `module-init.ts`);
+- those of any instance in the catalogue of built-ins (`READ_UNDECLARED` in `module-init.ts`): a class inherits the members of
+  `Object.prototype` and `Function.prototype`, and a `hasOwnProperty` put on `C.prototype` hides the one that the model calls;
+- those that the language reads of an object, whatever the source says, and that no row of the catalogue is called (`READ_BY_THE_LANGUAGE`):
+  `__proto__`, `then`, and the members of an iterator, a match, a template and a property descriptor;
 - those that a record type of the lowered program can leave out. An instance used at `{ n?: number }` is read under `n`, which its class does
   not declare, and the model says that it is absent; in JavaScript a `C.prototype.n` is found.
 
 A loop over the names of an instance, `"n" in c` and a class as a value are not extracted, and `Object.keys`, a spread and `JSON.stringify` take
-own members only. Of any other state a write of one member is a write of any object.
+own members only. Of any other state a write of one member is a write of any object. A cast, a predicate or an assertion can claim a
+name that the class does not declare and that is not optional, `(c as C & { readonly n: number }).n`: the read is extracted, and the translator
+refuses each of these claims (`TSL-E500`, `TSL-E507`, `TSL-E512`). Whoever admits one there adds its names here.
 
 *State handed on.* State can also leave the code of a reach, and be written by code that does not reach it. It leaves
 

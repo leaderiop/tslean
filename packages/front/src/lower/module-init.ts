@@ -169,15 +169,16 @@ export const STATIC_OWNERS: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(
 /** What a write of an element, `xs[i] = v`, is called as a {@link WriteKind}. */
 const AN_ELEMENT = "an element"
 
-/** The members that the language reads of an object, whatever the source names (T-P6-468): to convert, print, await, iterate or construct
- * it, to call it, and in a property descriptor. `__proto__` changes every inherited member. */
-const USED_BY_THE_LANGUAGE: ReadonlySet<string> = new Set([
-  "__proto__", "prototype", "constructor",
-  "toString", "toLocaleString", "valueOf", "toJSON", "then",
-  "next", "return", "throw", "done", "value", "length", "index", "lastIndex", "exec", "flags", "raw",
-  "get", "set", "has", "keys", "size", "add", "enumerable", "configurable", "writable",
-  "name", "message", "stack", "cause", "call", "apply", "bind",
+/** The members that the language reads of an object, whatever the source names (T-P6-468), and that no row of the catalogue is called:
+ * to await or iterate it, as a match, a template or a property descriptor. `__proto__` changes every inherited member. */
+export const READ_BY_THE_LANGUAGE: ReadonlySet<string> = new Set([
+  "__proto__", "__lookupGetter__", "__lookupSetter__", "then", "next", "return", "throw", "done", "value", "index", "groups", "raw", "enumerable", "configurable", "writable",
 ])
+
+/** The members that a class or an instance is read under although it declares none of that name: those of the language, and every member
+ * of an instance that the catalogue has a row of. A class inherits those of `Function.prototype` and `Object.prototype`, and one put on it,
+ * or on its prototype, hides the built-in that the model calls (`hasOwnProperty`). */
+export const READ_UNDECLARED: ReadonlySet<string> = new Set([...READ_BY_THE_LANGUAGE, ...CATALOGUE_ROWS.filter((row) => row.ref.placement === "instance").map((row) => row.ref.member)])
 
 /** The members that give the prototype of an object. (`constructor` builds code: `buildsCode`.) */
 const PROTOTYPE_READS: ReadonlySet<string> = new Set(["__proto__", "getPrototypeOf"])
@@ -2262,10 +2263,10 @@ class ModuleInitAnalysis {
 
   /** Whether a member called `name` decides something of `unit`, on it, on its prototype or on an instance. Of anything but a class of the
    * top level, any does. The model calls the members that a class and those it extends declare, so another name changes nothing of it,
-   * but one that the language itself reads, whatever the source says (`USED_BY_THE_LANGUAGE`), and one that an instance is read under
+   * but one that is read of any object (`READ_UNDECLARED`), and one that an instance is read under
    * at a type that can leave it out (`absent`). */
   private readsMember(unit: Unit, name: string): boolean {
-    if (unit.statement.kind !== SyntaxKind.ClassDeclaration || USED_BY_THE_LANGUAGE.has(name) || this.absent.has(name)) return true
+    if (unit.statement.kind !== SyntaxKind.ClassDeclaration || READ_UNDECLARED.has(name) || this.absent.has(name)) return true
     const declared = this.membersOf(unit)
     return declared === undefined || declared.has(name)
   }

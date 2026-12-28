@@ -590,7 +590,9 @@ function moduleInitInputs(program: TsirProgram, project: LoadedProject, outcomes
 }
 
 /** The names a record type of the program can leave out. An instance used at such a type is read under a name that its class does not
- * declare: `const p: { n?: number } = new C()` finds a `C.prototype.n` (T-P6-468). */
+ * declare: `const p: { n?: number } = new C()` finds a `C.prototype.n` (T-P6-468).
+ * A cast or a predicate can also claim a name that is not optional (`new C() as C & { readonly n: number }`). No such claim is translated
+ * (`TSL-E500`, `TSL-E507`, `TSL-E512`); a translator that admits one needs its names here. */
 const namesThatCanBeAbsent = (program: TsirProgram): ReadonlySet<string> =>
   new Set(program.modules.flatMap((m) => m.types).flatMap((t) => (t.k === "record" ? t.fields.filter((f) => fieldValueType(f).k === "option").map((f) => f.name) : [])))
 
