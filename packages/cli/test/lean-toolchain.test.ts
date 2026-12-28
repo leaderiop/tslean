@@ -526,7 +526,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
   it("every rule names itself in its message: L1 to L5 (L6 and L7 below) (T-PIPE-06)", () => {
     expect(gate(tree({ "scripts/m.mjs": `const l = "${[".elan", "bin", "lake"].join("/")}"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L1 /)
     expect(gate(tree({ [`${MOD}/b.ts`]: `import x from "effect"\n` })).stderr).toMatch(/b\.ts:1: L2 /)
-    expect(gate(tree({ "scripts/m.mjs": `import "../${MOD}/discovery.ts"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L3 imports .*discovery\.ts" directly.*use one of index\.ts, start\.ts, judge\.ts, recording\.ts /)
+    expect(gate(tree({ "scripts/m.mjs": `import "../${MOD}/discovery.ts"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L3 imports .*discovery\.ts" directly.*use one of index\.ts, start\.ts, judge\.ts, recording\.ts, package-copy\.ts /)
     expect(gate(tree({ "packages/translate/src/m.ts": `import "../../cli/src/lean/index.ts"\n` })).stderr).toMatch(/m\.ts:1: L4 /)
     expect(gate(tree({ "packages/drt/test/m.test.ts": `import "../../cli/src/corpus.ts"\n` })).stderr).toMatch(/m\.test\.ts:1: L5 .*rule \(c\)/)
   })

@@ -2,9 +2,10 @@ import { pushAll } from "@ts-lean/tsir"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
-import { COMPILED_BEFORE_ID, judgeTheorem } from "../claims.ts"
-import { LeanToolchainError, LeanToolchainTimeout, compiledPackages } from "../lean/index.ts"
-import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, withFindings, workspaceMarks } from "../lean/judge.ts"
+import { judgeTheorem } from "../claims.ts"
+import { LeanToolchainError, LeanToolchainTimeout } from "../lean/index.ts"
+import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
+import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
 import { byString, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
@@ -39,9 +40,6 @@ export interface VerifyEvidence {
   /** Of a passing build: the theorems and every translated declaration. Of a failed one: the declarations of the
    * modules that were built, and no theorem (the audit did not run). `null`: no module was built, or it is not known. */
   readonly introspection: Introspection | IntrospectionFailure | null
-  /** The packages of a workspace of the user that had compiled modules before the run ({@link compiledPackages}); `null`: no such workspace,
-   * or its build was not reached. */
-  readonly compiledBefore: readonly string[] | null
   /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
   readonly refused: boolean
 }
@@ -100,7 +98,6 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   let introspection: Introspection | IntrospectionFailure | null = null
   /** The files of the workspaces when the generated library was built and the proof library was not (T-P6-465). */
   let marks: ReadonlyMap<string, FileMarks> = new Map()
-  let compiledBefore: readonly string[] | null = null
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
@@ -156,16 +153,6 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const failures: ReportFailure[] = []
       const gaveUp = new Map<string, string>()
       const graph = translated.leanImports
-      // Before `workspaceMarks`: Lake writes a manifest that is missing when it is asked for the folders, and later that would be a change.
-      if (target.usersWorkspaceBeside !== null) {
-        try {
-          compiledBefore ??= compiledPackages(target.workspace, target.usersWorkspaceBeside, tc.moduleFolders?.(target.workspace))
-        } catch (error) {
-          if (!(error instanceof LeanToolchainError)) throw error
-          const message = lakeCallProblem("the folders of the compiled modules (lake env)", error)
-          return step("build", "fail", message, [{ message, lean: null, theorem: null, ts: [] }])
-        }
-      }
       /** Adds the failures of a run, each once: a further run repeats what an earlier one said. Only a build of the generated library
        * (`generated`) says what Lean gave up on: a proof library can have a file with the path of a generated module. */
       const failed = (run: LeanRun, cwd: string, generated: boolean): void => {
@@ -198,9 +185,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         if (gaveUp.size > 0) break
       }
       const passed = failures.length === 0
-      const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`
+      const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}${target.packagesOfUser ? " (every package from a copy of its sources; Lean code in them ran with your rights and was not shut off)" : ""}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`
       if (gaveUp.size > 0) return { ...step<Built>("build", "fail", detail, failures), gaveUp }
       if (!passed) {
+        const missing = target.packagesOfUser ? notCopied(failures.map((f) => f.message)) : null
+        if (missing !== null) failures.push({ message: missing, lean: null, theorem: null, ts: [] })
         const ok = [...translated.leanModules.values()].filter((name) => modulesBuilt?.get(name) === "built")
         if (ok.length === 0) return step("build", "fail", detail, failures)
         introspection = await introspected(translated, { proofs: null, imports: ok })
@@ -246,6 +235,20 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
         }
       }
+      // Each module came from the build of the package that has its source: whatever else Lean might have found (T-P6-515).
+      const loaded = new Map<string, Set<string>>()
+      for (const each of audits) {
+        const cwd = target.audits.find((a) => a.lib === each.library)?.cwd ?? target.workspace
+        for (const name of each.summary?.moduleNames ?? []) loaded.set(cwd, (loaded.get(cwd) ?? new Set()).add(name))
+      }
+      if (tc.moduleFolders !== undefined) for (const [cwd, names] of loaded) {
+        try {
+          for (const message of misplacedModules(cwd, [...names], tc.moduleFolders(cwd))) failures.push({ message, lean: null, theorem: null, ts: [] })
+        } catch (error) {
+          if (!(error instanceof LeanToolchainError)) throw error
+          failures.push({ message: lakeCallProblem("the folders of the compiled modules (lake env)", error), lean: null, theorem: null, ts: [] })
+        }
+      }
       // What was read is what was built: the proof library's code ran after the generated library was built.
       const generated = audits.find((a) => a.library === layout.leanRoot)?.summary?.moduleNames ?? []
       const merged = (all: readonly FileMarks[]): FileMarks => new Map(all.flatMap((each) => [...each]))
@@ -271,7 +274,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
       const listed = target.proofs === null
         ? `no proof library: 0 theorems, nothing is claimed; ${intro.decls.filter((d) => d.present).length} of ${intro.decls.length} translated declarations in the built environment`
-        : `${intro.theorems.length} theorems in ${target.proofs}, ${intro.theorems.length - unproven.length} PROVEN${compiledBefore === null || compiledBefore.length === 0 ? "" : `, each resting on ${COMPILED_BEFORE_ID}`}, ${unproven.length} UNPROVEN`
+        : `${intro.theorems.length} theorems in ${target.proofs}, ${intro.theorems.length - unproven.length} PROVEN, ${unproven.length} UNPROVEN`
       return step("theorems", all.length === 0 ? "pass" : "fail", `${listed}; ${kernel}`, all)
     },
   })
@@ -289,7 +292,6 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     audits,
     moduleBuilds: modulesBuilt,
     introspection,
-    compiledBefore,
     refused: steps[0].value === null && translation === null,
   }
 }

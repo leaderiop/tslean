@@ -1,8 +1,10 @@
-import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { describe, expect, it } from "vitest"
-import { reportDigest, validateReport } from "../src/commands/verify.ts"
-import { compiledPackages } from "../src/lean/index.ts"
+import { describe, expect, it, vi } from "vitest"
+import { validateReport } from "../src/commands/verify.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { misplacedModules } from "../src/lean/judge.ts"
 import { REPO, removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 
@@ -18,6 +20,35 @@ const put = (dir: string, files: Readonly<Record<string, string>>): void => {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), text)
   }
+}
+
+/** Every file below `dir`, with what the file system says of it: no program sets the time of a file's last change. */
+const contents = (dir: string): readonly string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (e.isDirectory()) return contents(join(dir, e.name))
+    const { ino, size, ctimeNs } = statSync(join(dir, e.name), { bigint: true })
+    return [`${join(dir, e.name)} ${ino} ${size} ${ctimeNs}`]
+  })
+
+/** Lake as a user starts it who has the artifact cache on, in `cache`: ours says no to every Lake. */
+const withCache = (dir: string, cache: string): ReturnType<typeof processToolchain> => {
+  const real = resolveLake()
+  const path = join(dir, "with-cache.sh")
+  writeFileSync(path, `#!/bin/sh\nLAKE_ARTIFACT_CACHE=true LAKE_CACHE_DIR='${cache}' exec '${real.path}' "$@"\n`)
+  chmodSync(path, 0o755)
+  return processToolchain({ ...real, path })
+}
+
+/** Two builds that fill the cache, and then the compiled file of the first in the place of that of the second. */
+const changeEntry = (cache: string, holds: () => number | null, fails: () => number | null): void => {
+  const compiled = (): readonly string[] => (statSync(join(cache, "artifacts"), { throwIfNoEntry: false }) === undefined ? [] : readdirSync(join(cache, "artifacts")).filter((name) => name.endsWith(".olean")))
+  expect(holds()).toBe(0)
+  const first = compiled()
+  expect(fails()).toBe(0)
+  const second = compiled().filter((name) => !first.includes(name))
+  expect([first.length, second.length]).toEqual([1, 1])
+  rmSync(join(cache, "artifacts", second[0]!), { force: true })
+  cpSync(join(cache, "artifacts", first[0]!), join(cache, "artifacts", second[0]!))
 }
 
 describe("compiled files that came with a project (T-P6-513)", () => {
@@ -47,7 +78,6 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     expect(again.stdout).toBe(refused.stdout)
     const report = JSON.parse(readFileSync(join(shown.out, "report.json"), "utf8")) as Report
     expect(report.theorems).toEqual([])
-    expect(report.project).not.toHaveProperty("compiledBefore")
   }, 900000)
 
   it("without a proof library a project passes twice in one workspace", () => {
@@ -59,7 +89,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     expect(second.stdout).toBe(first.stdout)
   }, 900000)
 
-  it("with --lake-root the report and the terminal name the packages that were compiled before the run", () => {
+  it("a new project at --lake-root passes in its first run and in the next, and the report says that its code was not shut off", () => {
     const dir = tempDir("tsl-verify-lake-root-")
     put(join(dir, "d"), { "lean-toolchain": PIN, "lakefile.toml": 'name = "d"\n\n[[lean_lib]]\nname = "D"\n', "D.lean": "theorem D.t : True := trivial\n" })
     put(join(dir, "w"), {
@@ -67,42 +97,154 @@ describe("compiled files that came with a project (T-P6-513)", () => {
       "lakefile.toml": `name = "w"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[require]]\nname = "d"\npath = "../d"\n\n[[lean_lib]]\nname = "MyP"\n`,
       "MyP.lean": "import TsLeanCorpus\nimport D\ntheorem MyP.t : True := D.t\n",
     })
-    // Whoever made it, and whatever is in it: Lake decides later whether to take it.
-    put(join(dir, "d", BUILD), { "D.olean": "" })
-    const file = join(dir, "report.json")
-    const r = runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", file])
-    expect(r.code, r.stdout + r.stderr).toBe(0)
-    const report = JSON.parse(readFileSync(file, "utf8")) as Report
+    const before = contents(dir)
+    // A temporary directory of its own: what is left in it can only be of these two runs.
+    const own = tempDir("tsl-verify-own-tmp-")
+    const file = join(tempDir("tsl-verify-report-"), "report.json")
+    const run = (): ReturnType<typeof runCli> => runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", file])
+    vi.stubEnv("TMPDIR", own)
+    const [first, second] = [run(), run()]
+    vi.unstubAllEnvs()
+    expect(first.code, first.stdout + first.stderr).toBe(0)
+    expect(second.stdout + second.stderr).toBe(first.stdout + first.stderr)
+    expect(contents(dir)).toEqual(before)
+    const text = readFileSync(file, "utf8")
+    const report = JSON.parse(text) as Report
     expect(validateReport(report)).toEqual([])
-    expect(report.project).toMatchObject({ compiledBefore: ["../d"] })
-    expect(r.stdout).toMatch(/^verify: NOT CHECKED AGAINST THE SOURCES: the packages \.\.\/d \(from --lake-root\) were taken as already compiled\..*every theorem of this report rests on that \(b:compiled-before\)$/m)
-    // The theorem is not plain PROVEN: it names what it rests on, on the terminal, in the report and in its digest.
-    expect(r.stdout).toMatch(/^ {4}MyP\.t: PROVEN · rests on b:compiled-before$/m)
-    expect(r.stdout).toMatch(/1 theorems: 1 PROVEN, each resting on b:compiled-before,/)
-    expect(r.stdout).toMatch(/^verify: theorems: pass — 1 theorems in MyP, 1 PROVEN, each resting on b:compiled-before, 0 UNPROVEN/m)
-    expect(report.theorems.map((t) => t.assumptions)).toEqual([["b:compiled-before"]])
-    expect(report.assumptions.find((a) => a.id === "b:compiled-before")).toMatchObject({ kind: "compiled-before", level: "ASSUMED", statement: expect.stringContaining("the packages ../d (from --lake-root) were taken as already compiled: their content was not checked against their sources") })
-    expect(reportDigest(readFileSync(file, "utf8"))).toMatchObject({ theorems: { "MyP.t": "PROVEN" }, onCompiledBefore: ["MyP.t"], register: { "b:compiled-before": "compiled-before" } })
-    expect(validateReport({ ...report, theorems: report.theorems.map((t) => ({ ...t, assumptions: [] })) })).toEqual(["report.theorems[0].assumptions: missing b:compiled-before (project.compiledBefore names packages)"])
-    // Now this run's own files lie there too: the next one cannot know who made them.
-    expect(compiledPackages(join(dir, "w"), REPO, [join(dir, "w", BUILD), join(dir, "d", BUILD), join(REPO, BUILD)])).toEqual([".", "../d"])
-    expect(validateReport({ ...report, project: { ...report.project, compiledBefore: "../d" } })).toEqual(["report.project.compiledBefore: not a string array"])
-    // The first run found no manifest and passed: the file is there before the files are recorded, so it is no change. The next passes too.
-    const again = runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", file])
-    expect(again.code, again.stdout + again.stderr).toBe(0)
-    expect((JSON.parse(readFileSync(file, "utf8")) as Report).project).toMatchObject({ compiledBefore: [".", "../d"] })
+    expect(report.theorems.map((t) => [t.name, t.status])).toEqual([["MyP.t", "PROVEN"]])
+    expect(first.stdout).toMatch(/^verify: build: pass — lake build TsLeanCorpus MyP \(every package from a copy of its sources; Lean code in them ran with your rights and was not shut off\): ok$/m)
+    // Neither names a folder of the machine, and the copies are gone.
+    expect(text).not.toContain("tsl-lake-root-")
+    expect(readdirSync(own).filter((name) => name.startsWith("tsl-lake-root-"))).toEqual([])
   }, 900000)
 
-  it("a package has compiled files when any file below its build folder is one; the repository is ours", () => {
+  it("at --lake-root they are not used either, nor changed: no theorem about a claim that is false by its source (T-P6-515)", () => {
+    const dir = tempDir("tsl-verify-forged-")
+    const says = (claim: string): Readonly<Record<string, string>> => ({ "w/MyP/Def.lean": `def MyP.claim : Prop := ${claim}\n`, "d/D.lean": `def D.claim : Prop := ${claim}\n`, "d/Extra.lean": `def Extra.claim : Prop := ${claim}\n` })
+    const lakefile = (libraries: readonly string[]): string => `name = "d"\n${libraries.map((name) => `\n[[lean_lib]]\nname = "${name}"\n`).join("")}`
+    const needs = (name: string, path: string): string => `\n[[require]]\nname = "${name}"\npath = ${JSON.stringify(path)}\n`
+    put(dir, { "w/lean-toolchain": PIN, "d/lean-toolchain": PIN, "w/lakefile.toml": `name = "w"\n${needs("effect-lean", REPO)}${needs("d", "../d")}\n[[lean_lib]]\nname = "MyP"\n`, "d/lakefile.toml": lakefile(["D", "Extra"]), ...says("True") })
+    const build = (): void => {
+      const r = processToolchain(resolveLake()).build(join(dir, "w"), ["MyP", "D", "Extra"])
+      expect(r.exit, r.lines.join("\n")).toBe(0)
+    }
+    const compiled = [`w/${BUILD}/MyP/Def.olean`, `d/${BUILD}/D.olean`, `d/${BUILD}/Extra.olean`]
+    put(dir, { "w/MyP.lean": "import MyP.Def\n" })
+    build()
+    for (const file of compiled) cpSync(join(dir, file), join(dir, "kept", file))
+    // The traces are those of the sources that are shown; only the compiled files are of the other ones. `Extra` is of no library.
+    put(dir, says("1 = 2"))
+    build()
+    for (const file of compiled) {
+      rmSync(join(dir, file))
+      cpSync(join(dir, "kept", file), join(dir, file))
+    }
+    put(dir, { "d/lakefile.toml": lakefile(["D"]) })
+    for (const [name, claim, said] of [["MyP.Def", "MyP.claim", /assumption/], ["D", "D.claim", /assumption/], ["Extra", "Extra.claim", /Extra/]] as const) {
+      put(dir, { "w/MyP.lean": `import TsLeanCorpus\nimport ${name}\ntheorem MyP.t : ${claim} := by unfold ${claim}; trivial\n` })
+      const before = [contents(join(dir, "w")), contents(join(dir, "d"))]
+      const r = runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")])
+      const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report
+      expect(report.theorems.map((t) => `${t.name} ${t.status}`), claim).toEqual([])
+      expect(r.code, r.stdout + r.stderr).toBe(1)
+      expect(JSON.stringify(report.steps.find((s) => s.step === "build")?.failures), claim).toMatch(said)
+      expect([contents(join(dir, "w")), contents(join(dir, "d"))], claim).toEqual(before)
+    }
+    // Lake builds `src/MyP.lean`, where the claim is false; a reader of the lakefile that misses that takes the other file.
+    const plain = readFileSync(join(dir, "w/lakefile.toml"), "utf8")
+    put(dir, { "w/MyP.lean": "import TsLeanCorpus\ntheorem MyP.t : True := trivial\n", "w/src/MyP.lean": "import TsLeanCorpus\ntheorem MyP.t : 1 = 2 := trivial\n" })
+    for (const lakefile of [plain.replace('name = "w"\n', 'name = "w"\nsrcDir = "src"\n'), `${plain}srcDir = 'src'\n`]) {
+      put(dir, { "w/lakefile.toml": lakefile })
+      expect(runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")]).code, lakefile).toBe(1)
+      const { theorems, steps } = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report
+      expect(theorems, lakefile).toEqual([])
+      expect(JSON.stringify(steps), lakefile).toMatch(/says where a source is in a way that verify does not read: (?:srcDir of the package|a srcDir)\. Write/)
+    }
+    put(dir, { "w/lakefile.toml": plain })
+    // A file beside the library is not copied: the build fails, and says why.
+    put(dir, { "d/D.lean": 'def D.text : String := include_str "beside.txt"\n', "d/beside.txt": "", "w/MyP.lean": "import TsLeanCorpus\nimport D\n" })
+    expect(runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")]).code).toBe(1)
+    expect((JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report).steps.find((s) => s.step === "build")?.failures.map((f) => f.message)).toEqual([expect.stringContaining("no such file or directory"), expect.stringContaining("put a file that Lean reads during the build (include_str) into that folder")])
+    // A library with the name of a generated module has a source, only not the one that was translated.
+    put(dir, { "d/lakefile.toml": lakefile(["TsLeanCorpus.Apps.NumberGuardErasure"]), "d/TsLeanCorpus/Apps/NumberGuardErasure.lean": "def Other.claim : Prop := True\n", "w/MyP.lean": "import TsLeanCorpus.Apps.NumberGuardErasure\ntheorem MyP.t : Other.claim := trivial\n" })
+    const r = runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")])
+    const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report
+    expect([r.code, report.theorems], r.stdout + r.stderr).toEqual([1, []])
+    expect(JSON.stringify(report.steps)).toContain("has modules with the names of the library TsLeanCorpus of ")
+  }, 900000)
+
+  it("what lies in Lake's artifact cache is not used, whatever the environment says (T-P6-515)", () => {
+    const dir = tempDir("tsl-verify-cache-")
+    const project = (claim: string): Readonly<Record<string, string>> => ({ "lean-toolchain": PIN, "lakefile.toml": 'name = "d"\n\n[[lean_lib]]\nname = "D"\n', "D/Claim.lean": `def D.claim : Prop := ${claim}\n`, "D.lean": "import D.Claim\ntheorem D.t : D.claim := by unfold D.claim; trivial\n" })
+    put(join(dir, "true"), project("True"))
+    put(join(dir, "false"), project("1 = 2"))
+    // Lake as a user starts it, with the cache. Without a word in the lakefile it is on when the variable says so.
+    const user = withCache(dir, join(dir, "cache"))
+    const lake = (at: string, module: string): number => user.build(join(dir, at), [module]).exit
+    changeEntry(join(dir, "cache"), () => lake("true", "D.Claim"), () => lake("false", "D.Claim"))
+    rmSync(join(dir, "false/.lake"), { recursive: true })
+    // So Lake builds the theorem where nobody says no.
+    expect(lake("false", "D")).toBe(0)
+    rmSync(join(dir, "false/.lake"), { recursive: true })
+    vi.stubEnv("LAKE_CACHE_DIR", join(dir, "cache"))
+    try {
+      // Ours does not, for a package that says nothing, with the variable outside and without it.
+      for (const variable of ["true", undefined]) {
+        vi.stubEnv("LAKE_ARTIFACT_CACHE", variable)
+        rmSync(join(dir, "false/.lake"), { recursive: true, force: true })
+        expect(processToolchain(resolveLake()).build(join(dir, "false"), ["D"]).exit, String(variable)).toBe(1)
+      }
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }, 300000)
+
+  it("`verify --project` does not use a changed entry of Lake's artifact cache either (T-P6-515)", () => {
+    const dir = tsProject({ "index.ts": "export function double(n: number): number {\n  return n * 2\n}\n", "P.lean": "import TsLeanProject.Index\nimport P.Claim\ntheorem P.t : P.claim := by unfold P.claim; trivial\n", "P/Claim.lean": "def P.claim : Prop := True\n" })
+    const verify = (): ReturnType<typeof runCli> => runCli(["verify", "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", join(dir, "out/report.json")])
+    const good = verify()
+    expect(good.code, good.stdout + good.stderr).toBe(0)
+    // The same workspace, as it was before our lakefile said no.
+    const workspace = join(dir, "out/workspace")
+    const lakefile = readFileSync(join(workspace, "lakefile.toml"), "utf8")
+    expect(lakefile).toContain("enableArtifactCache = false\n")
+    writeFileSync(join(workspace, "lakefile.toml"), lakefile.replace("enableArtifactCache = false\n", ""))
+    const user = withCache(dir, join(dir, "cache"))
+    const lake = (module: string): number => {
+      rmSync(join(workspace, ".lake"), { recursive: true, force: true })
+      return user.build(workspace, [module]).exit
+    }
+    changeEntry(join(dir, "cache"), () => lake("P.Claim"), () => {
+      put(dir, { "P/Claim.lean": "def P.claim : Prop := 1 = 2\n" })
+      return lake("P.Claim")
+    })
+    // Lake believes it: the theorem about `1 = 2` builds.
+    expect(lake("P")).toBe(0)
+    vi.stubEnv("LAKE_CACHE_DIR", join(dir, "cache"))
+    vi.stubEnv("LAKE_ARTIFACT_CACHE", "true")
+    try {
+      const r = verify()
+      expect(r.code, r.stdout + r.stderr).toBe(1)
+      expect((JSON.parse(readFileSync(join(dir, "out/report.json"), "utf8")) as Report).theorems).toEqual([])
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }, 300000)
+
+  it("a loaded module has one compiled file, in the build folder of the package that has its source (T-P6-515)", () => {
     const dir = tempDir("tsl-compiled-")
-    put(dir, { [`${BUILD}/A/B/C.olean`]: "", [`e/${BUILD}/A.trace`]: "", "f/out/A.olean": "", [`g/${BUILD}/A.olean`]: "" })
-    const of = (folders?: readonly string[]): readonly string[] => compiledPackages(dir, join(dir, "g"), folders)
-    expect(of()).toEqual(["."])
-    // A link is not entered (this one would never end), and what is behind it is not taken for something this run compiled.
-    symlinkSync("..", join(dir, `e/${BUILD}/up`))
-    expect(of([join(dir, `e/${BUILD}`)])).toEqual(["e"])
-    rmSync(join(dir, `e/${BUILD}/up`))
-    // A build folder with another name is shown as it is.
-    expect(of([BUILD, `e/${BUILD}`, "f/out", `g/${BUILD}`, "missing"].map((each) => join(dir, each)))).toEqual([".", "f/out"])
+    put(dir, { "w/lakefile.toml": 'name = "w"\n\n[[require]]\nname = "d"\npath = "../d"\n\n[[lean_lib]]\nname = "P"\n', "w/P.lean": "", "d/lakefile.toml": 'name = "d"\n\n[[lean_lib]]\nname = "D"\n', "d/D/A.lean": "", [`w/${BUILD}/P.olean`]: "", [`d/${BUILD}/D/A.olean`]: "", "far/D/A.olean": "", "far/Gone.olean": "" })
+    const of = (...folders: readonly string[]): readonly string[] => misplacedModules(join(dir, "w"), ["P", "D.A"], folders.map((each) => join(dir, each)))
+    const [own, theirs] = [`w/${BUILD}`, `d/${BUILD}`]
+    expect(of(own, theirs)).toEqual([])
+    // Another file of its name, before or after the right one; only another one; none; and a module without a source.
+    for (const folders of [["far", own, theirs], [own, theirs, "far"]]) expect(of(...folders)).toEqual([expect.stringMatching(/^the compiled file of the module D\.A is in .*far.* and .*its source is in the package built in .*\/d\/\.lake/)])
+    expect(of(own, "far")).toEqual([expect.stringContaining("the module D.A is in ")])
+    expect(of(own)).toEqual([expect.stringContaining("the module D.A is in none of the folders where Lean looks")])
+    expect(misplacedModules(join(dir, "w"), ["Gone"], [join(dir, "far")])).toEqual([expect.stringContaining("its source is in no package")])
+    // The source of `P` is in `w`: a compiled file in the build folder of `d` is not made from it.
+    put(dir, { [`d/${BUILD}/P.olean`]: "" })
+    rmSync(join(dir, `w/${BUILD}/P.olean`))
+    expect(of(own, theirs)).toEqual([expect.stringContaining("the module P is in ")])
   })
 })

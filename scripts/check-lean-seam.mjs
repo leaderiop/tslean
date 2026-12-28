@@ -11,7 +11,7 @@
  *   L2       a leaf: the module imports `node:` built-ins and files inside
  *            itself only.
  *   L3       its doors: code outside the module imports it through one of the
- *            four files of `DOORS` only.
+ *            five files of `DOORS` only.
  *   L4       who may import it: `packages/cli/src/**`, `packages/<p>/test/**`,
  *            `scripts/**`, `spec/scripts/**`, `tests/**`; never another
  *            package's `src/` (ADR-EL-002: the translator does not invoke Lean).
@@ -65,6 +65,7 @@ export const DOORS = new Map([
   ["start.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts"]],
   ["judge.ts", ["audit.ts", "compiled.ts", "inspect.ts", "introspect.ts", "kernel-audit.ts", "lakefile.ts", "lookalikes-table.ts", "lookalikes.ts", "shown.ts", "source-scan.ts", "verdict.ts", "visible.ts"]],
   ["recording.ts", ["recorded.ts", "scenario.ts"]],
+  ["package-copy.ts", ["lakefile.ts", "workspace.ts"]],
 ])
 const WATCHDOG = `${MODULE_DIR}/helper-watch.ts`
 /** The test files of the other packages that load the watchdog, with what they need it for. */

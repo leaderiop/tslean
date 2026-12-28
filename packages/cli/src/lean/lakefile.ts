@@ -144,8 +144,8 @@ export interface Lakefile {
   readonly forbiddenKeys: readonly { readonly key: string; readonly path: string; readonly why: string }[]
 }
 
-const NAME_LINE = /^\s*name\s*=\s*"([^"]+)"\s*$/m
-const SRC_DIR_LINE = /^\s*srcDir\s*=\s*"([^"]+)"\s*$/m
+const NAME_LINE = /^\s*name\s*=\s*"([^"]+)"\s*(?:#.*)?$/m
+const SRC_DIR_LINE = /^\s*srcDir\s*=\s*"([^"]+)"\s*(?:#.*)?$/m
 
 /** Why a `require` that is not an array-of-tables is refused. */
 export const REQUIRE_TABLE_ONLY = "write dependencies as [[require]] tables, which this audit follows"
@@ -162,11 +162,12 @@ export function readLakefile(dir: string): Lakefile {
     throw error
   }
   const libraries: { name: string; srcDir: string }[] = []
-  for (const block of text.split(/^\s*\[\[lean_lib\]\]\s*$/m).slice(1)) {
-    const name = NAME_LINE.exec(block)?.[1]
-    if (name !== undefined) libraries.push({ name, srcDir: SRC_DIR_LINE.exec(block)?.[1] ?? "." })
+  for (const block of text.split(/^\s*\[\[\s*lean_lib\s*\]\]\s*(?:#.*)?$/m).slice(1)) {
+    const body = block.split(/^\s*\[/m)[0] ?? ""
+    const name = NAME_LINE.exec(body)?.[1]
+    if (name !== undefined) libraries.push({ name, srcDir: SRC_DIR_LINE.exec(body)?.[1] ?? "." })
   }
-  const srcDirs = new Set([".", ...[...text.matchAll(/^\s*srcDir\s*=\s*"([^"]+)"\s*$/gm)].map((m) => m[1]!)])
+  const srcDirs = new Set([".", ...[...text.matchAll(/^\s*srcDir\s*=\s*"([^"]+)"\s*(?:#.*)?$/gm)].map((m) => m[1]!)])
   const forbiddenKeys: { key: string; path: string; why: string }[] = []
   const refused = new Set<string>()
   for (const { parts, header } of tomlKeyPaths(text)) {
@@ -190,20 +191,39 @@ export function readLakefile(dir: string): Lakefile {
   }
 }
 
-const COMPILED = ".lake/build/lib/lean"
-
-/** Is there a compiled module below `dir`, or a link? Lake follows a link, and it may lead anywhere, so it is not entered here: what is
- * behind it was not looked at, and then the package does not count as one that this run compiled. */
-const hasModule = (dir: string): boolean =>
-  readdirSync(dir, { withFileTypes: true }).some((e) => e.name.endsWith(".olean") || (e.isDirectory() ? hasModule(join(dir, e.name)) : !e.isFile()))
-
-/** The packages of `workspace` that have compiled modules, or a link among them, by their folders from it (`.` is its own), sorted; `folders` is where Lake
- * looks for modules. Lake takes a compiled file for that of the source when the trace beside it says so, whoever made both. The
- * repository, which provides TsLean, is ours and left out. */
-export function compiledPackages(workspace: string, repository: string, folders: readonly string[] = [join(workspace, COMPILED)]): readonly string[] {
-  const packageOf = (folder: string): string => (folder.endsWith(`/${COMPILED}`) ? folder.slice(0, -COMPILED.length - 1) : folder)
-  const others = folders.map((folder) => resolve(workspace, folder)).filter((folder) => packageOf(folder) !== resolve(repository) && statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && hasModule(folder))
-  return [...new Set(others.map((folder) => relativePath(resolve(workspace), packageOf(folder)) || "."))].sort()
+/** What of the `lakefile.toml` of `dir` decides where a source is and is not read by {@link readLakefile} as Lake reads it, or `null`:
+ * who copies the sources would copy another file than the one that Lake builds (T-P6-515). {@link tomlKeyPaths} sees every key, in
+ * whatever way it is written; so each of these keys must be one that was read. */
+export function unreadPlace(dir: string): string | null {
+  const text = readFileSync(join(dir, "lakefile.toml"), "utf8")
+  if (/"""|'''/.test(text)) return "a text over several lines"
+  const { libraries, requires } = readLakefile(dir)
+  const written = (key: string): number => [...text.matchAll(new RegExp(`^\\s*${key}\\s*=\\s*"[^"\\\\]+"\\s*(?:#.*)?$`, "gm"))].length
+  const paths = tomlKeyPaths(text)
+  let table = ""
+  const seen = { lean_lib: 0, srcDir: 0 }
+  const required: { name: number; path: number } = { name: 0, path: 0 }
+  for (const { parts, header } of paths) {
+    const key = parts.join(".")
+    if (header !== null) table = key
+    if (parts[0] === "lean_lib") {
+      if (header !== "array" || parts.length > 1) return key
+      seen.lean_lib += 1
+    }
+    if (header !== null) continue
+    // Lake puts the `srcDir` of a package before that of each library, and takes what it fetched from another folder.
+    if (table === "" && (key === "srcDir" || key === "packagesDir")) return `${key} of the package`
+    if (parts.at(-1) === "srcDir") seen.srcDir += 1
+    if (table === "require") {
+      if (parts[0] === "source" || parts.at(-1) === "subDir") return `${key} of a [[require]]`
+      if (key === "name" || key === "path") required[key] += 1
+    }
+  }
+  if (seen.lean_lib !== libraries.length) return "the name of a [[lean_lib]]"
+  if (seen.srcDir !== written("srcDir")) return "a srcDir"
+  if (required.name !== requires.filter((r) => r.name !== null).length) return "the name of a [[require]]"
+  if (required.path !== requires.filter((r) => r.path !== null).length) return "the path of a [[require]]"
+  return null
 }
 
 /** A finding about the workspace's packages (the lakefiles), or about a
@@ -214,6 +234,29 @@ export interface WorkspaceFinding {
   readonly kind: "lakefile-key" | "lakefile-lean" | "lakefile-missing" | "unlocatable-dependency" | "module-source-missing"
   readonly file: string
   readonly detail: string
+}
+
+/** The lakefile of the package at `dir`, `null` when it has none, and what the audit refuses in it. `where` names a file of the package. */
+export function packageLakefile(dir: string, where: (file: string) => string): { readonly findings: readonly WorkspaceFinding[]; readonly lakefile: Lakefile | null } {
+  const findings: WorkspaceFinding[] = []
+  if (exists(join(dir, "lakefile.lean"))) {
+    findings.push({ kind: "lakefile-lean", file: where("lakefile.lean"), detail: "a Lean lakefile runs arbitrary code at configuration time; the audited packages use lakefile.toml only" })
+  }
+  if (!exists(join(dir, "lakefile.toml"))) {
+    findings.push({ kind: "lakefile-missing", file: where("lakefile.toml"), detail: "missing; the audited packages are configured by lakefile.toml" })
+    return { findings, lakefile: null }
+  }
+  const lakefile = readLakefile(dir)
+  for (const { key, path: keyPath, why } of lakefile.forbiddenKeys) {
+    findings.push({
+      kind: "lakefile-key",
+      file: where("lakefile.toml"),
+      detail: key === "require" && why === REQUIRE_TABLE_ONLY
+        ? `require is not allowed as ${JSON.stringify(keyPath)} (${why})`
+        : `${key} is not allowed (${why}; key ${JSON.stringify(keyPath)})`,
+    })
+  }
+  return { findings, lakefile }
 }
 
 /** Check the lakefile of the package at `dir` (relative to `workspace`) and,
@@ -233,23 +276,9 @@ export function auditPackages(workspace: string): { readonly findings: readonly 
     if (seen.has(real)) return
     seen.set(real, relativePath(base, real) || ".")
     const where = (file: string): string => relativePath(base, join(real, file)) || file
-    if (exists(join(real, "lakefile.lean"))) {
-      findings.push({ kind: "lakefile-lean", file: where("lakefile.lean"), detail: "a Lean lakefile runs arbitrary code at configuration time; the audited packages use lakefile.toml only" })
-    }
-    if (!exists(join(real, "lakefile.toml"))) {
-      findings.push({ kind: "lakefile-missing", file: where("lakefile.toml"), detail: "missing; the audited packages are configured by lakefile.toml" })
-      return
-    }
-    const lakefile = readLakefile(real)
-    for (const { key, path: keyPath, why } of lakefile.forbiddenKeys) {
-      findings.push({
-        kind: "lakefile-key",
-        file: where("lakefile.toml"),
-        detail: key === "require" && why === REQUIRE_TABLE_ONLY
-          ? `require is not allowed as ${JSON.stringify(keyPath)} (${why})`
-          : `${key} is not allowed (${why}; key ${JSON.stringify(keyPath)})`,
-      })
-    }
+    const { findings: own, lakefile } = packageLakefile(real, where)
+    for (const each of own) findings.push(each)
+    if (lakefile === null) return
     for (const { name, path: depPath } of lakefile.requires) {
       const candidate = depPath !== null ? resolve(real, depPath) : name !== null ? join(real, ".lake", "packages", name) : null
       if (candidate === null || !exists(candidate)) {

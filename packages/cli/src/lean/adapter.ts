@@ -107,12 +107,12 @@ interface LakeChild {
   /** After `exit` and once both pipes have ended: only then is everything lake wrote read (T-TRK-37). */
   on(event: "close", listener: (code: number | null, signal: string | null) => void): void
 }
-const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly cwd: string; readonly detached: true; readonly stdio: readonly ["ignore", "pipe", "pipe", ...(number | "ignore")[]] }) => LakeChild
+const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly cwd: string; readonly env?: Env; readonly detached: true; readonly stdio: readonly ["ignore", "pipe", "pipe", ...(number | "ignore")[]] }) => LakeChild
 /** `spawnSync` with the descriptors the package's type stub leaves out. */
 const spawnSyncWith = spawnSync as unknown as (
   command: string,
   args: readonly string[],
-  options: { readonly cwd: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: "SIGKILL"; readonly detached?: true; readonly stdio?: readonly ["pipe", "pipe", "pipe", ...(number | "ignore")[]] },
+  options: { readonly cwd: string; readonly env?: Env; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: "SIGKILL"; readonly detached?: true; readonly stdio?: readonly ["pipe", "pipe", "pipe", ...(number | "ignore")[]] },
 ) => { readonly pid?: number; readonly status: number | null; readonly signal?: string | null; readonly stdout: string; readonly stderr: string; readonly error?: Error }
 
 /** The grace a timed-out `lake` gets to exit on SIGTERM before it is killed with SIGKILL (async adapter). */
@@ -233,6 +233,11 @@ type Env = Readonly<Record<string, string | undefined>>
 /** The environment of a `lean` that nothing of a project may steer: without what `lake env` or a shell sets for one. */
 export const plainEnv = (more: Env = {}): Env => ({ ...host.env, LEAN_PATH: undefined, LEAN_SRC_PATH: undefined, LEAN_SYSROOT: undefined, ...more })
 
+/** The environment of every `lake`: its artifact cache is not used. Lake believes what lies in it, and reads it for each package whose
+ * lakefile says nothing, our own among them. A package that says yes itself goes before this
+ * variable: the lakefiles that we write say no (T-P6-515). */
+const lakeEnv = (): Env => ({ ...host.env, LAKE_ARTIFACT_CACHE: "false" })
+
 const realOrSelf = (path: string): string => {
   try {
     return realpathSync(path)
@@ -304,7 +309,7 @@ export function callsOver(
     const bounded = timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const, detached: true as const }
     // Without a bound it stays in the group of this process, so a Ctrl-C still reaches it while `spawnSync` blocks.
     const start = starting(args, cwd, lean?.path)
-    const r = spawnSyncWith(start.command, start.args, { cwd, ...(lean === undefined ? {} : { env: lean.env }), encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...start.fds] })
+    const r = spawnSyncWith(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...start.fds] })
     guard.ended(r.pid)
     if (timeoutMs !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") throw new LeanToolchainTimeout(timeoutMs, command)
     const failed = r.pid === 0 || r.pid === undefined || mayNotHaveStarted(r.status) ? (startFailure(cwd) ?? r.error) : r.error
@@ -329,7 +334,7 @@ export function callsOver(
         return
       }
       const start = starting(args, cwd, lean?.path)
-      const child = spawn(start.command, start.args, { cwd, ...(lean === undefined ? {} : { env: lean.env }), detached: true, stdio: ["ignore", "pipe", "pipe", ...start.fds] })
+      const child = spawn(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), detached: true, stdio: ["ignore", "pipe", "pipe", ...start.fds] })
       // stdout then stderr, as the synchronous adapter returns them (a version line comes first, whatever lake printed to stderr)
       const out: string[] = []
       const err: string[] = []

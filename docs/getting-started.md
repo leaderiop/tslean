@@ -131,6 +131,24 @@ in the generated workspace first, since compiled files that came with a project
 are not trusted. A workspace that has something `verify` did not put there is
 refused, and nothing in it is removed.
 
+Proofs about this repository's corpus can live in a Lake project of their own:
+`ts-lean verify --lake-root <dir> --proofs <LeanLib>`. `verify` copies the
+library sources of that project, and of every package it requires, into a
+folder of the run and builds them there, in each run. Your folders are only
+read, and compiled files that lie there are not used. Known limits:
+
+- A required package must be there already. `verify` fetches nothing; run
+  `lake update` in the project first. That command runs code of the packages
+  with your rights.
+- Each package needs a `lakefile.toml`. One with a `lakefile.lean` is refused,
+  so mathlib cannot be used today.
+- Its libraries are tables, `[[lean_lib]]` with `name = "…"` and, if you need it,
+  `srcDir = "…"`, and a required package has a `path`, or lies where `lake`
+  puts it. `verify` refuses other ways to say where a source is, and names them.
+- Only the root file and the folder of each library are copied. A package that
+  needs other files to build (`include_str` of a file elsewhere, C code, a ready
+  build) does not build.
+
 ## 4. When a proof does not check
 
 Change the theorem to claim that `double 2` is `5`, and run `verify` again:

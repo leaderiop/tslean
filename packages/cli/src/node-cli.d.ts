@@ -18,6 +18,7 @@ declare module "node:fs" {
   export function rmdirSync(path: string): void
   export function lstatSync(path: string): { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
   export function symlinkSync(target: string, path: string): void
+  export function copyFileSync(from: string, to: string): void
 }
 
 declare module "node:url" {

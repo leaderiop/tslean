@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto"
-import { readFileSync, readdirSync, statSync } from "node:fs"
+import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { auditPackages, readLakefile } from "./lakefile.ts"
-import { sourceFiles } from "./source-scan.ts"
+import { moduleSources, sourceFiles } from "./source-scan.ts"
 
 /** What lies in a workspace, before and after the build of a proof library (T-P6-465). That build runs the library's code
  * while the generated library is already there, and a theorem about `f` is about the `f` of the file that Lean then reads.
@@ -83,4 +83,21 @@ export function changedFiles(before: FileMarks, after: FileMarks, { modules, pro
   })
   const found = new Set([...before].flatMap(([path, { kind, module }]) => (kind === "compiled" && path.endsWith(".olean") ? [module] : [])))
   return { files: files.sort(), unmarked: modules.filter((name) => !found.has(name)).sort() }
+}
+
+/** Why the compiled file of each of `modules`, which Lean loaded in `workspace`, is not known to be that of its source; `folders` is where
+ * Lean looks for modules. Exactly one of them has the file, whatever the order of the search, and it is the build folder of a package
+ * that has the source. */
+export function misplacedModules(workspace: string, modules: readonly string[], folders: readonly string[]): readonly string[] {
+  const real = (path: string): string => (statSync(path, { throwIfNoEntry: false }) === undefined ? path : realpathSync(path))
+  const searched = [...new Set(folders.map((folder) => real(resolve(workspace, folder))))]
+  const packages = auditPackages(workspace).packages
+  return modules.flatMap((name) => {
+    const path = name.split(".").join("/")
+    const found = searched.filter((folder) => isFile(join(folder, `${path}.olean`)))
+    const built = new Set(packages.filter((each) => moduleSources([name], [each], workspace).files.length > 0).map((each) => real(resolve(workspace, each, BUILT))))
+    if (found.length === 1 && built.has(found[0]!)) return []
+    const where = found.length === 0 ? "in none of the folders where Lean looks" : `in ${found.join(" and ")}`
+    return [`the compiled file of the module ${name} is ${where}, and its source is ${built.size === 0 ? "in no package" : `in the package built in ${[...built].join(" or ")}`}: what Lean read is not known to be made from that source`]
+  })
 }

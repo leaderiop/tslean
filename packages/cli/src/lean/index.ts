@@ -1,6 +1,7 @@
 /** The Lean toolchain module, a dependency-free leaf (D-12 L2): it imports `node:` built-ins and its own files only. It has
- * four doors (L3), because a test file runs again when anything it loads has changed (T-P6-415): this one runs Lean, `start.ts`
- * starts it once, `judge.ts` judges a built library, `recording.ts` replays recorded runs. `scripts/check-lean-seam.mjs` (L6)
+ * five doors (L3), because a test file runs again when anything it loads has changed (T-P6-415): this one runs Lean, `start.ts`
+ * starts it once, `judge.ts` judges a built library, `recording.ts` replays recorded runs, `package-copy.ts` copies the
+ * packages of a user. `scripts/check-lean-seam.mjs` (L6)
  * holds what each may load. */
 export { resolveLake, toolchainHint, LeanToolchainMissing } from "./discovery.ts"
 export type { LakeBinary } from "./discovery.ts"
@@ -8,7 +9,7 @@ export { processToolchain, LeanToolchainError, LeanToolchainTimeout } from "./to
 export type { LeanToolchain, LeanStarter, LeanProgram, LeanRun, LeanInspection, LeanDiagnostic } from "./toolchain.ts"
 export { parseLeanDiagnostics } from "./diagnostics.ts"
 export { toolchainVersion, checkToolchainVersion, checkToolchainVersionAsync, LeanToolchainMismatch } from "./version.ts"
-export { readLakefile, auditPackages, compiledPackages } from "./lakefile.ts"
+export { readLakefile, auditPackages } from "./lakefile.ts"
 export type { Lakefile, WorkspaceFinding } from "./lakefile.ts"
 export { WORKSPACE_LAKEFILE_HEADER, checkWorkspace, emptyWorkspace, foreignEntry, isInside, prepareWorkspace } from "./workspace.ts"
 export type { WorkspaceProblem, WorkspaceSpec } from "./workspace.ts"

@@ -168,14 +168,50 @@ step; a `lake` with no `lean` beside it is refused.
 `--gate` prints only the step lines and located failures (the per-declaration
 table is in the report). `--digest` also writes the report's digest (§6).
 `--lake-root`/`--proofs` select a proof library in another Lake workspace that
-requires this repository (a scratch proof never touches the repository). That
-workspace is the user's: `verify` uses the compiled files that lie there when
-Lake finds their traces fitting, and whether such a file says what its source
-says is not checked (T-P6-515). `project.compiledBefore` (§2) names the
-packages concerned, and so does the terminal. Every theorem of such a run has
-`b:compiled-before` (§4) among its `assumptions`, since the compiled files a
-proof reads are not followed; it stays PROVEN and the verdict does not change,
-as with every other named assumption.
+requires this repository (a scratch proof never touches the repository). Lake
+takes a compiled file for that of its source when the trace beside it says so,
+whoever made both, and no replay compares a definition with its source: at
+`--lake-root` a shipped file of `def MyP.claim := True` proved `MyP.claim`, whose
+source said `1 = 2`. So `verify` builds that workspace from its sources
+(T-P6-515). It copies the libraries of its package and of every package it
+requires into a folder of the run, writes their lakefiles and the manifest
+itself, builds and audits there, and removes the folder afterwards. The user's
+folders are only read. The copied lakefile has the name, the libraries with
+their `srcDir` and the required packages; any other key has no effect, and the
+keys that the audit refuses are refused. The repository's own package is used
+where it is.
+
+The build step fails, and names what is concerned and what can be done, for: a
+key that decides where a source is and that `verify` does not read as Lake does
+(a library, its `name` or its `srcDir` written in another way than as a table
+with `"…"` on a line; a `srcDir` or `packagesDir` of the package; a `path`
+written in another way, `source` or `subDir` in a `[[require]]`; a
+`package-overrides.json`), since another source could be copied than the one that
+Lake builds; a required package that
+is not there (`verify` fetches nothing); a `lakefile.lean`; a link, a special
+file or a file that Lake or Lean makes in a library; a `srcDir` outside its
+package; two packages of one name, or one with two; a module with two sources;
+a library whose name is no module name, or which has a module name of a library
+of the repository. A file outside
+the libraries is not copied, so a proof that reads one with `include_str` does
+not build; when something was not there, a further failure says what is copied.
+After the build, each module that Lean loaded has exactly one compiled file in the folders where Lean looks, in the build folder of the package
+that has its source; any other module is a finding of the audit. This holds for
+every target. The lakefiles that `verify` writes, here and for `--project`, say
+`enableArtifactCache = false`, and every `lake` of `ts-lean` runs with
+`LAKE_ARTIFACT_CACHE=false`, which holds for a package that says nothing, as the
+repository's own: Lake believes what lies in its artifact cache.
+
+Open until the build runs behind a wall (T-P6-472): the Lean code of a proof
+library runs with the rights of the user while it is built, at `--lake-root` and
+with `--project --proofs`. The repository's own compiled files stay from one run
+to the next, and such code can change one there. The run that builds it finds a
+changed file that it reads itself (§3), but a later run believes the file, as Lake
+does: with a changed `TsLean/Num.olean` a theorem of another project about
+`Number.isFinite` was PROVEN that is false in Node. The code can also change the
+copies of other packages, a source, or what `verify` reads after the build. The
+detail of the build step says that the code was not shut off. Every package is
+built in each run (T-P6-517).
 
 ### 1.3 `ts-lean verify --project`
 
@@ -328,10 +364,7 @@ repository (the project's directory under `--project`, §1.3). A refused
 project's diagnostics are failures of the extract step whose message is the
 located diagnostic (`<file>:<line>:<col>: <code> <message>`).
 `project.proofLibrary` is the proof library's name, or `null` when a project
-is verified without one. `project.compiledBefore` is there for a run whose
-`--lake-root` is not the repository and whose build step was reached: the
-packages of that workspace, by their folders from it (`.` is its own), that had
-a compiled module before the run. The repository's own package is not listed.
+is verified without one.
 `project.modules` lists every verified module as
 `{ path, tsirHash }`, sorted by path, where `tsirHash` is `moduleHash(module)`
 (`@ts-lean/tsir`: the sha256, in lowercase hex, of the module's canonical
@@ -893,7 +926,6 @@ register entry `b:not-compared` gives the reason.
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
-| `compiled-before` | `b:compiled-before` | every theorem of a run whose `project.compiledBefore` names a package; it is among the `assumptions` of each | §1.2, §2 |
 | `model-boundary` | `b:proof-library-build` | every theorem of the report | §3 *What a proof library can change* |
 
 Each entry has `level`, `statement`, `modules`, `decls` and `source`
@@ -1047,8 +1079,6 @@ The digest (`--digest`, format `tsl-report-digest/0`) of a report is its
 sha256 and byte size (equal digests mean byte-identical reports) and its
 claim-level content in reviewable form: the verdict, the step statuses, the
 summary, every theorem's status and the register's ids with their kinds.
-When theorems rest on `b:compiled-before` (§4), `onCompiledBefore` lists them by
-name; otherwise the key is absent.
 `packages/cli/test/verify.test.ts` compares the digest of the corpus report
 with the golden `packages/cli/test/golden/corpus.report.digest.json`
 (regenerated explicitly with `pnpm ts-lean verify --gate --report

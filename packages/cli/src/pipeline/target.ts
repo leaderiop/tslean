@@ -7,6 +7,7 @@ import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, r
 import type { GoldenManifest } from "../corpus.ts"
 import { prepareWorkspace, checkWorkspace, emptyWorkspace, foreignEntry, isInside, readLakefile } from "../lean/index.ts"
 import type { WorkspaceProblem } from "../lean/index.ts"
+import { copiedWorkspace, copyPackages } from "../lean/package-copy.ts"
 import { TranslatorFailure, defectLine } from "./defects.ts"
 import { extractTypeValid } from "./extract.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
@@ -63,9 +64,8 @@ export interface VerifyTarget {
   readonly audits: readonly { readonly cwd: string; readonly lib: string }[]
   /** The proof library, or `null` (a project verified without one). */
   readonly proofs: string | null
-  /** The repository, when the proof library is in a workspace of the user (`--lake-root`): the report then names the packages that were
-   * compiled before the run. Else `null`: the workspace is the repository, or one that the run makes. */
-  readonly usersWorkspaceBeside: string | null
+  /** The proof library and the packages it requires are the user's (`--lake-root`), and the run builds copies of them. */
+  readonly packagesOfUser: boolean
   /** Absolute directories a tool's message may name; the report names none. */
   readonly pathsToRelativize: readonly string[]
 }
@@ -108,13 +108,15 @@ const defectFailures = (translation: Translation, sourceRoot: string): ReportFai
 
 /** The repository corpus: its TS source must extract to the committed goldens (step 1), those goldens must translate to
  * the committed Lean corpus (step 2), and the corpus and the proof library build and are audited where they are.
- * `root` is the repository (absolute); `lakeRoot` holds the proof library (the repository by default). */
-export function corpusTarget(root: string, options: { readonly lakeRoot: string; readonly proofs: string }): VerifyTarget {
-  const { lakeRoot, proofs } = options
+ * `root` is the repository (absolute); `lakeRoot` holds the proof library (the repository by default). With another
+ * `lakeRoot`, `copies` is a new folder of this run: the sources of its packages are copied there and built there (T-P6-515). */
+export function corpusTarget(root: string, options: { readonly lakeRoot: string; readonly proofs: string; readonly copies?: string | null }): VerifyTarget {
+  const { lakeRoot, proofs, copies = null } = options
+  const workspace = copies === null ? lakeRoot : copiedWorkspace(copies)
   const goldens = resolve(root, CORPUS.goldens)
   return {
     layout: CORPUS.layout,
-    workspace: lakeRoot,
+    workspace,
     translateNeedsExtract: false,
     async extract() {
       try {
@@ -163,14 +165,12 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
         return step("translate", "fail", noTranslation(error), [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations, declarationsAt: null })
       }
     },
-    prepare: () => otherToolchain(root, lakeRoot),
-    builds: lakeRoot === root
-      ? [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: root, targets: [proofs] }]
-      : [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: lakeRoot, targets: [proofs] }],
-    audits: [{ cwd: root, lib: CORPUS.leanRoot }, { cwd: lakeRoot, lib: proofs }],
+    prepare: () => otherToolchain(root, lakeRoot) ?? (copies === null ? null : copyPackages(lakeRoot, root, copies)),
+    builds: [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: workspace, targets: [proofs] }],
+    audits: [{ cwd: root, lib: CORPUS.leanRoot }, { cwd: workspace, lib: proofs }],
     proofs,
-    usersWorkspaceBeside: lakeRoot === root ? null : root,
-    pathsToRelativize: [lakeRoot, root],
+    packagesOfUser: copies !== null,
+    pathsToRelativize: copies === null ? [lakeRoot, root] : [workspace, copies, lakeRoot, root],
   }
 }
 
@@ -259,7 +259,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
     builds: libs.map((lib) => ({ cwd: workspace, targets: [lib] })),
     audits: libs.map((lib) => ({ cwd: workspace, lib })),
     proofs: proofs === null ? null : proofs.lib,
-    usersWorkspaceBeside: null,
+    packagesOfUser: false,
     pathsToRelativize: [workspace, projectDir, root],
   }
 }

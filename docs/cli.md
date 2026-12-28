@@ -75,7 +75,9 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   own, so a Ctrl-C does not reach it. A signal that arrives during one is not
   lost: it is handled as soon as the call returns (when `lake` finishes, or at
   the latest when the bound kills it), and the run then ends the same way, by
-  the signal, with no report and the directories it created removed. Lower
+  the signal, with no report and the directories it created removed. (With
+  `--lake-root` that includes the copies of the packages, `tsl-lake-root-*` in
+  the temporary directory.) Lower
   `--lake-timeout` to shorten that wait. SIGKILL cannot be handled and leaves
   those directories behind; they are safe to delete.
 

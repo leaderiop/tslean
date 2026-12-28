@@ -1,6 +1,7 @@
 import { minOf, pushAll } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { NUMBERS_HELD, modelStops, stopsProblems, stopsText } from "../model-stops.ts"
 import type { ModelFault, ModelStop } from "../model-stops.ts"
@@ -9,7 +10,7 @@ import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, COMPILED_BEFORE_ID, COMPILED_BEFORE_KIND, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
 import type { InputDomainEvidence } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
 import type { CallerInput } from "../caller-inputs.ts"
@@ -181,7 +182,8 @@ Options:
                          ids), the form the corpus golden is kept in
   --root <dir>           Repository root holding the corpus and TsLean (default .)
   --lake-root <dir>      Lake workspace holding the proof library (default
-                         --root; the corpus only)
+                         --root; the corpus only). Its packages are built from
+                         copies of their sources; nothing in it is changed
   --proofs <LeanLib>     Proof library (default TsLeanProofs for the corpus;
                          a project has none unless given, with --proof-dir)
   --project <tsconfig>   Verify this project instead of the corpus
@@ -415,8 +417,6 @@ export interface BuildContext {
   /** What the Lean text of each expression adds, by declaration id (T-P6-429); without it no place has a line. */
   readonly operations?: ReadonlyMap<string, readonly SourceOperation[]>
   readonly intro: Introspection | null
-  /** {@link VerifyEvidence.compiledBefore}. */
-  readonly compiledBefore?: readonly string[] | null
   /** What each generated Lean module's build came to (`VerifyEvidence.moduleBuilds`); absent or `null`: not known when
    * the build step did not pass, all built when it did. */
   readonly moduleBuilds?: ReadonlyMap<string, ModuleBuild> | null
@@ -593,22 +593,12 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const comparisons = comparisonsOf(runnable, comparedThrough(drt.compared, new Map(rows.map((r) => [r.id, r.deps])), drt.isStale), ctx.drt ?? null, drt.isStale)
   for (const r of runnable) r.node = comparisons.get(r.id)!
   const notCompared = new Set(runnable.filter((r) => r.node!.compared === "never").map((r) => r.id))
-  const compiledBefore = ctx.compiledBefore ?? []
-  if (compiledBefore.length > 0 && (ctx.intro?.theorems ?? []).length > 0) {
-    addRegister({
-      id: COMPILED_BEFORE_ID,
-      kind: COMPILED_BEFORE_KIND,
-      statement: `the packages ${compiledBefore.join(", ")} (from --lake-root) were taken as already compiled: their content was not checked against their sources. A definition in such a file can differ from the one in the source, and a statement then says something else than the source shows`,
-      scope: "theorem",
-      source: null,
-    }, null, [])
-  }
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
     const externals = [...t.reaches].sort(byString)
     const reach = new Set<string>(about)
     for (const id of about) for (const dep of rowById.get(id)?.deps ?? []) reach.add(dep)
-    const assumptions = new Set<string>(compiledBefore.length === 0 ? [] : [COMPILED_BEFORE_ID])
+    const assumptions = new Set<string>()
     let fault = false
     for (const id of reach) {
       const row = rowById.get(id)
@@ -708,7 +698,6 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         }
       })(),
       proofLibrary: ctx.proofs,
-      ...(ctx.compiledBefore === undefined || ctx.compiledBefore === null ? {} : { compiledBefore: ctx.compiledBefore }),
       modules: [...ctx.modules].map((m) => ({ path: m.path, tsirHash: moduleHash(m) })).sort((a, b) => byString(a.path, b.path)),
       claimLevels: CLAIM_LEVEL_DEFINITIONS,
     },
@@ -788,7 +777,6 @@ export function validateReport(report: unknown): string[] {
   const strArr = (at: string, v: unknown): void => {
     if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) problems.push(`${at}: not a string array`)
   }
-  const strings = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : [])
   const oneOf = (at: string, v: unknown, xs: readonly string[]): void => {
     if (typeof v !== "string" || !xs.includes(v)) problems.push(`${at}: ${JSON.stringify(v)} not one of ${xs.join("|")}`)
   }
@@ -804,11 +792,10 @@ export function validateReport(report: unknown): string[] {
   if (!keys("report", report, ["format", "verdict", "project", "steps", "summary", "assumptions", "declarations", "theorems"])) return problems
   if (report.format !== REPORT_FORMAT) problems.push(`report.format: ${JSON.stringify(report.format)} is not ${REPORT_FORMAT}`)
   oneOf("report.verdict", report.verdict, ["pass", "fail"])
-  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"], ["compiledBefore"])) {
+  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"])) {
     for (const k of ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain"]) str(`report.project.${k}`, report.project[k])
     // A project verified without a proof library states it (`null`).
     if (report.project.proofLibrary !== null) str("report.project.proofLibrary", report.project.proofLibrary)
-    if ("compiledBefore" in report.project) strArr("report.project.compiledBefore", report.project.compiledBefore)
     if (!Array.isArray(report.project.modules)) problems.push("report.project.modules: not an array")
     else report.project.modules.forEach((m, i) => {
       if (keys(`report.project.modules[${i}]`, m, ["path", "tsirHash"])) {
@@ -894,7 +881,6 @@ export function validateReport(report: unknown): string[] {
     strArr(`${at}.externals`, t.externals)
     strArr(`${at}.assumptions`, t.assumptions)
     if (Array.isArray(t.assumptions)) for (const a of t.assumptions) if (!registered.has(a)) problems.push(`${at}.assumptions: ${String(a)} is not in the register`)
-    if (strings(obj(report.project) ? report.project.compiledBefore : undefined).length > 0 && !strings(t.assumptions).includes(COMPILED_BEFORE_ID)) problems.push(`${at}.assumptions: missing ${COMPILED_BEFORE_ID} (project.compiledBefore names packages)`)
     strArr(`${at}.callers`, t.callers)
     if (!Array.isArray(t.hides)) problems.push(`${at}.hides: not an array`)
     else t.hides.forEach((h, j) => {
@@ -928,7 +914,6 @@ function stopMark(d: DeclRow): string {
 export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
-  const { compiledBefore = [] } = report.project as { readonly compiledBefore?: readonly string[] }
   for (const s of steps) {
     lines.push(`verify: ${s.step}: ${s.status} — ${s.detail}`)
     for (const f of s.failures) {
@@ -949,7 +934,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
       const unchecked = d.theorems.filter((t) => alone.has(t.name)).length
-      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${proven === 0 || compiledBefore.length === 0 ? "" : ` (each rests on ${COMPILED_BEFORE_ID})`}${stopMark(d)}${d.node === null ? "" : comparisonText(d.node)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${stopMark(d)}${d.node === null ? "" : comparisonText(d.node)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
       for (const t of d.theorems) lines.push(rowOf.get(t.name)!)
     }
     // A theorem about nothing that has a row above: a lemma.
@@ -984,8 +969,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     lines.push(`verify: input domain ${a.id}: ${d.before} → ${d.after} (${detail})`)
   }
   const s = report.summary as Record<string, number>
-  if (compiledBefore.length > 0) lines.push(`verify: NOT CHECKED AGAINST THE SOURCES: the packages ${compiledBefore.join(", ")} (from --lake-root) were taken as already compiled. A definition in such a file can differ from the one in its source${s.theorems === 0 ? "" : `; every theorem of this report rests on that (${COMPILED_BEFORE_ID})`}`)
-  lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}${s.proven === 0 || compiledBefore.length === 0 ? "" : `, each resting on ${COMPILED_BEFORE_ID}`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
+  lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.
@@ -1006,16 +990,15 @@ export const DIGEST_FORMAT = "tsl-report-digest/0"
 /** The digest of a written `tsl-report/1` document (EL-COMP-013 §6): its
  * sha256 and size (so equal digests mean byte-identical reports), plus the
  * claim-level content in a reviewable form: the verdict, the step statuses,
- * the summary, every theorem's status, the theorems that rest on packages compiled before the run, and the assumption register's ids. */
+ * the summary, every theorem's status and the assumption register's ids. */
 export function reportDigest(text: string): unknown {
   const report = JSON.parse(text) as {
     readonly verdict: string
     readonly steps: readonly ReportStep[]
     readonly summary: Readonly<Record<string, number>>
-    readonly theorems: readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[] }[]
+    readonly theorems: readonly { readonly name: string; readonly status: string }[]
     readonly assumptions: readonly { readonly id: string; readonly kind: string }[]
   }
-  const onCompiledBefore = report.theorems.filter((t) => t.assumptions.includes(COMPILED_BEFORE_ID)).map((t) => t.name)
   const bytes = new TextEncoder().encode(text).length
   return {
     format: DIGEST_FORMAT,
@@ -1024,7 +1007,6 @@ export function reportDigest(text: string): unknown {
     steps: Object.fromEntries(report.steps.map((s) => [s.step, s.status])),
     summary: report.summary,
     theorems: Object.fromEntries(report.theorems.map((t) => [t.name, t.status])),
-    ...(onCompiledBefore.length === 0 ? {} : { onCompiledBefore }),
     register: Object.fromEntries(report.assumptions.map((a) => [a.id, a.kind])),
   }
 }
@@ -1034,7 +1016,7 @@ export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout
   const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
   // The corpus' DRT evidence is its committed PR report (T-P5-12); a project has none.
   const drt = target.layout === CORPUS.layout ? { report: DRT_EVIDENCE, doc: readJson(join(root, DRT_EVIDENCE)) } : null
-  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, compiledBefore: evidence.compiledBefore, drt }
+  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
 }
 
 /** A JSON file's value, or `null` when it is missing or not JSON. */
@@ -1138,7 +1120,11 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
   const tc = await toolchain(root, deps, timeoutSeconds, guard.signal)
   if (typeof tc === "number") return tc
   let target: VerifyTarget
-  if (corpus) target = corpusTarget(root, { lakeRoot: resolve(args.lakeRoot ?? args.root), proofs: args.proofs })
+  const lakeRoot = resolve(args.lakeRoot ?? args.root)
+  // The packages of the user are built in a folder of this run, which goes with it.
+  const copies = corpus && lakeRoot !== root ? realpathSync(mkdtempSync(join(tmpdir(), "tsl-lake-root-"))) : null
+  if (copies !== null) guard.track(copies)
+  if (corpus) target = corpusTarget(root, { lakeRoot, proofs: args.proofs, copies })
   else {
     const workspace = resolve(args.workspace ?? join(dirname(resolve(args.report)), "workspace"))
     // A workspace this run creates is removed if the run is interrupted; one that existed is the user's and stays.
@@ -1152,10 +1138,14 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
     if ("problem" in made) return usage(made.problem)
     target = made
   }
-  const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal })
-  const { code, report } = finish(args, root, target, evidence)
-  if (report === null) return 1
-  return evidence.refused ? 2 : code
+  try {
+    const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal })
+    const { code, report } = finish(args, root, target, evidence)
+    if (report === null) return 1
+    return evidence.refused ? 2 : code
+  } finally {
+    if (copies !== null) rmSync(copies, { recursive: true, force: true })
+  }
 }
 
 /** The Lean toolchain of this run (every `lake` call bounded by `timeoutSeconds`), version-checked once against

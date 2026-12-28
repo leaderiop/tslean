@@ -2,7 +2,7 @@
  * introspection. Each takes the toolchain to ask, so none of them is loaded to start Lean. */
 export { auditLibrary, formatAuditFinding, withFindings } from "./audit.ts"
 export type { LeanAudit, LeanAuditFinding } from "./audit.ts"
-export { changedFiles, workspaceMarks } from "./compiled.ts"
+export { changedFiles, misplacedModules, workspaceMarks } from "./compiled.ts"
 export type { FileMarks } from "./compiled.ts"
 export { ALLOWED_AXIOMS, kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
 export type { AuditFinding, AuditSummary, KernelAudit } from "./kernel-audit.ts"
