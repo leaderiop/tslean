@@ -47,7 +47,7 @@ describe("Function out of keys that nobody knows", () => {
 })
 
 describe("the table of what gives members back (T-P6-497)", () => {
-  it.each(Object.entries({ Object, Reflect, JSON }))("answers for every function of %s that Node has", (owner, object) => {
+  it.each(Object.entries({ Object, Reflect, JSON, Proxy }))("answers for every function of %s that Node has", (owner, object) => {
     const functions = Object.getOwnPropertyNames(object).filter((name) => typeof (object as unknown as Record<string, unknown>)[name] === "function")
     expect(functions.filter((name) => !(name in BUILT_INS[owner as keyof typeof BUILT_INS]))).toEqual([])
   })
@@ -58,6 +58,20 @@ describe("the table of what gives members back (T-P6-497)", () => {
     const message = program.diagnostics.find((d) => d.code === "TSL-E244" && d.message.includes("S holds"))!.message
     expect(message).toContain(`it hands on \`${read}`)
     expect(message).toContain(way)
+  })
+
+  it.each([["Object.values(new Proxy(box.d", "Proxy", "write the object without `Proxy`, with an accessor"], ["Object.defineProperty(box.p, c, {", "defineProperty", "write the `value` or the `get` of the member in the call"], ["Object.defineProperties(box.p", "defineProperties", "call `Object.defineProperty` once for each member"]])("names the way out for %s", async (read, name, way) => {
+    const at = PROGRAMS.findIndex(({ text }) => text.includes(read))
+    const { program } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
+    const message = program.diagnostics.find((d) => d.code === "TSL-E244" && d.message.includes("S holds"))!.message
+    expect(message).toContain(`: it uses \`${name}\` (`)
+    expect(message).toContain(way)
+  })
+
+  it("states for every module that no foreign value is a Proxy", async () => {
+    const at = PROGRAMS.findIndex(({ status }) => status === "extracted")
+    const { program } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
+    expect(program.modules.every((module) => module.assumptions.some(({ note }) => note.includes("no Proxies")))).toBe(true)
   })
 
   it("shows each yes", () => {

@@ -155,8 +155,9 @@ code of every declaration it reaches; a namespace import used as a value, a
 dynamic `import("./m")` or an `export * from "./m"` reaches every declaration of
 the module; code built at run time and a dynamic import of a computed specifier
 reach every declaration of the program: a use of the global `eval` or
-`Function` (other than `x instanceof Function`), a member named `eval`,
-`Function` or `constructor` (a function's `constructor` is the Function
+`Function` (other than `x instanceof Function`) or of `Proxy` (other than `typeof Proxy`: its handler decides which members
+an object shows, so it can show an inherited Function), a definition that can make a hidden member enumerable (below), a member named `eval`,
+`Function`, `Proxy` or `constructor` (a function's `constructor` is the Function
 constructor; reading only its `name` or comparing it is not a use),
 a computed string key of a callable, `any` or `unknown`
 value, a pattern that takes `constructor` or a computed string key, `Reflect.get`, `getOwnPropertyDescriptor`,
@@ -304,7 +305,11 @@ overload, `Object.setPrototypeOf`, a library or a callback makes a function look
 `Reflect.get(d, k)` is such a read too, and so is a description of a member: `Object.getOwnPropertyDescriptor(d, k)`, that of `Reflect`, and
 `Object.getOwnPropertyDescriptors(d)`, which gives all. Whatever is read out of a description hands it on; a comparison of it does not. What
 gives own enumerable members alone never gives Function, which is inherited, and where it is an own member is not enumerable:
-`Object.values`, `Object.entries`, `Object.assign`, a spread, the rest of a pattern, the functions that `JSON` calls. The table of these is
+`Object.values`, `Object.entries`, `Object.assign`, a spread, the rest of a pattern, the functions that `JSON` calls. That holds
+for every object whose own enumerable members are those that the source gave it. Two things show others: a handler of `Proxy`, and a
+definition of a member, `{ enumerable: true }`, that keeps the value it had. So `Proxy` and `Object.defineProperties` count where they are named, and
+`defineProperty` of `Object` and `Reflect` does unless its call writes a description in place with a `value` or a `get`. A proxy that a
+package or the host makes is not seen: the realm assumption "no Proxies" (EL-COMP-007 §10) covers it, and every report states it. The table of these is
 `packages/front/test/support/members-given.ts`.
 
 *Refused though right*: a program that hands on `d[k]` has its state refused where all that comes out is a text or a number too, and where the

@@ -1449,6 +1449,12 @@ class ModuleInitAnalysis {
       const compared = comparedOnly(name === "require" ? user : identifier)
       if (!called && !compared && !harmless.has(user === undefined ? "" : writtenMember(user) ?? "")) this.buildsAnything(out, identifier, "everywhere")
     }
+    // The handler of a `Proxy` can give out an inherited member as one that the object has itself, Function too (T-P6-497). No condition on
+    // the handler or the target is asked: both can change after the proxy is made.
+    if (name === "Proxy" && !typeofOperand(identifier) && this.isGlobal(identifier)) {
+      this.buildsAnything(out, identifier, "global")
+      return
+    }
     const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (this.nodeCounts(identifier)) this.buildsAnything(out, identifier, "everywhere")
     if (symbol !== undefined) this.symbolReference(symbol, out, !this.inertOrPanic(identifier))
@@ -2902,7 +2908,7 @@ class ModuleInitAnalysis {
     for (const [key, cause] of tainted) {
       const unit = this.unitByKey.get(key) as Unit
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
-      const how = built === undefined ? "" : everything?.key === true ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
+      const how = built === undefined ? "" : everything?.key === true ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
       const message = `${unit.name} holds module state that ${this.describe(cause)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
@@ -3275,11 +3281,31 @@ function outerOf(value: Node): Node {
 /** What a member is read from. */
 const ownerOf = (access: Node): Node => strip((access as unknown as { readonly expression?: Node }).expression ?? access)
 
-/** A member access that can yield code built at run time: `eval` or `Function`
- * (of the global object), or `constructor` (of a function, the Function
+/** What decides which members an object shows, by the name written there (T-P6-497): it can show the Function of a prototype as an own
+ * enumerable member, which `Object.values`, a spread and the like then give. */
+const SHOWS_MEMBERS: ReadonlySet<string> = new Set(["Proxy", "defineProperty", "defineProperties"])
+const showsMembers = (at: Node): string | undefined => [textOf(at), writtenMember(at)].find((name) => name !== undefined && SHOWS_MEMBERS.has(name))
+
+/** `o.defineProperty(p, k, { value: v })`: the member is `v` from now on (`get`: what that answers), and not one that `p` had. */
+function givesTheMember(callee: Node): boolean {
+  let at = callee
+  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
+  const call = at.parent as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+  if (at.parent?.kind !== SyntaxKind.CallExpression || !same(call.expression, at) || call.arguments.slice(0, 2).some((arg) => arg.kind === SyntaxKind.SpreadElement)) return false
+  const description = call.arguments[2] === undefined ? undefined : strip(call.arguments[2])
+  if (description?.kind !== SyntaxKind.ObjectLiteralExpression) return false
+  return (description as unknown as { readonly properties: readonly { readonly name?: Node }[] }).properties.some(({ name }) => name !== undefined && ["value", "get"].includes(textOf(name) ?? ""))
+}
+
+/** Why one of {@link SHOWS_MEMBERS} refuses the state, and what ends it: a row of `members-given.ts` each. */
+const throughAShownMember = (name: string, where: string): string => `: it uses \`${name}\` (${where}), which decides which members an object shows. It can show the built-in Function, which makes code out of a text, and such code can write any object of the program. One change ends this: ${name === "Proxy" ? "write the object without `Proxy`, with an accessor for each member that has to be computed (`{ get size() { … } }`)" : "call `Object.defineProperty` once for each member, and write the `value` or the `get` of the member in the call (`Object.defineProperty(o, k, { value: v, enumerable: true })`)"}`
+
+/** A member access that can yield code built at run time: `eval`, `Function` or `Proxy`
+ * (of the global object), a definition that can make a member enumerable (T-P6-497), or `constructor` (of a function, the Function
  * constructor) unless only its `name` is read or it is compared. */
 function buildsCode(member: string, access: Node): boolean {
-  if (member === "eval" || member === "Function") return true
+  if (member === "eval" || member === "Function" || member === "Proxy" || member === "defineProperties") return true
+  if (member === "defineProperty") return !givesTheMember(access)
   if (member !== "constructor") return false
   let at = access
   while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
