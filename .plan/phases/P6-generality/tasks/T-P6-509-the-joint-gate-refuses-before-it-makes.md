@@ -3,9 +3,9 @@ id: T-P6-509
 title: "The joint gate says in seconds which branch cannot land, and makes no file twice for one tree"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-28T13:53Z
 size: S
 priority: normal
 depends_on: [T-P6-443]
