@@ -1,0 +1,15 @@
+import type { Assumption, TsirModule } from "@ts-lean/tsir"
+import { idName } from "@ts-lean/tsir"
+import type { KeyedReads } from "./lower/module-init.ts"
+
+/** `a:keyed-reads.<declaration>.1` (T-P6-498, EL-COMP-005 §2.1): what a claim rests on that a text could make false, where a read under a key
+ * nobody knows can give the built-in Function. */
+export const KEYED_READS_PREFIX = "a:keyed-reads."
+
+/** The condition of each declaration that only the keyed reads of the program would refuse. */
+export function keyedReadAssumptions(module: Pick<TsirModule, "functions" | "constants">, reads: KeyedReads | undefined): readonly Assumption[] {
+  if (reads === undefined) return []
+  const places = [...new Set(reads.places.map(({ file, line }) => `${file}:${line}`))]
+  const note = `None of the keyed reads listed here gives the built-in Function, or no code calls it with a text (EL-COMP-005 §2.1, ASSUMED): ${places.join(", ")}. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at`
+  return [...module.functions, ...module.constants].filter(({ id }) => reads.decls.has(id)).map(({ id, span }): Assumption => ({ id: `${KEYED_READS_PREFIX}${idName(id)}.1` as Assumption["id"], k: "external", span, note }))
+}

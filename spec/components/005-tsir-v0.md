@@ -316,9 +316,29 @@ definition of a member, `{ enumerable: true }`, that keeps the value it had. So 
 package or the host makes is not seen: the realm assumption "no Proxies" (EL-COMP-007 §10) covers it, and every report states it. The table of these is
 `packages/front/test/support/members-given.ts`.
 
-*Refused though right*: a program that hands on `d[k]` has its state refused where all that comes out is a text or a number too, and where the
+*A stated condition (T-P6-498).* Function runs a text only where somebody calls it. So the state of such a program is refused only where the program
+also calls, in sight, a value that comes out of data. Otherwise each declaration that these reads alone would refuse is extracted under one `external`
+assumption, `a:keyed-reads.<name>.1`: "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text." It lists
+every such read by file and line. A declaration that such a text could not change has no such entry.
+
+*All code of the project (T-P6-498).* These reads, the calls in sight and the code that builds code are looked for in every source file that the
+configuration opens or that one of them imports, whoever imports it, in every function and method, whether some code of the project names it or
+not, and whichever module is extracted (`packages/front/src/lower/project-code.ts`, one definition for every such search). So for a
+module extracted alone: none of its declarations is accepted that the project refuses for these reads or for such code, and one that both accept has the same entry. Alone, more is
+refused: a declaration that names one of another module (`TSL-E213`). Not looked at, and named in the entry: the code of
+packages, files outside the configuration, and code loaded at run time.
+
+The look for calls in sight (`packages/front/src/lower/visible-calls.ts`) is a refusal and never a reason for a claim: it catches the visible cases and
+proves nothing about the others. What stands where something is called must be shown by the source to be a function: the callee of a call, `new`, a
+tag, a decorator, the class after `extends`, what `call`, `apply` and `Reflect` run, the callback of a member of the library, and what the language
+calls by a name (`toJSON`, `next`, `exec`, …) or a symbol. Shown are a function or a class by its name, a function in place, a global, a value of a
+package, a variable or a parameter that the program gives only such values, and a member `o.m` where all that the program puts under the name `m`
+is shown, and `m` is the name of a method of the library or the program, or `o` is a global, an import or a parameter. A value stored under a
+key nobody knows, or put under the name of a method by `Object.fromEntries`, gets past it: `o[k] = d[c]; o.replace(text)`. The entry carries that case.
+
+*Refused though right*: a program that hands on `d[k]`, and calls a value out of data, has its state refused where all that comes out is a text or a number too, and where the
 source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a
-dictionary in a `Map`. In tempo 51 declarations are refused for it, and 28 lines in place of 22 bring them all back.
+dictionary in a `Map`. tempo calls no such value in sight: its declarations have the entry.
 
 When a write in the reach of a unit can change it, a declaration in that reach that holds state is
 *tainted* — except a lookup table no code of the reach can hand to a write
@@ -434,7 +454,7 @@ asked too. Unknown again, and named in the message, is a function of another ver
 Where the code hands on a literal and writes nothing itself, the message names the way out: one under `Object.freeze`, all the way down, cannot be written and is never refused.
 
 Trusted, as in extracted code: a package function does not itself write a
-user value handed to it (the external-contract model of EL-COMP-007 §9,
+user value handed to it, nor call it with a text (the external-contract model of EL-COMP-007 §9,
 `TSL-E309`), the realm's built-ins are unmodified (EL-COMP-007 §10), and code
 outside the program is not program code. When the extraction lowers one module
 (the census), all code of the other modules is unmodelled: a full extraction

@@ -27,6 +27,8 @@ import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effe
 import { callbackArguments } from "./callback-arguments.ts"
 import { externalReadRefusals, functionInputAssumptions, functionSources } from "./external-reads.ts"
 import { foreignWriteAssumptions } from "./foreign-writes.ts"
+import { keyedReadAssumptions } from "./keyed-reads.ts"
+import type { KeyedReads } from "./lower/module-init.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
@@ -186,6 +188,7 @@ export async function extractProgram(
       // lowering, thrown-type and ownership refusals are in, and the
       // ownership passes run again over what is left.
       let moduleStateChecked = false
+      let keyedReads: KeyedReads | undefined
       // Who can call a function (D-30), read off the source: a refused declaration's calls are no longer in the program.
       const files = new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file]))
       const callers = callersInSource(files, options.repoRoot)
@@ -216,7 +219,9 @@ export async function extractProgram(
         }
         if (moduleStateChecked) break
         moduleStateChecked = true
-        if (refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot) === 0) break
+        const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot)
+        keyedReads = moduleState.reads
+        if (moduleState.refused === 0) break
       }
       exactnessFindings = [...exactness.values()].sort((a, b) => a.decl.localeCompare(b.decl) || a.message.localeCompare(b.message))
       // `Object.keys`/`values`/`entries` of an exact module constant become the list they return, computed from its
@@ -286,6 +291,7 @@ export async function extractProgram(
         pushAll(assumptions, functionInputs.get(module.path) ?? [])
         pushAll(assumptions, foreignWrites.get(module.path) ?? [])
         pushAll(assumptions, prototypes.get(module.path) ?? [])
+        pushAll(assumptions, keyedReadAssumptions(module, keyedReads))
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)

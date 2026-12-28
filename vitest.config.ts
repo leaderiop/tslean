@@ -145,6 +145,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/module-state-package.test.ts",
   "packages/front/test/node-modules-that-run-code.test.ts",
   "packages/front/test/function-through-a-key.test.ts",
+  "packages/front/test/keyed-reads-of-the-project.test.ts",
   "packages/front/test/adapter-effect.test.ts",
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",

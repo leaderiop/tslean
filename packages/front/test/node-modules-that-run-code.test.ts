@@ -343,7 +343,7 @@ describe("a module of Node that runs a text or loads a file reaches the state of
             }
           },
         })
-        const refusals = moduleInitRefusals({ adapter: faulty, program, sourceFiles, repoRoot: dir, lowered: new Set(["a.ts", "b.ts"]), absent: new Set(), outcomes: extracted }, present)
+        const { refusals } = moduleInitRefusals({ adapter: faulty, program, sourceFiles, repoRoot: dir, lowered: new Set(["a.ts", "b.ts"]), absent: new Set(), outcomes: extracted }, present)
         return calls <= at ? undefined : refusals.some(({ decl }) => decl === "v:a.ts#read")
       }
       const seen: Record<string, (boolean | undefined)[]> = {}

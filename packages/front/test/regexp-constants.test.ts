@@ -71,7 +71,7 @@ describe("regular-expression constants are not writable state (T-P6-87)", () => 
     withProject({ repoRoot: root, tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, program: ts, sourceFiles }) => {
       const lowered = new Set(program.modules.map((m) => m.path))
       const names = ["STICKY", "rebound", "REPLACEMENT", "TESTED"].map((name) => `v:${INPUT}#${name}`)
-      const refusals = moduleInitRefusals({ adapter, program: ts, sourceFiles, repoRoot: root, lowered, absent: new Set(), outcomes }, new Set(names))
+      const { refusals } = moduleInitRefusals({ adapter, program: ts, sourceFiles, repoRoot: root, lowered, absent: new Set(), outcomes }, new Set(names))
       expect(new Map(refusals.map((r) => [r.decl, r.code]))).toEqual(new Map(names.slice(0, 3).map((name) => [name, "TSL-E244"])))
     })
   })

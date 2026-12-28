@@ -31,16 +31,17 @@ export class KeyReads {
     this.facts = facts
   }
 
-  /** The first read in the code of `root` that can give Function to other code. */
-  find(root: Node): Node | undefined {
+  /** The reads in the code of `root` that can give Function to other code. */
+  find(root: Node): readonly Node[] {
+    const found: Node[] = []
     const queue = [root]
     for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
       const read = this.readAt(node)
       // The member stands in its description, so every read out of that hands it on.
-      if (read !== undefined && this.goesOn(node, read === "member" ? this.facts.handsOnItsReceiver : () => true)) return node
+      if (read !== undefined && this.goesOn(node, read === "member" ? this.facts.handsOnItsReceiver : () => true)) found.push(node)
       pushAll(queue, children(node))
     }
-    return undefined
+    return found
   }
 
   /** `o[k]` in each way to write it (T-P6-497). */

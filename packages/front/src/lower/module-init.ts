@@ -12,6 +12,8 @@ import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
+import { projectCode } from "./project-code.ts"
+import { VisibleCalls } from "./visible-calls.ts"
 import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
 /**
@@ -290,6 +292,26 @@ function relPath(repoRoot: string, fileName: string): string {
   return fileName.startsWith(root) ? fileName.slice(root.length) : fileName
 }
 
+/** Reads under a key nobody knows whose value goes on, in a program that visibly calls nothing out of data (T-P6-498). */
+export interface KeyedReads {
+  /** Every one of them. */
+  readonly places: readonly SourceSpan[]
+  /** The declarations that only these reads would refuse: a claim about one holds where none of them gives Function to a call. */
+  readonly decls: ReadonlySet<string>
+}
+export interface ModuleInitVerdict {
+  readonly refusals: readonly ModuleInitRefusal[]
+  readonly reads: KeyedReads | undefined
+}
+interface KeyedRead {
+  readonly unit: Unit
+  readonly at: Node
+}
+/** Code that builds code: of `eval` or Function, or a read under a key and the place that calls a value out of data. */
+interface Builder extends KeyedRead {
+  readonly call?: Node | undefined
+}
+
 export interface ModuleInitInputs {
   readonly adapter: CheckerAdapter
   readonly program: Program
@@ -307,7 +329,7 @@ export interface ModuleInitInputs {
 /** The refusals the rule above makes: the tainted declarations (`TSL-E244`)
  * and their readers (`TSL-E217`), for every declaration the program holds or
  * the outcomes list as extracted. Deterministic (sorted by declaration id). */
-export function moduleInitRefusals(inputs: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
+export function moduleInitRefusals(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitVerdict {
   return new ModuleInitAnalysis(inputs).refusals(present)
 }
 
@@ -352,8 +374,7 @@ class ModuleInitAnalysis {
     this.repoRoot = inputs.repoRoot
     this.lowered = inputs.lowered
     this.absent = inputs.absent
-    const sorted = inputs.sourceFiles.filter((f) => !f.isDeclarationFile).sort((a, b) => a.fileName.localeCompare(b.fileName))
-    for (const file of sorted) {
+    for (const file of projectCode(inputs.sourceFiles)) {
       this.files.set(file.fileName.toLowerCase(), file)
       const rel = relPath(this.repoRoot, file.fileName)
       const units: Unit[] = []
@@ -2572,15 +2593,38 @@ class ModuleInitAnalysis {
 
   private readonly strangers = new Map<string, boolean>()
 
-  /** Code of these reaches calls what a key nobody knows can have read out of a class: it may be the built-in Function, see T-P6-461. */
-  private buildsThroughAKey(reaches: readonly ReadonlySet<string>[]): { readonly unit: Unit; readonly at: Node } | undefined {
+  /** The reads in the code of the project whose value can be the built-in Function and goes on, see T-P6-461. */
+  private readsThatGoOn(): readonly KeyedRead[] {
     const reads = new KeyReads({ stringKeys: (key) => this.stringKeys(key), variableOf: (name) => this.variableOf(name), readByCall: (call) => this.readByCall(call), handsOnItsReceiver: (access) => this.isNamedIn(access, GIVES_ITSELF) || this.isNamedIn(access, CALLING_NAMES) })
-    for (const key of new Set(reaches.flatMap((units) => [...units]))) {
-      const unit = this.unitByKey.get(key)
-      const at = unit === undefined ? undefined : reads.find(unit.node)
-      if (unit !== undefined && at !== undefined) return { unit, at }
-    }
-    return undefined
+    return this.allUnits().flatMap((unit) => {
+      try {
+        return reads.find(unit.node).map((at) => ({ unit, at }))
+      } catch (error) {
+        // What this code reads could not be asked: it counts as such a read (T-CHK-13).
+        if (!(error instanceof CheckerPanicError)) throw error
+        return [{ unit, at: unit.node }]
+      }
+    })
+  }
+
+  /** Every unit of the code of the project (`project-code.ts`). */
+  private allUnits(): readonly Unit[] {
+    return [...this.unitsByFile.values()].flat()
+  }
+
+  /** A place that visibly calls a value out of data. It refuses, and that there is none proves nothing (`visible-calls.ts`). */
+  private visibleCall(): Node | undefined {
+    return new VisibleCalls([...this.files.values()], {
+      // `{ v }` names the member and the variable; the variable counts.
+      declarationsAt: (name) => {
+        const symbol = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => this.adapter.shorthandValueSymbol(name.parent!)) : undefined
+        return symbol === undefined ? this.declarationsAt(name) : certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol)))
+      },
+      stringKeys: (key) => this.stringKeys(key),
+      isSymbolOfTheLibrary: (key) => this.isSymbolOfTheLibrary(key),
+      isGlobal: (name) => this.isGlobal(name),
+      inProgram: (declaration) => this.programFile(declaration),
+    }).find()
   }
 
   /** `constructing`: the code is that of a construction, where a method of the class itself is known: the construction of a class
@@ -2750,7 +2794,8 @@ class ModuleInitAnalysis {
   /** The modules whose code can reach a lowered module: every lowered one,
    * every module whose static imports (`import`, `export … from`, `import x =
    * require`) lead to one, and every module that builds code or imports
-   * dynamically. With every module lowered, all of them. */
+   * dynamically. With every module lowered, all of them. This is for a write that
+   * names the state; code that is built at run time needs no name (`refusals`). */
   private relevantModules(): ReadonlySet<string> {
     const all = [...this.unitsByFile.keys()]
     if (all.every((rel) => this.lowered.has(rel))) return new Set(all)
@@ -2789,7 +2834,7 @@ class ModuleInitAnalysis {
     return new Set([...files].filter((file) => mayName((file as unknown as { readonly text?: string }).text ?? "")))
   }
 
-  refusals(present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
+  refusals(present: ReadonlySet<string>): ModuleInitVerdict {
     // 0. A debugger changes the locals of a running function and constants that are numbers, so no list of state is enough (T-P6-522).
     const ofDebugger = this.filesWhere(mayNameDebugger)
     for (const unit of this.unitByKey.values()) {
@@ -2797,12 +2842,13 @@ class ModuleInitAnalysis {
       const at = this.takesDebugger(unit)
       if (at === undefined) continue
       const place = spanOf(at, unit.file, this.repoRoot)
-      return [...present].sort().map((decl) => ({ decl: decl as DeclId, code: "TSL-E248", message: `the project takes it at ${place.file}:${place.line}:${place.column}, and what it runs can change ${idName(decl as DeclId)}` }))
+      const refusals = [...present].sort().map((decl): ModuleInitRefusal => ({ decl: decl as DeclId, code: "TSL-E248", message: `the project takes it at ${place.file}:${place.line}:${place.column}, and what it runs can change ${idName(decl as DeclId)}` }))
+      return { refusals, reads: undefined }
     }
     // 1. Taint: the stateful units every writing unmodelled unit reaches, where one of its writes can change them.
     const tainted = new Map<string, Unit>() // key → the unmodelled unit that taints it
     const handed = new Set<string>() // those that it only hands to code nobody knows
-    const builds: { readonly unit: Unit; readonly at: Node; readonly key?: true }[] = []
+    const builds: Builder[] = []
     const scopes = new Set<string>()
     const relevant = this.relevantModules()
     const roots: { readonly unit: Unit; readonly reach: Reach }[] = []
@@ -2819,6 +2865,7 @@ class ModuleInitAnalysis {
     if (strange.has("instance") && roots.some(({ reach }) => reach.givesThis)) strange.add("any")
     const exposed = relevant.size < this.unitsByFile.size || roots.some(({ reach }) => reach.prototypes)
     for (const { unit, reach } of roots) {
+      // A module of the reach that could not be read.
       if (reach.universalAt !== undefined) builds.push({ unit, at: reach.universalAt })
       for (const rel of reach.scopes) scopes.add(rel)
       for (const key of reach.units) {
@@ -2841,16 +2888,37 @@ class ModuleInitAnalysis {
       builds.push({ unit, at })
       for (const file of this.unitsByFile.keys()) scopes.add(file)
     }
-    if (builds.length === 0) {
-      const builder = this.buildsThroughAKey(roots.map(({ reach }) => reach.units))
-      if (builder !== undefined) builds.push({ ...builder, key: true })
+    // Code that builds code reaches the state without a name of it, so no import has to lead there.
+    for (const unit of this.allUnits()) {
+      const { universal, universalAt } = this.summary(unit)
+      if (universal !== false) builds.push({ unit, at: universalAt ?? unit.node })
+      if (universal === "scope") scopes.add(unit.rel)
+      if (universal === "everywhere") for (const file of this.unitsByFile.keys()) scopes.add(file)
     }
-    const everything = builds[0]
+    if (builds.length > 0) return { refusals: this.refused(present, tainted, handed, scopes, builds[0]), reads: undefined }
+    const reads = this.readsThatGoOn()
+    const first = reads[0]
+    if (first === undefined) return { refusals: this.refused(present, tainted, handed, scopes, undefined), reads: undefined }
+    const call = this.visibleCall()
+    const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, call })
+    if (call !== undefined) return { refusals: withReads, reads: undefined }
+    // What only the reads refuse is accepted under the condition that none of them gives Function to a call (T-P6-498).
+    const refusals = this.refused(present, tainted, handed, scopes, undefined)
+    const anyway = new Set(refusals.map(({ decl }) => decl))
+    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
+  }
+
+  private placeOf(at: Node): SourceSpan {
+    return spanOf(at, at.getSourceFile() as SourceFile, this.repoRoot)
+  }
+
+  /** The refusals for these tainted units, and for all that `everything` can reach: code that builds code. */
+  private refused(present: ReadonlySet<string>, tainted: Map<string, Unit>, handed: ReadonlySet<string>, scopes: ReadonlySet<string>, everything: Builder | undefined): readonly ModuleInitRefusal[] {
     const blanket = new Set<string>()
     if (everything !== undefined) {
       // Code built at run time can name every declaration but one its scope does not have: it runs in the global scope, which sees
       // what the modules export. A value that stays put in all code of the program, in a module that exports it to no one, is out of its reach.
-      const all = [...this.unitsByFile.values()].flat()
+      const all = this.allUnits()
       const escapes = new Set(all.flatMap((unit) => [...this.summary(unit).escapes]))
       const readable = !all.some((unit) => this.summary(unit).unreadable)
       for (const unit of all) {
@@ -2908,7 +2976,7 @@ class ModuleInitAnalysis {
     for (const [key, cause] of tainted) {
       const unit = this.unitByKey.get(key) as Unit
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
-      const how = built === undefined ? "" : everything?.key === true ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
+      const how = built === undefined ? "" : everything?.call !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.call) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
       const message = `${unit.name} holds module state that ${this.describe(cause)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
@@ -2931,10 +2999,12 @@ class ModuleInitAnalysis {
   }
 
   /** Why a read under a key nobody knows refuses the state, and what ends it (T-P6-461): each way out is a row of `function-keys.ts`. */
-  private readUnderAKey(read: Node, where: string): string {
+  private readUnderAKey(read: Node, where: string, call: Node): string {
     const text = (read.getSourceFile() as SourceFile).text.slice(read.pos, read.end).trim().replace(/\s+/g, " ")
     const shown = text.length > 80 ? `${text.slice(0, 79)}…` : text
-    const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. `
+    const called = this.placeOf(call)
+    const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. The program calls a value that the source does not show, at ${called.file}:${called.line}:${called.column}. `
+    // (Where nothing visibly calls one, the reads are a stated condition: `ModuleInitVerdict.reads`.)
     if (read.kind === SyntaxKind.CallExpression && this.readByCall(read) === "description") {
       return why + "Two changes end this. Read the value itself under the key with `Reflect.get`, keep it in a `const v`, and use `v` only where `typeof v === \"string\"` holds (or another kind that is no function and no object). Or take the members from `Object.entries(o)`: it gives those that `o` has itself and that are enumerable, and Function is never one. A comparison with `undefined` needs no change"
     }

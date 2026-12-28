@@ -11,8 +11,8 @@ export interface Program {
   readonly other?: string
   /** What `read` gives in Node after `evil`: 2 where the program changed it. */
   readonly node: 1 | 2
-  /** The verdict on `read`. */
-  readonly status: "refused" | "extracted"
+  /** The verdict on `read`. "conditional": extracted, under the entry `a:keyed-reads` that names each read (T-P6-498). */
+  readonly status: "refused" | "extracted" | "conditional"
 }
 
 const program = (body: string): string => `export const S: { readonly v: number } = { v: 1 }
@@ -404,7 +404,7 @@ class C { readonly v = 1 }
 export const put = (): void => { cache["x"] = { f: (new C() as unknown as { [k: string]: { [k: string]: (s: string) => () => void } })[c]![c]! } }
 `
 
-/** Refused though right: the price of a rule that asks neither where a value goes nor which type it has. A read out of a class under a key that
+/** The rule asks neither where a value goes nor which type it has, and nothing here visibly calls one: accepted under the condition. A read out of a class under a key that
  * names nothing there is handed on, and what is called is another function of the same type. */
 const G = "(box.d as { [k: string]: (s: string) => string })[at]"
 const BIG = "(box.d as { [k: string]: bigint })[at]"
@@ -482,6 +482,33 @@ const NOT_OWN: Readonly<Record<string, string>> = {
   "a class that it holds": `const d: D = { a: Money }; for (const k of Object.keys(d)) d[k]!.zero = two`,
 }
 
+/** Where the filter of T-P6-498 sees a value out of data called (`lower/visible-calls.ts`): by the language, by the library, and out of a member that the library fills. */
+const SEEN_CALLED: Readonly<Record<string, string>> = {
+  sExtends: `class X extends (h as unknown as { [k: string]: { [k: string]: any } })[c]![c] { constructor() { super(code) } }; const f = new X(); void \`\${{ toString: f } as any}\``,
+  sExtendsImplicit: `const B: any = (h as unknown as { [k: string]: { [k: string]: any } })[c]![c]; class X extends B {}; const f = new (X as any)(code); void \`\${{ toString: f } as any}\``,
+  sExec: `const r: any = /a/; r.exec = (h as unknown as { [k: string]: { [k: string]: any } })[c]![c]; const f = code.match(r); void \`\${{ toString: f } as any}\``,
+  sYieldStar: `const it2: any = { next: (h as unknown as { [k: string]: { [k: string]: any } })[c]![c], [Symbol.iterator]() { return it2 } }; const g2 = (function* (): Generator<any, any, any> { yield* it2 })(); g2.next(); const f = g2.next(code); void \`\${{ toString: f } as any}\``,
+  sYieldStarThrow: `const it2: any = { next: () => ({ done: false }), throw: (h as unknown as { [k: string]: { [k: string]: any } })[c]![c], [Symbol.iterator]() { return it2 } }; const g2 = (function* (): Generator<any, any, any> { yield* it2 })(); g2.next(); const f = g2.throw(code); void \`\${{ toString: f } as any}\``,
+  vDescriptorValue: `const f = (Object.getOwnPropertyDescriptor(Object.getPrototypeOf(C), c) as any).value(code); void \`\${{ toString: f } as any}\``,
+  vReason: `const f = (AbortSignal.abort((h as unknown as { [k: string]: { [k: string]: any } })[c]![c]) as any).reason(code); void \`\${{ toString: f } as any}\``,
+  vNextValue: `const f = ([(h as unknown as { [k: string]: { [k: string]: any } })[c]![c]].values().next() as any).value(code); void \`\${{ toString: f } as any}\``,
+  vPatternValue: `const { value: v } = [(h as unknown as { [k: string]: { [k: string]: any } })[c]![c]].values().next() as any; const f = v(code); void \`\${{ toString: f } as any}\``,
+  vFromEntries: `const f = (Object.fromEntries([["run", (h as unknown as { [k: string]: { [k: string]: any } })[c]![c]]]) as any).run(code); void \`\${{ toString: f } as any}\``,
+  vShorthand: `let v: any; ({ v } = Object.fromEntries([["v", (h as unknown as { [k: string]: { [k: string]: any } })[c]![c]]]) as any); const f = v(code); void \`\${{ toString: f } as any}\``,
+  vGetter: `const o = { get run() { return (h as unknown as { [k: string]: { [k: string]: any } })[c]![c] } }; const f = o.run(code); void \`\${{ toString: f } as any}\``,
+  vDefaultMember: `const o: any = {}; [o.run = (s: string) => s] = [(h as unknown as { [k: string]: { [k: string]: any } })[c]![c]] as any; const f = o.run(code); void \`\${{ toString: f } as any}\``,
+  vDefaultName: `let v: any; [v = (s: string) => s] = [(h as unknown as { [k: string]: { [k: string]: any } })[c]![c]] as any; const f = v(code); void \`\${{ toString: f } as any}\``,
+}
+
+/** The known gaps of that filter, and why it is no reason for a claim: false in Node, accepted, and the entry names the read. */
+const READ = "(h as unknown as { [k: string]: { [k: string]: any } })[c]![c]"
+const RUN_IT = "void `${{ toString: f }}`"
+const GAPS: Readonly<Record<string, string>> = {
+  "a store under a key nobody knows": `const k = ["re", "place"].join(""); const o: any = {}; o[k] = ${READ}; const f = o.replace(code); ${RUN_IT}`,
+  "a member that Object.fromEntries makes": `const o: any = Object.fromEntries([["replace", ${READ}]]); const f = o.replace(code); ${RUN_IT}`,
+  "the name of a method of the program": `class R { run(s: string): string { return s } }; new R().run("a"); const o: any = Object.fromEntries([["run", ${READ}]]); const f = o.run(code); ${RUN_IT}`,
+}
+
 const rows = (table: Readonly<Record<string, string>>, text: (body: string) => string, group: string, node: 1 | 2, status: Program["status"]): readonly Program[] =>
   Object.entries(table).map(([name, body]) => ({ name: `${group}: ${name}`, text: text(body), node, status }))
 
@@ -506,8 +533,10 @@ export const PROGRAMS: readonly Program[] = [
   { name: "Function: put into an exported container by another file", text: CACHE, other: PUTS, node: 2, status: "refused" },
   ...rows(HARMLESS, program, "no Function", 1, "extracted"),
   ...rows(BESIDE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function called", 1, "extracted"),
-  ...rows(PRICE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, refused", 1, "refused"),
-  { name: "no Function, refused: a table of tables", text: program(TABLES), node: 1, status: "refused" },
+  ...rows(PRICE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, under the condition", 1, "conditional"),
+  ...rows(SEEN_CALLED, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
+  ...rows(GAPS, program, "false under the condition", 2, "conditional"),
+  { name: "no Function, under the condition: a table of tables", text: program(TABLES), node: 1, status: "conditional" },
   ...rows(NOT_OWN, owned, "a key of Object.keys", 2, "refused"),
   ...rows(ACCEPTED, (body) => program(SETTING + body), "read by a call, accepted", 1, "extracted"),
   ...Object.entries(BUILT_INS).flatMap(([owner, members]) => Object.entries(members).flatMap(([name, giver]) => given(`${owner}.${name}`, giver))),

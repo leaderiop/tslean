@@ -54,8 +54,12 @@ beforeAll(() => {
 describe("Function out of keys that nobody knows", () => {
   it.each(PROGRAMS.map(({ name, node, status }, at) => [name, at, node, status] as const))("%s", async (_, at, node, status) => {
     expect(ran.given[at]).toBe(node)
-    const { outcomes } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
-    expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe(status)
+    const { outcomes, program } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
+    expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe(status === "conditional" ? "extracted" : status)
+    // The entry stands at the claim that needs it, and names the line of the read.
+    const line = PROGRAMS[at]!.text.split("\n").findIndex((l) => l.startsWith("export const evil")) + 1
+    const entries = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id === "a:keyed-reads.read.1").map(({ note }) => note.includes(`: a.ts:${line}`))
+    expect(entries).toEqual(status === "conditional" ? [true] : [])
   })
 })
 
