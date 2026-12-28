@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 189 |
-| `claimed` | 47 |
+| `claimed` | 46 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 10 |
+| `review` | 11 |
 | `done` | 708 |
 | `dropped` | 23 |
 | **total** | **993** |
@@ -930,7 +930,7 @@ Sizes: S = 441, M = 401, L = 151 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-454](phases/P6-generality/tasks/T-P6-454-assumptions-hidden-in-a-statement.md) | The report leaves out an assumption on an external when the statement holds it in a definition, in the type of an input or in its conclusion, or calls it a premise | translate | M | ★ | — |  | `review` | obj-O9 |
 | [T-P6-455](phases/P6-generality/tasks/T-P6-455-a-class-reached-by-a-computed-key.md) | A method is replaced through a key the code computes, and the read stays proven: `h[k][c].make = () => 2` with `k` = "__proto__" and `c` = "constructor" at run time | front | S | ★ | T-P6-321 |  | `review` | obj-O6 |
 | [T-P6-456](phases/P6-generality/tasks/T-P6-456-one-file-for-each-fixture-row.md) | The rows of fixtures/README.md become one file for each fixture, so that two branches with new fixtures do not conflict | process | S |  | T-P6-439, T-P6-453 |  | `claimed` | obj-O3-rev-409 |
-| [T-P6-457](phases/P6-generality/tasks/T-P6-457-roots-in-a-known-form.md) | `Object`, `Reflect` and the global object are harmless only in a form the scan knows in full; `const { keys } = Object` is accepted again | front | S | ★ | T-P6-321, T-P6-441, T-P6-449 |  | `claimed` | obj-O1 |
+| [T-P6-457](phases/P6-generality/tasks/T-P6-457-roots-in-a-known-form.md) | `Object`, `Reflect` and the global object are harmless only in a form the scan knows in full; `const { keys } = Object` is accepted again | front | S | ★ | T-P6-321, T-P6-441, T-P6-449 |  | `review` | obj-O1 |
 | [T-P6-458](phases/P6-generality/tasks/T-P6-458-equal-recursive-types.md) | A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports | translate | M |  | T-P6-413 |  | `claimed` | obj-O5 |
 | [T-P6-459](phases/P6-generality/tasks/T-P6-459-left-out-without-a-word.md) | `analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it | evidence | S | ★ | — |  | `claimed` | obj-O7 |
 | [T-P6-460](phases/P6-generality/tasks/T-P6-460-a-refusal-of-the-landing-says-why.md) | Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
