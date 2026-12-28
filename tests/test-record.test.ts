@@ -542,14 +542,13 @@ describe("the state of a tree and the keys", () => {
     ["of one project", (list: string) => `test: { projects: [{ test: { name: "unit", include: LISTED, exclude: [], setupFiles: ${list} } }] }`],
     ["beside the tests", (list: string) => `resolve: { alias: { some: ${list}[0] } }, test: { projects: [] }`],
   ])("the row above sees a test file that is named in another setting, %s", async (_, settings) => {
-    const put = (name: string, list: string) => {
-      const file = path.join(root, `${name}.mjs`)
+    const given = (name: string, list: string) => {
       const text = `export const LISTED = [\n  "tests/a.test.ts",\n]\nexport default { ${settings(list)} }\n`
-      writeFileSync(file, text)
-      return [[text], file] as const
+      put(`${name}.mjs`, text)
+      return [[text], path.join(root, `${name}.mjs`)] as const
     }
-    expect(await wronglyLeftOut(...put("wrong", '[\n  "tests/setup.test.ts",\n]'))).toEqual({ dropped: 2, wrong: ['"tests/setup.test.ts"'] })
-    expect(await wronglyLeftOut(...put("right", '[\n  "tests/setup.ts",\n]'))).toEqual({ dropped: 1, wrong: [] })
+    expect(await wronglyLeftOut(...given("wrong", '[\n  "tests/setup.test.ts",\n]'))).toEqual({ dropped: 2, wrong: ['"tests/setup.test.ts"'] })
+    expect(await wronglyLeftOut(...given("right", '[\n  "tests/setup.ts",\n]'))).toEqual({ dropped: 1, wrong: [] })
   })
 })
 
