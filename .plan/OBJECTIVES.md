@@ -152,6 +152,7 @@ Cases:
 - T-P6-525 — Two DRT rows about waiting processes are right on a loaded machine too
 - T-P6-520 — after a change of the front end only the extractions run again, and a test whose results are the same keeps its record (after the first step of T-P6-519)
 - T-P6-580 — the skipping of such a test, after 50 changes without a miss, 20 planted mistakes and a saving of at least 5 %
+- T-P6-581 — A test helper that replaces a member of a shared object takes it back whole
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
 - T-P6-510 — a process that starts while a run is being ended does not get away (after T-P6-479)
