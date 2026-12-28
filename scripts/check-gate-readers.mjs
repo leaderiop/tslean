@@ -76,8 +76,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const compared = `${records.size} of ${files.length} test files have a record that counts`
     if (missing.length === 0) console.log(`check-gate-readers: ok: the gate chooses every known reader of a data file (${compared})`)
     else {
-      for (const { file, tests } of missing.slice(0, 40)) console.error(`check-gate-readers: ${file} is read by ${tests.join(", ")}, which the gate does not run when it changes`)
-      console.error(`check-gate-readers: ${missing.length} data files. Add the test to the row of the file in DATA_READERS (scripts/lib/gate-rules.mjs), or give the file no rule: then it asks for every check (${compared}).`)
+      const byTest = new Map()
+      for (const { file, tests } of missing) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
+      for (const [test, read] of byTest) console.error(`check-gate-readers: ${test} reads ${read.slice(0, 3).join(", ")}${read.length > 3 ? ` and ${read.length - 3} more` : ""}, and the gate does not run it when they change`)
+      console.error(`check-gate-readers: ${missing.length} data files. Add each test to the row of its files in DATA_READERS (scripts/lib/gate-rules.mjs), or give the file no rule: then it asks for every check (${compared}).`)
       process.exitCode = 1
     }
   }

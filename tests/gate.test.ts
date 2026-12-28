@@ -115,7 +115,7 @@ describe("the table (T-P6-385)", () => {
 
   it("a row about a fixture that deviates asks for the checks of the report, a row of the README for nothing more (T-P6-439)", () => {
     const names = (file: string) => pick([file]).filter(({ check }) => check.when !== ALWAYS).map(({ check }) => check.name)
-    expect(names("fixtures/DEVIATIONS.md")).toEqual(["lean-build", "digest", "report-claims", "document-readers"])
+    expect(names("fixtures/DEVIATIONS.md")).toEqual(["lean-build", "digest", "report-claims", "data-readers"])
     expect(names("fixtures/README.md")).toEqual([])
   })
 
@@ -129,7 +129,7 @@ describe("the table (T-P6-385)", () => {
     expect(withCli).toContain("cli-suite")
     expect(withCli).not.toContain("digest")
     expect(withCli).not.toContain("cli-pins")
-    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "smt-suite"])
+    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "gate-readers", "smt-suite"])
   })
 
   const commandsOf = (name: string, ...files: string[]): string[][] => {
@@ -138,7 +138,7 @@ describe("the table (T-P6-385)", () => {
   }
 
   it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
-    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "lean-build", "cli-suite"])
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "lean-build", "gate-readers", "cli-suite"])
     const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
     expect(suites.length).toBe(6)
     for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])

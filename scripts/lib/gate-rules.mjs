@@ -54,10 +54,11 @@ export const DATA_READERS = [
     ...named("packages/drt/test", "arbitrary"),
     ...named("packages/front/test", "effect-adapter-golden externals-from-lowered-calls externals-params externals-register port-operation-contract"),
     ...named("packages/smt/test", "names"),
-    ...named("packages/translate/test", "effect-data-channel effect-oracle eq-audit lean-names name-capture oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks"),
+    ...named("packages/translate/test", "effect-data-channel effect-oracle eq-audit lean-names name-capture operations oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks"),
     ...named("packages/tsir/test", "builtins-ref flows form-migration rest-migration version"),
     ...named("tests", "drt-mutation-fresh drt-mutation-key drt-mutation-survivors id-grammar-callers pipe-12-lean-scripts"),
   ]],
+  ["fixtures/DEVIATIONS.md", [...named("packages/cli/test", "model-stops module-isolation schema-domain-report string-or-date-union"), ...named("tests", "id-grammar-callers")]],
   ...FIRST_GOLDENS.map((pattern) => [pattern, named("features", "authorization.steps idempotent_payment.steps transfer_invariants.steps")]),
   ["fixtures/corpus/", named("tests", "pipe-11-lean-run")],
   ["fixtures/ownership/", named("packages/front/test", "lib-anonymous-param ownership-corpus")],
@@ -66,7 +67,8 @@ export const DATA_READERS = [
   ["fixtures/generality/tempo*/", named("packages/front/test", "overloaded-functions")],
   ["fixtures/generality/std-semver*/", named("tests", "generality-proofs-step")],
   [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
-  ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared module-isolation schema-domain-report verify")]),
+  ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared model-stops module-isolation schema-domain-report verify")]),
+  [".reports/tsl/verify/", named("packages/cli/test", "model-stops")],
   ["spec/scripts/", named("tests", "check-dod-table pipe-11-lean-run")],
   ["stryker.config*", named("tests", "run-check run-check-known-failures")],
   ["stryker.config.skip.json", named("tests", "stryker-lean-skip")],
@@ -74,7 +76,6 @@ export const DATA_READERS = [
 ]
 /** The same for files whose readers start no Lean: these checks wait for no build of it. */
 export const DOCUMENT_READERS = [
-  ["fixtures/DEVIATIONS.md", named("tests", "id-grammar-callers")],
   ["Contracts/", named("tests", "contract-command")],
   [".github/", named("tests", "nightly-workflow")],
   [".reports/tsl/census/generality/", named("tests", "census-generality")],
@@ -174,7 +175,7 @@ export const CHECKS = [
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "tests/gates-on-the-repository.test.ts", "packages/front/test/memo-in-tests.test.ts")],
+    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "tests/gates-on-the-repository.test.ts", "packages/front/test/memo-in-tests.test.ts", "packages/front/test/src-memo-order.test.ts", "packages/translate/test/module-load-order.test.ts")],
     why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity).",
   },
   {
@@ -251,7 +252,7 @@ export const CHECKS = [
     why: "The same for documents and lists: their readers start no Lean, so nothing waits for its build.",
   },
   {
-    name: "gate-readers", seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs"], reads: CODE,
+    name: "gate-readers", seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
     run: [["node", "scripts/check-gate-readers.mjs", "--any"]],
     why: "Every recorded reader of a data file is one that this table chooses. The full check asks it again after its tests, with a record of each.",
   },
