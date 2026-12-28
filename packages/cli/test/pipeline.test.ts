@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import type { ModuleSourceMap } from "@ts-lean/translate"
 import { reportOf, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportFailure, ReportStep } from "../src/commands/verify.ts"
 import { LeanToolchainError, LeanToolchainMissing, LeanToolchainTimeout, WORKSPACE_LAKEFILE_HEADER, emptyWorkspace, prepareWorkspace } from "../src/lean/index.ts"
 import { UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, recordedToolchain } from "../src/lean/recording.ts"
 import type { LeanRun, LeanToolchain, WorkspaceSpec } from "../src/lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../src/pipeline/layout.ts"
+import { indexMaps, lakeFailures } from "../src/pipeline/locate.ts"
 import { runSteps, skipped, step } from "../src/pipeline/steps.ts"
 import type { StepOutcome } from "../src/pipeline/steps.ts"
 import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
@@ -653,6 +655,22 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     expect(builds).toHaveLength(1)
     expect(evidence.steps[2]!.status).toBe("fail")
     expect(evidence.steps[2]!.failures[0]!.message).toBe(said)
+  })
+
+  it.each([
+    ["TsLeanProject.Src.A.first", true],
+    ["first", true],
+    ["irst", false],
+    ["TsLeanProject.Src.B.first", false],
+  ])("a proof that names `%s`: whether it says that the declaration was refused", (name, says) => {
+    const refused = [{ tsirId: "v:src/a.ts#first", reporter: "translator" as const, codes: ["TSL-E500"], ts: { file: "src/a.ts", start: 0, end: 9, line: 4, column: 1 }, message: "WHY" }]
+    const map = { module: "src/a.ts", entries: [], refused } as unknown as ModuleSourceMap
+    const message = `Unknown identifier \`${name}\``
+    const build: LeanRun = { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: 1, column: 1, message }], lines: [] }
+    const [failure] = lakeFailures(build, "/ws", indexMaps([map], new Map([["src/a.ts", "TsLeanProject.Src.A"]])), { tsconfig: "tsconfig.json", sourceRoot: ".", scope: ".", leanRoot: PROJECT_LEAN_ROOT, provenance: null })
+    expect(failure).toMatchObject(says
+      ? { message: `${message}: v:src/a.ts#first was refused (TSL-E500), so it is not in Lean and nothing about it is proven: WHY`, ts: [{ decl: "v:src/a.ts#first", line: 4 }] }
+      : { message, ts: [] })
   })
 
   it("a build that ran out of its time is no refusal", async () => {
