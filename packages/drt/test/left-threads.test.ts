@@ -22,7 +22,6 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 const terminate = Worker.prototype.terminate
 let kept: Worker[] = []
-let started = 0
 /** From here on no worker stops. */
 const keep = (): void => {
   Worker.prototype.terminate = function (this: Worker): Promise<number> {
@@ -38,7 +37,6 @@ const open: TsRunner[] = []
 afterEach(async () => {
   for (const r of open.splice(0)) r.close()
   await letGo()
-  started = 0
 })
 
 const SOURCE = `export function loops(): number { for (;;) { /* for ever */ } }
@@ -77,7 +75,7 @@ describe("a worker that does not stop", () => {
 
   it("is waited for: when it ends in time the next call runs, and when it ends late the module runs again", async () => {
     keep()
-    const r = runner(module(), { patienceMs: 60_000 })
+    const r = runner(module(), { patienceMs: 20_000 })
     const [first, second] = [r.run([call("loops")]), r.run([call("one")])]
     expect(await first).toEqual([{ k: "timeout", ms: 200 }])
     let early = false
@@ -106,11 +104,16 @@ describe("a worker that does not stop", () => {
 
   it("does not hold up a runner that is closed while it waits, and leaves the outcome to `close`", async () => {
     keep()
-    const r = runner(module(), { patienceMs: 60_000 })
+    const mark = join(dir, `mark-${count++}`)
+    const r = runner(module(`import { appendFileSync } from "node:fs"\nappendFileSync(${JSON.stringify(mark)}, "started ")\n${SOURCE}`), { patienceMs: 60_000 })
     const [first, second] = [r.run([call("loops")]), r.run([call("one")])]
     await first
     r.close()
     expect(await second).toEqual([{ k: "runner", cause: "died", message: "the runner was closed" }])
+    // and starts no worker any more when the old one ends
+    await letGo()
+    await new Promise((done) => setTimeout(done, 1500))
+    expect(readFileSync(mark, "utf8")).toBe("started ")
   })
 
   it("a runner closed in the middle of a call leaves its worker behind for the next runner", async () => {
@@ -157,21 +160,22 @@ done
   }
 })
 
-/** Runs a process that has such a thread when it exits: the real loop, and a runner whose stop does nothing, so that the thread is there for certain. */
-const ends = (program: string, node: readonly string[] = []): Promise<{ readonly code: number | null; readonly signal: string | null; readonly out: string; readonly err: string }> => {
+/** Runs a process that has such a thread when it exits: the real loop, and a runner whose stop does nothing, so that the thread is there for certain.
+ * `stops`: a loop that V8 stops, and the real stop. */
+const ends = (program: string, node: readonly string[] = [], { stops = false, env = {} }: { readonly stops?: boolean; readonly env?: Readonly<Record<string, string>> } = {}): Promise<{ readonly code: number | null; readonly signal: string | null; readonly out: string; readonly err: string }> => {
   const file = join(dir, `p${count++}.mts`)
-  const hang = module("export function json(): number { const s = JSON.stringify(Array.from({ length: 1e6 }, (_, i) => ({ i }))); for (;;) JSON.parse(s) }\n")
+  const hang = module(stops ? "export function json(): number { for (;;) { /* for ever */ } }\n" : "export function json(): number { const s = JSON.stringify(Array.from({ length: 1e6 }, (_, i) => ({ i }))); for (;;) JSON.parse(s) }\n")
   writeFileSync(file, `import { writeFileSync } from "node:fs"
 import { Worker } from "node:worker_threads"
-Worker.prototype.terminate = () => new Promise(() => {})
+${stops ? "" : "Worker.prototype.terminate = () => new Promise(() => {})"}
 const { openTsRunner } = await import(${JSON.stringify(RUNNER)})
-const r = openTsRunner(${JSON.stringify(hang)}, { timeoutMs: 5000, patienceMs: 1000, isolation: "per-call" })
+const r = openTsRunner(${JSON.stringify(hang)}, { timeoutMs: ${stops ? 200 : 5000}, patienceMs: ${stops ? 60_000 : 1000}, isolation: "per-call" })
 await r.run([{ exportName: "json", kind: "function", async: false, args: [] }])
 r.close()
 ${program}
 `)
   return new Promise((done) => {
-    const child = (spawn as unknown as (command: string, args: readonly string[], options: object) => { stdout: NodeStream; stderr: NodeStream; on(event: "close", f: (code: number | null, signal: string | null) => void): void; kill(signal: string): void })(process.execPath, ["--experimental-strip-types", ...node, file], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] })
+    const child = (spawn as unknown as (command: string, args: readonly string[], options: object) => { stdout: NodeStream; stderr: NodeStream; on(event: "close", f: (code: number | null, signal: string | null) => void): void; kill(signal: string): void })(process.execPath, ["--experimental-strip-types", ...node, file], { cwd: dir, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] })
     // A process that does not end is ended here, and the row is red by its signal.
     const limit = setTimeout(() => child.kill("SIGKILL"), 90_000)
     let [out, err] = ["", ""]
@@ -197,6 +201,20 @@ describe("the process ends", { timeout: 120_000 }, () => {
     const { out, err, ...end } = await ends(`process.on("exit", (c) => writeFileSync(${JSON.stringify(mark)}, String(c)))\n${program}`)
     expect([end, out.length, out.slice(-4), err]).toEqual([{ code, signal: null }, 3e6 + 4, "end\n", ""])
     expect(readFileSync(mark, "utf8")).toBe(String(code))
+  })
+
+  it.concurrent("by itself when the thread did end: nothing is left, so nothing is done", async () => {
+    const old = join(dir, "oldest.cjs")
+    writeFileSync(old, "delete process.execve\n")
+    const { out, err, ...end } = await ends("await new Promise((d) => setTimeout(d, 3000))\nprocess.exit(3)", ["--require", old], { stops: true })
+    expect([end, out, err]).toEqual([{ code: 3, signal: null }, "", ""])
+  })
+
+  it.concurrent("without the NODE_OPTIONS of the user: what they load is not loaded a second time", async () => {
+    const [mark, loaded] = [join(dir, `mark-${count++}`), join(dir, "loaded.cjs")]
+    writeFileSync(loaded, `if (require("node:worker_threads").isMainThread) require("node:fs").appendFileSync(${JSON.stringify(mark)}, "loaded ")\n`)
+    const { err, ...end } = await ends("process.exit(3)", [], { env: { NODE_OPTIONS: `--require ${loaded}` } })
+    expect([end.code, err, readFileSync(mark, "utf8")]).toEqual([3, "", "loaded "])
   })
 
   it.concurrent("leaves its exit code in the file that was named, after every exit listener, and only when it cannot end with it", async () => {

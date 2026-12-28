@@ -3,7 +3,7 @@ id: T-P6-292
 title: "A worker that V8 cannot stop keeps the process of the DRT gate alive for ever"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T04:16Z
 size: M
@@ -60,9 +60,9 @@ The same worker answers no `cpuUsage()` request, so since T-P6-281 the call ends
 3. A test that would hang on a regression has its own limit and kills what it started.
 
 ## Acceptance criteria
-- [ ] A runner on a module of this form reports the call and the process that used it ends (a test that spawns one)
-- [ ] `npx vitest run packages/drt/test/tsrunner.test.ts` → exit 0
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] A runner on a module of this form reports the call and the process that used it ends (a test that spawns one)
+- [x] `npx vitest run packages/drt/test/tsrunner.test.ts` → exit 0
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -74,3 +74,12 @@ The same worker answers no `cpuUsage()` request, so since T-P6-281 the call ends
 ### 2026-12-28T04:16Z · obj-O7-rev-421 · claimed
 - Still there after T-P6-452, which watches test runs only. Seven other endless forms stop within 0.1 s; a loop over `JSON.parse` of a large text goes on after `terminate()`, also when it is asked again, and with every engine flag tried.
 - Plan: no new worker before the old one has ended (at most the patience), then nothing more of this module runs; a process that exits with such a thread replaces itself by `process.execve`, which keeps its exit code. A process for each module (instruction 2) is not made: it would rebuild how the runner measures time, for a rare case.
+
+### 2026-12-28T05:18Z · obj-O7-rev-421 · claimed → review
+- Did: `packages/drt/src/left-threads.ts` remembers a worker stopped at its work until it has ended. The runner starts no other worker of that module before, and waits at most 60 s; after that each case left is a `harness` failure that names the call that goes on. A process that exits with such a thread becomes a program that only gives its exit code (`process.execve`); where Node has none (before 22.15, Windows) it ends itself with SIGKILL, after everything is written, and says so.
+- `drt --jobs`: a shard that has to end itself leaves its exit code in a file beside its report, as its last act, and the run takes both. A shard ended by anything else, or without a whole report, fails the run by its number. The exit is not judged by the signal, because on Windows such an end is exit 1 without one.
+- Real runs (84 cases, a loop over `JSON.parse`): before, no end in 400 s. Now exit 1 after about 140 s with one process, with two shards, and with two shards without `execve`: the same report bytes. One process without `execve`: SIGKILL, the report complete. `analyze`: exit 0, where it did not end. `verify` does not use the runner.
+- Acceptance: `left-threads.test.ts` 14 passed, `packages/cli/test/drt.test.ts` and `tests/drt-mutation-key.test.ts` passed whole; `tsrunner.test.ts` and four other runner files 303 passed on 310b0243a, `tsrunner.ts` is unchanged since; `tsc`, `check-ccr`, `check-registries`, `check-links`, `check-front-hygiene` → exit 0. No whole suite: the gate runs it.
+- Probes: 29 hand mutants, all killed; 6 of them only after three rows were added and one patience was shortened.
+- Deviations: instruction 2, no process for each module (see the claim). Not run on Windows and not on an old Node: the rows take `execve` away from Node 26.13.
+- Regenerated artifacts: unchanged. Flakes: none.
