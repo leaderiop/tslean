@@ -82,7 +82,7 @@ beforeAll(async () => {
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
   const lean = (name: string): string => maps.flatMap((m) => m.entries).find((e) => e.tsirId === id(name))!.lean
-  const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", hypotheses: [] })
+  const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hypotheses: [] })
   report = assembleReport({
     root: dir, lakeRoot: dir, proofs: "TsLeanProofs",
     manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances },
