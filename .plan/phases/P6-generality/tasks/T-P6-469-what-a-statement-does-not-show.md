@@ -3,7 +3,7 @@ id: T-P6-469
 title: "A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T05:01Z
 size: M
@@ -117,3 +117,14 @@ The review of T-P6-465 found a definition of the name `False      »`, equal to 
   7. A solved unknown is not compared with the term: no statement is known that solves to something else. Argued, not proved.
   In all seven the code that stays is the stricter side: it can only add an entry.
 - Open: the rebase onto main for the landing, with the generated files.
+
+### 2026-12-28T15:22Z · obj-O1-rev-430 · review → done
+- Did: independent review. The source and the spec were approved on 5a9f1d7ff; this entry is for the rebased head 3904baf9a on 663e73570.
+- Acceptance, by the reviewer: `git range-diff 5b2dd91c3..5a9f1d7ff 663e73570..3904baf9a` shows six of the eight commits unchanged and the first with other context only. The commit of `shown.ts` (5027ec8e0, now f61da0b4e) has the same changes without its two generated files, which 3904baf9a makes again. `shown.ts`, `introspect.ts` and `proven-limits.test.ts` are as on 5a9f1d7ff. The test runs are the author's: on the rebased branch `proven-limits.test.ts` → 373 passed and documents, static-steps, guards, source-readers, source-rows green. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 626f0d4c9c7491bd245e939d063559614f100478
+- Baseline-only: no
+- Probes: the corpus report of 663e73570 against that of 3904baf9a, by a program: verdict pass in both, 956 theorems in both, and each is the same but for `callers`, `hides`, `full` and the entry `c:callers`. No entry is gone, `c:callers` is the only new one, and 18 theorems have an entry in `hides`.
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: no test was run by the reviewer on the rebased head. The other 34 test files that read an answer of Lean (1,607 passed on 5027ec8e0) were not run again after the rebase; the gate runs them. Four of the seven reasons for surviving mutants are argued, not proved; there the code that stays can only add an entry.
+- Next: the landing; then T-P6-473 is rebased on it.
