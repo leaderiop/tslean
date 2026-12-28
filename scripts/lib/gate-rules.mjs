@@ -72,7 +72,7 @@ export const DATA_READERS = [
   ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared model-stops module-isolation schema-domain-report verify")]),
   [".reports/tsl/verify/", named("packages/cli/test", "model-stops")],
   ["spec/scripts/", named("tests", "check-dod-table pipe-11-lean-run")],
-  ["stryker.config*", named("tests", "gate-readers long-run-options run-check run-check-known-failures")],
+  ["stryker.config*", named("tests", "gate-readers long-run-options run-check run-check-known-failures stryker-lean-skip")],
   ["stryker.config.skip.json", named("tests", "stryker-lean-skip")],
   ["stryker.config.vitest.mjs", named("tests", "stryker-lean-skip")],
 ]
