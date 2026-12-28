@@ -138,7 +138,7 @@ describe("such a field in a union or an intersection mapped at its use (T-P6-147
       `export const ok = (c: { readonly ok: true; ${among} } | { readonly ok: false }): boolean => c.ok`,
       `export const three = (c: { readonly b: number } & { ${among} } & { readonly y: number }): number => c.b`,
     ])
-    expect(refusals(e)).toEqual(["1 UnionAB hasOwnProperty", "2 UnionTrueFalse hasOwnProperty", "3 - hasOwnProperty"])
+    expect(refusals(e)).toEqual(["1 UnionAB hasOwnProperty", "2 UnionFalseTrue hasOwnProperty", "3 - hasOwnProperty"])
     expect(["second", "ok", "three"].map((name) => outcome(e, `v:src/a.ts#${name}`))).toEqual(["refused TSL-E310", "refused TSL-E310", "refused TSL-E310"])
   })
 

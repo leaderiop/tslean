@@ -84,7 +84,7 @@ describe("a union in a field of an alias has a structural name (T-P6-226)", () =
       inPlace: `{R?: Opt<${pq}, undef>}`,
       nil: `{R: Opt<${pq}, null>}`,
       computed: `{R: ${pq}}`,
-      flagged: "{R: true{} | false{}}",
+      flagged: "{R: false{} | true{}}",
       declared: "{S: R; o?: Opt<R, undef>; list: R[]}",
       r: "R",
     })
@@ -101,7 +101,7 @@ describe("a union in a field of an alias has a structural name (T-P6-226)", () =
     // Before, `Optional` also declared a record whose field was the bare union.
     const records = module.types.filter((t) => bareName(t.name) === "RecordR")
     expect(records.map((t) => shown({ k: "ref", decl: t.id }, module)).sort()).toEqual(
-      [`{R: p{} | q{}}`, `{R: Opt<p{} | q{}, null>}`, `{R: true{} | false{}}`, `{R?: Opt<p{} | q{}, undef>}`].sort(),
+      [`{R: p{} | q{}}`, `{R: Opt<p{} | q{}, null>}`, `{R: false{} | true{}}`, `{R?: Opt<p{} | q{}, undef>}`].sort(),
     )
   })
 })

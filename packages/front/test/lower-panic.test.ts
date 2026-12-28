@@ -195,7 +195,7 @@ const SURVIVORS: readonly Survivor[] = [
     text: "the intersection merge: a miss returns TSL-E116 \"no type found for property\" for the whole intersection, a refusal; no accepting path reads the property type otherwise. Attempts (`panic-survivors` intersections, `types`), every read: no violation. T-CHK-40 counter-fixtures (`panic-survivors`: `InterIdx`, an intersection with an index signature; `InterNested`, a nested record member; `InterTwice`, a record member repeated), wrap removed and every read faulted one-shot and recurring: no violation",
   },
   {
-    key: "types.ts:1288", how: "proof", sites: ["src/types/map-type.ts|const inexactTag = members.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {"],
+    key: "types.ts:1288", how: "proof", sites: ["src/types/map-type.ts|const inexactTag = givenMembers.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {"],
     text: "the read only chooses the wording of a TSL-E103 raised either way: it runs in the statement that returns `typeDiagnostic(ctx, \"TSL-E103\", ...)` whichever `inexactTag` is; a miss changes the message, not the outcome. T-CHK-40 counter-fixtures (`panic-survivors`: `NoTag`, no tag candidate at all; `WideTag`, a `kind` that is `string` in one member; `SurrogateTag`, a `_tag` spelled `\"\\uD800\"`), wrap removed and every read faulted one-shot and recurring: no violation (each is TSL-E103 either way)",
   },
   {

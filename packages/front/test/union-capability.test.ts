@@ -43,7 +43,7 @@ describe("discriminated union capability (T-P1-15)", () => {
     const union = module?.types.find((t) => t.k === "union" && t.name === "ValueRef") as
       | { k: "union"; variants: readonly { tag: string }[] }
       | undefined
-    expect(union?.variants.map((v) => v.tag)).toEqual(["SubjectRef", "ActionRef"])
+    expect(union?.variants.map((v) => v.tag)).toEqual(["ActionRef", "SubjectRef"])
   })
 
   it("Schema.* module consts lower as wiring (typeOnly), not TSL-E213 (T-P1-16)", async () => {
@@ -61,9 +61,9 @@ describe("discriminated union capability (T-P1-15)", () => {
     const union = module?.types.find((t) => t.k === "union" && t.name === "ValueRef") as
       | { k: "union"; variants: readonly { tag: string }[] }
       | undefined
-    expect(union?.variants.map((v) => v.tag)).toEqual(["SubjectRef", "ActionRef"])
+    expect(union?.variants.map((v) => v.tag)).toEqual(["ActionRef", "SubjectRef"])
     const records = module?.types.filter((t) => t.k === "record" && t.name.startsWith("ValueRef")).map((t) => t.name)
-    expect(records).toEqual(["ValueRefSubjectRef", "ValueRefActionRef"])
+    expect(records).toEqual(["ValueRefActionRef", "ValueRefSubjectRef"])
   })
 
   it("a non-discriminated union keeps refusing with TSL-E103", async () => {

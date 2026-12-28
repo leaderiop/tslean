@@ -65,7 +65,7 @@ function asWritten(adapter: CheckerAdapter, type: TypeRef, placed: readonly Plac
 function inSourceOrder(adapter: CheckerAdapter, type: TypeRef): readonly SymbolRef[] {
   const given = certain(() => adapter.properties(type))
   if (given.length < 2) return given
-  const names = spreadNames(adapter, type) ?? (adapter.typeFacts(type).has("intersection") ? certain(() => adapter.intersectionParts(type)).flatMap((part) => namesOf(adapter, part)) : undefined)
+  const names = spreadNames(adapter, type)
   if (names !== undefined) {
     const at = new Map([...new Set(names)].map((name, i) => [name, i] as const))
     const place = (prop: SymbolRef): number => at.get(adapter.symbolName(prop)) ?? at.size
