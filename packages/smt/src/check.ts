@@ -1,11 +1,14 @@
-import { init, killThreads } from "z3-solver"
+import { Z3_ast_print_mode, Z3_error_code, Z3_lbool } from "z3-solver"
+
+import { startZ3 } from "./z3-instance.ts"
+import type { Z3Instance } from "./z3-instance.ts"
 
 export interface CheckResult {
   readonly status: "sat" | "unsat" | "unknown"
   readonly model: string | undefined
 }
 
-type Z3Api = Awaited<ReturnType<typeof init>>
+type Z3Api = Z3Instance["api"]
 
 /** How long the solver's WebAssembly instance and its worker threads stay
  * alive after the last check (T-PS-14). The driver asks several checks per
@@ -15,18 +18,17 @@ type Z3Api = Awaited<ReturnType<typeof init>>
  * threads are terminated, so a process that is done solving can exit. */
 const IDLE_MS = 250
 
-/** An instance is retired once Z3 reports this much allocated memory. The
- * high-level API never deletes a context (measured ≈ 8 MB per bench-sized
- * check), and the instance's memory is fixed at 2 GiB: an instance that
- * served a whole test file aborted with "Cannot enlarge memory arrays"
- * (OOM). A retired instance takes no new check and is terminated once its
- * checks are done; the next check starts a fresh one. */
+/** An instance is retired once Z3 reports this much allocated memory: what a
+ * hard script took stays with the instance, whose memory is fixed at 2 GiB
+ * and only grows. A retired instance takes no new check and is ended once
+ * its checks are done (`z3-instance.ts`, which gives the memory back); the
+ * next check starts a fresh one. */
 const RETIRE_BYTES = 512 * 1024 * 1024
 /** Belt over the byte count: at most this many checks per instance. */
 const RETIRE_USES = 48
 
 interface Instance {
-  readonly api: Promise<Z3Api>
+  readonly z3: Promise<Z3Instance>
   /** The tail of this instance's check queue: checks run one at a time,
    * each from a clean global-parameter state (see runCheck). */
   queue: Promise<void>
@@ -42,7 +44,7 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined
 function terminate(instance: Instance): void {
   if (instance.terminated) return
   instance.terminated = true
-  instance.api.then((api) => killThreads(api.em)).catch(() => undefined)
+  instance.z3.then((z3) => z3.end()).catch(() => undefined)
 }
 
 function retire(instance: Instance): void {
@@ -57,9 +59,9 @@ function acquire(): Instance {
     idleTimer = undefined
   }
   if (current === undefined) {
-    const instance: Instance = { api: init(), queue: Promise.resolve(), inFlight: 0, uses: 0, retired: false, terminated: false }
+    const instance: Instance = { z3: startZ3(), queue: Promise.resolve(), inFlight: 0, uses: 0, retired: false, terminated: false }
     // A failed initialization is not kept: the next call starts again.
-    instance.api.catch(() => {
+    instance.z3.catch(() => {
       if (current === instance) current = undefined
     })
     current = instance
@@ -87,12 +89,47 @@ function release(instance: Instance, api: Z3Api | undefined): void {
   }, IDLE_MS)
 }
 
+/** One script in a context that is deleted when it is answered (T-P6-470).
+ *
+ * These are the calls that `Context` and `Solver` of z3-solver's high-level API make, in their order. That API never deletes a context
+ * (≈ 8 MB for a small script, for as long as the instance lives), and it cannot be deleted under it: its objects give their parts back
+ * whenever the engine collects them, and by then there would be no context. */
+async function checkInOwnContext(z3: Z3Api["Z3"], script: string): Promise<CheckResult> {
+  const config = z3.mk_config()
+  const context = z3.mk_context_rc(config)
+  z3.set_ast_print_mode(context, Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT)
+  z3.del_config(config)
+  const checked = <T>(value: T): T => {
+    const code = z3.get_error_code(context)
+    if (code !== Z3_error_code.Z3_OK) throw new Error(z3.get_error_msg(context, code))
+    return value
+  }
+  try {
+    const solver = z3.mk_solver(context)
+    z3.solver_inc_ref(context, solver)
+    try {
+      checked(z3.solver_from_string(context, solver, script))
+      const answer = checked(await z3.solver_check_assumptions(context, solver, []))
+      if (answer === Z3_lbool.Z3_L_FALSE) return { status: "unsat", model: undefined }
+      if (answer === Z3_lbool.Z3_L_UNDEF) return { status: "unknown", model: undefined }
+      const model = checked(z3.solver_get_model(context, solver))
+      z3.model_inc_ref(context, model)
+      const text = checked(z3.model_to_string(context, model))
+      z3.model_dec_ref(context, model)
+      return { status: "sat", model: text }
+    } finally {
+      z3.solver_dec_ref(context, solver)
+    }
+  } finally {
+    z3.del_context(context)
+  }
+}
+
 /** Check an SMT-LIB 2 script with Z3 and return the result with the model
  * rendered as SMT-LIB text. The solver timeout is 5 seconds by default.
  *
  * Isolation (T-PS-14): calls made close together share the WebAssembly
- * instance (retired by memory, see RETIRE_BYTES), but every call builds its own Z3 context (`Context` →
- * `Z3_mk_context_rc`) and solver, so no declaration or assertion of one
+ * instance (retired by memory, see RETIRE_BYTES), but every call builds its own Z3 context and solver, so no declaration or assertion of one
  * script is visible to another (`packages/smt/test/check-isolation.test.ts`),
  * and z3-solver serializes the checks of one instance. Every script the
  * driver sends sets its own `:timeout` first. */
@@ -112,19 +149,12 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
   })
   try {
     await previous
-    api = await instance.api
+    api = (await instance.z3).api
     api.Z3.global_param_reset_all()
-    const { Solver } = new api.Context("main")
-    const solver = new Solver()
     // The parameter is now applied: Z3's :timeout is milliseconds, and a
     // script that already sets it (the solve.ts driver) wins — last set-option
     // is the one Z3 honors.
-    solver.fromString(`(set-option :timeout ${timeoutMs})\n${script}`)
-    const status = await solver.check()
-    let model: string | undefined
-    if (status === "sat") model = solver.model().toString()
-    solver.reset()
-    return { status, model }
+    return await checkInOwnContext(api.Z3, `(set-option :timeout ${timeoutMs})\n${script}`)
   } finally {
     done()
     release(instance, api)
