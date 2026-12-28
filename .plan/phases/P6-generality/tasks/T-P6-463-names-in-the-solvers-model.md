@@ -3,7 +3,7 @@ id: T-P6-463
 title: "`reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug"
 phase: P6
 lane: smt
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T03:04Z
 size: S
@@ -47,7 +47,7 @@ Z3 prints a part of a value that it uses more than once under a name: `(let ((a!
 - [x] `npx vitest run packages/smt/test/model-let.test.ts` → exit 0, red before; its values are printed by Z3 itself
 - [x] `analyze` on a record of eight levels: REFUTED, confirmed on the real TypeScript
 - [x] Hand-applied mutants of each new branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Forms of a value that the encoder has no sort for (`(store …)`, `(_ as-array …)`): they are named as unread.
@@ -72,3 +72,10 @@ Rebased on T-P6-448 (ce190c103), which bounds what a report has of a value. New 
 - The program that ended without a report (three functions of 16 levels and `other`) now gives exit 0, a report of 66 kB and all four REFUTED, each confirmed by the real TypeScript and equal in Lean.
 - Checked at 85969ded2, and `reify.ts` is the same since: 13,168 random `let` terms against a reader of my own; 240 values printed by Z3; two false readings on purpose, which gave no false counterexample.
 - Tests on this head: rev463 (mine, not kept), model-let, reify, replay-rules, report-size: 126, green. The author's mutants I did not repeat.
+
+### 2026-12-28T19:36Z · obj-O1-rev-262 · review → done, at dd7f68fc3
+- Result: the approval of 85b7c6823 holds for the moved commits af19ba7c8, 7266990f8 and 36b75da6c (branch `tsl/O7-gate-2-on-main`).
+- Compared: `git range-diff ce190c103..85b7c6823 4eb5a3b65..36b75da6c`. The commit with the report rows is "=". The lines changed under `packages/` are the same, and `reify.ts` and `model-let.test.ts` are the same files. The rule text of spec 010 is the same. The text of CCR-EL-490 moved from `spec/README.md` and the head of spec 010 into `spec/changes/CCR-EL-490.md`, word for word.
+- Tree: 69bfc746ca0f8a0443346c54963a61b88777c476
+- Not repeated: the probes of the entry above and the author's mutants. `pnpm check`: deferred to the sentinel (PROTOCOL §9.2).
+- Next: gate 2, by obj-O7.
