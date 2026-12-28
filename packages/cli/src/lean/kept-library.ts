@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto"
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { createHash, randomBytes } from "node:crypto"
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 /** The compiled files of the repository, which stay from one run to the next. Lake believes each one whose trace names the
@@ -15,14 +15,35 @@ const LAST = ".lake/ts-lean-trusted-last"
 
 const codeOf = (error: unknown): string => (error as { readonly code?: string }).code ?? ""
 
-/** The marks, each with the process that wrote it. */
-function marks(root: string): readonly { readonly name: string; readonly pid: number }[] {
+/** Where the number of a process means something: this start of the system, and in it this container. `""` without `/proc`. */
+function place(): string {
   try {
-    return readdirSync(join(root, MARKS)).map((name) => ({ name, pid: Number.parseInt(name, 10) }))
+    const here = `${readFileSync("/proc/sys/kernel/random/boot_id", "utf8")} ${readlinkSync("/proc/self/ns/pid")}`
+    return createHash("sha256").update(here).digest("hex").slice(0, 16)
+  } catch {
+    return ""
+  }
+}
+
+/** The name of a mark of this run, and of nothing else. */
+const ownName = (): string => `${process.pid}-${place()}-${randomBytes(8).toString("hex")}`
+
+type State = "at work" | "ended" | "unknown"
+
+/** The marks, each with what is known of the process that wrote it. */
+function marks(root: string): readonly { readonly name: string; readonly pid: number; readonly state: State }[] {
+  let names: readonly string[]
+  try {
+    names = readdirSync(join(root, MARKS))
   } catch (error) {
     if (codeOf(error) !== "ENOENT") throw error
     return []
   }
+  const here = place()
+  return names.map((name) => {
+    const [, pid = "", there = here] = /^(\d+)-([0-9a-f]*)-/.exec(name) ?? []
+    return { name, pid: Number(pid), state: there !== here ? "unknown" : alive(Number(pid)) ? "at work" : "ended" }
+  })
 }
 
 function alive(pid: number): boolean {
@@ -47,7 +68,7 @@ function lastRemoval(root: string): string {
 
 /** Every compiled file goes, with its trace. First the folder gets another name, so that no run finds half of it. */
 function removeAll(root: string): void {
-  const away = `${MARKS}/${process.pid}-${randomBytes(8).toString("hex")}`
+  const away = `${MARKS}/${ownName()}`
   mkdirSync(join(root, MARKS), { recursive: true })
   writeFileSync(join(root, LAST), randomBytes(16).toString("hex"), "utf8")
   try {
@@ -66,7 +87,10 @@ export interface KeptLibrary {
   readonly disturbed: () => string | null
 }
 
-const atWork = (root: string, pid: number): string => `another run with --trust-proof-build (process ${pid}) is at work in ${root}, and the code it builds can change the compiled files there: wait until it has ended`
+const inTheWay = (root: string, mark: ReturnType<typeof marks>[number]): string =>
+  mark.state === "at work"
+    ? `another run with --trust-proof-build (process ${mark.pid}) is at work in ${root}, and the code it builds can change the compiled files there: wait until it has ended`
+    : `another run with --trust-proof-build used ${root}, in another container or before the system was started again, and nobody here can tell whether it has ended: the code it builds can change the compiled files there. When it has, remove ${join(root, BUILD)} and then ${join(root, MARKS, mark.name)}`
 
 /** Before a run believes the compiled files of `root`. */
 export function settleKeptLibrary(root: string): KeptLibrary | { readonly problem: string } {
@@ -75,8 +99,8 @@ export function settleKeptLibrary(root: string): KeptLibrary | { readonly proble
     // Read before the marks: a run that comes in after this is seen by `disturbed`.
     const last = lastRemoval(root)
     const found = marks(root)
-    const live = found.find(({ pid }) => alive(pid))
-    if (live !== undefined) return { problem: atWork(root, live.pid) }
+    const live = found.find(({ state }) => state !== "ended")
+    if (live !== undefined) return { problem: inTheWay(root, live) }
     if (found.length === 0) {
       return {
         removed,
@@ -93,7 +117,7 @@ export function settleKeptLibrary(root: string): KeptLibrary | { readonly proble
  * every process of the build has ended and all has been read. A `problem` when the mark cannot be written, or when another
  * such run is there already: the code of the one would change what the other reads. */
 export function giveUpKeptLibrary(root: string): (() => void) | { readonly problem: string } {
-  const name = `${MARKS}/${process.pid}-${randomBytes(8).toString("hex")}`
+  const name = `${MARKS}/${ownName()}`
   try {
     mkdirSync(join(root, MARKS), { recursive: true })
     writeFileSync(join(root, name), "", "utf8")
@@ -112,10 +136,10 @@ export function giveUpKeptLibrary(root: string): (() => void) | { readonly probl
     return { problem: `the mark of a run with --trust-proof-build cannot be written in ${root}/.lake (${codeOf(error)}), and without it a later run would believe compiled files that the code of the proofs changed. Give --root a copy of the repository where you can write` }
   }
   // Both marks are there before either run looks, so two that come together cannot miss each other.
-  const other = marks(root).find((each) => !name.endsWith(`/${each.name}`) && alive(each.pid))
+  const other = marks(root).find((each) => !name.endsWith(`/${each.name}`) && each.state !== "ended")
   if (other !== undefined) {
     remove(root, name)
-    return { problem: atWork(root, other.pid) }
+    return { problem: inTheWay(root, other) }
   }
   return () => {
     removeAll(root)

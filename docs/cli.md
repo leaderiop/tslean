@@ -97,7 +97,8 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   its end, and the next command builds them again. It needs the right
   to write there, and is refused without it. While it runs, no other
   `verify` or oracle build begins; one that had begun before ends with an error and
-  claims nothing. After a killed one the next command removes them first. A process
+  claims nothing. After a killed one the next command removes them first; after a restart
+  of the system, or from another container, it cannot tell, and says what to remove. A process
   that the library leaves running can still write there afterwards.
 
 **An error of ts-lean itself (`translate`, `verify`, `drt`, `analyze`).** When

@@ -103,6 +103,24 @@ describe("the mark of a run that trusts the code of others", () => {
     }
   })
 
+  it("the mark of a run in another container is not taken for that of an ended one, whatever its number", () => {
+    const root = library()
+    given(root)
+    const [name] = left(root)
+    const parts = name!.split("-")
+    expect(parts).toHaveLength(3)
+    // The same number of a process, and one that nobody has here: neither says anything about a process there.
+    for (const pid of [parts[0]!, String(ENDED)]) {
+      const there = `${pid}-${"0".repeat(16)}-${parts[2]!}`
+      rmSync(join(root, MARKS), { recursive: true })
+      mkdirSync(join(root, MARKS))
+      writeFileSync(join(root, MARKS, there), "")
+      const problem = { problem: expect.stringMatching(/another container.* remove .*\.lake\/build and then .*ts-lean-trusted\//) }
+      expect([settleKeptLibrary(root), giveUpKeptLibrary(root)]).toEqual([problem, problem])
+      expect([built(root), left(root)]).toEqual([true, [there]])
+    }
+  })
+
   it("two of them do not go on together", () => {
     const root = library()
     const giveUp = given(root)

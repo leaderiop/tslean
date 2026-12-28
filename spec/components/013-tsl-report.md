@@ -235,7 +235,9 @@ every check of this repository asks for PROVEN. Nothing that such a run leaves i
 believed by another one: a mark lies in `.lake/ts-lean-trusted` of the repository
 while it goes on (where it cannot be written, nothing is built), no other run begins to use the compiled files there until then,
 and at its end all of them are removed. After a killed run the next command does
-that first. A run that had begun before it looks again when it has read them, and
+that first. Where nobody can tell whether the process of a mark has ended, because it
+is of another container or of the time before a restart, the command is refused and
+names what to remove. A run that had begun before it looks again when it has read them, and
 claims nothing if such a run came between; two such runs do not go on together. Where the wall holds, the flag has no effect.
 
 What stays open: a process that a library started without a wall, and that outlives

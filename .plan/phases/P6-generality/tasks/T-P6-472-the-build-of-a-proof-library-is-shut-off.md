@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -218,3 +218,10 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - **What I asked for at 6eee65411** is there, each with a row: no way out through a link, only the library's own modules, no Lake where the settings name another source, the keyrings, and a probe that takes one answer only.
 - **Two findings at 43dc644f7, both repaired** with a row that was red first: a run that trusted went on where its mark could not be written, though the code could still write below; a pipe named `X.olean` held `verify` for ever.
 - **Accepted as limits**, all in EL-COMP-013 §1.2: the libraries of one package among themselves, a compiled file that is no Lean data (T-P6-474), a process that outlives a trusted run, errors in the kernel or in `bwrap`. A process number is looked up in the reader's own process space, so two runs in different containers over one folder do not see each other as alive; the text does not say this yet.
+
+### 2026-12-28T22:31Z · obj-O1 · done → review
+- **Two containers over one repository gave a false result**, not only a run that fails: a23725fad9c9aea9e saw in his review that the number of a process means nothing in another process space. The second run took the mark for that of an ended one, removed it and built the library again; the code of the first changed it afterwards, and the last look of the second said nothing. Tried with two real process spaces on a throwaway folder: the old code goes on with "disturbed: null", the new one is refused.
+- The name of a mark now says where it was made (a hash of the start of the system and of the process space). A mark from elsewhere is never taken for that of an ended run: the command is refused and names what to remove.
+- Lost: after a restart of the system in the middle of a trusted run, the next command does not clear up by itself.
+- Acceptance: `npx vitest run packages/cli/test/kept-library.test.ts`: exit 0, 10 of 10, the new row red before. Mutants k10 to k12 killed. `tsc`, `check-lean-seam`: exit 0.
+- Next: a23725fad9c9aea9e reads this one commit.
