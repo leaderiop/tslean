@@ -7,6 +7,7 @@ import { outputOf } from "../../../tests/support/run-command.mjs"
 import { fileNodeLoads } from "../src/adapters/node-resolve.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import type { Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-467: a constant that code of the program hands to code nobody shows, a package or something under `declare`, is refused where some
  * code of the program could write it. The package below does nothing wrong: it keeps functions and values, calls the one with the other
@@ -64,7 +65,7 @@ function write(files: Readonly<Record<string, string>>): string {
   const dir = mkdtempSync(join(tmpdir(), "tsl-state-package-"))
   scratch.push(dir)
   const options = { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: ["node"] }
-  for (const [name, text] of Object.entries({ "tsconfig.json": JSON.stringify({ compilerOptions: options, include: ["src"] }), "package.json": '{ "type": "module" }', ...PACKAGE, ...files })) {
+  for (const [name, text] of Object.entries({ "tsconfig.json": programConfig({ compilerOptions: options, include: ["src"] }), "package.json": '{ "type": "module" }', ...PACKAGE, ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), `${text}\n`)
   }
@@ -341,7 +342,7 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
       "own/Record.js": OTHER,
     })],
     ["a package nearer to the program", sent({ "./*": { ...TYPES, default: "./dist/*.js" } }, {
-      "tsconfig.json": JSON.stringify({ compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [], paths: { "effect/*": ["./node_modules/effect/dist/*.d.ts"] } }, include: ["src/*.ts"] }),
+      "tsconfig.json": programConfig({ compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [], paths: { "effect/*": ["./node_modules/effect/dist/*.d.ts"] } }, include: ["src/*.ts"] }),
       "src/node_modules/effect/package.json": JSON.stringify({ name: "effect", version, type: "module", exports: { "./*": "./dist/*.js" } }),
       "src/node_modules/effect/dist/Record.js": OTHER,
     })],

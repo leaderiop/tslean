@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../src/extract.ts"
 import { READ_BY_THE_LANGUAGE, READ_UNDECLARED } from "../src/lower/module-init.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-468: `d[k].n = 0` can reach any object, and changes the member `n` of it. A class keeps its members where the model reads no `n` of
  * it. Node runs each program: a refused row is one that changes `read`, an accepted one is one that does not. */
@@ -91,7 +92,7 @@ const run = async (row: Row): Promise<{ readonly changed: boolean; readonly stat
   scratch.push(dir)
   const file = join(dir, "src", "a.ts")
   mkdirSync(join(dir, "src"))
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, skipLibCheck: true, types: [] }, files: ["src/a.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, files: ["src/a.ts"] }))
   writeFileSync(file, program(row))
   const { read, go, evil, hand } = (await import(pathToFileURL(file).href)) as { read: () => number; go: (f: unknown) => void; evil: unknown; hand?: (f: unknown) => void }
   const before = read()
@@ -191,7 +192,7 @@ export const w = (o: object): void => { const q: any = 1; void q; Object.assign(
 const statusOfRead = async (text: string, client = "0"): Promise<{ readonly node: number; readonly status: string | undefined }> => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-called-by-key-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, skipLibCheck: true, types: [] }, files: ["a.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, files: ["a.ts"] }))
   writeFileSync(join(dir, "a.ts"), text)
   writeFileSync(join(dir, "client.ts"), `import { read, run, t, w } from "./a.ts"\n${client}\nexport { read }\n`)
   const { read } = (await import(pathToFileURL(join(dir, client === "0" ? "a.ts" : "client.ts")).href)) as { read: () => number }
