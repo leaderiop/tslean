@@ -95,6 +95,7 @@ touches:
   - "packages/front/test/wider-record-literals.test.ts"
   - "packages/front/test/wider-record-parts.test.ts"
   - "packages/front/test/write.test.ts"
+  - "packages/front/test/empty-list-below-an-operator.test.ts"
 kpis: []
 adrs: []
 evidence: []
