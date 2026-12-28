@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 206 |
-| `claimed` | 33 |
+| `claimed` | 32 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 20 |
+| `review` | 21 |
 | `done` | 778 |
 | `dropped` | 26 |
 | **total** | **1079** |
@@ -1017,7 +1017,7 @@ Sizes: S = 489, M = 435, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `review` | obj-O1-rev-262 |
 | [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `review` | obj-O1-rev-262 |
 | [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `claimed` | obj-O1 |
-| [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `claimed` | obj-O9 |
+| [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `review` | obj-O9 |
 | [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `review` | obj-O1-a091 |
 | [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `todo` | — |
 | [T-P6-547](phases/P6-generality/tasks/T-P6-547-a-referenced-project-is-checked-too.md) | A source that comes in through a project reference is checked by nobody, and a wrong type in it is extracted as evidence | front | M | ★ | T-P6-541, T-P6-542 |  | `dropped` | — |

@@ -3,7 +3,7 @@ id: T-P6-544
 title: "A project can declare a library method anew, and its result type is believed"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T18:36Z
 size: M
@@ -61,3 +61,14 @@ export const f = (m: ReadonlyMap<string, number>): number => m.get("x")
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T19:28Z · obj-O9 · ready for review at f6854c22e
+- Branch `tsl/T-P6-544`, two commits on 2cd2f26bd.
+- **What changed.** `refuseForeignOverload` (`member-sources.ts`) asks which file writes the signature that the checker chose (`signaturePath`, new in the adapter). If it is not a file of the library, the call is refused `TSL-E214` by the name of the function and of the file or package. `lowerCall` asks before the arguments; `Math[k](x)` asks for its members. A method that the library alone declares costs no query.
+- **Two more ways, found on the way and closed.** `Math[k](x)` with an added overload, also where the checker names the library's declaration and the result type comes from both. And a folder of the program called `typescript/lib`: its files passed for the library; now `node_modules` must stand before it.
+- **An overload that claims `any`** stays refused `TSL-E100` with its origin (`any-typed-boundaries.test.ts`, unchanged).
+- **No call (instruction 2).** Tried by hand: an added index signature, a property `0`, `length`, iterators, `Symbol.hasInstance`, patterns. Each is an error of the checker or was refused already. Two are extracted and then refused by the translator, as before: `interface Number { [n: number]: number }` with `n[0]` (`TSL-E500`), and a member added to `Object` that makes `{ a }` pass for `{ loud }` (`TSL-E512`). There are no rows for these. The added member of a new name has one.
+- **Rows** in `library-signature.test.ts`: 19 calls that are refused; on the code before, 16 of them are extracted and only `new Map`, `new Error` and a receiver of two types are refused. Then the calls that lose nothing, and the three places a declaration can stand. The panic sweep has a target `library-signature`.
+- **Hand mutants:** 13, all killed; one lived first, and its row was replaced.
+- **Newly refused:** nothing in the five libraries of `fixtures/generality` nor in the first 300 of 711 projects of the repository, but the new fixture; the count goes on. `record-tsir --all`: no recording changes.
+- **Run:** the panic sweep, `builtin-facts-guard`, `tsapi`, `origin`, `call-flows`, `math-computed-member` and others, 2,029 passed, one red (the sweep did not reach two lines; the new target reaches them). After that change 1,136 passed, and 1,493 in the test files that declare an interface of the library. `source-readers`, `source-rows`, `check-gate-readers`, `--touches-diff` and `tsc` are green. No whole suite.
