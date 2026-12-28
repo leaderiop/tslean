@@ -1,0 +1,152 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { beforeAll, describe, expect, it } from "vitest"
+import { validateReport } from "../src/commands/verify.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+
+/* T-P6-454: what a theorem assumes of an external, wherever its statement holds it. Every theorem below is true in Lean
+ * and PROVEN; the rows are about what the report says each of them rests on. One `verify --project` run answers all. */
+
+removeScratch()
+
+const TS = `export function safe(n: number): boolean {
+  return Number.isSafeInteger(n)
+}
+export function viaSafe(n: number): boolean {
+  return safe(n)
+}
+export function next(n: number): number {
+  return n + 1
+}
+`
+const SAFE = "TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74"
+const BEQ = "TsLean.instBEqUnknown.beq"
+const VOID = "TsLean.JsVoid.of"
+const RESOLVE = "_private.TsLean.Value.0.TsLean.TslValue.resolveIn"
+
+const PRELUDE = `import TsLeanProject
+open TsLean TsLeanProject
+namespace HidProofs
+abbrev safe (n : JsNum) : JsResult Unit Bool := A.safe n
+abbrev via (n : JsNum) : JsResult Unit Bool := A.viaSafe n
+def one : JsNum := .int 1
+def Total : Prop := ∀ n, safe n = pure true
+private def PrivateTotal : Prop := Total
+theorem use (h : Total) (n : JsNum) : via n = pure true := by simp [via, A.viaSafe]; exact h n
+structure World where
+  size : Nat
+  total : Total
+structure Outer where
+  world : World
+class Known : Prop where
+  total : Total
+inductive Holds : Prop where
+  | intro : (Total → via one = pure true) → Holds
+structure Both : Prop where
+  fst : 1 = 1
+  snd : Total → via one = pure true
+def Claim : Prop := Total → ∀ n, via n = pure true
+def ClaimOfClaim : Prop := 1 = 1 ∧ Claim
+def Reads (n : JsNum) : Prop := via n = via n
+noncomputable def chosen : Nat := open Classical in if Total then 1 else 2
+opaque secret : Nat
+`
+
+type Row = {
+  /** The theorem, without its name. */
+  readonly lean: string
+  /** The opaque constants of each assumption the report must list, in the order of the statement. */
+  readonly assumes: readonly (readonly string[])[]
+  /** The binders of the plain premises. */
+  readonly premises?: readonly string[]
+  /** Every opaque constant the statement reaches, where it is more than what is assumed. */
+  readonly reaches?: readonly string[]
+  /** What the register says could not be followed. */
+  readonly inside?: string
+}
+
+const ROWS: Readonly<Record<string, Row>> = {
+  // Reported before too.
+  plain: { lean: "(h : Total) (n : JsNum) : via n = pure true := use h n", assumes: [[SAFE]] },
+  private_definition: { lean: "(h : PrivateTotal) (n : JsNum) : via n = pure true := use h n", assumes: [[SAFE]] },
+  instance_binder: { lean: "[k : Known] (n : JsNum) : via n = pure true := use k.total n", assumes: [[SAFE]] },
+  false_in_itself: { lean: "(h : safe one = pure false) (n : JsNum) : via one = via one := rfl", assumes: [[SAFE]] },
+  own_opaque: { lean: "(h : secret = 3) : secret = 3 := h", assumes: [["HidProofs.secret"]] },
+  no_external: { lean: "(n : JsNum) (h : n = one) : A.next (ε := Unit) n = A.next one := by rw [h]", assumes: [], premises: ["h"] },
+  // The five forms that were left out, or were called premises.
+  definition: { lean: ": Claim := use", assumes: [[SAFE]] },
+  definition_of_a_definition: { lean: ": ClaimOfClaim := ⟨rfl, use⟩", assumes: [[SAFE]] },
+  subtype_input: { lean: "(x : { _n : JsNum // Total }) : via x.1 = pure true := use x.2 _", assumes: [[SAFE]] },
+  structure_input: { lean: "(w : World) (n : JsNum) : via n = pure true := use w.total n", assumes: [[SAFE]] },
+  structure_in_a_structure: { lean: "(w : List Outer × Outer) (n : JsNum) : via n = pure true := use w.2.world.total n", assumes: [[SAFE]] },
+  conjunction_in_the_conclusion: { lean: "(n : JsNum) : n = n ∧ (Total → via n = pure true) := ⟨rfl, fun h => use h n⟩", assumes: [[SAFE]] },
+  beside_an_input: { lean: "(n : JsNum) (h : Total ∧ n = n) : via n = pure true := use h.1 n", assumes: [[SAFE]] },
+  about_an_input: { lean: "(n : JsNum) (h : safe n = pure true) : safe n = pure true := h", assumes: [[SAFE]] },
+  library_equality: { lean: "(h : (Unknown.null == Unknown.null) = true) : (Unknown.null == Unknown.null) = true := h", assumes: [[BEQ]] },
+  library_definition: { lean: "(h : JsVoid.dropped = JsVoid.dropped) : 1 = 1 := rfl", assumes: [[VOID]] },
+  library_private_opaque: { lean: "(h : TslValue.decodeSlotsLoop 1 (fun _ _ => none) [] [] .null = none) : 1 = 1 := rfl", assumes: [[RESOLVE]] },
+  // Other places.
+  let_in_the_statement: { lean: ": let t := Total; t → via one = pure true := fun h => use h one", assumes: [[SAFE]] },
+  exists_in_the_conclusion: { lean: ": ∃ n : JsNum, Total → via n = pure true := ⟨one, fun h => use h one⟩", assumes: [[SAFE]] },
+  exists_in_a_hypothesis: { lean: "(h : ∃ _n : JsNum, Total) (n : JsNum) : via n = pure true := h.elim fun _ t => use t n", assumes: [[SAFE]] },
+  negation: { lean: ": ¬ (Total ∧ via one ≠ pure true) := fun h => h.2 (use h.1 one)", assumes: [[SAFE]] },
+  either_way: { lean: ": Total ↔ PrivateTotal := Iff.rfl", assumes: [[SAFE], [SAFE]] },
+  under_two_binders: { lean: "(n : JsNum) : ∀ m : JsNum, m = n → ∀ k : Nat, k = 0 → Total → via n = pure true := fun _ _ _ _ h => use h n", assumes: [[SAFE]], premises: ["a", "a"] },
+  inductive_in_the_conclusion: { lean: ": Holds := .intro fun h => use h one", assumes: [[SAFE]], inside: "HidProofs.Holds" },
+  structure_in_the_conclusion: { lean: ": Both := ⟨rfl, fun h => use h one⟩", assumes: [[SAFE]], inside: "HidProofs.Both" },
+  subtype_in_the_result: { lean: ": ∃ f : Total → { b : Bool // via one = pure b }, f = f := ⟨fun h => ⟨true, use h one⟩, rfl⟩", assumes: [[SAFE]] },
+  equal_propositions: { lean: ": Total = Total := rfl", assumes: [[SAFE]] },
+  decided_in_a_value: { lean: ": chosen = chosen := rfl", assumes: [[SAFE]] },
+  function_given_a_proof: { lean: "(n : JsNum) (f : Total → Nat) : f = f := rfl", assumes: [[SAFE]] },
+  // Only mentioned in what is proven: no assumption, and still named.
+  mentioned: { lean: "(n : JsNum) : via n = via n := rfl", assumes: [], reaches: [SAFE] },
+  mentioned_through_a_definition: { lean: "(n : JsNum) : Reads n ∧ (Reads one ∨ 1 = 2) := ⟨rfl, .inl rfl⟩", assumes: [], reaches: [SAFE] },
+  mentioned_under_exists: { lean: ": ∃ n : JsNum, via n = via one := ⟨one, rfl⟩", assumes: [], reaches: [SAFE] },
+  mentioned_in_a_list: { lean: "(xs : List JsNum) : xs.map (fun x => via x) = xs.map via := rfl", assumes: [], reaches: [SAFE] },
+  library_mentioned: { lean: ": JsVoid.dropped = JsVoid.dropped := rfl", assumes: [], reaches: [VOID] },
+}
+
+type Theorem = { name: string; status: string; axioms: string[]; about: string[]; externals: string[]; assumptions: string[]; hypotheses: { binder: string; kind: string; constant: string | null; externals: string[]; type: string; register: string | null }[] }
+type Document = { verdict: string; steps: { step: string; status: string }[]; theorems: Theorem[]; assumptions: { id: string; kind: string; statement: string }[] }
+
+let report: Document
+let printed = ""
+beforeAll(async () => {
+  const dir = tempDir("tsl-statement-")
+  const proofDir = join(dir, "proofs")
+  mkdirSync(proofDir)
+  writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
+  const out = join(dir, "report.json")
+  const run = await verifyInProcess(["--project", join(tsProject({ "a.ts": TS }), "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
+  printed = run.stdout
+  report = JSON.parse(readFileSync(out, "utf8")) as Document
+}, 600000)
+
+const theorem = (name: string): Theorem => {
+  const t = report.theorems.find((x) => x.name === `HidProofs.${name}`)
+  if (t === undefined) throw new Error(`no theorem ${name}: ${printed}`)
+  return t
+}
+
+describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () => {
+  it("every theorem of the rows is true: the audit is clean and each is PROVEN", () => {
+    expect(report.steps.map((s) => s.status), printed).toEqual(["pass", "pass", "pass", "pass", "pass"])
+    expect(report.verdict).toBe("pass")
+    expect(Object.keys(ROWS).map((name) => [name, theorem(name).status])).toEqual(Object.keys(ROWS).map((name) => [name, "PROVEN"]))
+    expect(validateReport(report)).toEqual([])
+  })
+
+  it.each(Object.entries(ROWS))("%s", (name, row) => {
+    const t = theorem(name)
+    const external = t.hypotheses.filter((h) => h.kind === "external")
+    expect(external.map((h) => h.externals)).toEqual(row.assumes)
+    expect(t.hypotheses.filter((h) => h.kind === "premise").map((h) => h.binder)).toEqual(row.premises ?? [])
+    // Each assumption is in the register, and the theorem rests on it.
+    const registered = [...new Set(external.map((h) => h.register))].sort()
+    expect(t.assumptions.filter((a) => a.startsWith("h:"))).toEqual(registered)
+    // Whatever the statement reaches is named, assumed or not.
+    expect(t.externals).toEqual(row.reaches ?? [...new Set(row.assumes.flat())].sort())
+    if (row.inside !== undefined) expect(report.assumptions.find((a) => a.id === registered[0])!.statement).toContain(`${row.inside} (not followed)`)
+  })
+})

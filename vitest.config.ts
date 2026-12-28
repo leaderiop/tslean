@@ -85,6 +85,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/report.test.ts",
   "packages/cli/test/report-wide.test.ts",
   "packages/cli/test/schema-domain-report.test.ts",
+  "packages/cli/test/statement-assumptions.test.ts",
   "packages/cli/test/string-or-date-union.test.ts",
   "packages/cli/test/verify.test.ts",
   "packages/cli/test/verify-interrupt.test.ts",
