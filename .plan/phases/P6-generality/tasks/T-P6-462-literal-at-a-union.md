@@ -72,7 +72,7 @@ throws `ts-lean internal error: spreadMerge needs a record type` in the translat
 ### 2026-12-28T03:19Z · obj-O5 · handoff (review)
 - **Tree:** branch `tsl/O5-internal-errors`, worktree `../tsl-O5-internal-errors`, code 329bf97f1, tree 9e6cf4de841fdd56076dfa91f7c7d4c8dec64716, on T-P6-438 at 7578ae0fd. Spec: CCR-EL-487, EL-COMP-016 1.34, EL-COMP-008 1.136, `spec/README.md` 1.456 (to renumber at the landing).
 - **Cause:** `literalRecordType` keeps the checker's type of a literal when it maps. The type of `{ ...u, ...(c ? { x: 8 } : { k: "d" as const, y: 4 }) }` is the tagged union itself, and a `spreadMerge` at a union has no slots.
-- **Rule** (`literalAtUnion`, `packages/front/src/lower/expr/object-type.ts`): the literal is the member its tag names; `writtenTag` now carries the tag through a conditional, so one that gives the same tag again decides nothing. Where the sides end with different tags, the last conditional that gives the tag becomes a `cond` with one literal in each arm, and so on in each arm. So there are no more literals than branches.
+- **Rule** (`literalAtUnion`, `packages/front/src/lower/expr/object-type.ts`): the literal is the member its tag names; `writtenTag` now carries the tag through a conditional, so one that gives the same tag again decides nothing. Where the sides end with different tags, the last conditional that gives the tag becomes a `cond` with one literal in each arm, and so on in each arm. A conditional whose two arms each give the tag on one side only doubles the literals (the reviewer's finding); more than 64 are refused.
 - **What moves:** the sources before that conditional run after its test, and the sources around it are written in both arms. So they must be plain reads (`isPlainRead`: reads and computations, no call), and the test too when a source stands before it. The second arm holds copies, without the assertion of `"c" as const`: an assumption stands at one place.
 - **Refused `TSL-E214` at the literal:** a source around the conditional that calls, also inside another conditional, a list or a record; a test that calls after a source. Seven programs. An eighth, with a key too many on one side, has `TSL-E103` from the checker's type.
 - **Acceptance:**
@@ -84,3 +84,9 @@ throws `ts-lean internal error: spreadMerge needs a record type` in the translat
 - **Checks:** 758 tests in the files of literals, spreads and names; `record-tsir --check` named two stale recordings, made again; steps 12, 60, 70, 71 (both), 72, 82 and the five spec checks: 0. The census of step 71 is fresh.
 - **The other internal errors:** 25 places. About 70 small programs aimed at the calls of optional functions, the clock, jumps, lone surrogates, spreads and claims reach none of them. That is a search, no proof. The net is T-P6-464; the table of T-OUT-08 is corrected.
 - **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
+
+### 2026-12-28T03:38Z · a868d9042a7000864 (obj-O1-rev-430) · review of 57d08329c: approved
+- 46 functions agree with Node or are a model failure under a false claim; the throws keep their order; what may not be moved is refused. One sentence was wrong: conditionals nested in both arms double the literals with each repetition. He asked for the sentence to be corrected or for a bound, and need not see the bound again.
+
+### 2026-12-28T03:38Z · obj-O5 · after the review
+- More than 64 literals are refused (rows `doubled`, 38 literals, run in Lean; `tooMany`). The copy for the other arm keeps the types of its expressions as the same objects (found by a6d5d3ccf06a634c7: T-P6-382 shares the parts of a type, and a copy of them is exponential). Three mutants (no bound, a bound of 32, types copied): killed.

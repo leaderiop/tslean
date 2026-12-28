@@ -58,12 +58,29 @@ describe("an object literal at a union (T-P6-462)", () => {
     }
   })
 
+  it("arms that each give the member on one side only double the literals, up to a bound", async () => {
+    expect((await literalOf("doubled")).match(/\{/g)).toHaveLength(38)
+  })
+
+  it("both arms hold the one type of a source, not a copy of it", async () => {
+    const { program } = await extracted()
+    const { body } = program.modules.find((m) => m.path === `${DIR}/input.ts`)!.functions.find((f) => f.name === "twoMembers")!
+    const types: unknown[] = []
+    JSON.stringify(body, (_, value: unknown) => {
+      const e = value as TsirExpr | null
+      if (e !== null && typeof e === "object" && e.k === "spreadMerge") for (const s of e.sources) if (s.k === "spread") types.push(s.value.type)
+      return value
+    })
+    expect(types).toHaveLength(2)
+    expect(types[0]).toBe(types[1])
+  })
+
   it("a literal that cannot be written once for each side is refused at the literal", async () => {
     const { program, outcomes } = await extracted()
     const message = expect.stringContaining("conditional spreads make it one or another member of a union") as string
     const calls = ["callAfter", "callBefore", "testAfterRead", "testOfAnother", "armOfAnother", "inItem", "inField"]
-    // The checker's own type of `keyTooMany` has two members with one tag.
-    expect(outcomes.filter((o) => o.status === "refused").map((o) => [idName(o.decl), o.codes])).toEqual([...calls.map((fn) => [fn, ["TSL-E214"]]), ["keyTooMany", ["TSL-E103"]]])
+    // The checker's own type of these has two members with one tag. `tooMany` would have more than 64 literals.
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => [idName(o.decl), o.codes])).toEqual([...calls.map((fn) => [fn, ["TSL-E214"]]), ["keyTooMany", ["TSL-E103"]], ["tooMany", ["TSL-E103"]]])
     expect(program.diagnostics.filter((d) => d.code === "TSL-E214")).toEqual(calls.map(() => expect.objectContaining({ message }) as object))
   })
 })

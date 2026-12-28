@@ -131,3 +131,9 @@ export const claimedOther = (n: number): number => {
   const t: U = { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }) }
   return val(t)
 }
+/** Each conditional leaves the member open on one side of both arms. */
+type Doubling = { readonly k: "c"; readonly x: number } | { readonly k: "d"; readonly x: number; readonly y?: number }
+export const doubled = (n: number): number => {
+  const v: Doubling = { k: "c" as const, x: n, ...(n > 0 ? (n > 3 ? { k: "d" as const } : { x: 1 }) : (n < -2 ? { k: "c" as const } : { x: 20 })), ...(n > 1 ? (n > 4 ? { k: "d" as const } : { x: 2 }) : (n < -1 ? { k: "c" as const } : { x: 21 })), ...(n > 2 ? (n > 5 ? { k: "d" as const } : { x: 3 }) : (n < 0 ? { k: "c" as const } : { x: 22 })), ...(n > 3 ? (n > 6 ? { k: "d" as const } : { x: 4 }) : (n < 1 ? { k: "c" as const } : { x: 23 })) }
+  return v.k === "c" ? v.x : v.x + 100
+}

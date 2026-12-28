@@ -97,16 +97,20 @@ function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: 
   return tag
 }
 
+/** The most literals that one object literal is written as. A conditional whose arms each give the tag on one side only doubles them. */
+const MOST_LITERALS = 64
+
 /** The object literal with these sources at the tagged union `at`: the variant it is, or, where a conditional spread decides which one
  * (T-P6-462), that conditional with a literal in each arm. `{ ...u, ...(c ? { x: 8 } : { k: "d", y: 4 }) }` is
- * `c ? { ...u, x: 8 } : { ...u, k: "d", y: 4 }`. Only the last conditional that gives the tag is split, so there are no more literals than
- * branches. The sources before it then run after its test, and those around it are written in both arms, so they are plain reads.
+ * `c ? { ...u, x: 8 } : { ...u, k: "d", y: 4 }`. Only the last conditional that gives the tag is split, and then the one
+ * before it in each arm that leaves the tag as it was: at most {@link MOST_LITERALS} literals. The sources before it then run after its test, and those around it are written in both arms, so they are plain reads.
  * `undefined` where that is not so. */
 export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly ObjectSource[], at: TsirType, union: UnionDecl): TsirExpr | undefined {
   const span = ctxSpan(ctx, node)
+  let literals = 0
   const build = (all: readonly ObjectSource[]): TsirExpr | undefined => {
     const variant = demandedRecord(ctx, at, all)
-    if (variant !== undefined) return { k: "spreadMerge", sources: all, type: variant, span }
+    if (variant !== undefined) return ++literals > MOST_LITERALS ? undefined : { k: "spreadMerge", sources: all, type: variant, span }
     const i = all.findLastIndex((source) => source.k === "when" && writtenTag(ctx, [source], union) !== undefined)
     const when = all[i]
     if (when?.k !== "when") return undefined
@@ -119,12 +123,13 @@ export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly 
   return build(sources)
 }
 
-/** A TSIR expression and an assumption each stand at one place. So the other arm has copies, where `"c" as const` is `"c"`. */
+/** A TSIR expression and an assumption each stand at one place. So the other arm has copies, where `"c" as const` is `"c"`. A type has no
+ * place: it is the same object in both, which keeps what it shares. */
 function copyOf<T>(part: T): T {
   if (Array.isArray(part)) return part.map(copyOf) as T
   if (typeof part !== "object" || part === null) return part
   if (isLiteralAsItself(part as unknown as TsirExpr)) return copyOf((part as unknown as { readonly arg: T }).arg)
-  return Object.fromEntries(Object.entries(part).map(([key, value]) => [key, copyOf(value)])) as T
+  return Object.fromEntries(Object.entries(part).map(([key, value]) => [key, key === "type" || key === "to" ? value : copyOf(value)])) as T
 }
 
 const isPlainSource = (source: ObjectSource): boolean =>
