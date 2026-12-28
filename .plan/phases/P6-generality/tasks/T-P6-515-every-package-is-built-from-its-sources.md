@@ -3,7 +3,7 @@ id: T-P6-515
 title: 'A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement'
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T15:34Z
 size: L
@@ -202,3 +202,18 @@ Tried on main at 87e5b9e52 with the real command and `--lake-root`. The source s
 - Regenerated artifacts: unchanged
 - Flakes: none in this run
 - Next: when both gates are on main, the same change goes onto it; a868d9042a7000864 reads the range-diff.
+
+### 2026-12-28T22:19Z · obj-O1-rev-430 · review → done (head 0e3b90277)
+- Did: `git range-diff 84824e3e5..f3dce1400 4739af8a8..0e3b90277` shows only "=". I had read f3dce1400 against 3c27722ca before: the three places in `packages/cli/src/pipeline/verify.ts` where T-P6-448 and T-P6-473 meet this task keep what each needs.
+- A second build of T-P6-448 never meets copied sources, confirmed by reading: `packagesOfUser` is true only in `corpusTarget` with a folder for the copies, there `declarationsAt` is `null`, so `gaveUp` stays empty and `runSteps` builds once. A project has `packagesOfUser: false`. No row says it.
+- Open, and right in spec 013 §1.2 and CCR-EL-511: a later run believes a compiled file of the repository that the code of a proof library changed. It is a false PROVEN that main has too; T-P6-472 closes it.
+- Acceptance: on 0e3b90277, exit 0: `npx vitest run --maxWorkers=2` on `verify`, `pipeline`, `claims` and `package-copy` of `packages/cli/test`, 293 of 293; `--maxWorkers=1` on `verify-shipped-build`, 7 of 7. `tsc -p packages/tsconfig.json`, `check-lean-seam` and `check-plan --touches-diff T-P6-515`: exit 0.
+- Tree: b8402750691bef8c8e33a0c04f041b13fd8fb84e (0e3b90277)
+- Probes: none new; those of 19:00Z are for code that did not change
+- Mutants: none by the reviewer on this head
+- Not run: the wide test files; the gate runs them. `pnpm check`: deferred to the sentinel (§9.2).
+- Valid for one move onto main, if the range-diff shows only "=". Otherwise the head goes back to the reviewer.
+- Baseline-only: no
+- Regenerated artifacts: none
+- Flakes: one, unexplained: 2 of 276 red in my first run on 845a0e3a0, one of them the first corpus row of `verify.test.ts`; I kept only the end of that log. Every later run of the same files was green, this one too. If the gate sees it red, keep the whole log
+- Next: the gate.
