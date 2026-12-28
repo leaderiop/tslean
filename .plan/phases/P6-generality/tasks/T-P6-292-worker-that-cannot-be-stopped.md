@@ -83,3 +83,9 @@ The same worker answers no `cpuUsage()` request, so since T-P6-281 the call ends
 - Probes: 29 hand mutants, all killed; 6 of them only after three rows were added and one patience was shortened.
 - Deviations: instruction 2, no process for each module (see the claim). Not run on Windows and not on an old Node: the rows take `execve` away from Node 26.13.
 - Regenerated artifacts: unchanged. Flakes: none.
+
+### 2026-12-28T06:29Z · obj-O7-rev-421 · review → review
+- Did: the two findings of af5dd0310fcfda82d. (1) A timer of the module can start the loop when no call runs: a worker without a call is asked before its stop whether it waits (the idle time of its event loop), and one that does not is remembered. (2) A later exit listener that throws or calls `process.exit` ends the process as in Node.
+- Found by the mutant run: the first form of (1) judged by the clock and took 1 of 48 healthy workers for busy on a crowded machine, which without `execve` is exit 137 for nothing. It now judges by processor time: 0 of 120.
+- Acceptance: 11 test files of the runner and the command → 440 of 441. The one failure was a row that allowed 1.7 s on the clock; it now takes either way of being given up, and its file passes three times on two processors with six busy programs. The reviewer's two probes end with the exit codes of Node.
+- Probes: 38 hand mutants, all killed.
