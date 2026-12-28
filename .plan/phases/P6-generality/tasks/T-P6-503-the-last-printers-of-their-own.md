@@ -120,10 +120,17 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
 5. `null-and-undefined-option`, `flow-conversions` and `mutation-expr-s06` write by hand on purpose and stay.
 
 ## Acceptance criteria
-- [ ] The group "a difference" of the guard is empty
+- [x] The group "a difference" of the guard is empty
 - [ ] The list has only files with a written reason to print by hand
 - [ ] Each file is converted with its tests → exit 0, and every red row is named with its program
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T14:05Z · obj-O2 · claimed, the first step is finished
+- Did: the 11 files of instruction 1 write Node's values with `support/value-printer.ts`, and so do 6 of instruction 2 whose conversion was ready (flatmap-result, generic-nil-alias, lean-reserved-names, spread-merge, tuples, union-helper-names). The group "a difference" of the guard is gone; 93 names are left in "nothing".
+- **No row turned red: in these 17 files the old printers hid no difference between Lean and Node.**
+- What is asked more strictly now: a throw is compared by its value (`uncalled-local-function`, `name-capture`, `callee-option-unwrap`); a false claim has to end as `.model .unsupported`, not as anything but a value (`callee-option-unwrap`, `predicate-over-a-present-undefined`). `name-capture` and `predicate-over-a-present-undefined` had slot letters and Lean arguments by hand; both take the types of the extracted functions.
+- Run: every changed row of the 17 files in the real Lean, green, each file in a run of its own of under a minute; the guard, 23 rows; `tsc`; the seam gate. Not run: the rows I did not change of `name-capture` (30), `external-lossy-arguments` (7) and `field-added-by-predicate` (4). The gate runs them.
+- Open: instruction 2 for the 93 files, and with it the second acceptance box. They hide nothing, and each needs a run of Lean.
