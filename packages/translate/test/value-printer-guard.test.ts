@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { parseAst } from "vitest/node"
 
 /** T-P6-427: a test that compares Lean with Node writes Node's value with `support/value-printer.ts`. A printer of its own can
  * write two values as one word (`null` and `undefined` as `none`, NaN as a fraction, a throw as any failure), and then it is green
@@ -9,6 +8,8 @@ import { parseAst } from "vitest/node"
  * or not, that no answer is written as what is left over ({@link leftOvers}). */
 
 const DIR = import.meta.dirname
+/** Its name is no literal here: the types of `vitest/node` bring those of Node, and `packages` has its own. */
+const { parseAst } = (await import("vitest/node" as string)) as { readonly parseAst: (source: string, options: { readonly lang: "ts"; readonly sourceType: "module" }) => unknown }
 /** The printer, and the two tests about it. */
 const OWN = ["support/value-printer.ts", "value-printer.test.ts", "value-printer-guard.test.ts"]
 

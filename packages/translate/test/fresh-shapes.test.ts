@@ -110,11 +110,11 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
     const rows = guards()
     expect(rows.length).toBeGreaterThan(250)
     // Every guardable shape has at least three rows, an empty input among them.
-    const emptyInput = (name: string): RegExp => (name.endsWith("Size") ? /\(JsString\.ofUnits #\[\]\)|\(\.int \(0\)\)/ : /\(\[\] : List/)
+    const emptyInputs = (name: string): readonly string[] => (name.endsWith("Size") ? [str(""), num(0)] : ["([] : List"])
     for (const fn of input.functions) {
       const own = rows.filter((r) => r.includes(`(${fn.name} `))
       expect(own.length, fn.name).toBeGreaterThanOrEqual(3)
-      expect(own.some((r) => emptyInput(fn.name).test(r)), `${fn.name} has an empty-input row`).toBe(true)
+      expect(own.some((r) => emptyInputs(fn.name).some((term) => r.includes(term))), `${fn.name} has an empty-input row`).toBe(true)
     }
     // The two externals, implemented on the model (their real behaviour: `JsMap.set`, `JsSet.add`).
     const defined = externals.map((sig) => {

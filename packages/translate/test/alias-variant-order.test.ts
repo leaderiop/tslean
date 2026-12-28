@@ -66,7 +66,7 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     expect(anonymous.map((id) => id.replace(/-[0-9a-f]{12}$/, "")).sort()).toEqual(["P", "PQ", "R"].map((tag) => `t:${INPUT}#Record${tag}`))
     expect(mod.types.filter((t) => t.k === "record" && t.id.startsWith(`t:${INPUT}#Record_`))).toEqual([])
     expect([field("WRWR", "inner"), field("WVV1", "inner"), field("VWU1", "inner")].map((type) => type?.k === "ref" && anonymous.includes(type.decl))).toEqual([true, true, true])
-    for (const fn of ["wuOf", "buOf", "juOf", "auOf", "cuOf", "wrOf", "wvOf", "vwOf", "wxOf", "xuOf", "woOf", "wbOf", "wcOf", "wsOf", "suOf", ...READERS.map(([f]) => f)]) {
+    for (const fn of ["wuOf", "buOf", "juOf", "auOf", "cuOf", "wrOf", "wvOf", "vwOf", "wxOf", "xuOf", "woOf", "wbOf", "wcOf", "wsOf", "suOf", ...READERS]) {
       expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     }
     const index = indexProgram([mod])

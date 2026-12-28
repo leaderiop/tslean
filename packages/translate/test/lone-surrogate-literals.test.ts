@@ -9,7 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { docCommentText, isWellFormedUtf16, jsStringTerm, leanStringLiteral } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { leanTerm, numberTerm as num } from "./support/value-printer.ts"
+import { leanTerm, numberTerm as num, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -31,6 +31,8 @@ const REL = `${DIR}/input.ts`
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
+  /** The arguments are strings outside the parameter's literal union: written as the strings they are, as the model holds them. */
+  readonly outside?: true
 }
 
 /** Strings every comparison is probed with: lone high/low surrogates, a
@@ -49,7 +51,7 @@ const ROWS: readonly Row[] = [
   ...[["\uD800"], ["�"], ["\uDC00", "𐀀"], []].map((keys): Row => ({ fn: "hasKey", args: [new Set(keys)] })),
   // T-P2-48: the literal union and the tagged union whose members the checker
   // reports only as U+FFFD are recovered from their source literals.
-  ...unary("markIs"),
+  ...unary("markIs").map((row): Row => ({ ...row, outside: true })),
   ...[true, false].map((b): Row => ({ fn: "markOf", args: [b] })),
   ...[{ kind: "\uD801", a: 1 }, { kind: "plain", b: 2 }].flatMap((x): readonly Row[] => [
     { fn: "kindOf", args: [x] },
@@ -75,7 +77,7 @@ describe("string literals keep their exact UTF-16 code units (T-P2-47)", () => {
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
       const fn = mod.functions.find((f) => f.name === row.fn)!
-      const c = call(row.fn, row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)))
+      const c = call(row.fn, row.args.map((a, i) => (row.outside ? stringTerm(a) : leanTerm(a, fn.params[i]!.type, mod))))
       return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${leanTerm(node, fn.result, mod)}) | _ => false)`
     })
     // The thrown value against the DRT's capture of Node's throw (`encodeUntyped`

@@ -121,8 +121,8 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
 
 ## Acceptance criteria
 - [x] The group "a difference" of the guard is empty
-- [ ] No file writes a value of Node as what is left over: the guard asks the form of every file, listed or not, with 5 named places that are no such value but one, which T-P6-461 holds. The 51 files left on the list still print by hand, and the list can only get shorter (changed twice, see the last entry; it asked: "The list has only files with a written reason to print by hand")
-- [ ] Each converted file: its changed tests → exit 0, and every red row is named with its program (the first 20: done, there was none)
+- [x] No file writes a value of Node as what is left over: the guard asks the form of every file, listed or not, with 5 named places that are no such value but one, which T-P6-461 holds. The 51 files left on the list still print by hand, and the list can only get shorter (changed twice, see the last entry; it asked: "The list has only files with a written reason to print by hand")
+- [x] Each converted file: its changed tests → exit 0, and every red row is named with its program (no row was red for a difference between Lean and Node; three files were red for the conversion, see the last entry)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -157,3 +157,12 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
 - Failures that a row does not name are T-P6-518.
 - **Not run yet:** everything of this entry but the rule itself over the files, in plain Node; the coordinator wants no runs during the timed run of T-P6-493. So the two boxes are open again.
 - After the second reading of the reviewer: a word in an `else` of an `if` is judged by the negated test, and a word after `??` or `||` is refused, with a planted row for each.
+
+### 2026-12-28T15:15Z · obj-O2 · the runs
+- Every test file that this branch changes was run whole in the real Lean, one file at a time, on the printer as it is now: those of the last two commits, and those changed before them, again, since `support/value-printer.ts` has changed since. All exit 0, and so do the other tests of `packages/` that use `value-printer.ts` or `unknown-lean.ts` (186 files in the second run). `value-printer-guard` 40 rows, `value-printer` 27, `tsc` of `packages`, the seam gate: ok.
+- **No row showed a difference between Lean and Node.**
+- Three files were red at first, each for my conversion, and are repaired in this commit:
+  - `alias-variant-order`: a list of pairs where the converted code reads names.
+  - `fresh-shapes`: the test that every function has a row with an empty input looked for the old spelling of the terms. It asks for the terms that the printer writes.
+  - `lone-surrogate-literals`: `markIs` is asked, on purpose, about 13 strings of which 12 are not of its type `Mark`. The printer refuses such a value, rightly. The 13 rows stay, are marked `outside` and are written as plain strings, as the model holds them.
+- Not run: `pnpm check` and the joint gate. The title of this task still says that the 99 printers "hide none"; that was wrong, as the entry above says.
