@@ -147,8 +147,10 @@ export function mergedTag(items: readonly MergeItem[], name: string, tag: TsirTa
       continue
     }
     const { held, own } = giver
-    if (recordTags(held, ctx).get(name) === tag) {
-      merged = "tag"
+    const constant = recordTags(held, ctx).get(name)
+    if (constant !== undefined) {
+      // A record with another constant has never the tag: that is right only where a later source gives the tag.
+      merged = constant === tag ? "tag" : { text: NARROW_FAIL, monadic: true }
       continue
     }
     if (own === undefined) return refuseField(name, held, ctx)

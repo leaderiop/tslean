@@ -120,3 +120,8 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 - **Review:** approved at 11b170c10 by agent a868d9042a7000864, who ran about 140 programs with predicates that lie; none gave a false result. The coordinator passed the approval on; the code is unchanged since 61c21138f.
 - **Landing:** in one gate with the first train, after T-P6-453, led by a6d5d3ccf06a634c7. The box of `pnpm check` stays open until that gate.
 - **Found by the review, older than this task:** the spread of a conditional over a record that a predicate claims to be a variant (`{ ...u, ...(n > 1 ? { x: 8 } : { k: "c" as const }) }`) throws in the translator (`spreadMerge needs a record type`). Repaired in a slice of its own.
+
+### 2026-12-28T07:50Z · obj-O5 · repair after the approval
+- `const w = { ...BB, ...t, z: 4 }`, where `BB` has the constant `k: "b"` and only a type predicate says that the optional `k` of `t` is `"a"`, was accepted before this task and refused `TSL-E500` with it (`a9` and `f5` of `constants-of-a-type/claims.ts`). The spread reads the stored record since then, so `mergedTag` asks each source for its tag, and it knew no record with another constant. Such a record never gives the tag: the model fails where no later source gives it.
+- Found by `constants-of-a-type.test.ts` on the joint head. That file was red on 7578ae0fd too, and the handoff above did not run it.
+- Two rows more, `a10` and `f6`: the same after a constant of another kind. Red before the change (`a9`, `f5`) and with the check left out (`f5`, `f6`).

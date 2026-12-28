@@ -50,7 +50,7 @@ describe("the constants of a type (T-P6-279)", () => {
       const outcome = fn.startsWith("f") && n > 1 ? "| some (.error (.model .unsupported)) => true" : `| some (.ok v) => v == ${typeof value === "number" ? `(TsLean.JsNum.int ${value})` : value}`
       return `#guard (match (${fn} (ε := Empty) (TsLean.JsNum.int ${n})).run with ${outcome} | _ => false)`
     }))
-    expect(guards).toHaveLength(56)
+    expect(guards).toHaveLength(64)
     const probe = await lean(`${[HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")}\n`)
     expect(probe.output).not.toContain("error")
     expect(probe.status).toBe(0)
