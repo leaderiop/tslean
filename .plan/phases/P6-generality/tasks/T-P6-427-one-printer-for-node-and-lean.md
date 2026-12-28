@@ -25,6 +25,7 @@ touches:
   - "packages/translate/test/array-sort.test.ts"
   - "packages/translate/test/array-to-sorted.test.ts"
   - "packages/translate/test/at-call.test.ts"
+  - "packages/translate/test/block-lambda.test.ts"
   - "packages/translate/test/built-ins-that-cannot-throw.test.ts"
   - "packages/translate/test/call-result-provenance.test.ts"
   - "packages/translate/test/cast-option-unwrap.test.ts"
@@ -141,6 +142,7 @@ touches:
   - "packages/translate/test/present-index-narrowing.test.ts"
   - "packages/translate/test/present-index-optional-binding.test.ts"
   - "packages/translate/test/primitive-unions.test.ts"
+  - "packages/translate/test/reads-across-foreign-code.test.ts"
   - "packages/translate/test/reads-of-an-absent-tuple.test.ts"
   - "packages/translate/test/record-claimed-as-text.test.ts"
   - "packages/translate/test/record-fn-field-error-type.test.ts"
@@ -309,3 +311,9 @@ By pattern over 314 test and support files, in the tree 73a6a3b21 of `tsl/train-
 - **No row turned red because Lean and Node differ.** The red ones were faults of the conversion: stand-ins for dates and functions that the printer did not know, a predicate that lies on purpose, an error type that is `TslValue` whatever `throws` says (`record-fn-field-error-type`), and a file that compares emitted text (`mutation-expr-s06`, taken back).
 - Left until these tasks are on main (landing 3 does not hold them): field-added-by-predicate, narrowed-constant, narrowed-to-some-variants, narrowing-filters, nilable-operand-of-or (T-P6-298), nonnull-in-chain-values (T-P6-308), `support/hidden-arguments.ts` (T-P6-303), name-capture and uncalled-local-function (T-P6-358).
 - Nine more files are converted in a patch and not on the branch, because claimed tasks hold them: callee-option-unwrap (T-P6-334), primitive-or-record-union, generic-nil-alias and union-helper-names (T-P6-458), external-lossy-arguments (T-P6-407), flatmap-result (T-P6-386), tuples (T-P6-426), lean-reserved-names (T-P6-276), spread-merge (T-P6-415). The patch is `/home/yopu/.local/state/tslean-drafts/worker/427-held.patch`.
+
+### 2026-12-28T08:15Z · obj-O2 · progress
+- The review of a4acaf9379d5cf3d7 at cc646d388 approves the printer and the converted tests, and found that the guard missed usual spellings. New head 4e00d2c55.
+- The guard has patterns and planted rows for them. The six files that they had hidden are converted, and so is reads-across-foreign-code; three files name the failure of the model by the printer's word. No row turned red.
+- Two slices, on the coordinator's order: this branch lands right after T-P6-428; the files that wait for other tasks are the second one, begun on `tsl/T-P6-427-second-slice` (e519762b5).
+- Owed on the rebased head before the first slice lands: one run of all converted files, and guards, source-readers and static-steps.
