@@ -42,7 +42,7 @@ Cases:
 - T-P6-455 — A method is replaced through a key the code computes, and the read stays proven: `h[k][c].make = () => 2` with `k` = "__proto__" and `c` = "constructor" at run time
 - T-P6-461 — Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time
 - T-P6-466 — A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2`
-- T-P6-467 — A constant handed to a function of a library is accepted with an entry that names the function; one whose methods do not write `this` is accepted without
+- T-P6-467 — An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object
 - T-P6-451 — A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null`
 - T-P6-442 — Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false
 - T-P6-468 — One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`
