@@ -158,9 +158,10 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
 
   it("control: a guard that contradicts Node fails (duplicate keys are not kept apart, the last write wins)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
-    const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
+    const header = HEADER([mod])
+    const own = collectExternalSignatures([mod]).filter((sig) => !header.includes(` ${sig.name} `)).map((sig) => sig.decl)
     const wrong = `def s (x : String) : JsString := JsString.ofUtf16 x\n#guard (entriesSize (ε := Empty) [(s "a", JsNum.int 1), (s "a", JsNum.int 2)]).run = some (.ok (JsNum.int 2))\n`
-    const result = await lean(`${header}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}`)
+    const result = await lean(`${header}\nnamespace TsLeanCorpus.External\n${own.join("\n")}\nend TsLeanCorpus.External\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}`)
     expectRejected(result, FALSE_GUARD)
   })
 

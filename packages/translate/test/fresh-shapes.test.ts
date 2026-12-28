@@ -155,8 +155,10 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
       // `||` returns its (truthy) left operand: sorting the right one is a different program.
       ok(`logicSortNums (ε := Empty) ${nums([3, 1, 2])}`, nums([0])),
     ]
+    const header = HEADER([input])
+    const own = collectExternalSignatures([input]).filter((sig) => !header.includes(` ${sig.name} `)).map((sig) => sig.decl)
     for (const row of wrong) {
-      const result = await lean(`${HEADER([input])}\n${moduleText(input).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${row}\n`)
+      const result = await lean(`${header}\nnamespace TsLeanCorpus.External\n${own.join("\n")}\nend TsLeanCorpus.External\n${moduleText(input).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${row}\n`)
       expectRejected(result, FALSE_GUARD, { about: row })
     }
   })

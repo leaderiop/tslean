@@ -527,6 +527,7 @@ export const LONGEST_FIRST: readonly string[] = [
   "tests/recorded-tsir-fresh-4.test.ts",
   "packages/translate/test/oracle-native.test.ts",
   "packages/translate/test/name-capture.test.ts",
+  "packages/translate/test/rejected.test.ts",
 ]
 
 /** `files` with those of `LONGEST_FIRST` at the head of their own project; the order of the projects and of the other files stands. */
