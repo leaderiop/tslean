@@ -177,7 +177,7 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 
 | place | can the source show it to be harmless? |
 | --- | --- |
-| `(globalThis as unknown as { process … }).process` in a `const` (`adapter.ts:217`, both `helper-watch.ts:49`, `zones.ts:83`), `process as unknown as Host` (`left-threads.ts:37`) | yes, when the uses of such a constant are judged as uses of `process` itself |
+| `(globalThis as unknown as { process … }).process` in a `const` (`adapter.ts:217`, both `helper-watch.ts:49`, `zones.ts:83`), `process as unknown as Host` (`left-threads.ts:35`) | yes, when the uses of such a constant are judged as uses of `process` itself |
 | `process.on(s, handlers[s])`, `removeListener` (`oracle-build.ts:154`, `:177`) | yes, when `handlers` is an object literal of arrow functions |
 | `import * as nodeFs` with a cast (`given-time.ts`) | yes, two names are taken out of it |
 | `host.listeners("exit")` and `listener.call(process, code)` (`left-threads.ts:134`, `:135`) | no: whoever registered the listener gets `process` |
