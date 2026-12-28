@@ -34,7 +34,7 @@ declare module "node:worker_threads" { export const threadId: number }
 declare module "node:later" { export const f: () => void }
 declare module "data:text/javascript,1" { const n: number; export default n }
 declare const process: { getBuiltinModule(s: string): any; readonly pid: number; readonly mainModule?: { require(s: string): any } }
-declare const require: { (s: string): any; resolve(s: string): string; readonly cache: Record<string, { exports: any }> }
+declare const require: { (s: string): any; resolve(s: string): string; readonly cache: Record<string, { exports: any }>; readonly main: { require(s: string): any } | undefined }
 declare const module: { exports: object; readonly id: string; require(s: string): any; readonly children: { exports: any }[] }
 interface ImportMeta { readonly url: string }`
 
@@ -132,6 +132,9 @@ const REFUSED: readonly Row[] = [
   { name: "require of vm", body: `require("vm").runInThisContext(code)` },
   { name: "require as a value", body: `const r = require; r(file).S.v = 2` },
   { name: "require.cache", body: `require.cache[file]!.exports.S.v = 2` },
+  { name: "require.main", body: `require.main!.require(file).S.v = 2` },
+  { name: "require.main under a name", body: `const m = require.main; void m` },
+  { name: "module as a value", body: `const m = module; void m` },
   { name: "module.require", body: `module.require(file).S.v = 2` },
   { name: "module.children", body: `module.children[0]!.exports.S.v = 2` },
 ]
@@ -150,6 +153,7 @@ const HARMLESS: readonly Row[] = [
   { name: "a type of the inspector", top: `import type { Session } from "node:inspector"`, body: "void (null as Session | null)" },
   { name: "a text with the word inspector", body: `void "node:inspector"` },
   { name: "node:path and a worker", top: `import { basename } from "node:path"\nimport * as w from "node:worker_threads"`, body: "void [basename(at), w.threadId]" },
+  { name: "the question whether the file was started", body: "if (require.main === module) void 0" },
   { name: "require.resolve and module.id", body: "void [require.resolve(at), module.id]" },
   { name: "run, require, module and binding of the program", body: "const o = { run: () => 1, require: () => 2, module: 3, binding: 4 }; void [o.run(), o.require(), o.module, o.binding]" },
   { name: "a file of the program with the name of a module", top: `import { runInThisContext } from "./vm.ts"`, body: "void runInThisContext(code)", files: { "vm.ts": `export const runInThisContext = (s: string): string => s\n` } },

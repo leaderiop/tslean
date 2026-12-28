@@ -1504,7 +1504,9 @@ class ModuleInitAnalysis {
     if (harmless !== undefined && !typeofOperand(identifier) && this.isGlobal(identifier)) {
       const user = identifier.parent
       const called = name === "require" && user?.kind === SyntaxKind.CallExpression && same((user as unknown as { readonly expression: Node }).expression, identifier)
-      if (!called && !harmless.has(user === undefined ? "" : writtenMember(user) ?? "")) this.buildsAnything(out, identifier, "everywhere")
+      // `require.main === module` asks whether the file was started, and hands out neither.
+      const compared = comparedOnly(name === "require" && user !== undefined && writtenMember(user) === "main" ? user : name === "module" ? identifier : undefined)
+      if (!called && !compared && !harmless.has(user === undefined ? "" : writtenMember(user) ?? "")) this.buildsAnything(out, identifier, "everywhere")
     }
     const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol !== undefined) this.symbolReference(symbol, out, !this.inertOrPanic(identifier))
@@ -3115,11 +3117,15 @@ function buildsCode(member: string, access: Node): boolean {
   const parent = at.parent
   if (parent === undefined) return true
   if (parent.kind === SyntaxKind.PropertyAccessExpression && same((parent as unknown as { readonly expression: Node }).expression, at)) return textOf((parent as unknown as { readonly name: Node }).name) !== "name"
-  if (parent.kind === SyntaxKind.BinaryExpression) {
-    const op = (parent as unknown as { readonly operatorToken: Node }).operatorToken.kind
-    return !(op === SyntaxKind.EqualsEqualsEqualsToken || op === SyntaxKind.ExclamationEqualsEqualsToken || op === SyntaxKind.EqualsEqualsToken || op === SyntaxKind.ExclamationEqualsToken)
-  }
-  return true
+  return !comparedOnly(at)
+}
+
+/** An operand of `===`, `!==`, `==` or `!=`. */
+function comparedOnly(at: Node | undefined): boolean {
+  const parent = at?.parent
+  if (parent === undefined || parent.kind !== SyntaxKind.BinaryExpression) return false
+  const op = (parent as unknown as { readonly operatorToken: Node }).operatorToken.kind
+  return op === SyntaxKind.EqualsEqualsEqualsToken || op === SyntaxKind.ExclamationEqualsEqualsToken || op === SyntaxKind.EqualsEqualsToken || op === SyntaxKind.ExclamationEqualsToken
 }
 
 /** The members of a function that call it, or make a function that does, with a `this` of the caller's choice: they write that one,
