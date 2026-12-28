@@ -4,7 +4,10 @@ import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
+import { moduleInitRefusals } from "../src/lower/module-init.ts"
 import { handsOutLoader, isDebugger, isDecided, memberCounts } from "../src/lower/node-modules.ts"
+import { withProject } from "../src/project.ts"
+import { CheckerPanicError } from "../src/tsapi.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-522: some modules of Node run a text or load a file in the process (`node:vm`, `createRequire` of `node:module`). Such code reaches
@@ -130,6 +133,8 @@ const WHOLE: readonly Row[] = [
   { name: "Reflect.get of process", body: `const g: any = Reflect.get(process, ["getBuiltin", "Module"].join("")); g("module").createRequire(at)(file).S.v = 2` },
   { name: "process out of globalThis", body: `const p = (globalThis as any).process; p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
   { name: "process out of a pattern", body: `const { process: p } = globalThis as any; p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "the entries of process out of globalThis", body: `const f: any = Object.entries((globalThis as any).process).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
+  { name: "the rest of a pattern under a harmless name", body: `const { pid, ...env } = process; void pid; const f: any = Object.entries(env).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "the rest of a pattern of process", body: `const { pid, ...rest } = process; void pid; for (const f of Object.values(rest) as any[]) if (f?.name === "getBuiltin" + "Module") f("module").createRequire(at)(file).S.v = 2` },
   { name: "a computed name in a pattern of process", body: `const k = ["getBuiltin", "Module"].join(""); const { [k]: g } = process as any; g("module").createRequire(at)(file).S.v = 2` },
   { name: "the default of node:process", top: `import p from "node:process"`, body: `const q: any = p; q[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
@@ -208,10 +213,11 @@ const HARMLESS: readonly Row[] = [
   { name: "randomInt out of the whole module", top: `import * as c from "node:crypto"`, body: "void c.randomInt(3)" },
   { name: "randomInt", top: `import { randomInt } from "node:crypto"`, body: "void randomInt(3)" },
   { name: "AsyncLocalStorage, serialize and hasSubscribers", top: `import { AsyncLocalStorage } from "node:async_hooks"\nimport * as v8 from "node:v8"\nimport { hasSubscribers } from "node:diagnostics_channel"`, body: `void [new AsyncLocalStorage().getStore(), v8.serialize(1), hasSubscribers("a")]` },
-  { name: "members of process that the source shows", body: `const { pid } = process; if (typeof process !== "undefined" && process !== null) void [pid, process["pid"], (await import("node:process")).pid]; const { randomInt } = await import("node:crypto"); randomInt(2)` },
+  { name: "members of process that the source shows", body: `const { pid } = process; const { ["pid"]: q } = process; void q; void process; if (typeof process !== "undefined" && process !== null) void [pid, process["pid"], (await import("node:process")).pid]; const { randomInt } = await import("node:crypto"); randomInt(2)` },
   { name: "a member off the default, a test off the namespace", top: `import * as p from "node:process"\nimport * as n from "node:test"`, body: `void [(p as any).default.pid]; (n as any).test(() => {})` },
   { name: "the values of a module without such an export", top: `import * as path from "node:path"`, body: "void Object.values(path)" },
-  { name: "a process of the program", body: "const process = { a: 1 }; void Object.values(process)" },
+  { name: "a process of the program", body: "const process = { a: 1 }; void Object.values(process); const o = { process }; void Object.values(o.process)" },
+  { name: "a mock of the program beside node:test", top: `import { test } from "node:test"`, body: "const f = { mock: { calls: [1], module: 2 } }; const m = f.mock; test(() => {}); void [m, f.mock.module]" },
   { name: "a mock of the program", body: "const f = { mock: { calls: [1], module: 2 } }; const m = f.mock; void [m, f.mock.module]" },
   { name: "a database", top: `import { DatabaseSync } from "node:sqlite"`, body: `new DatabaseSync(":memory:").close()` },
   { name: "a type of the inspector", top: `import type { Session } from "node:inspector"`, body: "void (null as Session | null)" },
@@ -241,6 +247,42 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     const dir = directory(row)
     expect(nodeReads(dir)).toMatch(/read 2$/)
     expect(await statusOfRead(dir)).toMatch(/^refused .+/)
+  })
+  it("a panic of the checker hides no loader: a constant that no file exports stays refused", async () => {
+    const dir = directory({ name: "", body: "", files: { "a.ts": "const S: { readonly v: number } = { v: 1 }\nexport const read = (): number => S.v\n", "b.ts": `export const evil = (code: string): unknown => process.getBuiltinModule("vm").runInThisContext(code)\n` } })
+    const tsconfig = join(dir, "tsconfig.json")
+    const { outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
+    const present = new Set(outcomes.map(({ decl }) => decl))
+    const extracted = outcomes.map(({ decl, span }) => ({ decl, status: decl === "v:b.ts#evil" ? ("refused" as const) : ("extracted" as const), ...(span === undefined ? {} : { span }) }))
+    await withProject({ repoRoot: dir, tsconfig }, ({ adapter, program, sourceFiles }) => {
+      /** Whether `read` is refused when the call number `at` of `method` panics; `undefined`: there is no such call. */
+      const refused = (method: string, at: number): boolean | undefined => {
+        let calls = 0
+        const faulty = new Proxy(adapter, {
+          get(target, property, receiver) {
+            const value: unknown = Reflect.get(target, property, receiver)
+            if (property !== method || typeof value !== "function") return value
+            return (...args: unknown[]): unknown => {
+              if (calls++ === at) throw new CheckerPanicError(method)
+              return (value as (...a: unknown[]) => unknown).apply(target, args)
+            }
+          },
+        })
+        const refusals = moduleInitRefusals({ adapter: faulty, program, sourceFiles, repoRoot: dir, lowered: new Set(["a.ts", "b.ts"]), absent: new Set(), outcomes: extracted }, present)
+        return calls <= at ? undefined : refusals.some(({ decl }) => decl === "v:a.ts#read")
+      }
+      const seen: Record<string, (boolean | undefined)[]> = {}
+      for (const method of ["symbolAt", "declarationsOf", "canonicalSymbol", "typesAt"]) {
+        seen[method] = []
+        for (let at = 0; at < 100; at++) {
+          const answer = refused(method, at)
+          if (answer === undefined) break
+          seen[method].push(answer)
+        }
+      }
+      expect(seen["symbolAt"]!.length).toBeGreaterThan(2)
+      expect(Object.entries(seen).flatMap(([method, answers]) => answers.flatMap((answer, at) => (answer === true ? [] : [`${method} ${at}`])))).toEqual([])
+    })
   })
   it("a debugger under a name written with an escape refuses the whole program", async () => {
     expect(await codesOf(directory({ name: "", top: 'import { Session } from "node:\\u0069nspector"', body: "void Session" }), "v:a.ts#limit")).toBe("refused TSL-E248")
