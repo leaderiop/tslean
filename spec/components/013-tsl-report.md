@@ -446,6 +446,18 @@ toolchain's modules are those whose `.olean` lies under the running `lean`'s
 toolchain's modules. Each theorem records `kernelChecked`; if the replay
 rejects anything, no theorem is kernel-checked.
 
+**One replay.** `ts-lean verify` audits its libraries and reads the theorems in
+one Lean run (`packages/cli/src/lean/verdict.ts`): one environment is loaded,
+the audit gives the kernel every declaration of it outside the toolchain, and
+only after an audit without a finding are the theorems read, from the same
+constants, without giving them to the kernel again. The sources and the
+lakefiles are scanned as for a separate audit. The result counts only when every
+library is clean and the report of the run is whole. After anything else (a finding, a crash, a time limit, a report that was
+cut) nothing of that run is used: the introspection, with a replay of its own,
+and the audit of each library run one by one, and they say which library is to
+blame, and for what. So a verdict of `pass` never rests on less than before; a
+`verify` that fails costs one run more.
+
 The level of a theorem is not decided by `ts-lean verify`: the report
 assembler and the theorems step pass each theorem's recorded evidence (its
 `kernelChecked` and its `axioms`) to `judgeTheorem` (`packages/cli/src/claims.ts`),
