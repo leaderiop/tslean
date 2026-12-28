@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 196 |
-| `claimed` | 31 |
+| `claimed` | 25 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 13 |
-| `done` | 744 |
+| `done` | 750 |
 | `dropped` | 24 |
 | **total** | **1023** |
 
@@ -749,7 +749,7 @@ Sizes: S = 458, M = 412, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-273](phases/P6-generality/tasks/T-P6-273-type-or-term-too-large.md) | A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean | translate | M |  | T-P6-234, T-P6-227, T-P6-242, T-P6-360 |  | `todo` | — |
 | [T-P6-274](phases/P6-generality/tasks/T-P6-274-many-conditional-spreads.md) | An object literal with 14 conditional spreads takes the translator minutes: each doubles the term | translate | S |  | T-P6-234, T-P6-360 |  | `done` | obj-O7 |
 | [T-P6-275](phases/P6-generality/tasks/T-P6-275-union-of-kinds-as-unknown.md) | A value of a union of kinds (`string \| number`) is refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P11-14 |  | `todo` | — |
-| [T-P6-276](phases/P6-generality/tasks/T-P6-276-local-named-rec.md) | A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module | translate | S |  | T-P6-254 |  | `claimed` | obj-O6 |
+| [T-P6-276](phases/P6-generality/tasks/T-P6-276-local-named-rec.md) | A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module | translate | S |  | T-P6-254 |  | `done` | obj-O6 |
 | [T-P6-277](phases/P6-generality/tasks/T-P6-277-exact-optional-field-in-the-gate.md) | The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence | drt | S | ★ | T-P6-208, T-P6-293, T-P6-295, T-P6-383 |  | `done` | obj-O1-277 |
 | [T-P6-278](phases/P6-generality/tasks/T-P6-278-generic-instance-of-unknown.md) | An instance of a generic interface that holds an `unknown` (`Box<unknown>`, a port `Repo<unknown>`) is refused TSL-E101 | front | S |  | T-P6-250, T-P6-226, T-P13-03 |  | `todo` | — |
 | [T-P6-279](phases/P6-generality/tasks/T-P6-279-member-of-an-undeclared-union.md) | A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module | front | S |  | T-P6-208, T-P6-212 |  | `done` | obj-O5 |
@@ -771,12 +771,12 @@ Sizes: S = 458, M = 412, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-295](phases/P6-generality/tasks/T-P6-295-unnamed-union-across-modules.md) | A record with a field of an unnamed union (`(string \| number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails | translate | M |  | — |  | `done` | wf191-impl-T-P6-295 |
 | [T-P6-296](phases/P6-generality/tasks/T-P6-296-accepted-programs-lean-rejects.md) | A field write on a `let` of a tagged union is emitted, and Lean rejects the project | front | S |  | — |  | `done` | wf191-impl-T-P6-296 |
 | [T-P6-297](phases/P6-generality/tasks/T-P6-297-own-key-holding-undefined-at-an-open-union.md) | An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node | front | S | ★ | — |  | `done` | wf197-impl-T-P6-297 |
-| [T-P6-298](phases/P6-generality/tasks/T-P6-298-marked-optional-at-an-open-union.md) | Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow | front | S | ★ | T-P6-277, T-P6-297 |  | `claimed` | obj-O1 |
+| [T-P6-298](phases/P6-generality/tasks/T-P6-298-marked-optional-at-an-open-union.md) | Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow | front | S | ★ | T-P6-277, T-P6-297 |  | `done` | obj-O1 |
 | [T-P6-299](phases/P6-generality/tasks/T-P6-299-restricted-on-return.md) | A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)` | front | S |  | T-P6-294 |  | `done` | obj-O5 |
 | [T-P6-300](phases/P6-generality/tasks/T-P6-300-write-to-a-tuple.md) | `pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type | front | S | ★ | — |  | `done` | wf193-impl-T-P6-300 |
 | [T-P6-301](phases/P6-generality/tasks/T-P6-301-array-from-a-length.md) | `Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there | front | S | ★ | — |  | `done` | wf193-impl-T-P6-301 |
 | [T-P6-302](phases/P6-generality/tasks/T-P6-302-reads-across-foreign-code.md) | A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused | front | M | ★ | — |  | `done` | obj-O1 |
-| [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | T-P6-361 |  | `claimed` | obj-O1 |
+| [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | T-P6-361 |  | `done` | obj-O1 |
 | [T-P6-304](phases/P6-generality/tasks/T-P6-304-claimed-tag-through-chain.md) | The translator throws a `TypeError` on `xs.find(isA)?._tag === "A"` where the predicate `isA` claims a `_tag` the record does not have | translate | S |  | T-P6-360 |  | `todo` | — |
 | [T-P6-305](phases/P6-generality/tasks/T-P6-305-two-tag-fields.md) | Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found` | front | S | ★ | — |  | `done` | obj-O5 |
 | [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | T-P6-361 |  | `done` | obj-O5 |
@@ -831,7 +831,7 @@ Sizes: S = 458, M = 412, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `todo` | — |
 | [T-P6-356](phases/P6-generality/tasks/T-P6-356-match-array-as-strings.md) | The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`) | translate | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-357](phases/P6-generality/tasks/T-P6-357-specification-text-that-is-no-comment.md) | Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261 | front | S |  | T-P6-326 |  | `todo` | — |
-| [T-P6-358](phases/P6-generality/tasks/T-P6-358-recursive-function-given-to-another.md) | A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`) | translate | M |  | — |  | `claimed` | obj-O6 |
+| [T-P6-358](phases/P6-generality/tasks/T-P6-358-recursive-function-given-to-another.md) | A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`) | translate | M |  | — |  | `done` | obj-O6 |
 | [T-P6-359](phases/P6-generality/tasks/T-P6-359-line-break-in-a-doc-comment.md) | A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is | translate | S |  | T-P6-340 |  | `todo` | — |
 | [T-P6-360](phases/P6-generality/tasks/T-P6-360-split-translate-expr.md) | Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output | translate | L | ★ | T-P6-293 |  | `done` | obj-O2 |
 | [T-P6-361](phases/P6-generality/tasks/T-P6-361-split-front-expr.md) | Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output | front | L | ★ | T-P6-218, T-P6-263, T-P6-293 |  | `done` | wf198-impl-T-P6-361 |
@@ -855,7 +855,7 @@ Sizes: S = 458, M = 412, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-379](phases/P6-generality/tasks/T-P6-379-callers-leave-no-state.md) | The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker | translate | S |  | — |  | `done` | wf200-impl-T-P6-379 |
 | [T-P6-380](phases/P6-generality/tasks/T-P6-380-generic-union-mapped-once.md) | A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice | front | M |  | — |  | `done` | obj-O7 |
 | [T-P6-381](phases/P6-generality/tasks/T-P6-381-type-arguments-inferred-once.md) | `unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions | front | M |  | — |  | `done` | obj-O7 |
-| [T-P6-382](phases/P6-generality/tasks/T-P6-382-nested-tuples-written-out.md) | A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth | front | M |  | — |  | `claimed` | obj-O7 |
+| [T-P6-382](phases/P6-generality/tasks/T-P6-382-nested-tuples-written-out.md) | A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth | front | M |  | — |  | `done` | obj-O7 |
 | [T-P6-383](phases/P6-generality/tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M |  | T-P6-376 |  | `done` | obj-O7 |
 | [T-P6-384](phases/P6-generality/tasks/T-P6-384-false-non-null-reached-by-a-literal.md) | The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws | front | S | ★ | T-P6-360, T-P6-361 |  | `done` | obj-O1 |
 | [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The gate before a merge is one command | process | M | ★ | T-P6-363, T-P6-376 |  | `done` | obj-O3 |
@@ -868,7 +868,7 @@ Sizes: S = 458, M = 412, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-392](phases/P6-generality/tasks/T-P6-392-hand-mutant-runner.md) | One shared runner for hand-made mutants that keeps the test process warm | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-393](phases/P6-generality/tasks/T-P6-393-checker-stays-open.md) | Tests that open the same program many times keep one checker open | front | L | ★ | T-P6-389 |  | `done` | obj-O7 |
 | [T-P6-394](phases/P6-generality/tasks/T-P6-394-json-parse-in-a-carrying-try.md) | `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project | translate | S |  | — |  | `todo` | — |
-| [T-P6-395](phases/P6-generality/tasks/T-P6-395-instance-with-to-json.md) | `JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved | front | S | ★ | T-P6-277 |  | `claimed` | obj-O1 |
+| [T-P6-395](phases/P6-generality/tasks/T-P6-395-instance-with-to-json.md) | `JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved | front | S | ★ | T-P6-277 |  | `done` | obj-O1 |
 | [T-P6-396](phases/P6-generality/tasks/T-P6-396-map-of-converted-values.md) | `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere | translate | S |  | T-P6-277 |  | `done` | obj-O5 |
 | [T-P6-397](phases/P6-generality/tasks/T-P6-397-recorded-tsir-last-batch.md) | Move translator tests onto recorded TSIR, the files other tasks held | translate | M | ★ | T-P6-293, T-P6-368, T-P6-370, T-P6-390 |  | `dropped` | — |
 | [T-P6-398](phases/P6-generality/tasks/T-P6-398-tag-of-the-target.md) | The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512 | translate | M |  | T-P6-41, T-P6-164 |  | `done` | obj-O5 |
