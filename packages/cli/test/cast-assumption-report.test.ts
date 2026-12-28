@@ -65,7 +65,7 @@ beforeAll(async () => {
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
   const lean = (name: string): string => maps[0]!.entries.find((e) => e.tsirId === `v:src/probe.ts#${name}`)!.lean
   ctx = {
-    root: dir, lakeRoot: dir, proofs: "TsLeanProofs",
+    root: dir, lakeRoot: dir, proofBase: dir, proofBuild: null, proofs: "TsLeanProofs",
     manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: ["src/probe.ts"], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] },
     modules: [mod],
     leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),

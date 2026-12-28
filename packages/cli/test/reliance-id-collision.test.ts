@@ -93,7 +93,7 @@ beforeAll(async () => {
   const lean = (id: string): string => maps.flatMap((m) => m.entries).find((e) => e.tsirId === id)!.lean
   const theorem = (name: string, decl: string) => ({ name, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(decl)], statement: "p", hypotheses: [], reaches: [], hides: [] })
   ctx = {
-    root: dir, lakeRoot: dir, proofs: "TsLeanProofs",
+    root: dir, lakeRoot: dir, proofBase: dir, proofBuild: null, proofs: "TsLeanProofs",
     manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances },
     modules,
     leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
