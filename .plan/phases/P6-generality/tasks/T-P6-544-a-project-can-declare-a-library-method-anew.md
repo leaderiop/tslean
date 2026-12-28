@@ -18,6 +18,7 @@ touches:
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "spec/changes/CCR-EL-544.md"
   - "packages/front/test/library-signature.test.ts"
+  - "packages/front/test/fixtures/library-signature/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/subset/002-supported-subset-v1.md"
 kpis: [TSL-S2]
