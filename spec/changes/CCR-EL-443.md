@@ -3,7 +3,7 @@ date: 2026-12-27
 task: T-P6-407
 ---
 
-CCR-EL-443 — T-P6-407 (soundness; TSL-S2; EL-COMP-005 revision 1.49, EL-COMP-011 revision 1.25, EL-COMP-013 revision 1.34): a value is taken from what the program writes, never from a literal type, which a cast or a type predicate may claim. It holds for the number an external is given, the depth of `Array#flat`, the name of a member called while a module loads and a tag written as a side of `&&`. Thirteen programs that gave a wrong value or a false statement, three of them with a proof in Lean, are refused or leave the model
+CCR-EL-443 — T-P6-407 (soundness; TSL-S2; EL-COMP-011 revision 1.25, EL-COMP-013 revision 1.37): a value is taken from what the program writes, never from a literal type, which a cast or a type predicate may claim. It holds for the number an external is given, the depth of `Array#flat`, the name of a member called while a module loads and a tag written as a side of `&&`. Thirteen programs that gave a wrong value or a false statement, three of them with a proof in Lean, are refused or leave the model
 
 ## spec/components/011-effect-adapter.md
 

@@ -405,7 +405,7 @@ own type collection found. Three uses are refused, and each refusal names the de
 
 ## An empty list at a union of kinds (T-P6-306)
 
-*(Revision 1.18, CCR-EL-451.)* `[]` has no type of its own (`never[]`). At a union told apart by `typeof` that has one list among
+*(Revision 1.19, CCR-EL-451.)* `[]` has no type of its own (`never[]`). At a union told apart by `typeof` that has one list among
 its members (`string | readonly string[]`), alone or beside `undefined` and `null`, it is the empty list of that member, and is
 converted to the union as any value of the member is. A union with no list gives it no type (`TSL-E116`).
 
