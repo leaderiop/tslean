@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/external-reads.ts"
   - "packages/front/src/lower/expr/own-parameters.ts"
   - "packages/front/test/long-programs.test.ts"
+  - "packages/front/test/callback-signatures.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -65,3 +66,7 @@ Measured at c8681b554, one run each on a busy machine:
 ### 2026-12-28T15:43Z · obj-O7 · what the review found, 26d6f7f1d
 - **One outcome does change, and the entry above is wrong there.** Constants that are each other's value (`const a: F = b; const b: F = a`, `const s: F = s`): the front end refused them and their users before (`TSL-E241`, `TSL-E217`). Now it extracts them, and the translator refuses the constants (`TSL-E500`, over two files `TSL-E511`) and their users (`TSL-E507`). Nothing more is emitted. Number constants in a circle went this way already. The comment is corrected, and a row holds it; it is red on the old code.
 - **The search in a circle** is exact because no accepted type lets the answer of a call flow back into the name that is called. The comment at `once` says so, with the codes that refuse such types. a16a6959638695214 found this, and compared 374,611 questions of 10,000 random programs with a reference: no difference.
+
+### 2026-12-28T15:52Z · obj-O7 · an existing test is changed on purpose, 6aa8ac3b2
+- `packages/front/test/callback-signatures.test.ts`, the row of T-P6-303 for two constants in two modules that are each other's value. It expected `TSL-E241` for the two and for their user. That was the old search running out of stack. The point of the row stays: the search ends, and nothing of the circle gets through.
+- Now it says: both constants are extracted, their user is refused (`TSL-E309`), and the translator refuses both constants (`TSL-E511`). a16a6959638695214 found it red and proposed this form. The whole file is green: 105 of 105.
