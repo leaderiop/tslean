@@ -595,16 +595,21 @@ export function buildTracer(dir) {
 
 const HARD_LIMIT_MS = 30 * 60_000
 
-/** The limit and `signal` end the whole tree: vitest's workers are processes (T-P6-564), and one whose test hangs would go on without the program that started it. */
+/** The limit and `signal` end the whole tree: vitest's workers are processes (T-P6-564), and one whose test hangs would go on without the program that started it.
+ * They always give an answer, which is never green: a program that left the tree may hold the output open for as long as it lives, so it is closed here. */
 const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, ...options }) =>
   new Promise((resolve) => {
+    let ended = false
     const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28 }, (error, stdout, stderr) => {
       clearTimeout(timer)
       signal?.removeEventListener("abort", end)
-      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() })
+      resolve({ status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() })
     })
     const end = () => {
+      ended = true
       if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) killTree(child.pid)
+      child.stdout.destroy()
+      child.stderr.destroy()
     }
     const timer = setTimeout(end, limitMs)
     const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)

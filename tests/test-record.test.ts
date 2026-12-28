@@ -806,6 +806,29 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(await ends(run)).toBe(true)
   }, 180_000)
 
+  it.each([["has ended", ""], ["hangs", "  for (;;) {}"]])("a program that left the run and holds its output open keeps nobody waiting past the limit, and the run is red: the run %s", async (_, body) => {
+    const left = path.join(root, "../left.pid")
+    test("one", `  fs.writeFileSync("../began", "")\n${body}`)
+    // As a program does that a test starts beside vitest: in a session of its own, with the output of the run.
+    const wrap = ["sh", "-c", 'setsid sh -c "echo \\$\\$ >> ../left.pid; exec sleep 91" & exec "$@"', "sh"]
+    try {
+      for (const limitMs of [6000, 20_000, 60_000]) {
+        const from = performance.now()
+        const run = await runAlone({ root, file: "tests/one.test.ts", settings, limitMs, wrap })
+        expect(performance.now() - from).toBeGreaterThan(limitMs - 100)
+        expect(performance.now() - from).toBeLessThan(limitMs + 15_000)
+        expect(run.green).toBe(false)
+        // At a short limit a busy machine may not have come to the test, or to the end of the run: that says nothing.
+        if (body === "" ? run.counts?.passed === 1 : existsSync(path.join(root, "../began"))) return
+      }
+      expect.fail("the run never came so far")
+    } finally {
+      for (const pid of readFileSync(left, "utf8").trim().split("\n").map(Number)) {
+        if (existsSync(`/proc/${pid}/cwd`) && realpathSync(`/proc/${pid}/cwd`) === root) process.kill(pid, "SIGKILL")
+      }
+    }
+  }, 180_000)
+
   it("the test, what it imports and what its child process reads are on the list, and nothing else of the repository's code", async () => {
     const temporary = path.join(dir, "temporary")
     mkdirSync(temporary)
