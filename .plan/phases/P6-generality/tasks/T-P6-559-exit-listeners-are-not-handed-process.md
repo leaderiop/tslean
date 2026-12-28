@@ -65,3 +65,15 @@ T-P6-521 keeps a closed constant only where the source shows that nobody in the 
 - Evidence: the commit above; full check deferred (§9.2)
 - Deviations: an exit listener that is added after a wait inside `beforeExit` has no turn when a thread is left; before it had one. No `newListener`: two copies of the module would move each other's listener for ever.
 - Open: a868d9042a7000864 accepts the write of `process.exit` for T-P6-521 B, with four limits that are rows there: the name written out and a plain `=`, an arrow in that place, its body judged like other code, `host` a constant whose every use is judged. The rule must also know `execve` in `end`. The run of a4acaf9379d5cf3d7 against the real rule is still to come; it says how many of the 25 constants stay.
+
+### 2026-12-28T21:48Z · obj-O2 · review → review
+- Did: 6a4a45eb2, the four points of a23725fad9c9aea9e on f435e85be.
+  1. A new hang, repaired. After an error that nobody caught, Node passes over an exit listener that throws in silence, and with it over `leave`. When nobody deals with the error, `left-threads.ts` now calls Node's `exit(1)` itself; if a listener throws, it says the first error and ends.
+  2. `process.exit(undefined)` from an exit listener takes back the exit code that was set, as in Node.
+  3. Limit, in the comment: an exit listener throws and one of `uncaughtException` would deal with it. That one has no turn; the error is said and the process ends with 1, where Node ends with 0.
+  4. Limit, in the comment, as in the code before: a listener of `uncaughtException` that throws itself. Node calls no exit listener then, and the process waits for the thread.
+- **Correction**: the comparison with Node in the first entry used a thread that Node does stop at its exit, so it could not show a hang. It is made again with the loop over `JSON.parse` (without `leave` the process does hang): 32 ways to end, on 22.23.1 and 26.13.0, all the same as Node but for the two limits above.
+- More limits: `leave` comes too early for an exit listener that another `uncaughtExceptionMonitor` listener adds after ours, and for one that is added later when `process.exit` is called by code that kept the old function. A `uncaughtExceptionMonitor` listener that stands behind ours has no turn when nobody deals with the error.
+- Acceptance: left-threads → 30 passed; tsc 0
+- Tree: deb6db36aad2004bd37421cb2e15f21c586a9212
+- Probes: the two new rows are red on f435e85be, the first after 90 s
