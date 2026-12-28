@@ -112,3 +112,6 @@ Instruction 6, a corpus module with one function per question, is T-P6-434 since
 - **Added by the review**: `packages/translate/test/unknown-prototype.test.ts` in `SPAWNING_TESTS`; a row that pins the refusal of a package which hands an object to a function it is given.
 - **Rebase**: on T-P6-440, T-P6-442 and T-P6-451; the numbers of the revisions only (EL-COMP-007 1.59, EL-COMP-013 1.34).
 - `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-28T02:20Z · obj-O7-rev-421 · done → done, the first landing is whole (`gate.mjs --merge --without 659a76dc6`)
+- The gate could not tell whether 659a76dc6 was taken back, since other commits changed the same lines. Compared by hand, it was not. The lines of the test and its fixture were changed by 1aafeabc5 (it reads recorded TSIR, and names T-P6-423); the lines of `no-prototype.ts` were changed by T-P6-440 (da7478ede).
