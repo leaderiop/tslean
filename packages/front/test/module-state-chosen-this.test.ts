@@ -175,6 +175,8 @@ const OTHERS: Readonly<Record<string, string>> = {
   "a member the library calls, not taken by a pattern": "new Map<any, any>([[f, K]]).forEach(Array.from as any)",
   "a member the library calls, by its name in brackets": 'new Map<any, any>([[f, K]]).forEach(Array["from"] as any)',
   "a member the library calls, by a computed key": 'const k: string = "from"; new Map<any, any>([[f, K]]).forEach((Array as any)[k])',
+  "a member the library calls, by a constant key of its own type": 'const k = "from"; new Map<any, any>([[f, K]]).forEach((Array as any)[k])',
+  "a member the library calls, by a claimed key": 'const id = (s: string): string => s; const k = id("from") as "at"; new Map<any, any>([[f, K]]).forEach((Array as any)[k])',
   "a member the library calls, by an assigned pattern": "let g: any; ({ from: g } = Array); new Map<any, any>([[f, K]]).forEach(g)",
 }
 describe("state given to a call in a way of its own", () => {

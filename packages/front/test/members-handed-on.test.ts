@@ -63,6 +63,8 @@ const ANY_CODE: Readonly<Record<string, string>> = {
   "Reflect.get with a spread before its key": `(): unknown => Reflect.get(...([Array, "constructor"] as [object, string]), "x")`,
   "Reflect.get of a function with a key that can be any string": `(k: string): unknown => Reflect.get(Array, k)`,
   "Reflect of globalThis, with such a key": `(k: string): unknown => globalThis["Reflect"].get(Array, k)`,
+  "get of a member named Reflect, with such a key": `(h: { readonly Reflect: typeof Reflect }, k: string): unknown => h.Reflect.get(Array, k)`,
+  "getOwnPropertyDescriptor taken by a pattern out of an object that a client gives": `(h: { readonly o: ObjectConstructor }): unknown => { const { getOwnPropertyDescriptor: g } = h.o; return g }`,
   "getOwnPropertyDescriptor by an element access, with such a key": `(k: string): unknown => Object["getOwnPropertyDescriptor"](Array, k)`,
   "every descriptor of a function": `(): unknown => Object.getOwnPropertyDescriptors(Array)`,
 }
