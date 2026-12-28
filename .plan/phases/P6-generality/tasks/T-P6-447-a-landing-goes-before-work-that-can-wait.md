@@ -25,6 +25,7 @@ touches:
   - "tests/check-slots.test.ts"
   - "tests/memory-scope.test.ts"
   - "tests/gate.test.ts"
+  - "tests/suite-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
