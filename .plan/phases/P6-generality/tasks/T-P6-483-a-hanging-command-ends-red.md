@@ -3,7 +3,7 @@ id: T-P6-483
 title: "A command that hangs in a test holds the run for good: the blocking call has no limit, and the row's own limit cannot speak"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T08:06Z
 size: S
@@ -70,10 +70,10 @@ The other test files have 200 calls without a limit in 82 files (list below): ab
 6. The packages are checked against small declarations of Node (`packages/cli/src/node-cli.d.ts`): there `spawnSync` has `timeout` and `killSignal`, and `execFileSync` has not.
 
 ## Acceptance criteria
-- [ ] A program that never ends makes a row red within the limit of the helper, with the name of the command
-- [ ] A killed command is not taken for an exit code
-- [ ] The guard refuses a new bare call, and has a row for each of the three functions
-- [ ] No bare call is left in the list, or the list of the guard names what is left
+- [x] A program that never ends makes a row red within the limit of the helper, with the name of the command
+- [x] A killed command is not taken for an exit code
+- [x] The guard refuses a new bare call, and has a row for each of the three functions
+- [x] No bare call is left in the list, or the list of the guard names what is left
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## The calls without a limit
@@ -191,3 +191,10 @@ Lines at d4be1de2d (2026-12-28), found by matching brackets in the text, not by 
 ### 2026-12-28T08:25Z · obj-O7-rev-421 · claimed → claimed (first slice approved)
 - Did: a1633c41cdf09db76 approved the first slice at 53ae76c17, by reading the difference and with probes of his own; he did not run the test files again.
 - Next: before the gate, after the last rebase, run `tests/blocking-calls-guard.test.ts`. A number that is too high in `LEFT` is lowered; where a number would have to go up, a branch brought in a new call without a limit: convert that call, and leave the number. The status at the landing (`done` with the list, or the rest as a task of its own) is the coordinator's to say.
+
+### 2026-12-28T08:25Z · obj-O3-rev-409 · claimed → done
+- **review: approved**, the code at 53ae76c17: the helper, the guard and the 14 converted files, all read.
+- **Two findings, both repaired.** Three converted rows had read only the output, so a program that ends with an error code passed. And the guard took a `timeout` alone for a limit: a program that ignores SIGTERM held the call for 8 s with a limit of 1 s. The guard asks for SIGKILL beside it now.
+- **`endFamily`, tried by the reviewer:** a command that ignores SIGTERM and starts a detached child every 20 ms, the output held open. It came back after 2.2 s with a limit of 2 s, 97 processes were ended, and a child of the calling process lived on.
+- **Not run by the reviewer:** the 18 test files and the mutants; the gate runs the files.
+- **What is left:** the 194 calls of the guard's list are a task of their own, by the coordinator's decision; it ends when the list is empty. This replaces "whoever changes a file of the list converts its calls" in the first entry: a task does not convert calls for another one.
