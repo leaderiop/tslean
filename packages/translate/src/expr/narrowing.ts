@@ -17,7 +17,7 @@ import { matchedRead, unknownExtractor } from "../unknown-match.ts"
 import { localType } from "./declared-types.ts"
 import type { NilKind } from "./declared-types.ts"
 import { presentStored, storedType } from "./held.ts"
-import { heldTag, sameShape, sameTypeText } from "./type-relations.ts"
+import { heldTag, sameShape, sameTypeText, tagsApart } from "./type-relations.ts"
 
 /* A read the checker narrowed: Lean's types do not follow it, so the value is taken out of the option, the union or the carrier its place holds, and a wrong narrowing is a model failure. */
 
@@ -243,12 +243,14 @@ export function variantsNarrowing(declared: UnionDecl, to: TsirType, ctx: Declar
   if (target === undefined) return undefined
   const arms: string[] = []
   for (const { tag, record } of target.variants) {
+    // No value of `declared` is one that every variant of it contradicts.
+    if (declared.variants.every((v) => tagsApart({ k: "ref", decl: v.record }, { k: "ref", decl: record }, ctx))) continue
     const own = variantNarrowing(declared, { k: "ref", decl: record }, ctx)
     if (own === undefined) return undefined
     arms.push(`| ${ctorName(ctx.lean, declared, own.tag)} v => some (${ctorName(ctx.lean, target, tag)} ${narrowedRecord(own, "v", ctx)})`)
   }
   // A wildcard arm only for the variants the target lacks: Lean rejects a redundant alternative.
-  const rest = target.variants.length < declared.variants.length ? " | _ => none" : ""
+  const rest = arms.length < declared.variants.length ? " | _ => none" : ""
   return `(fun (o : ${tyOf({ k: "ref", decl: declared.id }, ctx)}) => match o with ${arms.join(" ")}${rest})`
 }
 

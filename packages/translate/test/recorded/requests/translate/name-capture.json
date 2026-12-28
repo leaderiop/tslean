@@ -42,6 +42,7 @@
   {"tsconfig":"packages/translate/test/fixtures/constants-of-a-type/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/container-of-a-claimed-record/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/container-reads/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/contradicting-constants/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/copied-added-member/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/cross-module-ref/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/date-intl-model/tsconfig.json"},

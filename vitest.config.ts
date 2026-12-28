@@ -392,6 +392,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/claimed-tags-once.test.ts",
   "packages/translate/test/many-conditional-spreads.test.ts",
   "packages/translate/test/every-test-is-a-boolean.test.ts",
+  "packages/translate/test/contradicting-constants.test.ts",
   "packages/translate/test/random-recursion.test.ts",
   "packages/translate/test/recursive-function-given-to-another.test.ts",
   "packages/translate/test/recursive-function-through-a-constant.test.ts",

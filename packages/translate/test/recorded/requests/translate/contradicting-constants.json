@@ -1,0 +1,6 @@
+[
+  {"recording":"3039d399e8998b61396ab57d26f2d4a48d91e4ce9c0c18c4efa52faa64a89f42"},
+  {"recording":"c586b4f3c4eafccdb3517a738293c7ed6f297f4c04dc8fbae842475be5bbfcfe"},
+  {"recording":"f097544313568e252eaedea0ac2bbdf0489b8797b1011356d212d9168459190d"},
+  {"tsconfig":"packages/translate/test/fixtures/contradicting-constants/tsconfig.json"}
+]

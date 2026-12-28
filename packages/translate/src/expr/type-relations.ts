@@ -10,7 +10,7 @@ import { shapeOfRecord } from "../shapes.ts"
 import { typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
 import type { TypeDecls } from "../types.ts"
-import { constantsOf } from "../unions.ts"
+import { constantsOf, unionOf } from "../unions.ts"
 import { presentType, typeName } from "./declared-types.ts"
 
 /* Whether two types are one Lean type, and what a type says of a value that its Lean type does not: its tags, its kind, its calls. */
@@ -50,6 +50,12 @@ export function recordTags(type: TsirType, ctx: Pick<DeclarationScope, "program"
     const tag = heldTag(ref, f.name, decls)
     return tag === undefined ? [] : [[f.name, tag]]
   })])
+}
+
+/** Do two records say different tags in one field? No value is of both. */
+export function tagsApart(a: TsirType, b: TsirType, ctx: Pick<DeclarationScope, "program">): boolean {
+  const tags = recordTags(b, ctx)
+  return [...recordTags(a, ctx)].some(([name, tag]) => tags.has(name) && tags.get(name) !== tag)
 }
 
 /** The {@link recordTags} of the record `claimed` that the record `held` does not say: a type predicate claims them. */
@@ -99,12 +105,15 @@ function* claimsTagOf(held: TsirType, claimed: TsirType, ctx: DeclarationScope, 
   if (a.k === "lib" && b.k === "lib") return yield* inside(a.args.map((arg, i) => [arg, b.args[i]]))
   if (a.k === "fn" && b.k === "fn") return yield* inside([[a.result, b.result], ...Array.from({ length: Math.max(a.params.length, b.params.length) }, (_, i) => [parameterAt(b, i, ctx), parameterAt(a, i, ctx)] as const)])
   const [from, into] = [landingRecords(a, ctx), landingRecords(b, ctx)]
-  // Two variants of another tag are no pair: a value of the one never lands as the other.
-  const apart = (x: TsirType, y: TsirType): boolean => {
-    const tags = recordTags(y, ctx)
-    return [...recordTags(x, ctx)].some(([name, tag]) => tags.has(name) && tags.get(name) !== tag)
+  // One variant taken out of a union (`s as Circle`) is a step that fails for the others (`convert.ts#projection`).
+  const takenOut = unionOf(b, declsOf(ctx)) === undefined && from.some((x) => into.some((y) => !tagsApart(x, y, ctx)))
+  for (const x of from) {
+    // Two variants of another tag are no pair: a value of the one never lands as the other. One that is apart from them all lands nowhere,
+    // and what claims that it lands is false of it.
+    const near = into.filter((y) => !tagsApart(x, y, ctx))
+    if (near.length === 0 && into.length > 0 && !takenOut) return true
+    for (const y of near) if (yield* claimsRecordTag(x, y, ctx, met)) return true
   }
-  for (const x of from) for (const y of into) if (!apart(x, y) && (yield* claimsRecordTag(x, y, ctx, met))) return true
   return false
 }
 
