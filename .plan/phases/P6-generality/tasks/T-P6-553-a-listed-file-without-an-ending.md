@@ -3,7 +3,7 @@ id: T-P6-553
 title: "A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T20:08Z
 size: S
@@ -47,9 +47,9 @@ It needs the file itself. `"files": ["b"]` with a `b.ts` or `b.js` on disk loads
 3. Look whether TypeScript knows the defect, and name its issue if there is one. Report nothing there yourself.
 
 ## Acceptance criteria
-- [ ] A row for the listed file without an ending: a refusal that names it, no stack
-- [ ] Rows that `"b"` beside `b.ts` still loads, and that `"b"` with no file keeps its refusal
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A row for the listed file without an ending: a refusal that names it, no stack
+- [x] Rows that `"b"` beside `b.ts` still loads, and that `"b"` with no file keeps its refusal
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -75,3 +75,8 @@ It needs the file itself. `"files": ["b"]` with a `b.ts` or `b.js` on disk loads
 - **With references** (new row): a project that lists such a file itself is refused by its name. A referenced project that lists one does no harm, since TypeScript does not read the list of a referenced project: the program is opened, without an error.
 - **Run at b9b50ff61:** 915 tests in 17 files (loader, references, links, script files, the kept checker, the census of the libraries); `source-readers`, `source-rows`, `check-gate-readers`, tsc of the packages green; `record-tsir --all`: no recording changes. No whole suite, no `compare-outputs`.
 - **Hand mutants of the new places:** 3, all killed: the question asked only without references, `checkJs` left out, JavaScript always allowed.
+
+### 2026-12-28T21:42Z · obj-O1-rev-262 (review) · approved at b9b50ff61, done
+- Read: `git diff e37849758 b9b50ff61`. The question stands once, before both openings, and asks `parseConfig` of T-P6-545 instead of a second reader. A folder with the name of the file is no such file, with a row.
+- Tried besides: 26 projects whose listed name has a dot but no ending TypeScript knows (`.hidden`, `b.`, `b.foo`, `b.ts.`, `b.d`, `b.min`), a name with a space, `./b`, `d.x/b` and other letter case. No panic: each is refused here, or by TypeScript with TS6054 or TS6231.
+- Not run by me: the tests of the branch, a whole suite, `compare-outputs`. They belong to the gate that carries it.
