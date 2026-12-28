@@ -57,6 +57,7 @@ export const DECLARED = {
   "tests/test-reuse-changes.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-commands.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
 }
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */

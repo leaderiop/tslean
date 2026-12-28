@@ -13,6 +13,7 @@ import { useUserSystemd } from "./support/user-systemd.ts"
  * What a check reuses (T-P6-375), in a small repository with its own packages, a Lean library and real runs of vitest. The danger
  * is a failure that is hidden by a record, so most rows plant one and expect the right file to be red. What ends a
  * record: tests/test-reuse-changes.test.ts. What changes beside a run: tests/test-reuse-during.test.ts. The commands: tests/test-reuse-commands.test.ts.
+ * The modules translated once: tests/test-reuse-modules.test.ts.
  */
 
 /** Many processes per row, on a machine that may be busy with other checks: a bound on a hang only. */

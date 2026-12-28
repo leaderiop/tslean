@@ -30,7 +30,7 @@
  */
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -390,7 +390,7 @@ function sharedSettings(tree) {
 export function sharedPart(root, env = process.env) {
   if (env.TSL_LAKE) throw new Error("TSL_LAKE names another lake")
   return sha256(JSON.stringify({
-    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
+    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
     installed: installedPackages(root),
     // The run is started with this Node; the programs a test starts by name get the one of the PATH.
     tools: [process.versions, toolVersions(root, runEnvironment(env))],
@@ -548,7 +548,17 @@ export async function withScratch(root, work) {
   }
 }
 
-const MEASURE = "tsl-measure-"
+export const MEASURE = "tsl-measure-"
+
+/** Removes the folder of a run. The one with the shared modules has a folder that nobody may write to. */
+export function removeRun(folder) {
+  try {
+    chmodSync(path.join(folder, "entries"), 0o700)
+  } catch {
+    // it has none
+  }
+  rmSync(folder, { recursive: true, force: true })
+}
 
 /** Removes the folders of runs whose process was killed before it could do so. */
 export function pruneRuns(folder) {
@@ -558,7 +568,7 @@ export function pruneRuns(folder) {
     try {
       process.kill(pid, 0)
     } catch (error) {
-      if (error.code === "ESRCH") rmSync(path.join(folder, name), { recursive: true, force: true })
+      if (error.code === "ESRCH") removeRun(path.join(folder, name))
     }
   }
 }
@@ -592,7 +602,7 @@ const finished = (command, args, options) =>
  * and without them most of the time of a run is Lean. `wrap` puts a
  * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
  */
-export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal }) {
+export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal, modules = null, program = "test-record-run.mjs" }) {
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
   try {
     const log = path.join(own, "trace.log")
@@ -607,9 +617,9 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     }
     const options = clock ? { NODE_OPTIONS: `${env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`.trim() } : {}
     const startedAt = Date.now()
-    const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, "test-record-run.mjs"), file, JSON.stringify(settings)]
+    const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
     const ended = noteLive(file, env[LIVE_DIR])
-    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
+    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
     ended()
     let counts = null
     let retried = 0
@@ -618,7 +628,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
+    return { green: status === 0 && counts !== null, ended: status, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }
@@ -628,13 +638,13 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
 const leanAnswers = (env) => recordDirectoryOf("lean-probe", env)
 
 /** The folders of git for this repository: that of the worktree and the common one. */
-const gitFoldersOf = (root) => [...new Set(["--absolute-git-dir", "--git-common-dir"].map((name) => path.resolve(root, git(root, ["rev-parse", name]).trimEnd())))]
+export const gitFoldersOf = (root) => [...new Set(["--absolute-git-dir", "--git-common-dir"].map((name) => path.resolve(root, git(root, ["rev-parse", name]).trimEnd())))]
 
 /**
  * What every record names by its version: the Lean toolchains, with the program that chooses one and its notes, and
  * Node. The default toolchain (`settings.toml` of elan) is no part of it.
  */
-const toolFolders = (env) => [
+export const toolFolders = (env) => [
   ...["bin", "env", "known-projects", "tmp", "toolchains"].map((name) => path.join(env.ELAN_HOME ?? path.join(os.homedir(), ".elan"), name)),
   realpathSync(process.execPath),
   ...[leanAnswers(env)].filter((dir) => dir !== null && existsSync(dir)).map((dir) => realpathSync(dir)),
@@ -711,18 +721,24 @@ export function commitOf(root) {
  * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false, kills }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false, kills, modules = null }) {
   const harm = harmSince(kills)
-  let run = await runAlone({ root, file, settings, env, tracer, signal })
+  const folder = modules?.folder ?? null
+  let run = await runAlone({ root, file, settings, env, tracer, signal, modules: folder })
   let dated = null
   if (!run.green && again) {
     dated = "depends on the date"
-    run = await runAlone({ root, file, settings, env, tracer, clock: false, signal })
+    run = await runAlone({ root, file, settings, env, tracer, clock: false, signal, modules: folder })
   }
   if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
-  const log = readLog(run.log, { root, own: [run.own], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
+  const log = readLog(run.log, { root, own: [run.own, ...(folder === null ? [] : [folder])], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
   const tree = worktree(root)
-  const { looks, lists } = completeList(root, tree, file, log)
+  const took = modules !== null && log.looks.some((name) => modules.files.has(name))
+  // What the translation of the shared modules looked at, in place of this run.
+  const { looks, lists } = completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists] } : log)
+  // An entry can be made of a text that was there for a moment. The run read the right one, and has the wrong code: it is made again without them.
+  const since = (name, listed) => changedSince(path.resolve(root, name), modules.startedAt, listed)
+  if (took && ([...log.looks.filter((name) => modules.files.has(name)), ...modules.looks].some((name) => since(name, false)) || modules.lists.some((name) => since(name, true)))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, ignores, kills })
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
   const key = keyMaker(tree, shared, texts)({ file, looks, lists })
   const built = await builtFromSources(root, tree, log.looks, env, signal)
