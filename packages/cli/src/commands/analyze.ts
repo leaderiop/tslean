@@ -14,13 +14,14 @@ import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirLines, translatorFailureLines, type ReplayedInLean } from "../lean-comparison.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
+import { DEFECT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import type { CliExtractResult } from "../pipeline/extract.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { CORPUS, projectLayout } from "../pipeline/layout.ts"
 
-/** Exit codes: 0 report written; 2 usage/project problems. */
+/** Exit codes: 0 report written; 2 usage/project problems; 4 a defect of ts-lean met while the replay's table or oracle was made. */
 
 /** The spec-annotation diagnostics (EL-COMP-008, CCR-EL-157). */
 const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E262", "TSL-E263"])
@@ -148,6 +149,7 @@ Exit codes:
   0  report written
   2  usage error (including a bad --lean-replay value), or project refused (ill-typed: TSL-E001; strict missing:
      TSL-E002), with the located diagnostics; nothing written
+${DEFECT_HELP}
   137  (1 on Windows) before Node 22.15 and on Windows only: report written and complete, but a replayed function
      goes on that Node cannot stop, so the process ended itself; stderr says so, with the exit code it would have had
 
@@ -1126,13 +1128,13 @@ async function analyzeRun(
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). `analyze` is a test seam: the pass whose report is written. */
-export async function run(argv: readonly string[], analyze: typeof runAnalyze = runAnalyze): Promise<number> {
+export const run = failingOnDefects(async (argv: readonly string[], analyze: typeof runAnalyze = runAnalyze): Promise<number> => {
   try {
     return await analyzeAndWrite(argv, analyze)
   } finally {
     await leftEnded()
   }
-}
+})
 
 async function analyzeAndWrite(argv: readonly string[], analyze: typeof runAnalyze): Promise<number> {
   const args = parseAnalyzeArgs(argv)

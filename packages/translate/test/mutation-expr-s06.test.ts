@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { ObjectSource, TsirExpr, TsirFunction, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { flatChains } from "../src/expr.ts"
 import { functionOf, translateOne } from "./support/translate-one.ts"
+import { defectMet } from "./support/no-defects.ts"
 
 /** In-process coverage of `src/expr.ts` slice s06 (T-P2-88: `type RecordDecl` … the line before `thunkList`'s doc
  * comment) for its Stryker run. Each case states an emitter rule, read from the exact Lean the emitter writes:
@@ -111,11 +112,11 @@ describe("spreadMerge: one value per slot, later source wins", () => {
   })
 
   it("a required slot no source supplies is an internal error, never a guessed value", () => {
-    expect(() => translated(merge(ref("R"), spread(v("maybe", ref("Maybe")))))).toThrow("spreadMerge required field a has no source")
+    expect(defectMet(() => translated(merge(ref("R"), spread(v("maybe", ref("Maybe"))))))).toContain("spreadMerge required field a has no source")
   })
 
   it("a spreadMerge at a type that is not a record is an internal error", () => {
-    expect(() => translated(merge(NUM))).toThrow("spreadMerge needs a record type")
+    expect(defectMet(() => translated(merge(NUM)))).toContain("spreadMerge needs a record type")
   })
 
   it("the spread of a tuple is refused TSL-E500; of another non-record, an internal error", () => {
@@ -124,7 +125,7 @@ describe("spreadMerge: one value per slot, later source wins", () => {
       code: "TSL-E500",
       detail: "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)",
     })
-    expect(() => translated(merge(ref("R"), spread(v("n", NUM))))).toThrow("spreadMerge spread of a non-record")
+    expect(defectMet(() => translated(merge(ref("R"), spread(v("n", NUM)))))).toContain("spreadMerge spread of a non-record")
   })
 
   it("a spread value that is a bound name is read directly, with no extra let", () => {

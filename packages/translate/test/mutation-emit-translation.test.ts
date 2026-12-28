@@ -3,6 +3,7 @@ import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emissionLog, resetEmissionLog, translate } from "../src/translation.ts"
 import { MODULE } from "./support/backward-module.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
+import { defectsOf } from "./support/no-defects.ts"
 
 /** In-process coverage of the translator's one interface (`src/translation.ts`, D-05 Decisions 1 and 5) for the Stryker
  * run of the `emit` area (T-P2-76). Each case states a rule of its doc comments:
@@ -213,12 +214,14 @@ describe("more outcomes", () => {
     const forward = [...t.declarations.values()].find((d) => d.kind === "function" && d.status === "emitted" && t.oracle.find((o) => o.key === d.id)?.post.length === 0)!
     expect(forward).not.toHaveProperty("backward")
   })
-  it("an internal error of the emitter is not a refusal: translate throws", () => {
+  it("an internal error of the emitter is a refusal of its own code, TSL-E599", () => {
     // A NumOp outside the schema (hand-built): the emitter's table has no row. (The option of both nils was this probe
     // until T-P6-56 gave it a Lean carrier.)
     const bogus = { k: "num", op: "bogus", args: [lit(1), lit(2)], type: NUM, span: SPAN }
     const m = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { result: NUM, body: ret(bogus) })] })
-    expect(() => translate([m])).toThrow(/internal error: NumOp bogus/)
+    const { result, defects } = defectsOf(() => translate([m]))
+    expect(result.declarations.get("v:p.ts#f")).toMatchObject({ status: "refused", code: "TSL-E599" })
+    expect((defects[0]!.error as Error).message).toMatch(/internal error: NumOp bogus/)
   })
   it("a call of a function the program does not contain is the caller's TSL-E507", () => {
     const m = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { result: NUM, body: ret(callv("gone", [lit(1)])) })] })

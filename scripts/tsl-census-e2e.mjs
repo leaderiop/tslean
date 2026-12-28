@@ -379,6 +379,7 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli
   const verify = runCli(["verify", "--gate", "--project", tsconfig, "--workspace", workspace, "--namespace", namespace, "--report", reportFile])
   log.push(...verify.stdout.trim().split("\n"))
   if (verify.status === 2) return { census: null, problems: [`verify refused the project (exit 2): ${verify.stdout.trim()} ${verify.stderr.trim()}`], log }
+  if (verify.status === 4) return { census: null, problems: [`verify met an error of ts-lean (exit 4): ${verify.stderr.trim()}`], log }
   if ((verify.status !== 0 && verify.status !== 1) || !fs.existsSync(reportFile)) return { census: null, problems: [`verify wrote no report (exit ${verify.status}): ${verify.stderr.trim()}`], log }
   const report = JSON.parse(fs.readFileSync(reportFile, "utf8"))
   const tsirDir = path.join(workspace, "tsir")

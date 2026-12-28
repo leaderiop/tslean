@@ -6,6 +6,7 @@ import { translate } from "../src/translation.ts"
 import { readTsirGoldens } from "./support/golden-source.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { defectMet } from "./support/no-defects.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -78,13 +79,13 @@ describe("the call of an Option-typed callee is unwrapped before it is applied (
 
   it("the invariant: a callee that is still an option after the unwrap (an option of an option) is an internal error, not `Function expected`", () => {
     const nested = optionOf(optionOf(fnOf()))
-    expect(() => translateOne({ expr: callOf("l:g", num(1)) }, { params: { g: nested } })).toThrow(/ts-lean internal error: the call of l:g applies a value of an Option type \(an option of an option\)/)
+    expect(defectMet(() => translateOne({ expr: callOf("l:g", num(1)) }, { params: { g: nested } }))).toMatch(/ts-lean internal error: the call of l:g applies a value of an Option type \(an option of an option\)/)
   })
 
   it("an option of an alias of an option is the same internal error (the guard resolves aliases)", () => {
     const types = [{ k: "alias", id: "t:input.ts#M", name: "M", target: optionOf(fnOf()) } as TsirTypeDecl]
     const nested = optionOf({ k: "ref", decl: "t:input.ts#M" } as TsirType)
-    expect(() => translateOne({ expr: callOf("l:g", num(1)) }, { params: { g: nested }, types })).toThrow(/ts-lean internal error: the call of l:g applies a value of an Option type/)
+    expect(defectMet(() => translateOne({ expr: callOf("l:g", num(1)) }, { params: { g: nested }, types }))).toMatch(/ts-lean internal error: the call of l:g applies a value of an Option type/)
   })
 
   it("a local bound in the body (a `let` of an option of a function) is unwrapped like a parameter", () => {

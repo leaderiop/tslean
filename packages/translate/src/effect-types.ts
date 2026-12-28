@@ -51,8 +51,7 @@ export function channelsOf(type: TsirType, what: string, ctx: DeclarationScope):
 /** Are two TSIR types one Lean type? */
 export function sameLean(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
   if (isNeverType(a) || isNeverType(b)) return isNeverType(a) && isNeverType(b)
-  const ka = leanKey(a, ctx)
-  return ka !== undefined && ka === leanKey(b, ctx)
+  return leanKey(a, ctx) === leanKey(b, ctx)
 }
 
 /** The projection `π : R → R1` of the services record (EL-COMP-011 §4): `null` when `R1` is `R`; `fun _ => ()` for a

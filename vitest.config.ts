@@ -1,4 +1,5 @@
 import { gherkinTags, gherkinWatchTriggers } from "@effect-cucumber/vitest"
+import path from "node:path"
 import { configDefaults, defineConfig } from "vitest/config"
 import type { TestSequencer, TestSpecification, Vitest } from "vitest/node"
 import { checkProfile, excludedTests } from "./scripts/lib/check-profile.mjs"
@@ -33,6 +34,7 @@ export const TEST_INCLUDE = ["features/**/*.steps.test.ts", "tests/**/*.test.ts"
 export const GHERKIN_INCLUDE = ["features/**/*.steps.test.ts"]
 
 export const SPAWNING_TESTS = [
+  "packages/cli/test/a-defect-is-loud.test.ts",
   "packages/cli/test/analyze-bigint.test.ts",
   "packages/cli/test/analyze-lean-replay.test.ts",
   "packages/cli/test/analyze-type-valid.test.ts",
@@ -623,6 +625,9 @@ const workersOf = { spawning: spawnWorkers, stress: unitWorkers, unit: unitWorke
  */
 const profileExclude = excludedTests(checkProfile())
 
+/** The setup of every test file (T-P6-464). */
+const NO_DEFECTS = path.join(import.meta.dirname, "packages/translate/test/support/no-defects.ts")
+
 export default defineConfig({
   test: {
     isolate: false,
@@ -634,6 +639,8 @@ export default defineConfig({
         name: definition.name,
         include: [...definition.include],
         exclude: [...definition.exclude, ...profileExclude],
+        // A test that meets an error of the translator (`TSL-E599`) and does not ask for it fails (T-P6-464).
+        setupFiles: [NO_DEFECTS],
         fileParallelism: !serial && definition.name !== "gherkin",
         maxWorkers: serial ? 1 : workersOf[definition.name],
         // Every project reads its bounds from TIMEOUTS (tests/vitest-projects.test.ts rule (e) fails on a project without one).

@@ -257,7 +257,7 @@ describe("refusals", () => {
       expect(code).toMatch(/^TSL-E5\d\d$/)
       expect(text.length).toBeGreaterThan(20)
     }
-    expect(Object.keys(TRANSLATOR_CODES)).toEqual(["TSL-E500", "TSL-E501", "TSL-E502", "TSL-E503", "TSL-E504", "TSL-E505", "TSL-E506", "TSL-E507", "TSL-E508", "TSL-E509", "TSL-E511", "TSL-E512"])
+    expect(Object.keys(TRANSLATOR_CODES)).toEqual(["TSL-E500", "TSL-E501", "TSL-E502", "TSL-E503", "TSL-E504", "TSL-E505", "TSL-E506", "TSL-E507", "TSL-E508", "TSL-E509", "TSL-E511", "TSL-E512", "TSL-E599"])
   })
 })
 

@@ -26,6 +26,7 @@ export const TRANSLATOR_CODES = {
   "TSL-E509": "A thrown value's type has no `tsl-value/0` form (null, bigint, a function, an option of null, an alias-only cycle, or a refused declaration).",
   "TSL-E511": "The declaration mentions a declaration of another module on the same import cycle; a Lean import cannot be cyclic.",
   "TSL-E512": "A value flows into a declared type the translation cannot convert to.",
+  "TSL-E599": "ts-lean met an error of its own in this declaration. It is a defect of ts-lean, not of the program.",
 } as const
 
 export type TranslatorCode = keyof typeof TRANSLATOR_CODES

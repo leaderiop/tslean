@@ -3,6 +3,8 @@ import { programFlowContext } from "@ts-lean/tsir"
 import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
+import { MOST_DEFECTS, defectLog, defectOf } from "./defects.ts"
+import type { Defect } from "./defects.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
 import { atHeldTypes } from "./held-types.ts"
@@ -119,10 +121,12 @@ export interface Translation {
   readonly declarations: ReadonlyMap<string, DeclarationOutcome>
   /** The DRT oracle's dispatch table. */
   readonly oracle: readonly OracleEntry[]
+  /** The declarations refused `TSL-E599`, each with the error that was thrown. A command that reads a translation says each. */
+  readonly defects: readonly Defect[]
 }
 
-/** Every declaration the emitter attempted, in order, since the last {@link resetEmissionLog}: the single-emission
- * counter. Test-only: exported from this module, never from the package. */
+/** Every declaration the emitter attempted, in order, since the last {@link resetEmissionLog}, a run that a defect ended left out:
+ * the single-emission counter. Test-only: exported from this module, never from the package. */
 export const emissionLog: string[] = []
 export function resetEmissionLog(): void {
   emissionLog.length = 0
@@ -134,12 +138,28 @@ const withMissingCallees = (context: ProgramFlowContext): ProgramFlowContext => 
 
 type Attempt<T> = { readonly emitted: T } | { readonly refusal: DeclRefusal }
 
-function attempt<T>(emit: () => T): Attempt<T> {
+/** Ends a run at the first defect: what the error left half done (names handed out, shapes begun) is never read. */
+class DefectFound extends Error {
+  readonly defect: Defect
+  constructor(defect: Defect) {
+    super("a defect of the translator")
+    this.defect = defect
+  }
+}
+
+/** Tries `emit` for the declaration `id`. `known`: the defects of the runs before; a declaration of one is refused, and its
+ * names are handed out, so that the order of the others stands. */
+function attempt<T>(id: string, module: string, emit: () => T, lean: LeanNames, known: ReadonlyMap<string, Defect>): Attempt<T> {
+  const defect = known.get(id)
+  if (defect !== undefined) {
+    lean.forDeclaration(id)
+    return { refusal: { code: "TSL-E599", detail: defect.detail } }
+  }
   try {
     return { emitted: emit() }
   } catch (error) {
     if (error instanceof TranslatorRefusal) return { refusal: { code: error.code, detail: error.detail } }
-    throw error
+    throw new DefectFound(defectOf(id, module, error))
   }
 }
 
@@ -154,7 +174,8 @@ interface ModuleEmission {
 /** Attempt every declaration of `module` once, in emit order: callees first over functions AND constants, the constants
  * that name no function of the module first in source order (T-OUT-13). The order is observable: the module's fresh
  * counter hands out `add_3`, `loop_12`, … in it, and `LeanNames.forDeclaration` refuses any other. */
-function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ModuleEmission {
+function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext, known: ReadonlyMap<string, Defect>): ModuleEmission {
+  const tried = <T>(id: string, emit: () => T): Attempt<T> => attempt(id, module.path, emit, lean, known)
   const constants = new Map<string, Attempt<ConstantEmission>>()
   const functions = new Map<string, Attempt<FunctionEmission>>()
   const constantById = new Map(module.constants.map((c) => [c.id as string, c]))
@@ -166,15 +187,15 @@ function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, 
       const constant = constantById.get(id)
       if (constant !== undefined) {
         constants.set(id, group.recursive
-          ? attempt(() => {
+          ? tried(id, () => {
             // Hand out the names first (the emission order is checked), then refuse: Lean cannot define a constant on a cycle.
             lean.forDeclaration(id)
             const others = group.members.filter((m) => m !== id).map((m) => `\`${idName(m)}\``)
             throw new TranslatorRefusal("TSL-E500", `is on a reference cycle${others.length === 0 ? " with itself" : ` with ${others.join(", ")}`}: Lean cannot define a constant mutually with other definitions (a value has no \`partial_fixpoint\`)`)
           })
-          : attempt(() => emitConstant(constant, program, lean, flowContext)))
+          : tried(id, () => emitConstant(constant, program, lean, flowContext)))
       }
-      else functions.set(id, attempt(() => emitFunction(functionById.get(id)!, group.recursive, program, lean, flowContext)))
+      else functions.set(id, tried(id, () => emitFunction(functionById.get(id)!, group.recursive, program, lean, flowContext)))
     }
   }
   return { module, order, constants, functions }
@@ -244,17 +265,39 @@ const headerLine = (comment: string): string => `-- ${lineCommentText(comment)}`
 const text = (lines: readonly string[]): string => `${lines.join("\n")}\n`
 
 const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefusal[]): Translation => (
-  { root, projectRefusals, files: {}, modules: new Map(), declarations: new Map(), oracle: [] }
+  { root, projectRefusals, files: {}, modules: new Map(), declarations: new Map(), oracle: [], defects: [] }
 )
 
-/** Translate `modules` as one program. Throws for a module that was read from its text and not decoded: a type that is written once would
- * be a declaration of the program (T-P6-382). */
+/** Translate `modules` as one program.
+ *
+ * An error that is no refusal, met while a function or a constant is emitted, refuses that declaration alone (T-P6-464). The program
+ * is then translated again from its modules with the declaration refused, so the result does not depend on where the error came. An
+ * error met anywhere else ends the run, and so does one declaration more than {@link MOST_DEFECTS}.
+ *
+ * Throws for a module that was read from its text and not decoded: a type that is written once would be a declaration of the program
+ * (T-P6-382). */
 export function translate(modules: readonly TsirModule[], options: TranslateOptions = {}): Translation {
   const root = options.root ?? DEFAULT_LEAN_ROOT
   const written = modules.find((module) => openSharedTypes(module) !== module)
   if (written !== undefined) throw new Error(`ts-lean internal error: ${written.path} is as it is written: decodeTsirModule makes the module of it`)
   // What is made of a record that a type predicate claims has more fields is typed by the record (T-P6-225).
   const held = atHeldTypes(atKnownVoids(modules))
+  const known = new Map<string, Defect>()
+  for (;;) {
+    try {
+      return translateHeld(held, root, known)
+    } catch (error) {
+      if (!(error instanceof DefectFound)) throw error
+      defectLog.push(error.defect)
+      if (known.size === MOST_DEFECTS) {
+        throw new Error(`ts-lean internal error: more than ${MOST_DEFECTS} declarations met an error of ts-lean, the last ${error.defect.id}: ${error.defect.detail}`, { cause: error.defect.error })
+      }
+      known.set(error.defect.id, error.defect)
+    }
+  }
+}
+
+function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known: ReadonlyMap<string, Defect>): Translation {
   const program = indexProgram(held.modules)
   // Throws when `root` cannot be a root namespace.
   const lean = leanNames(program, root)
@@ -269,7 +312,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   // The context every declaration's flows are enumerated in (D-02 Decision 3): built once per translation.
   const flowContext = withMissingCallees(programFlowContext(program.modules))
   for (const module of program.modules) {
-    const emission = emitModule(module, program, lean, flowContext)
+    const emission = emitModule(module, program, lean, flowContext, known)
     emissions.set(module.path, emission)
     for (const table of [emission.constants, emission.functions]) {
       for (const [id, tried] of table) if ("refusal" in tried) local.set(id, tried.refusal)
@@ -378,5 +421,5 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   const paths = program.modules.map((m) => m.path)
   const rootImports = [`import ${lean.external}`, `import ${lean.shapes}`, ...paths.map((m) => `import ${lean.module(m).lean}`)]
   files[`${root}.lean`] = text(rootImports)
-  return { root, projectRefusals: [], files, modules: outcomes, declarations, oracle: oracle.table }
+  return { root, projectRefusals: [], files, modules: outcomes, declarations, oracle: oracle.table, defects: [...known.values()] }
 }

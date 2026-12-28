@@ -247,11 +247,10 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
   if (typeKey(src, true) === typeKey(dst, true)) return "identity"
-  const sameLean = leanKey(src, scope)
   // Two types with one Lean type are one value, unless a function inside them differs in being a REST function: it is called
   // with a packed list at each call site, while the other takes its arguments one for one (`tsir/0.6`, T-CHK-25). A
   // rest function and a one-list-parameter function have the same Lean type and are different calling conventions.
-  if (sameLean !== undefined && sameLean === leanKey(dst, scope) && restMarks(src, scope) === restMarks(dst, scope)) return "identity"
+  if (leanKey(src, scope) === leanKey(dst, scope) && restMarks(src, scope) === restMarks(dst, scope)) return "identity"
 
   // A `never` value (the success of `yield* Effect.fail(e)`, T-P5-03b) lands anywhere: control never reaches the landing.
   if (isNeverType(src)) return { apply: (term) => `(_root_.Empty.elim ${term})`, absent: [] }

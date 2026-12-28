@@ -139,6 +139,8 @@ async function measureLibrary(repoRoot, name, scratch) {
   try {
     const golden = readTsirGoldens(outDir)
     const { translation: t } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: LEAN_ROOT })
+    // An error of the translator itself is no result to count: it can depend on the machine (T-P6-464).
+    if (t.defects.length > 0) throw t.defects[0].error
     translation = [...t.declarations.values()].map((d) =>
       d.status === "emitted" ? { id: d.id, kind: d.kind, status: "emitted" } : { id: d.id, kind: d.kind, status: "refused", code: d.code, detail: d.detail },
     )

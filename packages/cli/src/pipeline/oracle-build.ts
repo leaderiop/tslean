@@ -6,6 +6,7 @@ import { translate } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { writeLeanTree } from "../corpus.ts"
 import { prepareWorkspace, readLakefile } from "../lean/index.ts"
+import { sayingDefects } from "./defects.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import { boundedToolchain, buildOracle, buildOracleAsync, isOracleCommand, noRepositoryReason, toolchainProblem } from "./drt-corpus.ts"
 import type { OracleBuildOptions } from "./drt-corpus.ts"
@@ -47,7 +48,7 @@ function prepareProgramOracle(program: OracleProgram, dir: string): { readonly u
   const root = PROJECT_LEAN_ROOT
   let files: Readonly<Record<string, string>>
   try {
-    const translation = translate(program.modules, { root })
+    const translation = sayingDefects(translate(program.modules, { root }))
     if (translation.projectRefusals.length > 0) return unavailableBecause([`the program does not translate: ${translation.projectRefusals[0]!.code} ${translation.projectRefusals[0]!.message}`])
     files = translation.files
   } catch (error) {

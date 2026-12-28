@@ -164,7 +164,9 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
       try {
         done = nested(run, s.body, scope, fr)
       } catch (error) {
-        if (!(error instanceof Thrown) || s.handler === null) {
+        // Anything but a throw of the program ends the run where it is: a finalizer that ran after it could throw something else.
+        if (!(error instanceof Thrown)) throw error
+        if (s.handler === null) {
           if (s.finalizer !== null) nested(run, s.finalizer, scope, fr)
           throw error
         }

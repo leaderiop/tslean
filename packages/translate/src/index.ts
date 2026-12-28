@@ -6,6 +6,7 @@
  * package (`scripts/check-translate-imports.mjs`). */
 
 export { translate } from "./translation.ts"
+export type { Defect } from "./defects.ts"
 export type { DeclarationOutcome, ModuleOutcome, OracleEntry, ProjectRefusal, TranslateOptions, TranslatorCode, Translation } from "./translation.ts"
 export { DEFAULT_LEAN_ROOT, leanRootProblem } from "./lean-names.ts"
 export type { SourceOperation } from "./operations.ts"

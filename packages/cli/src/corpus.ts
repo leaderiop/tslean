@@ -26,6 +26,7 @@ import type { GoldenManifest, GoldenSchemaDomain, SourceSpan, TsirModule } from 
 import { GOLDEN_VERSION, GoldenError, PROGRAM_INDEX, SCHEMA_VERSION, decodeGoldens, goldenFileName, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { buildSourceMap, renderSourceMap, translate } from "@ts-lean/translate"
 import type { Translation } from "@ts-lean/translate"
+import { sayingDefects } from "./pipeline/defects.ts"
 import { CORPUS } from "./pipeline/layout.ts"
 
 export { GOLDEN_VERSION, PROGRAM_INDEX, goldenFileName }
@@ -180,7 +181,7 @@ export function leanCorpusTranslation(
   const ordered = [...decoded].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   if (options.reverse === true) ordered.reverse()
   const covered = ordered.filter((mod) => mod.path.startsWith(prefix))
-  const translation = translate(covered, { root })
+  const translation = sayingDefects(translate(covered, { root }))
   if (translation.projectRefusals.length > 0) {
     const layout = translation.projectRefusals.filter((r) => r.code === LAYOUT_CODE)
     const refusals = layout.length > 0 ? layout : translation.projectRefusals

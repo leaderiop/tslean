@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import { DEFAULT_LEAN_ROOT, leanRootProblem } from "@ts-lean/translate"
+import { DEFECT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
 import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusFiles, readTsirGoldens, writeLeanTree } from "../corpus.ts"
 
@@ -78,9 +79,10 @@ Exit codes:
   1  some declarations refused by the translator (listed; files written)
   2  input refused (usage error, unreadable or undecodable TSIR, a module
      the generated layout cannot hold (TSL-E510), a foreign file under <Root>/)
-  3  --check: a stale, missing or orphan file`
+  3  --check: a stale, missing or orphan file
+${DEFECT_HELP}`
 
-export async function runTranslate(argv: readonly string[]): Promise<number> {
+export const runTranslate = failingOnDefects(async (argv: readonly string[]): Promise<number> => {
   const args = parseTranslateArgs(argv)
   if (typeof args === "string") {
     console.error(`error: ${args}`)
@@ -143,7 +145,7 @@ export async function runTranslate(argv: readonly string[]): Promise<number> {
     `translate: ${golden.modules.length} modules, ${translated} declarations translated, ${translatorRefused.length} refused by the translator, ${frontRefused} refused by the front end (not in TSIR); ${args.check ? "files identical" : `${Object.keys(files).length} files written under ${args.out}${removed.length === 0 ? "" : `, ${removed.length} removed`}`}`,
   )
   return translatorRefused.length > 0 ? 1 : 0
-}
+})
 
 /** Canonical CLI entry point (see main.ts dispatcher). */
 export const run = runTranslate

@@ -28,8 +28,7 @@ export function sameTypeText(a: TsirType, b: TsirType, ctx: DeclarationScope): b
 
 /** Is a Lean value of the one type a value of the other, called in the same way ({@link sameCalls})? */
 export function sameLeanType(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
-  const key = leanKey(a, ctx)
-  return key !== undefined && key === leanKey(b, ctx) && sameCalls(a, b, ctx)
+  return leanKey(a, ctx) === leanKey(b, ctx) && sameCalls(a, b, ctx)
 }
 
 /** The tag literal (string or boolean) the record type `type` holds in its required field `tagField`, if any. */

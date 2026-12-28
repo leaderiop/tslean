@@ -96,7 +96,9 @@ const stages = {
   async translate({ tsir }) {
     const { translate } = await import(path.join(root, "packages/translate/src/index.ts"))
     const { decodeTsirProgram } = await import(path.join(root, "packages/tsir/src/index.ts"))
-    const { files, ...rest } = translate(decodeTsirProgram(JSON.parse(readBlob(store, tsir))).modules)
+    const { files, defects = [], ...rest } = translate(decodeTsirProgram(JSON.parse(readBlob(store, tsir))).modules)
+    // An error of the translator itself is no answer to keep: it can depend on the stack that is left (T-P6-464).
+    if (defects.length > 0) throw defects[0].error
     return { text: keep(spell(files)), outcome: keep(lines(rest).join("\n")) }
   },
 }

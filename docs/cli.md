@@ -78,6 +78,15 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   `--lake-timeout` to shorten that wait. SIGKILL cannot be handled and leaves
   those directories behind; they are safe to delete.
 
+**An error of ts-lean itself (`translate`, `verify`, `drt`, `analyze`).** When
+the translator meets an error of its own in a function or a constant, it refuses
+that declaration with `TSL-E599`, prints `ts-lean internal error: TSL-E599
+<declaration>: <what happened>` on standard error, and goes on. The command then
+exits **4**, also where a refusal would let it pass: `verify` fails its translation step and
+writes its report, `drt` compares nothing. This is a defect of ts-lean, so please report
+it. Where the message says that the stack ran out, a larger stack (`node
+--stack-size=<KB>`) can help.
+
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 
 `ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]

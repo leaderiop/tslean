@@ -61,6 +61,7 @@ export async function buildEmittedLoops() {
   if (mod === undefined) throw new Error(`gen-loop-examples: ${REL} not extracted`)
   const translation = translate([mod], { root: ROOT })
   if (translation.projectRefusals.length > 0) throw new Error(`gen-loop-examples: refused: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
+  if (translation.defects.length > 0) throw new Error(`gen-loop-examples: TSL-E599 ${translation.defects.map((d) => `${d.id}: ${d.detail}`).join("; ")}`)
   const translated = afterHeader(translation.files[translation.modules.get(REL).file])
   const externals = translation.files[`${ROOT}/External.lean`]
   const shapes = translation.files[`${ROOT}/Shapes.lean`]

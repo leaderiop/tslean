@@ -13,6 +13,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { ENDS, numberTerm, optionTerm, scalarTerm, stringTerm, thrownTest } from "./support/value-printer.ts"
+import { defectMet } from "./support/no-defects.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -363,7 +364,7 @@ describe("a required field that only optional spreads give", () => {
     const wide = { k: "record", id: tid("Need"), name: "Need", fields: [{ name: "b", type: NUM, optional: false }], exact: true } as TsirTypeDecl
     const slot = { ...wide, id: tid("Slot"), name: "Slot", fields: [{ name: "b", type: NUM, optional: true }] } as TsirTypeDecl
     const merged = (n: number): TsirExpr => field(e("spreadMerge", rec("Need"), { sources: range(n).map(() => ({ k: "spread", value: object("Slot", []) })) }), "b", NUM)
-    for (const n of [2, 9]) expect(() => translate([moduleOf(REL, { types: [wide, slot], functions: [fn("f", [], NUM, [ret(merged(n))])] })]), String(n)).toThrow("has only optional sources")
+    for (const n of [2, 9]) expect(defectMet(() => translate([moduleOf(REL, { types: [wide, slot], functions: [fn("f", [], NUM, [ret(merged(n))])] })])), String(n)).toContain("has only optional sources")
   })
 })
 

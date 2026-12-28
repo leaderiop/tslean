@@ -29,7 +29,7 @@
 
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { leanCorpusFiles, readTsirGoldens } from "../packages/cli/src/corpus.ts"
+import { leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { CORPUS } from "../packages/cli/src/pipeline/layout.ts"
 
 const CORPUS_ROOT = CORPUS.leanRoot
@@ -40,7 +40,7 @@ const ROOT_FILE = `${CORPUS_ROOT}.lean`
 /** Translate the golden modules (one Lean file per app module — lake maps a
  * module name to exactly one file). The goldens are read through the strict
  * decoder at the manifest's version; the translation itself is
- * `leanCorpusFiles` (`packages/cli/src/corpus.ts`), shared with
+ * `leanCorpusTranslation` (`packages/cli/src/corpus.ts`), shared with
  * `ts-lean translate` / `ts-lean verify` (T-P2-10). Keys are relative to
  * `lean/TsLeanCorpus`, except the root `TsLeanCorpus.lean`. */
 export function buildCorpus({ reverse = false } = {}) {
@@ -50,7 +50,9 @@ export function buildCorpus({ reverse = false } = {}) {
   } catch (e) {
     throw new Error(`gen-corpus-lean: ${e instanceof Error ? e.message : String(e)}`)
   }
-  const generated = leanCorpusFiles(golden.manifest, golden.modules, { reverse, root: CORPUS_ROOT })
+  const { files: generated, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { reverse, root: CORPUS_ROOT })
+  // The corpus is committed: an error of the translator itself is no part of it (T-P6-464).
+  if (translation.defects.length > 0) throw new Error(`gen-corpus-lean: TSL-E599 ${translation.defects.map((d) => `${d.id}: ${d.detail}`).join("; ")}`)
   const files = {}
   for (const [rel, content] of Object.entries(generated)) {
     files[rel === ROOT_FILE ? rel : rel.slice(`${CORPUS_ROOT}/`.length)] = content

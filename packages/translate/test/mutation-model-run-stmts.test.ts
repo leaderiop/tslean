@@ -185,3 +185,13 @@ describe("forms Lean's evaluator does not reduce, and the budgets", () => {
     expect(body([letOf("h", f), ret(call("l:h"))], option(NUM))).toBe(`undefined`)
   })
 })
+
+describe("an error of the translator in a `try` (T-P6-464)", () => {
+  it("is not hidden by what the `finally` throws", () => {
+    // The run reads the value of the literal, and meets an error there that no program throws.
+    const broken = Object.defineProperty(lit(1), "value", { enumerable: true, get: () => { if (new Error().stack!.includes("/model-run/")) throw new RangeError("planted"); return 1 } })
+    for (const handler of [null, [ret(lit(2))]]) expect(() => body([tryOf([ret(broken)], handler, [throwOf(lit(3))])])).toThrow(RangeError)
+    // What the program throws itself is another matter: the `finally` runs.
+    expect(body([tryOf([throwOf(lit(1))], [ret(lit(2))], [exprStmt(one())])])).toBe(`2`)
+  })
+})

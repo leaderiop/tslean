@@ -16,6 +16,7 @@ import type { FunctionReport } from "@ts-lean/drt"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, toolchainHint } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
+import { DEFECT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
 import { byString, entryOf, indexMaps, toPosix, tsPath } from "../pipeline/locate.ts"
@@ -200,6 +201,7 @@ Exit codes:
   2  usage error, or the project was refused before anything was checked
      (e.g. ill-typed: TSL-E001 at its TypeScript location), or the Lean
      toolchain is missing, the wrong version or did not answer in time
+${DEFECT_HELP}
 
 SIGINT/SIGTERM kill the lake the run started, remove the generated workspace
 if this run created it, write no report and end the process with the signal.
@@ -1009,7 +1011,7 @@ function firstMissing(dir: string): string | null {
 }
 
 /** `ts-lean verify`: arguments → a {@link VerifyTarget} → `runVerifyPipeline` → the report. */
-export async function runVerify(argv: readonly string[], deps: VerifyDeps = {}): Promise<number> {
+export const runVerify = failingOnDefects(async (argv: readonly string[], deps: VerifyDeps = {}): Promise<number> => {
   const args = parseVerifyArgs(argv)
   if (typeof args === "string") {
     console.error(`error: ${args}`)
@@ -1034,7 +1036,7 @@ export async function runVerify(argv: readonly string[], deps: VerifyDeps = {}):
   } finally {
     guard.dispose()
   }
-}
+})
 
 async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: number, guard: InterruptGuard): Promise<number> {
   const root = resolve(args.root)

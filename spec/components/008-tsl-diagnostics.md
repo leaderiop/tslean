@@ -495,5 +495,37 @@ Negative tests: `packages/translate/test/convert.test.ts`,
 | --- | --- | --- | --- | --- |
 | `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, tuple, map, function value, the unwrap of `x!` or `x as T`, the union-arm projection of `s as V`) can turn into it. | `const xs: readonly number[] = pair` with `pair: readonly [number, number]` | Give the value the declared type (build it where it is declared), or change the declared type. |
 
-`TSL-E513`–`TSL-E599` are reserved for the translator lane and MUST NOT be
+### An error of the translator itself (`TSL-E599`)
+
+`TSL-E599` (T-P6-464, CCR-EL-491) is a defect of ts-lean and says nothing of the
+program. `translate()` met an error that is no refusal, a violated invariant or a stack
+overflow, while it emitted one function or constant. That declaration is
+refused, its users are refused `TSL-E507`, and the rest of the program is what it
+is when the declaration is refused for any other reason. For that the program is
+translated again from its modules with the declaration refused, so nothing that
+the error left half done is read (`packages/translate/src/translation.ts`).
+
+- **Limit.** Each such declaration costs a part of a translation. More than 20
+  of them in one program end the run.
+- **Loud.** Every command that reads a translation says each such declaration on
+  standard error (`ts-lean internal error: TSL-E599 <id>: <detail>`) and ends
+  with exit code 4, also where a refusal lets it pass. The translation step of
+  `verify` fails, in its report too. `drt` compares nothing. `analyze` writes its
+  report. What generates a committed file writes nothing.
+- **Stack.** How deep a declaration can be before the stack runs out depends on
+  the machine and on what called ts-lean. The detail then says that it was the stack
+  and no gap in the coverage. No committed file and no kept result holds the code.
+- **Not covered.** An error outside the emission of a function or a constant ends
+  the run: in the types, the codecs, the oracle, the passes before the emission,
+  the layout and the link.
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E599` | translate | ts-lean met an error of its own in this declaration. It is a defect of ts-lean, not of the program. | None is known: a program that shows one is a bug report. | Report it with the declaration. Where the detail says that the stack ran out, split the declaration or give Node a larger stack (`--stack-size`). |
+
+Negative tests: `packages/translate/test/a-defect-refuses-one-declaration.test.ts`,
+`packages/translate/test/emission-throw-sweep.test.ts` and
+`packages/cli/test/a-defect-is-loud.test.ts`.
+
+`TSL-E513`–`TSL-E598` are reserved for the translator lane and MUST NOT be
 emitted until registered here.

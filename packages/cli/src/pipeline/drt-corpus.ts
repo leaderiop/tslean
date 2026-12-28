@@ -11,6 +11,7 @@ import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-
 import { DEFAULT_LEAN_ROOT, translate } from "@ts-lean/translate"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
+import { sayingDefects } from "./defects.ts"
 import { step } from "./steps.ts"
 import type { StepOutcome } from "./steps.ts"
 
@@ -39,7 +40,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   const codec = valueCodec(programTypeTable(modules))
   const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
   // The table is the same under every root: the oracle this command runs is the corpus's.
-  const functions = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.map((e): DrtFunction => {
+  const functions = sayingDefects(translate(modules, { root: DEFAULT_LEAN_ROOT })).oracle.map((e): DrtFunction => {
     const fn = byId.get(e.key)
     const mutated = new Set<string>(fn?.effects.mutatesParams ?? [])
     return {

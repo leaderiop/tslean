@@ -1,0 +1,116 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { defectLog } from "../../translate/test/support/no-defects.ts"
+import { plant } from "../../translate/test/support/planted.ts"
+import { run as runAnalyzeCommand } from "../src/commands/analyze.ts"
+import type { runAnalyze } from "../src/commands/analyze.ts"
+import { runDrtCommand } from "../src/commands/drt.ts"
+import { runTranslate } from "../src/commands/translate.ts"
+import { runVerify } from "../src/commands/verify.ts"
+import { readTsirGoldens } from "../src/corpus.ts"
+import type { LeanToolchain } from "../src/lean/index.ts"
+import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
+import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
+import { REPO } from "./support/verify-run.ts"
+
+/** T-P6-464: an error of the translator itself is said on standard error by every command that meets it, and the command ends with 4, also
+ * where a refusal lets it pass. */
+
+const root = mkdtempSync(join(tmpdir(), "tsl-defect-"))
+const project = join(root, "project")
+const TSCONFIG = join(project, "tsconfig.json")
+const TSIR = join(root, "extracted/tsir")
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+const BROKEN = "v:m.ts#broken"
+const EQ = "v:apps/matcher-union.ts#eq"
+/** No declaration of a program: nothing throws. */
+const NONE = "v:m.ts#none"
+const said = (id: string): string => `ts-lean internal error: TSL-E599 ${id}: a defect of ts-lean, not of the program: planted`
+
+beforeAll(async () => {
+  mkdirSync(project)
+  writeFileSync(TSCONFIG, JSON.stringify({ compilerOptions: { strict: true, target: "es2022", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["m.ts"] }))
+  writeFileSync(join(project, "m.ts"), "export const broken = (n: number): number => n + 1\nexport const user = (n: number): number => broken(n)\nexport const other = (n: number): number => n * 2\n")
+  const target = projectTarget(REPO, TSCONFIG, { workspace: join(root, "extracted"), namespace: "TsLeanProject", proofs: null })
+  if ("problem" in target) throw new Error(target.problem)
+  expect((await target.extract()).status).toBe("pass")
+}, 60_000)
+
+/** What a command does when the translator throws in the declaration `id`: its exit code and the lines on each stream. */
+async function met(id: string, run: () => Promise<number>): Promise<{ readonly code: number; readonly out: readonly string[]; readonly err: readonly string[] }> {
+  const out: string[] = []
+  const err: string[] = []
+  const keep = (lines: string[]) => (...parts: unknown[]): void => void lines.push(parts.map(String).join(" "))
+  const spies = [vi.spyOn(console, "log").mockImplementation(keep(out)), vi.spyOn(console, "error").mockImplementation(keep(err))]
+  const { stop } = plant(new Map([[id, { at: "named", error: () => new Error("planted") }]]))
+  try {
+    return { code: await run(), out, err }
+  } finally {
+    stop()
+    for (const spy of spies) spy.mockRestore()
+    defectLog.splice(0)
+  }
+}
+
+/** A toolchain whose build fails without a word: what `verify` says is then of the other steps. */
+const toolchain: LeanToolchain = { id: "recorded:none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), elaborate: () => ({ exit: 1, diagnostics: [], lines: [] }), version: () => "" }
+
+describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
+  it("translate says it on standard error and ends with 4; the rest is written, and without it the program ends with 0", async () => {
+    const run = (...more: string[]) => () => runTranslate(["--tsir", TSIR, "--out", join(root, "lean"), "--namespace", "TsLeanProject", ...more])
+    const { code, out, err } = await met(BROKEN, run())
+    expect({ code, err }).toEqual({ code: 4, err: [said(BROKEN)] })
+    expect(out).toContainEqual(expect.stringMatching(/TSL-E599 v:m\.ts#broken: refused by the translator$/))
+    expect(out).toContainEqual(expect.stringMatching(/TSL-E507 v:m\.ts#user: refused by the translator$/))
+    expect(readFileSync(join(root, "lean/TsLeanProject/M.lean"), "utf8")).toMatch(/def other\b/)
+    // The command before is forgotten.
+    expect(await met(NONE, run())).toMatchObject({ code: 0, err: [] })
+    // Stale files (3) do not hide it.
+    expect((await met(BROKEN, run("--check"))).code).toBe(4)
+  })
+
+  it.each([["verify", []], ["verify --gate", ["--gate"]]])("%s fails its translation step at the declaration, in the report too, and ends with 4", { timeout: 120_000 }, async (_, more) => {
+    const run = (report: string) => () => runVerify([...more, "--root", REPO, "--project", TSCONFIG, "--workspace", join(root, "ws"), "--report", join(root, report)], { toolchain: () => toolchain })
+    const { code, err } = await met(BROKEN, run("report.json"))
+    expect({ code, err }).toEqual({ code: 4, err: [said(BROKEN)] })
+    const report = JSON.parse(readFileSync(join(root, "report.json"), "utf8"))
+    expect(report.verdict).toBe("fail")
+    expect(report.steps[1]).toMatchObject({ step: "translate", status: "fail", failures: [{ message: said(BROKEN), lean: null, theorem: null, ts: [{ decl: BROKEN, line: 1 }] }] })
+    expect(report.steps[1].failures[0].ts[0].file).toMatch(/m\.ts$/)
+    expect(report.declarations.find((d: { id: string }) => d.id === BROKEN).translation).toMatchObject({ status: "refused", codes: ["TSL-E599"] })
+    // Without it the step passes, and the build decides.
+    expect(await met(NONE, run("without.json"))).toMatchObject({ code: 1, err: [] })
+    expect(JSON.parse(readFileSync(join(root, "without.json"), "utf8")).steps[1]).toMatchObject({ step: "translate", status: "pass", failures: [] })
+  })
+
+  it("the corpus fails its translation step for the defect itself, beside the stale files", async () => {
+    const target = corpusTarget(REPO, { lakeRoot: REPO, proofs: "TsLeanProofs" })
+    let step: ReturnType<typeof target.translate> | undefined
+    await met(EQ, async () => ((step = target.translate(null)), 0))
+    expect(step!.status).toBe("fail")
+    expect(step!.failures.at(-1)).toMatchObject({ message: said(EQ), ts: [{ decl: EQ, file: expect.stringMatching(/apps\/matcher-union\.ts$/) }] })
+  })
+
+  it("drt compares nothing and ends with 4", async () => {
+    expect(await met(EQ, () => runDrtCommand(["--root", REPO, "--no-build", "--out", join(root, "drt")]))).toEqual({ code: 4, err: [said(EQ)], out: [] })
+  })
+
+  it("analyze ends with 4, the defect said once though two translations have it", async () => {
+    const { modules } = readTsirGoldens(TSIR)
+    const analyze = (async () => {
+      for (const again of [0, 1]) {
+        const { stop } = plant(new Map([[BROKEN, { at: "named", error: () => new Error("planted") }]]))
+        try {
+          expect(corpusFunctions(modules, project).functions.find((f) => f.key === BROKEN)?.refused, String(again)).toMatch(/TSL-E599/)
+        } finally {
+          stop()
+        }
+      }
+      throw new Error("no report")
+    }) as unknown as typeof runAnalyze
+    expect(await met(NONE, () => runAnalyzeCommand([], analyze))).toMatchObject({ code: 4, err: [said(BROKEN), "no report"] })
+  })
+})
