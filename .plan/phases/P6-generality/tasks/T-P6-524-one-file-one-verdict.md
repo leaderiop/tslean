@@ -48,6 +48,9 @@ Not run, refused by the safety check. The evidence is the rows, and that the row
 A file that was red is no difference when all of this holds; else the reuse goes off as before:
 1. a test of it was red, and the load was above the guard of the queue all the time that its tests ran; an unknown load or time is no such load. The log names the lowest load;
 2. alone, on the same tree, it is green at the first try, with the counts of its record.
+3. no file of the tree was edited since the check began, also none of the plan: an edit can repair what the record missed.
+
+A file whose `beforeAll` runs into its time limit has no red test, so its time is unknown and it still switches the reuse off, though it is a usual form of a load flake. That is the safe side.
 
 A file that was green with other counts, or did not run, is a difference as before. The check stays red for a red test in any case.
 
