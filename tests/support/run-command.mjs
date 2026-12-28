@@ -57,6 +57,9 @@ function endFamily(mark) {
   return stopped.size
 }
 
+const written = (command, args) => [command, ...args].join(" ").slice(0, 400)
+const said = ({ stdout, stderr }) => [["stdout", stdout], ["stderr", stderr]].filter(([, text]) => text).map(([name, text]) => `\n--- the end of its ${name}\n${text.slice(-2000)}`).join("")
+
 /** Runs `command` and answers `{ code, stdout, stderr }`. It throws a `CommandFailure` when the command did not end by itself. */
 export function runCommand(command, args = [], { cwd, env = process.env, input, limitMs = LIMIT_MS, maxBuffer = 256 * 1024 * 1024 } = {}) {
   if (!(limitMs > 0 && limitMs < Infinity)) throw new RangeError(`runCommand: the limit is ${limitMs} ms, and a command always has one`)
@@ -71,6 +74,12 @@ export function runCommand(command, args = [], { cwd, env = process.env, input, 
     : run.error?.code === "ENOBUFS" ? `wrote more than ${maxBuffer} bytes and was killed`
     : run.error !== undefined ? `was not started: ${run.error.message}`
     : `was ended by ${run.signal}`
-  const said = [["stdout", run.stdout], ["stderr", run.stderr]].filter(([, text]) => text).map(([name, text]) => `\n--- the end of its ${name}\n${text.slice(-2000)}`)
-  throw new CommandFailure(`${[command, ...args].join(" ").slice(0, 400)}\n${why}${others > 0 ? `, and so were ${others} process(es) that it had started` : ""}${said.join("")}`)
+  throw new CommandFailure(`${written(command, args)}\n${why}${others > 0 ? `, and so were ${others} process(es) that it had started` : ""}${said(run)}`)
+}
+
+/** The stdout of a command that has to end with exit code 0; any other end throws a `CommandFailure`. */
+export function outputOf(command, args = [], options = {}) {
+  const run = runCommand(command, args, options)
+  if (run.code !== 0) throw new CommandFailure(`${written(command, args)}\nended with exit code ${run.code}${said(run)}`)
+  return run.stdout
 }

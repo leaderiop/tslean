@@ -5,7 +5,6 @@
  * with a hand-built `mutation-ledger` branch. It starts no Stryker run; it runs git, and the file is in SPAWNING_TESTS
  * (rule (d) of tests/vitest-projects.test.ts is static).
  */
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -56,6 +55,7 @@ import {
   unitOf,
 } from "../scripts/mutation-policy.mjs"
 import { run as runPolicyStep } from "../scripts/check-steps/67-mutation-policy.mjs"
+import { outputOf } from "./support/run-command.mjs"
 
 const roots: string[] = []
 afterEach(() => {
@@ -956,7 +956,7 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
 
   it("the timeout re-confirmation after Phase C runs as the audit's reconfirm stage, with full activation", async () => {
     // reconfirmTimeouts runs at the checked-out commit: this repository's HEAD (one `git rev-parse`).
-    const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim()
+    const head = outputOf("git", ["rev-parse", "HEAD"]).trim()
     const timedOut = phaseC()
     timedOut.report = reportOf(replace(timedOut.report.files[FILE].mutants, 6, mutant(6, "Timeout", { static: false, killedBy: undefined })), { ignoreStatic: false, incremental: true })
     const calls: Json[] = []
@@ -1039,7 +1039,7 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
 describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions 11 and 12)", () => {
   const POLICY_GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" }
   const pgit = (root: string, args: string[], input?: string, env: Record<string, string> = {}): string =>
-    execFileSync("git", args, { cwd: root, encoding: "utf8", input, env: { ...POLICY_GIT_ENV, ...env } }).trim()
+    outputOf("git", args, { cwd: root, input, env: { ...POLICY_GIT_ENV, ...env } }).trim()
   const VERSIONS = { node: "v-test", stryker: "0.0.0-test" }
   const REAL_PROJECTION = readFileSync(path.resolve(import.meta.dirname, "..", PROJECTION_PATH), "utf8")
   const FIXTURES = path.resolve(import.meta.dirname, "fixtures/mutation-policy")

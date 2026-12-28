@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import {
@@ -21,6 +20,7 @@ import {
   typeInputOf,
 } from "../scripts/lib/census-generality.mjs"
 import { realmReliance, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../packages/cli/src/tsl-c3.ts"
+import { outputOf } from "./support/run-command.mjs"
 
 /** T-P6-02: the pure half of `tsl-census.mjs --corpus generality` (grouping by
  * code then construct, the idiom/consequence classes, the ranking, determinism). */
@@ -755,7 +755,7 @@ describe("retired.md (the frozen 11abcc5b rows)", () => {
    */
   const SOURCE_COMMIT = "11abcc5b"
   const censusAtSource = () =>
-    JSON.parse(execFileSync("git", ["show", `${SOURCE_COMMIT}:.reports/tsl/census/generality/census.json`], { encoding: "utf8" })) as {
+    JSON.parse(outputOf("git", ["show", `${SOURCE_COMMIT}:.reports/tsl/census/generality/census.json`])) as {
       censusVersion: string
       summary: Record<string, unknown> & { codeRanking: unknown }
       libraries: { name: string }[]

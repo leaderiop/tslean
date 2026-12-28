@@ -2,7 +2,6 @@
  * T-P6-124: a full check re-runs alone the test files that failed under load, and excuses only those. The rules run on
  * plain values; "the real entry" drives scripts/run-check.mjs and the real vitest on scratch files.
  */
-import { spawnSync } from "node:child_process"
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -11,6 +10,7 @@ import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { evaluateRatchet } from "../scripts/lib/known-failures.mjs"
 import { MAX_RERUN_FILES, editedSince, loadsDuring, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "../scripts/lib/load-flakes.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
 
@@ -255,7 +255,7 @@ describe("loads and times", () => {
 describe("editedSince", () => {
   it("sees an edit, a new file and a deletion, not the documents of the plan nor what git ignores", () => {
     const root = mkdtempSync(path.join(scratch, "tree-"))
-    const git = (...args: string[]) => expect(spawnSync("git", args, { cwd: root }).status).toBe(0)
+    const git = (...args: string[]) => outputOf("git", args, { cwd: root })
     mkdirSync(path.join(root, ".plan"))
     for (const [file, text] of [["a.ts", "a"], [".plan/task.md", "t"], [".gitignore", "ignored\n"]] as const) writeFileSync(path.join(root, file), text)
     git("init", "-q")
@@ -321,10 +321,8 @@ describe("the real entry: run-check.mjs --vitest-only on scratch files", () => {
       writeFileSync(path.join(dir, "probe.test.ts"), source(dir))
       writeFileSync(path.join(dir, "other.test.ts"), other)
       writeFileSync(path.join(dir, "known.json"), JSON.stringify(known(dir)))
-      const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", `--root=${dir}`, ...filters], {
+      const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--vitest-only", `--root=${dir}`, ...filters], {
         cwd: ROOT,
-        encoding: "utf8",
-        timeout: 100_000,
         env: { ...process.env, TSL_SLOT_DIR: slots, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_PARTIAL_OK: "", GITHUB_ACTIONS: "", TSL_KNOWN_FAILURES_FILE: path.join(dir, "known.json"), TSL_LOAD_FOR_TESTS: String(HIGH), ...env },
       })
       let history = ""
@@ -333,7 +331,7 @@ describe("the real entry: run-check.mjs --vitest-only on scratch files", () => {
       } catch {
         // no load flake
       }
-      return { status: result.status, out: result.stdout, history }
+      return { status: result.code, out: result.stdout, history }
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -426,7 +424,8 @@ describe("the real entry: run-check.mjs --vitest-only on scratch files", () => {
         it("healthy", () => {})
       }))`)
     const before = Date.now()
-    spawnSync(path.join(ROOT, "node_modules/.bin/vitest"), ["run", "--reporter=default", `--reporter=${path.join(ROOT, "scripts/lib/load-flakes.mjs")}`], { cwd: dir, env: { ...process.env, TSL_VITEST_TIMES_FILE: target } })
+    const { code, stderr } = runCommand(path.join(ROOT, "node_modules/.bin/vitest"), ["run", "--reporter=default", `--reporter=${path.join(ROOT, "scripts/lib/load-flakes.mjs")}`], { cwd: dir, env: { ...process.env, TSL_VITEST_TIMES_FILE: target }, limitMs: 50_000 })
+    expect(code, stderr).toBe(1)
     const { files, tests } = readTimes(target)
     const spans = (windows: Array<[number, number]>, least: number) => {
       for (const [start, end] of windows) {

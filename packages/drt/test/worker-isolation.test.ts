@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { runDrt } from "../src/run.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsCall, TsOutcome, TsRunner, TsRunnerOptions } from "../src/tsrunner.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 // The Node functions of this file that the workspace's small ambient stubs do not declare.
 declare module "node:fs" {
@@ -132,7 +132,7 @@ describe("a call that does not end well is stopped, and the next one runs", () =
       r.close()
       console.log(JSON.stringify(out.map((o) => o.k === "runner" ? o.cause : o.k)))
     `)
-    const child = spawnSync(node.execPath, ["--max-old-space-size=64", script], { encoding: "utf8" })
+    const child = runCommand(node.execPath, ["--max-old-space-size=64", script])
     expect(child.stdout.trim(), child.stderr.slice(0, 500)).toBe('["returned","died","returned"]')
   })
 })

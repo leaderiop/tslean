@@ -4,7 +4,6 @@
  *
  * This file starts git (a throwaway repository per test that needs history), so it is in SPAWNING_TESTS.
  */
-import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -27,6 +26,7 @@ import {
 import { canonicalJson, mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { formatScore, fullDenominatorScore, reportPath } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/65-mutation.mjs"
+import { outputOf } from "./support/run-command.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const roots: string[] = []
@@ -37,7 +37,7 @@ afterEach(() => {
 
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex")
 const git = (root: string, ...args: string[]): string =>
-  execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } }).trim()
+  outputOf("git", args, { cwd: root, env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } }).trim()
 
 /** A throwaway git repository; `commit` writes files (path → text) and returns the new commit's sha. */
 function repository() {

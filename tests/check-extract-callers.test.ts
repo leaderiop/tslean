@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { ALLOWLIST, findViolations, reachesFrontExtraction, violationsIn, withoutComments } from "../scripts/check-extract-callers.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 const REPO = resolve(import.meta.dirname, "..")
 const GATE = join(REPO, "scripts/check-extract-callers.mjs")
@@ -154,18 +154,10 @@ describe("type-valid extraction gate (scripts/check-extract-callers.mjs, check s
     // the committed allowlist's files, as they are (an allowlisted file that is missing is itself a violation)
     for (const entry of ALLOWLIST) put(root, entry.file, readFileSync(join(REPO, entry.file), "utf8"))
     put(root, "packages/translate/test/ok.test.ts", imp("../../front/src/extract.ts", "extractTypeValid"))
-    expect(execFileSync(process.execPath, [GATE, "--root", root], { encoding: "utf8" })).toContain("ok")
+    expect(outputOf(process.execPath, [GATE, "--root", root])).toContain("ok")
     put(root, "packages/translate/test/bad.test.ts", `// fine\n${imp("../../front/src/extract.ts")}`)
-    let status = 0
-    let stderr = ""
-    try {
-      execFileSync(process.execPath, [GATE, "--root", root], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] })
-    } catch (error) {
-      const e = error as { status?: number; stderr?: string }
-      status = e.status ?? -1
-      stderr = e.stderr ?? ""
-    }
-    expect(status).toBe(1)
+    const { code, stderr } = runCommand(process.execPath, [GATE, "--root", root])
+    expect(code).toBe(1)
     expect(stderr).toContain("packages/translate/test/bad.test.ts:2")
   })
 })

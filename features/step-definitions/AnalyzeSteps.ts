@@ -15,12 +15,12 @@
  * only read.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
 import { World } from "./SharedWorld.ts"
+import { runCommand } from "../../tests/support/run-command.mjs"
 
 const REPO_ROOT = decodeURIComponent(new URL("../..", import.meta.url).pathname.replace(/\/$/, ""))
 const ANALYZE_CLAIMS_DIR = path.join(REPO_ROOT, "fixtures", "analyze-claims")
@@ -81,12 +81,8 @@ function scratch(): string {
 }
 
 function cli(args: readonly string[]): Run {
-  const r = spawnSync(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), ...args], {
-    encoding: "utf8",
-    cwd: REPO_ROOT,
-    maxBuffer: 64 * 1024 * 1024,
-  })
-  return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" }
+  const { code, stdout, stderr } = runCommand(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), ...args], { cwd: REPO_ROOT })
+  return { status: code, stdout, stderr }
 }
 
 const analyzeOut = (): string => path.join(scratch(), "analyze.json")

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { CommandFailure, runCommand } from "./support/run-command.mjs"
+import { CommandFailure, outputOf, runCommand } from "./support/run-command.mjs"
 
 const NODE = process.execPath
 const HANGS = "setInterval(() => {}, 1000)"
@@ -39,6 +39,23 @@ describe("a command that ends by itself", () => {
 
   it("runs in the folder and the environment that it is given", () => {
     expect(runCommand(NODE, ["-e", "console.log(process.cwd(), process.env.GIVEN)"], { cwd: "/", env: { GIVEN: "yes" } }).stdout).toBe("/ yes\n")
+  })
+})
+
+describe("a command that has to succeed", () => {
+  it("answers its stdout alone", () => {
+    expect(outputOf(NODE, ["-e", `console.log(process.env.GIVEN); console.error("said")`], { env: { GIVEN: "yes" } })).toBe("yes\n")
+  })
+
+  it("throws for any other exit code, with the command, the code and what it had written", () => {
+    const { message } = failure(() => outputOf(NODE, ["-e", `console.error("no" + " such thing"); process.exitCode = 3`]))
+    expect(message).toMatch(/^\S+ -e console\.error\("no" \+ " such thing"\)/)
+    expect(message).toContain("ended with exit code 3")
+    expect(message).toContain("--- the end of its stderr\nno such thing")
+  })
+
+  it("throws after its limit too", () => {
+    expect(failure(() => outputOf(NODE, ["-e", HANGS], { limitMs: 1500 })).message).toContain("did not end within 1.5 s and was killed")
   })
 })
 

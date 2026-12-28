@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -6,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { evaluateRatchet, formatRatchet, ratchetVitestArgs, testId, validateList } from "../scripts/lib/known-failures.mjs"
 import { acquireSlot } from "../scripts/lib/check-slots.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
 
@@ -47,8 +47,8 @@ function cli(body: unknown, env: Record<string, string> = {}, extraArgs: string[
   const file = path.join(scratch, `report-${Math.random().toString(36).slice(2)}.json`)
   writeFileSync(file, JSON.stringify(body))
   // TSL_PARTIAL_OK=1 by default: this mode is a partial run, which exits 3 when green (tested below without it).
-  const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file, ...extraArgs], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_PARTIAL_OK: "1", ...env } })
-  return { status: result.status, out: `${result.stdout}${result.stderr}` }
+  const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file, ...extraArgs], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", ...env } })
+  return { status: result.code, out: `${result.stdout}${result.stderr}` }
 }
 
 describe("tests/known-failures.json", () => {
@@ -214,20 +214,20 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
       writeFileSync(path.join(dir, "probe.test.ts"), source)
       const reportPath = path.join(dir, "report.json")
       const errorsPath = path.join(dir, "errors.json")
-      const vitest = spawnSync(path.join(ROOT, "node_modules/.bin/vitest"), [...ratchetVitestArgs(reportPath, ["--root", dir]).slice(1)], {
+      const vitest = runCommand(path.join(ROOT, "node_modules/.bin/vitest"), [...ratchetVitestArgs(reportPath, ["--root", dir]).slice(1)], {
         cwd: ROOT,
-        encoding: "utf8",
+        limitMs: 40_000,
         env: { ...process.env, TSL_VITEST_ERRORS_FILE: errorsPath, CI: "1" },
       })
       const id = `${path.relative(ROOT, path.join(dir, "probe.test.ts")).split(path.sep).join("/")} > suite > listed failing`
       const list = path.join(dir, "known-failures.json")
       writeFileSync(list, JSON.stringify([{ id, reason: "probe", owner: "test", retiredBy: "test" }]))
-      const judged = spawnSync(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", reportPath, "--errors", errorsPath], {
+      const judged = runCommand(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", reportPath, "--errors", errorsPath], {
         cwd: ROOT,
-        encoding: "utf8",
+        limitMs: 15_000,
         env: { ...process.env, TSL_PARTIAL_OK: "1", TSL_KNOWN_FAILURES_FILE: list, ...env },
       })
-      return { vitestStatus: vitest.status, status: judged.status, out: `${judged.stdout}${judged.stderr}`, errorsPath }
+      return { vitestStatus: vitest.code, status: judged.code, out: `${judged.stdout}${judged.stderr}`, errorsPath }
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -265,12 +265,12 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
 
 describe("the heavy phase cannot hang on the slot semaphore (non-blocking review items)", () => {
   const heavy = (env: Record<string, string>) =>
-    spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/does-not-exist-anywhere.test.ts"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_PARTIAL_OK: "1", ...env }, timeout: 60_000 })
+    runCommand(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/does-not-exist-anywhere.test.ts"], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", ...env }, limitMs: 60_000 })
 
   it("a nested run inside a process that holds a slot fails fast with exit 6 and a clear message", () => {
     const dir = mkdtempSync(path.join(scratch, "slots-"))
     const result = heavy({ TSL_SLOT_DIR: dir, TSL_SLOTS: "1", TSL_CHECK_SLOT_HELD: String(process.pid) })
-    expect(result.status).toBe(6)
+    expect(result.code).toBe(6)
     expect(`${result.stdout}${result.stderr}`).toContain("refusing to start a nested heavy phase")
   }, 90_000)
 
@@ -280,7 +280,7 @@ describe("the heavy phase cannot hang on the slot semaphore (non-blocking review
     try {
       const started = Date.now()
       const result = heavy({ TSL_SLOT_DIR: dir, TSL_SLOTS: "1", TSL_SLOT_WAIT_MIN: "0.01", TSL_CHECK_SLOT_HELD: "" })
-      expect(result.status).toBe(6)
+      expect(result.code).toBe(6)
       expect(`${result.stdout}${result.stderr}`).toMatch(/no check slot became free within \d+ s/)
       expect(`${result.stdout}${result.stderr}`).toContain("test holder")
       expect(Date.now() - started).toBeLessThan(60_000)
@@ -307,14 +307,13 @@ describe("run-check.mjs --step <name>... runs only the named check-step modules 
 
   function step(args: string[], env: Record<string, string> = {}) {
     // The timeout guards the red run against a run-check without --step (which would start the full gate).
-    const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", ...args], {
+    const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--step", ...args], {
       cwd: ROOT,
-      encoding: "utf8",
-      timeout: 60_000,
+      limitMs: 60_000,
       env: { ...process.env, TSL_CHECK_STEPS_DIR: stepsDir, TSL_SLOT_DIR: slotDir, TSL_CHECK_SLOT_HELD: "", TSL_PARTIAL_OK: "", ...env },
     })
     const out = `${result.stdout}${result.stderr}`
-    return { status: result.status, out, ran: out.match(/^RAN \S+/gm) ?? [], steps: out.match(/^> check-step \S+/gm) ?? [] }
+    return { status: result.code, out, ran: out.match(/^RAN \S+/gm) ?? [], steps: out.match(/^> check-step \S+/gm) ?? [] }
   }
 
   it("a passing named step exits 3 with the PARTIAL RUN banner, and 0 under TSL_PARTIAL_OK=1", () => {

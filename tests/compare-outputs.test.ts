@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -9,6 +9,7 @@ import { childrenOf } from "../packages/drt/test/support/children.ts"
 import { compareOutputs, programsOf, refusePackagesAbove, unitOf, unitsNamedIn } from "../scripts/lib/output-baseline.mjs"
 import { MAX_AGE_MS, prune, readBlob, readResult, sha256, writeBlob, writeResult } from "../scripts/lib/output-store.mjs"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 /**
  * The comparison of all outputs (T-P6-390) on a small repository with stand-ins for the front end and the translator. The
@@ -79,11 +80,7 @@ const edit = (file: string, from: string, to: string) => {
   expect(text).toContain(from)
   put(file, text.replace(from, to))
 }
-const git = (...args: string[]) => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8" })
-  expect(result.status, result.stderr).toBe(0)
-  return result.stdout.trim()
-}
+const git = (...args: string[]) => outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root }).trim()
 const commit = () => {
   git("add", "-A")
   git("commit", "-qm", "x")
@@ -114,7 +111,7 @@ const kinds = (result: { changed: readonly { parts: readonly { kind: string; nam
 /** The processes that run programs for the process `pid`. */
 const workers = (pid = process.pid) => childrenOf(pid).filter(({ args }) => args.includes("output-worker.mjs") && args.includes(store()))
 /** Running: neither gone nor a zombie nobody has waited for yet. Not of a list of all processes: no other one is looked at. */
-const running = ({ pid }: { readonly pid: number }): boolean => /^[^Z]/.test(spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout)
+const running = ({ pid }: { readonly pid: number }): boolean => /^[^Z]/.test(runCommand("ps", ["-o", "stat=", "-p", String(pid)]).stdout)
 const stored = (area: string) => {
   const top = path.join(store(), area)
   return existsSync(top) ? readdirSync(top, { recursive: true, encoding: "utf8" }).filter((name) => /\.(?:gz|json)$/.test(name)).map((name) => path.join(top, name)) : []
@@ -236,7 +233,7 @@ describe("a result is used again only when nothing that made it changed", () => 
     expect(await ran()).toEqual([0, 0])
     const other = path.join(dir, "other")
     git("worktree", "add", "-q", other)
-    spawnSync("cp", ["-a", path.join(root, "node_modules"), other])
+    outputOf("cp", ["-a", path.join(root, "node_modules"), other])
     writeFileSync(path.join(other, "node_modules/.bin/dep"), `exec ${other}/node_modules/dep/index.js`)
     expect(await ran({ root: other })).toEqual([0, 0])
     // A text names no checkout, and neither does the content hash made over it.
@@ -611,7 +608,10 @@ describe("the outcome holds every value in full", () => {
 })
 
 describe("the command", () => {
-  const start = (...args: string[]) => spawnSync(process.execPath, [TOOL, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache"), GIT_DIR: path.join(dir, "of-another-tree") } })
+  const start = (...args: string[]) => {
+    const { code, stdout, stderr } = runCommand(process.execPath, [TOOL, ...args], { cwd: root, env: { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache"), GIT_DIR: path.join(dir, "of-another-tree") } })
+    return { status: code, stdout, stderr }
+  }
 
   it("a program without an answer on both sides is exit 2, and in the last line", () => {
     fixture(A, "!die cat\n")

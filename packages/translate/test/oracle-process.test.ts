@@ -1,8 +1,9 @@
-import { execFileSync, spawn as nodeSpawn } from "node:child_process"
+import { spawn as nodeSpawn } from "node:child_process"
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-P6-391: the oracle of these tests (`support/oracle-process.ts`) ends with the test process, also when that is killed
  * and also while the oracle computes; `afterAll` does not run then. The same for the oracle that `askBudgeted` keeps
@@ -14,7 +15,6 @@ interface Parent {
   kill(signal: "SIGKILL"): boolean
 }
 const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly stdio: readonly ["ignore", "ignore", "pipe"] }) => Parent
-const run = execFileSync as unknown as (command: string, args: readonly string[], options: { readonly encoding: "utf8"; readonly stdio: readonly ["ignore", "pipe", "ignore"] }) => string
 const chmod = chmodSync as unknown as (path: string, mode: number) => void
 const host = (globalThis as unknown as { readonly process: { readonly execPath: string; kill(pid: number, signal: string): void } }).process
 
@@ -36,11 +36,8 @@ const textOf = (file: string): string => {
 }
 const pids = (): number[] => textOf(pidsFile).split("\n").filter((l) => l !== "").map(Number)
 const running = (pid: number): boolean => {
-  try {
-    return !run("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).startsWith("Z")
-  } catch {
-    return false
-  }
+  const { code, stdout } = runCommand("ps", ["-o", "stat=", "-p", String(pid)])
+  return code === 0 && !stdout.startsWith("Z")
 }
 const gone = (all: readonly number[]): Promise<void> => vi.waitFor(() => expect(all.filter(running)).toEqual([]), { timeout: 5000, interval: 50 })
 

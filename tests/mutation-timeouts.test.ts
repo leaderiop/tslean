@@ -12,8 +12,7 @@
  * become time-based Timeouts, and one more killed mutant's killer becomes the flaky test. In SPAWNING_TESTS: it starts
  * git and Stryker workers.
  */
-import { execFileSync } from "node:child_process"
-import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -45,6 +44,7 @@ import {
   waitForLoad,
 } from "../scripts/mutation-ledger.mjs"
 import { HIT_LIMIT_REASON, fullDenominatorScore } from "../stryker.config.gate.mjs"
+import { outputOf } from "./support/run-command.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const FIXTURE = path.join(REPO, "tests/fixtures/mutation-timeouts/repo")
@@ -56,7 +56,7 @@ const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "
 
 type Json = any
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
-const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
+const git = (root: string, ...args: string[]): string => outputOf("git", args, { cwd: root, env: GIT_ENV }).trim()
 
 /** A throwaway git repository holding the fixture, with node_modules linked in (Stryker and vitest resolve from it). */
 function fixtureRepo(): string {
@@ -337,7 +337,7 @@ describe("the manifest records each re-run (key, load samples, factor, outcome)"
     for (const key of realTimeouts) setResult(hit.report, key, { status: "Timeout", statusReason: `${HIT_LIMIT_REASON} (101/100)` })
     const evidence = evidenceOf([hit])
     const file = path.join(root, ".reports", "hit.json")
-    execFileSync("mkdir", ["-p", path.dirname(file)])
+    mkdirSync(path.dirname(file), { recursive: true })
     // a second attestation at the same commit and input hash would be refused: publish it on a fresh ledger
     git(root, "update-ref", "-d", `refs/heads/${LEDGER_BRANCH}`)
     writeFileSync(file, JSON.stringify(evidence))

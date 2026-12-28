@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -10,6 +9,7 @@ import { ZONE_ENV } from "../src/run.ts"
 import type { DrtFunction, DrtReport, DrtZone, OracleCommand } from "../src/run.ts"
 import { GREGORIAN_CYCLE, RANGE_END, ZONES, zoneOf } from "../src/zones.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 
 const recorded = recordings(import.meta.url)
 
@@ -71,7 +71,7 @@ function nodeOffsets(zone: string, instants: readonly number[]): number[] {
   const file = join(dir, "instants.json")
   writeFileSync(file, JSON.stringify(instants))
   const script = `process.stdout.write(JSON.stringify(JSON.parse(require("node:fs").readFileSync(${JSON.stringify(file)}, "utf8")).map((t) => new Date(t).getTimezoneOffset() * -60000 + 0)))`
-  return JSON.parse(execFileSync(process.execPath, ["-e", script], { env: { ...process.env, TZ: zone }, encoding: "utf8" })) as number[]
+  return JSON.parse(outputOf(process.execPath, ["-e", script], { env: { ...process.env, TZ: zone } })) as number[]
 }
 
 /** The offsets of `TsLean.JsDate.Zone.parse` of `table` at `instants`, per Lean. */
@@ -137,7 +137,7 @@ describe("the zone of a DRT run after 2041 (T-P6-80)", () => {
     for (const seed of [2, 3, 4]) for (const zone of zones) {
       const input = join(dir, "run.json")
       writeFileSync(input, JSON.stringify({ functions, tsir: modules, modules: [{ path: REL, tsirHash: "0".repeat(64) }], oracle, seed, cases: 5000, timeoutMs: 8000, zone }))
-      const stdout = execFileSync(process.execPath, ["--no-warnings", join(REPO, FIXTURE, "run-zone.ts"), input], { cwd: join(REPO, FIXTURE), env: { ...process.env, TZ: zone.name, [ZONE_ENV]: zone.table }, encoding: "utf8" })
+      const stdout = outputOf(process.execPath, ["--no-warnings", join(REPO, FIXTURE, "run-zone.ts"), input], { cwd: join(REPO, FIXTURE), env: { ...process.env, TZ: zone.name, [ZONE_ENV]: zone.table }, limitMs: 900_000 })
       const report = JSON.parse(stdout) as DrtReport
       expect(report).toMatchObject({ zone: zone.name, notRun: [], harness: [] })
       expect(report.totals).toMatchObject({ functions: functions.length, cases: 5000 * functions.length })

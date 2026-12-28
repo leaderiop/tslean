@@ -24,12 +24,12 @@
  * export becomes an opaque external.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
 import { World } from "./SharedWorld.ts"
+import { runCommand } from "../../tests/support/run-command.mjs"
 
 const REPO_ROOT = decodeURIComponent(new URL("../..", import.meta.url).pathname.replace(/\/$/, ""))
 /** The link TARGET (read-only side of the symlink); the link itself is created under the temp root. */
@@ -59,7 +59,7 @@ function makeTempProject(files: Record<string, string>): string {
 function runExtract(tsconfigDir: string, extraArgs: readonly string[]): ExtractRun {
   const outDir = path.join(tsconfigDir, "tsir")
   const outArgs = extraArgs.includes("--out") ? ["--out", outDir] : []
-  const run = spawnSync(
+  const run = runCommand(
     process.execPath,
     [
       "--experimental-strip-types",
@@ -69,14 +69,14 @@ function runExtract(tsconfigDir: string, extraArgs: readonly string[]): ExtractR
       path.join(tsconfigDir, "tsconfig.json"),
       ...outArgs,
     ],
-    { encoding: "utf8", cwd: REPO_ROOT },
+    { cwd: REPO_ROOT },
   )
   const programPath = path.join(outDir, "program.tsir.json")
   const wroteProgramJson = existsSync(programPath)
   return {
-    status: run.status ?? 1,
-    stdout: run.stdout ?? "",
-    stderr: run.stderr ?? "",
+    status: run.code,
+    stdout: run.stdout,
+    stderr: run.stderr,
     wroteProgramJson,
     programJson: wroteProgramJson ? readFileSync(programPath, "utf8") : undefined,
   }

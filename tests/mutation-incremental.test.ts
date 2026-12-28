@@ -8,7 +8,6 @@
  * (through the fixture's stryker.config.mjs, wired like the repository's) makes those mutants re-run and survive.
  * In SPAWNING_TESTS: it starts git, the TypeScript API and Stryker.
  */
-import { execFileSync, spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -30,6 +29,7 @@ import {
   testLayouts,
 } from "../scripts/mutation-incremental.mjs"
 import { inputHash } from "../scripts/mutation-ledger.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 type Json = any
 const REPO = path.resolve(import.meta.dirname, "..")
@@ -41,7 +41,7 @@ const SRC = "packages/demo/src/calc.ts"
 const TEST = "packages/demo/test/calc.test.ts"
 const OTHER = "packages/demo/test/other.test.ts"
 const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "advice.detachedHead", GIT_CONFIG_VALUE_0: "false" }
-const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
+const git = (root: string, ...args: string[]): string => outputOf("git", args, { cwd: root, env: GIT_ENV }).trim()
 
 /** The fixture's test files are committed as *.test.ts.fixture (so this repository's vitest does not collect them). */
 function renameFixtures(dir: string): void {
@@ -72,7 +72,7 @@ function fixtureRepo(): string {
 function commitOnto(root: string, base: string, files: Record<string, string | null | { content: string; mode: string }>): string {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-incremental-index-"))
   const env = { ...GIT_ENV, GIT_INDEX_FILE: path.join(dir, "index") }
-  const run = (args: string[], input?: string) => execFileSync("git", args, { cwd: root, encoding: "utf8", env, input }).trim()
+  const run = (args: string[], input?: string) => outputOf("git", args, { cwd: root, env, input }).trim()
   try {
     run(["read-tree", base])
     for (const [file, spec] of Object.entries(files)) {
@@ -91,7 +91,7 @@ function commitOnto(root: string, base: string, files: Record<string, string | n
 }
 
 /** `file` at `commit`, byte-exact (git() trims, which would drop the final newline: an edit outside every test body). */
-const show = (root: string, commit: string, file: string): string => execFileSync("git", ["show", `${commit}:${file}`], { cwd: root, encoding: "utf8", env: GIT_ENV })
+const show = (root: string, commit: string, file: string): string => outputOf("git", ["show", `${commit}:${file}`], { cwd: root, env: GIT_ENV })
 /** `file` at `commit` with `from` replaced by `to` (the replacement must apply). */
 function edited(root: string, commit: string, file: string, from: string, to: string): string {
   const text = show(root, commit, file)
@@ -448,13 +448,13 @@ describe("real Stryker runs: the stale kill Stryker keeps, and the re-run the wr
 
   /** One Stryker run in the e2e repository at its checked-out commit; `raw` bypasses the wrapper. */
   function stryker(raw: boolean): Run {
-    const result = spawnSync(process.execPath, [STRYKER, "run", "stryker.config.mjs"], {
+    const { code, stdout, stderr } = runCommand(process.execPath, [STRYKER, "run", "stryker.config.mjs"], {
       cwd: e2e,
-      encoding: "utf8",
+      limitMs: 300_000,
       env: { ...process.env, TSL_STRYKER_INCREMENTAL: "1", TSL_INCREMENTAL_MODULE: MODULE, DEMO_RAW: raw ? "1" : "0" },
     })
-    if (result.status !== 0) throw new Error(`stryker exited ${result.status}:\n${result.stdout}\n${result.stderr}`)
-    return { report: JSON.parse(readFileSync(path.join(e2e, ".reports/tmp/stryker/demo/mutation.json"), "utf8")), log: `${result.stdout}\n${result.stderr}` }
+    if (code !== 0) throw new Error(`stryker exited ${code}:\n${stdout}\n${stderr}`)
+    return { report: JSON.parse(readFileSync(path.join(e2e, ".reports/tmp/stryker/demo/mutation.json"), "utf8")), log: `${stdout}\n${stderr}` }
   }
 
   const statusOf = (report: Json, line: number, replacement?: string): string[] =>

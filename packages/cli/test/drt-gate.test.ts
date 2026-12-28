@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -14,6 +13,7 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { parseDrtArgs, pinLines, runDrtCommand, summaryLine } from "../src/commands/drt.ts"
 import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 
 /* T-P4-05, moved here by T-PIPE-05 (C07.7): the DRT gate's own soundness
  * tests, which need the corpus and the real `tsl-oracle`. `packages/drt`
@@ -152,8 +152,7 @@ function budgetAboveStart(least: number): number {
   const [fn] = pick(EVAL_TREE)
   const { command, args } = proxied("none", "")
   const started = Date.now()
-  // The repository's Node typings are a narrow shim without `input`.
-  const answer = (execFileSync as unknown as (command: string, args: readonly string[], options: object) => string)(command, args, { cwd: REPO, input: `${generateCases(fn!, SEED, 1, corpus.codec, undefined)[0]!.request}\n`, encoding: "utf8" })
+  const answer = outputOf(command, args, { cwd: REPO, input: `${generateCases(fn!, SEED, 1, corpus.codec, undefined)[0]!.request}\n` })
   expect(answer).toMatch(/^\{.*\}\n$/)
   return Math.max(least, 10 * (Date.now() - started))
 }
@@ -603,7 +602,7 @@ process.stdin.on("data", (chunk) => {
 `)
     const exe = join(dir, name)
     writeFileSync(exe, `#!/bin/sh\nexec '${(globalThis as unknown as { process: { execPath: string } }).process.execPath}' '${js}'\n`)
-    execFileSync("chmod", ["755", exe])
+    chmodSync(exe, 0o755)
     return exe
   }
   const KEY = "v:apps/field-path-shape.ts#shapeOf"
@@ -803,7 +802,7 @@ describe("check-step 80 holds the PR run to the committed outside pin", () => {
     expect(committed.exportedFunctionsNotCompared).toHaveLength(totals.exported - totals.compared)
     const root = mkdtempSync(join(tmpdir(), "tsl-step80-"))
     try {
-      execFileSync("mkdir", ["-p", join(root, ".reports/tsl/drt")])
+      mkdirSync(join(root, ".reports/tsl/drt"), { recursive: true })
       const at = async (exportedFunctionsNotCompared: string[], of = report): Promise<number> => {
         writeFileSync(join(root, ".reports/tsl/drt/ceilings.json"), JSON.stringify({ ...committed, exportedFunctionsNotCompared }))
         return runStep80({ root, spawn: recording(0, undefined, of).spawn })

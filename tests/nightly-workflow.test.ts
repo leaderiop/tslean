@@ -15,7 +15,6 @@
  *   - the record step's own script, run as bash with each job result, prints a **green** row only when all four jobs
  *     succeed (the rule the 7-consecutive-green-nights record counts).
  */
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -23,6 +22,7 @@ import { fileURLToPath } from "node:url"
 import yaml from "js-yaml"
 import { afterEach, describe, expect, it } from "vitest"
 import { HEARTBEAT_FORMAT, STALE_DAYS } from "../scripts/mutation-runner.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const WORKFLOW = path.join(REPO, ".github/workflows/nightly.yml")
@@ -81,8 +81,8 @@ describe("nightly.yml: shape", () => {
       const step = workflow().jobs[name].steps.find((candidate) => candidate.run?.includes(`scripts/${name}.sh`))
       if (step?.run === undefined) throw new Error(`no ${name} step`)
       for (const [line, exit, expected] of cases) {
-        const result = spawnSync("bash", ["-e", "-c", step.run], { cwd: bin, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CANARY_LINE: line, CANARY_EXIT: String(exit) }, encoding: "utf8" })
-        expect(result.status, `${name}: "${line}" (canary exit ${exit})`).toBe(expected)
+        const result = runCommand("bash", ["-e", "-c", step.run], { cwd: bin, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CANARY_LINE: line, CANARY_EXIT: String(exit) } })
+        expect(result.code, `${name}: "${line}" (canary exit ${exit})`).toBe(expected)
       }
     }
   })
@@ -116,11 +116,8 @@ describe("nightly.yml: the mutation job is a runner liveness check only (D-15)",
 /** A UTC date `days` before today, as the runner's manifests spell it (YYYY-MM-DD). */
 const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
 
-const git = (cwd: string, args: string[]): string => {
-  const result = spawnSync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" })
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`)
-  return result.stdout
-}
+const git = (cwd: string, args: string[]): string =>
+  outputOf("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd })
 
 const temps: string[] = []
 afterEach(() => {
@@ -171,8 +168,8 @@ function liveness(ledgerRoot: string): { status: number | null; out: string } {
   if (step?.run === undefined) throw new Error("no liveness step")
   const env: NodeJS.ProcessEnv = { ...process.env, TSL_LEDGER_ROOT: ledgerRoot, ...step.env }
   delete env.GITHUB_STEP_SUMMARY
-  const result = spawnSync("bash", ["-e", "-c", step.run], { cwd: REPO, env, encoding: "utf8" })
-  return { status: result.status, out: `${result.stdout}${result.stderr}` }
+  const result = runCommand("bash", ["-e", "-c", step.run], { cwd: REPO, env })
+  return { status: result.code, out: `${result.stdout}${result.stderr}` }
 }
 
 const fresh = (days = 0) => [
@@ -327,8 +324,8 @@ function record(env: Record<string, string>): { status: number | null; out: stri
   const summaryFile = path.join(dir, "summary.md")
   writeFileSync(summaryFile, "")
   const base = { RUN_URL: "https://example.invalid/runs/42", RUN_ID: "42", SHA: "0123456789abcdef0123456789abcdef01234567", DRT_SUMMARY: "pass: 1000067 cases, 0 divergences, 0 flaky, 0 harness, seed 20261212" }
-  const result = spawnSync("bash", ["-e", "-c", step.run], { cwd: dir, env: { ...process.env, ...base, ...env, GITHUB_STEP_SUMMARY: summaryFile }, encoding: "utf8" })
-  return { status: result.status, out: `${result.stdout}${result.stderr}`, summary: readFileSync(summaryFile, "utf8") }
+  const result = runCommand("bash", ["-e", "-c", step.run], { cwd: dir, env: { ...process.env, ...base, ...env, GITHUB_STEP_SUMMARY: summaryFile } })
+  return { status: result.code, out: `${result.stdout}${result.stderr}`, summary: readFileSync(summaryFile, "utf8") }
 }
 
 const JOB_RESULTS = ["DRT", "TS_CANARY", "LEAN_CANARY", "LIVENESS"] as const

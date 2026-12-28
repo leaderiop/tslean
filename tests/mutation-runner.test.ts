@@ -83,6 +83,7 @@ import { mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { currentVersions } from "../scripts/mutation-incremental.mjs"
 import { STATIC_REASON } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
+import { LIMIT_MS, outputOf, runCommand } from "./support/run-command.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const FIXTURE = path.join(REPO, "tests/fixtures/mutation-ledger/repo")
@@ -94,7 +95,7 @@ const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "
 const RUN_ENV = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TSL_LEDGER_")))
 
 type Json = any
-const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
+const git = (root: string, ...args: string[]): string => outputOf("git", args, { cwd: root, env: GIT_ENV }).trim()
 
 /** A throwaway bare repository: a remote reached by its local path, no network. */
 const bareRepos: string[] = []
@@ -460,7 +461,7 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
     git(root, "push", "-q", remote, `${LEDGER_REF}:${LEDGER_REF}`)
     // A commit on the remote ledger that the local one lacks.
     const tree = git(remote, "rev-parse", `${LEDGER_REF}^{tree}`)
-    const foreign = execFileSync("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "written elsewhere"], { cwd: remote, encoding: "utf8", env: { ...GIT_ENV, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim()
+    const foreign = outputOf("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "written elsewhere"], { cwd: remote, env: { ...GIT_ENV, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim()
     git(remote, "update-ref", LEDGER_REF, foreign)
     const lines: string[] = []
     const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } })
@@ -670,7 +671,7 @@ describe("an ignoreStatic package (translate's Phase A) is attested through the 
     const dir = outcome.results[0]?.dir
     if (dir !== undefined) {
       attestation = readAttestation(staticRoot, dir)
-      evidence = JSON.parse(gunzipSync(execFileSync("git", ["show", `${LEDGER_REF}:${dir}/evidence.json.gz`], { cwd: staticRoot, env: GIT_ENV })).toString("utf8"))
+      evidence = JSON.parse(gunzipSync(execFileSync("git", ["show", `${LEDGER_REF}:${dir}/evidence.json.gz`], { cwd: staticRoot, env: GIT_ENV, timeout: LIMIT_MS, killSignal: "SIGKILL" })).toString("utf8"))
     }
   }, 300_000)
 
@@ -1284,7 +1285,7 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
     const index = path.join(mkdtempSync(path.join(tmpdir(), "tsl-runner-d16-index-")), "index")
     dirs.push(path.dirname(index))
     const env = { ...process.env, GIT_INDEX_FILE: index }
-    const run = (args: string[], input?: string) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env, input }).trim()
+    const run = (args: string[], input?: string) => outputOf("git", args, { cwd: repo, env, input }).trim()
     const versions = currentVersions(repo)
     const files: Record<string, Json> = { ...extraFiles }
     for (const [pkg, extra] of entries) {
@@ -1514,7 +1515,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
   // A fixed meter clock (T-P2-159): the measured worker-h of these runs are 0, whatever the test's speed.
   const quietJobs = { sampleLoad: () => 0, countRunning: () => ({ attestation: 0, job: 0, other: 0 }), sleep: async () => {}, now: () => 0 }
   const jobsRun = (repo: string, state: string, stages: Json, extra: Json = {}) => runJobs({ repo, stateDir: state, stages, slot: quietJobs, log: () => {}, now: () => new Date("2026-12-15T12:00:00Z"), env: { TSL_LEDGER_PUSH: "0" }, ...extra })
-  const ledgerFile = (repo: string, file: string) => execFileSync("git", ["show", `${LEDGER_REF}:${file}`], { cwd: repo, maxBuffer: 64 * 1024 * 1024 })
+  const ledgerFile = (repo: string, file: string) => execFileSync("git", ["show", `${LEDGER_REF}:${file}`], { cwd: repo, maxBuffer: 64 * 1024 * 1024, timeout: LIMIT_MS, killSignal: "SIGKILL" })
   const manifestOf = (repo: string, id: string) => JSON.parse(ledgerFile(repo, `${jobDir(id)}/manifest.json`).toString("utf8"))
 
   describe("slots: one for attestations, one for jobs, their sum never above the cap of 2", () => {
@@ -1986,11 +1987,8 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const [entry] = censusRecords(green.repo)
       expect(entry).toMatchObject({ dir: "jobs/C-1", manifest: { id: "C-1" } })
       const read = (commit: string, file: string) => {
-        try {
-          return execFileSync("git", ["show", `${commit}:${file}`], { cwd: green.repo, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
-        } catch {
-          return null
-        }
+        const { code, stdout } = runCommand("git", ["show", `${commit}:${file}`], { cwd: green.repo })
+        return code === 0 ? stdout : null
       }
       const problem = (manifest: Json) => recordProblem(green.repo, { dir: entry.dir, manifest }, green.commit, read)
       expect(problem(entry.manifest)).toBeNull()
@@ -2149,7 +2147,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
     it("an attestation publish that loses its compare-and-swap to a job record is rebuilt on the new head, not lost", () => {
       // The fixture's real green attestation at C1 (beforeAll), published again into a clone with no ledger.
       const dir = outcomes.green.results[0].dir as string
-      const evidence = JSON.parse(gunzipSync(execFileSync("git", ["show", `${LEDGER_REF}:${dir}/evidence.json.gz`], { cwd: root, maxBuffer: 64 * 1024 * 1024 })).toString("utf8"))
+      const evidence = JSON.parse(gunzipSync(execFileSync("git", ["show", `${LEDGER_REF}:${dir}/evidence.json.gz`], { cwd: root, maxBuffer: 64 * 1024 * 1024, timeout: LIMIT_MS, killSignal: "SIGKILL" })).toString("utf8"))
       const clone = mkdtempSync(path.join(tmpdir(), "tsl-runner-jobs-clone-"))
       dirs.push(clone)
       git(clone, "clone", "-q", "--no-checkout", root, ".")

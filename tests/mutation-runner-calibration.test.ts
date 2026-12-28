@@ -7,7 +7,6 @@
  * are the test's. The job runs use a throwaway git repository with a front source file, a test file and the spool
  * committed on main (as the T-P2-156 tests in tests/mutation-runner.test.ts). In SPAWNING_TESTS: it starts git.
  */
-import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -40,10 +39,11 @@ import {
 } from "../scripts/mutation-runner.mjs"
 import { LEDGER_REF, spawnWorker, stopWorker } from "../scripts/mutation-ledger.mjs"
 import { mutantKey } from "../scripts/mutation-enumerate.mjs"
+import { outputOf } from "./support/run-command.mjs"
 
 type Json = any
 const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" }
-const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
+const git = (root: string, ...args: string[]): string => outputOf("git", args, { cwd: root, env: GIT_ENV }).trim()
 const commitAll = (root: string, message: string): string => {
   git(root, "add", "-A")
   git(root, "commit", "-q", "-m", message)

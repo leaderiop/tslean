@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
@@ -11,6 +10,7 @@ import { readTsirGoldens, tsirGoldenFiles } from "../src/corpus.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 const recorded = recordings(import.meta.url)
 
@@ -48,7 +48,7 @@ afterEach(() => {
 const oracleIn = (table: string): string => {
   const exe = join(temp(), "oracle")
   writeFileSync(exe, `#!/bin/sh\n${ZONE_ENV}='${table}' exec '${oracle}'\n`)
-  execFileSync("chmod", ["755", exe])
+  chmodSync(exe, 0o755)
   return exe
 }
 
@@ -104,13 +104,7 @@ function cli(argv: readonly string[], env: Readonly<Record<string, string | null
     if (value === null) delete full[key]
     else full[key] = value
   }
-  try {
-    execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", CLI, "drt", "--root", root, ...argv], { env: full, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
-    return { code: 0, stderr: "" }
-  } catch (failure) {
-    const f = failure as { status: number; stderr: string }
-    return { code: f.status, stderr: f.stderr }
-  }
+  return runCommand(process.execPath, ["--experimental-strip-types", "--no-warnings", CLI, "drt", "--root", root, ...argv], { env: full })
 }
 
 describe("the offset table of a zone (packages/drt/src/zones.ts)", () => {

@@ -4,6 +4,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { LIMIT_MS, runCommand } from "./support/run-command.mjs"
 
 /**
  * T-TRK-16 (D-01, finding T17). The qadi checkout is read-only: `scripts/tsl-census.mjs` (the main run, its
@@ -84,13 +85,13 @@ function makeWritable(root: string): void {
 }
 
 function runNode(args: string[], qadiRoot: string) {
-  return spawnSync(process.execPath, ["--experimental-strip-types", ...args], {
+  const { code, stdout, stderr } = runCommand(process.execPath, ["--experimental-strip-types", ...args], {
     cwd: REPO,
-    encoding: "utf8",
     // The stand-in is no repository, wherever the folder of temporary files is: git does not look for one above it.
     env: { ...process.env, GIT_CEILING_DIRECTORIES: scratch, TMPDIR: SCRATCH_BASE, QADI_SRC: path.join(qadiRoot, "packages", "core", "src") },
-    timeout: 25_000,
+    limitMs: 25_000,
   })
+  return { status: code, stdout, stderr }
 }
 
 /** The census scratch directories a run left behind (none, once it ends). */
@@ -136,7 +137,7 @@ describe("tsl-census leaves the qadi checkout untouched (T-TRK-16)", () => {
 
   it("a run sweeps the scratch directory of a killed run (owner process gone) and keeps a live one's", () => {
     const qadi = makeQadiFixture("qadi-d")
-    const deadPid = spawnSync(process.execPath, ["-e", ""]).pid
+    const deadPid = spawnSync(process.execPath, ["-e", ""], { timeout: LIMIT_MS, killSignal: "SIGKILL" }).pid
     const dead = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))
     writeFileSync(path.join(dead, "owner.pid"), `${deadPid}\n`)
     const live = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))

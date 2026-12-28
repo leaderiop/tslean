@@ -1,10 +1,10 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsRunner } from "../src/tsrunner.ts"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 
 /**
  * T-P6-405: where the runner's compile cache lives, how long, and that no answer depends on it: whatever happens to its directory, a call
@@ -93,7 +93,7 @@ describe("where the cache is, and how long", () => {
       console.log(readdirSync(process.env.TMPDIR).length)
       process.exit(0)
     `)
-    expect(spawnSync(node.execPath, [script], { encoding: "utf8" }).stdout.trim()).toBe("1")
+    expect(outputOf(node.execPath, [script], { limitMs: 50_000 }).trim()).toBe("1")
     expect(caches()).toEqual([])
   })
 
@@ -160,7 +160,7 @@ describe("no answer depends on it", () => {
     `)
     const r = runner(program(1))
     const [mine] = await ask(r, "cache")
-    const other = spawnSync(node.execPath, [script], { encoding: "utf8" }).stdout.trim()
+    const other = outputOf(node.execPath, [script], { limitMs: 50_000 }).trim()
     expect(other).toContain("tsl-runner-")
     expect(other).not.toBe(mine)
     expect(await ask(r, "read")).toEqual([1])

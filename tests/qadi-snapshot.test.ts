@@ -6,6 +6,7 @@ import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { openQadi } from "../scripts/lib/qadi-snapshot.mjs"
 import { childrenOf } from "../packages/drt/test/support/children.ts"
+import { LIMIT_MS, outputOf, runCommand } from "./support/run-command.mjs"
 
 /**
  * T-TRK-29 (D-01, finding T29). Every census run reads ONE pinned qadi commit, exported from the checkout's git
@@ -43,9 +44,7 @@ const GIT_ENV = {
 }
 
 function git(dir: string, args: string[]): string {
-  const result = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", env: GIT_ENV })
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`)
-  return result.stdout.trim()
+  return outputOf("git", ["-C", dir, ...args], { env: GIT_ENV }).trim()
 }
 
 function writeTree(root: string, files: Record<string, string>): void {
@@ -133,7 +132,7 @@ function snapshotsOf(tmpRoot: string, pid: number): string[] {
 function runScript(script: string, args: string[], env: Record<string, string | undefined>) {
   const childEnv: Record<string, string | undefined> = { ...process.env, ...env }
   if (!("QADI_SRC" in env)) delete childEnv.QADI_SRC
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", script, ...args], { cwd: REPO, encoding: "utf8", env: childEnv, timeout: 25_000 })
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", script, ...args], { cwd: REPO, encoding: "utf8", env: childEnv, timeout: 25_000, killSignal: "SIGKILL" })
   // (g) every run removes its own export, whatever its outcome.
   expect(snapshotsOf(TMP, result.pid), "the run removed its export").toEqual([])
   return result
@@ -184,7 +183,7 @@ describe("openQadi exports the pinned commit (T-TRK-29)", () => {
     const tmp = TMP
     mkdirSync(tmp, { recursive: true })
     const tag = path.basename(scratch)
-    const deadPid = spawnSync(process.execPath, ["-e", ""]).pid
+    const deadPid = spawnSync(process.execPath, ["-e", ""], { timeout: LIMIT_MS, killSignal: "SIGKILL" }).pid
     const make = (name: string, owner: string) => {
       const dir = path.join(tmp, `${PREFIX}${name}`)
       mkdirSync(dir)
@@ -452,12 +451,13 @@ describe("an interrupted census writes nothing and leaves no export (T-TRK-29)",
   })
 
   it("abortIfInterrupted: a signal-killed worker exits 128+n; a timeout kill and a normal exit return", () => {
-    const probe = (child: string) =>
-      spawnSync(
+    const probe = (child: string) => {
+      const { code, stdout } = runCommand(
         process.execPath,
         ["--input-type=module", "-e", `const m = await import(${JSON.stringify(path.join(REPO, "scripts", "lib", "qadi-snapshot.mjs"))}); m.abortIfInterrupted(${child}); console.log("returned")`],
-        { encoding: "utf8" },
       )
+      return { status: code, stdout }
+    }
     const sigint = probe(`{ status: null, signal: "SIGINT" }`)
     expect([sigint.status, sigint.stdout]).toEqual([130, ""])
     const sigterm = probe(`{ status: null, signal: "SIGTERM" }`)

@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { findViolations, reachesBehindEntry, specifiers, violationsIn } from "../scripts/check-translate-imports.mjs"
+import { runCommand } from "./support/run-command.mjs"
 
 const REPO = resolve(import.meta.dirname, "..")
 const GATE = join(REPO, "scripts/check-translate-imports.mjs")
@@ -70,16 +70,8 @@ describe("translator interface gate (scripts/check-translate-imports.mjs, check 
     put("packages/translate/src/index.ts", "export {}\n")
     put("packages/cli/src/commands/drt.ts", `// fine\n${imp("../../../translate/src/oracle.ts", "import { oracleTable } from")}`)
     expect(findViolations(root, ["packages/cli/src/commands/drt.ts"])).toEqual([expect.stringContaining("drt.ts:2:")])
-    let status = 0
-    let stderr = ""
-    try {
-      execFileSync(process.execPath, [GATE, "--root", root], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] })
-    } catch (error) {
-      const e = error as { status?: number; stderr?: string }
-      status = e.status ?? -1
-      stderr = e.stderr ?? ""
-    }
-    expect(status).toBe(1)
+    const { code, stderr } = runCommand(process.execPath, [GATE, "--root", root])
+    expect(code).toBe(1)
     expect(stderr).toContain("packages/cli/src/commands/drt.ts:2")
   })
 })

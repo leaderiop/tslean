@@ -7,9 +7,8 @@
  * throwaway git repository and runs Stryker on it (cold, seeded, line-range shards, and a narrowed incremental run
  * that carries a stale result over), about 2 s a run. In SPAWNING_TESTS: it starts git and Stryker workers.
  */
-import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { gzipSync } from "node:zlib"
@@ -69,6 +68,7 @@ import { attestationLine, run as runStep } from "../scripts/check-steps/66-mutat
 import { canonicalJson } from "../scripts/mutation-enumerate.mjs"
 import { REGISTER_PATH, gitSource, pin } from "../scripts/mutation-equivalents.mjs"
 import { STATIC_REASON, fullMutateScope } from "../stryker.config.gate.mjs"
+import { outputOf } from "./support/run-command.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const FIXTURE = path.join(REPO, "tests/fixtures/mutation-ledger/repo")
@@ -78,7 +78,7 @@ const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "
 
 type Json = any
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
-const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
+const git = (root: string, ...args: string[]): string => outputOf("git", args, { cwd: root, env: GIT_ENV }).trim()
 
 /** A throwaway git repository holding the fixture, with node_modules linked in (Stryker and vitest resolve from it). */
 function fixtureRepo(): string {
@@ -107,7 +107,7 @@ const commitAll = (root: string, message: string): string => {
 function commitOnto(root: string, base: string, files: Record<string, string | { content: string; mode: string }>): string {
   const index = path.join(mkdtempSync(path.join(tmpdir(), "tsl-ledger-index-")), "index")
   const env = { ...GIT_ENV, GIT_INDEX_FILE: index }
-  const run = (args: string[], input?: string) => execFileSync("git", args, { cwd: root, encoding: "utf8", env, input }).trim()
+  const run = (args: string[], input?: string) => outputOf("git", args, { cwd: root, env, input }).trim()
   try {
     run(["read-tree", base])
     for (const [file, spec] of Object.entries(files)) {
@@ -172,7 +172,7 @@ beforeAll(async () => {
   const replacement = JSON.parse(staleKey.slice(staleKey.indexOf(`${mutator} `) + mutator.length + 1))
   const key = { file: FILE, location: { start: { line: start[0], column: start[1] }, end: { line: end[0], column: end[1] } }, mutator, replacement }
   const entry = { commit: C1, enclosingSourceSha256: pin(gitSource(root), C1, key), key, reason: "x < low and x <= low agree on every tested input", reviewedBy: "test" }
-  execFileSync("mkdir", ["-p", path.join(root, ".plan")])
+  mkdirSync(path.join(root, ".plan"), { recursive: true })
   writeFileSync(path.join(root, REGISTER_PATH), canonicalJson({ entries: [entry] }))
   C2 = commitAll(root, "register")
 
@@ -548,7 +548,7 @@ describe("publish and the ledger branch (D-15 decision 6)", () => {
   /** A fresh repository at C1 (each publish test owns its ledger). */
   function repoAtC1(): string {
     const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-pub-"))
-    execFileSync("git", ["clone", "-q", "--no-local", root, dir], { env: GIT_ENV })
+    outputOf("git", ["clone", "-q", "--no-local", root, dir], { env: GIT_ENV })
     git(dir, "config", "user.name", "t")
     git(dir, "config", "user.email", "t@t")
     git(dir, "checkout", "-q", "-B", "main", C1)
@@ -641,13 +641,13 @@ describe("publish and the ledger branch (D-15 decision 6)", () => {
     const rewrite = (data: Json, other: Record<string, Buffer> = {}) => {
       const index = path.join(repo, ".git", "tmp-index")
       const env = { ...GIT_ENV, GIT_INDEX_FILE: index }
-      execFileSync("git", ["read-tree", LEDGER_REF], { cwd: repo, env })
+      outputOf("git", ["read-tree", LEDGER_REF], { cwd: repo, env })
       for (const [name, content] of Object.entries({ "manifest.json": Buffer.from(canonicalJson(data)), ...other })) {
-        const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo, input: content, encoding: "utf8" }).trim()
-        execFileSync("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/${name}`], { cwd: repo, env })
+        const blob = outputOf("git", ["hash-object", "-w", "--stdin"], { cwd: repo, input: content }).trim()
+        outputOf("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/${name}`], { cwd: repo, env })
       }
-      const tree = execFileSync("git", ["write-tree"], { cwd: repo, env, encoding: "utf8" }).trim()
-      const commit = execFileSync("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "tamper"], { cwd: repo, env, encoding: "utf8" }).trim()
+      const tree = outputOf("git", ["write-tree"], { cwd: repo, env }).trim()
+      const commit = outputOf("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "tamper"], { cwd: repo, env }).trim()
       git(repo, "update-ref", LEDGER_REF, commit)
       rmSync(index, { force: true })
     }
@@ -1032,7 +1032,7 @@ describe("a scoped front attestation (D-16, T-P2-154): front is attested over th
       ".plan/mutation-scope.json": scopeFile(core, rest),
     }
     for (const [file, text] of Object.entries(files)) {
-      execFileSync("mkdir", ["-p", path.dirname(path.join(dir, file))])
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
       writeFileSync(path.join(dir, file), text)
     }
     git(dir, "init", "-q", "-b", "main")
@@ -1145,11 +1145,11 @@ describe("a scoped front attestation (D-16, T-P2-154): front is attested over th
     const rewrite = (data: Json) => {
       const index = path.join(repo.root, ".git", "tmp-index")
       const env = { ...GIT_ENV, GIT_INDEX_FILE: index }
-      execFileSync("git", ["read-tree", LEDGER_REF], { cwd: repo.root, env })
-      const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo.root, input: Buffer.from(canonicalJson(data)), encoding: "utf8" }).trim()
-      execFileSync("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/manifest.json`], { cwd: repo.root, env })
-      const tree = execFileSync("git", ["write-tree"], { cwd: repo.root, env, encoding: "utf8" }).trim()
-      const commit = execFileSync("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "tamper"], { cwd: repo.root, env, encoding: "utf8" }).trim()
+      outputOf("git", ["read-tree", LEDGER_REF], { cwd: repo.root, env })
+      const blob = outputOf("git", ["hash-object", "-w", "--stdin"], { cwd: repo.root, input: canonicalJson(data) }).trim()
+      outputOf("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/manifest.json`], { cwd: repo.root, env })
+      const tree = outputOf("git", ["write-tree"], { cwd: repo.root, env }).trim()
+      const commit = outputOf("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "tamper"], { cwd: repo.root, env }).trim()
       git(repo.root, "update-ref", LEDGER_REF, commit)
       rmSync(index, { force: true })
     }

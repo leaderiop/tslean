@@ -1,8 +1,9 @@
-import { execFileSync, spawn as nodeSpawn } from "node:child_process"
+import { spawn as nodeSpawn } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-P6-391: a helper ends with the process that started it. Each test starts a parent (a Node process of its own) that
  * starts a helper which computes for ever and never reads its input again, ends the parent in one way, and looks for the
@@ -16,7 +17,6 @@ interface Parent {
   kill(signal: "SIGKILL"): boolean
 }
 const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly detached?: boolean; readonly env?: Readonly<Record<string, string | undefined>>; readonly stdio: readonly ["ignore", "ignore", "pipe"] }) => Parent
-const run = execFileSync as unknown as (command: string, args: readonly string[], options: { readonly encoding: "utf8"; readonly stdio: readonly ["ignore", "pipe", "ignore"] }) => string
 const chmod = chmodSync as unknown as (path: string, mode: number) => void
 const host = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly platform: string; readonly env: Readonly<Record<string, string | undefined>>; kill(pid: number, signal: string): void } }).process
 
@@ -37,11 +37,8 @@ const textOf = (file: string): string => {
 const pidsOf = (file: string): number[] => textOf(file).split("\n").filter((l) => l !== "").map(Number)
 /** Running: neither gone nor a zombie nobody has waited for yet. */
 const running = (pid: number): boolean => {
-  try {
-    return !run("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).startsWith("Z")
-  } catch {
-    return false
-  }
+  const { code, stdout } = runCommand("ps", ["-o", "stat=", "-p", String(pid)])
+  return code === 0 && !stdout.startsWith("Z")
 }
 /** The acceptance bound: gone within 5 s. */
 const gone = (pids: readonly number[]): Promise<void> => vi.waitFor(() => expect(pids.filter(running)).toEqual([]), { timeout: 5000, interval: 50 })
