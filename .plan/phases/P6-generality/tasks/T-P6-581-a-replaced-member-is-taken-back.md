@@ -3,7 +3,7 @@ id: T-P6-581
 title: "A test helper that replaces a member of a shared object takes it back whole"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T23:53Z
 size: S
@@ -43,3 +43,15 @@ No test file changes what a later file of the same worker sees.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29 · obj-O2 · claimed → review
+- **Head** 2cb4ed2f4 on `tsl/T-P6-581-taken-back`, on main efb0498f9. Three files, all under a test folder.
+- **Reproduced** on 9c71f40be, one worker, order of the files given: `a-defect-refuses-one-declaration` then `mutation-emit-translation` is red with the message above; `program.test.ts` (which translates) before it is green, and so is the other order of the first pair. With the repair the first order is green, 30 of 30. A reset before the row would have changed nothing.
+- **Rows**: "a plant leaves nothing of itself in the emission log" is red with the old helper (`push` among the keys). `a-defect-refuses-one-declaration`, `mutation-emit-translation`, `a-defect-is-loud`, `front-hygiene` and `test-reuse-during`: 711 of 711. `tsc` 0.
+- **The same fault elsewhere**, by a scan of the parsed 1,163 test files and helpers for every assignment to a member of an import or a global, `defineProperty` and `assign`, and by a text search for spies, stubs and fake timers:
+  - `tests/test-reuse-during.test.ts` put `process.versions` back without its descriptor, so it was no longer enumerable. Repaired.
+  - The switches of the translator (`reference`, `elaboration`, `flatChains`, `usesWalk`, `typeTree`) are all put back in a `finally` or an `afterEach`. Methods of prototypes and of `console` are members of these objects themselves, so an assignment puts them back whole. Each file with a spy, a stub or fake timers has its restore.
+  - `sweep-program-reuse.test.ts` replaces a method of its kept process and does not take it back; that process ends with the file (its author, by reading).
+- **Rows that read a counter or a log of a module as an absolute value**: `emissionLog` in four files, always after a `translate` that empties it; `defectLog`, which the setup empties after each row. The counters of `tsapi.ts` and `effect.ts` are read as differences.
+- **Not found by such a scan**: a helper that gets the shared object as an argument, or changes it through a local name.
+- **Why older full checks were green**: `planted.ts` came with T-P6-464 on 2026-12-28 at 15:47. Of the logs kept since then I found one whole run that has both files, 41d47a934, green. A free worker takes the next file, so whether the two files meet on one worker, and in which order, depends on the times of the run. The pool gives files out by the same rule for threads and processes, and both share the modules of a worker. So it is another order; the processes of T-P6-564 change the times, but they are not the cause.
