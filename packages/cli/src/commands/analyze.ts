@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
-import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
-import { RESULT_LOCAL, idModule, idName, moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
+import type { CutValue, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
+import { REPORTED_CHARS, RESULT_LOCAL, cutText, idModule, idName, moduleHash, programTypeTable, reportedRequest, reportedText, reportedValue, toJson, valueCodec, valueText } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
@@ -48,6 +48,8 @@ export interface AnalyzeArgs {
   /** A usage error found while parsing (exit 2). */
   usageError?: string
   help: boolean
+  /** `--value-limit <characters>`: how much of a value stands in the report and on stdout. */
+  valueLimit?: number
 }
 
 export function parseAnalyzeArgs(argv: readonly string[]): AnalyzeArgs {
@@ -85,6 +87,10 @@ export function parseAnalyzeArgs(argv: readonly string[]): AnalyzeArgs {
       const seconds = v === undefined ? null : parseOracleBuildTimeout(v)
       if (seconds === null) args.usageError = "--oracle-build-timeout needs a positive number of seconds"
       else args.oracleBuildTimeout = seconds
+    } else if (a === "--value-limit") {
+      const v = Number(argv[++i])
+      if (Number.isSafeInteger(v) && v >= LEAST_VALUE_CHARS) args.valueLimit = v
+      else args.usageError = `--value-limit needs a number of characters from ${LEAST_VALUE_CHARS} on`
     } else if (a === "--keep-workspace") args.keepWorkspace = true
     else if (a === "--help" || a === "-h") args.help = true
     i++
@@ -98,7 +104,7 @@ Usage: ts-lean analyze [--bench] [--project <tsconfig>] [--out file]
                       [--depth n] [--timeout ms]
                       [--oracle <exe>] [--lean-replay auto|off]
                       [--root <dir>] [--oracle-build-timeout <seconds>]
-                      [--keep-workspace]
+                      [--keep-workspace] [--value-limit <characters>]
 
 Options:
   --bench                Also run the TSL-E5 seeded-bug bench (T-P4-07's
@@ -119,6 +125,12 @@ Options:
                          seeded functions, each in a generated Lake
                          workspace (a temporary directory), once per run,
                          lazily, at the first replay that can reach it.
+  --value-limit <n>      How many characters of a value stand in the report
+                         and on stdout (default 20000, at least 100). A large value has
+                         its equal parts written once ({"shared": …}) and
+                         reads back whole; one that is still longer is cut
+                         and says how much. Every replay runs on the whole
+                         value.
   --lean-replay <m>      auto (default): replay asks the Lean oracle too;
                          off: the Lean side of every row is skipped
                          ("disabled"); the TypeScript replay still runs
@@ -294,7 +306,7 @@ export function benchSet(): readonly { readonly bug: string; readonly tsir: Tsir
 /** A value as the report shows it: its tsl-value/0 encoding, or — for a
  * value tsl-value/0 has no form for (a bigint) — its JavaScript spelling
  * under the tag `unencodable`, which no tsl-value decoder accepts. */
-export type ShownValue = { readonly tsl: TslValue } | { readonly unencodable: string }
+export type ShownValue = { readonly tsl: TslValue } | { readonly unencodable: string } | CutValue
 
 /** The replayed counterexample of a replayed (REFUTED or unconfirmed) query (T-PS-20):
  * the inputs the real TypeScript ran on, in parameter order, and what it
@@ -361,21 +373,26 @@ interface FunctionRow {
 /** A value's encoding: type-guided tsl-value/0 (records in declaration
  * order, `-0` as `{negZero}`, NaN and the infinities as the sentinel
  * strings, a string spelled like one of those sentinels as `{utf16}` per
- * spec 009 §1/§3 rev 1.3); structural when the type does not guide it. */
-export function showValue(value: unknown, type: TsirType | null, codec: ValueCodec): ShownValue {
+ * spec 009 §1/§3 rev 1.3); structural when the type does not guide it. At most `chars` characters: a large value has its equal parts once,
+ * and one that is still too long is cut ({@link reportedValue}). */
+export function showValue(value: unknown, type: TsirType | null, codec: ValueCodec, chars: number = REPORTED_CHARS): ShownValue {
+  const reported = (whole: TslValue): ShownValue => {
+    const shown = reportedValue(whole, chars)
+    return "whole" in shown ? { tsl: shown.whole } : shown
+  }
   if (type !== null) {
     const typed = codec.encodeAt(value, type)
-    if (typed.ok) return { tsl: typed.value }
+    if (typed.ok) return reported(typed.value)
   }
   try {
-    return { tsl: codec.encodeUntyped(value) }
+    return reported(codec.encodeUntyped(value))
   } catch {
     // no tsl-value/0 form at all
   }
-  return { unencodable: typeof value === "bigint" ? `${value}n` : String(value) }
+  return { unencodable: reportedText(typeof value === "bigint" ? `${value}n` : String(value), chars) }
 }
 
-const shownJson = (v: ShownValue): unknown => ("tsl" in v ? toJson(v.tsl) : { unencodable: v.unencodable })
+const shownJson = (v: ShownValue): unknown => ("tsl" in v ? toJson(v.tsl) : v)
 
 /** The report form of a counterexample: `input` keyed by parameter name (in
  * parameter order), values and results as tsl-value/0 JSON. */
@@ -392,31 +409,10 @@ export function counterexampleJson(cex: Counterexample): Pick<FunctionRow, "inpu
   }
 }
 
-/** A tsl-value as a reader types it in JavaScript (stdout only; the report
- * keeps the canonical tsl-value/0 JSON, spec 009 §1 rev 1.3). */
-export function formatTsl(v: TslValue): string {
-  switch (v.k) {
-    case "int": return v.digits
-    case "negZero": return "-0"
-    case "frac": return v.decimal
-    case "nan": return "NaN"
-    case "posInf": return "Infinity"
-    case "negInf": return "-Infinity"
-    case "bool": return String(v.value)
-    case "undef": return "undefined"
-    case "null": return "null"
-    // JSON.stringify writes a lone surrogate as a well-formed `\udXXX` escape.
-    case "str": return JSON.stringify(v.value)
-    case "arr": return `[${v.items.map(formatTsl).join(", ")}]`
-    case "rec": return v.fields.length === 0 ? "{}" : `{${v.fields.map(([k, x]) => `${k}: ${formatTsl(x)}`).join(", ")}}`
-    case "map": return `Map {${v.entries.map(([k, x]) => `${formatTsl(k)} => ${formatTsl(x)}`).join(", ")}}`
-    case "set": return `Set {${v.values.map(formatTsl).join(", ")}}`
-    case "variant": return `${v.tag} ${formatTsl(v.value)}`
-    case "ref": case "shared": return JSON.stringify(toJson(v))
-  }
-}
+/** The text of a value on stdout: {@link valueText}, whatever its size. */
+export const formatTsl = valueText
 
-const formatShown = (v: ShownValue): string => ("tsl" in v ? formatTsl(v.tsl) : v.unencodable)
+const formatShown = (v: ShownValue): string => ("tsl" in v ? formatTsl(v.tsl) : "cut" in v ? `${cutText(v)}; \`--value-limit <characters>\` writes more` : v.unencodable)
 
 /** The stdout line of one REFUTED or unconfirmed row (T-PS-20). An
  * unconfirmed model is labelled as such, never as a bug. */
@@ -449,7 +445,7 @@ function moduleCodec(mod: TsirModule): ValueCodec {
 
 /** The row facts of a replayed counterexample: the replayed inputs and outcome (T-PS-20) and the replay record
  * (T-RUN-03). It decides no level: the row's level is `judgeSpec` of the `QueryEvidence` of the same replay. */
-export function replayedRow(evidence: ReplayEvidence, fn: TsirFunction, mod: TsirModule): Pick<AnsweredQuery, "depth" | "reason" | "counterexample" | "replay"> {
+export function replayedRow(evidence: ReplayEvidence, fn: TsirFunction, mod: TsirModule, chars: number = REPORTED_CHARS): Pick<AnsweredQuery, "depth" | "reason" | "counterexample" | "replay"> {
   const codec = moduleCodec(mod)
   const reason = evidence.reason ?? (isConfirmed(evidence) ? "replay-confirmed on real TypeScript" : undefined)
   // Replay records no inputs when they did not decode (`args` is then empty
@@ -458,49 +454,63 @@ export function replayedRow(evidence: ReplayEvidence, fn: TsirFunction, mod: Tsi
   const replay = evidence.replay
   const result: Counterexample["result"] =
     replay.status === "thrown"
-      ? { kind: "threw", message: String(replay.detail) }
+      ? { kind: "threw", message: reportedText(String(replay.detail), chars) }
       : replay.status === "ok"
         ? {
             kind: "returned",
-            actual: showValue(replay.detail, fn.result, codec),
-            ...(evidence.expected === undefined ? {} : { expected: showValue(evidence.expected.value, fn.result, codec) }),
+            actual: showValue(replay.detail, fn.result, codec, chars),
+            ...(evidence.expected === undefined ? {} : { expected: showValue(evidence.expected.value, fn.result, codec, chars) }),
           }
         : undefined
   const counterexample: Counterexample = {
-    ...(decoded ? { input: fn.params.map((p, i) => [p.name, showValue(evidence.args[i], p.type, codec)] as const) } : {}),
+    ...(decoded ? { input: fn.params.map((p, i) => [p.name, showValue(evidence.args[i], p.type, codec, chars)] as const) } : {}),
     ...(evidence.defaulted === undefined || evidence.defaulted.length === 0 ? {} : { defaulted: evidence.defaulted }),
     ...(result === undefined ? {} : { result }),
   }
   return {
     depth: evidence.depth,
-    ...(reason === undefined ? {} : { reason }),
+    ...(reason === undefined ? {} : { reason: reportedText(reason, chars) }),
     counterexample,
     replay: {
       status: evidence.replay.status,
-      lean: evidence.lean,
-      findings: evidence.findings.map((f) => findingView(f, fn, codec)),
-      faults: evidence.faults,
+      lean: leanWithin(evidence.lean, chars),
+      findings: evidence.findings.map((f) => findingView(f, fn, codec, chars)),
+      faults: faultsWithin(evidence.faults, chars),
     },
   }
 }
 
 /** The report JSON of one finding and the text of its stdout line. The arguments are the attempt's own, in
  * parameter order, as tsl-value/0 JSON; the replay command is the DRT run over the same declaration. */
-function findingView(f: ReplayFinding, fn: TsirFunction, codec: ValueCodec): ReplayView["findings"][number] {
-  const shown = fn.params.map((p, i) => showValue(f.args[i], p.type, codec))
+/** What Lean said, and the faults, with texts of at most `chars` characters. */
+const leanWithin = (lean: ReplayView["lean"], chars: number): ReplayView["lean"] =>
+  lean.k === "diverge" ? { ...lean, ts: reportedText(lean.ts, chars), lean: reportedText(lean.lean, chars) }
+    : lean.k === "harness" ? { ...lean, detail: reportedText(lean.detail, chars) }
+      : lean.k === "agree" ? lean : { ...lean, reason: reportedText(lean.reason, chars) }
+const faultsWithin = (faults: ReplayView["faults"], chars: number): ReplayView["faults"] => faults.map((f) => ({ ...f, message: reportedText(f.message, chars) }))
+
+function findingView(f: ReplayFinding, fn: TsirFunction, codec: ValueCodec, chars: number): ReplayView["findings"][number] {
+  const shown = fn.params.map((p, i) => showValue(f.args[i], p.type, codec, chars))
   const args = shown.map(shownJson)
   const inputText = `{${fn.params.map((p, i) => `${p.name}: ${formatShown(shown[i]!)}`).join(", ")}}`
   const command = `pnpm ts-lean drt --only ${String(fn.id)}`
   switch (f.k) {
-    case "translation-divergence":
+    case "translation-divergence": {
+      const request = f.request === null ? null : reportedRequest(f.request, chars)
+      const [ts, lean] = [reportedText(f.ts, chars), reportedText(f.lean, chars)]
       return {
-        json: { k: f.k, args, request: f.request, kind: f.kind, ts: f.ts, lean: f.lean, replay: command },
-        text: `translation divergence [${f.kind}]: TS ${f.ts}, Lean ${f.lean}  input ${inputText}${f.request === null ? "" : `  request ${f.request}`}  replay: ${command}`,
+        json: { k: f.k, args, request, kind: f.kind, ts, lean, replay: command },
+        text: `translation divergence [${f.kind}]: TS ${ts}, Lean ${lean}  input ${inputText}${request === null ? "" : `  request ${request}`}  replay: ${command}`,
       }
-    case "harness":
-      return { json: { k: f.k, args, detail: f.detail, replay: command }, text: `harness finding: ${f.detail}  input ${inputText}  replay: ${command}` }
-    case "fault":
-      return { json: { k: f.k, args, message: f.message, afterCall: f.afterCall }, text: `fault: ${f.message}` }
+    }
+    case "harness": {
+      const detail = reportedText(f.detail, chars)
+      return { json: { k: f.k, args, detail, replay: command }, text: `harness finding: ${detail}  input ${inputText}  replay: ${command}` }
+    }
+    case "fault": {
+      const message = reportedText(f.message, chars)
+      return { json: { k: f.k, args, message, afterCall: f.afterCall }, text: `fault: ${message}` }
+    }
     default: {
       const unreachable: never = f
       return unreachable
@@ -574,7 +584,7 @@ async function answerQuery(s: SolvedQuery, replay: (cex: SolverCounterexample) =
 
 /** The facts of a row that answers no replay: a bounded query shows its depth, an unknown one its reason. */
 function plainFacts(s: SolvedQuery): RowFacts {
-  return s.kind === "bounded" ? { query: s.name, depth: s.depth } : s.kind === "unknown" ? { query: s.name, reason: s.reason } : { query: s.name }
+  return s.kind === "bounded" ? { query: s.name, depth: s.depth } : s.kind === "unknown" ? { query: s.name, reason: reportedText(s.reason) } : { query: s.name }
 }
 
 /** The reason a judgement records, when it has one. */
@@ -652,6 +662,66 @@ export function rowJson(row: QueryRow): FunctionRow {
   }
 }
 
+/** No value up to this size is cut in any report. `claims.ts` reads from the recorded result whether it is a safe integer, so one must stand there. */
+const LEAST_VALUE_CHARS = 100
+
+/** The characters of a whole report. A string holds some 5 · 10^8, and a reader of the report has to hold it, too. */
+const REPORT_CHARS = 100_000_000
+/** A row up to this size stays whole in every report: the values of large ones take no space from it. */
+const SMALL_ROW = 4_000
+
+/** The rows with the values that fit into a report of `limit` characters, in their order, and how many are without theirs. Each value has a
+ * limit of its own, but there can be any number of rows. */
+export function withinReport(rows: readonly QueryRow[], limit: number = REPORT_CHARS): { readonly rows: readonly QueryRow[]; readonly leftOut: number } {
+  let used = 0
+  let leftOut = 0
+  const fitting = rows.map((row) => {
+    if (row.counterexample === undefined && row.replay === undefined) return row
+    // A line of the report is indented by four more characters than here.
+    const json = JSON.stringify(rowJson(row), null, 2)
+    const size = json.length + 4 * json.split("\n").length + counterexampleLine(row).length + findingLines(row).reduce((n, line) => n + line.length, 0)
+    if (size <= SMALL_ROW) return row
+    if (used + size <= limit) {
+      used += size
+      return row
+    }
+    leftOut += 1
+    return withoutValues(row)
+  })
+  return { rows: fitting, leftOut }
+}
+
+/** `row` with each value that is not small cut to nothing: that there was one, and its size, stay. */
+function withoutValues(row: QueryRow): QueryRow {
+  const nothing = (of: number): CutValue => ({ cut: { begins: "", written: 0, of } })
+  const none = (v: ShownValue): ShownValue => {
+    const of = "cut" in v ? v.cut.of : formatShown(v).length
+    return of <= LEAST_VALUE_CHARS ? v : nothing(of)
+  }
+  const noneOf = (arg: unknown): unknown => {
+    const of = JSON.stringify(arg).length
+    return of <= LEAST_VALUE_CHARS ? arg : nothing(of)
+  }
+  const { counterexample: cex, replay } = row
+  const result = cex?.result
+  const short = (text: string): string => reportedText(text, SMALL_ROW / 10)
+  return {
+    ...row,
+    ...(row.reason === undefined ? {} : { reason: short(row.reason) }),
+    ...(cex === undefined ? {} : { counterexample: {
+      ...cex,
+      ...(cex.input === undefined ? {} : { input: cex.input.map(([name, v]) => [name, none(v)] as const) }),
+      ...(result === undefined ? {} : { result: result.kind === "threw" ? { kind: "threw", message: short(result.message) } : { kind: "returned", actual: none(result.actual), ...(result.expected === undefined ? {} : { expected: none(result.expected) }) } }),
+    } }),
+    ...(replay === undefined ? {} : { replay: {
+      ...replay,
+      lean: leanWithin(replay.lean, SMALL_ROW / 10),
+      faults: faultsWithin(replay.faults, SMALL_ROW / 10),
+      findings: replay.findings.map((f) => ({ json: Object.fromEntries(Object.entries(f.json).map(([key, x]) => [key, key === "args" ? (x as readonly unknown[]).map(noneOf) : typeof x === "string" && key !== "replay" ? short(x) : x])), text: short(f.text) })),
+    } }),
+  }
+}
+
 /** The keys a replay adds after `result`: `lean`, `findings`, `replayStatus`, and `faults` only when the replay left some. */
 export function replayJson(replay: ReplayView): Pick<FunctionRow, "lean" | "findings" | "replayStatus" | "faults"> {
   return {
@@ -704,6 +774,8 @@ async function analyzeModule(
   target: ReplayTarget,
   /** The milliseconds spent building an oracle so far: a function's time excludes what was built during it. */
   building: () => number,
+  /** The characters of a value in the report. */
+  chars: number | undefined,
 ): Promise<{ readonly rows: QueryRow[]; readonly functions: Array<FunctionJudgement> }> {
   const rows: QueryRow[] = []
   const functions: FunctionJudgement[] = []
@@ -721,7 +793,7 @@ async function analyzeModule(
       for (const s of solved) {
         const answer = await answerQuery(s, replay, { fn, mod })
         evidence.push(answer.evidence)
-        parts.push({ judgement: judgeSpec([answer.evidence]), ...(answer.replayed === undefined ? plainFacts(s) : { query: s.name, ...replayedRow(answer.replayed, fn, mod) }) })
+        parts.push({ judgement: judgeSpec([answer.evidence]), ...(answer.replayed === undefined ? plainFacts(s) : { query: s.name, ...replayedRow(answer.replayed, fn, mod, chars) }) })
       }
       // A function with no planned query is listed, unknown: dropping it
       // would shrink the TSL-C6 denominator (T-PS-21).
@@ -837,7 +909,7 @@ async function analyzeRun(
   // regex (C07.9). The default is the corpus.
   const { dir: repoRoot, tsconfig } = projectLayout(explicit ? project : CORPUS.tsconfig)
 
-  const rows: QueryRow[] = []
+  const allRows: QueryRow[] = []
   // One aggregate per analyzed function (the summary's unit; rows are per query).
   const perFunction: FunctionJudgement[] = []
   const specDiagnostics: { readonly code: string; readonly file: string; readonly line: number; readonly column: number; readonly message: string }[] = []
@@ -964,9 +1036,9 @@ async function analyzeRun(
         notInScope.push(mod.path)
         continue
       }
-      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding)
+      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding, args.valueLimit)
       analyzedModules.push(mod)
-      pushAll(rows, analyzed.rows)
+      pushAll(allRows, analyzed.rows)
       pushAll(perFunction, analyzed.functions)
     }
 
@@ -1044,6 +1116,7 @@ async function analyzeRun(
     if (!keepWorkspace) for (const dir of workspaces) removeTree(dir)
   }
 
+  const { rows, leftOut } = withinReport(allRows)
   // Per function, not per row (T-PS-21): a function is BOUNDED only when all
   // its queries are (claims.judgeSpec). `queries` counts the answered queries
   // by verdict: a function's REFUTED hides an unconfirmed query beside it,
@@ -1119,6 +1192,7 @@ async function analyzeRun(
     ...(translatorFailure === undefined ? readFromTsirLines("analyze", [...readFromTsir].sort()) : []),
     ...outsideScopeLines("analyze", "NOT ANALYZED", CORPUS.scopePrefix, notInScope),
     ...notAnalyzedLines(refused),
+    ...(leftOut === 0 ? [] : [`analyze: the report is at its limit of ${REPORT_CHARS} characters: the values of ${leftOut} row(s) are left out of it and of these lines`]),
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
     `TSL-S8 unconfirmed counterexamples: ${summary.queries.unconfirmed} of ${summary.queries.total} answered queries`,
     ...specDiagnostics.map((d) => `spec annotation: ${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`),
@@ -1169,10 +1243,16 @@ async function analyzeAndWrite(argv: readonly string[], analyze: typeof runAnaly
   }
   const { writeFileSync, mkdirSync } = await import("node:fs")
   const out = args.out ?? ".reports/tsl/smt/analyze.json"
-  mkdirSync(dirname(resolve(out)), { recursive: true })
-  writeFileSync(resolve(out), `${JSON.stringify(result.report, null, 2)}\n`, "utf8")
-  writeFileSync(resolve(timingsPath(out)), `${JSON.stringify(result.timings, null, 2)}\n`, "utf8")
+  // The findings first: a report that cannot be written takes nothing from them.
   console.log(result.stdout)
+  try {
+    mkdirSync(dirname(resolve(out)), { recursive: true })
+    writeFileSync(resolve(out), `${JSON.stringify(result.report, null, 2)}\n`, "utf8")
+    writeFileSync(resolve(timingsPath(out)), `${JSON.stringify(result.timings, null, 2)}\n`, "utf8")
+  } catch (error) {
+    console.error(`analyze: THE REPORT WAS NOT WRITTEN to ${out}: ${error instanceof Error ? error.message : String(error)}. The lines above are all there is of this run`)
+    return 1
+  }
   console.log(`analyze: report written to ${out} (timings: ${timingsPath(out)})`)
   return 0
 }

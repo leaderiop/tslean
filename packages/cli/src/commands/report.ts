@@ -186,11 +186,16 @@ export async function runReport(argv: readonly string[], combine: typeof combine
     for (const v of violations) console.error(`report:   ${v}`)
     return 1
   }
-  mkdirSync(dirname(resolve(args.out)), { recursive: true })
-  writeFileSync(resolve(args.out), toCanonicalJson(doc))
   // Before the verdict, which does not depend on it: what the `--smt` run left out is in no level (T-RUN-03).
   const summary = renderSummary(doc)
   for (const line of [...summary.slice(0, -1), ...inLean, ...summary.slice(-1)]) console.log(line)
+  try {
+    mkdirSync(dirname(resolve(args.out)), { recursive: true })
+    writeFileSync(resolve(args.out), toCanonicalJson(doc))
+  } catch (e) {
+    console.error(`report: THE REPORT WAS NOT WRITTEN to ${args.out}: ${e instanceof Error ? e.message : String(e)}. The lines above are all there is of this run`)
+    return 1
+  }
   console.log(`report: written to ${args.out}`)
   return doc.verdict === "pass" ? 0 : 1
 }

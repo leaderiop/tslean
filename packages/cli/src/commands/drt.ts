@@ -418,9 +418,15 @@ async function runAndReport(args: DrtArgs, argv: readonly string[], root: string
   report = owed(report, args.only, functions.notExtracted)
   const seconds = (performance.now() - started) / 1000
   const floorMet = args.profile !== "nightly" || args.cases !== null || args.only.length > 0 || report.totals.cases >= NIGHTLY_MIN_TOTAL
-  mkdirSync(out, { recursive: true })
-  writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(report, null, 2)}\n`)
-  writeFileSync(join(out, "divergences.json"), `${JSON.stringify({ format: "tsl-drt-divergences/0", profile: report.profile, seed: report.seed, divergences: report.divergences, harness: report.harness }, null, 2)}\n`)
+  let unwritten: string | null = null
+  try {
+    mkdirSync(out, { recursive: true })
+    writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(report, null, 2)}\n`)
+    writeFileSync(join(out, "divergences.json"), `${JSON.stringify({ format: "tsl-drt-divergences/0", profile: report.profile, seed: report.seed, divergences: report.divergences, harness: report.harness }, null, 2)}\n`)
+  } catch (error) {
+    // The findings are printed all the same.
+    unwritten = error instanceof Error ? error.message : String(error)
+  }
   let drift: OutsideDrift | null = null
   if (pin !== null) {
     const d = outsideDrift(pin, report)
@@ -447,6 +453,10 @@ async function runAndReport(args: DrtArgs, argv: readonly string[], root: string
     }
     writeFileSync(join(out, "bench.json"), `${JSON.stringify(bench, null, 2)}\n`)
     console.log(`drt bench: ${bench.casesPerSecondPerProcess} cases/s per process (${bench.processes} process(es))`)
+  }
+  if (unwritten !== null) {
+    console.error(`drt: THE REPORT WAS NOT WRITTEN to ${out}: ${unwritten}. The lines above are all there is of this run`)
+    return 1
   }
   return exitOf(report, floorMet && (drift === null || pinHolds(drift)))
 }

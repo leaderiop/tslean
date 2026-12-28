@@ -90,6 +90,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/reliance-id-collision.test.ts",
   "packages/cli/test/replay-target.test.ts",
   "packages/cli/test/report.test.ts",
+  "packages/cli/test/report-size.test.ts",
   "packages/cli/test/report-wide.test.ts",
   "packages/cli/test/schema-domain-report.test.ts",
   "packages/cli/test/statement-assumptions.test.ts",

@@ -94,7 +94,8 @@ it. Where the message says that the stack ran out, a larger stack (`node
 
 `ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]
 [--timeout ms] [--oracle <exe>] [--lean-replay auto|off] [--root <dir>]
-[--oracle-build-timeout <seconds>] [--keep-workspace]` solves each
+[--oracle-build-timeout <seconds>] [--keep-workspace]
+[--value-limit <characters>]` solves each
 function's queries and replays every counterexample before it is reported
 (a replay is the only way to REFUTED). Every replay attempt asks **both
 sides**, the real TypeScript and the Lean oracle; the Lean side adds
@@ -192,6 +193,18 @@ information and never changes a verdict.
 - `--lean-replay auto|off` (default `auto`): `off` skips the Lean side of
   every row with the reason `disabled`; the TypeScript replay still runs. Any
   other value is a usage error (exit 2).
+- `--value-limit <characters>` (default 20000, at least 100) is how much of one
+  value stands in the report and on stdout. A large value has each equal part
+  written once: `{"shared": {"slots": [...], "root": ...}}` in the report (the
+  oracle reads it back whole, so a `request` line can be sent again), and
+  `{a: part0, b: part0} where part0 = {v: 0}` on stdout. One that is still longer
+  is cut, `{"cut": {"begins", "written", "of"}}` in the report and
+  `... (cut: 20000 of 81234 characters)` on stdout; a higher limit writes the
+  rest. Every replay runs on the whole value.
+
+A report over 100,000,000 characters leaves the large values of its last rows
+out, and a line on stdout says for how many rows. A report that cannot be
+written gives exit 1 and a line on stderr; the findings are printed all the same.
 
 The report is `smt-analyze/4` (no timestamps; byte-identical across runs):
 

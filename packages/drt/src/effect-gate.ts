@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, toJson } from "@ts-lean/tsir"
+import { TslValueError, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { arbitraryFor } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
@@ -476,7 +476,7 @@ function unscriptedCall(call: TslValue): { readonly key: string; readonly op: st
 }
 
 const describeValue = (n: Extract<NodeCapture, { readonly k: "ok" | "throw" | "error" }>): string =>
-  n.k === "error" ? `${n.error.ctor}: ${JSON.stringify(n.error.message)}` : show(n.value)
+  n.k === "error" ? `${n.error.ctor}: ${JSON.stringify(reportedText(n.error.message))}` : show(n.value)
 
 /** The report's wording of an Effect case's Node side. */
 export function describeEffectNode(node: EffectNode): string {

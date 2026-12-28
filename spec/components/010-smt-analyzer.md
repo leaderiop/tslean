@@ -474,3 +474,15 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   otherwise. `ts-lean report` prints the same lines from the `--smt` document.
   The exit code does not depend on the others. stdout prints one line
   per finding under its row (`  fault: <message>` for a fault).
+- **The size of the report (T-P6-448).** Every value stands in the report and on
+  stdout as EL-COMP-009 §5 says: large ones with each equal part once, and cut
+  after 20,000 characters (`--value-limit <characters>`, at least 100, since a
+  reader derives from the recorded result whether it is a safe integer). The
+  texts of the program and of the tools (a thrown message, a reason, a request
+  line) have the same limit. The rows with values take at most 100,000,000
+  characters together: a row over that keeps its verdict, its reason and its
+  replay command, its large values are cut to nothing, and a line on stdout says
+  how many rows that are; a row of up to 4,000 characters always stays whole. A
+  report that cannot be written all the same does not take the findings along:
+  they are printed first, stderr says that the report was not written, and the
+  exit code is 1 (`ts-lean drt` and `ts-lean report` do the same).

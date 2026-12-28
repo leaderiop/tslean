@@ -2,7 +2,7 @@ import { idModule, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
-import { TslValueError, fromJson, toJson } from "@ts-lean/tsir"
+import { TslValueError, fromJson, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
@@ -362,10 +362,10 @@ export function caseOf(fn: DrtFunction, raw: unknown, index: number, codec: Valu
 
 /** The case's input as a report records it: the arguments, and for an Effect case one more value, the sampled replies
  * as a services script whose operations answer them by default (EL-COMP-009 §7.6; the request the gate compared
- * scripts the same replies by Node's port calls instead). */
+ * scripts the same replies by Node's port calls instead). A long one is cut; the replay command draws it again. */
 export function inputOf(fn: DrtFunction, c: DrtCase): unknown[] {
-  const args = c.args.map(toJson)
-  return isEffectFunction(fn) && isEffectCase(c) ? [...args, defaultScript(fn.effect, c.replies, c.data)] : args
+  const args = c.args.map((arg) => reportedJson(arg))
+  return isEffectFunction(fn) && isEffectCase(c) ? [...args, reportedData(defaultScript(fn.effect, c.replies, c.data))] : args
 }
 
 /* ---------------- the Lean side: a pipelined oracle process ---------------- */
@@ -1184,7 +1184,7 @@ export function describeUndecided(message: string, afterCall: number): string {
 const HARNESS_WITH_INPUT = 20
 /** Add a harness failure of a case; beyond the first `HARNESS_WITH_INPUT` it is counted without its input. */
 function pushHarness(records: HarnessRecord[], fn: DrtFunction, c: DrtCase, detail: string): void {
-  if (records.length < HARNESS_WITH_INPUT) records.push({ key: fn.key, caseIndex: c.index, input: inputOf(fn, c), detail })
+  if (records.length < HARNESS_WITH_INPUT) records.push({ key: fn.key, caseIndex: c.index, input: inputOf(fn, c), detail: reportedText(detail) })
   else records.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
 }
 
@@ -1376,13 +1376,13 @@ export function syncProbe(key: string, start: number): { readonly request: strin
 }
 
 /** ` post [..]` for a capture that has a post-state; nothing for a forward declaration (the text is unchanged). */
-const postText = (post: readonly TslValue[]): string => (post.length === 0 ? "" : ` post ${JSON.stringify(post.map(toJson))}`)
+const postText = (post: readonly TslValue[]): string => (post.length === 0 ? "" : ` post ${JSON.stringify(post.map((v) => reportedJson(v)))}`)
 
 export const describeNode = (n: NodeCapture): string => {
   switch (n.k) {
-    case "ok": return `ok ${JSON.stringify(toJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
-    case "throw": return `throw ${JSON.stringify(toJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
-    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(n.error.message)}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "ok": return `ok ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "throw": return `throw ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(reportedText(n.error.message))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "stack": return "RangeError: call stack exhausted"
     case "clock": return "(the run read the host clock: not compared)"
     case "timeout": return `timeout after ${n.ms} ms`
@@ -1393,12 +1393,12 @@ export const describeNode = (n: NodeCapture): string => {
 
 export const describeLean = (a: LeanAnswer): string => {
   switch (a.k) {
-    case "ok": return a.post === undefined ? `{"ok":${JSON.stringify(toJson(a.value))}}` : `{"okPost":${JSON.stringify([toJson(a.value), a.post.map(toJson)])}}`
-    case "throw": return a.post === undefined ? `{"throw":${JSON.stringify(toJson(a.value))}}` : `{"throwPost":${JSON.stringify([toJson(a.value), a.post.map(toJson)])}}`
+    case "ok": return a.post === undefined ? `{"ok":${JSON.stringify(reportedJson(a.value))}}` : `{"okPost":${JSON.stringify([reportedJson(a.value), a.post.map((v) => reportedJson(v))])}}`
+    case "throw": return a.post === undefined ? `{"throw":${JSON.stringify(reportedJson(a.value))}}` : `{"throwPost":${JSON.stringify([reportedJson(a.value), a.post.map((v) => reportedJson(v))])}}`
     case "success":
     case "failure":
-    case "defect": return `{"${a.k}":${JSON.stringify(toJson(a.value))}}`
-    case "unscripted": return `{"unscripted":${JSON.stringify(toJson(a.call))}}`
+    case "defect": return `{"${a.k}":${JSON.stringify(reportedJson(a.value))}}`
+    case "unscripted": return `{"unscripted":${JSON.stringify(reportedJson(a.call))}}`
     case "fail": return `{"fail":${JSON.stringify(a.reason)}}`
     case "none": return `{"none":${JSON.stringify(a.reason)}}`
     case "error": return `{"error":${JSON.stringify(a.message)}}`
@@ -1489,7 +1489,7 @@ function openEffectProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): C
 async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions, faultMessage: string | null): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}${opts.zone === undefined ? "" : ` --zone ${opts.zone.name}`}`
-  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: inputOf(fn, first), detail, replay }
+  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: inputOf(fn, first), detail: reportedText(detail), replay }
   const env = (factor: number): ProbeEnv => ({ codec: opts.codec, timeoutMs: opts.timeoutMs * factor, ...patienceOf(opts), oracle: opts.oracle })
   const sameKind = (r: CaseRun): boolean => (kind === "fault"
     ? r.faults.some((f) => f.message === faultMessage)
