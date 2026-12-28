@@ -5,7 +5,7 @@ import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { reportOf, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportFailure, ReportStep } from "../src/commands/verify.ts"
-import { LeanToolchainError, LeanToolchainMissing, WORKSPACE_LAKEFILE_HEADER, emptyWorkspace, prepareWorkspace } from "../src/lean/index.ts"
+import { LeanToolchainError, LeanToolchainMissing, LeanToolchainTimeout, WORKSPACE_LAKEFILE_HEADER, emptyWorkspace, prepareWorkspace } from "../src/lean/index.ts"
 import { UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, recordedToolchain } from "../src/lean/recording.ts"
 import type { LeanRun, LeanToolchain, WorkspaceSpec } from "../src/lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../src/pipeline/layout.ts"
@@ -627,19 +627,46 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
   it("is refused with what uses it, and the program is built once more without them", async () => {
     const { evidence, builds, refused } = await verified(HEARTBEATS)
     expect(builds).toHaveLength(2)
-    expect(refused).toEqual([["v:src/a.ts#first", "TSL-E500"], ["v:src/a.ts#caller", "TSL-E507"]])
+    expect(refused).toEqual([["v:src/a.ts#caller", "TSL-E507"], ["v:src/a.ts#first", "TSL-E500"]])
     expect(builds[1]).toMatch(/^-- TSL-E500: function first: is one that Lean gave up on \(\(deterministic\) timeout at `whnf`, maximum number of heartbeats \(200000\) has been reached\)/m)
     expect(builds[1]).toMatch(/^def rest /m)
     expect(evidence.steps[1]!.detail).toContain("1 declarations translated, 2 refused by the translator")
     expect(evidence.steps[2]!.detail).toBe("lake build TsLeanProject: ok")
   })
 
-  it("any other error stays the failure of the build", async () => {
-    const { evidence, builds, refused } = await verified("unknown identifier 'x'")
+  it.each([
+    ["the depth of the elaborator", "maximum recursion depth has been reached"],
+    ["the work of the kernel", "(kernel) deterministic timeout"],
+    ["the work, said after what Lean was at", `failed to synthesize\n  BEq Nat\n${HEARTBEATS}`],
+  ])("the other limits that Lean counts: %s", async (_, said) => {
+    expect((await verified(said)).refused.map(([id]) => id)).toEqual(["v:src/a.ts#caller", "v:src/a.ts#first"])
+  })
+
+  it.each([
+    ["an error of the text", "Unknown identifier `x`"],
+    ["a proof that Lean rejects", "Type mismatch"],
+    ["the kernel's stack, which is the machine's", "(kernel) deep recursion detected"],
+    ["a time in seconds", "timeout after 600 s"],
+  ])("%s is no refusal: the build fails with it", async (_, said) => {
+    const { evidence, builds, refused } = await verified(said)
     expect(refused).toEqual([])
     expect(builds).toHaveLength(1)
     expect(evidence.steps[2]!.status).toBe("fail")
-    expect(evidence.steps[2]!.failures[0]!.message).toBe("unknown identifier 'x'")
+    expect(evidence.steps[2]!.failures[0]!.message).toBe(said)
+  })
+
+  it("a build that ran out of its time is no refusal", async () => {
+    const root = temp("tsl-pipeline-gave-up-")
+    write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE })
+    let builds = 0
+    const slow = (): never => {
+      builds += 1
+      throw new LeanToolchainTimeout(1000, ["lake", "build"])
+    }
+    const evidence = await runVerifyPipeline(target(join(root, "tsconfig.json"), join(root, "ws")), { toolchain: { ...NO_LEAN, build: slow } })
+    expect(builds).toBe(1)
+    expect(evidence.maps.flatMap((m) => m.refused)).toEqual([])
+    expect(evidence.steps[2]!.failures[0]!.message).toMatch(/timed out after 1s/)
   })
 })
 

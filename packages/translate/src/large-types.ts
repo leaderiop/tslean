@@ -16,10 +16,11 @@ import type { TypeDecls } from "./types.ts"
  *     where the type stands   pairs                    functions
  *     a parameter             1,572,863 / 2,097,151    131,072 / 262,144
  *     a list as a parameter   1,179,647 / 1,572,863    131,072 / 262,144
- *     a field of a record       589,823 / 1,048,575    131,072 / 262,144
+ *     a field of a record       589,823 / 1,048,575    262,144 / 262,144
  *     parameter and result      589,823 / 1,048,575     65,536 / 131,072
  *
- * The limit is the smallest size that fails in every place, less one: nothing that Lean builds is refused. The time to Lean's error
+ * One function type of 262,144 parts builds as the second field of a record and fails as the first: what else the declaration has counts
+ * too, so there is no exact limit by place. This one is the smallest size that fails in every place, less one: nothing that Lean builds is refused. The time to Lean's error
  * doubles with each level: some 15 s at the limit, 2 minutes at 24 levels of pairs, and 30 did not end in 4 minutes, with 5.4 GB. */
 export const TYPE_TREE_LIMIT = 2_097_150
 

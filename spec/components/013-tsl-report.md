@@ -134,6 +134,22 @@ the TypeScript line; its detail counts the built modules and names the rejected
 and the blocked ones; audit and theorems stay `skipped`, so no theorem is
 claimed. A failed target with no located error is a failure of its own, by name.
 
+**What Lean gives up on (T-P6-448).** Lean counts the work and the depth it
+spends on a declaration, and gives the declaration up past `maxHeartbeats`
+(`(deterministic) timeout at …, maximum number of heartbeats (n) has been
+reached`, also `(kernel) deterministic timeout`) or `maxRecDepth` (`maximum
+recursion depth has been reached`). Both are counts, so every machine gives the
+same answer. When a build of a project (§1.3) or of the oracle of `analyze`
+fails with one of these at a place of the generated Lean, the declaration that
+the place is of is refused (`TSL-E500`, with Lean's message), what uses it is
+refused with it (`TSL-E507`; for a type, what holds or uses it), and the project
+is translated and built once more. This is repeated while a build names a
+further one. The report is that of the last build. No other error is ever turned
+into a refusal: an error of the generated text, a rejected proof, the kernel's
+`deep recursion detected` (which depends on the stack of the process) and a
+build that outlives its bound in seconds fail the step as before. The committed
+Lean of the corpus is never left out of.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | verdict `pass` |
@@ -972,6 +988,10 @@ corpus modules the file imports. A disallowed axiom and an UNPROVEN theorem
 are located through the theorem's `about`. The text summary prints each
 failure as `<lean file>:<line>:<col>: <message> [in <theorem>] — at
 <ts file>:<line>:<col> (<decl id>)`.
+
+A proof that names a declaration which was refused fails with Lean's `Unknown
+identifier`; the failure then says that the declaration was refused, with its
+code and reason, and is located at it (T-P6-448).
 
 ## 6. Validation and regression
 

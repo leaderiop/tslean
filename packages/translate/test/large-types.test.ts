@@ -77,7 +77,7 @@ describe("a type over the limit", () => {
   }, 600_000)
 
   it("the limit is the smallest size that no place builds", async () => {
-    const { outcomes } = await translated(`${chain("A", PAIR, 20, 1)}${chain("B", PAIR, 20)}export function under(x: A0): number { return 1 }\nexport function over(x: B0): number { return 1 }\n`)
+    const { outcomes } = await translated(`export interface Point { readonly a: number; readonly b: number }\n${chain("A", PAIR, 20, 1)}${chain("B", PAIR, 20)}export function under(x: A0): number { return 1 }\nexport function over(x: B0): number { return 1 }\n`)
     expect(outcomes["under"]).toBe("emitted")
     expect(outcomes["over"]).toMatch(/^TSL-E500 has the parameter `x` of the type .* in 2097151 parts, over the limit of 2097150: /)
   })
@@ -117,7 +117,7 @@ describe("a type that Lean builds or gives up on, by the place it stands in", ()
     ["pairs, a field", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
     ["pairs, parameter and result", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export function ${n}(x: ${t}): ${t} { return x }\n`],
     ["functions, a parameter", chain("A", FN, 17), chain("B", FN, 18), (n: string, t: string) => `export function ${n}(n: number, x: ${t}): number { return n }\n`],
-    ["functions, a field", chain("A", FN, 17), chain("B", FN, 18), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
+    ["functions, a field", chain("A", FN, 17), chain("B", FN, 19), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
     ["functions, parameter and result", chain("A", FN, 16), chain("B", FN, 17), (n: string, t: string) => `export function ${n}(x: ${t}): ${t} { return x }\n`],
   ])("%s: the one below builds, the one above is refused by name, and the rest is built", async (_, below, above, holding) => {
     const source = `${POINT}${below}${above}${holding("under", "A0")}${holding("over", "B0")}export function rest(n: number): number { return n + 1 }\n`

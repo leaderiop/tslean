@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
+import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/translate"
 import type { LeanRun } from "../lean/index.ts"
 import type { Location, ReportFailure } from "./steps.ts"
 import type { ProjectLayout } from "./layout.ts"
@@ -180,21 +180,44 @@ function missingImport(message: string, lakeRoot: string, file: string, leanRoot
   return ` (the proof uses a part of Lean's compiler, which \`TsLean\` does not import: add \`import Lean\` at the top of the file${refused})`
 }
 
-/** What Lean says of a declaration whose work passed `maxHeartbeats`: the work, not the time, so it says the same each time. */
-const GAVE_UP = /^\(deterministic\) timeout at .*maximum number of heartbeats/
+/** What Lean says when a declaration passes one of the limits that it counts: `maxHeartbeats`, in the elaborator, the compiler and the
+ * kernel, and `maxRecDepth`. They count work and depth, so every machine says the same of the same text. The kernel's `deep recursion
+ * detected` is not one of them, for it depends on the stack of the process, and neither is a build that ran out of time. */
+const GAVE_UP = [
+  /^\(deterministic\) timeout at .*, maximum number of heartbeats \(\d+\) has been reached/,
+  /^\(kernel\) deterministic timeout/,
+  /^maximum recursion depth has been reached/,
+]
 
 /** The declarations that Lean gave up on in `run`, by TSIR id, with its message (T-P6-448); `at` gives the ids at a position of a
  * file of the library `root`. An error that is none of these, or at a place of no declaration, is not in the answer. */
 export function gaveUpIn(run: LeanRun, root: string, at: (file: string, line: number) => readonly string[]): ReadonlyMap<string, string> {
   const found = new Map<string, string>()
   for (const d of run.diagnostics) {
-    const said = (d.message.split("\n")[0] ?? "").trim()
-    if (d.severity !== "error" || !GAVE_UP.test(said)) continue
+    if (d.severity !== "error") continue
+    // The line that says so can come after what Lean was at (`failed to synthesize …`).
+    const said = d.message.split("\n").map((line) => line.trim()).find((line) => GAVE_UP.some((limit) => limit.test(line)))
+    if (said === undefined) continue
     const file = toPosix(d.file)
     const from = file.startsWith(`${root}/`) ? 0 : file.lastIndexOf(`/${root}/`) + 1
     for (const id of at(file.slice(from), d.line)) if (!found.has(id)) found.set(id, said)
   }
   return found
+}
+
+/** Why `message` says that a name is unknown: a declaration of the program that has no Lean, for it was refused. `null` when it names none.
+ * The name is as the proof writes it, so perhaps without its namespace. */
+function refusedNamed(index: SourceIndex, message: string): { readonly why: string; readonly entry: RefusedEntry } | null {
+  const name = /^Unknown (?:identifier|constant) `([^`]+)`/i.exec(message)?.[1]?.replaceAll(/[«»]/g, "")
+  if (name === undefined) return null
+  for (const [module, map] of index.byModule) {
+    for (const entry of map.refused) {
+      const declared = entry.tsirId === null ? "" : `${module}.${entry.tsirId.slice(entry.tsirId.lastIndexOf("#") + 1)}`
+      if (declared !== name && !declared.endsWith(`.${name}`)) continue
+      return { why: `${entry.tsirId} was refused (${entry.codes.join(", ")}), so it is not in Lean and nothing about it is proven${entry.message === undefined ? "" : `: ${entry.message}`}`, entry }
+    }
+  }
+  return null
 }
 
 /** A failed `lake build`'s error diagnostics → located failures. Each message
@@ -207,7 +230,14 @@ export function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex,
     if (d.severity !== "error") continue
     const lean = { file: d.file, line: d.line, column: d.column }
     const { theorem, ts } = locateLean(index, lakeRoot, lean, layout)
-    out.push({ message: `${(d.message.split("\n")[0] ?? "").trim()}${missingImport(d.message, lakeRoot, d.file, layout.leanRoot)}`, lean, theorem, ts })
+    const message = (d.message.split("\n")[0] ?? "").trim()
+    const refused = refusedNamed(index, message)
+    if (refused === null) {
+      out.push({ message: `${message}${missingImport(d.message, lakeRoot, d.file, layout.leanRoot)}`, lean, theorem, ts })
+      continue
+    }
+    const { tsirId, ts: at } = refused.entry
+    out.push({ message: `${message}: ${refused.why}`, lean, theorem, ts: at === null || tsirId === null ? ts : [{ decl: tsirId, file: tsPath(layout.sourceRoot, at.file), line: at.line, column: at.column }] })
   }
   for (const { target, unlocated } of failedTargets(run)) {
     const file = `${target.split(".").join("/")}.lean`
