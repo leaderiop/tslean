@@ -373,6 +373,13 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
     expect(outcome(e, "K")).toMatch(/^refused/)
   })
 
+  it("says nothing of a member below the name of a read function", async () => {
+    const given = files(version, installed, program("R.keys.all(K)"))
+    const name = "node_modules/effect/dist/Record.d.ts"
+    const e = await extract(withInstalled(write({ ...given, [name]: "export declare const keys: { all(self: object): string[] }" })))
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+  })
+
   it("the list has the code of the installed version", () => {
     expect(installed).toContain("export const keys = self => Object.keys(self);")
     expect(installed).toContain("export const size = self => keys(self).length;")

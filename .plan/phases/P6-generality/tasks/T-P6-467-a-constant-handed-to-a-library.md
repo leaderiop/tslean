@@ -83,10 +83,10 @@ export function go(): void { emit(K) } // a refused function
 `UNTRUSTED_DECODE_OPTIONS` and `FAIL_CLOSED` of qadi stay refused. Accepting the first with an entry would accept the program above. The second needs one constant to be followed through the whole program, which is coverage and is not built for one constant.
 
 ## Acceptance criteria
-- [x] Rows that are refused and that Node shows to be false: the forms above, `node:events`, `setTimeout(f, 0, K)`, a promise, `import()`, a declared global — `npx vitest run packages/front/test/module-state-package.test.ts` → 69 passed; each refused row is also run in Node, where `read()` goes from 1 to 2
+- [x] Rows that are refused and that Node shows to be false: the forms above, `node:events`, `setTimeout(f, 0, K)`, a promise, `import()`, a declared global — `npx vitest run packages/front/test/module-state-package.test.ts` → 100 passed; each refused row is also run in Node, where `read()` goes from 1 to 2
 - [x] Rows that stay accepted: no writer in the program, a frozen constant, only primitives handed over — the same run; each is run in Node too, where `read()` keeps its value
 - [x] The read list: the right file, another version, another hash, no file, a proxy, a getter — the same run, the block "a function of a package whose code was read"
-- [x] Hand-applied mutants are killed — `node scripts/hand-mutants.mjs <list>` → 41 of 43, and the other two after two new rows
+- [x] Hand-applied mutants are killed — `node scripts/hand-mutants.mjs <list>` → 42: 37 killed at once, 3 after new rows; the other 2 were in guards that no program could reach, and those guards are gone
 - [x] `node scripts/compare-outputs.mjs --base <base>` over the fixtures and qadi as one program: each lost declaration by name, and why it is a true doubt — 8 of 669 programs changed, outcome 0, TSIR 8, Lean 0; qadi loses two declarations, named in the handoff
 - [x] EL-COMP-005 §2.1 and EL-COMP-007 §9 state the rule and the entry — both, with CCR-EL-494
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -107,4 +107,15 @@ export function go(): void { emit(K) } // a refused function
 - Runs: 14 neighbouring test files, 1,804 passed; `typecheck:packages` clean.
 - Not made here, for the joint landing with T-P6-468 (a4acaf9379d5cf3d7): the report, the digest, the DRT record, the qadi census, and the spec rows in the form of T-P6-453.
 - Deviations: the two constants of qadi of the first title stay refused, on the coordinator's order. `touches` lists files that needed no change.
+- Evidence: this entry.
+
+### 2026-12-28T11:16Z · obj-O1 · review → review: the repair after a868d9042a7000864's 13 false programs
+- Tree: the commit of this entry, on fa60cbcaa. The runs below are of 2a57ad39f where nothing else is said; after it came rows and two guards that nothing reached.
+- **The exception is out.** A base of a package can give back any object the package ever got, also from an earlier call, so no list of uses can carry it. An object made by a class with a package base now counts as one that foreign code may hold. `builtOfOwnValues` and its helpers are deleted. The entry above describes the old rule; this one replaces it.
+- **What the exception had won: nothing.** With it and without it, 0 of 669 programs differ (`compare-outputs` fa60cbcaa → 2a57ad39f, and → f86c630dd again), the five vendored projects among them, and qadi as one program has the same 113 extracted. So no fact at run time was looked for.
+- **What it costs beside that:** the landed row "an instance of a class with a base of a package" (T-P6-321) is refused and stands in `LOST` of `module-state-doubt.test.ts`; three programs that nothing writes are refused and stand in `COST` of the new test.
+- **A read function is the file that Node loads.** `fileNodeLoads` (`adapters/node-resolve.ts`) follows the import from the importing file: `node_modules` upwards, `exports` with exact keys and the longest pattern, every condition but `types`. More than one possible file, a list, a link out of the package, or the package's own name: not decided, so unknown. `import { Record } from "effect"` also needs the known hash of `dist/index.js`.
+- All 13 programs are rows, refused, and Node shows each to be false.
+- The whole change, f26a0fe1a → 2a57ad39f: 8 of 669 programs (outcome 0, TSIR 8, Lean 0), as before. qadi 115 → 113: `hydrationDropReasons`, `isHydrationDropReason`, as before.
+- `record-tsir --check`: 435 recordings are what the front end gives. Mutants: 42: 37 killed at once, 3 after new rows; the other 2 were in guards that no program could reach, and those guards are gone. The 14 neighbouring files: 1,804 passed on 2a57ad39f.
 - Evidence: this entry.

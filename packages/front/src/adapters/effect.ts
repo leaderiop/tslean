@@ -171,9 +171,10 @@ export interface ReadFunction {
 /** The function `names` (`["Record", "keys"]`) that the module `from` imports from `specifier`, if it is one of {@link READ_FILES}, judged by
  * the files that Node loads for that import. What the type checker calls it says nothing here: a declaration can name another file. */
 export function readFunctionAt(from: string, specifier: string, names: readonly string[]): ReadFunction | undefined {
-  const [module, name, more] = specifier === "effect" ? names : specifier.startsWith("effect/") ? [specifier.slice("effect/".length), ...names] : []
-  const row = module === undefined || more !== undefined ? undefined : READ_FILES.get(module)
-  const calls = row?.functions.get(name ?? "")
+  const [module, ...rest] = specifier === "effect" ? names : specifier.startsWith("effect/") ? [specifier.slice("effect/".length), ...names] : []
+  const name = rest.join(".")
+  const row = READ_FILES.get(module ?? "")
+  const calls = row?.functions.get(name)
   if (row === undefined || calls === undefined) return undefined
   const loaded = fileNodeLoads(from, "effect", specifier === "effect" ? "." : `./${module}`)
   const said = `\`${module}.${name}\` of effect`
