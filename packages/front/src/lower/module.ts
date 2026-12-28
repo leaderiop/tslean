@@ -471,7 +471,7 @@ export function refuseVanished(program: TsirProgram, outcomes: DeclarationOutcom
  * dangling (T-P6-102), and an instantiation of a generic that is refused after another type was mapped inside it left that type's.
  * A type declaration that names one leaves the program with it. A type of the source without a declaration (`named`: `type L =
  * Box<number>`) is accepted for what it stands for, and refused with it. `refusals` is why the mapper refused the types without a row. */
-function closeOverRefusedDependencies(
+export function closeOverRefusedDependencies(
   modules: readonly TsirModule[],
   outcomes: DeclarationOutcome[],
   diagnostics: Diagnostic[],
@@ -507,13 +507,15 @@ function closeOverRefusedDependencies(
     if (codes.length > 0) return `is refused (${codes.join(", ")})`
     return refusal === undefined ? UNEXPLAINED : `is refused (${refusal.code})`
   }
-  /** The type that a type which left is gone for in the end. What is found is kept, so a long chain is gone through once. */
+  /** The type that a type which left is gone for in the end. What is found is kept, so a long chain is gone through once. In a
+   * ring (a type that names an alias which stands for that type; no program is known to give one) it is the first one met again. */
   const causes = new Map<string, string>()
   const causeOf = (id: string): string => {
-    const met: string[] = []
+    const met = new Set<string>()
     let cause = id
     while (cause.startsWith("t:") && taken.has(cause)) {
-      met.push(cause)
+      if (met.has(cause)) return cause
+      met.add(cause)
       cause = causes.get(cause) ?? taken.get(cause)!
     }
     for (const one of met) causes.set(one, cause)

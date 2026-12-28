@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
-import { refuseAfterLowering, type DeclarationOutcome } from "../src/lower/module.ts"
+import { UNEXPLAINED, closeOverRefusedDependencies, refuseAfterLowering, type DeclarationOutcome } from "../src/lower/module.ts"
 import { callsMade } from "./support/calls-made.ts"
 
 /** T-P0-29, T-P6-102, T-P6-410: what uses a refused declaration is refused, and what uses that, each once and with the cause it met first. */
@@ -95,5 +95,21 @@ describe("the closure over refused declarations", () => {
       return reads
     }
     expect(visits(1600) / visits(400)).toBeLessThan(5)
+  })
+
+  it("ends at a type and an alias that are each gone for the other", () => {
+    const record = (name: string, of: string) => ({ k: "record", id: `t:a.ts#${name}`, name, exact: true, span: span(1), fields: [{ name: "f", type: ref(of), optional: false }] })
+    const modules = [{ path: "a.ts", externals: [], assumptions: [], constants: [], functions: [], types: [record("T", "Alias"), record("User", "T"), record("Last", "User")] }]
+    const outcomes = ["T", "User", "Last", "Alias"].map((name) => ({ decl: `t:a.ts#${name}`, status: "extracted", codes: [], span: span(2) }))
+    const said: { readonly message: string }[] = []
+    const left = closeOverRefusedDependencies(modules as never, outcomes as never, said as never, "project", new Map(), new Map([["t:a.ts#Alias", { name: "Alias", stands: ref("T") as never }]]))
+    expect(left[0]!.types).toEqual([])
+    expect(outcomes.map(({ status }) => status)).toEqual(["refused", "refused", "refused", "refused"])
+    expect(said.map(({ message }) => message.replace(/^[^:]*: /, "").replaceAll("a.ts#", ""))).toEqual([
+      `T uses t:Alias, and it ${UNEXPLAINED}`,
+      `Alias uses t:T, and it names t:Alias, which ${UNEXPLAINED}`,
+      "User uses t:T, and it names t:Alias, which is refused (TSL-E217)",
+      "Last uses t:User, and it names t:T, which is refused (TSL-E217)",
+    ])
   })
 })
