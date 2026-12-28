@@ -82,7 +82,7 @@ const one: Wide = { v: "text" }
 const both: Both = { l: one, r: one }
 export const some = [both].filter((x): x is Claimed => true).length
 export const other = 1`,
-    refused: { some: "an element kept by the type predicate of " },
+    refused: { some: /^TSL-E502 .*an element kept by the type predicate of / },
   },
   "a constant of 60 records, each of which holds the one before twice, claimed whole": {
     of: `interface N { readonly l: N | null; readonly r: N | null }
