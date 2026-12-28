@@ -3,7 +3,7 @@ id: T-P6-494
 title: "A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T15:13Z
 size: M
@@ -103,3 +103,10 @@ The third gap (ab8aa09ce4c03d8c2, 2026-12-28): a test that lists the test files 
 - `findRecord` in place of `lookUp` is stricter: a reason without a key counts for this tree only with the same inputs, else the commit decides. The three reasons in `LISTS_ELSEWHERE` are true. `last` is a stage of its own and does not start after a red one.
 - A log that broke off beside a second reason ("...; the log of the run is not whole") is not excused by name; both at once is rare, and accepted.
 - Accepted as named: half of a folder as the bound, a file that is started counts for all its rows, and no whole gate with a planted test.
+
+### 2026-12-28T22:20Z · obj-O1-rev-262 · three rows for tests that came to main, or come with T-P6-551, without one
+- The joint gate of a1633c41cdf09db76 was red in `gate-readers`, and rightly so. `DATA_READERS`: `verify-shipped-build` (T-P6-513) runs `verify`, so it stands where `verify` stands: the goldens, `fixtures/DEVIATIONS.md`, the DRT report. `report-size` (T-P6-448) runs `drt` over the goldens of the repository, as `drt-nothing-compared` does. Both use what is in the files, so `NAMES_ONLY` would be wrong.
+- `TEST_LISTERS`: `affected-tests` (T-P6-551), the four rows that ask which tests name or reach a script; chosen by a6787355dd8cca3ec, read by me against the file. The fifth row asks for none.
+- Tried on 9fd7c6dc6 (main with T-P6-519, 531, 473, 551): without the rows red with exactly these three, with them green (976 of 1073 test files have a record that counts).
+- **Do not halve this check in a joint gate.** It judges only tests whose record was made with this very code (`speaksForTree`). On a smaller tree such records are missing, so it is green there because it judged nothing, and the search named T-P6-473, which only changes the code that the records fit. Whoever next changes `blame` in `scripts/gate-together.mjs`: for `gate-readers`, print its lines and name the branch that changes the test file they name; if none does, the row is missing on main.
+- Next: somebody other than me reads the three rows; then `done`.

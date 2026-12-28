@@ -132,6 +132,7 @@ export const TEST_LISTERS = new Map([
   ["tests/stryker-lean-skip.test.ts", ["on the repository: a probe-only translate file is kept"]],
   ["tests/recorded-tsir-shares.test.ts", ["each share has its file, and no file has another share", "each recording is one that is asked for"]],
   ["tests/feature-runners.test.ts", ["each scenario of a feature that has a runner runs in exactly one file"]],
+  ["tests/affected-tests.test.ts", ["names the test of each script T-P6-532 changed", "a test that reaches a script only through another one", "a script that no test names, but some reach", "a script that no test names is said to have none"]],
 ])
 
 const readersOf = (table) => ({ paths }) => {
