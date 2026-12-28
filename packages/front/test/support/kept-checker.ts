@@ -129,7 +129,7 @@ export function onKeptCheckerSync<A>(use: () => A): A {
 }
 
 /** Every program that the tests of this file open is opened in the kept checker process. For a file that writes many small programs:
- * called once, at its top. */
+ * called once, at its top. Not in one that uses `onKeptChecker` or a panic sweep, which take the kept process themselves. */
 export function shareChecker(): void {
   beforeAll(keepCheckers)
   afterAll(() => {
