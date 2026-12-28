@@ -16,11 +16,16 @@ touches:
   - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/judge.ts"
   - "packages/cli/src/lean/lakefile.ts"
-  - "packages/cli/src/lean/layer.ts"
+  - "packages/cli/src/lean/kept-library.ts"
+  - "packages/cli/src/lean/package-copy.ts"
+  - "packages/cli/src/lean/workspace.ts"
   - "packages/cli/src/lean/node-lean.d.ts"
   - "packages/cli/src/lean/toolchain.ts"
   - "packages/cli/src/lean/wall.ts"
   - "packages/cli/src/node-cli.d.ts"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "spec/process/definitions-of-done.md"
   - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
@@ -72,17 +77,20 @@ Shown on f12e8b120 with the real command and a copy of the repository as `--root
 
 A change that breaks a lemma of the library is found by the replay (tried with the multiplication). `isFinite` has no lemma.
 
-The way: behind the wall the repository can only be read, so this ends where there is a wall. Where the system offers none, the kept library has to be checked or built again after a run that built Lean code of others. To be settled here, with its price.
+The way is settled below, in the design of 2026-12-28.
 
 ## Acceptance criteria
-- [ ] A row with the program above, against a copy of the library in a folder of the test, never the real one: behind the wall the copy is not changed, and the third run refuses the theorem; without a wall the third run refuses it too
-- [ ] The study: for each way, what it stops, on which systems it is there (also in a container and on CI, where user namespaces can be off), and its cost for a build
-- [ ] Rows with a real `verify` for both programs above, red before the change
-- [ ] The entry `b:proof-library-build` and the spec say what applied in this run and what is still open
+- [ ] The program above, against a copy of the library in a folder of the test, never the real one: behind the wall the copy is not changed; the same with the second run under `--trust-proof-build`, ended or killed. The third run refuses the theorem each time
+- [x] The study: for each way, what it stops, on which systems it is there, and its cost for a build — in the handoff log, 2026-12-28T06:23Z
+- [ ] Rows with a real `verify` for both programs of *Why*, red before the change
 - [ ] Three rows, each shown to do its harm without the wall first, with harmless marks in a folder of the test: a library that changes the toolchain, `node_modules` or our program; one that leaves a process behind; one that asks `systemd --user` to start something
-- [ ] The verdict line and the summary say "proof library built without isolation" where that is so, and the JSON report has a field: which way applied (`bwrap`, second user, none) and why not a better one
-- [ ] The option that asks for a wall fails for every way but a real wall, and when the probe cannot tell; our CI uses it, tried on `ubuntu-latest`
-- [ ] The time on a large library, with and without the wall
+- [ ] A package cannot change the compiled files of another one: a row with two packages
+- [ ] Without a wall `verify` refuses the proofs of others before it builds anything, and says why and what to do
+- [ ] With `--trust-proof-build` a theorem is proven under a named assumption with the packages listed, in the report, in the text and beside the verdict; it has another claim level than PROVEN, and no gate or release check of ours accepts such a report
+- [ ] Our CI installs `bwrap` and checks that the wall holds there; if it cannot hold, the coordinator hears of it first
+- [ ] What the reviewer asked for at 6eee65411: no way out through a link, only the library's own modules, no Lake outside the wall in a folder that others could write, the keyrings of the kernel, a probe that also looks outside `/tmp` and tries to write into a folder that is only read
+- [ ] The report, EL-COMP-013 and the docs say what applied in this run and what is still open
+- [ ] The time of `verify --project` and of a large library, with and without the wall
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -130,3 +138,15 @@ Tried with a library of one module, Lean 4.34.0, Linux 7.2 (Fedora 44). Its buil
 ### 2026-12-28T09:28Z · obj-O1 · two more decisions of the coordinator
 - A second user for root in a container is not built: it is no real wall and would only look like one. The spec and the docs name the limit; `auto` says "built without isolation", `required` refuses with the reason and what to do.
 - A `lakefile.lean` and the fetching of packages are T-P6-491. Until it lands, a run with such a package, or with one that is not there yet, claims no isolation, and `required` builds nothing.
+
+### 2026-12-28T18:52Z · obj-O1 · the design that is built, and the coordinator's decisions
+It takes the place of the overlay of 6eee65411. Tried by hand: Lake builds a library whose dependencies can only be read, with `--project` too, and a small build takes 0.98 s behind the wall and 0.95 s outside.
+
+1. What is ours (the repository, the generated library) is built outside. The proofs of others are built in a workspace of their own that requires ours by path. Everything is read-only there but the `.lake` of the package that is built. Nothing is carried out.
+2. **Who says the verdict.** A process that loads the libraries as data (`loadExts := false`), with the toolchain's own `lean` and syntax, behind the wall. None of their code runs in it. Open: a compiled file that is no valid Lean data (T-P6-474).
+3. **Several packages.** Each is built with the others read-only. The libraries of one package trust each other. If that does not work, the coordinator hears of it before the trust is only named.
+4. **In and out.** An empty environment, a HOME, a `/tmp` and a process space of its own, no network, no `/run`, no kernel keyrings.
+5. **A package that is not there** is refused with its name and the command; nothing is fetched.
+6. **No wall.** `verify` refuses the proofs of others before it builds. With `--trust-proof-build` it runs, and what passes is proven under the assumption that the build code of the listed packages is honest: never PROVEN, and refused by our gates. Such a run removes the kept library afterwards, whatever a comparison says. macOS: T-P6-550.
+
+This replaces the decision of 06:24Z that a theorem stays PROVEN without a wall.

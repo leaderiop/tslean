@@ -37,6 +37,8 @@ A compiled file that was not made by Lean cannot make `verify` state something, 
 ## Why
 T-P6-472 shuts off the build. What leaves it is the `.olean` of the proof library. Lean maps that file into memory and follows its pointers without a check, in the very program that says what is proved. In the study one word of a file was changed: 14 of 16 times the reader gave the same answer, twice it had not ended after 12 s, and it never refused the file. That a made file can run code in the reader is possible and was not shown.
 
+The coordinator asked for this again on 2026-12-28: it is what stays open of the question who says the verdict. The program that reads the files runs none of their code when they are valid Lean data. One way to look at beside the export: a check of the form of the file (the kinds of its objects, and where its pointers lead) before Lean opens it.
+
 ## Read first
 - The study in T-P6-472; `packages/cli/src/lean/{inspect,compiled,audit,introspect}.ts`; EL-COMP-013 §3 *What a proof library can change*
 - The README of `leanprover/comparator`: the build and the export behind a wall, the check outside
