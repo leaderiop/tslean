@@ -625,6 +625,14 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
 })
 
 describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
+  /** A toolchain that builds with `build`, and offers a wall: without one the proofs of others are not built (T-P6-472). */
+  const walled = (build: LeanToolchain["build"]): LeanToolchain => ({
+    ...NO_LEAN,
+    build,
+    buildAsync: (workspace, targets) => Promise.resolve(build(workspace, targets)),
+    openWall: () => ({ start: () => ({ path: "", args: [], env: {} }), close: () => undefined }),
+    inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
+  })
   const HEARTBEATS = "(deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached"
   const SOURCE = "export function first(n: number): number { return n + 1 }\nexport function caller(n: number): number { return first(n) }\nexport function rest(n: number): number { return n + 2 }\n"
 
@@ -688,16 +696,12 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     const verify = projectTarget(REPO, join(root, "tsconfig.json"), { workspace, namespace: PROJECT_LEAN_ROOT, proofs: { lib: "P", dir: join(root, "proofs") } })
     if ("problem" in verify) throw new Error(verify.problem)
     const asked: string[] = []
-    const toolchain: LeanToolchain = {
-      ...NO_LEAN,
-      build: (_, targets) => {
+    const toolchain = walled((_, targets) => {
         asked.push(...targets)
         const at = readFileSync(join(workspace, "TsLeanProject/Src/A.lean"), "utf8").split("\n").findIndex((l) => l.startsWith("def first "))
         if (at < 0 || !targets.includes("P")) return { exit: 0, diagnostics: [], lines: [] }
         return { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: at + 2, column: 4, message: HEARTBEATS }], lines: [] }
-      },
-      inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
-    }
+    })
     const evidence = await runVerifyPipeline(verify, { toolchain })
     expect(asked).toEqual([PROJECT_LEAN_ROOT, "P"])
     expect(evidence.maps.flatMap((m) => m.refused)).toEqual([])
@@ -713,17 +717,13 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     if ("problem" in verify) throw new Error(verify.problem)
     /** Each build: is it one of the proof library, and does the generated module still have `first`? */
     const asked: { readonly proofs: boolean; readonly first: boolean }[] = []
-    const toolchain: LeanToolchain = {
-      ...NO_LEAN,
-      build: (_, targets) => {
+    const toolchain = walled((_, targets) => {
         const at = readFileSync(join(workspace, "TsLeanProject/Src/A.lean"), "utf8").split("\n").findIndex((l) => l.startsWith("def first "))
         const proofs = targets.includes("P")
         asked.push({ proofs, first: at >= 0 })
         if (at < 0 || proofs) return { exit: 0, diagnostics: [], lines: [] }
         return { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: at + 2, column: 4, message: HEARTBEATS }], lines: [] }
-      },
-      inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
-    }
+    })
     await runVerifyPipeline(verify, { toolchain })
     expect(asked.filter((b) => b.proofs)).toEqual([{ proofs: true, first: false }])
     expect(asked[0]).toEqual({ proofs: false, first: true })

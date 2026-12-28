@@ -1146,11 +1146,11 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
   const tc = await toolchain(root, deps, timeoutSeconds, guard.signal)
   if (typeof tc === "number") return tc
   const kept = settleKeptLibrary(root)
-  if (kept !== null && "problem" in kept) {
+  if ("problem" in kept) {
     console.error(`verify: ${kept.problem}`)
     return 2
   }
-  if (kept !== null) console.error(`verify: ${kept.removed}`)
+  if (kept.removed !== null) console.error(`verify: ${kept.removed}`)
   let target: VerifyTarget
   const lakeRoot = resolve(args.lakeRoot ?? args.root)
   // The packages of the user are built in a folder of this run, which goes with it.
@@ -1171,7 +1171,13 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
     target = made
   }
   try {
-    const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild })
+    const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild, disturbed: kept.disturbed })
+    // A run that gave them up itself has looked before that, and what it says rests on its own packages by name.
+    const disturbed = evidence.proofBuild?.wall === false ? null : kept.disturbed()
+    if (disturbed !== null) {
+      console.error(`verify: ${disturbed}`)
+      return 2
+    }
     const { code, report } = finish(args, root, target, evidence)
     if (report === null) return 1
     return evidence.refused ? 2 : code

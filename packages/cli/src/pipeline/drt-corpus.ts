@@ -172,10 +172,15 @@ export const boundedToolchain = (timeoutSeconds: number | undefined): LeanToolch
 export type GaveUp = (build: LeanRun) => ReadonlyMap<string, string>
 
 /** The oracle is built from the compiled files of `root`, which a run that trusted code of others may have left changed (T-P6-472). */
-function settle(root: string): void {
+function settle(root: string): (build: LeanRun) => LeanRun {
   const kept = settleKeptLibrary(root)
-  if (kept !== null && "problem" in kept) throw new LeanToolchainError(kept.problem, ["lake", "build"])
-  if (kept !== null) console.error(`ts-lean: ${kept.removed}`)
+  if ("problem" in kept) throw new LeanToolchainError(kept.problem, ["lake", "build"])
+  if (kept.removed !== null) console.error(`ts-lean: ${kept.removed}`)
+  return (build) => {
+    const problem = kept.disturbed()
+    if (problem !== null) throw new LeanToolchainError(problem, ["lake", "build"])
+    return build
+  }
 }
 
 /** `lake build tsl-oracle` in `root` through the port (after
@@ -187,8 +192,8 @@ export function buildOracle(tc: LeanToolchain, root: string, gaveUp: GaveUp = ()
   let build
   try {
     checkToolchainVersion(tc, root)
-    settle(root)
-    build = tc.build(root, ["tsl-oracle"])
+    const undisturbed = settle(root)
+    build = undisturbed(tc.build(root, ["tsl-oracle"]))
   } catch (error) {
     const problem = toolchainProblem(error)
     if (problem === null) throw error
@@ -214,8 +219,8 @@ export async function buildOracleAsync(tc: LeanToolchain, root: string, options:
   let build
   try {
     await checkToolchainVersionAsync(tc, root, options)
-    settle(root)
-    build = tc.buildAsync === undefined ? tc.build(root, ["tsl-oracle"]) : await tc.buildAsync(root, ["tsl-oracle"], options)
+    const undisturbed = settle(root)
+    build = undisturbed(tc.buildAsync === undefined ? tc.build(root, ["tsl-oracle"]) : await tc.buildAsync(root, ["tsl-oracle"], options))
   } catch (error) {
     if (options.signal?.aborted === true) throw error
     const problem = toolchainProblem(error)

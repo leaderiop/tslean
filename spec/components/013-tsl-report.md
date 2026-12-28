@@ -233,11 +233,13 @@ of the user. A theorem that passes is CONDITIONAL (§3) and rests on
 refuses the flag, the combined report of such a run does not pass, and
 every check of this repository asks for PROVEN. Nothing that such a run leaves is
 believed by another one: a mark lies in `.lake/ts-lean-trusted` of the repository
-while it goes on, no other run uses the compiled files there until then, and at
-its end all of them are removed. After a killed run the next command does that
-first. Where the wall holds, the flag has no effect.
+while it goes on, no other run begins to use the compiled files there until then,
+and at its end all of them are removed. After a killed run the next command does
+that first. A run that had begun before it looks again when it has read them, and
+claims nothing if such a run came between; two such runs do not go on together. Where the wall holds, the flag has no effect.
 
-What stays open: the libraries of one package can change each other; a compiled
+What stays open: a process that a library started without a wall, and that outlives
+the run, can still write afterwards; the libraries of one package can change each other; a compiled
 file that is no valid Lean data could steer the program that reads it, which is
 behind the wall but writes the report of what it read (T-P6-474); an error in the
 kernel of the system or in `bwrap`; and what a library was allowed to do before the

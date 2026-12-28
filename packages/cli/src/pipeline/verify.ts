@@ -99,7 +99,7 @@ async function yieldForSignal(signal: AbortSignal | undefined): Promise<void> {
  *
  * One Lean run gives the audits and the introspection when every library is clean (T-P6-424). When it does not, for a
  * finding, or because the run failed or was ended, the introspection and each library's audit run one by one. */
-export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal; readonly trustProofBuild?: boolean }): Promise<VerifyEvidence> {
+export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal; readonly trustProofBuild?: boolean; readonly disturbed?: () => string | null }): Promise<VerifyEvidence> {
   const { toolchain } = deps
   /** What reads the libraries: behind the wall, once there is one, and told where they are. */
   let tc = toolchain
@@ -224,7 +224,13 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           if (run !== null && run.exit !== 0) failed(run, foreign.repository, false)
         }
         mark()
-        if (wall === null) giveUpKept = giveUpKeptLibrary(foreign.repository)
+        if (wall === null) {
+          // What was built up to here has read the compiled files of the repository. From here on this run gives them up itself.
+          const disturbed = deps.disturbed?.() ?? null
+          const given = disturbed === null ? giveUpKeptLibrary(foreign.repository) : { problem: disturbed }
+          if ("problem" in given) failures.push({ message: given.problem, lean: null, theorem: null, ts: [] })
+          else giveUpKept = given
+        }
         for (const each of failures.length === 0 ? plan.builds : []) {
           const run = await built(foreign.workspace, each.targets, wall === null ? {} : { behind: { wall, writes: each.writes, reads } })
           if (run !== null && run.exit !== 0) failed({ ...run, diagnostics: run.diagnostics.map(from(foreign)) }, foreign.base, false)

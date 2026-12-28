@@ -95,8 +95,9 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   build code of the listed packages is honest (`a:proof-build`). `--gate` refuses
   the flag. Such a run removes the compiled files of the `--root` repository at
   its end, and the next command builds them again. While it runs, no other
-  `verify` or oracle build uses them; after a killed one the next command removes
-  them first.
+  `verify` or oracle build begins; one that had begun before ends with an error and
+  claims nothing. After a killed one the next command removes them first. A process
+  that the library leaves running can still write there afterwards.
 
 **An error of ts-lean itself (`translate`, `verify`, `drt`, `analyze`).** When
 the translator meets an error of its own in a function or a constant, it refuses

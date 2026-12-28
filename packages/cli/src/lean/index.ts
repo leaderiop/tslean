@@ -12,6 +12,7 @@ export type { LeanToolchain, LeanStarter, LeanProgram, LeanRun, LeanInspection, 
 export { parseLeanDiagnostics } from "./diagnostics.ts"
 export { toolchainVersion, checkToolchainVersion, checkToolchainVersionAsync, LeanToolchainMismatch } from "./version.ts"
 export { giveUpKeptLibrary, settleKeptLibrary } from "./kept-library.ts"
+export type { KeptLibrary } from "./kept-library.ts"
 export { readLakefile, auditPackages } from "./lakefile.ts"
 export type { Lakefile, WorkspaceFinding } from "./lakefile.ts"
 export { WORKSPACE_LAKEFILE_HEADER, checkWorkspace, emptyWorkspace, foreignEntry, isInside, prepareProofs, prepareWorkspace, proofsWorkspace } from "./workspace.ts"

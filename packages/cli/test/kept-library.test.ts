@@ -3,7 +3,9 @@ import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeF
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { processToolchain, resolveLake, settleKeptLibrary, giveUpKeptLibrary } from "../src/lean/index.ts"
-import { CLI, ENV, REPO, exists, removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
+import type { KeptLibrary, LeanToolchain } from "../src/lean/index.ts"
+import { buildOracle, buildOracleAsync } from "../src/pipeline/drt-corpus.ts"
+import { CLI, ENV, REPO, exists, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 
 /* The compiled files of the repository stay from one run to the next, and Lean code of others can write there while it is
  * built without a wall (T-P6-515, T-P6-472). Everything here happens in copies in a folder of the test, never in the repository. */
@@ -24,32 +26,135 @@ describe("the mark of a run that trusts the code of others", () => {
   }
   const built = (root: string): boolean => exists(join(root, ".lake/build"))
   const left = (root: string): readonly string[] => readdirSync(join(root, MARKS))
+  const settled = (root: string): KeptLibrary => {
+    const kept = settleKeptLibrary(root)
+    if ("problem" in kept) throw new Error(kept.problem)
+    return kept
+  }
+  const given = (root: string): (() => void) => {
+    const giveUp = giveUpKeptLibrary(root)
+    if ("problem" in giveUp) throw new Error(giveUp.problem)
+    return giveUp
+  }
+  /** The mark of a run that is there, as that of one that was killed. */
+  const killed = (root: string): void => {
+    const [name] = left(root)
+    cpSync(join(root, MARKS, name!), join(root, MARKS, name!.replace(/^\d+/, String(ENDED))))
+    rmSync(join(root, MARKS, name!))
+  }
+  const AT_WORK = expect.stringContaining("another run with --trust-proof-build")
 
   it("no compiled file is left at its end, whether one changed or not", () => {
     const root = library()
-    expect(settleKeptLibrary(root)).toBeNull()
-    const giveUp = giveUpKeptLibrary(root)
+    expect(settled(root).removed).toBeNull()
+    const giveUp = given(root)
     expect([built(root), left(root).length]).toEqual([true, 1])
     giveUp()
     expect([built(root), left(root)]).toEqual([false, []])
-    expect(settleKeptLibrary(root)).toBeNull()
+    expect(settled(root).removed).toBeNull()
   })
 
   it("another run does not begin while it goes on, and after a killed one it removes everything first", () => {
     const root = library()
-    giveUpKeptLibrary(root)
+    given(root)
     const [name] = left(root)
-    const waits = settleKeptLibrary(root)
-    expect(waits).toEqual({ problem: expect.stringContaining(`(process ${name!.split("-")[0]!}) is at work in ${root}`) })
+    expect(settleKeptLibrary(root)).toEqual({ problem: expect.stringContaining(`(process ${name!.split("-")[0]!}) is at work in ${root}`) })
     expect([built(root), left(root)]).toEqual([true, [name]])
-    cpSync(join(root, MARKS, name!), join(root, MARKS, name!.replace(/^\d+/, String(ENDED))))
-    rmSync(join(root, MARKS, name!))
-    expect(settleKeptLibrary(root)).toEqual({ removed: expect.stringContaining(`the compiled files of ${root} were removed`) })
-    expect([built(root), left(root)]).toEqual([false, []])
+    killed(root)
+    const after = settled(root)
+    expect(after.removed).toContain(`the compiled files of ${root} were removed`)
+    expect([built(root), left(root), after.disturbed()]).toEqual([false, [], null])
     // A mark that names no process, such as one that somebody else put there, is that of an ended run.
     writeFileSync(join(root, MARKS, "x"), "")
-    expect(settleKeptLibrary(root)).toEqual({ removed: expect.any(String) })
+    expect(settled(root).removed).toEqual(expect.any(String))
     expect(left(root)).toEqual([])
+  })
+
+  it("a run that began before it claims nothing, whether it goes on, has ended or was killed and cleared away", () => {
+    const quiet = library()
+    const alone = settled(quiet)
+    expect([alone.disturbed(), alone.disturbed()]).toEqual([null, null])
+
+    const root = library()
+    const before = settled(root)
+    const giveUp = given(root)
+    expect(before.disturbed()).toEqual(AT_WORK)
+    giveUp()
+    expect(before.disturbed()).toEqual(AT_WORK)
+
+    const second = settled(root)
+    given(root)
+    killed(root)
+    expect(second.disturbed()).toEqual(AT_WORK)
+    settled(root)
+    expect([left(root), second.disturbed()]).toEqual([[], AT_WORK])
+    // Two that began one after the other are told apart, and one that begins now is not concerned.
+    expect(settled(root).disturbed()).toBeNull()
+  })
+
+  it("two of them do not go on together", () => {
+    const root = library()
+    const giveUp = given(root)
+    expect(giveUpKeptLibrary(root)).toEqual({ problem: AT_WORK })
+    // The second leaves the mark of the first, and nothing of its own.
+    expect([left(root).length, built(root)]).toEqual([1, true])
+    giveUp()
+    given(root)()
+  })
+})
+
+describe("a run that trusts the code of others comes between", () => {
+  /** A repository without sources, and a Lean that builds nothing: in its first build another run comes and goes. */
+  const disturbed = (): { readonly root: string; readonly toolchain: LeanToolchain; readonly asked: string[] } => {
+    const root = tempDir("tsl-kept-between-")
+    mkdirSync(join(root, ".lake/build/bin"), { recursive: true })
+    for (const name of ["lean-toolchain", "lakefile.toml"]) writeFileSync(join(root, name), readFileSync(join(REPO, name), "utf8"))
+    const version = `Lean (version ${readFileSync(join(REPO, "lean-toolchain"), "utf8").trim().split(":")[1]!}, Release)`
+    const asked: string[] = []
+    const build = (_: string, targets: readonly string[]) => {
+      if (asked.length === 0) {
+        const giveUp = giveUpKeptLibrary(root)
+        if ("problem" in giveUp) throw new Error(giveUp.problem)
+        giveUp()
+      }
+      asked.push(...targets)
+      return { exit: 0, diagnostics: [], lines: [] }
+    }
+    const toolchain: LeanToolchain = {
+      ...processToolchain({ path: join(root, "no-lean"), source: "PATH" }),
+      build,
+      buildAsync: (workspace, targets) => Promise.resolve(build(workspace, targets)),
+      version: () => version,
+      versionAsync: () => Promise.resolve(version),
+      openWall: () => ({ reason: "no wall in this test" }),
+      inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
+    }
+    return { root, toolchain, asked }
+  }
+  const project = (): string => tsProject({ "index.ts": "export function same(n: number): number {\n  return n\n}\n", "P.lean": "import TsLeanProject.Index\n" })
+
+  it("`verify` that had begun before writes no report, and exits with 2", async () => {
+    const { root, toolchain, asked } = disturbed()
+    const dir = project()
+    const run = await verifyInProcess(["--root", root, "--project", join(dir, "tsconfig.json"), "--report", join(dir, "out/report.json")], toolchain)
+    expect(run.stdout).toContain("another run with --trust-proof-build was at work")
+    expect([run.code, asked, exists(join(dir, "out/report.json"))]).toEqual([2, ["TsLeanProject"], false])
+  })
+
+  it("`verify --trust-proof-build` builds no proofs after it", async () => {
+    const { root, toolchain, asked } = disturbed()
+    const dir = project()
+    const run = await verifyInProcess(["--root", root, "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--trust-proof-build", "--report", join(dir, "out/report.json")], toolchain)
+    expect(run.stdout).toContain("another run with --trust-proof-build was at work")
+    expect([run.code === 0, asked]).toEqual([false, ["TsLeanProject"]])
+  })
+
+  it("the build of the oracle fails", async () => {
+    const first = disturbed()
+    expect(JSON.stringify(buildOracle(first.toolchain, first.root))).toContain("another run with --trust-proof-build was at work")
+    const second = disturbed()
+    expect(JSON.stringify(await buildOracleAsync(second.toolchain, second.root))).toContain("another run with --trust-proof-build was at work")
+    expect([first.asked, second.asked]).toEqual([["tsl-oracle"], ["tsl-oracle"]])
   })
 })
 
