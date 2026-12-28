@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 
 export const title = "assumption-completeness lint (TSL-S4): 0 undeclared assumptions"
+export const lane = "beside-builds"
 
 export function run() {
   // --experimental-strip-types: the engine imports the front end's .ts API.

@@ -2,6 +2,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const title = "DRT mutation report .reports/tsl/drt/mutation.json is what a complete, passing, default run gives for the current mutants and modules; which results are older than a change of the library or the harness is said (drt-mutation.mjs --check-fresh --scope program, T-RUN-07, T-TRK-45, T-P6-402, D-22, D-35, TSL-S3)"
+export const lane = "beside-builds"
 
 /** T-RUN-07, T-TRK-45, T-P6-402 (D-06, D-22, D-35, ADR-EL-014). The committed DRT harness mutation report is the output of
  * `node scripts/drt-mutation.mjs --jobs 3` (hours when every mutant runs), so the run is never part of `pnpm check`. This

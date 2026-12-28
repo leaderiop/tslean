@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 
 export const title = "regeneration guard: corpus Lean equals a fresh translation"
+export const lane = "beside-builds"
 
 export function run() {
   // The corpus-level byte-compare (T-P2-13); `check-regeneration.mjs` is that

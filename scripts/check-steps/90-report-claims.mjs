@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "ts-lean report: the corpus's combined per-property claims report, re-judged (TSL-S8; T-CLAIM-05, EL-COMP-013 §7)"
+export const lane = "beside-tests"
 
 /** What the result depends on (scripts/lib/step-record.mjs). */
 export const inputs = {

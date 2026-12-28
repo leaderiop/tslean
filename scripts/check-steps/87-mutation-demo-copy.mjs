@@ -8,3 +8,4 @@
 // In-process: the poller's `run()` is imported; `node scripts/check-mutation-demo-copy.mjs` stays the hand-run
 // entry. It writes no tracked file (the demo's report goes to a temporary directory it removes).
 export { run, title } from "../check-mutation-demo-copy.mjs"
+export const lane = "beside-builds"

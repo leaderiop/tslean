@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "generality proof libraries: verify --project --proofs passes for each D-13 library with a proof library, every theorem PROVEN (T-P6-51)"
+export const lane = "beside-tests"
 
 /** T-P6-51. A generality proof library (`proof/TsLeanProofs/Generality/<X>/<Lib>.lean` and `<Lib>/**`) imports the
  * namespace generated from its D-13 library, so it is not part of `TsLeanProofs` and check-step 76 never builds it.

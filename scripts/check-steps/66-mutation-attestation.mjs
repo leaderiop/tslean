@@ -10,6 +10,7 @@ import { PACKAGES, formatScore } from "../../stryker.config.gate.mjs"
 import { LEDGER_BRANCH, latestAttestations, readAttestation } from "../mutation-ledger.mjs"
 
 export const title = "mutation attestations (mutation-ledger, D-15)"
+export const lane = "beside-builds"
 
 /** One report line for a package's latest attestation. */
 export function attestationLine(pkg, { manifest, result, integrity }) {

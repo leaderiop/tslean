@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 
 export const title = "corpus source maps round-trip (Lean declaration <-> TS span)"
+export const lane = "beside-builds"
 
 export function run() {
   const result = spawnSync(

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "generality census .reports/tsl/census/generality/ equals a fresh run of tsl-census.mjs --corpus generality (D-14, TSL-C3)"
+export const lane = "beside-tests"
 
 /** What the result depends on (scripts/lib/step-record.mjs). */
 export const inputs = {

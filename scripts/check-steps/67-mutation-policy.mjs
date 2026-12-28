@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs"
 import { evaluate } from "../mutation-policy.mjs"
 
 export const title = "mutation policy (red admission, staleness, exits, front scope; D-15, D-16)"
+export const lane = "beside-builds"
 
 /** Reads the PR-mode result TSL_MUTATION_PR_EVIDENCE names; an unreadable one is an error, never ignored. */
 export function prEvidenceOf(env = process.env) {

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 
 export const title = "emitted loop examples match the translator, and Node agrees with the proved statements"
+export const lane = "beside-builds"
 
 export function run() {
   // T-P2-35: `lean/TsLean/Examples/EmittedLoops.lean` must be the current

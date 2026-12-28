@@ -5,6 +5,7 @@ import path from "node:path"
 import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "ts-lean drt --profile pr (DRT gate: Node vs the Lean oracle on every exported corpus function)"
+export const lane = "beside-tests"
 
 /** T-P4-05 (ADR-EL-014, EL-COMP-009 §8, TSL-S3). The PR profile runs every
  * exported corpus function on its seeded cases in Node (the real TypeScript)

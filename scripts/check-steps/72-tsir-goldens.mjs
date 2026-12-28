@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 
 export const title = "corpus TSIR goldens are byte-identical (TSL-C1/TSL-S6)"
+export const lane = "beside-builds"
 
 export function run() {
   // --experimental-strip-types: the generator imports the front end's .ts API.

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "recorded Lean scenarios equal the real toolchain's answers (lean-scenarios --check)"
+export const lane = "beside-tests"
 
 /** What the result depends on (scripts/lib/step-record.mjs). */
 export const inputs = {

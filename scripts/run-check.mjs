@@ -24,16 +24,16 @@
  * entry is a HARD failure (never silently skipped) — "refuse, never
  * guess," the same posture the extractor itself takes on ambiguous input.
  *
- * Order (cheap gates first, the long vitest run last; every step prints
- * `STEP <name> <ms>` as it ends and a sorted table is printed at the end,
+ * Order (cheap gates first; every step prints `STEP <name> <ms>` as it ends and a sorted table is printed at the end,
  * also on failure):
- *   1. check-steps 10-19, STATIC_PRE, the legacy chain (contracts, pooled
- *      `check(...)` steps, scripts)
- *   2. the HEAVY phase, under one machine-wide slot (scripts/lib/check-slots.mjs)
- *      and the free-disk guard: `lake build EffectLean`, the remaining check-steps in
- *      numeric order (typecheck, front hygiene, goldens, Lake builds and audits, DRT,
- *      scenarios, seam), then vitest. Vitest stays AFTER the Lake group:
+ *   1. check-steps 10-19 and STATIC_PRE
+ *   2. under one machine-wide slot (scripts/lib/check-slots.mjs) and the free-disk guard, side by side: `lake build
+ *      EffectLean` and the check-steps that build, in numeric order; the legacy chain (contracts, pooled `check(...)`
+ *      steps, scripts); the check-steps of the lane "beside-builds" (scripts/lib/step-lanes.mjs)
+ *   3. vitest, and beside it the check-steps of the lane "beside-tests". Vitest stays AFTER the Lake builds:
  *      packages/translate/test/oracle.test.ts and packages/cli/test/drt-gate.test.ts run `lake build tsl-oracle` themselves.
+ *   4. the check-steps that only name a test file: vitest has judged it
+ * TSL_CHECK_JOBS=1 runs everything one after the other. A red step ends the check, and with it what runs beside it.
  *
  * Vitest runs with the JSON reporter and is judged by the strict known-failures
  * ratchet (tests/known-failures.json, scripts/lib/known-failures.mjs): an
@@ -88,6 +88,7 @@ import { describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles,
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
+import { greenFiles, judgeByTests, runApart, STEP_LANES } from "./lib/step-lanes.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory, testFiles } from "./lib/test-record.mjs"
@@ -234,7 +235,10 @@ async function discoverCheckSteps(dir = CHECK_STEPS_DIR) {
       throw new Error(`check-steps: ${file} must export a non-empty title and a run() function`)
     }
 
-    steps.push({ file, number, title: step.title, run: step.run, inputs: step.inputs, path: modulePath })
+    if (step.lane !== undefined && !STEP_LANES.includes(step.lane)) throw new Error(`check-steps: ${file}: no lane is called ${step.lane}, only ${STEP_LANES.join(" and ")}`)
+    if (step.judgedBy !== undefined && !existsSync(step.judgedBy)) throw new Error(`check-steps: ${file}: there is no test file ${step.judgedBy}`)
+
+    steps.push({ file, number, title: step.title, run: step.run, inputs: step.inputs, lane: step.lane, judgedBy: step.judgedBy, path: modulePath })
   }
   return steps
 }
@@ -379,8 +383,11 @@ function spawnChild(cmd, args, { capture = false } = {}) {
 }
 
 const run = async (cmd, args) => {
-  console.log(`> ${cmd} ${args.join(" ")}`)
-  return (await spawnChild(cmd, args)).status
+  // Printed whole at its end: other work may write beside it.
+  const { status, output } = await spawnChild(cmd, args, { capture: true })
+  process.stdout.write(`> ${cmd} ${args.join(" ")}\n`)
+  await new Promise((resolve) => process.stdout.write(output, resolve))
+  return status
 }
 
 /** `lake build <targets>` in the worktree through the LeanToolchain port (D-12 L1): lake's own exit code, its output
@@ -393,10 +400,12 @@ async function lakeBuild(targets) {
   return reportLeanRun(await processToolchain(resolveLake()).buildAsync(ROOT, targets, { signal: interrupt.signal }), `lake build ${targets.join(" ")} failed`)
 }
 
-/** `reuse: false` (`--step`) runs the step whatever is recorded; its result is recorded like any other. */
-async function runCheckStep(step, { reuse = true } = {}) {
-  const name = step.file.replace(/\.mjs$/, "")
-  console.log(`> check-step ${step.file}: ${step.title}`)
+const stepName = (step) => step.file.replace(/\.mjs$/, "")
+
+/** `reuse: false` (`--step`) runs the step whatever is recorded; its result is recorded like any other. `apart`: other work goes on beside it. */
+async function runCheckStep(step, { reuse = true, apart = false } = {}) {
+  const name = stepName(step)
+  if (!apart) console.log(`> check-step ${step.file}: ${step.title}`)
   if (skipsStep(profile, name)) {
     console.log(skipLine(name, profile))
     skippedSteps.push(name)
@@ -412,7 +421,15 @@ async function runCheckStep(step, { reuse = true } = {}) {
   if (record.note !== null) console.log(`run-check: ${name} is not recorded: ${record.note}`)
   let returned
   const harm = harmSince()
-  const status = await timed(name, async () => (returned = await step.run()))
+  const status = await timed(name, async () => {
+    if (!apart) return (returned = await step.run())
+    const ended = await runApart(step.path, { onChild: (end) => cleanups.push(end) })
+    console.log(`> check-step ${step.file}: ${step.title}`)
+    // Waited for: a red step ends the check at once.
+    await new Promise((resolve) => process.stdout.write(ended.output, resolve))
+    returned = ended.returned
+    return ended.status
+  })
   // Only an explicit 0 is recorded: a step that threw, returned nothing or set an exit code is not known to be green.
   const green = returned === 0 && !process.exitCode
   const harmed = harm()
@@ -571,7 +588,9 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
 function runVitestCaptured(args) {
   return new Promise((resolve) => {
     let text = ""
-    const child = spawn("pnpm", args, { stdio: ["ignore", "pipe", "pipe"], env: process.env })
+    // Not through pnpm: that asks its registry once a day whether there is a newer pnpm. What it puts before the PATH the tests may need.
+    const env = { ...process.env, PATH: `${path.join(ROOT, "node_modules/.bin")}:${process.env.PATH}` }
+    const child = spawn(path.join(ROOT, "node_modules/.bin/vitest"), args.slice(1), { stdio: ["ignore", "pipe", "pipe"], env })
     // The echo caps each line at ECHO_LINE_MAX characters (scripts/lib/line-cap.mjs: a 2 MB line stalled the GitHub
     // log pipeline for an hour, T-P4-22); `text` (the unhandled-error scan) and the JSON report stay whole.
     const echoes = [lineCapper((line) => process.stdout.write(line)), lineCapper((line) => process.stderr.write(line))]
@@ -582,7 +601,7 @@ function runVitestCaptured(args) {
     child.stdout.on("data", keep(echoes[0]))
     child.stderr.on("data", keep(echoes[1]))
     child.on("error", (error) => {
-      console.error(`run-check: failed to spawn "pnpm": ${error.message}`)
+      console.error(`run-check: failed to start vitest: ${error.message}`)
       finish(4)
     })
     child.on("close", (status) => {
@@ -638,6 +657,9 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = 
 const LOAD_FOR_TESTS =
   process.argv.includes("--vitest-only") && process.env.TSL_SLOT_DIR && process.env.TSL_LOAD_FOR_TESTS ? () => Number(process.env.TSL_LOAD_FOR_TESTS) : undefined
 
+/** What the tests of the full check found green, once they ran. */
+let green = new Set()
+
 /** The vitest phase of a full check: the files that have no current record, then what the reuse has to say about it. Only `named` ones, if any. */
 async function runTests(runTmp, named = []) {
   const isNamed = (file, name) => file === name || (name.endsWith("/") && file.startsWith(name))
@@ -669,6 +691,8 @@ async function runTests(runTmp, named = []) {
   let last = null
   const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? named, (run) => (last = run))
   const report = last?.report ?? null
+  const results = report === null ? new Map() : resultsOf(report, ROOT)
+  green = greenFiles({ reused: reuse.reused, alone: reuse.alone, results, flakes: loadFlakes > 0 })
   const problems = await reuse.settle(report === null ? null : resultsOf(report, ROOT), { excused: loadFlakes > 0 })
   for (const problem of problems) console.error(`run-check: ${problem}`)
   return status !== 0 ? status : problems.length > 0 ? 1 : 0
@@ -712,7 +736,7 @@ async function vitestRun(runTmp, extraArgs, list) {
   process.env.TSL_VITEST_ERRORS_FILE = errorsPath // read by scripts/lib/vitest-error-reporter.mjs in the vitest process
   process.env.TSL_VITEST_TIMES_FILE = timesPath // read by the reporter of scripts/lib/load-flakes.mjs there
   const args = ratchetVitestArgs(reportPath, ["--reporter=./scripts/lib/load-flakes.mjs", ...extraArgs])
-  console.log(`> pnpm ${args.join(" ")}`)
+  console.log(`> ${args.join(" ")}`)
   const { status, text } = await runVitestCaptured(args)
   let report
   try {
@@ -890,21 +914,53 @@ const checkSteps = await discoverCheckSteps()
 console.log(`check-steps: ${checkSteps.length} modules`)
 const staticSteps = checkSteps.filter((step) => step.number >= 10 && step.number <= 19)
 const heavySteps = checkSteps.filter((step) => step.number > 19 || step.number < 10)
+const judged = heavySteps.filter((step) => step.judgedBy !== undefined)
+const inLane = (lane) => heavySteps.filter((step) => step.judgedBy === undefined && step.lane === lane)
 
-// 1. static band, spec gates, the legacy chain
+// With TSL_CHECK_JOBS=1 nothing runs beside anything else.
+const apart = checkJobs() > 1
+const together = async (...works) => {
+  if (apart) await Promise.all(works.map((work) => work()))
+  else for (const work of works) await work()
+}
+/** Steps of a lane, `width` at a time. A red one ends the check, and with it what runs beside it. */
+const steps = async (lane, width = 1) => {
+  const { errors } = await runPool(inLane(lane), apart ? width : 1, async (step) => ((await runCheckStep(step, { apart })), 0))
+  if (errors.length > 0) throw errors[0]
+}
+
+// 1. static band, spec gates
 for (const step of staticSteps) await runCheckStep(step)
 await runLegacy("static:")
 const checks = legacyChecks() // before the contracts: a fixture without its proof is said at once
-await runLegacy("contract:")
-await runChecksPooled(checks)
-await runLegacy("script:")
 
-// 2. heavy phase: slot + disk guard, then the Lake group in numeric order (the cheap modules among
-//    them run under the slot too, which costs nothing), then the long vitest run last
+// 2. slot + disk guard; then the Lake builds in numeric order, and beside them the legacy chain and the steps that neither read nor write a build
 await enterHeavyPhase(runTmp, originalTmp, slotDir, "full")
-await runLegacy("lake-build:")
-for (const step of heavySteps) await runCheckStep(step)
-await mustPass("vitest", () => runTests(runTmp))
+await together(
+  async () => {
+    await runLegacy("lake-build:")
+    await steps(undefined)
+  },
+  async () => {
+    await runLegacy("contract:")
+    await runChecksPooled(checks)
+    await runLegacy("script:")
+  },
+  () => steps("beside-builds", 2),
+)
+
+// 3. the tests, which read the builds, and beside them the steps that do
+await together(
+  () => mustPass("vitest", () => runTests(runTmp)),
+  () => steps("beside-tests"),
+)
+for (const step of judged) {
+  await mustPass(stepName(step), async () => {
+    const problem = judgeByTests(step.judgedBy, green, loadKnownFailures(KNOWN_FAILURES_FILE))
+    console.log(`> check-step ${step.file}: ${problem ?? `${step.judgedBy} was green in the tests above`}`)
+    return problem === null ? 0 : 1
+  })
+}
 // The tests have just written what they read: does the gate before a merge choose each reader of a data file? (T-P6-480)
 await mustPass("gate-readers", () => run("node", ["scripts/check-gate-readers.mjs"]))
 

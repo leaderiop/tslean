@@ -12,13 +12,27 @@ The numeric bands define execution order:
 - `80`–`89`: DRT and SMT checks
 - `90`–`99`: report checks
 
-All modules outside the static band run after the fixed legacy chain, ordered by their two-digit prefix and then filename, and `vitest` runs last, after all of them (see "Run order and timing"). Add a new file rather than editing `scripts/run-check.mjs`.
+Within a lane (see "Steps side by side") the modules run in the order of their two-digit prefix and then filename. Add a new file rather than editing `scripts/run-check.mjs`.
 
 ## Run order and timing
 
-`scripts/run-check.mjs` runs, in this order: the static band (10–19) and the spec gates; the legacy chain (contracts, then the `check(...)` fixtures through a bounded pool, then the report scripts); then the **heavy phase**, which holds the machine-wide full-check slot (see "The heavy-run queue"): `lake build EffectLean`, every check-step from 49 on in numeric order (typecheck, front hygiene, goldens, Lake builds and audits, DRT, scenarios, seam), and **vitest last** (the oracle and DRT tests run `lake build tsl-oracle` themselves).
+`scripts/run-check.mjs` runs, in this order: the static band (10–19) and the spec gates; then the **heavy phase**, which holds the machine-wide full-check slot (see "The heavy-run queue"): the Lake builds, and beside them the legacy chain (contracts, then the `check(...)` fixtures through a bounded pool, then the report scripts) and the steps that touch no build; then **vitest**, which reads the builds (the oracle and DRT tests run `lake build tsl-oracle` themselves), and beside it the steps that read them too.
 
 Every step prints `STEP <name> <ms>` as it ends. At the end of the run, green or red, a `STEP-SUMMARY` table lists all steps slowest first. A step name is the module file name without `.mjs` (`82-lean-seam`), or `check:<fixture>+<proof>`, `contract:<fixture>`, `script:<name>`, `static:<name>`, `lake-build:EffectLean`, `slot-wait`, `vitest`.
+
+## Steps side by side (T-P6-493)
+
+In the full check a step says with `export const lane` what may run beside it (`scripts/lib/step-lanes.mjs`). `--step` runs what it names one after the other.
+
+| `lane` | The step | It runs |
+|---|---|---|
+| none | may write into `.lake/build`; every new step, until its traces are looked at | alone in its lane, in the order of the names, before the tests |
+| `"beside-builds"` | reads and writes nothing of `.lake/build`, and writes nothing that another step reads | beside the builds, two at a time |
+| `"beside-tests"` | reads the builds, and writes nothing that a test reads | beside vitest, one at a time |
+
+Look at what a step really opens and writes before it gets a lane (a system-call trace), not only at its code. Such a step runs in a process of its own (`scripts/lib/step-child.mjs`), and its output is printed whole when it ends. A red step ends the check, and with it what runs beside it. `TSL_CHECK_JOBS=1` runs everything one after the other.
+
+A module that only runs one test file names it with `export const judgedBy`. The full check does not run it a second time: the step is green when the tests found that file green, by a record or by a run, and red when they did not, when the file was excluded, or when it is in the list of known failures.
 
 ## A step that is not repeated (T-P6-118)
 
