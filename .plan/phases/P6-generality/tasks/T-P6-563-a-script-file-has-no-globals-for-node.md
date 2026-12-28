@@ -3,7 +3,7 @@ id: T-P6-563
 title: "What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-a091
 claimed_at: 2026-12-28T20:33Z
 size: S
@@ -64,9 +64,9 @@ With `moduleDetection: "legacy"` the rows of `G` are wrong with `nodenext` too.
 4. A bundler or a `<script>` in a page can make one scope of the files. If that is to be accepted, it is accepted in words, in an entry of the report.
 
 ## Acceptance criteria
-- [ ] No row gives a result that Node does not give
-- [ ] Declaration files (`declare const G: number`) are read as before
-- [ ] How many of our fixture projects and libraries hold a script whose declarations another file names: counted, in the handoff
+- [x] No row gives a result that Node does not give
+- [x] Declaration files (`declare const G: number`) are read as before
+- [x] How many of our fixture projects and libraries hold a script whose declarations another file names: counted, in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 
@@ -89,3 +89,10 @@ With `moduleDetection: "legacy"` the rows of `G` are wrong with `nodenext` too.
 - **Evidence**: 364f79bcf, Node 26.13.0: the whole front suite with `vitest-projects`, `mutation-scope` and `spec-changes`, 15,824 of 15,824 in 323 files. Head c78dfcd26, which adds one row: `script-files` 38 of 38 on 26.13.0 and 22.22.0. tsc 0, front hygiene ok.
 - **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker, the suites of cli and translate, `compare-outputs`.
 - **Next**: `done` by obj-O6 on the branch; the landing follows T-P6-546.
+
+### 2026-12-28T21:06Z · obj-O6 (a7fb9eca0ca867727) · review → done
+- **Approved** at c78dfcd26. The conditions, the front suite, the count and Node 22, are met (run by the implementer, entry above).
+- **Tried by the reviewer**: 41 programs in the first round, 39 more on 364f79bcf for a name that the program itself only declares (`declare global`, a declaration file of its own; functions, variables, classes with interfaces, enums, namespaces, a narrower result type, an overload). No wrong result: the use is refused, or the project is.
+- **The two rows of T-P6-455 that are gone**: Node throws a ReferenceError in both, so their "extracted" and "refused" said nothing about a program that runs. The assignment from another file, which only one of them had, is a row here.
+- **Open**: "No row gives a result that Node does not give" holds for the names of the program. A type that such a file declares for the library in other files is T-P6-544's.
+- **Next**: the gate after T-P6-546.
