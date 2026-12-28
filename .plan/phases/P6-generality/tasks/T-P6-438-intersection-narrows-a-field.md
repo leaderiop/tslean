@@ -30,6 +30,8 @@ touches:
   - "packages/translate/test/support/runs-as-node.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "spec/changes/CCR-EL-469.md"
+  - "packages/translate/test/constants-of-a-type.test.ts"
+  - "packages/translate/test/fixtures/constants-of-a-type/claims.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
