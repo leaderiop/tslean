@@ -89,6 +89,10 @@ touches:
   - "packages/front/test/no-prototype.test.ts"
   - "packages/front/test/fixtures/no-prototype-deep/**"
   - "spec/changes/CCR-EL-438.md"
+  - "packages/front/src/lower/expr/landing.ts"
+  - "packages/front/src/no-prototype.ts"
+  - "packages/translate/src/void-values.ts"
+  - "packages/front/test/empty-list-below-an-operator.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
