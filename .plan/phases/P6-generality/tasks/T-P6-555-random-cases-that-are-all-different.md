@@ -42,6 +42,7 @@ touches:
   - "lean/TsLean/Tests/GridArray.lean"
   - "packages/translate/test/fixtures/constant-long-text/**"
   - "packages/translate/test/recorded/**"
+  - "packages/tsir/test/reported-value.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -83,3 +84,13 @@ A test tries as many different cases as it claims.
 - [ ] `object-names.test.ts` tries 6,000 different cases or says how many.
 
 ## Handoff notes
+
+### 2026-12-28T21:30Z · obj-O7 · built, on T-P6-536
+Branch `tsl/O7-random-numbers`, 16d9b7a3e, on 93b9a729a.
+- **Period.** Old, `state * 1103515245 + 12345` cut to 31 bits in doubles: from the seeds 1, 7, 42 and 540 the state ends in one circle of 10,466 values, after 689 to 6,738 steps. New, mulberry32: 2^32, since the state grows by an odd number. The last eight bits are tested too, each against the 64 numbers before it.
+- **The same numbers as before** where mulberry32 was used already: `explicit-stack-walk`, `instance-names`, `slots-by-name`, `oracle`, `oracle-native`, `hidden-arguments`, `random-recursion`, `label-lattice`, `permission-provenance`. The seeds stay; 1.2 million numbers of the old forms compared with the shared one, no difference.
+- **Other numbers from the same seeds:** `object-names`, `graph`, `spread-calls`, `array-sort`, `array-to-sorted`, `constant-long-text`, `fraction-value`, `check-plan`, `gen-loop-examples.mjs` and `grids/array.mjs` (faulty before), and `claims`, `report-wide`, `inputs`, `names`, `reported-value` (exact before, but not the shared one).
+- **Recorded results that change:** two recordings of `constant-long-text` with its two sources, and twelve rows of `GridArray.lean`, whose answers are Node's for the new numbers. No seed, pin or count of `tsl drt` changes: it draws from fast-check.
+- **A divergence found before is not lost.** No row with a fixed case is removed; what goes are the lines of the old generators. No product code changes here, and main passes the old cases. One check is written in another way: `object-names` said "the same ways", and with 6,000 different cases that is false in 66. It now holds that no way is missing and that the ways too many are in exactly 66 cases, which is T-P6-556. Not excluded: a fault of tomorrow that only an old random case would have met.
+- **Guard:** it refuses the old line, a multiplication without an addition, moved bits, the step of mulberry32, and `Math.random()` as a case, in `tests`, `scripts`, `features`, `spec/scripts` and the tests of the packages. It first missed the generator of `reported-value`, which has no addition; its 300 cases were and are all different.
+- **Run:** 730 tests in the 18 files without Lean and 92 in the three with Lean, on the commits before the last one; then `random-numbers` and `reported-value`, 43 tests, after it.
