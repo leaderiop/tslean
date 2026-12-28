@@ -129,3 +129,8 @@ Base: `tsl/T-P6-466`, on the joint head of T-P6-455 and T-P6-457. Review: a868d9
 - Deviations: the mutant `computed-name` survives; accepted, the check can only refuse more.
 - Open: none
 - Next: the joint branch with T-P6-467 is read again where the two meet in `module-init.ts`. `verify --gate` and the quick checks last ran on 850f7ce4d.
+
+### 2026-12-28T12:10Z · obj-O6-rev-382 · done → done
+- Did: a false result found by obj-O1-rev-430 on the joint branch with T-P6-467 is closed. `class D extends B {}`, `D` handed on, `D.m = …` there: `D.m()` was kept, because the names read of a class were its own only, and a member put on `D` hides the one of `B` without a change of `B`. Now the names are those of the whole chain; a base that is not a class of the program still means every name. §2.1 of EL-COMP-005 said the wrong reason and is corrected.
+- Tests: 14 rows in `module-state-package.test.ts`, "a class handed on, whose member the base declares"; 12 change `read` in Node and are refused, 2 write a name of no class of the chain and are kept. Without the repair 7 of the 12 are extracted.
+- Open: the difference waits for the reading of obj-O1-rev-430; without it T-P6-468 does not land.

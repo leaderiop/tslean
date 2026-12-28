@@ -188,6 +188,49 @@ console.log(JSON.stringify([before, m.read()]))`)
   return JSON.parse(execFileSync(process.execPath, ["--no-warnings", join(dir, "run.js")], { encoding: "utf8" }).trim().split("\n").at(-1)!) as [number, number]
 }
 
+/** A class `D` that is handed on, and code that puts a member on what it is handed. A member put on `D` hides the one that it inherits, and
+ * leaves `B`, which declares it, as it is (T-P6-468). */
+const B = "class B { static m(): number { return 1 } k(): number { return 1 } }\n"
+const PUTS = `export function reg(): void { ${REFUSED} on((o) => { (o as any).m = () => 2 }) }\n`
+const PUTS_K = `export function reg(): void { ${REFUSED} on((o) => { (o as any).prototype.k = () => 2 }) }\n`
+const READ = "export const read = (): number => D.m()\n"
+const EMIT = go("emit(D as any)")
+const HIDDEN: readonly (readonly [title: string, source: string])[] = [
+  ["a static member of the base", from("on, emit") + B + "class D extends B {}\n" + READ + PUTS + EMIT],
+  ["one of the instances", from("on, emit") + B + "class D extends B {}\nexport const read = (): number => new D().k()\n" + PUTS_K + EMIT],
+  ["one of a base two levels up", from("on, emit") + B + "class M extends B {}\nclass D extends M {}\n" + READ + PUTS + EMIT],
+  ["one that the class between hides", from("on, emit") + B + "class D extends B {}\nclass E extends D {}\nexport const read = (): number => E.m()\n" + PUTS + EMIT],
+  ["one that the class itself hides again", from("on, emit") + B + "class D extends B { static override m(): number { return 1 } }\n" + READ + PUTS + EMIT],
+  ["one that a method of the class calls", from("on, emit") + B + "class D extends B { static r(): number { return D.m() } }\nexport const read = (): number => D.r()\n" + PUTS + EMIT],
+  ["a setter of the base that writes another", from("on, emit") + "class B { static set m(x: any) { (this as any).z = x } }\nclass D extends B { static z(): number { return 1 } }\nexport const read = (): number => D.z()\n" + PUTS + EMIT],
+  ["the class in an object", from("on, emit") + B + "class D extends B {}\n" + READ + `export function reg(): void { ${REFUSED} on((o) => { (o as any).c.m = () => 2 }) }\n` + go("emit({ c: D } as any)")],
+  ["the class asked back from the package", from("put, take") + B + "class D extends B {}\n" + READ + `export function reg(): void { ${REFUSED} put(D) }\n` + go("(take() as any).m = () => 2")],
+  ["a base of a package", from("on, emit, Late") + "class D extends Late { static k(): number { return 1 } }\nexport const read = (): number => D.k()\n" + `export function reg(): void { ${REFUSED} on((o) => { (o as any).k = () => 2 }) }\n` + EMIT],
+  ["a base that is an expression", from("on, emit") + B + "const f = (): typeof B => B\nclass D extends f() {}\n" + READ + PUTS + EMIT],
+  ["no package, a stored function", B + "class D extends B {}\n" + READ + `let f: (c: any) => void = () => {}\nexport function reg(): void { ${REFUSED} f = (c) => { c.m = () => 2 } }\n` + go("f(D)")],
+]
+/** The same with a member that no class of the chain has. */
+const BESIDE: readonly (readonly [title: string, source: string])[] = [
+  ["a name of no class", from("on, emit") + B + "class D extends B {}\n" + READ + PUTS.replace(").m =", ").other =") + EMIT],
+  ["a name of no class, two levels up", from("on, emit") + B + "class M extends B {}\nclass D extends M {}\n" + READ + PUTS.replace(").m =", ").other =") + EMIT],
+]
+
+describe("a class handed on, whose member the base declares (T-P6-468)", () => {
+  it.each(HIDDEN)("is refused: %s", async (_title, source) => {
+    const dir = write({ "src/a.ts": source })
+    const e = await extract(dir)
+    expect(outcome(e, "read")).toMatch(/^refused/)
+    expect(inNode(dir)).toEqual([1, 2])
+  })
+
+  it.each(BESIDE)("is accepted: %s", async (_title, source) => {
+    const dir = write({ "src/a.ts": source })
+    const e = await extract(dir)
+    expect(outcome(e, "read")).toBe("extracted")
+    expect(inNode(dir)).toEqual([1, 1])
+  })
+})
+
 describe("a constant handed to code nobody shows (T-P6-467)", () => {
   it.each(FALSE.map(([title, source, files]) => [title, { source, files }] as const))("is refused: %s", async (_title, { source, files }) => {
     const dir = write({ "src/a.ts": source, ...files })

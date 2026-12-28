@@ -2273,7 +2273,8 @@ class ModuleInitAnalysis {
 
   private readonly memberNames = new Map<string, ReadonlySet<string> | undefined>()
 
-  /** The names that a class declares; `undefined`: also others. Those of a base in the program are the base's, which is judged itself. */
+  /** The names that a class and its bases declare; `undefined`: also others. A member put on the class hides the one that it inherits,
+   * and leaves the base as it is: nothing but the names of the class itself says that it is read under that name. */
   private membersOf(unit: Unit): ReadonlySet<string> | undefined {
     if (!this.memberNames.has(unit.key)) this.memberNames.set(unit.key, this.readMembersOf(unit.statement))
     return this.memberNames.get(unit.key)
@@ -2281,8 +2282,10 @@ class ModuleInitAnalysis {
 
   private readMembersOf(declaration: Node): ReadonlySet<string> | undefined {
     const base = heritageOf(declaration)[0]
-    if (base !== undefined && this.classDeclarationOf(strip((children(base)[0] as unknown as { readonly expression: Node }).expression)) === undefined) return undefined
-    const names = new Set<string>()
+    const parent = base === undefined ? undefined : this.classDeclarationOf(strip((children(base)[0] as unknown as { readonly expression: Node }).expression))
+    const inherited = parent === undefined ? undefined : this.readMembersOf(parent)
+    if (base !== undefined && inherited === undefined) return undefined
+    const names = new Set<string>(inherited)
     for (const member of (declaration as unknown as { readonly members: readonly Node[] }).members) {
       if (member.kind === SyntaxKind.Constructor || member.kind === SyntaxKind.SemicolonClassElement) continue
       const name = textOf((member as unknown as { readonly name?: Node }).name)

@@ -234,9 +234,9 @@ Any other state is changed by every write but the assignment of another name.
 
 A write of one member changes a class only where something reads that name of it (T-P6-468): `d[k]!.n = 0` can write `Money.n`, whatever `k` is,
 and never `Money.zero`. For a class declared at the top level the names read are
-- those that the class declares. A setter is one of them, so one that writes another member counts. A base in the program is a class of its own
-  and is judged by its names: when it is refused, so is what reads it through the class. Every name is read where a base is not a class of the
-  program, or a member has a name that is computed, a number or a boolean;
+- those that the class and every class it extends declare: a member put on the class hides the one that it inherits, and the base stays as it
+  is. A setter is one of them, so one that writes another member counts. Every name is read where a base is not a class of the program (a
+  class of a package, an expression), or a member has a name that is computed, a number or a boolean;
 - those of any instance in the catalogue of built-ins (`READ_UNDECLARED` in `module-init.ts`): a class inherits the members of
   `Object.prototype` and `Function.prototype`, and a `hasOwnProperty` put on `C.prototype` hides the one that the model calls;
 - those that the language reads of an object, whatever the source says, and that no row of the catalogue is called (`READ_BY_THE_LANGUAGE`):
