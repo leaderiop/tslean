@@ -1,6 +1,7 @@
 {
   "front-core": [
     "packages/front/src/adapters/effect.ts",
+    "packages/front/src/adapters/node-resolve.ts",
     "packages/front/src/builtin-at.ts",
     "packages/front/src/callback-arguments.ts",
     "packages/front/src/effects.ts",
