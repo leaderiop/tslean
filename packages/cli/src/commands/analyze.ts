@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
-import { RESULT_LOCAL, moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
+import { RESULT_LOCAL, idModule, idName, moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
@@ -1102,7 +1102,7 @@ async function analyzeRun(
     ...(benchTimings === undefined ? {} : { bench: benchTimings }),
   }
   // Functions and constants (`v:`): a refused type is no function that this command would have looked at.
-  const refused = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith(corpusMode ? `v:${CORPUS.scopePrefix}` : "v:")).map((o) => o.decl.slice(2).replace("#", " "))
+  const refused = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith(corpusMode ? `v:${CORPUS.scopePrefix}` : "v:")).map((o) => `${idModule(o.decl) ?? "?"} ${idName(o.decl)}`)
   const boundedShare = summary.functions === 0 ? 0 : Math.round((summary.bounded / summary.functions) * 100)
   const stdout = [
     `analyze: ${summary.functions} functions — ${summary.refuted} REFUTED, ${summary.bounded} BOUNDED, ${summary.unconfirmed} unconfirmed, ${summary.unknown} unknown (${totalMs} ms)`,
