@@ -17,6 +17,7 @@ touches:
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/check-steps/README.md"
+  - ".plan/PROTOCOL.md"
   - "tests/heavy-guards.test.ts"
   - "tests/heavy-queue.test.ts"
   - "tests/temporary-room.test.ts"
