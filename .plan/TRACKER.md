@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 192 |
-| `claimed` | 37 |
+| `claimed` | 32 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 16 |
-| `done` | 730 |
+| `done` | 735 |
 | `dropped` | 24 |
 | **total** | **1014** |
 
@@ -888,14 +888,14 @@ Sizes: S = 453, M = 408, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `done` | obj-O9 |
 | [T-P6-413](phases/P6-generality/tasks/T-P6-413-recursive-type-of-another-module.md) | A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration | front | L | ★ | — |  | `done` | obj-O5 |
 | [T-P6-414](phases/P6-generality/tasks/T-P6-414-one-command-for-the-lock-over-main.md) | The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it | process | S |  | — |  | `done` | obj-O3-375 |
-| [T-P6-415](phases/P6-generality/tasks/T-P6-415-the-watchdog-only-where-a-helper-stays.md) | A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it | process | M |  | — |  | `claimed` | obj-O2 |
-| [T-P6-416](phases/P6-generality/tasks/T-P6-416-the-tests-of-the-tools-declare-their-inputs.md) | The tests of our own tools start whole checks and can have no key, so they run in every check: each declares what it needs, and every run that gives a key proves the declaration | process | M |  | — |  | `claimed` | obj-O3-375 |
+| [T-P6-415](phases/P6-generality/tasks/T-P6-415-the-watchdog-only-where-a-helper-stays.md) | A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it | process | M |  | — |  | `done` | obj-O2 |
+| [T-P6-416](phases/P6-generality/tasks/T-P6-416-the-tests-of-the-tools-declare-their-inputs.md) | The tests of our own tools start whole checks and can have no key, so they run in every check: each declares what it needs, and every run that gives a key proves the declaration | process | M |  | — |  | `done` | obj-O3-375 |
 | [T-P6-417](phases/P6-generality/tasks/T-P6-417-a-reason-counts-for-its-inputs.md) | The reason why a test file can have no key counts only for the inputs it was found with, so a file whose code no longer gives that reason is tried alone again | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-418](phases/P6-generality/tasks/T-P6-418-a-runner-file-per-verify-scenario.md) | The scenarios of ts-lean verify run one after another in one file, 530 s alone at the end of a check: a runner file for each, and the gherkin files beside the others | process | M |  | — |  | `done` | obj-O3-375 |
-| [T-P6-419](phases/P6-generality/tasks/T-P6-419-the-audit-costs-what-it-audits.md) | The kernel audit takes 6 s for a project with no declarations to replay, paid by every ts-lean verify: it costs what it audits, and finds exactly what it finds today | process | M |  | — |  | `claimed` | obj-O2 |
+| [T-P6-419](phases/P6-generality/tasks/T-P6-419-the-audit-costs-what-it-audits.md) | The kernel audit takes 6 s for a project with no declarations to replay, paid by every ts-lean verify: it costs what it audits, and finds exactly what it finds today | process | M |  | — |  | `done` | obj-O2 |
 | [T-P6-420](phases/P6-generality/tasks/T-P6-420-where-the-tracer-spends-its-time.md) | A run under the tracer takes about twice as long (28.8 s against 14.9 s for one verify): measure where the time goes, before any repair | process | S |  | — |  | `review` | obj-O3-375 |
 | [T-P6-421](phases/P6-generality/tasks/T-P6-421-an-object-without-a-prototype.md) | `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so | front | L | ★ | T-P6-412, T-P6-423, T-P6-440 |  | `done` | obj-O9 |
-| [T-P6-422](phases/P6-generality/tasks/T-P6-422-the-oracle-is-linked-in-one-move.md) | Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all | process | S |  | T-P6-415 |  | `claimed` | obj-O3-375 |
+| [T-P6-422](phases/P6-generality/tasks/T-P6-422-the-oracle-is-linked-in-one-move.md) | Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all | process | S |  | T-P6-415 |  | `done` | obj-O3-375 |
 | [T-P6-423](phases/P6-generality/tasks/T-P6-423-group-by-has-no-prototype.md) | `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false` | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-424](phases/P6-generality/tasks/T-P6-424-the-audited-library-is-not-replayed-again.md) | One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited and the theorems are read in one Lean run, with one replay | process | M |  | T-P6-419, T-P6-465 |  | `review` | obj-O2 |
 | [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `done` | obj-O1 |
@@ -917,7 +917,7 @@ Sizes: S = 453, M = 408, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-441](phases/P6-generality/tasks/T-P6-441-write-by-a-function-of-the-program.md) | The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it | front | S | ★ | T-P6-302 |  | `done` | obj-O1 |
 | [T-P6-442](phases/P6-generality/tasks/T-P6-442-two-types-with-one-instance-name.md) | Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-443](phases/P6-generality/tasks/T-P6-443-one-gate-for-several-branches.md) | Finished branches land one behind the other, and each landing makes the gates of the others run again: one gate judges several approved branches together and lands them together | process | M |  | T-P6-437 |  | `done` | obj-O3-375 |
-| [T-P6-444](phases/P6-generality/tasks/T-P6-444-a-run-dies-alone-at-its-memory-limit.md) | One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone | process | M | ★ | T-P6-433 |  | `claimed` | obj-O3-375 |
+| [T-P6-444](phases/P6-generality/tasks/T-P6-444-a-run-dies-alone-at-its-memory-limit.md) | One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone | process | M | ★ | T-P6-433 |  | `done` | obj-O3-375 |
 | [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `dropped` | obj-O5 |
 | [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-447](phases/P6-generality/tasks/T-P6-447-a-landing-goes-before-work-that-can-wait.md) | Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
