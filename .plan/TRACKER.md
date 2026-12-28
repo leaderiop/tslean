@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 189 |
 | `claimed` | 46 |
-| `in-progress` | 1 |
+| `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 14 |
+| `review` | 15 |
 | `done` | 711 |
 | `dropped` | 23 |
 | **total** | **999** |
@@ -941,7 +941,7 @@ Sizes: S = 445, M = 401, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-465](phases/P6-generality/tasks/T-P6-465-no-code-of-a-library-in-the-process-we-believe.md) | A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe | process | L | ★ | T-P6-429, T-P6-454 |  | `review` | obj-O2 |
 | [T-P6-466](phases/P6-generality/tasks/T-P6-466-a-class-is-state-too.md) | A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2` | front | S | ★ | T-P6-441, T-P6-455, T-P6-457 |  | `review` | obj-O1 |
 | [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | A constant handed to a function of a library is accepted with an entry that names the function; one whose methods do not write `this` is accepted without | front | M |  | T-P6-455, T-P6-457, T-P6-466 |  | `todo` | — |
-| [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `in-progress` | obj-O1 |
+| [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `review` | obj-O1 |
 | [T-P6-469](phases/P6-generality/tasks/T-P6-469-what-a-statement-does-not-show.md) | A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show | process | M |  | T-P6-465 |  | `claimed` | obj-O9 |
 | [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `review` | obj-O7 |
 | [T-P6-471](phases/P6-generality/tasks/T-P6-471-stacked-branches-land-together.md) | One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour | process | S | ★ | T-P6-443 |  | `claimed` | obj-O3-375 |

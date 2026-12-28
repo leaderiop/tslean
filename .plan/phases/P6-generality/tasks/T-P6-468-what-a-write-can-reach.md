@@ -3,7 +3,7 @@ id: T-P6-468
 title: "One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T05:08Z
 size: M
@@ -93,3 +93,15 @@ It holds, with these exceptions. Those marked (Node) were run on 2026-12-28:
 ### 2026-12-28T05:08Z · obj-O6-rev-382 · claimed for obj-O1; a ninth exception
 Base: `tsl/T-P6-466`, on the joint head of T-P6-455 and T-P6-457. Review: a868d9042a7000864.
 9. An instance used at a type with an optional member is read under a name that its class does not declare (Node): with `C.prototype.n = 5` in refused code, `const p: { readonly v: number; readonly n?: number } = new C(1); p.n ?? 0` is 5, and the model says 0. So a name that some record type of the lowered program can leave out counts as read of every class.
+
+### 2026-12-28T06:33Z · obj-O6-rev-382 · in-progress → review
+- Tree: 850f7ce4d on `tsl/T-P6-468`, one commit on a76ca303f (T-P6-466, done, on T-P6-455 and T-P6-457).
+- Did, in `lower/module-init.ts`: a store under a known name, and `delete`, is a write of that member (`writeOfMember`); a class of the top level is changed by it where it declares the name, the language reads it or a record type of the program can leave it out (`readsMember`, `namesThatCanBeAbsent`). Of any other state it is a write of any object. `handedOn` follows a value through `??`, `||`, `&&`, a comma and a conditional. A member called by a key is looked up where every value of the key is a text that the source writes.
+- Rows: `what-a-write-reaches.test.ts` and its fixture; `computed-keys.ts`, where a table of the code itself is kept now; `dictionary-prototype`, where a service beside such code is kept. Ten older rows expected the coarser rule: nine of `module-state-doubt`, whose writer now writes a member that the class has, with the old form added as a kept row, and one of `refused-writers`.
+- Runs: `packages/front/test` and seven other files, 14,715 passed and the ten rows above failed; the two files pass since, 327. `verify --gate`: pass. qadi census: identical. `record-tsir --check`: 435 recordings are right, two of them made again. Quick checks of the gate on 850f7ce4d: `documents`, `static-steps`, `guards`, `source-readers`, `source-rows` green.
+- Outputs: `compare-outputs: 5 of 670 programs changed (outcome 3, TSIR 5, Lean 0)` against a76ca303f. Extracted again: `byPort`, `byPortYield`, `byPortValue`, two `W.constructor` and `ByGetter.constructor`. Nothing is lost. The entries of some constants name fewer writers: three functions that write nothing, and those constructors.
+- Mutants: 25 by hand, 24 killed. The check for a computed member name survives, since such a class is refused whole (TSL-E121).
+- Left as it was: `Object.assign` with a literal is a write of every name. That can only refuse too much.
+- For later: the rows `okWritten` and `okSides` of `value-of-a-claimed-literal.test.ts` (T-P6-407, on the second train) say "refused until T-P6-468". Whichever branch lands second moves them to the rows that stay.
+- For the rebase: the row of spec/README; `handedOn` moves to `lower/syntax-shape.ts` with T-P6-461.
+- Evidence: this entry.
