@@ -21,7 +21,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `external-reads.ts` (T-P6-89, new code), `ownership/callers.ts` (T-P6-110, new code), `lower/claimed-results.ts`
  * (T-P6-301, new code), `foreign-writes.ts`, `foreign-reach.ts` and `object-names.ts` (T-P6-302, new code),
  * `no-prototype.ts` (T-P6-423, new code), `builtin-at.ts` (T-P6-321, new code), `types/other-modules.ts` (T-P6-413, new code),
- * `lower/expr/callback-place.ts` (T-P6-334, new code). */
+ * `lower/expr/callback-place.ts` (T-P6-334, new code), `lower/syntax-shape.ts` (T-P6-489, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "builtin-at.ts",
@@ -33,6 +33,7 @@ const FRONT_CORE = front([
   "lower/claimed-results.ts",
   "lower/module-init.ts",
   "lower/receiver-mutation.ts",
+  "lower/syntax-shape.ts",
   "lower/unknown-uses.ts",
   "lower/visited-set.ts",
   "no-prototype.ts",

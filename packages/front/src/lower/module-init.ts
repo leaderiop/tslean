@@ -9,6 +9,7 @@ import { builtinRefOfOrigin, builtinRow, catalogueRows } from "@ts-lean/tsir/bui
 import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
+import { handedOn, isWrapper, same } from "./syntax-shape.ts"
 
 /**
  * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.1).
@@ -318,10 +319,6 @@ function isFunctionLike(node: Node): boolean {
 /** Whether a node is or holds a function or a class: code that can run after the statement has. */
 function holdsFunction(node: Node): boolean {
   return isFunctionLike(node) || node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression || children(node).some(holdsFunction)
-}
-
-function same(a: Node | undefined, b: Node | undefined): boolean {
-  return a !== undefined && b !== undefined && a.kind === b.kind && a.pos === b.pos && a.end === b.end
 }
 
 function textOf(node: Node | undefined): string | undefined {
@@ -2807,69 +2804,9 @@ function buildsCode(member: string, access: Node): boolean {
   return true
 }
 
-function isWrapper(node: Node): boolean {
-  switch (node.kind) {
-    case SyntaxKind.ParenthesizedExpression:
-    case SyntaxKind.AsExpression:
-    case SyntaxKind.SatisfiesExpression:
-    case SyntaxKind.TypeAssertionExpression:
-    case SyntaxKind.NonNullExpression:
-      return true
-    default:
-      return false
-  }
-}
-
 /** The members of a function that call it, or make a function that does, with a `this` of the caller's choice: they write that one,
  * and not the function, so a function out of a fresh container is no excuse. */
 const CALLING_NAMES: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, facts }) => ref.owner === "Function" && ref.placement === "instance" && facts.choosesThisAt === "always").map((row) => row.ref.member))
-
-/** The operators that make a number, a text or a truth value of what stands beside them. `instanceof` is none: a class can say what it does
- * with the value (`Symbol.hasInstance`). */
-const KEEPS_ITS_OPERANDS: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken,
-  SyntaxKind.LessThanLessThanToken, SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken, SyntaxKind.CaretToken,
-  SyntaxKind.PlusEqualsToken, SyntaxKind.MinusEqualsToken, SyntaxKind.AsteriskEqualsToken, SyntaxKind.AsteriskAsteriskEqualsToken, SyntaxKind.SlashEqualsToken, SyntaxKind.PercentEqualsToken,
-  SyntaxKind.LessThanLessThanEqualsToken, SyntaxKind.GreaterThanGreaterThanEqualsToken, SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken, SyntaxKind.AmpersandEqualsToken, SyntaxKind.BarEqualsToken, SyntaxKind.CaretEqualsToken,
-  SyntaxKind.EqualsEqualsToken, SyntaxKind.ExclamationEqualsToken, SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken,
-  SyntaxKind.LessThanToken, SyntaxKind.LessThanEqualsToken, SyntaxKind.GreaterThanToken, SyntaxKind.GreaterThanEqualsToken, SyntaxKind.InKeyword,
-])
-
-/** The value of `expression` can be a function that is called on another object. Every place hands it on but those listed here, which are
- * known to keep it: it goes into an operator or a test, or only a member of it is read ({@link CALLING_NAMES} are judged by name). */
-function handedOn(expression: Node): boolean {
-  let at = expression
-  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
-  const parent = at.parent
-  const view = parent as unknown as { readonly operatorToken?: Node; readonly condition?: Node }
-  switch (parent?.kind) {
-    // As the key of another access it is a string or a number.
-    case SyntaxKind.PropertyAccessExpression:
-    case SyntaxKind.ElementAccessExpression:
-    case SyntaxKind.PrefixUnaryExpression:
-    case SyntaxKind.PostfixUnaryExpression:
-    case SyntaxKind.TypeOfExpression:
-    case SyntaxKind.VoidExpression:
-    case SyntaxKind.DeleteExpression:
-    case SyntaxKind.ExpressionStatement:
-    case SyntaxKind.IfStatement:
-    case SyntaxKind.WhileStatement:
-    case SyntaxKind.DoStatement:
-    case SyntaxKind.SwitchStatement:
-      return false
-    case SyntaxKind.TemplateSpan:
-      // The function before the text gets the values.
-      return parent!.parent?.parent?.kind === SyntaxKind.TaggedTemplateExpression
-    case SyntaxKind.ConditionalExpression:
-      return !same(view.condition!, at)
-    case SyntaxKind.BinaryExpression: {
-      const op = view.operatorToken!.kind
-      return op === SyntaxKind.EqualsToken ? !same((parent as unknown as { readonly left: Node }).left, at) : !KEEPS_ITS_OPERANDS.has(op)
-    }
-    default:
-      return parent !== undefined
-  }
-}
 
 /** The value of `expression` (through parentheses and assertions) is called,
  * constructed or used as a template tag. */
@@ -2912,7 +2849,6 @@ function inertEvalCall(callee: Node): boolean {
   const text = textOf(code) ?? "="
   return /^[^=()[\]`{};]*$/.test(text) && !/\+\+|--|\b(?:delete|import|new|eval|Function)\b/.test(text)
 }
-
 
 /** Program declaration ids the pass may refuse: every function and constant. */
 export function presentDeclarations(program: TsirProgram): Set<string> {

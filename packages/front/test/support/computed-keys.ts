@@ -174,6 +174,10 @@ const PLACES_LATER: Readonly<Record<string, string>> = {
 const ASKED: Readonly<Record<string, string>> = {
   "a member by a key": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: (x: number) => void } = {}; if (o[w]) void 0',
   "a member in a template": 'const w = ["pu", "sh"].join(""); const o: { [key: string]: number } = {}; const a = [KS]; void a; void `${o[w]}`',
+  "a member that is made where it is missing": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: { v?: number } | undefined } = {}; void (o[w] ??= {}).v',
+  "a member of one of two": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: { v?: number } | undefined } = {}; void (KS.length > 0 ? o[w] : undefined)?.v',
+  "a test of one or another": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: { v?: number } | undefined } = {}; if (o[w] ?? KS.length) void 0',
+  "a member before a comma": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: { v?: number } | undefined } = {}; let n = 0; const m = (o[w], n++); void m',
   "a member that is added": 'const w = ["pu", "sh"].join(""); const o: { [key: string]: number } = {}; const a = [KS]; void a; let n = 0; n += o[w]!',
 }
 const taken = (body: string): string => `const KS: readonly number[] = [1]
