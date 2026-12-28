@@ -81,6 +81,7 @@ export const CHECKS = [
   { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks }) => [["node", "fake.mjs", "plan", "0", ...tasks]], why: "w" },
   { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
   { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },
+  { name: "brought", seconds: 20, when: ["brought/"], reads: ["shared/"], run: () => (existsSync("brought/test") ? [fake("brought")] : []), why: "w" },
   { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
   { name: "shared", seconds: 20, when: ["shared/"], run: ({ everything }) => [fake(everything ? "all-shared" : "shared")], why: "w" },
   ...[1, 2, 3, 4].map((n) => ({ name: "queued-" + n, seconds: n, when: ["q/"], run: [[...fake("queued-" + n, 1000), "scripts/heavy.mjs"]], why: "w" })),

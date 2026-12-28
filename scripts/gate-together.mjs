@@ -395,27 +395,35 @@ function redChecks() {
   return readdirSync(records).filter((file) => file.endsWith(".json")).map((file) => ({ name: file.slice(0, -5), record: readJson(path.join(records, file)) })).filter(({ record }) => record?.ok === false && record.tree === now).map(({ name }) => name)
 }
 
-/** `check` alone, with the commands it had when it was red (`front`: whether that was the first part of the front suite). True when it is red. */
+/** `check` alone, with the commands it had when it was red (`front`: whether that was the first part of the front suite): "red", "green", or
+ * "nothing" when it has nothing to run there, say because its test files come with a branch further up. That is not red, and nobody saw it green. */
 async function redAlone({ check, front, asked, tasks }, commit, where) {
   await atRest()
   git("switch", "-q", "--detach", commit)
   say(`${check} alone, on ${where}`)
   const code = await gate("--only", check, "--asked-by", asked, "--front", front, ...taskFlags([{ tasks }]))
-  // It has nothing to run there, say because its test files come with a branch further up: so it is not what is red there.
-  if (code === NOTHING_RAN) return false
+  if (code === NOTHING_RAN) return "nothing"
   if (code > 1) refuse(`${check} could not run alone: read above`)
-  return code === 1
+  return code === 1 ? "red" : "green"
 }
 
 /**
  * The layer that turned the check of `question` red, `{ at, why }`, or null when that was a flake. Nobody goes out for one red run: the tree of all is asked again
  * first, and so is the smaller tree that names the branch. The branches that change what the check reads are asked first. Is that one alone, it is named
- * (`alone`), else halving finds it; `below` are then those that were there and can matter too.
+ * (`alone`), else halving finds it; `below` are then those that were there and can matter too, and `empty` says that the check has nothing to run without it.
  */
 async function blame(question, layers) {
   const { check } = question
-  const red = (at) => redAlone(question, layers[at].head, layers.slice(0, at + 1).map(({ name }) => name).join(", "))
-  if (!(await red(layers.length - 1))) return null
+  const answers = new Map()
+  const red = async (at) => {
+    answers.set(at, await redAlone(question, layers[at].head, layers.slice(0, at + 1).map(({ name }) => name).join(", ")))
+    return answers.get(at) === "red"
+  }
+  const whole = layers.length - 1
+  if (!(await red(whole))) {
+    if (answers.get(whole) === "nothing") refuse(`${check} was red in the gate and has nothing to run on the same tree, so nobody can say who is at fault`)
+    return null
+  }
   const all = layers.map((_, at) => at).slice(1)
   const touching = all.filter((at) => affecting(rowOf(check), layers[at].paths).length > 0)
   if (touching.length === 1) return { at: touching[0], alone: true, why: `${check} is red, twice, and no other branch here changes what it reads` }
@@ -433,7 +441,9 @@ async function blame(question, layers) {
   }
   if (bad === 0 && (await red(0)) && (await red(0))) refuse(`${check} is red on main alone: that is a red main (PROTOCOL §9.2 rule 5) and none of these branches: ${path.join(records, `${check}.log`)}`)
   // Only what was asked: a branch between the two that the table does not know can be the cause.
-  return { at: suspects[bad], below: suspects.slice(0, bad), why: `${check} is red with it and green on ${bad === 0 ? "main" : `the tree that ends with ${layers[suspects[bad - 1]].name}`}` }
+  const under = bad === 0 ? 0 : suspects[bad - 1]
+  const empty = answers.get(under) === "nothing"
+  return { at: suspects[bad], below: suspects.slice(0, bad), empty, why: `${check} is red with it and ${empty ? "has nothing to run" : "green"} on ${under === 0 ? "main" : `the tree that ends with ${layers[under].name}`}` }
 }
 
 /** What was red in the gate and green alone, with the tree: once is a flake, twice would go on for ever. */
@@ -461,7 +471,7 @@ async function judgeRed(layers, out) {
       continue
     }
     guilty.push(found.at)
-    takeOut(out, layers[found.at], `${found.why}\n    log: ${log}`, { question, log, main: layers[0], below: found.alone ? null : found.below.map((at) => layers[at]) })
+    takeOut(out, layers[found.at], `${found.why}\n    log: ${log}`, { question, log, main: layers[0], empty: found.empty, below: found.alone ? null : found.below.map((at) => layers[at]) })
   }
   await atRest()
   git("switch", "-q", JOINT)
@@ -487,11 +497,11 @@ async function explain(out, values) {
 }
 
 async function explainOne(entry, values) {
-  const { question, log, main, below } = entry
+  const { question, log, main, below, empty } = entry
   const { check } = question
   await atRest()
   if (below === null) {
-    if (await redAlone(question, git("rev-parse", "main"), `main: is ${entry.name} at fault?`)) entry.why = `${check} is red on main alone too, which says nothing against this branch: a red main (PROTOCOL §9.2 rule 5)\n    log: ${path.join(records, `${check}.log`)}`
+    if ((await redAlone(question, git("rev-parse", "main"), `main: is ${entry.name} at fault?`)) === "red") entry.why = `${check} is red on main alone too, which says nothing against this branch: a red main (PROTOCOL §9.2 rule 5)\n    log: ${path.join(records, `${check}.log`)}`
     return
   }
   const own = below.filter(({ name }) => entry.after.includes(name))
@@ -504,8 +514,13 @@ async function explainOne(entry, values) {
     alone.push(made)
   }
   const names = others.map(({ name }) => name).join(", ")
-  if (alone.length < own.length + 2) entry.why = `${check} is red with it on top of ${names}, and green without it. Without those it could not be put onto main, so nobody asked whether it is red alone\n    log: ${log}`
-  else if (await redAlone(question, alone.at(-1).head, `${entry.name} without ${names}: is it at fault alone?`)) entry.why = `${check} is red with it, also without the others\n    log: ${log}`
+  if (alone.length < own.length + 2) {
+    entry.why = `${check} is red with it on top of ${names}, and ${empty ? "has nothing to run" : "green"} without it. Without those it could not be put onto main, so nobody asked whether it is red alone\n    log: ${log}`
+    return
+  }
+  const answer = await redAlone(question, alone.at(-1).head, `${entry.name} without ${names}: is it at fault alone?`)
+  if (answer === "red") entry.why = `${check} is red with it, also without the others\n    log: ${log}`
+  else if (answer === "nothing") entry.why = `${check} is red with it on top of ${names}. Without those the check has nothing to run, so nobody can say whether this one is at fault alone\n    log: ${log}`
   else entry.why = `${check} is red only with ${others.length === 1 ? `these two together, ${names} and this one` : `this one and one or more of ${names} together`}. This one is not at fault alone; it goes because it is the later one\n    log: ${log}`
 }
 

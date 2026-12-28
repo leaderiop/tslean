@@ -207,6 +207,29 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(started(made.ran()).filter((name) => name === "shared").length).toBeLessThanOrEqual(8)
   })
 
+  // T-P6-558: below such a branch the check has nothing to run. That is not red, and nobody saw it green.
+  it("a branch that brings the only test of a check, and it is red, goes; the others land", () => {
+    const brings: Branch = { ...b, commits: [{ "brought/test": "1", "brought/bad": "1" }] }
+    const made = joint([{ ...a, commits: [{ "shared/a": "1" }] }, brings, c])
+    const { status, out } = land(made, a, brings, c)
+    expect(out).toMatch(new RegExp(`OUT ${B}: brought is red with it and has nothing to run on the tree that ends with ${A}`))
+    expect(out).toMatch(new RegExp(`OUT +${B} [^\\n]*brought is red with it, also without the others`))
+    expect(status).toBe(1)
+    expect(made.landed().at(-1)).toBe(trackers(A, C))
+  })
+
+  it("a branch that is red only with the test another one brings: it is said that without it the check has nothing to run", () => {
+    const brings: Branch = { ...a, commits: [{ "brought/test": "1" }] }
+    const breaks: Branch = { ...b, commits: [{ "brought/bad": "1" }] }
+    const made = joint([brings, breaks])
+    const { status, out } = land(made, brings, breaks)
+    expect(out).toMatch(new RegExp(`OUT ${B}: brought is red with it and green on the tree that ends with ${A}`))
+    expect(out).toMatch(new RegExp(`OUT +${B} [^\\n]*on top of ${A}\\. Without those the check has nothing to run, so nobody can say`))
+    expect(out).not.toContain("not at fault alone")
+    expect(status).toBe(1)
+    expect(made.landed().at(-1)).toBe(trackers(A))
+  })
+
   it("what stands on a branch that goes, goes with it", () => {
     const bad: Branch = { ...a, commits: [{ "a/bad": "1" }] }
     const made = joint([bad, { ...b, on: A }, { ...c, commits: [{ "q/x": "1" }] }])

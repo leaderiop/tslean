@@ -183,6 +183,18 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate("--list").out).toMatch(/green +plan:/)
   })
 
+  it("`--only` of a check whose files change while it runs ends with 3: no result, so no red either (T-P6-558)", async () => {
+    const { dir, work, start, said } = world()
+    writeFileSync(path.join(dir, "hold-a"), "")
+    const child = start("--only", "a", "--asked-by", "HEAD", "--front", "whole")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await until(() => existsSync(path.join(dir, "ran.txt")) && readFileSync(path.join(dir, "ran.txt"), "utf8").includes("start a\n"))
+    writeFileSync(path.join(work, "a/x"), "edit")
+    rmSync(path.join(dir, "hold-a"))
+    expect(await ended).toBe(3)
+    await said("a has no result: the worktree changed while it ran")
+  })
+
   it("a gate that is ended ends its checks, leaves no result, and a second one beside it is refused", async () => {
     const { dir, gate, start, ran } = world()
     writeFileSync(path.join(dir, "slow"), "")

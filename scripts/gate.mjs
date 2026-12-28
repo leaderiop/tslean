@@ -165,7 +165,8 @@ function processorSeconds(log) {
 }
 
 /**
- * Runs one check: true when it is green, null when there is no result because the folder of temporary files is full. It is asked before each command,
+ * Runs one check: true when it is green, false when it is red. No result is null when the folder of temporary files is full, and "moved" when what the
+ * check reads changed meanwhile. The folder is asked before each command,
  * and again after one that failed: what is red in a full folder says nothing about the code. A folder that has room again by then is not seen.
  */
 async function runCheck({ name, check, commands }) {
@@ -211,7 +212,7 @@ async function runCheck({ name, check, commands }) {
   const verdict = moved ? "NO RESULT, the worktree changed while it ran" : full ? "NO RESULT, the folder of temporary files is full" : ok ? "green" : "RED"
   say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${ok ? "" : `  ${fileOf(name, "log")}`}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
-  return full && !moved ? null : ok && !moved
+  return moved ? "moved" : full ? null : ok
 }
 
 /**
@@ -240,7 +241,7 @@ async function runAll(jobs) {
     const others = stage.filter((job) => !compiling.includes(job))
     const queues = [others.filter(waitsInQueue), others.filter((job) => !waitsInQueue(job))]
     await Promise.all([lane(compiling), ...queues.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue)))])
-    if (results.includes(false)) return false
+    if (results.includes(false) || results.includes("moved")) return false
     if (results.includes(null)) refuse(noRoomHere() ?? "a check found no room for temporary files, and there is some now: run the gate again")
   }
   return true
@@ -289,6 +290,8 @@ async function only(values) {
   if (kept) say(`kept   ${job.name} (green)`)
   const ok = kept || (await runCheck(job))
   if (ok === null) refuse(noRoomHere() ?? "there was no room for temporary files")
+  // Red would send a branch out of a shared gate for it.
+  if (ok === "moved") refuse(`${job.name} has no result: the worktree changed while it ran`)
   process.exitCode = ok ? 0 : 1
 }
 
