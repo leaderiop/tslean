@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 206 |
 | `claimed` | 34 |
-| `in-progress` | 1 |
+| `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 17 |
+| `review` | 18 |
 | `done` | 778 |
 | `dropped` | 26 |
 | **total** | **1077** |
@@ -1009,7 +1009,7 @@ Sizes: S = 488, M = 434, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-533](phases/P6-generality/tasks/T-P6-533-classes-that-node-provides.md) | A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted | front | M | ★ | T-P6-490 |  | `todo` | — |
 | [T-P6-534](phases/P6-generality/tasks/T-P6-534-a-slow-row-makes-no-other-one-false.md) | A row that ran into its time limit makes no later row of a-defect-is-loud false | process | S | ★ | — |  | `review` | obj-O2 |
 | [T-P6-535](phases/P6-generality/tasks/T-P6-535-slots-by-name.md) | An object literal costs the square of its fields: the search for functions that are given more looks through all slots for each field | front | S | ★ | T-P6-303 |  | `done` | obj-O3-375 |
-| [T-P6-536](phases/P6-generality/tasks/T-P6-536-names-against-the-order.md) | A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements | front | S |  | T-P6-523 |  | `in-progress` | obj-O7 |
+| [T-P6-536](phases/P6-generality/tasks/T-P6-536-names-against-the-order.md) | A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements | front | S |  | T-P6-523 |  | `review` | obj-O7 |
 | [T-P6-537](phases/P6-generality/tasks/T-P6-537-a-declaration-for-all-files-that-fills-in-nothing.md) | A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package | front | S |  | T-P6-498 |  | `todo` | — |
 | [T-P6-538](phases/P6-generality/tasks/T-P6-538-a-project-that-allows-javascript.md) | A project with `allowJs` is refused for the JavaScript files it holds, not for the setting | front | S |  | T-P6-04, T-P6-37 |  | `review` | obj-O1-rev-262 |
 | [T-P6-539](phases/P6-generality/tasks/T-P6-539-a-file-of-the-program-that-require-loads.md) | `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2 | front | S | ★ | T-P6-522 |  | `claimed` | obj-O1 |

@@ -3,7 +3,7 @@ id: T-P6-536
 title: "A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-28T18:03Z
 size: S
@@ -19,6 +19,9 @@ touches:
   - "packages/translate/src/dead-functions.ts"
   - "packages/tsir/src/graph.ts"
   - "packages/tsir/test/graph.test.ts"
+  - "packages/front/test/foreign-calls-in-cycles.test.ts"
+  - "packages/front/test/mutation-specs-effects-params.test.ts"
+  - "packages/translate/test/recursive-function-given-to-another.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -63,3 +66,14 @@ The same assignments the other way round (`an = p` first) take 0.21 s of 1.98 s 
 ### 2026-12-28T18:03Z · obj-O7 · claimed
 - Branch `tsl/O7-work-lists`, on the head of T-P6-523 (3f2b23e86).
 - `encode.ts` and the two loops of `dead-functions.ts` are repaired too. `foreign-reach.ts` stays: 0.9 s at 1,600 functions, and its rounds decide which reason an assumption names.
+
+### 2026-12-28T19:18Z · obj-O7 · ready for review at b93616726
+- Branch `tsl/O7-work-lists`, two commits on the head of T-P6-523 (3f2b23e86): 0007a1033 and b93616726.
+- **What changed.** `settleFacts` (`packages/tsir/src/graph.ts`) visits a node again only when a fact it read has changed, in the order the rounds had; `settle` is the case where the facts are the nodes. `#bindAll`, `paramMutationFacts` and `recordDeclsOf` use it. The two loops of `dead-functions.ts` use `addReaching`. In `#bindAll` a flow is followed only with the values it has not met: with whole sets 800 locals still took 42 s.
+- **Processor time, before and after:** `foreignWriteAssumptions` at 800 locals 56.86 s and 1.1 s; `paramMutationFacts` at 800 5.40 s and 0.04 s; `recordDeclsOf` at 8,000 records 3.53 s and 0.04 s. The loops of `dead-functions.ts` took at most 0.04 s at 800 before; they were repaired for their steps.
+- **Same outcome:** 450 generated modules, all different, 4,732 declarations, 6,839 assumptions; extraction and translation are the same byte for byte in the old and the new form.
+- **Rows on step counts, red on the old code:** two in `long-programs.test.ts`, one each in `recursive-function-given-to-another.test.ts` and `encode.test.ts`, and one in `foreign-calls-in-cycles.test.ts` that holds the values met. 18 of 18 hand mutants are red. The rounds stay in `graph.test.ts` only, for `settleFacts` on graphs; the comparison of whole programs with the old code was run by hand.
+- **Green:** 1,032 tests in 15 files before the last rows, then each file changed after that; `source-readers`, `guards`, `static-steps`, `source-rows` on b93616726. No whole suite was run, and no recorded program was compared (`compare-outputs`): that belongs to the gate.
+- **Not linear:** where each local starts with an object of its own, the first can be all of them, so the answer itself grows with the square. `foreignWriteAssumptions` takes 0.3 s for 400 such locals in one function, 1.1 s for 800 and 6.4 s for 1,600. No task of its own unless a real library comes near it.
+- **Left as they are:** `foreign-reach.ts` (0.9 s at 1,600 functions; its rounds decide which reason an assumption names) and `#follow` in `foreign-writes.ts` (its visits grow with its input).
+- **A fault in my generators.** `state * 1103515245` is larger than a number holds exactly, so the state fell into a circle of 10,466 values and programs repeated. The comparison of T-P6-523 (750 modules) was made with it. Repeated with `Math.imul` on 600 different modules, old and new form: the same byte for byte.
