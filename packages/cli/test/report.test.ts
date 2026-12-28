@@ -298,6 +298,27 @@ describe("scripts/check-report-claims.mjs <document>", () => {
   })
 })
 
+describe("scripts/check-report-claims.mjs without an argument: `analyze` compared with Lean (T-P6-459)", () => {
+  const fixture = join(import.meta.dirname, "fixtures/analyze-lean-replay")
+  it.each([
+    ["an oracle that answers", () => join(fixture, "fake-oracle.mjs"), []],
+    ["one that dies in `analyze`, which ends with 0", () => put("dies.mjs", "process.exit(1)"), [/^analyze compared nothing with Lean on 2 counterexample\(s\), the oracle died: \S+ wrong$/, /^analyze compared no counterexample with Lean$/]],
+    ["one that is not there", () => join(dir, "no-such-oracle"), [/^analyze compared nothing with Lean on 2 counterexample\(s\), the oracle was unavailable \(oracle unavailable: .+\): \S+ wrong$/, /^analyze compared no counterexample with Lean$/]],
+  ])("%s", { timeout: 60_000 }, (_, oracle, said) => {
+    const to = join(dir, "smt-of-the-fixture.json")
+    const run = spawnSync(process.execPath, ["--experimental-strip-types", join(import.meta.dirname, "../src/main.ts"), "analyze", "--project", join(fixture, "tsconfig.json"), "--oracle", oracle(), "--out", to], { encoding: "utf8" })
+    expect(run.status, run.stderr).toBe(0)
+    const found = gate.uncomparedViolations(JSON.parse(readFileSync(to, "utf8")))
+    expect(found).toEqual(said.map((line) => expect.stringMatching(line)))
+  })
+  it("a translator that threw is named, and a report of another form is no run that compared", () => {
+    const compared = { leanOutcomes: { agree: 0, diverge: 1 } }
+    expect(gate.uncomparedViolations({ summary: { ...compared, translatorFailure: { message: "boom", functions: ["a.ts f"] } } })).toEqual(["the translator stopped in analyze: boom"])
+    expect(gate.uncomparedViolations({ summary: { ...compared, leanSkipped: { "no oracle entry": 2 }, leanOutside: { "none:external": 1 } }, functions: [] })).toEqual([])
+    for (const bad of [null, undefined, 3, [], { summary: null }, { summary: { leanOutcomes: 1 }, functions: [null, { lean: 3 }] }]) expect(gate.uncomparedViolations(bad)).toEqual(["analyze compared no counterexample with Lean"])
+  })
+})
+
 describe("scripts/check-report-claims.mjs without an argument: the hashes and rows are re-derived (C08.7, C08.8)", () => {
   const fresh = [{ path: "a.ts", tsirHash: "a".repeat(64) }, { path: "b.ts", tsirHash: "b".repeat(64) }]
   it("accepts the document of the verified TSIR", () => {

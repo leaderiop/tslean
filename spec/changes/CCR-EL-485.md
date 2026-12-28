@@ -8,3 +8,7 @@ CCR-EL-485 — T-P6-459 (O9; EL-COMP-010 revision 1.13 §7): a comparison with L
 ## spec/components/010-smt-analyzer.md
 
 CCR-EL-485 — T-P6-459 (O9): §7: stdout says how many counterexamples Lean was compared on, and why not for the others; before, only the report file did. A translator that throws is recorded too (`summary.translatorFailure`). No exit code changes.
+
+## spec/components/013-tsl-report.md
+
+CCR-EL-485 — T-P6-459 (O9): §7: the gate without an argument requires that `analyze` compared its counterexamples with Lean. An oracle that was unavailable or died there, a translator that threw, and a run that compared none fail step 90, with the functions named. `analyze` alone still ends with 0.

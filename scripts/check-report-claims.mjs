@@ -12,7 +12,8 @@
  * declaration/module coverage and SAYS that the hashes were not re-derived (never a silent pass). Without an
  * argument it runs verify, analyze and drt on the corpus in a temporary directory (nothing tracked is written),
  * extracts the corpus afresh and requires `modules[].tsirHash` to equal the hash of each freshly extracted
- * module and every declaration row to equal the verify report's row. A failing sub-command fails the gate with
+ * module and every declaration row to equal the verify report's row, and `analyze` to have compared its counterexamples
+ * with a Lean oracle that was there. A failing sub-command fails the gate with
  * its exit code and output; nothing is skipped. The corpus mode alone accepts a failing verdict whose every reason
  * is an intended refutation of `CORPUS_INTENDED_REFUTATIONS` (T-CLAIM-10), each REFUTED and confirmed by both
  * replays; a forged REFUTED without its replay record still fails (claimInvariants). */
@@ -165,6 +166,31 @@ export function rowViolations(doc, verify) {
   return out
 }
 
+/** What the report of `analyze` says was not compared with Lean because Lean, or ts-lean itself, was not there. `analyze` ends with 0 all the same
+ * (EL-COMP-010 §7): its own results stand without Lean. Claims about both sides do not. Total on any JSON value (never throws). */
+export function uncomparedViolations(smt) {
+  const summary = isObj(smt?.summary) ? smt.summary : {}
+  const rows = list(smt?.functions).filter((r) => isObj(r) && isObj(r.lean))
+  const named = (of) => {
+    const names = sortedUnique(rows.filter((r) => of(r.lean)).map((r) => `${txt(r.module)} ${txt(r.fn)}`))
+    return names.length === 0 ? "" : `: ${names.join(", ")}`
+  }
+  const why = (of) => {
+    const reasons = sortedUnique(rows.filter((r) => of(r.lean)).map((r) => r.lean.reason))
+    return reasons.length === 0 ? "" : ` (${reasons.map(txt).join("; ")})`
+  }
+  const out = []
+  const unavailable = (lean) => lean.k === "skipped" && txt(lean.reason).startsWith("oracle unavailable")
+  const missing = summary.leanSkipped?.["oracle unavailable"]
+  if (missing) out.push(`analyze compared nothing with Lean on ${txt(missing)} counterexample(s), the oracle was unavailable${why(unavailable)}${named(unavailable)}`)
+  const died = summary.leanOutside?.crash
+  if (died) out.push(`analyze compared nothing with Lean on ${txt(died)} counterexample(s), the oracle died${named((lean) => lean.k === "outside" && lean.reason === "crash")}`)
+  if (summary.translatorFailure !== undefined) out.push(`the translator stopped in analyze: ${txt(summary.translatorFailure?.message)}`)
+  const { agree, diverge } = isObj(summary.leanOutcomes) ? summary.leanOutcomes : {}
+  if (!(agree + diverge > 0)) out.push("analyze compared no counterexample with Lean")
+  return out
+}
+
 function readDoc(file) {
   let text
   try {
@@ -227,6 +253,7 @@ function gateCorpus() {
     const fresh = readTsirGoldens(`${tmp}/tsir`).modules.map((m) => ({ path: m.path, tsirHash: moduleHash(m) }))
     pushAll(violations, freshHashViolations(doc, fresh))
     pushAll(violations, rowViolations(doc, readDoc(`${tmp}/verify.json`)))
+    pushAll(violations, uncomparedViolations(readDoc(`${tmp}/smt.json`)))
     const recorded = Array.isArray(doc.modules) ? doc.modules : []
     const code = finish(violations)
     if (code === 0) console.log(`check-report-claims: ok (${doc.declarations.length} declarations, ${recorded.length} module hashes re-derived from a fresh extraction, ${CORPUS_INTENDED_REFUTATIONS.size} intended refutation(s) REFUTED and confirmed: ${[...CORPUS_INTENDED_REFUTATIONS.keys()].join(", ")})`)

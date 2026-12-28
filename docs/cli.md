@@ -334,7 +334,8 @@ refuses an input document that deep with exit 2; likewise an input with an array
 rows and the register (EL-COMP-013 §7). Without an argument it builds the corpus's report
 in a temporary directory (`verify --gate`, `analyze`, `drt --profile pr`,
 `report`), recomputes each module's hash from a fresh extraction, compares every
-row and theorem (trust lists included) with verify's, and checks the result; check step `90-report-claims.mjs` runs that mode in `pnpm check`
+row and theorem (trust lists included) with verify's, requires that `analyze` compared its
+counterexamples with a Lean oracle that was there, and checks the result; check step `90-report-claims.mjs` runs that mode in `pnpm check`
 (it needs the Lean toolchain, like `verify` and `drt`, and takes about half a
 minute on a warm build).
 
