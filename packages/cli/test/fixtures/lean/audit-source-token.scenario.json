@@ -33,16 +33,47 @@
         "ScratchProofs"
       ],
       "result": {
-        "exit": 1,
+        "exit": 0,
         "diagnostics": [],
         "lines": [
-          "error: no such file or directory (error code: 2)",
-          "  file: {{repo}}/.lake/build/lib/lean/TsLean/Nullish.olean",
-          "Some required targets logged failures:",
-          "- TsLean.Nullish",
           "info: scratch: no previous manifest, creating one from scratch",
-          "info: toolchain not updated; already up-to-date",
-          "error: build failed"
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "inspect",
+      "workspace": ".",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "f46814676e4f32a26a40622b25f2bbfaeda3a4b5674658583cf43b3caa9e1557"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [],
+        "report": [
+          "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":8,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
+          "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[],\"reasons\":[]}}"
+        ]
+      }
+    },
+    {
+      "op": "inspect",
+      "workspace": ".",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "f826b9a5d09e1432689e73e9b141215b26d3bc4e010c7b12460fb776d502c42a"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [],
+        "report": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     }

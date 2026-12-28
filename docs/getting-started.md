@@ -107,9 +107,10 @@ on.
 
 The report prints each statement with Lean's own notation and with every name
 in full, whatever notation your library defines: read it there, not in the
-library's source. Building a proof library runs its code on your machine, so
-build one that you do not trust where it can do no harm
-(`spec/components/013-tsl-report.md` §3).
+library's source. Building a proof library runs its code with your rights. Such
+code can stay behind after the build and change what `verify` reads, and the
+audit does not find all of it: use only proof libraries you trust, or read
+their source (`spec/components/013-tsl-report.md` §3).
 
 The report is written to `.reports/tsl/verify/report.json` (`tsl-report/1`),
 or to the file named by `--report`. The generated Lake workspace goes to

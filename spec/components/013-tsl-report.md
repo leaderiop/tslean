@@ -382,7 +382,12 @@ in them:
 - They load the library as data (`importModules` with `loadExts := false`): no
   initializer runs, and no macro, elaborator, unexpander, notation or option of
   it is active. A statement is printed with Lean's own notation, and every
-  name in full: `P.Same 1 1`, where the library writes `1 ≡ 1`.
+  name in full: `P.Same 1 1`, where the library writes `1 ≡ 1`. Options for the
+  printer that a statement carries in its own metadata are left out.
+- A `match` is printed as one only when Lean itself makes the same function from
+  its patterns, which the kernel compares. Any other function that the library
+  registers as a matcher is printed as the call it is: its arms could be taken in
+  another order than they are shown.
 - The axioms of a constant outside the toolchain are found by following it. The
   list of axioms that a compiled module carries is not read.
 - Their report is a file of its own, which opens and closes with a value that
@@ -391,19 +396,26 @@ in them:
 
 The build of a library runs its code, and the generated library already lies
 there. So the generated library is built first and alone, and its compiled
-files, its sources, those of `TsLean` and the settings of the workspaces are
-marked before the proof library is built (SHA-256, inode, size, time of the
-last change). They are compared when the audit has read everything; a
-difference fails the audit step.
+files and those of all it imports, the sources of every library of the packages
+but the proof library's own, and the settings of the workspaces are marked
+before the proof library is built (SHA-256, inode, size, time of the last
+change). They are compared when the audit has read everything; a difference
+fails the audit step, and so does a module of the generated library whose
+compiled file was not found to be marked. The compiled file of a module of
+`TsLean` that only the proof library imports is not compared: that build may
+have made it.
 
-`verify` does not promise more than that. The build is a program that runs as
-the user who called `verify`. Code in it that attacks the machine can change
-Lean, `ts-lean` or what an earlier run left, and can stay after the build has
-ended. The audit refuses the usual ways to run code (`#eval`, `run_cmd`, `elab`,
-`initialize`, a `lakefile.lean`), but it reads them after they have run. Build
-a library that you do not trust on a machine that you can lose. The entry
-`b:proof-library-build` of the register says this in each report with a
-theorem (§4).
+`verify` does not promise more than that. Building a proof library runs its code
+with the rights of the user who called `verify`. Such code can change Lean,
+`ts-lean`, or what an earlier run left. It can also stay behind after the build,
+and then change what `verify` reads and what it reports: it can find the value of
+the run and put another file in the place of the report. The audit looks for the
+usual ways to run code (`#eval`, `run_cmd`, `elab`, `initialize`, a
+`lakefile.lean`). It reads them after they have run, and it does not find all of
+them: a macro can make a command without the word for it in the source. Use only
+proof libraries you trust, or read their source. The entry
+`b:proof-library-build` of the register says this in each report with a theorem
+(§4). T-P6-472 is to shut the build off from what `verify` reads and writes.
 
 What a statement *means* is for its reader to judge: a constant or an instance
 of the proof library that it uses has the meaning the library gives it. An

@@ -646,7 +646,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     addRegister({
       id: "b:proof-library-build",
       kind: "model-boundary",
-      statement: `the proof library ${proofs ?? ""} was built on this machine, and a build runs the library's own code, which can change whatever the user who built it can: nothing in this report holds against a library whose author attacks the machine. What was read after the build was read without the library's code, and the generated library is compared with what it was before that build`,
+      statement: `building the proof library ${proofs ?? ""} runs its code with your rights. Such code can stay behind after the build and change what verify reads, and with it what this report says. The audit looks for such code and does not find all of it. Use only proof libraries you trust, or read their source`,
       scope: "theorem",
       source: null,
     }, null, [])

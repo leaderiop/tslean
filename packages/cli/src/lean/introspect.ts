@@ -190,7 +190,7 @@ def proposition (t : Expr) : MetaM (Array Expr) := do
 def assumed (o : Opaques) (binder : Name) (t : Expr) (inside : Option Name := none) : MetaM Assumed := do
   let env ← getEnv
   let constant := t.getAppFn.constName?.filter (inProofLib env)
-  let type ← tryCatchRuntimeEx (toString <$> PrettyPrinter.ppExpr t) fun _ =>
+  let type ← tryCatchRuntimeEx (TslInspect.shown t) fun _ =>
     return s!"a part of the statement of {o.theorem_} that Lean cannot print"
   return { binder := binder.eraseMacroScopes.toString, constant, externals := opaquesOf env o (o.roots t), type, inside, proposition := ← proposition t }
 
@@ -525,7 +525,9 @@ def axiomsOf (out : TslKernelAudit.Outside) (n : Name) : CoreM (Array Name) := d
   return found.toList.toArray
 
 def run (report : String → IO Unit) : CoreM Unit := do
+  let here ← getEnv
   let env ← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]
+  let env ← TslInspect.withMatchers here env
   setEnv env
   -- Names are printed in full: nothing is open where a statement is read.
   withReader (fun ctx => { ctx with openDecls := [], currNamespace := .anonymous }) do
@@ -586,7 +588,7 @@ def run (report : String → IO Unit) : CoreM Unit := do
       if at_ == there.size then named := named.insert key (there.push (h.proposition, n))
       let first := (there[at_]?.map (·.2)).getD n
       alike := alike.push (if at_ == 0 then [] else [("alike", Json.mkObj [("number", toJson (at_ + 1)), ("theorem", Json.str first.toString)])])
-    let stmt := toString (← MetaM.run' <| ppExpr ci.type)
+    let stmt := ← MetaM.run' <| TslInspect.shown ci.type
     let j := Json.mkObj [
       ("name", Json.str n.toString), ("module", Json.str mod), ("line", toJson ranges.range.pos.line),
       ("axioms", Json.arr (((axioms.map toString).qsort (· < ·)).map Json.str)),

@@ -392,7 +392,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
   const tree = (files: Readonly<Record<string, string>>): string => {
     const root = temp()
     const doors = {
-      "index.ts": ["adapter", "diagnostics", "discovery", "helper-watch", "lakefile", "toolchain", "version", "workspace"],
+      "index.ts": ["adapter", "diagnostics", "discovery", "helper-watch", "inspect", "lakefile", "toolchain", "version", "workspace"],
       "start.ts": ["adapter", "diagnostics", "discovery", "lakefile"],
     }
     const module = Object.entries(doors).flatMap(([door, loads]) => [
@@ -693,7 +693,7 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
     const first = tools.buildAsync!(workspace, ["600"], { signal: stop.signal })
     const ended = first.catch((error: unknown) => error)
     await until(() => existsSync(join(workspace, "busy")))
-    const version = exe(join(temp(), "lake"), "echo 4.34.0")
+    const version = withLean(exe(join(temp(), "lake"), "echo 4.34.0"))
     expect(await processToolchain({ path: version, source: "PATH" }).versionAsync!(workspace)).toBe("4.34.0")
     expect(tools.build(temp(), ["0"]).exit).toBe(0)
     const second = tools.buildAsync!(workspace, ["0"])

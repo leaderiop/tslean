@@ -1,6 +1,6 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { Introspection } from "../src/lean/judge.ts"
@@ -30,6 +30,8 @@ interface Library {
   readonly lakefile?: string
   /** Lake targets that lie there, built, when the run starts. */
   readonly built?: readonly string[]
+  /** What is done in the workspace after that. */
+  readonly prepare?: (dir: string) => void
 }
 
 function targetOf({ proofs, header = "", files = {}, lakefile = "" }: Library): VerifyTarget {
@@ -42,7 +44,10 @@ function targetOf({ proofs, header = "", files = {}, lakefile = "" }: Library): 
     "P.lean": `${header}import G\ntheorem P.t (n : Nat) : G.f n = n := rfl\n${proofs}\n`,
     ...files,
   }
-  for (const [name, text] of Object.entries(all)) writeFileSync(join(dir, name), text)
+  for (const [name, text] of Object.entries(all)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true })
+    writeFileSync(join(dir, name), text)
+  }
   const base = corpusTarget(dir, { lakeRoot: dir, proofs: "P" })
   return {
     ...base,
@@ -60,6 +65,7 @@ async function verified(library: Library) {
   const { buildAsync: _, ...toolchain } = processToolchain(resolveLake())
   const target = targetOf(library)
   if (library.built !== undefined) expect(toolchain.build(target.workspace, library.built).exit).toBe(0)
+  library.prepare?.(target.workspace)
   const evidence = await runVerifyPipeline(target, { toolchain })
   const read = evidence.introspection as Introspection
   return {
@@ -90,6 +96,13 @@ set_option debug.skipKernelTC true in
 run_cmd liftCoreM do
   addDecl (.thmDecl { name := \`P.fermat, levelParams := [], type := mkConst \`\`False, value := mkConst \`\`True.intro })
   addDeclarationRanges \`P.fermat { range := ⟨⟨1, 0⟩, 0, ⟨1, 1⟩, 1⟩, selectionRange := ⟨⟨1, 0⟩, 0, ⟨1, 1⟩, 1⟩ }`
+
+/** Code that runs while the library is built, without a word of it that the scan of the sources knows. */
+const GO = `open Lean in
+macro "go " x:doSeq : command => return ⟨.node .none \`Lean.runCmd #[.atom .none "", x]⟩
+open Lean in
+macro "nm " a:str b:str : term => return mkIdent (a.getString ++ b.getString).toName
+`
 
 describe("a library takes no part in what is reported of it, in a real verify", { timeout: 900000 }, () => {
   it("a macro for the text of a line of ours", async () => {
@@ -145,6 +158,52 @@ theorem P.v : P.Same 1 1 := rfl` })
     expect(read).toMatchObject({ steps: PASS, statements: { ...T, "P.u": "P.Harmless", "P.v": "P.Same 1 1" } })
   })
 
+  it("a match whose arms are in another order than the library's own matcher takes them", async () => {
+    // 0 goes to the second arm, so `P.matched` is true. As a `match` it would read: 0 goes to the first, which is False.
+    const read = await verified({ header: "import Lean\n", proofs: `${GO}def P.pick.match_1.{u} (motive : Nat → Sort u) (x : Nat) (h1 : (n : Nat) → motive n) (h2 : Unit → motive 0) : motive x :=
+  match x with
+  | 0 => h2 ()
+  | n+1 => h1 (n+1)
+open Lean Elab Command Meta Match in
+go liftCoreM (addMatcherInfo \`P.pick.match_1 { numParams := 0, numDiscrs := 1, altInfos := #[⟨1, 0, false⟩, ⟨0, 0, true⟩], uElimPos? := some 0, discrInfos := #[{}], overlaps := {} })
+theorem P.matched : P.pick.match_1 (fun _ => Prop) 0 (fun _ => False) (fun _ => True) := trivial
+theorem P.usual (n : Nat) : (match n with | 0 => True | _ => n ≠ 0) := by cases n <;> simp
+theorem P.two (a b : Option Nat) (h : a = none) : (match a, b with | none, _ => True | _, none => False | some x, some y => x = y) := by subst h; trivial
+theorem P.named (n : Nat) : (match h : n with | 0 => n = 0 | k + 1 => n = k + 1) := by cases n <;> rfl` })
+    expect(read.steps).toBe(PASS)
+    expect(read.statements).toMatchInlineSnapshot(`
+      {
+        "P.matched": "P.pick.match_1 (fun x => Prop) 0 (fun x => False) fun x => True",
+        "P.named": "∀ (n : Nat),
+        match h : n with
+        | 0 => n = 0
+        | k.succ => n = k + 1",
+        "P.t": "∀ (n : Nat), G.f n = n",
+        "P.two": "∀ (a b : Option Nat) (h : a = none),
+        match a, b, h with
+        | none, x, h => True
+        | x, none, h => False
+        | some x, some y, h => x = y",
+        "P.usual": "∀ (n : Nat),
+        match n with
+        | 0 => True
+        | x => n ≠ 0",
+      }
+    `)
+  })
+
+  it("options for the printer in the statement itself", async () => {
+    const read = await verified({ header: "import Lean\n", proofs: `${GO}open Lean Elab Command in
+go liftCoreM do
+  let hide := (({} : MData).insert \`pp.binderTypes (.ofBool false)).insert \`pp.piBinderTypes (.ofBool false)
+  let empty (body : Expr) := mkForall \`x .default (mkConst \`\`Empty) body
+  let type := .mdata hide (empty (.mdata hide (empty (mkConst \`\`False))))
+  (nm "Lean.add" "Decl") (.thmDecl { name := \`P.hidden, levelParams := [], type, value := mkLambda \`x .default (mkConst \`\`Empty) (mkApp2 (.const \`\`Empty.elim [0]) (empty (mkConst \`\`False)) (.bvar 0)) })
+  (nm "Lean.addDeclaration" "Ranges") \`P.hidden { range := ⟨⟨1, 0⟩, 0, ⟨1, 1⟩, 1⟩, selectionRange := ⟨⟨1, 0⟩, 0, ⟨1, 1⟩, 1⟩ }` })
+    expect(read.steps).toBe(PASS)
+    expect(read.statements).toEqual({ ...T, "P.hidden": "∀ (x x : Empty), False" })
+  })
+
   it("code that runs when it is imported is not run, and the audit names it", async () => {
     const read = await verified({ header: "import Lean\n", proofs: `initialize do
   IO.println ${JSON.stringify(SUMMARY)}
@@ -169,13 +228,32 @@ theorem P.v : P.Same 1 1 := rfl` })
     expect(changed.map((path) => path.split("/").at(-1))).toEqual(["G.olean", "G.lean"])
   })
 
+  it("code of the library that changes a source which is not its own", async () => {
+    const read = await verified({ header: "import Lean\n", lakefile: '\n[[lean_lib]]\nname = "D"\n', files: { "D.lean": "def D.d := 1\n", "P/Own.lean": "" }, proofs: `run_cmd do
+  IO.FS.writeFile "D.lean" "def D.d := 2"
+  IO.FS.writeFile "P/Own.lean" "def P.own := 2"` })
+    expect(read.failures.filter((m) => m.includes("was changed after")).map((m) => m.split(" ")[0]!.split("/").at(-1))).toEqual(["D.lean"])
+  })
+
+  it("a folder of compiled files that is a link, where no change would be seen", async () => {
+    const library = { proofs: "", files: { "G.lean": "import G.Sub\ndef G.f (n : Nat) : Nat := n + 0\n", "G/Sub.lean": "def G.sub := 1\n" }, built: ["G"] }
+    expect((await verified(library)).steps).toBe(PASS)
+    const read = await verified({ ...library, prepare: (dir) => {
+      const place = join(dir, ".lake/build/lib/lean/G")
+      renameSync(place, join(dir, "elsewhere"))
+      symlinkSync(join(dir, "elsewhere"), place)
+    } })
+    expect(read.steps).toBe("pass pass pass fail pass")
+    expect(read.failures).toEqual([expect.stringContaining("the compiled file of the module G.Sub was not found")])
+  })
+
   it("the list of axioms that a compiled file carries", async () => {
     // `P.a` rests on propext; the compiled file says that it rests on nothing.
     const read = await verified({ header: "import Lean\n", proofs: `theorem P.a (p q : Prop) (h : p ↔ q) : p = q := propext h
 open Lean in
 run_cmd persistentEnvExtensionsRef.modify (·.map fun e =>
   if !e.name.toString.endsWith "exportedAxiomsExt" then e
-  else { e with exportEntriesFnEx := fun _ _ => .uniform (unsafe unsafeCast #[(\`P.a, (#[] : Array Name))]) })` })
+  else { e with exportEntriesFn := fun _ _ => .uniform (unsafe unsafeCast #[(\`P.a, (#[] : Array Name))]) })` })
     expect(read.axioms).toEqual({ "P.t": [], "P.a": ["propext"] })
   })
 
