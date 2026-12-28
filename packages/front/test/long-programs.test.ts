@@ -73,6 +73,17 @@ const all: N | null = list(xs)
 export const some = [all].filter((x): x is N => x !== null).length`,
     refused: {},
   },
+  "one record at two places, claimed to be of another type at the second": {
+    of: `interface Wide { readonly v: number | string }
+interface Narrow { readonly v: number }
+interface Both { readonly l: Wide; readonly r: Wide }
+interface Claimed { readonly l: Wide; readonly r: Narrow }
+const one: Wide = { v: "text" }
+const both: Both = { l: one, r: one }
+export const some = [both].filter((x): x is Claimed => true).length
+export const other = 1`,
+    refused: { some: "an element kept by the type predicate of " },
+  },
   "a constant of 60 records, each of which holds the one before twice, claimed whole": {
     of: `interface N { readonly l: N | null; readonly r: N | null }
 const xs: readonly number[] = [${Array.from({ length: 60 }, (_, i) => i).join()}]
