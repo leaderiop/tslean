@@ -3,7 +3,7 @@ id: T-P6-482
 title: "A full temporary folder looks like a red test"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T08:00Z
 size: S
@@ -60,3 +60,9 @@ On 2026-12-28 about 08:58 no command could write to `/tmp`: it had no free file 
 - **The wait for the stress part:** it ends at once when the process has ended without a record, and in any case after 120 s (`TSL_GATE_STRESS_START_MS`), when the gate stops the part it started. Both refuse (3) as "no result" with the reason.
 - **When it cannot be told** (a `TSL_MIN_FREE_GB` that is no number, a folder that may not be entered): `noRoom` says so instead of throwing; `heavy.mjs` ends with 5 and the gate refuses.
 - **Tests:** `temporary-room` 16. On the gate before, the rows for a folder that fills up, for several branches and for a stress part that never begins are red. The row for a stress part that ends at once accepts both orders, because the gate can also see it running first. With `gate`, `gate-together`, `gate-together-made`, `heavy-guards`, `heavy-queue` and `stress-lane`: 348 green.
+
+### 2026-12-28T08:32Z · obj-O3-rev-409 · review → done
+- **review: approved**, the code at d540cae08, after three repairs: a check outside `heavy.mjs` was red in a full folder, the gate could wait for good for a stress part that had ended without a record, and `heavy.mjs` ended with 1 when it could not ask.
+- **Does it stop a healthy run?** No case found. Tried on the first head: btrfs with 0 of 0 entries, a TMPDIR that is not there, one that is a file, `/proc`, `/dev/shm`, `/run/user`: the run starts. On a real small tmpfs it ends with 5 for a full TMPDIR, and for a full `/tmp` alone.
+- **Run by the reviewer on this head:** `temporary-room` 16 of 16. Three mutants, all killed: no look after a failure, no look before a command, no limit for the stress part. I did not run the other six files.
+- **Outside the repository:** the script of the sentinel took exit 5 for a red main; the coordinator changes it.
