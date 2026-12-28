@@ -233,7 +233,7 @@ process.stdin.on("data", (chunk) => {
   })
 })
 
-/** The whole corpus, extracted and analyzed once, with an oracle that does not build: `cwds` is where its builds ran, `built` what the run was given. No verdict
+/** The whole corpus with the bench, extracted and analyzed once, with an oracle that does not build: `cwds` is where its builds ran, `built` what each part was given. No verdict
  * comes from Lean; `oracle-build.test.ts` has the corpus oracle that builds. */
 const corpus = () => once("the corpus", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tslean-lean-replay-"))
@@ -241,12 +241,17 @@ const corpus = () => once("the corpus", async () => {
   const saved = ENV["TSL_LAKE"]
   ENV["TSL_LAKE"] = fakeLake(dir, `pwd >> ${log}; exit 1`)
   try {
-    let oracleCalls = 0
-    let built: unknown
-    const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, root: REPO }
+    const built = new Map<string, unknown>()
+    const asked: string[] = []
+    const args: AnalyzeArgs = { bench: true, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, root: REPO }
     // The build does not block the event loop (T-RUN-09): the oracle seam is a promise.
-    const run = await runAnalyze(args, (env) => openReplayTarget({ ...env, oracle: () => { oracleCalls += 1; return (built = env.oracle!("program")) as ReturnType<NonNullable<typeof env.oracle>> } }))
-    return { run, oracleCalls, built: await built, cwds: readFileSync(log, "utf8").trim().split("\n") }
+    const run = await runAnalyze(args, (env) => openReplayTarget({ ...env, oracle: (scope) => {
+      const oracle = env.oracle!(scope)
+      asked.push(scope)
+      built.set(scope, oracle)
+      return oracle
+    } }))
+    return { run, asked, built: { program: await built.get("program"), bench: await built.get("bench") }, cwds: readFileSync(log, "utf8").trim().split("\n") }
   } finally {
     if (saved === undefined) delete ENV["TSL_LAKE"]
     else ENV["TSL_LAKE"] = saved
@@ -308,10 +313,10 @@ describe("--lean-replay off, an unavailable toolchain, and a project: every skip
   })
 
   it("corpus mode resolves the oracle lazily through the environment it gives the target, once, for the corpus's one counterexample (T-CLAIM-10)", async () => {
-    const { run, oracleCalls } = await corpus()
-    // The corpus's one counterexample (fixtures/apps/spec-claims.ts, a spec false on purpose) is the only replay: the
-    // oracle is resolved once, when it reaches replay, and no other row asks for it.
-    expect(oracleCalls).toBe(1)
+    const { run, asked } = await corpus()
+    // The corpus's one counterexample (fixtures/apps/spec-claims.ts, a spec false on purpose) is its only replay: its oracle is
+    // resolved once, when that reaches replay, and no other row asks for it. The bench has one of its own.
+    expect(asked).toEqual(["program", "bench"])
     expect(run.timings).toHaveProperty("oracleBuildMs")
     expect(run.report["reportVersion"]).toBe("smt-analyze/4")
     expect((run.report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed").map((r) => `${r.module}#${r.fn}`)).toEqual(["apps/spec-claims.ts#grantIgnoringRevocation"])
@@ -456,12 +461,12 @@ describe("the oracle of --project and --bench is built from the analyzed program
 })
 
 describe("the corpus oracle is built in the repository, not in the project directory (T-RUN-04)", { timeout: 120000 }, () => {
-  it("`--root` (default `.`) is where `lake` runs: the corpus' source root `fixtures/` has no lakefile", async () => {
+  it("`--root` is where `lake` runs (its default: check-step 90): the corpus' source root `fixtures/` has no lakefile", async () => {
     const { built, cwds } = await corpus()
-    expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: lake build tsl-oracle failed/) })
-    // Every build ran in the repository, for the corpus's one counterexample reaching replay (T-CLAIM-10).
-    expect(cwds.length).toBeGreaterThanOrEqual(1)
-    for (const cwd of cwds) expect(cwd).toBe(REPO)
+    const failed = { unavailable: expect.stringMatching(/^oracle unavailable: lake build tsl-oracle failed/) }
+    expect(built).toMatchObject({ program: failed, bench: failed })
+    // The corpus's was built in the repository, for its one counterexample reaching replay (T-CLAIM-10), and only the bench's in a workspace of its own.
+    expect(cwds.map((cwd) => (cwd === REPO ? "the repository" : cwd.replace(/^.*\/(tslean-bench-)[^/]*$/, "$1")))).toEqual(["the repository", "tslean-bench-"])
   })
 })
 
@@ -485,8 +490,8 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
 
   it("(f) --bench: every REFUTED bench entry has a Lean side that is no skip (the seeded functions' oracle), `oracleBuildMs` is timed apart, and two runs give byte-identical reports", () => {
     // Two reports of the whole corpus are compared once a day, with the real oracle: `check-report-claims.mjs --twice` (step 90).
-    const a = analyzed(...project, "--bench")
-    const b = analyze([...project, "--bench"])
+    const a = building(...project, "--bench")
+    const b = analyze([...project, "--bench"], {}, BUILDS_MS)
     expect(a.code).toBe(0)
     const bench = (a.report as unknown as { bench: { entries: Array<{ bug: string; verdict: string; lean?: { k: string; reason?: string }; findings?: unknown[] }> } }).bench
     expect(bench.entries.map((e) => e.verdict)).toEqual(["REFUTED", "REFUTED", "REFUTED", "REFUTED"])

@@ -226,7 +226,7 @@ describe("an unknown input is always a miss", () => {
 it("every way to run code while a text elaborates gives up the key", () => {
   const ways = [
     "#eval 1", "#eval! 1", "#time example := 1", "set_option profiler true", "set_option trace.profiler true", 'include_bytes "x"', "run_cmd x", "run_elab x", "run_meta x", "run_tac x", "by_elab x",
-    "initialize x", "builtin_initialize x", "elab_rules : term", "simproc x (y) := z", "dsimproc_decl x (y) := z", "@[command_elab x]", "@[term_elab x]", '@[extern "f"]', "open Lean Elab", "open Lean Meta",
+    "initialize x", "builtin_initialize x", "elab_rules : term", "simproc x (y) := z", "dsimproc_decl x (y) := z", "@[command_elab x]", "@[term_elab x]", '@[extern "f"]', 'attribute [extern "f"] f', 'attribute [inline, extern "f"] f', "open Lean Elab", "open Lean Meta",
     "x : CommandElabM Unit", "x : TermElabM Unit", "x : TacticM Unit", "x : MetaM Unit", "x : CoreM Unit", "x : SimpM Unit", "unsafeIO x", "unsafeBaseIO x", "unsafeEIO x",
   ]
   for (const way of ways) expect([way, probeKey(request({ text: `${TEXT}${way}\n` }), {})]).toEqual([way, { uncached: expect.stringContaining("the probe can run code") }])
@@ -276,6 +276,14 @@ describe("values that a run prints", () => {
     "a notation after a raw string": String.raw`def s := r"\" notation "f" => 1`,
     "a notation after a character": `def c := '"' notation "f" => 1`,
     "a notation after a nested comment": '/- /- -/ " -/ notation "f" => 1 -- "',
+    "a macro after a quotation mark in the braces of a string": `def a : String := s!"{'"'}"\nmacro "zz" : term => \`("hidden") -- "`,
+    "a macro after a guillemet in the braces of a string": 'def a := s!"{"«"}"\nmacro "zz" : term => `(1) -- »',
+    "a macro after a comment mark in the braces of a string": 'def a := s!"{"/-"}"\nmacro "zz" : term => `(1) -- -/',
+    "a macro after such a string that a word with a space takes": `def a := println! "{'"'}"\nmacro "zz" : term => \`(1) -- "`,
+    "a macro after the braces of a message": `def a := throwError "{'"'}"\nmacro "zz" : term => \`(1) -- "`,
+    "code of another language, given later": 'attribute [extern "f"] f',
+    "the world handed over by hand": "def f := System.FilePath.isDir p w",
+    "an action by its own type": "def f : EST Unit s Nat := g",
     "a string without an end": 'def s := "a',
     "an action inside a string": 'def s := s!"{IO.monoMsNow}"',
     "an action that reads the clock": "def now := IO.monoMsNow",
@@ -292,7 +300,7 @@ describe("values that a run prints", () => {
   it.each(Object.entries(ways))("give up the key with %s", (_, code) => {
     const uncached = { uncached: expect.any(String) }
     expect(probeKey(request({ text: `${TEXT}${code}\n`, prints: ["f"] }), {}), "in the text").toEqual(uncached)
-    expect(probeKey(request({ prints: ["f", code] }), {}), "in a term").toEqual(uncached)
+    if (!code.includes("\n")) expect(probeKey(request({ prints: ["f", code] }), {}), "in a term").toEqual(uncached)
   })
   it.each(["@[implemented_by g] def f := 1", "attribute [implemented_by g] f", "unsafe def f := 1", 'def f := timeit "x" fun _ => 1', "def f := dbgTraceVal 1"])("give up the key when an imported file has `%s`", (code) => {
     appendFileSync(join(ws, "src/Lib/Deep.lean"), `${code}\n`)
@@ -300,7 +308,7 @@ describe("values that a run prints", () => {
     expect(probeKey(request({ prints: ["f"] }), {})).toEqual({ uncached: expect.stringMatching(/Lib\.Deep can hide an effect/) })
   })
   it("keep the key where such a word is part of another, or only said in a library file", () => {
-    for (const text of ["failModel .unsafeNumber", "-- no `implemented_by` here", "def prefixOf := 1", "structure S where\n  «notation» : Nat", 'def names := ["notation", "a \\" macro"]', "-- a macro, don't", "def f' := 'a' -- syntax"]) expect(probeKey(request({ text: `${TEXT}${text}\n`, prints: ["f"] }), {}), text).toHaveProperty("key")
+    for (const text of ["failModel .unsafeNumber", "-- no `implemented_by` here", "def prefixOf := 1", "structure S where\n  «notation» : Nat", 'def names := ["notation", "a \\" macro"]', 'def s := s!"{x} is one"', 'def j := f (TsLean.JsString.ofUtf16 "{\\"a\\": \\"a macro\\"}")', "-- a macro, don't", "def f' := 'a' -- syntax"]) expect(probeKey(request({ text: `${TEXT}${text}\n`, prints: ["f"] }), {}), text).toHaveProperty("key")
     appendFileSync(join(ws, "src/Lib/Deep.lean"), "/-- An unsafe integer fails, by a macro of `IO`; no `implemented_by`. -/\ndef two := 2\n")
     expect(probeKey(request({ prints: ["f"] }), {})).toHaveProperty("key")
   })

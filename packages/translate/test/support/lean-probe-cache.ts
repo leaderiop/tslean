@@ -122,7 +122,7 @@ const TOOLCHAIN_ROOTS = new Set(["Init", "Std", "Lean", "Lake"])
 
 /** Text that can run code with effects during elaboration, that defines an elaborator, which can, or that prints times. */
 const RUNS_CODE =
-  /#eval|#time|\bprofiler\b|@\[[^\]]*\bextern\b|\b(?:include_str|include_bytes|run_cmd|run_elab|run_meta|run_tac|by_elab|initialize|builtin_initialize|elab|elab_rules|d?simproc(?:_decl)?|command_elab|term_elab|Elab|Meta)\b|\b\w*(?:Elab|Tactic|Meta|Core|Simp|Command|Term)M\b|\bunsafe(?:Base|E)?IO\b/
+  /#eval|#time|\bprofiler\b|(?:@|\battribute\s*)\[[^\]]*\bextern\b|\b(?:include_str|include_bytes|run_cmd|run_elab|run_meta|run_tac|by_elab|initialize|builtin_initialize|elab|elab_rules|d?simproc(?:_decl)?|command_elab|term_elab|Elab|Meta)\b|\b\w*(?:Elab|Tactic|Meta|Core|Simp|Command|Term)M\b|\bunsafe(?:Base|E)?IO\b/
 
 /** The tactics that wait for the SAT solver under a wall-clock limit (`sat.timeout`, 10 s): the same text passes on an idle
  * machine and is refused on a busy one. `bv_normalize` and `bv_omega` do not call it. */
@@ -141,9 +141,14 @@ const HIDES_EFFECT = /\b(?:dbg\w*|timeit|allocprof\w*|\w*[pP]tr(?:Addr|Eq)\w*|is
 /** What could make the commands of {@link printsText} mean something else: a syntax of the text's own. */
 const OWN_SYNTAX = /\b(?:macro|macro_rules|syntax|declare_syntax_cat|notation3?|infix[lr]?|prefix|postfix)\b/
 /** An action, or a way to run one. A text whose values are printed has no use for it, in a string neither: `s!"{…}"` holds code. */
-const NAMES_ACTION = /\b(?:unsafe|IO|BaseIO|EIO|MonadEvalT?)\b/
+const NAMES_ACTION = /\b(?:unsafe|IO|BaseIO|EIO|ST|EST|Void|RealWorld|System|MonadEvalT?)\b/
 
-/** The text without what is inside a string, a quoted name (`«notation»`) or a comment, read from the start as Lean reads it. No command begins in there. */
+/** What stands before a string of the emitted texts. The string is the argument of a function there, so its braces hold no code. */
+const PLAIN_STRING = "(TsLean.JsString.ofUtf16 "
+
+/** The text without what is inside a string, a quoted name (`«notation»`) or a comment, read from the start as Lean reads it: no command begins in there. All of
+ * the text when one of its strings has a brace: in `s!"{…}"`, and in what else takes such a string, the braces hold code, which may have quotation marks of its
+ * own, and a word before the string does not say for certain whether it is one. Only one after `PLAIN_STRING` is known to be plain. */
 export function codeOf(text: string): string {
   const word = /[\p{L}\p{N}_!?']/u
   let out = ""
@@ -178,6 +183,7 @@ export function codeOf(text: string): string {
     } else if (text[at] === '"') {
       let end = at + 1
       while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1
+      if (text.slice(at, end).includes("{") && !out.endsWith(PLAIN_STRING)) return text
       skipTo(end < text.length ? end + 1 : -1, "a string")
     } else if (text[at] === "«") skipTo(text.indexOf("»", at) + 1 || -1, "a quoted name")
     else if (text[at] === "'" && begins) {

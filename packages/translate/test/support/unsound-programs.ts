@@ -220,7 +220,7 @@ def mixed (salt : Nat) (operands : String) : Nat := (mixHash (hash operands) (ha
 instance : Answer TsLean.JsString := ⟨fun c t => some (match c.salt with | some _ => TsLean.JsString.ofString t | none => c.str)⟩
 instance : Answer TsLean.JsNum := ⟨fun c t => some (match c.salt with | some n => .int (mixed n t % 1000003) | none => c.num)⟩
 instance : Answer Bool := ⟨fun c t => some (match c.salt with | some n => mixed n t % 2 == 0 | none => c.bool)⟩
-instance {α : Type} [Answer α] : Answer (List α) := ⟨fun c t => (List.range c.length).mapM fun i => Answer.make c s!"{t} at {i}"⟩
+instance {α : Type} [Answer α] : Answer (List α) := ⟨fun c t => (List.range c.length).mapM fun i => Answer.make c (t ++ " at " ++ toString i)⟩
 instance {α : Type} [Answer α] : Answer (Option α) := ⟨fun c t => if c.length == 0 then some none else (Answer.make c t).map some⟩
 class Raise (ε : Type) where
   raise : TsLean.TslValue → Option ε
