@@ -192,6 +192,7 @@ Cases:
 - T-P6-426 — The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512
 - T-P6-438 — An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }`
 - T-P6-445 — Modules whose recursive types name each other are refused TSL-E118: their types are collected together
+- T-P6-458 — A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports
 - T-P6-406 — `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305
 
 Found on the way (one line each: the program, what happens, what should happen):
@@ -202,7 +203,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A file whose path has a `#` (`src/a#b.ts`) stops the extraction of the whole project with a schema error: `#` separates the path and the name of an id. It should be written another way in the id, or the file refused with its path.
 - `Object.freeze({ us: texts.map(…), one: { a: n } })` at a declared record type is refused (TSL-E305); the same record without the freeze is accepted. The overload of `freeze` for a literal has `object` in the constraint of its type parameter, which is read as a record with no fields, and a list is refused there: T-P6-406.
 - `const v: { readonly f: (x: number) => number | null } & { readonly f: (x: number) => number }; const f = v.f`: the read is refused `TSL-E230` (a member with a call signature), since its type is an intersection of two functions; the field itself is modelled at the narrower one (T-P6-438). The read should have that type too. Workaround: read it through `{ readonly f: (x: number) => number }`.
-- Two modules declare equal unions (`m.ts`: `type E = Lit | Neg`; `o.ts`: `type F = Neg | Lit`, both recursive types of `base.ts`), and `use.ts` calls a function of each: the union gets the name of the module that is walked last, and the call with the other name is refused TSL-E512 (`F → E has no conversion`), so the order of the imports decides what is refused. One name that does not hang on that order, or a conversion between the two.
+- `interface Neg { k: "neg"; of: Neg | null; l: Lit }` in `base.ts`, no union beside it, and `type E = Lit | Neg` in `m.ts`: `(e: E) => (e.k === "lit" ? 0 : e.l.n)` is refused TSL-E500 (`E` narrowed to `Neg`, an intersection with a record the union does not hold). The narrowed member is the interface of `base.ts`, whose record has the field `k`; the variant of `E` has not. It should be read as the variant.
 - A record that a type predicate claims and that goes back to a place of the type it is stored at (`if (isA(l)) { const xs: readonly Loose[] = [l] }`, `const k: Loose = { ...l }`) is read as claimed first: a false claim ends in a model failure where Node goes on. It should be the stored record, as at the argument of a call.
 
 ## O6 — Lean accepts what we accept
