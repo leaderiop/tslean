@@ -52,6 +52,7 @@
     "apps/simplify-policy.ts",
     "apps/spec-claims.ts",
     "apps/tagged-data-union.ts",
+    "apps/unknown-questions.ts",
     "apps/visible-fields.ts",
     "apps/void-and-return-record.ts",
     "apps/volume-quote.ts",

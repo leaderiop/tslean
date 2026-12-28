@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "a:trust-54",
+      "id": "a:trust-58",
       "k": "numberInput",
       "note": "allRow: numeric inputs range over all JS numbers",
       "span": {
@@ -49,7 +49,7 @@
       }
     },
     {
-      "id": "a:trust-55",
+      "id": "a:trust-59",
       "k": "numberInput",
       "note": "catchRow: numeric inputs range over all JS numbers",
       "span": {
@@ -61,7 +61,7 @@
       }
     },
     {
-      "id": "a:trust-56",
+      "id": "a:trust-60",
       "k": "numberInput",
       "note": "catchTagRow: numeric inputs range over all JS numbers",
       "span": {
@@ -73,7 +73,7 @@
       }
     },
     {
-      "id": "a:trust-57",
+      "id": "a:trust-61",
       "k": "numberInput",
       "note": "failRow: numeric inputs range over all JS numbers",
       "span": {
@@ -85,7 +85,7 @@
       }
     },
     {
-      "id": "a:trust-58",
+      "id": "a:trust-62",
       "k": "numberInput",
       "note": "flatMapRow: numeric inputs range over all JS numbers",
       "span": {
@@ -97,7 +97,7 @@
       }
     },
     {
-      "id": "a:trust-59",
+      "id": "a:trust-63",
       "k": "numberInput",
       "note": "genRow: numeric inputs range over all JS numbers",
       "span": {
@@ -109,7 +109,7 @@
       }
     },
     {
-      "id": "a:trust-60",
+      "id": "a:trust-64",
       "k": "numberInput",
       "note": "lookup: numeric inputs range over all JS numbers",
       "span": {
@@ -121,7 +121,7 @@
       }
     },
     {
-      "id": "a:trust-61",
+      "id": "a:trust-65",
       "k": "numberInput",
       "note": "mapRow: numeric inputs range over all JS numbers",
       "span": {
@@ -133,7 +133,7 @@
       }
     },
     {
-      "id": "a:trust-62",
+      "id": "a:trust-66",
       "k": "numberInput",
       "note": "optionRow: numeric inputs range over all JS numbers",
       "span": {
@@ -145,7 +145,7 @@
       }
     },
     {
-      "id": "a:trust-63",
+      "id": "a:trust-67",
       "k": "numberInput",
       "note": "resultRow: numeric inputs range over all JS numbers",
       "span": {
@@ -157,7 +157,7 @@
       }
     },
     {
-      "id": "a:trust-64",
+      "id": "a:trust-68",
       "k": "numberInput",
       "note": "succeedRow: numeric inputs range over all JS numbers",
       "span": {
@@ -169,7 +169,7 @@
       }
     },
     {
-      "id": "a:trust-65",
+      "id": "a:trust-69",
       "k": "numberInput",
       "note": "syncRow: numeric inputs range over all JS numbers",
       "span": {

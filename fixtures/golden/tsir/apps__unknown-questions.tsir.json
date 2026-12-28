@@ -1,0 +1,6375 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-48",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 49,
+        "end": 3229,
+        "file": "apps/unknown-questions.ts",
+        "line": 45,
+        "start": 3179
+      }
+    },
+    {
+      "id": "a:trust-49",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 50,
+        "end": 3228,
+        "file": "apps/unknown-questions.ts",
+        "line": 45,
+        "start": 3180
+      }
+    },
+    {
+      "id": "a:trust-50",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 85,
+        "end": 3219,
+        "file": "apps/unknown-questions.ts",
+        "line": 45,
+        "start": 3215
+      }
+    },
+    {
+      "id": "a:trust-51",
+      "k": "numberInput",
+      "note": "isNumber: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 25,
+        "end": 3500,
+        "file": "apps/unknown-questions.ts",
+        "line": 48,
+        "start": 3432
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.7",
+      "k": "realm",
+      "note": "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.8",
+      "k": "realm",
+      "note": "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.9",
+      "k": "realm",
+      "note": "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/unknown-questions.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:prototype.hasKey.1",
+      "k": "external",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:20; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "span": {
+        "column": 23,
+        "end": 1276,
+        "file": "apps/unknown-questions.ts",
+        "line": 20,
+        "start": 1174
+      }
+    },
+    {
+      "id": "a:prototype.hasToString.1",
+      "k": "external",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:21; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "span": {
+        "column": 28,
+        "end": 1404,
+        "file": "apps/unknown-questions.ts",
+        "line": 21,
+        "start": 1304
+      }
+    },
+    {
+      "id": "a:prototype.hasUndefined.1",
+      "k": "external",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:20; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "span": {
+        "column": 29,
+        "end": 4472,
+        "file": "apps/unknown-questions.ts",
+        "line": 61,
+        "start": 4412
+      }
+    },
+    {
+      "id": "a:prototype.standardNames.1",
+      "k": "external",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:20; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "span": {
+        "column": 30,
+        "end": 1833,
+        "file": "apps/unknown-questions.ts",
+        "line": 27,
+        "start": 1767
+      }
+    }
+  ],
+  "constants": [
+    {
+      "exported": false,
+      "id": "v:apps/unknown-questions.ts#NAMES",
+      "name": "NAMES",
+      "span": {
+        "column": 1,
+        "end": 1737,
+        "file": "apps/unknown-questions.ts",
+        "line": 23,
+        "start": 1480
+      },
+      "type": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "value": {
+        "items": [
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1530,
+                "file": "apps/unknown-questions.ts",
+                "line": 24,
+                "start": 1517
+              },
+              "type": {
+                "k": "lit",
+                "value": "constructor"
+              },
+              "value": "constructor"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 18,
+                "end": 1548,
+                "file": "apps/unknown-questions.ts",
+                "line": 24,
+                "start": 1532
+              },
+              "type": {
+                "k": "lit",
+                "value": "hasOwnProperty"
+              },
+              "value": "hasOwnProperty"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 36,
+                "end": 1565,
+                "file": "apps/unknown-questions.ts",
+                "line": 24,
+                "start": 1550
+              },
+              "type": {
+                "k": "lit",
+                "value": "isPrototypeOf"
+              },
+              "value": "isPrototypeOf"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 53,
+                "end": 1589,
+                "file": "apps/unknown-questions.ts",
+                "line": 24,
+                "start": 1567
+              },
+              "type": {
+                "k": "lit",
+                "value": "propertyIsEnumerable"
+              },
+              "value": "propertyIsEnumerable"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 77,
+                "end": 1607,
+                "file": "apps/unknown-questions.ts",
+                "line": 24,
+                "start": 1591
+              },
+              "type": {
+                "k": "lit",
+                "value": "toLocaleString"
+              },
+              "value": "toLocaleString"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 95,
+                "end": 1619,
+                "file": "apps/unknown-questions.ts",
+                "line": 24,
+                "start": 1609
+              },
+              "type": {
+                "k": "lit",
+                "value": "toString"
+              },
+              "value": "toString"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 107,
+                "end": 1630,
+                "file": "apps/unknown-questions.ts",
+                "line": 24,
+                "start": 1621
+              },
+              "type": {
+                "k": "lit",
+                "value": "valueOf"
+              },
+              "value": "valueOf"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 3,
+                "end": 1645,
+                "file": "apps/unknown-questions.ts",
+                "line": 25,
+                "start": 1634
+              },
+              "type": {
+                "k": "lit",
+                "value": "__proto__"
+              },
+              "value": "__proto__"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 1665,
+                "file": "apps/unknown-questions.ts",
+                "line": 25,
+                "start": 1647
+              },
+              "type": {
+                "k": "lit",
+                "value": "__defineGetter__"
+              },
+              "value": "__defineGetter__"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 36,
+                "end": 1685,
+                "file": "apps/unknown-questions.ts",
+                "line": 25,
+                "start": 1667
+              },
+              "type": {
+                "k": "lit",
+                "value": "__defineSetter__"
+              },
+              "value": "__defineSetter__"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 56,
+                "end": 1705,
+                "file": "apps/unknown-questions.ts",
+                "line": 25,
+                "start": 1687
+              },
+              "type": {
+                "k": "lit",
+                "value": "__lookupGetter__"
+              },
+              "value": "__lookupGetter__"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 76,
+                "end": 1725,
+                "file": "apps/unknown-questions.ts",
+                "line": 25,
+                "start": 1707
+              },
+              "type": {
+                "k": "lit",
+                "value": "__lookupSetter__"
+              },
+              "value": "__lookupSetter__"
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "k": "lit",
+              "span": {
+                "column": 96,
+                "end": 1734,
+                "file": "apps/unknown-questions.ts",
+                "line": 25,
+                "start": 1727
+              },
+              "type": {
+                "k": "lit",
+                "value": "other"
+              },
+              "value": "other"
+            }
+          }
+        ],
+        "k": "array",
+        "span": {
+          "column": 34,
+          "end": 1737,
+          "file": "apps/unknown-questions.ts",
+          "line": 23,
+          "start": 1513
+        },
+        "type": {
+          "elem": {
+            "k": "str"
+          },
+          "k": "array",
+          "readonly": false
+        }
+      }
+    }
+  ],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "k": "lit",
+              "span": {
+                "column": 88,
+                "end": 2614,
+                "file": "apps/unknown-questions.ts",
+                "line": 36,
+                "start": 2608
+              },
+              "type": {
+                "k": "lit",
+                "value": "none"
+              },
+              "value": "none"
+            },
+            "k": "cond",
+            "span": {
+              "column": 62,
+              "end": 2614,
+              "file": "apps/unknown-questions.ts",
+              "line": 36,
+              "start": 2582
+            },
+            "test": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 76,
+                    "end": 2597,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 36,
+                    "start": 2596
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              ],
+              "callee": "v:apps/unknown-questions.ts#isPlainObject",
+              "k": "call",
+              "span": {
+                "column": 62,
+                "end": 2598,
+                "file": "apps/unknown-questions.ts",
+                "line": 36,
+                "start": 2582
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "arr": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 81,
+                  "end": 2602,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 36,
+                  "start": 2601
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "index": {
+                "k": "var",
+                "ref": "l:k",
+                "span": {
+                  "column": 83,
+                  "end": 2604,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 36,
+                  "start": 2603
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "k": "index",
+              "span": {
+                "column": 81,
+                "end": 2605,
+                "file": "apps/unknown-questions.ts",
+                "line": 36,
+                "start": 2601
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "type": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#anyValue",
+      "name": "anyValue",
+      "ownership": {
+        "borrowedLocals": [
+          "l:k"
+        ],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:k",
+          "name": "k",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "span": {
+        "column": 25,
+        "end": 2615,
+        "file": "apps/unknown-questions.ts",
+        "line": 36,
+        "start": 2545
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "args": [
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 83,
+                    "end": 3129,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 44,
+                    "start": 3128
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 1
+                  },
+                  "value": 1
+                }
+              ],
+              "k": "num",
+              "op": "neg",
+              "span": {
+                "column": 82,
+                "end": 3129,
+                "file": "apps/unknown-questions.ts",
+                "line": 44,
+                "start": 3127
+              },
+              "type": {
+                "k": "lit",
+                "value": -1
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 52,
+              "end": 3129,
+              "file": "apps/unknown-questions.ts",
+              "line": 44,
+              "start": 3097
+            },
+            "test": {
+              "arg": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 66,
+                  "end": 3112,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 44,
+                  "start": 3111
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "typeTest",
+              "op": "isArray",
+              "span": {
+                "column": 52,
+                "end": 3113,
+                "file": "apps/unknown-questions.ts",
+                "line": 44,
+                "start": 3097
+              },
+              "type": {
+                "k": "bool"
+              },
+              "value": null
+            },
+            "then": {
+              "k": "field",
+              "name": "length",
+              "obj": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 71,
+                  "end": 3117,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 44,
+                  "start": 3116
+                },
+                "type": {
+                  "elem": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 71,
+                "end": 3124,
+                "file": "apps/unknown-questions.ts",
+                "line": 44,
+                "start": 3116
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#elementsOf",
+      "name": "elementsOf",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 27,
+        "end": 3130,
+        "file": "apps/unknown-questions.ts",
+        "line": 44,
+        "start": 3072
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "k": "lit",
+              "span": {
+                "column": 92,
+                "end": 3228,
+                "file": "apps/unknown-questions.ts",
+                "line": 45,
+                "start": 3222
+              },
+              "type": {
+                "k": "lit",
+                "value": "none"
+              },
+              "value": "none"
+            },
+            "k": "cond",
+            "span": {
+              "column": 50,
+              "end": 3228,
+              "file": "apps/unknown-questions.ts",
+              "line": 45,
+              "start": 3180
+            },
+            "test": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 64,
+                    "end": 3195,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 45,
+                    "start": 3194
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 50,
+                  "end": 3196,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 45,
+                  "start": 3180
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "op": "and",
+              "r": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "length",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:v",
+                      "span": {
+                        "column": 70,
+                        "end": 3201,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 45,
+                        "start": 3200
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 70,
+                      "end": 3208,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 45,
+                      "start": 3200
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 81,
+                      "end": 3212,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 45,
+                      "start": 3211
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 0
+                    },
+                    "value": 0
+                  }
+                ],
+                "k": "num",
+                "op": "gt",
+                "span": {
+                  "column": 70,
+                  "end": 3212,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 45,
+                  "start": 3200
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 50,
+                "end": 3212,
+                "file": "apps/unknown-questions.ts",
+                "line": 45,
+                "start": 3180
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "arr": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 85,
+                  "end": 3216,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 45,
+                  "start": 3215
+                },
+                "type": {
+                  "elem": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              "index": {
+                "k": "lit",
+                "span": {
+                  "column": 87,
+                  "end": 3218,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 45,
+                  "start": 3217
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              },
+              "k": "index",
+              "span": {
+                "column": 85,
+                "end": 3219,
+                "file": "apps/unknown-questions.ts",
+                "line": 45,
+                "start": 3215
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "type": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#firstOf",
+      "name": "firstOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "span": {
+        "column": 24,
+        "end": 3229,
+        "file": "apps/unknown-questions.ts",
+        "line": 45,
+        "start": 3154
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "k": "logic",
+                "l": {
+                  "arg": {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 66,
+                      "end": 1218,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 20,
+                      "start": 1217
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "k": "typeTest",
+                  "op": "typeof",
+                  "span": {
+                    "column": 72,
+                    "end": 1231,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 20,
+                    "start": 1223
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": "object"
+                },
+                "op": "and",
+                "r": {
+                  "k": "eq",
+                  "l": {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 84,
+                      "end": 1236,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 20,
+                      "start": 1235
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "negate": true,
+                  "r": {
+                    "k": "lit",
+                    "span": {
+                      "column": 90,
+                      "end": 1245,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 20,
+                      "start": 1241
+                    },
+                    "type": {
+                      "k": "null"
+                    },
+                    "value": null
+                  },
+                  "span": {
+                    "column": 84,
+                    "end": 1245,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 20,
+                    "start": 1235
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "span": {
+                  "column": 59,
+                  "end": 1245,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 20,
+                  "start": 1210
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "op": "and",
+              "r": {
+                "arg": {
+                  "arg": {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 113,
+                      "end": 1265,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 20,
+                      "start": 1264
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "k": "typeTest",
+                  "op": "isArray",
+                  "span": {
+                    "column": 99,
+                    "end": 1266,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 20,
+                    "start": 1250
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": null
+                },
+                "k": "not",
+                "span": {
+                  "column": 98,
+                  "end": 1266,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 20,
+                  "start": 1249
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 59,
+                "end": 1266,
+                "file": "apps/unknown-questions.ts",
+                "line": 20,
+                "start": 1210
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 124,
+                    "end": 1276,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 20,
+                    "start": 1275
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                {
+                  "k": "var",
+                  "ref": "l:k",
+                  "span": {
+                    "column": 119,
+                    "end": 1271,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 20,
+                    "start": 1270
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              ],
+              "form": "Reflect.has:unknown",
+              "k": "libCall",
+              "model": "lib:es/Reflect#has",
+              "receiver": null,
+              "span": {
+                "column": 119,
+                "end": 1276,
+                "file": "apps/unknown-questions.ts",
+                "line": 20,
+                "start": 1270
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 59,
+              "end": 1276,
+              "file": "apps/unknown-questions.ts",
+              "line": 20,
+              "start": 1210
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Reflect#has"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#hasKey",
+      "name": "hasKey",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v",
+          "l:k"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:k",
+          "name": "k",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 1276,
+        "file": "apps/unknown-questions.ts",
+        "line": 20,
+        "start": 1174
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "k": "logic",
+                "l": {
+                  "arg": {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 60,
+                      "end": 1337,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 21,
+                      "start": 1336
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "k": "typeTest",
+                  "op": "typeof",
+                  "span": {
+                    "column": 66,
+                    "end": 1350,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 21,
+                    "start": 1342
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": "object"
+                },
+                "op": "and",
+                "r": {
+                  "k": "eq",
+                  "l": {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 78,
+                      "end": 1355,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 21,
+                      "start": 1354
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "negate": true,
+                  "r": {
+                    "k": "lit",
+                    "span": {
+                      "column": 84,
+                      "end": 1364,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 21,
+                      "start": 1360
+                    },
+                    "type": {
+                      "k": "null"
+                    },
+                    "value": null
+                  },
+                  "span": {
+                    "column": 78,
+                    "end": 1364,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 21,
+                    "start": 1354
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "span": {
+                  "column": 53,
+                  "end": 1364,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 21,
+                  "start": 1329
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "op": "and",
+              "r": {
+                "arg": {
+                  "arg": {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 107,
+                      "end": 1384,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 21,
+                      "start": 1383
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  "k": "typeTest",
+                  "op": "isArray",
+                  "span": {
+                    "column": 93,
+                    "end": 1385,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 21,
+                    "start": 1369
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": null
+                },
+                "k": "not",
+                "span": {
+                  "column": 92,
+                  "end": 1385,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 21,
+                  "start": 1368
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 53,
+                "end": 1385,
+                "file": "apps/unknown-questions.ts",
+                "line": 21,
+                "start": 1329
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 127,
+                    "end": 1404,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 21,
+                    "start": 1403
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 113,
+                    "end": 1399,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 21,
+                    "start": 1389
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "toString"
+                  },
+                  "value": "toString"
+                }
+              ],
+              "form": "Reflect.has:unknown",
+              "k": "libCall",
+              "model": "lib:es/Reflect#has",
+              "receiver": null,
+              "span": {
+                "column": 113,
+                "end": 1404,
+                "file": "apps/unknown-questions.ts",
+                "line": 21,
+                "start": 1389
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 53,
+              "end": 1404,
+              "file": "apps/unknown-questions.ts",
+              "line": 21,
+              "start": 1329
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Reflect#has"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#hasToString",
+      "name": "hasToString",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 28,
+        "end": 1404,
+        "file": "apps/unknown-questions.ts",
+        "line": 21,
+        "start": 1304
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "items": [
+                      {
+                        "k": "item",
+                        "value": {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 61,
+                                  "end": 4466,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 61,
+                                  "start": 4444
+                                },
+                                "type": {
+                                  "k": "str"
+                                },
+                                "value": "a"
+                              }
+                            },
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "libConst",
+                                "model": "lib:es/undefined#value",
+                                "span": {
+                                  "column": 66,
+                                  "end": 4458,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 61,
+                                  "start": 4449
+                                },
+                                "type": {
+                                  "k": "undef"
+                                }
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 61,
+                            "end": 4466,
+                            "file": "apps/unknown-questions.ts",
+                            "line": 61,
+                            "start": 4444
+                          },
+                          "type": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      },
+                      {
+                        "k": "item",
+                        "value": {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 61,
+                                  "end": 4466,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 61,
+                                  "start": 4444
+                                },
+                                "type": {
+                                  "k": "str"
+                                },
+                                "value": "b"
+                              }
+                            },
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:v",
+                                "span": {
+                                  "column": 80,
+                                  "end": 4464,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 61,
+                                  "start": 4463
+                                },
+                                "type": {
+                                  "k": "opaque",
+                                  "origin": {
+                                    "k": "lib",
+                                    "name": "unknown"
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 61,
+                            "end": 4466,
+                            "file": "apps/unknown-questions.ts",
+                            "line": 61,
+                            "start": 4444
+                          },
+                          "type": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      }
+                    ],
+                    "k": "array",
+                    "span": {
+                      "column": 61,
+                      "end": 4466,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 61,
+                      "start": 4444
+                    },
+                    "type": {
+                      "elem": {
+                        "elems": [
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        ],
+                        "k": "tuple",
+                        "readonly": false
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  }
+                ],
+                "form": "Object.fromEntries:record",
+                "k": "libCall",
+                "model": "lib:es/Object#fromEntries",
+                "receiver": null,
+                "span": {
+                  "column": 61,
+                  "end": 4466,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 61,
+                  "start": 4444
+                },
+                "type": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "plain": true,
+                  "value": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 85,
+                  "end": 4471,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 61,
+                  "start": 4468
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "a"
+                },
+                "value": "a"
+              }
+            ],
+            "callee": "v:apps/unknown-questions.ts#hasKey",
+            "k": "call",
+            "span": {
+              "column": 54,
+              "end": 4472,
+              "file": "apps/unknown-questions.ts",
+              "line": 61,
+              "start": 4437
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Object#fromEntries"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#hasUndefined",
+      "name": "hasUndefined",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 29,
+        "end": 4472,
+        "file": "apps/unknown-questions.ts",
+        "line": 61,
+        "start": 4412
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 82,
+                  "end": 3741,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 52,
+                  "start": 3740
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              }
+            ],
+            "form": "Array.includes:unknown",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.includes",
+            "receiver": {
+              "k": "var",
+              "ref": "l:xs",
+              "span": {
+                "column": 70,
+                "end": 3730,
+                "file": "apps/unknown-questions.ts",
+                "line": 52,
+                "start": 3728
+              },
+              "type": {
+                "elem": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 70,
+              "end": 3742,
+              "file": "apps/unknown-questions.ts",
+              "line": 52,
+              "start": 3728
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.includes"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isIn",
+      "name": "isIn",
+      "ownership": {
+        "borrowedLocals": [
+          "l:xs",
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:xs",
+          "name": "xs",
+          "type": {
+            "elem": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 21,
+        "end": 3742,
+        "file": "apps/unknown-questions.ts",
+        "line": 52,
+        "start": 3679
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "arg": {
+              "k": "var",
+              "ref": "l:v",
+              "span": {
+                "column": 62,
+                "end": 1085,
+                "file": "apps/unknown-questions.ts",
+                "line": 17,
+                "start": 1084
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "k": "typeTest",
+            "op": "isArray",
+            "span": {
+              "column": 48,
+              "end": 1086,
+              "file": "apps/unknown-questions.ts",
+              "line": 17,
+              "start": 1070
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": null
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isList",
+      "name": "isList",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 1086,
+        "file": "apps/unknown-questions.ts",
+        "line": 17,
+        "start": 1045
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:v",
+              "span": {
+                "column": 48,
+                "end": 945,
+                "file": "apps/unknown-questions.ts",
+                "line": 15,
+                "start": 944
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 54,
+                "end": 954,
+                "file": "apps/unknown-questions.ts",
+                "line": 15,
+                "start": 950
+              },
+              "type": {
+                "k": "null"
+              },
+              "value": null
+            },
+            "span": {
+              "column": 48,
+              "end": 954,
+              "file": "apps/unknown-questions.ts",
+              "line": 15,
+              "start": 944
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isNull",
+      "name": "isNull",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 954,
+        "file": "apps/unknown-questions.ts",
+        "line": 15,
+        "start": 919
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "arg": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 68,
+                  "end": 3476,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 48,
+                  "start": 3475
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "typeTest",
+              "op": "typeof",
+              "span": {
+                "column": 74,
+                "end": 3489,
+                "file": "apps/unknown-questions.ts",
+                "line": 48,
+                "start": 3481
+              },
+              "type": {
+                "k": "bool"
+              },
+              "value": "number"
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 86,
+                    "end": 3494,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 48,
+                    "start": 3493
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "var",
+                  "ref": "l:n",
+                  "span": {
+                    "column": 92,
+                    "end": 3500,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 48,
+                    "start": 3499
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "eq",
+              "span": {
+                "column": 86,
+                "end": 3500,
+                "file": "apps/unknown-questions.ts",
+                "line": 48,
+                "start": 3493
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 61,
+              "end": 3500,
+              "file": "apps/unknown-questions.ts",
+              "line": 48,
+              "start": 3468
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isNumber",
+      "name": "isNumber",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v",
+          "l:n"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:n",
+          "name": "n",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 25,
+        "end": 3500,
+        "file": "apps/unknown-questions.ts",
+        "line": 48,
+        "start": 3432
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 76,
+                    "end": 792,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 12,
+                    "start": 791
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 82,
+                  "end": 805,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 12,
+                  "start": 797
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 94,
+                    "end": 810,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 12,
+                    "start": 809
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 100,
+                    "end": 819,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 12,
+                    "start": 815
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 94,
+                  "end": 819,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 12,
+                  "start": 809
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 69,
+                "end": 819,
+                "file": "apps/unknown-questions.ts",
+                "line": 12,
+                "start": 784
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 123,
+                    "end": 839,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 12,
+                    "start": 838
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 109,
+                  "end": 840,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 12,
+                  "start": 824
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "k": "not",
+              "span": {
+                "column": 108,
+                "end": 840,
+                "file": "apps/unknown-questions.ts",
+                "line": 12,
+                "start": 823
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 69,
+              "end": 840,
+              "file": "apps/unknown-questions.ts",
+              "line": 12,
+              "start": 784
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/unknown-questions.ts#isPlainObject",
+      "name": "isPlainObject",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 840,
+        "file": "apps/unknown-questions.ts",
+        "line": 12,
+        "start": 738
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "arg": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 66,
+                  "end": 3383,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 47,
+                  "start": 3382
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "typeTest",
+              "op": "typeof",
+              "span": {
+                "column": 72,
+                "end": 3396,
+                "file": "apps/unknown-questions.ts",
+                "line": 47,
+                "start": 3388
+              },
+              "type": {
+                "k": "bool"
+              },
+              "value": "string"
+            },
+            "op": "and",
+            "r": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 84,
+                  "end": 3401,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 47,
+                  "start": 3400
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "var",
+                "ref": "l:s",
+                "span": {
+                  "column": 90,
+                  "end": 3407,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 47,
+                  "start": 3406
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "span": {
+                "column": 84,
+                "end": 3407,
+                "file": "apps/unknown-questions.ts",
+                "line": 47,
+                "start": 3400
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 59,
+              "end": 3407,
+              "file": "apps/unknown-questions.ts",
+              "line": 47,
+              "start": 3375
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isText",
+      "name": "isText",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v",
+          "l:s"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:s",
+          "name": "s",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 3407,
+        "file": "apps/unknown-questions.ts",
+        "line": 47,
+        "start": 3339
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "arg": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 55,
+                  "end": 3556,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 49,
+                  "start": 3555
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "typeTest",
+              "op": "typeof",
+              "span": {
+                "column": 61,
+                "end": 3570,
+                "file": "apps/unknown-questions.ts",
+                "line": 49,
+                "start": 3561
+              },
+              "type": {
+                "k": "bool"
+              },
+              "value": "boolean"
+            },
+            "op": "and",
+            "r": {
+              "k": "var",
+              "ref": "l:v",
+              "span": {
+                "column": 74,
+                "end": 3575,
+                "file": "apps/unknown-questions.ts",
+                "line": 49,
+                "start": 3574
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 48,
+              "end": 3575,
+              "file": "apps/unknown-questions.ts",
+              "line": 49,
+              "start": 3548
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isTrue",
+      "name": "isTrue",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 3575,
+        "file": "apps/unknown-questions.ts",
+        "line": 49,
+        "start": 3523
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "arg": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 61,
+                  "end": 3637,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 50,
+                  "start": 3636
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "typeTest",
+              "op": "typeof",
+              "span": {
+                "column": 67,
+                "end": 3650,
+                "file": "apps/unknown-questions.ts",
+                "line": 50,
+                "start": 3642
+              },
+              "type": {
+                "k": "bool"
+              },
+              "value": "string"
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 81,
+                    "end": 3657,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 50,
+                    "start": 3656
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "k": "not",
+                "span": {
+                  "column": 80,
+                  "end": 3657,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 50,
+                  "start": 3655
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "not",
+              "span": {
+                "column": 79,
+                "end": 3657,
+                "file": "apps/unknown-questions.ts",
+                "line": 50,
+                "start": 3654
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 54,
+              "end": 3657,
+              "file": "apps/unknown-questions.ts",
+              "line": 50,
+              "start": 3629
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isTruthyText",
+      "name": "isTruthyText",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 29,
+        "end": 3657,
+        "file": "apps/unknown-questions.ts",
+        "line": 50,
+        "start": 3604
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:v",
+              "span": {
+                "column": 53,
+                "end": 1008,
+                "file": "apps/unknown-questions.ts",
+                "line": 16,
+                "start": 1007
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 59,
+                "end": 1022,
+                "file": "apps/unknown-questions.ts",
+                "line": 16,
+                "start": 1013
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 53,
+              "end": 1022,
+              "file": "apps/unknown-questions.ts",
+              "line": 16,
+              "start": 1007
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#isUndefined",
+      "name": "isUndefined",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 28,
+        "end": 1022,
+        "file": "apps/unknown-questions.ts",
+        "line": 16,
+        "start": 982
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:v",
+            "span": {
+              "column": 48,
+              "end": 4522,
+              "file": "apps/unknown-questions.ts",
+              "line": 63,
+              "start": 4521
+            },
+            "type": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#itself",
+      "name": "itself",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "span": {
+        "column": 23,
+        "end": 4522,
+        "file": "apps/unknown-questions.ts",
+        "line": 63,
+        "start": 4496
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "items": [],
+              "k": "array",
+              "span": {
+                "column": 114,
+                "end": 2122,
+                "file": "apps/unknown-questions.ts",
+                "line": 30,
+                "start": 2120
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 59,
+              "end": 2122,
+              "file": "apps/unknown-questions.ts",
+              "line": 30,
+              "start": 2065
+            },
+            "test": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 66,
+                    "end": 2073,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 30,
+                    "start": 2072
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 72,
+                  "end": 2086,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 30,
+                  "start": 2078
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 84,
+                    "end": 2091,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 30,
+                    "start": 2090
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 90,
+                    "end": 2100,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 30,
+                    "start": 2096
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 84,
+                  "end": 2100,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 30,
+                  "start": 2090
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 59,
+                "end": 2100,
+                "file": "apps/unknown-questions.ts",
+                "line": 30,
+                "start": 2065
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 109,
+                    "end": 2116,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 30,
+                    "start": 2115
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              ],
+              "form": "Object.keys:unknown",
+              "k": "libCall",
+              "model": "lib:es/ObjectConstructor#keys",
+              "receiver": null,
+              "span": {
+                "column": 97,
+                "end": 2117,
+                "file": "apps/unknown-questions.ts",
+                "line": 30,
+                "start": 2103
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ObjectConstructor#keys"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#keysOf",
+      "name": "keysOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 23,
+        "end": 2123,
+        "file": "apps/unknown-questions.ts",
+        "line": 30,
+        "start": 2029
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "arg": {
+              "k": "var",
+              "ref": "l:v",
+              "span": {
+                "column": 54,
+                "end": 896,
+                "file": "apps/unknown-questions.ts",
+                "line": 14,
+                "start": 895
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "k": "typeTest",
+            "op": "typeof",
+            "span": {
+              "column": 47,
+              "end": 896,
+              "file": "apps/unknown-questions.ts",
+              "line": 14,
+              "start": 888
+            },
+            "type": {
+              "decl": "t:apps/unknown-questions.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+              "k": "ref"
+            },
+            "value": null
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#kindOf",
+      "name": "kindOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 23,
+        "end": 896,
+        "file": "apps/unknown-questions.ts",
+        "line": 14,
+        "start": 864
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "args": [
+                    {
+                      "k": "libConst",
+                      "model": "lib:es/undefined#value",
+                      "span": {
+                        "column": 67,
+                        "end": 3929,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 55,
+                        "start": 3920
+                      },
+                      "type": {
+                        "k": "undef"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/unknown-questions.ts#kindOf",
+                  "k": "call",
+                  "span": {
+                    "column": 60,
+                    "end": 3930,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 55,
+                    "start": 3913
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "args": [
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 86,
+                        "end": 3943,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 55,
+                        "start": 3939
+                      },
+                      "type": {
+                        "k": "null"
+                      },
+                      "value": null
+                    }
+                  ],
+                  "callee": "v:apps/unknown-questions.ts#kindOf",
+                  "k": "call",
+                  "span": {
+                    "column": 79,
+                    "end": 3944,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 55,
+                    "start": 3932
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "args": [
+                    {
+                      "k": "libConst",
+                      "model": "lib:es/Number#NaN",
+                      "span": {
+                        "column": 100,
+                        "end": 3963,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 55,
+                        "start": 3953
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/unknown-questions.ts#kindOf",
+                  "k": "call",
+                  "span": {
+                    "column": 93,
+                    "end": 3964,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 55,
+                    "start": 3946
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:v",
+                      "span": {
+                        "column": 120,
+                        "end": 3974,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 55,
+                        "start": 3973
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/unknown-questions.ts#kindOf",
+                  "k": "call",
+                  "span": {
+                    "column": 113,
+                    "end": 3975,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 55,
+                    "start": 3966
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 59,
+              "end": 3976,
+              "file": "apps/unknown-questions.ts",
+              "line": 55,
+              "start": 3912
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#kindsOf",
+      "name": "kindsOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 24,
+        "end": 3976,
+        "file": "apps/unknown-questions.ts",
+        "line": 55,
+        "start": 3877
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "id": "l:k",
+                    "init": {
+                      "arr": {
+                        "k": "var",
+                        "ref": "l:pat'",
+                        "span": {
+                          "column": 99,
+                          "end": 2795,
+                          "file": "apps/unknown-questions.ts",
+                          "line": 39,
+                          "start": 2792
+                        },
+                        "type": {
+                          "elems": [
+                            {
+                              "k": "str"
+                            },
+                            {
+                              "k": "opaque",
+                              "origin": {
+                                "k": "lib",
+                                "name": "unknown"
+                              }
+                            }
+                          ],
+                          "k": "tuple",
+                          "readonly": false
+                        }
+                      },
+                      "index": {
+                        "k": "lit",
+                        "span": {
+                          "column": 100,
+                          "end": 2794,
+                          "file": "apps/unknown-questions.ts",
+                          "line": 39,
+                          "start": 2793
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": 0
+                        },
+                        "value": 0
+                      },
+                      "k": "index",
+                      "span": {
+                        "column": 100,
+                        "end": 2794,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 39,
+                        "start": 2793
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    "k": "let",
+                    "mutable": false,
+                    "name": "k",
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  {
+                    "k": "return",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:k",
+                      "span": {
+                        "column": 107,
+                        "end": 2801,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 39,
+                        "start": 2800
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  }
+                ],
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:pat'",
+                    "name": "pat'",
+                    "type": {
+                      "elems": [
+                        {
+                          "k": "str"
+                        },
+                        {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      ],
+                      "k": "tuple",
+                      "readonly": false
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 98,
+                  "end": 2801,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 39,
+                  "start": 2791
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "elems": [
+                        {
+                          "k": "str"
+                        },
+                        {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      ],
+                      "k": "tuple",
+                      "readonly": false
+                    }
+                  ],
+                  "result": {
+                    "k": "str"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": "Array.map",
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.map",
+            "receiver": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:r",
+                  "span": {
+                    "column": 91,
+                    "end": 2785,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 39,
+                    "start": 2784
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "plain": true,
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                }
+              ],
+              "form": "Object.entries:record",
+              "k": "libCall",
+              "model": "lib:es/ObjectConstructor#entries",
+              "receiver": null,
+              "span": {
+                "column": 76,
+                "end": 2786,
+                "file": "apps/unknown-questions.ts",
+                "line": 39,
+                "start": 2769
+              },
+              "type": {
+                "elem": {
+                  "elems": [
+                    {
+                      "k": "str"
+                    },
+                    {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  ],
+                  "k": "tuple",
+                  "readonly": false
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "span": {
+              "column": 76,
+              "end": 2802,
+              "file": "apps/unknown-questions.ts",
+              "line": 39,
+              "start": 2769
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Array#prototype.map",
+          "lib:es/ObjectConstructor#entries"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/unknown-questions.ts#names",
+      "name": "names",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:r"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:r",
+          "name": "r",
+          "type": {
+            "k": "map",
+            "key": {
+              "k": "str"
+            },
+            "plain": true,
+            "value": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 15,
+        "end": 2802,
+        "file": "apps/unknown-questions.ts",
+        "line": 39,
+        "start": 2708
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "items": [],
+              "k": "array",
+              "span": {
+                "column": 90,
+                "end": 2894,
+                "file": "apps/unknown-questions.ts",
+                "line": 40,
+                "start": 2892
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 60,
+              "end": 2894,
+              "file": "apps/unknown-questions.ts",
+              "line": 40,
+              "start": 2862
+            },
+            "test": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 74,
+                    "end": 2877,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 40,
+                    "start": 2876
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              ],
+              "callee": "v:apps/unknown-questions.ts#isPlainObject",
+              "k": "call",
+              "span": {
+                "column": 60,
+                "end": 2878,
+                "file": "apps/unknown-questions.ts",
+                "line": 40,
+                "start": 2862
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 85,
+                    "end": 2888,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 40,
+                    "start": 2887
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "plain": true,
+                    "value": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                }
+              ],
+              "callee": "v:apps/unknown-questions.ts#names",
+              "k": "call",
+              "span": {
+                "column": 79,
+                "end": 2889,
+                "file": "apps/unknown-questions.ts",
+                "line": 40,
+                "start": 2881
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#namesOf",
+      "name": "namesOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 24,
+        "end": 2895,
+        "file": "apps/unknown-questions.ts",
+        "line": 40,
+        "start": 2826
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "libConst",
+                      "model": "lib:es/Number#NaN",
+                      "span": {
+                        "column": 53,
+                        "end": 4275,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 59,
+                        "start": 4265
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:v",
+                      "span": {
+                        "column": 65,
+                        "end": 4278,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 59,
+                        "start": 4277
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 52,
+                  "end": 4279,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 59,
+                  "start": 4264
+                },
+                "type": {
+                  "elem": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              {
+                "k": "libConst",
+                "model": "lib:es/Number#NaN",
+                "span": {
+                  "column": 69,
+                  "end": 4291,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 59,
+                  "start": 4281
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/unknown-questions.ts#isIn",
+            "k": "call",
+            "span": {
+              "column": 47,
+              "end": 4292,
+              "file": "apps/unknown-questions.ts",
+              "line": 59,
+              "start": 4259
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#nanIn",
+      "name": "nanIn",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 22,
+        "end": 4292,
+        "file": "apps/unknown-questions.ts",
+        "line": 59,
+        "start": 4234
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "libConst",
+                      "model": "lib:es/undefined#value",
+                      "span": {
+                        "column": 54,
+                        "end": 4201,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 58,
+                        "start": 4192
+                      },
+                      "type": {
+                        "k": "undef"
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:v",
+                      "span": {
+                        "column": 65,
+                        "end": 4204,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 58,
+                        "start": 4203
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 53,
+                  "end": 4205,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 58,
+                  "start": 4191
+                },
+                "type": {
+                  "elem": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 69,
+                  "end": 4211,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 58,
+                  "start": 4207
+                },
+                "type": {
+                  "k": "null"
+                },
+                "value": null
+              }
+            ],
+            "callee": "v:apps/unknown-questions.ts#isIn",
+            "k": "call",
+            "span": {
+              "column": 48,
+              "end": 4212,
+              "file": "apps/unknown-questions.ts",
+              "line": 58,
+              "start": 4186
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#nullIn",
+      "name": "nullIn",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 4212,
+        "file": "apps/unknown-questions.ts",
+        "line": 58,
+        "start": 4161
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "items": [
+                      {
+                        "k": "item",
+                        "value": {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 60,
+                                  "end": 4053,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 56,
+                                  "start": 4036
+                                },
+                                "type": {
+                                  "k": "str"
+                                },
+                                "value": "a"
+                              }
+                            },
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 65,
+                                  "end": 4045,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 56,
+                                  "start": 4041
+                                },
+                                "type": {
+                                  "k": "null"
+                                },
+                                "value": null
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 60,
+                            "end": 4053,
+                            "file": "apps/unknown-questions.ts",
+                            "line": 56,
+                            "start": 4036
+                          },
+                          "type": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      },
+                      {
+                        "k": "item",
+                        "value": {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 60,
+                                  "end": 4053,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 56,
+                                  "start": 4036
+                                },
+                                "type": {
+                                  "k": "str"
+                                },
+                                "value": "b"
+                              }
+                            },
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:v",
+                                "span": {
+                                  "column": 74,
+                                  "end": 4051,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 56,
+                                  "start": 4050
+                                },
+                                "type": {
+                                  "k": "opaque",
+                                  "origin": {
+                                    "k": "lib",
+                                    "name": "unknown"
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 60,
+                            "end": 4053,
+                            "file": "apps/unknown-questions.ts",
+                            "line": 56,
+                            "start": 4036
+                          },
+                          "type": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      }
+                    ],
+                    "k": "array",
+                    "span": {
+                      "column": 60,
+                      "end": 4053,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 56,
+                      "start": 4036
+                    },
+                    "type": {
+                      "elem": {
+                        "elems": [
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        ],
+                        "k": "tuple",
+                        "readonly": false
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  }
+                ],
+                "form": "Object.fromEntries:record",
+                "k": "libCall",
+                "model": "lib:es/Object#fromEntries",
+                "receiver": null,
+                "span": {
+                  "column": 60,
+                  "end": 4053,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 56,
+                  "start": 4036
+                },
+                "type": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "plain": true,
+                  "value": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 79,
+                  "end": 4058,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 56,
+                  "start": 4055
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "a"
+                },
+                "value": "a"
+              }
+            ],
+            "callee": "v:apps/unknown-questions.ts#ownValue",
+            "k": "call",
+            "span": {
+              "column": 51,
+              "end": 4059,
+              "file": "apps/unknown-questions.ts",
+              "line": 56,
+              "start": 4027
+            },
+            "type": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Object#fromEntries"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#nullValue",
+      "name": "nullValue",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "span": {
+        "column": 26,
+        "end": 4059,
+        "file": "apps/unknown-questions.ts",
+        "line": 56,
+        "start": 4002
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 67,
+                    "end": 1956,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 29,
+                    "start": 1955
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 73,
+                  "end": 1969,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 29,
+                  "start": 1961
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 85,
+                    "end": 1974,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 29,
+                    "start": 1973
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 91,
+                    "end": 1983,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 29,
+                    "start": 1979
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 85,
+                  "end": 1983,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 29,
+                  "start": 1973
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 60,
+                "end": 1983,
+                "file": "apps/unknown-questions.ts",
+                "line": 29,
+                "start": 1948
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 113,
+                    "end": 2002,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 29,
+                    "start": 2001
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                {
+                  "k": "var",
+                  "ref": "l:k",
+                  "span": {
+                    "column": 116,
+                    "end": 2005,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 29,
+                    "start": 2004
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              ],
+              "form": "Object.hasOwn:unknown",
+              "k": "libCall",
+              "model": "lib:es/ObjectConstructor#hasOwn",
+              "receiver": null,
+              "span": {
+                "column": 99,
+                "end": 2006,
+                "file": "apps/unknown-questions.ts",
+                "line": 29,
+                "start": 1987
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 60,
+              "end": 2006,
+              "file": "apps/unknown-questions.ts",
+              "line": 29,
+              "start": 1948
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ObjectConstructor#hasOwn"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#ownsKey",
+      "name": "ownsKey",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v",
+          "l:k"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:k",
+          "name": "k",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 24,
+        "end": 2006,
+        "file": "apps/unknown-questions.ts",
+        "line": 29,
+        "start": 1912
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "items": [
+                      {
+                        "k": "item",
+                        "value": {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 63,
+                                  "end": 4377,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 60,
+                                  "start": 4355
+                                },
+                                "type": {
+                                  "k": "str"
+                                },
+                                "value": "a"
+                              }
+                            },
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "libConst",
+                                "model": "lib:es/undefined#value",
+                                "span": {
+                                  "column": 68,
+                                  "end": 4369,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 60,
+                                  "start": 4360
+                                },
+                                "type": {
+                                  "k": "undef"
+                                }
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 63,
+                            "end": 4377,
+                            "file": "apps/unknown-questions.ts",
+                            "line": 60,
+                            "start": 4355
+                          },
+                          "type": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      },
+                      {
+                        "k": "item",
+                        "value": {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "lit",
+                                "span": {
+                                  "column": 63,
+                                  "end": 4377,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 60,
+                                  "start": 4355
+                                },
+                                "type": {
+                                  "k": "str"
+                                },
+                                "value": "b"
+                              }
+                            },
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:v",
+                                "span": {
+                                  "column": 82,
+                                  "end": 4375,
+                                  "file": "apps/unknown-questions.ts",
+                                  "line": 60,
+                                  "start": 4374
+                                },
+                                "type": {
+                                  "k": "opaque",
+                                  "origin": {
+                                    "k": "lib",
+                                    "name": "unknown"
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 63,
+                            "end": 4377,
+                            "file": "apps/unknown-questions.ts",
+                            "line": 60,
+                            "start": 4355
+                          },
+                          "type": {
+                            "elems": [
+                              {
+                                "k": "str"
+                              },
+                              {
+                                "k": "opaque",
+                                "origin": {
+                                  "k": "lib",
+                                  "name": "unknown"
+                                }
+                              }
+                            ],
+                            "k": "tuple",
+                            "readonly": false
+                          }
+                        }
+                      }
+                    ],
+                    "k": "array",
+                    "span": {
+                      "column": 63,
+                      "end": 4377,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 60,
+                      "start": 4355
+                    },
+                    "type": {
+                      "elem": {
+                        "elems": [
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        ],
+                        "k": "tuple",
+                        "readonly": false
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  }
+                ],
+                "form": "Object.fromEntries:record",
+                "k": "libCall",
+                "model": "lib:es/Object#fromEntries",
+                "receiver": null,
+                "span": {
+                  "column": 63,
+                  "end": 4377,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 60,
+                  "start": 4355
+                },
+                "type": {
+                  "k": "map",
+                  "key": {
+                    "k": "str"
+                  },
+                  "plain": true,
+                  "value": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 87,
+                  "end": 4382,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 60,
+                  "start": 4379
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "a"
+                },
+                "value": "a"
+              }
+            ],
+            "callee": "v:apps/unknown-questions.ts#ownsKey",
+            "k": "call",
+            "span": {
+              "column": 55,
+              "end": 4383,
+              "file": "apps/unknown-questions.ts",
+              "line": 60,
+              "start": 4347
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Object#fromEntries"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#ownsUndefined",
+      "name": "ownsUndefined",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 30,
+        "end": 4383,
+        "file": "apps/unknown-questions.ts",
+        "line": 60,
+        "start": 4322
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "k": "lit",
+              "span": {
+                "column": 111,
+                "end": 2421,
+                "file": "apps/unknown-questions.ts",
+                "line": 34,
+                "start": 2415
+              },
+              "type": {
+                "k": "lit",
+                "value": "none"
+              },
+              "value": "none"
+            },
+            "k": "cond",
+            "span": {
+              "column": 62,
+              "end": 2421,
+              "file": "apps/unknown-questions.ts",
+              "line": 34,
+              "start": 2366
+            },
+            "test": {
+              "k": "logic",
+              "l": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 76,
+                      "end": 2381,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 34,
+                      "start": 2380
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                ],
+                "callee": "v:apps/unknown-questions.ts#isPlainObject",
+                "k": "call",
+                "span": {
+                  "column": 62,
+                  "end": 2382,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 34,
+                  "start": 2366
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "op": "and",
+              "r": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:v",
+                    "span": {
+                      "column": 96,
+                      "end": 2401,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 34,
+                      "start": 2400
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:k",
+                    "span": {
+                      "column": 99,
+                      "end": 2404,
+                      "file": "apps/unknown-questions.ts",
+                      "line": 34,
+                      "start": 2403
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "form": "Object.hasOwn:unknown",
+                "k": "libCall",
+                "model": "lib:es/ObjectConstructor#hasOwn",
+                "receiver": null,
+                "span": {
+                  "column": 82,
+                  "end": 2405,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 34,
+                  "start": 2386
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 62,
+                "end": 2405,
+                "file": "apps/unknown-questions.ts",
+                "line": 34,
+                "start": 2366
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "arr": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 104,
+                  "end": 2409,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 34,
+                  "start": 2408
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "index": {
+                "k": "var",
+                "ref": "l:k",
+                "span": {
+                  "column": 106,
+                  "end": 2411,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 34,
+                  "start": 2410
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "k": "index",
+              "span": {
+                "column": 104,
+                "end": 2412,
+                "file": "apps/unknown-questions.ts",
+                "line": 34,
+                "start": 2408
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "type": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ObjectConstructor#hasOwn"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#ownValue",
+      "name": "ownValue",
+      "ownership": {
+        "borrowedLocals": [
+          "l:k"
+        ],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:k",
+          "name": "k",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "span": {
+        "column": 25,
+        "end": 2422,
+        "file": "apps/unknown-questions.ts",
+        "line": 34,
+        "start": 2329
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "args": [
+                {
+                  "items": [],
+                  "k": "array",
+                  "span": {
+                    "column": 100,
+                    "end": 2997,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 41,
+                    "start": 2995
+                  },
+                  "type": {
+                    "elem": {
+                      "elems": [
+                        {
+                          "k": "str"
+                        },
+                        {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      ],
+                      "k": "tuple",
+                      "readonly": false
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              ],
+              "form": "Object.fromEntries:record",
+              "k": "libCall",
+              "model": "lib:es/Object#fromEntries",
+              "receiver": null,
+              "span": {
+                "column": 100,
+                "end": 2997,
+                "file": "apps/unknown-questions.ts",
+                "line": 41,
+                "start": 2995
+              },
+              "type": {
+                "k": "map",
+                "key": {
+                  "k": "str"
+                },
+                "plain": true,
+                "value": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 77,
+              "end": 2997,
+              "file": "apps/unknown-questions.ts",
+              "line": 41,
+              "start": 2972
+            },
+            "test": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 91,
+                    "end": 2987,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 41,
+                    "start": 2986
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              ],
+              "callee": "v:apps/unknown-questions.ts#isPlainObject",
+              "k": "call",
+              "span": {
+                "column": 77,
+                "end": 2988,
+                "file": "apps/unknown-questions.ts",
+                "line": 41,
+                "start": 2972
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "k": "var",
+              "ref": "l:v",
+              "span": {
+                "column": 96,
+                "end": 2992,
+                "file": "apps/unknown-questions.ts",
+                "line": 41,
+                "start": 2991
+              },
+              "type": {
+                "k": "map",
+                "key": {
+                  "k": "str"
+                },
+                "plain": true,
+                "value": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              }
+            },
+            "type": {
+              "k": "map",
+              "key": {
+                "k": "str"
+              },
+              "plain": true,
+              "value": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Object#fromEntries"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#recordOf",
+      "name": "recordOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "map",
+        "key": {
+          "k": "str"
+        },
+        "plain": true,
+        "value": {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "unknown"
+          }
+        }
+      },
+      "span": {
+        "column": 25,
+        "end": 2998,
+        "file": "apps/unknown-questions.ts",
+        "line": 41,
+        "start": 2920
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:v",
+                      "span": {
+                        "column": 90,
+                        "end": 1828,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 27,
+                        "start": 1827
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:k",
+                      "span": {
+                        "column": 93,
+                        "end": 1831,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 27,
+                        "start": 1830
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/unknown-questions.ts#hasKey",
+                  "k": "call",
+                  "span": {
+                    "column": 83,
+                    "end": 1832,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 27,
+                    "start": 1820
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:v"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:k",
+                    "name": "k",
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 76,
+                  "end": 1832,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 27,
+                  "start": 1813
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "str"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": "Array.map",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.map",
+            "receiver": {
+              "k": "var",
+              "ref": "v:apps/unknown-questions.ts#NAMES",
+              "span": {
+                "column": 66,
+                "end": 1808,
+                "file": "apps/unknown-questions.ts",
+                "line": 27,
+                "start": 1803
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 66,
+              "end": 1833,
+              "file": "apps/unknown-questions.ts",
+              "line": 27,
+              "start": 1803
+            },
+            "type": {
+              "elem": {
+                "k": "bool"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#standardNames",
+      "name": "standardNames",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "bool"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 30,
+        "end": 1833,
+        "file": "apps/unknown-questions.ts",
+        "line": 27,
+        "start": 1767
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 59,
+                        "end": 4122,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 57,
+                        "start": 4118
+                      },
+                      "type": {
+                        "k": "null"
+                      },
+                      "value": null
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:v",
+                      "span": {
+                        "column": 65,
+                        "end": 4125,
+                        "file": "apps/unknown-questions.ts",
+                        "line": 57,
+                        "start": 4124
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 58,
+                  "end": 4126,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 57,
+                  "start": 4117
+                },
+                "type": {
+                  "elem": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 69,
+                  "end": 4137,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 57,
+                  "start": 4128
+                },
+                "type": {
+                  "k": "undef"
+                }
+              }
+            ],
+            "callee": "v:apps/unknown-questions.ts#isIn",
+            "k": "call",
+            "span": {
+              "column": 53,
+              "end": 4138,
+              "file": "apps/unknown-questions.ts",
+              "line": 57,
+              "start": 4112
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#undefinedIn",
+      "name": "undefinedIn",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 28,
+        "end": 4138,
+        "file": "apps/unknown-questions.ts",
+        "line": 57,
+        "start": 4087
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "args": [
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 85,
+                    "end": 3315,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 46,
+                    "start": 3314
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 1
+                  },
+                  "value": 1
+                }
+              ],
+              "k": "num",
+              "op": "neg",
+              "span": {
+                "column": 84,
+                "end": 3315,
+                "file": "apps/unknown-questions.ts",
+                "line": 46,
+                "start": 3313
+              },
+              "type": {
+                "k": "lit",
+                "value": -1
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 49,
+              "end": 3315,
+              "file": "apps/unknown-questions.ts",
+              "line": 46,
+              "start": 3278
+            },
+            "test": {
+              "arg": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 56,
+                  "end": 3286,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 46,
+                  "start": 3285
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              "k": "typeTest",
+              "op": "typeof",
+              "span": {
+                "column": 62,
+                "end": 3299,
+                "file": "apps/unknown-questions.ts",
+                "line": 46,
+                "start": 3291
+              },
+              "type": {
+                "k": "bool"
+              },
+              "value": "string"
+            },
+            "then": {
+              "k": "field",
+              "name": "length",
+              "obj": {
+                "k": "var",
+                "ref": "l:v",
+                "span": {
+                  "column": 73,
+                  "end": 3303,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 46,
+                  "start": 3302
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 73,
+                "end": 3310,
+                "file": "apps/unknown-questions.ts",
+                "line": 46,
+                "start": 3302
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#unitsOf",
+      "name": "unitsOf",
+      "ownership": {
+        "borrowedLocals": [
+          "l:v"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 24,
+        "end": 3316,
+        "file": "apps/unknown-questions.ts",
+        "line": 46,
+        "start": 3253
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "items": [],
+              "k": "array",
+              "span": {
+                "column": 119,
+                "end": 2244,
+                "file": "apps/unknown-questions.ts",
+                "line": 31,
+                "start": 2242
+              },
+              "type": {
+                "elem": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 62,
+              "end": 2244,
+              "file": "apps/unknown-questions.ts",
+              "line": 31,
+              "start": 2185
+            },
+            "test": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 69,
+                    "end": 2193,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 31,
+                    "start": 2192
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 75,
+                  "end": 2206,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 31,
+                  "start": 2198
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 87,
+                    "end": 2211,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 31,
+                    "start": 2210
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 93,
+                    "end": 2220,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 31,
+                    "start": 2216
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 87,
+                  "end": 2220,
+                  "file": "apps/unknown-questions.ts",
+                  "line": 31,
+                  "start": 2210
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 62,
+                "end": 2220,
+                "file": "apps/unknown-questions.ts",
+                "line": 31,
+                "start": 2185
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:v",
+                  "span": {
+                    "column": 114,
+                    "end": 2238,
+                    "file": "apps/unknown-questions.ts",
+                    "line": 31,
+                    "start": 2237
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                }
+              ],
+              "form": "Object.values:unknown",
+              "k": "libCall",
+              "model": "lib:es/ObjectConstructor#values",
+              "receiver": null,
+              "span": {
+                "column": 100,
+                "end": 2239,
+                "file": "apps/unknown-questions.ts",
+                "line": 31,
+                "start": 2223
+              },
+              "type": {
+                "elem": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "type": {
+              "elem": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ObjectConstructor#values"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/unknown-questions.ts#valuesOf",
+      "name": "valuesOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:v"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "unknown"
+          }
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 25,
+        "end": 2245,
+        "file": "apps/unknown-questions.ts",
+        "line": 31,
+        "start": 2148
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/unknown-questions.ts",
+  "types": [
+    {
+      "id": "t:apps/unknown-questions.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "k": "enum",
+      "members": [
+        "bigint",
+        "boolean",
+        "function",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "undefined"
+      ],
+      "name": "EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "span": {
+        "column": 69,
+        "end": 792,
+        "file": "apps/unknown-questions.ts",
+        "line": 12,
+        "start": 784
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/unknown-questions.ts#Record-2d9b305be449",
+      "k": "record",
+      "name": "Record-2d9b305be449",
+      "span": {
+        "column": 94,
+        "end": 810,
+        "file": "apps/unknown-questions.ts",
+        "line": 12,
+        "start": 809
+      }
+    }
+  ]
+}
+

@@ -75,7 +75,7 @@ const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly
  * accept only a `map` marked `plain`. A `tsir/0.2` document never carries the marker (`withoutPlainMarkers`), and an
  * unmarked `map` is an ES `Map`, over which no form accepts the call, so a golden holding one (since T-P6-74:
  * `apps/field-path-project.ts`, whose `projectRec` and `project` build records with `Object.entries` and
- * `Object.fromEntries`) has no `tsir/0.2` spelling. (b) re-derives every other golden; (b') holds these to the refusal,
+ * `Object.fromEntries`, and `apps/unknown-questions.ts`, with an object literal at a `Record`) has no `tsir/0.2` spelling. (b) re-derives every other golden; (b') holds these to the refusal,
  * their other forms to the checker-free derivation, and their `:record` forms to it over the marked types. */
 const PLAIN_MARKER_FORMS: ReadonlySet<unknown> = new Set(["Object.entries:record", "Object.fromEntries:record"])
 const holdsPlainMarkerForm = (module: unknown): boolean => libCalls(module).some((call) => PLAIN_MARKER_FORMS.has(call["form"]))
@@ -203,7 +203,7 @@ describe("a tsir/0.2 document reads losslessly: the derived form is the recorded
     let others = 0
     let records = 0
     for (const name of plainMarkerNames) {
-      expect(() => decodeTsirModule(TSIR_0_2, stripForms(goldens.get(name)), { types: allTypes }), name).toThrow(/libCall lib:es\/ObjectConstructor#(?:entries|fromEntries) at [^:]+:\d+: no call form accepts this call \(an `Object\.(?:entries|fromEntries)` (?:operand|result) that is not a string-keyed plain object/)
+      expect(() => decodeTsirModule(TSIR_0_2, stripForms(goldens.get(name)), { types: allTypes }), name).toThrow(/libCall lib:es\/Object(?:Constructor)?#(?:entries|fromEntries) at [^:]+:\d+: no call form accepts this call \(an `Object\.(?:entries|fromEntries)` (?:operand|result) that is not a string-keyed plain object/)
       for (const call of libCalls(goldens.get(name))) {
         if (isPkg(call) || PLAIN_MARKER_FORMS.has(call["form"])) continue
         expect(derivedForm(call as never, unmarked), `${name}: ${String(call["model"])}`).toBe(call["form"])

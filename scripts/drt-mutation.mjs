@@ -248,6 +248,104 @@ def unknownIncludesNullish (xs : List TsLean.Unknown) (v : TsLean.Unknown) : JsR
   | .undef => pure (xs.any (fun x => TsLean.Unknown.isUndef x || TsLean.Unknown.isNull x))
   | _ => TsLean.Unknown.includes xs v
 
+/-! T-P6-421: a wrong answer to each question to an \`unknown\` value; \`MODEL_MUTANTS\` says which. -/
+
+def unknownTypeofNull (v : TsLean.Unknown) : JsString :=
+  match v with | .null => JsString.ofString "null" | v => TsLean.Unknown.typeOf v
+
+def unknownTypeofArr (v : TsLean.Unknown) : JsString :=
+  match v with | .arr _ => JsString.ofString "array" | v => TsLean.Unknown.typeOf v
+
+def unknownTypeofUndef (v : TsLean.Unknown) : JsString :=
+  match v with | .undef => JsString.ofString "object" | v => TsLean.Unknown.typeOf v
+
+def unknownTypeofNaN (v : TsLean.Unknown) : JsString :=
+  match v with | .num .nan => JsString.ofString "undefined" | v => TsLean.Unknown.typeOf v
+
+def unknownIsArrayEmpty (v : TsLean.Unknown) : Bool :=
+  match v with | .arr [] => false | v => TsLean.Unknown.isArray v
+
+def unknownIsArrayEmptyObj (v : TsLean.Unknown) : Bool :=
+  match v with | .obj [] => true | v => TsLean.Unknown.isArray v
+
+def unknownIsArrayLengthObj (v : TsLean.Unknown) : Bool :=
+  match v with | .obj fs => fs.any (fun p => p.1 == JsString.ofString "0") | v => TsLean.Unknown.isArray v
+
+def unknownIsNullLoose (v : TsLean.Unknown) : Bool :=
+  match v with | .undef => true | v => TsLean.Unknown.isNull v
+
+def unknownIsNullFalsy (v : TsLean.Unknown) : Bool :=
+  match v with | .bool false => true | .num (.int 0) => true | .str s => s.units.size == 0 | v => TsLean.Unknown.isNull v
+
+def unknownIsUndefLoose (v : TsLean.Unknown) : Bool :=
+  match v with | .null => true | v => TsLean.Unknown.isUndef v
+
+def unknownGetPropFirst (v : TsLean.Unknown) (k : JsString) : JsResult ε TsLean.Unknown :=
+  match v with | .obj ((_, x) :: _) => pure x | v => TsLean.Unknown.getProp v k
+
+def unknownGetPropMissing (v : TsLean.Unknown) (k : JsString) : JsResult ε TsLean.Unknown :=
+  match v with | .obj fs => pure (match fs.find? (fun p => decide (p.1 = k)) with | some p => p.2 | none => .undef) | v => TsLean.Unknown.getProp v k
+
+def unknownGetPropProto (v : TsLean.Unknown) (k : JsString) : JsResult ε TsLean.Unknown :=
+  if k = JsString.ofString "__proto__" then pure .undef else TsLean.Unknown.getProp v k
+
+def unknownGetPropNullUndef (v : TsLean.Unknown) (k : JsString) : JsResult ε TsLean.Unknown :=
+  do let r ← TsLean.Unknown.getProp v k; pure (match r with | .null => .undef | r => r)
+
+def unknownHasOwnChain (v : TsLean.Unknown) (k : JsString) : JsResult ε Bool :=
+  do let r ← TsLean.Unknown.hasOwn v k; pure (r || TsLean.Unknown.objectPrototypeKeys.any (fun s => decide (JsString.ofString s = k)))
+
+def unknownHasOwnUndef (v : TsLean.Unknown) (k : JsString) : JsResult ε Bool :=
+  match v with | .obj fs => pure (fs.any (fun p => decide (p.1 = k) && !TsLean.Unknown.isUndef p.2)) | v => TsLean.Unknown.hasOwn v k
+
+def unknownHasOwnProto (v : TsLean.Unknown) (k : JsString) : JsResult ε Bool :=
+  if k = JsString.ofString "__proto__" then pure false else TsLean.Unknown.hasOwn v k
+
+def unknownKeysDropLast (v : TsLean.Unknown) : JsResult ε (List JsString) :=
+  do let r ← TsLean.Unknown.keys v; pure r.dropLast
+
+def unknownKeysReverse (v : TsLean.Unknown) : JsResult ε (List JsString) :=
+  do let r ← TsLean.Unknown.keys v; pure r.reverse
+
+def unknownKeysNoProto (v : TsLean.Unknown) : JsResult ε (List JsString) :=
+  do let r ← TsLean.Unknown.keys v; pure (r.filter (fun k => k != JsString.ofString "__proto__"))
+
+def unknownValuesDropLast (v : TsLean.Unknown) : JsResult ε (List TsLean.Unknown) :=
+  do let r ← TsLean.Unknown.values v; pure r.dropLast
+
+def unknownValuesNoUndef (v : TsLean.Unknown) : JsResult ε (List TsLean.Unknown) :=
+  do let r ← TsLean.Unknown.values v; pure (r.filter (fun x => !TsLean.Unknown.isUndef x))
+
+def unknownAsObjNoProto (v : TsLean.Unknown) : Option (JsMap TsLean.Unknown) :=
+  match v with | .obj fs => TsLean.Unknown.asObj (.obj (fs.filter (fun p => p.1 != JsString.ofString "__proto__"))) | v => TsLean.Unknown.asObj v
+
+def unknownAsObjReverse (v : TsLean.Unknown) : Option (JsMap TsLean.Unknown) :=
+  match v with | .obj fs => TsLean.Unknown.asObj (.obj fs.reverse) | v => TsLean.Unknown.asObj v
+
+def unknownIncludesStructural (xs : List TsLean.Unknown) (v : TsLean.Unknown) : JsResult ε Bool :=
+  pure (xs.any (· == v))
+
+def unknownIncludesFirst (xs : List TsLean.Unknown) (v : TsLean.Unknown) : JsResult ε Bool :=
+  TsLean.Unknown.includes (xs.take 1) v
+
+def unknownHasPropertyOwnOnly (v : TsLean.Unknown) (k : JsString) : Option Bool :=
+  match v with | .obj fs => some (fs.any (fun p => decide (p.1 = k))) | v => TsLean.Unknown.hasProperty v k
+
+def unknownHasPropertyProtoOnly (v : TsLean.Unknown) (k : JsString) : Option Bool :=
+  match v with | .obj _ => some (TsLean.Unknown.objectPrototypeKeys.any (fun s => decide (JsString.ofString s = k))) | v => TsLean.Unknown.hasProperty v k
+
+def unknownHasPropertyUndef (v : TsLean.Unknown) (k : JsString) : Option Bool :=
+  match v with | .obj fs => some (fs.any (fun p => decide (p.1 = k) && !TsLean.Unknown.isUndef p.2) || TsLean.Unknown.objectPrototypeKeys.any (fun s => decide (JsString.ofString s = k))) | v => TsLean.Unknown.hasProperty v k
+
+def unknownHasPropertyNoProto (v : TsLean.Unknown) (k : JsString) : Option Bool :=
+  if k = JsString.ofString "__proto__" then (match v with | .obj fs => some (fs.any (fun p => decide (p.1 = k))) | v => TsLean.Unknown.hasProperty v k) else TsLean.Unknown.hasProperty v k
+
+def unknownHasPropertyAlways (v : TsLean.Unknown) (k : JsString) : Option Bool :=
+  match v with | .obj _ => some true | v => TsLean.Unknown.hasProperty v k
+
+def unknownIncludesNullishOther (xs : List TsLean.Unknown) (v : TsLean.Unknown) : JsResult ε Bool :=
+  match v with | .null => pure (xs.any (fun x => TsLean.Unknown.isUndef x || TsLean.Unknown.isNull x)) | v => TsLean.Unknown.includes xs v
+
 /-- A number \`===\` emitted as \`!==\`. -/
 def strictNe (a b : JsNum) : JsResult ε Bool := do
   let r ← TsLean.JsNum.strictEq a b
@@ -270,6 +368,39 @@ export const MODEL_MUTANTS = [
   // T-P6-412: two defects of a value typed `unknown` that a first generator did not see in 5,800 cases.
   { op: "unknown-includes-no-nan", target: "TsLean.Unknown.includes", replacement: "TsLeanCorpus.Mutant.unknownIncludesNoNaN", bug: "includes of unknown values with strict NaN equality" },
   { op: "unknown-includes-nullish", target: "TsLean.Unknown.includes", replacement: "TsLeanCorpus.Mutant.unknownIncludesNullish", bug: "includes of unknown values takes null for undefined" },
+  // T-P6-421: a defect of each question to an `unknown`; `fixtures/apps/unknown-questions.ts` asks each on its own.
+  { op: "unknown-typeof-null", target: "TsLean.Unknown.typeOf", replacement: "TsLeanCorpus.Mutant.unknownTypeofNull", bug: 'typeof null is "null"' },
+  { op: "unknown-typeof-arr", target: "TsLean.Unknown.typeOf", replacement: "TsLeanCorpus.Mutant.unknownTypeofArr", bug: 'typeof [] is "array"' },
+  { op: "unknown-typeof-undef", target: "TsLean.Unknown.typeOf", replacement: "TsLeanCorpus.Mutant.unknownTypeofUndef", bug: 'typeof undefined is "object"' },
+  { op: "unknown-typeof-na-n", target: "TsLean.Unknown.typeOf", replacement: "TsLeanCorpus.Mutant.unknownTypeofNaN", bug: 'typeof NaN is "undefined"' },
+  { op: "unknown-is-array-empty", target: "TsLean.Unknown.isArray", replacement: "TsLeanCorpus.Mutant.unknownIsArrayEmpty", bug: 'Array.isArray([]) is false' },
+  { op: "unknown-is-array-empty-obj", target: "TsLean.Unknown.isArray", replacement: "TsLeanCorpus.Mutant.unknownIsArrayEmptyObj", bug: 'Array.isArray({}) is true' },
+  { op: "unknown-is-array-length-obj", target: "TsLean.Unknown.isArray", replacement: "TsLeanCorpus.Mutant.unknownIsArrayLengthObj", bug: 'an object with the key "0" is a list' },
+  { op: "unknown-is-null-loose", target: "TsLean.Unknown.isNull", replacement: "TsLeanCorpus.Mutant.unknownIsNullLoose", bug: 'v === null holds of undefined' },
+  { op: "unknown-is-null-falsy", target: "TsLean.Unknown.isNull", replacement: "TsLeanCorpus.Mutant.unknownIsNullFalsy", bug: 'v === null holds of false, 0 and ""' },
+  { op: "unknown-is-undef-loose", target: "TsLean.Unknown.isUndef", replacement: "TsLeanCorpus.Mutant.unknownIsUndefLoose", bug: 'v === undefined holds of null' },
+  { op: "unknown-get-prop-first", target: "TsLean.Unknown.getProp", replacement: "TsLeanCorpus.Mutant.unknownGetPropFirst", bug: 'v[k] is the first value of the object' },
+  { op: "unknown-get-prop-missing", target: "TsLean.Unknown.getProp", replacement: "TsLeanCorpus.Mutant.unknownGetPropMissing", bug: 'v[k] of a key that is not there is undefined, "toString" too' },
+  { op: "unknown-get-prop-proto", target: "TsLean.Unknown.getProp", replacement: "TsLeanCorpus.Mutant.unknownGetPropProto", bug: 'v["__proto__"] of an own key is undefined' },
+  { op: "unknown-get-prop-null-undef", target: "TsLean.Unknown.getProp", replacement: "TsLeanCorpus.Mutant.unknownGetPropNullUndef", bug: 'a null read by its key is undefined' },
+  { op: "unknown-has-own-chain", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnChain", bug: 'Object.hasOwn finds the names of Object.prototype' },
+  { op: "unknown-has-own-undef", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnUndef", bug: 'Object.hasOwn does not find a key that holds undefined' },
+  { op: "unknown-has-own-proto", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnProto", bug: 'Object.hasOwn never finds "__proto__"' },
+  { op: "unknown-keys-drop-last", target: "TsLean.Unknown.keys", replacement: "TsLeanCorpus.Mutant.unknownKeysDropLast", bug: 'Object.keys leaves out the last key' },
+  { op: "unknown-keys-reverse", target: "TsLean.Unknown.keys", replacement: "TsLeanCorpus.Mutant.unknownKeysReverse", bug: 'Object.keys in the reverse order' },
+  { op: "unknown-keys-no-proto", target: "TsLean.Unknown.keys", replacement: "TsLeanCorpus.Mutant.unknownKeysNoProto", bug: 'Object.keys leaves out "__proto__"' },
+  { op: "unknown-values-drop-last", target: "TsLean.Unknown.values", replacement: "TsLeanCorpus.Mutant.unknownValuesDropLast", bug: 'Object.values leaves out the last value' },
+  { op: "unknown-values-no-undef", target: "TsLean.Unknown.values", replacement: "TsLeanCorpus.Mutant.unknownValuesNoUndef", bug: 'Object.values leaves out undefined' },
+  { op: "unknown-as-obj-no-proto", target: "TsLean.Unknown.asObj", replacement: "TsLeanCorpus.Mutant.unknownAsObjNoProto", bug: 'an object read as a Record loses its key "__proto__"' },
+  { op: "unknown-as-obj-reverse", target: "TsLean.Unknown.asObj", replacement: "TsLeanCorpus.Mutant.unknownAsObjReverse", bug: 'an object read as a Record has its keys in the reverse order' },
+  { op: "unknown-includes-structural", target: "TsLean.Unknown.includes", replacement: "TsLeanCorpus.Mutant.unknownIncludesStructural", bug: 'includes compares two objects by their contents' },
+  { op: "unknown-includes-first", target: "TsLean.Unknown.includes", replacement: "TsLeanCorpus.Mutant.unknownIncludesFirst", bug: 'includes looks at the first element only' },
+  { op: "unknown-has-property-own-only", target: "TsLean.Unknown.hasProperty", replacement: "TsLeanCorpus.Mutant.unknownHasPropertyOwnOnly", bug: 'k in v finds own keys only' },
+  { op: "unknown-has-property-proto-only", target: "TsLean.Unknown.hasProperty", replacement: "TsLeanCorpus.Mutant.unknownHasPropertyProtoOnly", bug: 'k in v finds the names of Object.prototype only' },
+  { op: "unknown-has-property-undef", target: "TsLean.Unknown.hasProperty", replacement: "TsLeanCorpus.Mutant.unknownHasPropertyUndef", bug: 'k in v does not find a key that holds undefined' },
+  { op: "unknown-has-property-no-proto", target: "TsLean.Unknown.hasProperty", replacement: "TsLeanCorpus.Mutant.unknownHasPropertyNoProto", bug: '"__proto__" in v is false' },
+  { op: "unknown-has-property-always", target: "TsLean.Unknown.hasProperty", replacement: "TsLeanCorpus.Mutant.unknownHasPropertyAlways", bug: 'k in v is always true' },
+  { op: "unknown-includes-nullish-other", target: "TsLean.Unknown.includes", replacement: "TsLeanCorpus.Mutant.unknownIncludesNullishOther", bug: 'includes takes undefined for null' },
   { op: "find-right-to-left", target: "TsLean.Array.findM", replacement: "TsLeanCorpus.Mutant.findMRightToLeft", bug: "left-to-right evaluation reordered: find scans from the right" },
 ]
 

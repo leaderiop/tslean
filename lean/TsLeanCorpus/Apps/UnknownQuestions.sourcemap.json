@@ -1,0 +1,497 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "leanLine": 11,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 69,
+        "end": 792,
+        "file": "apps/unknown-questions.ts",
+        "line": 12,
+        "start": 784
+      },
+      "tsirId": "t:apps/unknown-questions.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined"
+    },
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.NAMES",
+      "leanLine": 29,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1737,
+        "file": "apps/unknown-questions.ts",
+        "line": 23,
+        "start": 1480
+      },
+      "tsirId": "v:apps/unknown-questions.ts#NAMES"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 94,
+        "end": 810,
+        "file": "apps/unknown-questions.ts",
+        "line": 12,
+        "start": 809
+      },
+      "tsirId": "t:apps/unknown-questions.ts#Record-2d9b305be449"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.anyValue",
+      "leanLine": 33,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2615,
+        "file": "apps/unknown-questions.ts",
+        "line": 36,
+        "start": 2545
+      },
+      "tsirId": "v:apps/unknown-questions.ts#anyValue"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.elementsOf",
+      "leanLine": 42,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 3130,
+        "file": "apps/unknown-questions.ts",
+        "line": 44,
+        "start": 3072
+      },
+      "tsirId": "v:apps/unknown-questions.ts#elementsOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.firstOf",
+      "leanLine": 51,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 3229,
+        "file": "apps/unknown-questions.ts",
+        "line": 45,
+        "start": 3154
+      },
+      "tsirId": "v:apps/unknown-questions.ts#firstOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.hasKey",
+      "leanLine": 65,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 1276,
+        "file": "apps/unknown-questions.ts",
+        "line": 20,
+        "start": 1174
+      },
+      "tsirId": "v:apps/unknown-questions.ts#hasKey"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.hasToString",
+      "leanLine": 73,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1404,
+        "file": "apps/unknown-questions.ts",
+        "line": 21,
+        "start": 1304
+      },
+      "tsirId": "v:apps/unknown-questions.ts#hasToString"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.hasUndefined",
+      "leanLine": 81,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 29,
+        "end": 4472,
+        "file": "apps/unknown-questions.ts",
+        "line": 61,
+        "start": 4412
+      },
+      "tsirId": "v:apps/unknown-questions.ts#hasUndefined"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isIn",
+      "leanLine": 85,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 21,
+        "end": 3742,
+        "file": "apps/unknown-questions.ts",
+        "line": 52,
+        "start": 3679
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isIn"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isList",
+      "leanLine": 89,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 1086,
+        "file": "apps/unknown-questions.ts",
+        "line": 17,
+        "start": 1045
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isList"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isNull",
+      "leanLine": 92,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 954,
+        "file": "apps/unknown-questions.ts",
+        "line": 15,
+        "start": 919
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isNull"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isNumber",
+      "leanLine": 95,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 3500,
+        "file": "apps/unknown-questions.ts",
+        "line": 48,
+        "start": 3432
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isNumber"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isPlainObject",
+      "leanLine": 30,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 840,
+        "file": "apps/unknown-questions.ts",
+        "line": 12,
+        "start": 738
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isPlainObject"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isText",
+      "leanLine": 104,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 3407,
+        "file": "apps/unknown-questions.ts",
+        "line": 47,
+        "start": 3339
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isText"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isTrue",
+      "leanLine": 112,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 3575,
+        "file": "apps/unknown-questions.ts",
+        "line": 49,
+        "start": 3523
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isTrue"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isTruthyText",
+      "leanLine": 120,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 29,
+        "end": 3657,
+        "file": "apps/unknown-questions.ts",
+        "line": 50,
+        "start": 3604
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isTruthyText"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.isUndefined",
+      "leanLine": 128,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1022,
+        "file": "apps/unknown-questions.ts",
+        "line": 16,
+        "start": 982
+      },
+      "tsirId": "v:apps/unknown-questions.ts#isUndefined"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.itself",
+      "leanLine": 131,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 4522,
+        "file": "apps/unknown-questions.ts",
+        "line": 63,
+        "start": 4496
+      },
+      "tsirId": "v:apps/unknown-questions.ts#itself"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.keysOf",
+      "leanLine": 134,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 2123,
+        "file": "apps/unknown-questions.ts",
+        "line": 30,
+        "start": 2029
+      },
+      "tsirId": "v:apps/unknown-questions.ts#keysOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.kindOf",
+      "leanLine": 142,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 896,
+        "file": "apps/unknown-questions.ts",
+        "line": 14,
+        "start": 864
+      },
+      "tsirId": "v:apps/unknown-questions.ts#kindOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.kindsOf",
+      "leanLine": 145,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 3976,
+        "file": "apps/unknown-questions.ts",
+        "line": 55,
+        "start": 3877
+      },
+      "tsirId": "v:apps/unknown-questions.ts#kindsOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.names",
+      "leanLine": 152,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 15,
+        "end": 2802,
+        "file": "apps/unknown-questions.ts",
+        "line": 39,
+        "start": 2708
+      },
+      "tsirId": "v:apps/unknown-questions.ts#names"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.namesOf",
+      "leanLine": 158,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 2895,
+        "file": "apps/unknown-questions.ts",
+        "line": 40,
+        "start": 2826
+      },
+      "tsirId": "v:apps/unknown-questions.ts#namesOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.nanIn",
+      "leanLine": 168,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 22,
+        "end": 4292,
+        "file": "apps/unknown-questions.ts",
+        "line": 59,
+        "start": 4234
+      },
+      "tsirId": "v:apps/unknown-questions.ts#nanIn"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.nullIn",
+      "leanLine": 172,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 4212,
+        "file": "apps/unknown-questions.ts",
+        "line": 58,
+        "start": 4161
+      },
+      "tsirId": "v:apps/unknown-questions.ts#nullIn"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.nullValue",
+      "leanLine": 190,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 4059,
+        "file": "apps/unknown-questions.ts",
+        "line": 56,
+        "start": 4002
+      },
+      "tsirId": "v:apps/unknown-questions.ts#nullValue"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownValue",
+      "leanLine": 176,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2422,
+        "file": "apps/unknown-questions.ts",
+        "line": 34,
+        "start": 2329
+      },
+      "tsirId": "v:apps/unknown-questions.ts#ownValue"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownsKey",
+      "leanLine": 194,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 2006,
+        "file": "apps/unknown-questions.ts",
+        "line": 29,
+        "start": 1912
+      },
+      "tsirId": "v:apps/unknown-questions.ts#ownsKey"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownsUndefined",
+      "leanLine": 202,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 4383,
+        "file": "apps/unknown-questions.ts",
+        "line": 60,
+        "start": 4322
+      },
+      "tsirId": "v:apps/unknown-questions.ts#ownsUndefined"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.recordOf",
+      "leanLine": 206,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2998,
+        "file": "apps/unknown-questions.ts",
+        "line": 41,
+        "start": 2920
+      },
+      "tsirId": "v:apps/unknown-questions.ts#recordOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.standardNames",
+      "leanLine": 215,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 1833,
+        "file": "apps/unknown-questions.ts",
+        "line": 27,
+        "start": 1767
+      },
+      "tsirId": "v:apps/unknown-questions.ts#standardNames"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.undefinedIn",
+      "leanLine": 221,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 4138,
+        "file": "apps/unknown-questions.ts",
+        "line": 57,
+        "start": 4087
+      },
+      "tsirId": "v:apps/unknown-questions.ts#undefinedIn"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.unitsOf",
+      "leanLine": 225,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 3316,
+        "file": "apps/unknown-questions.ts",
+        "line": 46,
+        "start": 3253
+      },
+      "tsirId": "v:apps/unknown-questions.ts#unitsOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.UnknownQuestions.valuesOf",
+      "leanLine": 234,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2245,
+        "file": "apps/unknown-questions.ts",
+        "line": 31,
+        "start": 2148
+      },
+      "tsirId": "v:apps/unknown-questions.ts#valuesOf"
+    }
+  ],
+  "module": "apps/unknown-questions.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}
