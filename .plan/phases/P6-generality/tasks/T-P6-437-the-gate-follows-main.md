@@ -3,7 +3,7 @@ id: T-P6-437
 title: "gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T21:43Z
 size: S
@@ -18,7 +18,7 @@ touches:
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
-evidence: []
+evidence: ["commit 422ae3a1a", "commit 5926bedea", "commit 18477be6c", "commit cf9d6455e"]
 ccr: null
 ---
 
@@ -45,7 +45,7 @@ Every landing of code makes each other branch rebase by hand and start its gate 
 - [x] Rows in repositories of their own: main gains code that breaks nothing, that breaks the branch, that conflicts; main moves during the second gate; both sides change a setting
 - [x] Hand mutants of each refusal
 - [x] The cost of a second gate for merges since 2026-12-24, by the checks that become old
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -86,3 +86,9 @@ Every landing of code makes each other branch rebase by hand and start its gate 
 - **PROTOCOL §9.2:** rule 5 says that a reopened task starts a new branch from main and applies its reverted commits again; rule 3 names the stop.
 - **Also:** the message about an unfinished rebase comes before the task is read, so `--merge` without `--task` gives it too.
 - **Tests:** the 50 rows of `tests/gate.test.ts` about rebasing and landing are green; the whole file (108 rows) was not run in one go since the change, the machine is kept free for the joint gate. Nine hand mutants, all killed. `tests/check-plan.test.ts` before and after the text of PROTOCOL: the same single red row, "loads both roots", for the missing task file of T-P6-433.
+
+### 2026-12-28T00:40Z · a091-successor · review → done
+- **review: approved, a091-successor** (a23725fad9c9aea9e), the code at cdb594997, the landing at 4c3cdb28d. `git range-diff` read: the code of `scripts/` is the same, four commits differ in the task file and in the lines of `tests/gate.test.ts` where T-P6-433 has a row too.
+- **Attacked with scripts of my own, in repositories of their own, in three rounds.** Lost at 582be7810: the content of a merge commit, and a pick that main had reverted; a person's own rebase was ended; a child merged after `kill -9` of its parent. Lost at 4c5e1b22c: a landing that main reverted, under the same commit. At cdb594997: a revert, one line taken back by hand and a pick under another commit are refused; a landing beside it, a landing applied again and `--without` are merged. In every kill and race main, the branch, the lock and the objects of git stayed whole.
+- **Two limits I accept**: a landing whose subject does not begin with the task is not seen, and another landing that adds lines beside those of an earlier one stops the gate without need. The handoff names the first; `--without` answers the second.
+- **Not run by me**: the hand mutants of the author, and a merge of a real branch that main has overtaken with code.
