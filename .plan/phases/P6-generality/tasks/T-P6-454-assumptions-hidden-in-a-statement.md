@@ -3,7 +3,7 @@ id: T-P6-454
 title: "The report leaves out an assumption on an external when the statement holds it in a definition, in the type of an input or in its conclusion, or calls it a premise"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T01:11Z
 size: M
@@ -60,10 +60,25 @@ Right today: private definitions, predicates and opaques of a proof library. The
 5. `closure` goes by module.
 
 ## Acceptance criteria
-- [ ] Rows, each red on main or stated as right today: the five forms, a structure, an instance, an inductive predicate, `∃`, `¬`, `let`, a `Subtype` in the result, a hypothesis under two binders, a hypothesis false in itself (`safe 0 = false`).
-- [ ] What the report says of a hypothesis that is false in itself is written down.
-- [ ] Each change in what is reported of the corpus is listed (0 expected).
-- [ ] EL-COMP-013 §5 states the rule.
+- [x] Rows, each red on main or stated as right today: the five forms, a structure, an instance, an inductive predicate, `∃`, `¬`, `let`, a `Subtype` in the result, a hypothesis under two binders, a hypothesis false in itself (`safe 0 = false`).
+- [x] What the report says of a hypothesis that is false in itself is written down.
+- [x] Each change in what is reported of the corpus is listed (0 expected).
+- [x] EL-COMP-013 §3 states the rule.
 
 ## Out of scope
 Deciding whether a hypothesis is false or contradicts another.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T03:41Z · obj-O9 · ready for review
+- Did: the walk over a statement (`introspect.ts`) follows every definition of the generated library, the proof library and `TsLean`, by module. An external counts as assumed at every place except the ones that are certain to be a mention: the way from the conclusion through `∀`, `∃`, `let` and `∧` to the two values of `=`, `≠`, `≤`, `<`. What is not followed is named: "it may be inside C (not followed)". The printed report has a line for each theorem that assumes or mentions an external. EL-COMP-013 §3 has the rule (the task said §5).
+- A hypothesis that is false in itself (`safe 0 = false`) is listed as an assumption and the theorem stays PROVEN; that nobody checked whether it can hold is a line under O9 in OBJECTIVES.md.
+- A condition written as data (`(!safe n || claim n) = true`) is no assumption in the report; the external is named as mentioned, in the text and in `externals`.
+- Found in review and repaired: `∃` that names the answer, `∨`, a predicate of the toolchain over the answer; and two assumptions that Lean prints alike shared one entry of the register, which named the externals of the first. Lean compares the propositions now. The same proposition with other names for its variables still gets two entries.
+- Branch: `tsl/T-P6-454`, head d15f32d93407198c2a8821f1bd92a107b403f786.
+- Acceptance: `statement-assumptions.test.ts` → 76 passed; red on main first (26 of the first 35 failed). 24 other files, all that read an answer of Lean → 752 passed at d155c394b, whose source is that of this head. `tsc`, `check-ccr`, `check-lean-seam`, `check-front-hygiene` → exit 0. No whole suite: the gate runs them.
+- Corpus: 0 changes; the report and the digest are byte for byte those of main (956 theorems, 399 declarations).
+- Probes: 46 mutants, 45 killed. Four survived a first run and got a row: `walk-fails` (a statement that exceeds the recursion limit of Lean), `prop-in-value`, `predicate-in-value`, `no-types`. `inside-not-in-key` survives: it hides nothing, an entry only gets a number that it does not need.
+- Deviations: c80bbbb16 was approved while four test files crashed on it, because their stand-ins for the answer of Lean lacked the new field. Repaired in 61108dd0c.
+- Flakes: none
