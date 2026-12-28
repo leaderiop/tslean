@@ -45,7 +45,7 @@ export function presentFunction(id: string, ctx: DeclarationScope): Emission | u
   if (declared.k !== "option" || isOptionType(given) || isNilType(given)) return undefined
   // The place that reads it says the error type: a field of a record has another one than the constant around it.
   const option = optionRef(id, ctx, "_")
-  return pure(raw(`(_root_.Option.get ${declared.none === "both" ? `(TsLean.Nilable.val? ${option})` : option} rfl)`))
+  return pure(raw(`(_root_.Option.get ${declared.none === "both" ? `(TsLean.Nilable.val? ${option})` : option} _root_.rfl)`))
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */

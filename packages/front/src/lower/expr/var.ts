@@ -3,11 +3,12 @@ import { crossAwaitStateRefusal } from "../../adapters/async.ts"
 import { lowerTagReference } from "../../adapters/effect.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { carrierNameType, elementNameType, localOf, refuseExpr, resolveModuleDecl } from "../context.ts"
+import { typeDiagnostic } from "../../types/codes.ts"
+import { carrierNameType, elementNameType, localOf, namesFunction, refuseExpr, resolveModuleDecl } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { refuseElementName, useTakesAbsent } from "./absentable.ts"
 import { libConst, libConstOf } from "./lib-const.ts"
-import { ctxSpan, deferredType, typeAt, typeAtHandle } from "./lowered.ts"
+import { ctxSpan, deferredType, refuseType, typeAt, typeAtHandle } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { declaredTypeOf, unknownReadType, withoutLostNils } from "./narrowing.ts"
 import { wholeAtOpenRecord } from "./open-record.ts"
@@ -16,6 +17,9 @@ import { provenPresent } from "./present.ts"
 import { shorthandOf } from "./syntax.ts"
 
 /* Names. */
+
+/** The kinds of a type that admits a value which is not there. */
+const NILS: ReadonlySet<string> = new Set(["option", "undef", "null"])
 
 export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   const text = (node as unknown as { text?: string }).text ?? ""
@@ -36,7 +40,14 @@ export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     const shared = crossAwaitStateRefusal(ctx, node)
     if (shared !== undefined) return shared
     const type = withOwnParameters(ctx, node, wholeAtOpenRecord(ctx, node, deferredType(typeAt(ctx, node))), shorthand)
-    return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
+    // `const d: F | undefined = (n) => …` is a function, and a read of it has the function's type (T-P6-353): the place it lands at,
+    // a test and a call take a function that is there. TypeScript types the read as the optional value where no test came before it, and
+    // as `undefined` behind a test that says it is not there: nothing true can be said of that place, as of one of type `never`.
+    const absentable = NILS.has(type.k) && namesFunction(ctx, node, shorthand)
+    if (absentable && type.k !== "option") {
+      return refuseType(ctx, { refusal: typeDiagnostic(ctx.types, "TSL-E116", node, `\`${text}\` is a function, read where its type says that it is not there`) })
+    }
+    return { k: "var", ref: declId, type: absentable && type.k === "option" ? type.some : type, span: ctxSpan(ctx, node) }
   }
   const local = localOf(ctx, node, shorthand)
   if (local !== undefined) {

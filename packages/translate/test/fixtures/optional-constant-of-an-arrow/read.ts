@@ -6,6 +6,8 @@ type F = (n: number) => number
 type Wide = (n: number) => number | string
 
 const five = (n: number): number => n + 5
+// The name of the proof that the generated text writes.
+const rfl = (n: number): number => n
 const arrow: F | undefined = (n) => n + 1
 const named: F | undefined = five
 const orNull: F | null = five
@@ -40,10 +42,16 @@ const farField: { readonly f: F } = { f: farOff! }
 const wide: Wide = farOff!
 const wideCast: Wide = farOff as Wide
 
+const none = (): number => 3
+const castWide = five as Wide
+const castOptional = five as F | undefined
+const castMore = none as F
+const castNothing = five as (n: number) => void
+
 const at = (fs: readonly F[], i: number, n: number): number => { const f = fs[i]; return f === undefined ? 0 : f(n) }
 
 export function throughOptional(n: number): number { return optional === undefined ? 0 : optional(n) }
-export function throughPlain(n: number): number { return plain(n) + twice(n) }
+export function throughPlain(n: number): number { return plain(rfl(n)) + twice(n) }
 export function throughNull(n: number): number { return fromNull(n) + fromEither(n) }
 export function throughList(n: number): number { return at(listed, 0, n) + at(listed, 1, n) + at(listed, 2, n) + at(wholeList, 0, n) }
 export function throughPair(n: number): number { const f = pair[0]; return f(n) }
@@ -55,6 +63,7 @@ export function throughThree(n: number): number { return third(n) }
 export function throughAssertion(n: number): number { return asserted(n) + at(assertedList, 0, n) + at(assertedList, 1, n) }
 export function throughModule(n: number): number { const f = farField.f; return farther === undefined ? 0 : farther(n) + f(n) }
 export function throughWide(n: number): number { const v = n > 0 ? wide(n) : wideCast(n); return typeof v === "string" ? 0 : v }
+export function throughCast(n: number): number { castNothing(n); const v = castWide(n); return (typeof v === "string" ? 0 : v) + castMore(n) + (castOptional === undefined ? 0 : castOptional(n)) }
 export function tested(n: number): number { if (arrow !== undefined) return arrow(1) + n; return 0 }
 export function chained(n: number): number { return arrow?.(n) ?? 0 }
 export function throughThrower(n: number): number { return n > 7 ? 0 : throwing(n) }

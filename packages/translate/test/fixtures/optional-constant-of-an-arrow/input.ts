@@ -1,5 +1,5 @@
-/** T-P6-353: a constant declared at a type wider than a function stays a constant when its initialiser is a function written in
- * place, and one declared at a function type has the declared result. */
+/** T-P6-353: a constant whose initialiser is a function written in place is a function, also at a type wider than one, and has the
+ * declared result. */
 import { farOff } from "./elsewhere.ts"
 
 type F = (n: number) => number
@@ -22,6 +22,7 @@ const mk: (n: number) => Opt = (n) => ({ v: n })
 const mkBlock: (n: number) => Opt = (n) => { if (n < 0) return { v: 0, z: n }; return { v: n } }
 type Mk = (n: number) => Opt
 const mkAliased: Mk = (n) => ({ v: n })
+const mkMaybe: Mk | undefined = (n) => ({ v: n })
 const mkParen: (n: number) => Opt = ((n) => ({ v: n }))
 const counted: (n: number) => void = (n) => n + 1
 const half: (n: number) => number | undefined = (n) => n / 2
@@ -43,6 +44,7 @@ export function blocked(n: number): number { return block === undefined ? 0 : bl
 export function far(n: number): number { return farOff === undefined ? 0 : farOff(n) }
 export function plainly(n: number): number { return plain(n) + unannotated(n) }
 export function read(n: number): number { return (mk(n).z ?? n) + (mkAliased(n).z ?? 1) + (mkParen(n).z ?? 2) }
+export function readMaybe(n: number): number { return mkMaybe === undefined ? 0 : (mkMaybe(n).z ?? n) }
 export function readBlock(n: number): number { return mkBlock(n).z ?? 5 }
 export function halved(n: number): number { return half(n) ?? 0 }
 export function owned(n: number): number { return own(n) ?? 0 }

@@ -30,7 +30,7 @@ import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } fr
 import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
-import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, functionInitializer, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped, missingTypes, namedTypes, type Lowered } from "../tsir-scope.ts"
 import { SELF_ID, lowerExpr, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
 import { lowerDefaultParameter, lowerPatternParameter, ownSignature, prependHeadBindings } from "./default-params.ts"
@@ -67,7 +67,8 @@ function annotationOf(ctx: LowerContext, declaration: Node): TsirType | undefine
  * declared `void` says nothing about the value. */
 function unannotatedResult(ctx: LowerContext, node: Node): TsirType | Diagnostic {
   const parent = certain(() => ctx.adapter.parentOf(node))
-  const declared = parent?.kind === SyntaxKind.VariableDeclaration ? annotationOf(ctx, parent) : undefined
+  const annotated = parent?.kind === SyntaxKind.VariableDeclaration ? annotationOf(ctx, parent) : undefined
+  const declared = annotated?.k === "option" ? annotated.some : annotated
   return declared?.k !== "fn" || declared.result.k === "void" ? returnTypeAt(ctx, node) : declared.result
 }
 
@@ -1925,8 +1926,8 @@ function lowerConstDeclarator(
     }
   }
   // Arrow-function consts are FUNCTIONS in the IR (T-P0-08): the const binding is the function's name, not a constant value.
-  // One declared at a type that admits `undefined` or `null` too is read as an optional value: it stays a constant (T-P6-353).
-  if (initializer !== undefined && (initializer.kind === SyntaxKind.ArrowFunction || initializer.kind === SyntaxKind.FunctionExpression) && annotationOf(ctx, declaration)?.k !== "option") {
+  // So is one declared at a type that admits `undefined` or `null` too: each read of it has the function's type (`expr/var.ts`, T-P6-353).
+  if (initializer !== undefined && functionInitializer(declaration) !== undefined) {
     const generic = (initializer as unknown as { typeParameters?: readonly Node[] }).typeParameters
     if ((generic?.length ?? 0) > 0) {
       return lowerGenericInstances(ctx, initializer, name, rel, functions, externals, (node, instanceName, bindings) =>

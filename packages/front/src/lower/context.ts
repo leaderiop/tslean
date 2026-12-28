@@ -1,7 +1,7 @@
 import { findNode, idName, isUnknownType } from "@ts-lean/tsir"
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
-import type { CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
+import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef } from "../tsapi.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import type { MonoInstance, MonoPlan } from "../mono.ts"
 import type { TypeMapContext } from "../types.ts"
@@ -79,15 +79,30 @@ export function resolveModuleDecl(ctx: LowerContext, node: Node, shorthand?: Nod
   return id !== undefined && ctx.declIds.has(id) ? id : undefined
 }
 
+/** The symbol that a reference names, through imports and aliases, and its declaration. */
+function declarationNamed(ctx: LowerContext, node: Node, shorthand: Node | undefined): { readonly symbol: SymbolRef; readonly declaration: Node | undefined } | undefined {
+  const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))
+  if (at === undefined) return undefined
+  const symbol = certain(() => ctx.adapter.canonicalSymbol(at))
+  return { symbol, declaration: certain(() => ctx.adapter.primaryDeclaration(symbol)) }
+}
+
+/** The initializer of a `const` that is a function of the module: an arrow or a function expression (T-P0-08). */
+export function functionInitializer(declaration: Node | undefined): Node | undefined {
+  if (declaration?.kind !== SyntaxKind.VariableDeclaration) return undefined
+  const { initializer } = declaration as unknown as { readonly initializer?: Node }
+  return initializer?.kind === SyntaxKind.ArrowFunction || initializer?.kind === SyntaxKind.FunctionExpression ? initializer : undefined
+}
+
+/** A reference to a module-level declaration names a function of the module, which is there whatever type its constant is declared at. */
+export const namesFunction = (ctx: LowerContext, node: Node, shorthand?: Node): boolean => functionInitializer(declarationNamed(ctx, node, shorthand)?.declaration) !== undefined
+
 /** The id of the module-level declaration a reference names, collected or not
  * (a generic whose every use goes through an instance is not collected, and a
  * bare reference to it is a distinct refusal). */
 export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): DeclId | undefined {
-  const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))
-  if (at === undefined) return undefined
-  const symbol = certain(() => ctx.adapter.canonicalSymbol(at))
-  const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
-  if (declaration === undefined) return undefined
+  const { symbol, declaration } = declarationNamed(ctx, node, shorthand) ?? {}
+  if (symbol === undefined || declaration === undefined) return undefined
   // A module-level declaration is a function declaration directly under the
   // file, or a variable declaration of a variable statement directly under it
   // (the shapes `moduleLevelNames` collects).
