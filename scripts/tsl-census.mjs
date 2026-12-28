@@ -160,7 +160,7 @@ function removeRun(run) {
 
 /** What the numbers of the front census are about (T-P6-512): the file has it, and so does the line that is printed. */
 const PROJECT_OF_A_FILE =
-  "each file is a project of its own: the file and what it imports. Code outside it is not looked at, so a declaration can be extracted here and be refused when the sources are opened as one project, or the reverse"
+  "each file is opened as a project of its own with what it imports, and only the file itself is extracted. Code outside that project is not looked at, so a declaration can be extracted here and be refused when the sources are opened as one project; and one that needs an imported declaration can be refused here and be extracted there"
 
 /**
  * One ephemeral per-file project in the run's overlay: a file plus its import
