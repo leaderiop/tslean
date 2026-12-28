@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { encodeFunction, recordDeclsOf } from "../src/encode.ts"
+import { encodeFunction, RECORD_TREE_LIMIT, recordDeclsOf } from "../src/encode.ts"
 
 const STR = { k: "str" } as TsirType
 const NUM = { k: "num" } as TsirType
@@ -205,6 +205,18 @@ describe("encodeFunction", () => {
     read = 0
     expect(recordDeclsOf(chain(1000)).size).toBe(1000)
     expect(read).toBeLessThan(10_000)
+  })
+
+  it("a record whose value is made of too many records has no declaration, nor has one that holds it; a list of them is one value (T-P6-448)", () => {
+    const ref = (i: number): TsirType => ({ k: "ref", decl: `t:m#R${i}` }) as TsirType
+    const record = (i: number, types: readonly TsirType[]) => ({ k: "record", id: `t:m#R${i}`, name: `R${i}`, exact: true, fields: types.map((type, at) => ({ name: `f${at}`, type, optional: false })) })
+    // A value of R0 is one record, and one of Ri holds two of the one before: 2 ** (i + 1) - 1 records.
+    const pairs = Array.from({ length: 28 }, (_, i) => record(i, i === 0 ? [NUM] : [ref(i - 1), ref(i - 1)]))
+    const list = record(28, [{ k: "array", elem: ref(24), readonly: true } as TsirType, ref(24)])
+    const declared = [...recordDeclsOf({ ...transferModule, types: [...pairs, list] } as unknown as TsirModule).keys()]
+    expect(2 ** 25 - 1).toBeLessThanOrEqual(RECORD_TREE_LIMIT)
+    expect(2 ** 26 - 1).toBeGreaterThan(RECORD_TREE_LIMIT)
+    expect(declared).toEqual([...Array.from({ length: 25 }, (_, i) => `t:m#R${i}`), "t:m#R28"])
   })
 
   it("a record that holds itself, or one that does, has no declaration", () => {
