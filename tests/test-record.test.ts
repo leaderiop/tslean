@@ -2,9 +2,10 @@ import { spawnSync } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
+  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsOf, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 
@@ -521,6 +522,23 @@ describe("the state of a tree and the keys", () => {
     expect(settingsText(text, "tests/a.test.ts")).toBe('export const ONE = [\n  // why\nONE tests/a.test.ts\n]\nexport const TWO: string[] = [\nTWO tests/a.test.ts\n]\nconst glob = "tests/**/*.test.ts"\n')
     expect(settingsText(text, "tests/b.test.ts")).toContain("ONE tests/b.test.ts")
     expect(settingsText(text, "tests/c.test.ts")).not.toContain("tests/a.test.ts")
+  })
+
+  it("of our own settings only names of other test files are left out, and those say nothing but which project a file is in", async () => {
+    const root = process.cwd()
+    const texts = settingsOf(worktree(root)).map(([, text]: [string, string | null]) => text ?? "")
+    const dropped = texts.flatMap((text: string) => {
+      const kept = settingsText(text, "tests/no-such.test.ts").split("\n")
+      let at = 0
+      return text.split("\n").filter((line) => (line === kept[at] ? (at++, false) : true))
+    })
+    expect(dropped.length).toBeGreaterThan(100)
+    for (const line of dropped) expect(line).toMatch(/^\s*"[\w./-]+\.test\.ts",?\s*(?:\/\/.*)?$/)
+    // A name of a test file in any other setting, as a setup file or an alias, would be left out of the keys of the files it concerns.
+    const { default: config } = await import(pathToFileURL(path.join(root, "vitest.config.ts")).href)
+    const { projects, ...common } = config.test
+    const rest = [{ ...config, test: common }, ...projects.map(({ test: { include: _include, exclude: _exclude, ...others }, ...project }: { test: Record<string, unknown> }) => ({ ...project, test: others }))]
+    expect(JSON.stringify(rest)).not.toMatch(/\.test\.ts"/)
   })
 })
 
