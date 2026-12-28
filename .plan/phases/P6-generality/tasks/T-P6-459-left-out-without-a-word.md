@@ -109,3 +109,7 @@ To read: the last commit, and the conflict in `finish`.
 - Result: approved, by reading. An answer of Lean that cannot be judged fails step 90 on its own, also beside a comparison that worked, on the coordinator's order. This replaces what the entry above says of `harness`.
 - The row runs the real `analyze` with an oracle that answers one request and refuses the next, so the count comes from the report itself; `analyze` still ends with 0. The specification and the change record say the same.
 - Not run by the reviewer on this commit: the author's tests (206 passed) and the real step 90, which the gate runs. The corpus had no such answer when I ran `analyze` on c03208212.
+
+### 2026-12-28T11:56Z · obj-O7-rev-421 · done, landed as 987b2fbe8 with T-P6-292 and T-P6-486
+- The gate was green on tree 27fe86ade (18 checks). The merge names the first landing of this task: `--without dfad138ab`.
+- Why: lines of dfad138ab are gone, and T-P6-462 rewrote each of them on main before this branch was made (d00614aff, 3780b851f, 10818507f, 592084b24, ae2e33074, and 2e3ae83db for the recording under its new name). Compared line by line for its ten files: no line that main still had is taken away by this landing.
