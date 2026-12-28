@@ -284,6 +284,7 @@ Error modes of `translate`:
 - A malformed program (an unknown TSIR node kind) throws an internal error, as today.
 - A layout or type-only import cycle is returned as `projectRefusals`. `cli` converts it to `ProjectRefused`; it is not thrown.
 - Every declaration refusal is an outcome and never an exception.
+- *(2026-12-28, T-P6-464.)* Exceptions stay reserved for broken invariants. From T-P6-464 on, one that is met while a function or a constant is emitted reaches no further than that declaration: it is its refusal `TSL-E599`, which no command passes over in silence. One met anywhere else ends the run, as before.
 
 Performance: one indexing pass, one emission per declaration, one fixpoint.
 

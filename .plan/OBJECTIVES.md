@@ -195,6 +195,7 @@ Cases:
 - T-P6-445 — Modules whose recursive types name each other are refused TSL-E118: their types are collected together
 - T-P6-458 — A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports
 - T-P6-462 — An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program
+- T-P6-464 — A defect of the translator in one declaration ends the run for the whole program
 - T-P6-406 — `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305
 
 Found on the way (one line each: the program, what happens, what should happen):
