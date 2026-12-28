@@ -5,7 +5,7 @@ phase: P6
 lane: evidence
 status: claimed
 owner: obj-O9
-claimed_at: 2026-12-27T23:40Z
+claimed_at: 2026-12-27T23:30Z
 size: L
 priority: critical-path
 depends_on: [T-P6-411]
@@ -95,7 +95,7 @@ The report says of each function where the model may stop and why, and says of n
 ### 2026-12-27T23:10Z · obj-O9 · note
 - T-P6-441 (`tsl/O1-constant-given-out`) changes the same printing in `verify.ts`: each declaration has one row for each of its theorems, with status and assumptions. Build on it: the mark of a function that can stop goes in the row of the declaration, a fact about a theorem in the row it has.
 
-### 2026-12-28T02:40Z · obj-O9 · claimed, ready for review
+### 2026-12-28T00:58Z · obj-O9 · claimed, ready for review
 - Did: EL-COMP-013 §2.2 is the rule. Lean judges the built definition (`introspect.ts`): the reasons are the constructors of `ModelError` in the values it reaches, a definition being of a library by its module. The translator records which names the text of each expression adds (`operations.ts`, `DeclarationOutcome.operations`); `model-stops.ts` joins the two into `stops` of a row. The printed line, the register, `validateReport`, the claims document and `check-report-claims` use it. Branch `tsl/T-P6-429`, 9 commits, head b0ac7ffd0.
 - Acceptance: `vitest run` of the 41 files that the change reaches, nice 19, 2 workers → 1,069 passed, 1 failed (`id-grammar-guard`: an id cut by hand in `operations.ts`); repaired in b0ac7ffd0, and that file with the 4 files of the change and of the list of projects → 92 passed. The 41 files were not run again as a whole. `tsc -p packages/tsconfig.json`, `check-front-hygiene`, `check-lean-seam`, `check-translate-imports` → exit 0. No whole suite of a package: stopped on the coordinator's order; the gate runs them.
 - Tree: 779d9a9d6329fbd004794fe93f31b03cc5079021; base a6dd9e483.
