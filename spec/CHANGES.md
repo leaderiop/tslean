@@ -9,6 +9,7 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.495 | 2026-12-28 | [CCR-EL-500](changes/CCR-EL-500.md) | T-P6-476 | components/009-drt-encoding | |
 | 1.494 | 2026-12-28 | [CCR-EL-491](changes/CCR-EL-491.md) | T-P6-464 | components/008-tsl-diagnostics, components/010-smt-analyzer | |
 | 1.493 | 2026-12-28 | [CCR-EL-495](changes/CCR-EL-495.md) | T-P6-468 | components/005-tsir-v0 | |
 | 1.492 | 2026-12-28 | [CCR-EL-494](changes/CCR-EL-494.md) | T-P6-467 | components/005-tsir-v0, components/007-ownership-tier1, behaviors/007-p5-library-adapters, invariants, traceability | |

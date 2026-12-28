@@ -11,8 +11,8 @@
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 11 |
-| `done` | 768 |
+| `review` | 9 |
+| `done` | 770 |
 | `dropped` | 24 |
 | **total** | **1049** |
 
@@ -949,7 +949,7 @@ Sizes: S = 471, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-473](phases/P6-generality/tasks/T-P6-473-a-name-that-looks-like-another.md) | A name or a text in a printed statement that looks like another one shows which characters it has | process | S |  | T-P6-469 |  | `review` | obj-O9 |
 | [T-P6-474](phases/P6-generality/tasks/T-P6-474-compiled-files-are-read-behind-a-wall.md) | The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved | process | L | ★ | T-P6-472 |  | `todo` | — |
 | [T-P6-475](phases/P6-generality/tasks/T-P6-475-a-check-that-fills-the-memory-is-unknown.md) | A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on | smt | S |  | T-P6-470 |  | `done` | obj-O7 |
-| [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435, T-P6-475 |  | `review` | obj-O7 |
+| [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435, T-P6-475 |  | `done` | obj-O7 |
 | [T-P6-477](phases/P6-generality/tasks/T-P6-477-small-programs-share-the-library.md) | Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own | front | M | ★ | T-P6-393 |  | `done` | obj-O3-375 |
 | [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M | ★ | — |  | `todo` | — |
 | [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `claimed` | obj-O3-375 |
@@ -957,7 +957,7 @@ Sizes: S = 471, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-481](phases/P6-generality/tasks/T-P6-481-library-files-are-not-fetched.md) | Opening a project fetches the syntax tree of every library file and throws it away | front | S | ★ | T-P6-477 |  | `done` | obj-O3-375 |
 | [T-P6-482](phases/P6-generality/tasks/T-P6-482-full-temporary-folder.md) | A full temporary folder looks like a red test | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-483](phases/P6-generality/tasks/T-P6-483-a-hanging-command-ends-red.md) | A command that hangs in a test holds the run for good: the blocking call has no limit, and the row's own limit cannot speak | process | S |  | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-484](phases/P6-generality/tasks/T-P6-484-the-parts-of-a-large-union.md) | Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records | front | S |  | T-P6-476 |  | `review` | obj-O7 |
+| [T-P6-484](phases/P6-generality/tasks/T-P6-484-the-parts-of-a-large-union.md) | Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records | front | S |  | T-P6-476 |  | `done` | obj-O7 |
 | [T-P6-485](phases/P6-generality/tasks/T-P6-485-questions-asked-again.md) | Half of the questions to the checker are asked again within one extraction | front | M |  | T-P6-481, T-P6-484 |  | `todo` | — |
 | [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | The calls without a limit in the 27 test files that no open branch changes | process | M |  | T-P6-483 |  | `done` | obj-O7-rev-421 |
 | [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `todo` | — |
