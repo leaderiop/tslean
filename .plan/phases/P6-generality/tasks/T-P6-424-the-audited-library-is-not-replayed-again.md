@@ -1,6 +1,6 @@
 ---
 id: T-P6-424
-title: "One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited in one run, and the introspection takes that verdict for the same compiled files"
+title: "One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited and the theorems are read in one Lean run, with one replay"
 phase: P6
 lane: process
 status: claimed
@@ -8,19 +8,18 @@ owner: obj-O2
 claimed_at: 2026-12-28T02:56Z
 size: M
 priority: normal
-depends_on: [T-P6-419]
+depends_on: [T-P6-419, T-P6-465]
 human_gate: null
 touches:
   - "packages/cli/src/lean/audit.ts"
-  - "packages/cli/src/lean/compiled.ts"
-  - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/judge.ts"
   - "packages/cli/src/lean/kernel-audit.ts"
-  - "packages/cli/src/lean/node-lean.d.ts"
-  - "packages/cli/src/lean/scenario.ts"
+  - "packages/cli/src/lean/verdict.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/fixtures/lean/**"
-  - "packages/cli/test/joint-audit.test.ts"
+  - "packages/cli/test/verdict.test.ts"
+  - "scripts/check-lean-seam.mjs"
   - "packages/cli/test/lean-audit.test.ts"
   - "packages/cli/test/pipeline.test.ts"
   - "spec/README.md"
@@ -55,19 +54,18 @@ The proofs reach 10,308 of the 10,402 declarations that both libraries have toge
 **Closed: the list of hashes.** This task was filed to take over an audited `TsLean` by a committed list of the SHA-256 of its `.olean` files. That saves about 3 s an audit, needs a decision record and a soundness review, and a digest of the toolchain (3.3 s) would eat the gain.
 
 ## Instructions
-1. The audited libraries of one workspace go through one run of the audit program. Only a clean result is used. Any other one is thrown away, and each library is audited alone, as today, which says which library is to blame.
-2. The introspection does not replay when the audit is clean, and prints which declarations it needs. Otherwise it replays, as today.
-3. The verdict belongs to exact files: each module that the introspection loads has the same compiled file in the audit, with the same SHA-256 before the audit and after the introspection. Otherwise the introspection runs again and replays, and the report says why.
-4. That the audit replayed all that the introspection needs is checked by the program. A declaration that is missing makes the introspection replay, and the report says so.
-5. The audit runs before the introspection; the steps of the report keep their order.
+Amended 2026-12-28T06:17Z by obj-O2, after T-P6-465: a library is loaded as data now and runs no code in our programs, so the audit and the introspection can share one process. The earlier way (two runs, tied together by digests of the compiled files) is dropped; it is in the history of this file.
+1. One Lean program (`packages/cli/src/lean/verdict.ts`) loads the libraries of one `verify`, audits them all with one replay, and then reads the theorems from the same constants without a replay of its own. Also when there is no proof library.
+2. It ends at the first group of findings. Its result is used only when every library is clean, the sources and lakefiles are clean too, and the report is whole.
+3. After anything else (a finding, a crash, a time limit, a report that was cut) nothing of that run is used: the introspection and the audit of each library run alone, as before, and say which library is to blame.
 
 ## Acceptance criteria
-- [ ] A row: a compiled file changes between the two runs → the introspection replays
-- [ ] A row: a declaration of the introspection is not in the audit's set → it replays, and the report says so
-- [ ] A row for each end of the audit without a full verdict: a finding, a crash, a timeout, killed, cut output, exit code 0 with no closing line → it replays
+- [ ] A row for each end of the run without a full verdict: a finding, a crash, a timeout, killed, cut output, a missing summary, a refusal of the kernel → the separate runs
 - [ ] Through `verify`: a false axiom, a declaration put in past the kernel and a `sorry`, each in the generated library and in the proof library, each blamed on the right one; and a project in which both libraries hold the same name
 - [ ] A finding in the proofs does not take away the verdict on the generated library
-- [ ] `verify` without proofs, `--gate` and an introspection called alone behave as today
+- [ ] The clean run says what the separate runs say, field by field; the corpus report and its digest do not change
+- [ ] An introspection and an audit called alone behave as before
+- [ ] Hand mutants of the new code; one that lives gets a row or a reason
 - [ ] CPU seconds before and after, on the final head
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
