@@ -1017,6 +1017,12 @@ its work done by a process it did not start (a service, a container) ends so
 too, since its time cannot be seen; the failure names this cause. On
 a system with no `/proc` the clock on the wall is the only measure.
 
+*The start of the oracle (T-P6-527).* What an oracle uses until it is ready is no request's time, whatever limit the request has: not a
+case's, and not that of the request that closes a chunk. Each new process is first asked for a declaration that no oracle knows, with a
+limit of its own (60 s, measured as above, and no option changes it). One that has not answered then *did not start in time*: this is a
+`harness` failure of every request, and no other process is started. One that ends at this request is started
+again and asked for the cases at once; only then does its start count for the first of them.
+
 *Cases that have no end (T-P6-408).* A case with no answer costs its budget and
 then six times that. When three cases of one declaration were confirmed by the
 second try to have the same verdict of no answer (`div?`, or one kind of
@@ -1026,8 +1032,7 @@ try, the next ones get a tenth of the budget on that side. A case that ends
 within it is compared as every other. The three are counted in the order of the
 cases, so lanes and `--jobs` change nothing. A case with the tenth of the budget has no second try to correct its verdict,
 so that verdict depends on the time the case took and not on when the gate looks: an answer that took the
-budget or more counts as none, also when it has arrived already. For this the oracle gets such a request alone, after it has answered
-another one since its start (its start is not the case's time), and its time is read again with the answer. The
+budget or more counts as none, also when it has arrived already. For this the oracle gets such a request alone, and its time is read again with the answer. The
 TypeScript worker states with its reply what the call was given. An oracle or a worker that
 ended and was not stopped by the gate has crashed, whatever time was read, and has its second try: no crash is hidden by a time. *How exact this is.* A verdict can differ between two runs only for a case near the budget and in two cases that are said below. The time of the
 same work varies from run to run on any machine. On the Lean side the system counts in units of 10 ms, for user and for system

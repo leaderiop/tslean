@@ -309,6 +309,9 @@ The timeout of the Lean side is processor time of the oracle and of every
 process it starts, so `--oracle` may name a script. An oracle that has its work
 done elsewhere (a container, a service) shows no processor time: a case without
 an answer then ends the wait after 60 s, as a harness failure that says so.
+The start of the oracle is not part of the timeout of a case: it has 60 s of its
+own, and an oracle that needs more is a harness failure too ("the oracle did not
+start in time").
 
 The last line says how much was compared: `drt: PASS: compared 142 of 173
 extracted exported functions`. A function is compared when at least one of its cases has an

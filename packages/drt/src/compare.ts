@@ -61,6 +61,8 @@ export type LeanAnswer =
   /** The process neither ran nor waited for a processor for `idleMs` (stopped, or waiting for the disk or for memory) while
    * the request had used less than its limit: a fault of the machine, which says nothing about the program (T-P6-408). */
   | { readonly k: "stuck"; readonly idleMs: number }
+  /** The oracle was started and did not answer its first request, which is no case, in the time it has for its start. */
+  | { readonly k: "unstarted"; readonly detail: string }
   | { readonly k: "crash"; readonly detail: string }
   | { readonly k: "garbled"; readonly line: string; readonly problem: string }
 
@@ -531,6 +533,7 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   // 1. Nothing comparable ran: a harness defect, never a pass.
   if (lean.k === "garbled") return { bucket: "harness", detail: `oracle protocol violation (${lean.problem}): ${lean.line.slice(0, 200)}` }
   if (lean.k === "stuck") return { bucket: "harness", detail: stuckText(lean) }
+  if (lean.k === "unstarted") return { bucket: "harness", detail: lean.detail }
   if (lean.k === "error") return { bucket: "harness", detail: `oracle request error: ${lean.message}` }
   if (node.k === "harness") return { bucket: "harness", detail: `node runner: ${node.message}` }
   // The run read the host clock (T-P6-60, H-18): the two sides had different reads, so nothing they answered is comparable.

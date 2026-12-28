@@ -375,6 +375,8 @@ interface Pending {
   readonly done: (answer: LeanAnswer) => void
   /** Whose limits the request has; absent: the process's own. */
   readonly budget?: CaseBudget
+  /** The first request of a new process, which is no case: it has the time of the start. */
+  readonly ready?: true
 }
 
 /** The time of the head request: its limit, the time of the process when it began (`null`: the system does not
@@ -386,6 +388,8 @@ interface Watch {
   /** The process had nothing behind this request when its time began: what it used since then is the request's. */
   readonly alone: boolean
 }
+/** The time (ms) that an oracle has for its start: far more than any needs, since it is given up only once. */
+const START_MS = 60_000
 /** The least wait (ms) before the time of the process is read again. */
 const RECHECK_MS = 10
 
@@ -408,8 +412,12 @@ export const oracleStartFailure = (answer: LeanAnswer): string | null => (answer
  * the head are re-sent (answers carry no request id, so a late answer must
  * never be paired with a later request).
  *
+ * The start of the process is not the time of a request (T-P6-527): each new one is asked something that no oracle knows first, with
+ * the time `startMs`, whatever the limit of the requests. One that does not answer that has not started: every request is then
+ * answered `unstarted`, a fault of the harness, and no other process is started.
+ *
  * A request with a short limit has no second try, so its verdict must not depend on when this process looks. It is sent
- * alone, to a process that has answered before (the start is not its time), and the next one after its answer. What the process used from
+ * alone, and the next one after its answer. What the process used from
  * then on is what the request took, and it is read again when the answer arrives: one that took the limit or more is `div?`,
  * like one that was stopped there. The same is done for every request that is alone. */
 export class OracleProcess {
@@ -418,9 +426,11 @@ export class OracleProcess {
   private readonly queue: Pending[] = []
   /** How many requests of the queue the process has. */
   private sent = 0
-  /** The process has answered; or it cannot be made to before a request with a short limit, so nobody tries. */
+  /** The process has answered; or an earlier one ended at the first request, so the next ones are asked their requests at once. */
   private warm = false
   private warmable = true
+  /** What every request is answered since a process did not start. */
+  private unstarted: LeanAnswer | null = null
   private buffer = ""
   private stderrTail = ""
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -432,16 +442,18 @@ export class OracleProcess {
   private readonly spec: OracleCommand
   private readonly timeoutMs: number
   private readonly patienceMs: number
+  private readonly startMs: number
   /** Reads the time of the process. */
   private readonly clock: (pid: number | undefined) => ProcessTime | null
   /** The request whose time is measured; a new one for each head. */
   private watch: Watch | null = null
 
-  constructor(spec: OracleCommand, timeoutMs: number, patienceMs: number = DEFAULT_PATIENCE_MS, clock: (pid: number | undefined) => ProcessTime | null = processTime) {
+  constructor(spec: OracleCommand, timeoutMs: number, patienceMs: number = DEFAULT_PATIENCE_MS, clock: (pid: number | undefined) => ProcessTime | null = processTime, startMs = START_MS) {
     this.spec = spec
     this.clock = clock
     this.timeoutMs = timeoutMs
     this.patienceMs = patienceMs
+    this.startMs = startMs
   }
 
   private start(): void {
@@ -496,9 +508,8 @@ export class OracleProcess {
     this.clearTimer()
     let head = this.queue[0]
     if (head === undefined) return
-    if (this.sent === 0 && !this.warm && this.warmable && head.budget?.short() === true) {
-      const probe = syncProbe("start", 0)
-      head = { line: probe.request, done: (a) => { if (a.k === "crash" || a.k === "timeout" || a.k === "stuck") this.warmable = false } }
+    if (this.sent === 0 && !this.warm && this.warmable && head.ready !== true) {
+      head = { line: syncProbe("start", 0).request, done: (a) => { if (a.k === "crash") this.warmable = false }, ready: true }
       this.queue.unshift(head)
     }
     // The account is read before the request goes out.
@@ -516,7 +527,7 @@ export class OracleProcess {
   }
 
   private armTimer(head: Pending, base: ProcessTime | null, alone: boolean): void {
-    const watch: Watch = { limit: head.budget?.next() ?? this.timeoutMs, base, late: null, alone }
+    const watch: Watch = { limit: head.ready === true ? this.startMs : (head.budget?.next() ?? this.timeoutMs), base, late: null, alone }
     this.watch = watch
     this.timer = setTimeout(() => this.judge(watch), watch.limit)
   }
@@ -577,7 +588,13 @@ export class OracleProcess {
   private fault(a: LeanAnswer): void {
     const head = this.queue.shift()
     this.kill()
-    this.restarts += 1
+    if (head?.ready === true && (a.k === "timeout" || a.k === "stuck")) {
+      const seen = a.k === "timeout" ? `used ${a.ms} ms of processor time` : `stood still for ${a.idleMs} ms`
+      this.unstarted = { k: "unstarted", detail: `the oracle did not start in time: it ${seen} and had not answered its first request, which is no case, so nothing is known about any case` }
+      for (const { done } of this.queue.splice(0)) done(this.unstarted)
+      return
+    }
+    if (head?.ready !== true) this.restarts += 1
     head?.done(a)
     if (this.queue.length > 0) this.start()
     this.advance()
@@ -598,6 +615,7 @@ export class OracleProcess {
    * request order. The first `budgeted` of them have the limits of `budget`. */
   ask(lines: readonly string[], budget?: CaseBudget, budgeted: number = lines.length): Promise<LeanAnswer[]> {
     if (lines.length === 0) return Promise.resolve([])
+    if (this.unstarted !== null) return Promise.resolve(lines.map(() => this.unstarted!))
     if (this.child === null) this.start()
     const wasIdle = this.queue.length === 0
     const answers = lines.map((line, i) => new Promise<LeanAnswer>((done) => this.queue.push({ line, done, ...(budget !== undefined && i < budgeted ? { budget } : {}) })))
@@ -1117,8 +1135,14 @@ async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: num
   ])
   // Answers carry no request id: the self-identifying probe after the
   // chunk proves every answer before it was paired with its own request.
-  const inStep = probe.matches(answers[chunk.length]!)
-  return chunk.map((c, i) => (inStep ? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.codec), answers[i]!, sig, opts.codec) : OUT_OF_STEP))
+  const unproved = outOfStep(probe, answers[chunk.length]!)
+  return chunk.map((c, i) => unproved ?? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.codec), answers[i]!, sig, opts.codec))
+}
+
+/** The verdict of every case of a chunk whose closing request got `last`: null when that proves the pairing. */
+export function outOfStep(probe: { matches(a: LeanAnswer): boolean }, last: LeanAnswer): Verdict | null {
+  if (probe.matches(last)) return null
+  return last.k === "unstarted" ? { bucket: "harness", detail: last.detail } : OUT_OF_STEP
 }
 
 const OUT_OF_STEP: Verdict = { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe after the chunk got another answer, EL-COMP-009 §7.1)" }
@@ -1134,8 +1158,8 @@ async function effectChunk(fn: EffectFunction, chunk: readonly DrtCase[], start:
   const scripts = cases.map((c, i) => argumentCheckedScript(fn.effect, c, nodes[i]!.calls ?? [], opts.codec))
   const probe = syncProbe(fn.key, start)
   const answers = await lane.oracle.ask([...cases.map((c, i) => effectRequest(fn, c, scripts[i]!.script)), probe.request], budgets.lean, cases.length)
-  const inStep = probe.matches(answers[cases.length]!)
-  return cases.map((c, i) => (inStep ? classifyEffect(fn, c, c.outside ?? scripts[i]!.outside, nodes[i]!, answers[i]!, opts.codec) : OUT_OF_STEP))
+  const unproved = outOfStep(probe, answers[cases.length]!)
+  return cases.map((c, i) => unproved ?? classifyEffect(fn, c, c.outside ?? scripts[i]!.outside, nodes[i]!, answers[i]!, opts.codec))
 }
 
 /** One runner fault, placed on the case of the window it surfaced in (D-06 A1). */
@@ -1404,6 +1428,7 @@ export const describeLean = (a: LeanAnswer): string => {
     case "error": return `{"error":${JSON.stringify(a.message)}}`
     case "timeout": return `(no answer within ${a.ms} ms)`
     case "stuck": return `(${stuckText(a)})`
+    case "unstarted": return `(${a.detail})`
     case "crash": return `(crash: ${a.detail})`
     case "garbled": return `(garbled: ${a.problem})`
   }

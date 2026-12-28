@@ -48,7 +48,7 @@ function busyHelper(): { readonly path: string; readonly pids: string } {
   const path = fresh("helper")
   const pids = fresh("pids")
   pidFiles.push(pids)
-  writeFileSync(path, `#!/bin/sh\nread -r line\nsh -c 'echo $$ >> ${pids}; while :; do :; done' &\necho $$ >> ${pids}\nwhile :; do :; done\n`)
+  writeFileSync(path, `#!/bin/sh\nread -r line\necho '{"error":"unknown declaration"}'\nread -r line\nsh -c 'echo $$ >> ${pids}; while :; do :; done' &\necho $$ >> ${pids}\nwhile :; do :; done\n`)
   chmod(path, 0o755)
   return { path, pids }
 }

@@ -417,6 +417,7 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   // 1. Nothing comparable ran.
   if (lean.k === "garbled") return { bucket: "harness", detail: `oracle protocol violation (${lean.problem}): ${lean.line.slice(0, 200)}` }
   if (lean.k === "stuck") return { bucket: "harness", detail: stuckText(lean) }
+  if (lean.k === "unstarted") return { bucket: "harness", detail: lean.detail }
   if (lean.k === "error") return { bucket: "harness", detail: `oracle request error: ${lean.message}` }
   if (node.k === "other" && node.node.k === "harness") return { bucket: "harness", detail: `node runner: ${node.node.message}` }
   if (lean.k === "ok" || (lean.k === "throw" && lean.post !== undefined)) return { bucket: "harness", detail: `the oracle answered ${lean.k === "ok" ? (lean.post === undefined ? "ok" : "okPost") : "throwPost"} to an Effect function's request: an Effect entry answers its run (EL-COMP-009 §7.6)` }

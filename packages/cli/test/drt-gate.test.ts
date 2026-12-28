@@ -587,9 +587,12 @@ describe("runDrtCommand --pin: the outside pin is a gate (T-P4-13, EL-COMP-009 Â
   const failingOracle = (dir: string): string => oracle(dir, "oracle", `JSON.stringify({ fail: "unsupported" })`)
   /** An oracle that never answers a call, and uses the processor as a program that loops does. */
   const loopingOracle = (dir: string): string => oracle(dir, "looping", "(() => { for (;;) { /* for ever */ } })()")
-  const oracle = (dir: string, name: string, answer: string): string => {
+  /** Loops for every case too, and uses three times the least `--timeout` before it reads its first request. */
+  const slowLoopingOracle = (dir: string): string => oracle(dir, "slow", "(() => { for (;;) { /* for ever */ } })()", "for (const end = 300_000; process.cpuUsage().user < end; ) { /* starts */ }")
+  const oracle = (dir: string, name: string, answer: string, first = ""): string => {
     const js = join(dir, `${name}.mjs`)
-    writeFileSync(js, `let buf = ""
+    writeFileSync(js, `${first}
+let buf = ""
 process.stdin.setEncoding("utf8")
 process.stdin.on("data", (chunk) => {
   buf += chunk
@@ -665,6 +668,14 @@ process.stdin.on("data", (chunk) => {
     expect(same.stdout).toContain(`drt: pin ${KEY}: 2 case(s) of the pinned run were stopped early (2 now)`)
     expect(same.stdout).toMatch(/drt: NOTHING COMPARED/)
     expect(full.stdout).not.toContain("PIN NOT DECIDED")
+  })
+
+  it("the time an oracle takes to start is no case's, nor that of the request that closes a chunk (T-P6-527)", async () => {
+    const dir = temp()
+    const slow = await run(dir, ["--timeout", "100", "--cases", "5"], slowLoopingOracle(dir))
+    expect(slow.code).toBe(3)
+    const report = JSON.parse(readFileSync(join(slow.out, "pr.json"), "utf8"))
+    expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "div?": 5 }, cutShort: 2, harness: 0 })
   })
 
   it("a stale pin fails (T-P4-14): a module whose TSIR changed, a new module and a removed one each exit 1, named (STALE PIN)", async () => {

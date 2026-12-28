@@ -6,7 +6,7 @@ import type { TsirType } from "@ts-lean/tsir"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { CaseBudget, judgeCase, processTime } from "../src/given-time.ts"
 import type { CaseTime, ProcessTime } from "../src/given-time.ts"
-import { OracleProcess, functionSeed, generateCases, mergeReports, runDrt } from "../src/run.ts"
+import { OracleProcess, functionSeed, generateCases, mergeReports, outOfStep, runDrt, syncProbe } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsOutcome } from "../src/tsrunner.ts"
@@ -294,10 +294,47 @@ describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-CO
     }
   }, 60000)
 
-  it("the start of an oracle is not the time of the case that follows it", async () => {
+  /** It uses `ms` before it reads its first request, and notes each start. */
+  const slowToStart = (ms: number): { command: string; starts: () => number } => {
     const { command } = oracleOf([])
-    const text = script([]).replace("while IFS=", "spin 200\nwhile IFS=")
-    writeFileSync(command, text)
+    writeFileSync(command, script([]).replace("while IFS=", `echo >> "$0.starts"\nspin ${ms}\nwhile IFS=`))
+    return { command, starts: () => readFileSync(`${command}.starts`, "utf8").length }
+  }
+
+  it("a request with the full limit does not pay for the start either: the first one, one after a restart and one that is no case (T-P6-527)", async () => {
+    const { command, starts } = slowToStart(400)
+    const oracle = new OracleProcess({ command, args: [], cwd: dir }, 200)
+    try {
+      expect((await oracle.ask(["first", "uses1000", "after", syncProbe("a chunk", 0).request])).map((a) => a.k)).toEqual(["ok", "timeout", "ok", "error"])
+      expect([starts(), oracle.restarts]).toEqual([2, 1])
+    } finally {
+      oracle.close()
+    }
+  }, 60000)
+
+  it("an oracle that does not start in time is no verdict: every request says so, and no other one is started (T-P6-527)", async () => {
+    const { command, starts } = slowToStart(1000)
+    const oracle = new OracleProcess({ command, args: [], cwd: dir }, 5000, undefined, undefined, 300)
+    try {
+      for (const lines of [["a", "b"], ["c"]]) {
+        const answers = await oracle.ask(lines, cut())
+        expect(answers).toEqual(lines.map(() => ({ k: "unstarted", detail: expect.stringMatching(/^the oracle did not start in time: it used 300 ms of processor time/) })))
+      }
+      expect([starts(), oracle.restarts]).toEqual([1, 0])
+    } finally {
+      oracle.close()
+    }
+  }, 60000)
+
+  it("the closing request of a chunk names an oracle that did not start; another wrong answer is out of step (T-P6-527)", () => {
+    const probe = syncProbe("a chunk", 0)
+    expect(outOfStep(probe, { k: "error", message: `unknown declaration ${JSON.parse(probe.request).fn}` })).toBeNull()
+    expect(outOfStep(probe, { k: "unstarted", detail: "it did not start" })).toEqual({ bucket: "harness", detail: "it did not start" })
+    expect(outOfStep(probe, { k: "timeout", ms: 5 })).toMatchObject({ bucket: "harness", detail: expect.stringContaining("out of step") })
+  })
+
+  it("the start of an oracle is not the time of the case that follows it", async () => {
+    const { command } = slowToStart(200)
     const oracle = new OracleProcess({ command, args: [], cwd: dir }, FULL)
     try {
       expect((await oracle.ask(["uses60 a", "uses140 b", "uses60 c"], cut())).map((a) => a.k)).toEqual(["ok", "timeout", "ok"])
@@ -484,7 +521,8 @@ describe("the time of the oracle (T-P6-408)", () => {
   }, 20000)
 
   it("a process whose account is gone has ended: its exit answers, not the limit", async () => {
-    const accounts: ProcessTime[] = [{ used: 0, queued: 0 }]
+    // One for the start of the process, one for the case.
+    const accounts: ProcessTime[] = [{ used: 0, queued: 0 }, { used: 0, queued: 0 }]
     expect((await ask(["leaves"], 60000, () => accounts.shift() ?? null)).answers).toMatchObject([{ k: "crash", detail: "oracle exited (code 3, signal null)" }])
   }, 20000)
 
