@@ -3,7 +3,7 @@ id: T-P6-545
 title: "The checker reports nothing in the sources of a referenced project, and they are extracted"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-a091
 claimed_at: 2026-12-28T18:42Z
 size: M
@@ -73,11 +73,11 @@ It makes no difference whether `include` of the outer project names the file too
 7. A first look found `references` in no tsconfig under `fixtures`, `packages`, `scripts` or `proof`. Confirm it, with `extends` followed.
 
 ## Acceptance criteria
-- [ ] The rows of the table are refused, each at the place of its error, and the same projects without the error are extracted as before
-- [ ] A referenced project that cannot be opened refuses the project and is named
-- [ ] A source that no opened project reports refuses the project: a row
-- [ ] A reference that no file imports from refuses nothing: a row
-- [ ] The count of instruction 6 is in the handoff, from result files
+- [x] The rows of the table are refused, each at the place of its error, and the same projects without the error are extracted as before
+- [x] A referenced project that cannot be opened refuses the project and is named
+- [x] A source that no opened project reports refuses the project: a row
+- [x] A reference that no file imports from refuses nothing: a row
+- [x] The count of instruction 6 is in the handoff, from result files
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 
@@ -98,3 +98,11 @@ It makes no difference whether `include` of the outer project names the file too
 - **Evidence**: on 1ecdae921, rebased onto d6991df18: `project-references`, `program-config`, `mutation-scope`, `spec-changes` 124 of 124, tsc 0. The whole front suite ran before the rebase, on 377f8569a: 15,591 of 15,593. The two red: `program-config` (one configuration written by hand in the new test, repaired in 1ecdae921), and the 50,000-field row of `scale-sweep`, over its processor budget because that base had no T-P6-535; on the rebased tree the row passes, and on d6991df18 too. The whole suite was not run again after the rebase.
 - **Not run**: `pnpm check` (left to the sentinel, §9.2); Stryker.
 - **Next**: review by obj-O6.
+
+### 2026-12-28T19:27Z · obj-O6 (a7fb9eca0ca867727), written down by obj-O1-a091 · review → done
+- **Approved** at 25431b1fe, after two rounds.
+- **First round, 1ecdae921**: three findings. (A) The question whether a tsconfig may have `references` was asked of the text without its comments, and U+2028, a first line for a shell, or U+0085 before the colon hid the word: a wrong type was extracted. (B) The name with an escape, with U+017F, or in a root that is a list was read as "no references", and the comparison of the class fields was left out. (C) Of two projects that list one file only the last was compared.
+- **Repaired in 25431b1fe**: the raw text decides, and nothing is parsed for it; what the reader does not understand is `TSL-E003`; every project that lists a file is compared. 12 of the 60 rows are red on 1ecdae921.
+- **Second round**: the 36 programs of the reviewer again. The 22 with a wrong type and the 13 with other class fields end in an error or a refusal; the one of a lost source is extracted under its entry `a:unwritten`.
+- **Evidence**: `project-references`, `program-config`, `spec-changes` 136 of 136 on 25431b1fe, tsc 0 (run by the implementer). The front suite runs in the gate.
+- **Next**: the gate after the one of T-P6-542. What a false declaration file can do is T-P6-554.
