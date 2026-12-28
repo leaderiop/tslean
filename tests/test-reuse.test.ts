@@ -341,7 +341,7 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
       const { reused, alone } = await startReuse({ root: process.cwd(), directory: ${JSON.stringify(store)}, jobs: 1, select: (file) => file === ${JSON.stringify(LEAF)}, log: () => {} })
       console.log(JSON.stringify({ reused: [...reused.keys()], alone: [...alone.keys()], died: scope.kills() > 0 }))`
     const check = (limit: string) => {
-      const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script, limit], { cwd: root, encoding: "utf8", env: environment() as NodeJS.ProcessEnv, timeout: 120_000 })
+      const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script, limit], { cwd: root, encoding: "utf8", env: environment() as NodeJS.ProcessEnv, timeout: 120_000, killSignal: "SIGKILL" })
       expect(stdout, stderr).not.toBe("")
       return JSON.parse(stdout) as unknown
     }

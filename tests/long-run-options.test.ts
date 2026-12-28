@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest"
 const ROOT = path.resolve(import.meta.dirname, "..")
 const run = (script: string, ...args: string[]) => {
   // The timeout is for a script that starts its run after all.
-  const { status, stdout, stderr } = spawnSync(process.execPath, [`scripts/${script}.mjs`, ...args], { cwd: ROOT, encoding: "utf8", timeout: 30_000 })
+  const { status, stdout, stderr } = spawnSync(process.execPath, [`scripts/${script}.mjs`, ...args], { cwd: ROOT, encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL" })
   return { status, stdout, stderr }
 }
 

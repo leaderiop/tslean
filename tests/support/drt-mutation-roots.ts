@@ -23,7 +23,7 @@ const CORPUS_LEAN_DIR = "lean"
 /** `from` copied to `to` (an APFS clone where there is one: the Lean tree and its build are large). */
 function cloneTree(from: string, to: string): void {
   mkdirSync(dirname(to), { recursive: true })
-  if (process.platform === "darwin" && spawnSync("cp", ["-cR", from, to]).status === 0) return
+  if (process.platform === "darwin" && spawnSync("cp", ["-cR", from, to], { timeout: 60_000, killSignal: "SIGKILL" }).status === 0) return
   cpSync(from, to, { recursive: true })
 }
 

@@ -97,7 +97,7 @@ describe.concurrent("hand-mutants: the answers", { timeout: 120_000 }, () => {
   })
 
   it("says with --help what the list holds", () => {
-    const { status, stdout } = spawnSync(process.execPath, [RUNNER, "--help"], { encoding: "utf8" })
+    const { status, stdout } = spawnSync(process.execPath, [RUNNER, "--help"], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
     expect(status).toBe(0)
     for (const text of ['"mutants": [', '"old": "a < b"', "SURVIVED: ", "Two limits: ", "Exit 0: "]) expect(stdout).toContain(text)
     expect(stdout).not.toContain("import ")

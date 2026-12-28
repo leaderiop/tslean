@@ -146,7 +146,7 @@ export function repository(): string {
   }
   mkdirSync(path.join(root, "node_modules"))
   symlinkSync(path.resolve(import.meta.dirname, "../../node_modules/vitest"), path.join(root, "node_modules/vitest"))
-  expect(spawnSync("git", ["init", "-q"], { cwd: root, env: environment }).status).toBe(0)
+  expect(spawnSync("git", ["init", "-q"], { cwd: root, env: environment, timeout: 60_000, killSignal: "SIGKILL" }).status).toBe(0)
   return root
 }
 
@@ -186,7 +186,7 @@ export async function held(root: string, more: readonly Mutant[] = []) {
 }
 
 export const guardOf = (runner: number): number => {
-  const line = spawnSync("ps", ["-A", "-o", "pid=,ppid=,args="], { encoding: "utf8" }).stdout.split("\n").find((text) => Number(text.trim().split(/\s+/)[1]) === runner && text.includes("--guard"))
+  const line = spawnSync("ps", ["-A", "-o", "pid=,ppid=,args="], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).stdout.split("\n").find((text) => Number(text.trim().split(/\s+/)[1]) === runner && text.includes("--guard"))
   return Number(line?.trim().split(/\s+/)[0])
 }
 

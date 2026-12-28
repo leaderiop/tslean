@@ -10,13 +10,13 @@ const REPO = path.resolve(import.meta.dirname, "..")
 
 describe("the repository passes", () => {
   it.each(["check-lean-seam", "check-extract-callers", "check-translate-imports"])("%s", (gate) => {
-    expect(execFileSync(process.execPath, [`scripts/${gate}.mjs`], { cwd: REPO, encoding: "utf8" })).toContain(`${gate}: ok (`)
+    expect(execFileSync(process.execPath, [`scripts/${gate}.mjs`], { cwd: REPO, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })).toContain(`${gate}: ok (`)
   })
 })
 
 describe("the edits for a proof (scripts/test-record.mjs)", () => {
   it("are one changed line each, in files of every kind, and the same ones each time", () => {
-    const make = () => spawnSync(process.execPath, ["scripts/test-record.mjs", "edits", "40"], { cwd: REPO, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci" } }).stdout
+    const make = () => spawnSync(process.execPath, ["scripts/test-record.mjs", "edits", "40"], { cwd: REPO, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: { ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci" } }).stdout
     const edits = JSON.parse(make()) as ReadonlyArray<{ readonly file: string; readonly from: string; readonly to: string }>
     expect(JSON.parse(make())).toEqual(edits)
     expect(new Set(edits.map(({ file }) => file)).size).toBe(40)

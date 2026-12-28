@@ -79,7 +79,7 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
     expect(readdirSync(path.join(dir, "slots")).filter((name) => name.startsWith("slot-"))).toHaveLength(1)
     const unit = /tsl-run-\S+\.scope/.exec(big.out())?.[0]
     expect(unit === undefined, "the two ways").toBe(!HAS_SYSTEMD || "TSL_HEAVY_NO_SCOPE" in way)
-    if (unit !== undefined) expect(spawnSync("systemctl", ["--user", "show", unit, "-p", "ActiveState", "--value"], { encoding: "utf8" }).stdout.trim(), "the dead scope is not left behind as failed").toBe("inactive")
+    if (unit !== undefined) expect(spawnSync("systemctl", ["--user", "show", unit, "-p", "ActiveState", "--value"], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).stdout.trim(), "the dead scope is not left behind as failed").toBe("inactive")
     writeFileSync(path.join(dir, "go"), "")
     expect(await beside.ended).toBe(0)
     expect(beside.out()).toContain("done")
@@ -110,7 +110,7 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
       console.log("KEYS", sharedPart(root), stepHash({ file: "x", path: "package.json", inputs: { files: ["package.json"] } }, { root }), process.env.INVOCATION_ID ?? "")`
     const command = [process.execPath, "--input-type=module", "-e", code]
     const keys = (text: string) => /KEYS .*/.exec(text)?.[0]
-    const plain = keys(spawnSync(command[0]!, command.slice(1), { encoding: "utf8", env: { ...environment(way), INVOCATION_ID: undefined } }).stdout)
+    const plain = keys(spawnSync(command[0]!, command.slice(1), { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: { ...environment(way), INVOCATION_ID: undefined } }).stdout)
     expect(plain).toMatch(/^KEYS [0-9a-f]{64} [0-9a-f]{64} $/)
     for (const _ of [1, 2]) {
       const queued = run(command, { ...way, INVOCATION_ID: "of a unit around the queue" })
@@ -207,7 +207,7 @@ describe("a check nobody put into a scope", () => {
       const before = scope.kills()
       const { signal } = spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}])
       console.log(JSON.stringify([before, signal, scope.kills(), scope.inside, scope.stop().peak > 0.3]))`
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL" })
     expect(JSON.parse(result.stdout)).toEqual([0, "SIGKILL", 1, true, true])
   })
   it.skipIf(!HAS_SYSTEMD)("cannot say that nothing died when it was moved to another scope in between: the counts are of two groups", () => {
@@ -219,7 +219,7 @@ describe("a check nobody put into a scope", () => {
       answers.push(within())
       enterScope(1)
       console.log(JSON.stringify([...answers, across()]))`
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL" })
     expect(JSON.parse(result.stdout), result.stderr).toEqual([null, expect.stringMatching(/^nobody can tell here/)])
   })
   it.skipIf(!HAS_SYSTEMD)("is red also when its step overlooks the death of a child, and that step has no record", () => {
@@ -232,7 +232,7 @@ describe("a check nobody put into a scope", () => {
       export const inputs = { files: ["package.json"] }
       export function run() { if (!existsSync(${JSON.stringify(path.join(dir, "calm"))})) console.log("RAN", spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}]).signal); return 0 }`)
     const check = () => {
-      const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-eats"], { encoding: "utf8", timeout: 60_000, env: environment({ TSL_CHECK_STEPS_DIR: steps, TSL_PARTIAL_OK: "1", TSL_CHECK_FRESH: "", GITHUB_ACTIONS: "", XDG_CACHE_HOME: path.join(dir, "cache") }) })
+      const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-eats"], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: environment({ TSL_CHECK_STEPS_DIR: steps, TSL_PARTIAL_OK: "1", TSL_CHECK_FRESH: "", GITHUB_ACTIONS: "", XDG_CACHE_HOME: path.join(dir, "cache") }) })
       return { status, out: `${stdout}${stderr}` }
     }
     const records = () => (existsSync(path.join(dir, "cache/tslean/check-steps")) ? readdirSync(path.join(dir, "cache/tslean/check-steps")) : [])

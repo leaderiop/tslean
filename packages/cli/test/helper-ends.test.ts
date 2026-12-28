@@ -48,7 +48,7 @@ const textOf = (file: string): string => {
 const pidsOf = (file: string): number[] => textOf(file).split(/\s+/).filter((l) => l !== "").map(Number)
 const running = (pid: number): boolean => {
   try {
-    return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] } as never).startsWith("Z")
+    return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "ignore"] } as never).startsWith("Z")
   } catch {
     return false
   }
@@ -174,7 +174,7 @@ console.error(JSON.stringify(lean.build(cwd, [])))`)])
 
 /** Lines of a fake lake: what its descriptors 3 to 9 are. */
 const DESCRIPTORS = 'for n in 3 4 5 6 7 8 9; do readlink "/proc/$$/fd/$n"; done\n'
-const HAS_FLOCK = spawnSync("flock", ["--version"], { encoding: "utf8" }).status === 0
+const HAS_FLOCK = spawnSync("flock", ["--version"], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).status === 0
 /** A build holds a lock on the folder of its workspace (T-P6-422), where there is a `flock`. */
 const lockOf = (workspace: string): readonly string[] => (HAS_FLOCK ? [realpathSync(workspace)] : [])
 

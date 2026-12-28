@@ -58,7 +58,7 @@ describe("data files in the table of the gate (T-P6-480)", () => {
   })
 
   it("each named reader is a test file, and each row knows a file of the repository", () => {
-    const tracked = spawnSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).stdout.split("\0")
+    const tracked = spawnSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).stdout.split("\0")
     for (const [pattern, tests] of [...DATA_READERS, ...DOCUMENT_READERS]) {
       for (const test of tests) expect(existsSync(path.join(ROOT, test)), `${pattern}: ${test}`).toBe(true)
       const [start, end] = pattern.split("*") as [string, string?]
@@ -68,7 +68,7 @@ describe("data files in the table of the gate (T-P6-480)", () => {
 })
 
 describe("each step of the full check (T-P6-480)", () => {
-  const listed = spawnSync("node", ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8" }).stdout.trimEnd().split("\n")
+  const listed = spawnSync("node", ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).stdout.trimEnd().split("\n")
   /** All that the gate runs when a path has no rule. */
   const commands = pick(["goal.txt"]).flatMap(({ check, paths, everything }) => (typeof check.run === "function" ? check.run({ paths, tasks: ["T-X-1"], everything }) : check.run))
   const words = new Set(commands.flat())
@@ -155,7 +155,7 @@ describe("the guard over the records (T-P6-480)", () => {
   })
 
   it("without records it says that it compared nothing, and is no failure", () => {
-    const { status, stdout } = spawnSync("node", ["scripts/check-gate-readers.mjs"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "true" } })
+    const { status, stdout } = spawnSync("node", ["scripts/check-gate-readers.mjs"], { cwd: ROOT, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: { ...process.env, GITHUB_ACTIONS: "true" } })
     expect({ status, stdout }).toEqual({ status: 0, stdout: "check-gate-readers: nothing compared: there are no records here\n" })
   })
 })
