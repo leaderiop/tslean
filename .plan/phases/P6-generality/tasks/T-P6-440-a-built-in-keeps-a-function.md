@@ -25,7 +25,7 @@ touches:
   - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
-evidence: ["commit e68bb5af8", "commit 7e9d8ac2b", "commit e68f0b6f8"]
+evidence: ["commit fa7660d6c", "commit a173f9a85", "commit 0f4b9969b"]
 ccr: CCR-EL-471
 ---
 
