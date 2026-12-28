@@ -4,7 +4,7 @@ title: "The verify report reads one row of fixtures/README.md, and that file cha
 phase: P6
 lane: process
 status: claimed
-owner: obj-O3-375
+owner: obj-O3-rev-409
 claimed_at: 2026-12-27T21:52Z
 size: S
 priority: normal
