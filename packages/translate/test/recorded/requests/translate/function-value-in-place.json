@@ -1,3 +1,4 @@
 [
+  {"tsconfig":"packages/translate/test/fixtures/function-value-in-place/tsconfig.any-code.json"},
   {"tsconfig":"packages/translate/test/fixtures/function-value-in-place/tsconfig.json"}
 ]

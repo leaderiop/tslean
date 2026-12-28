@@ -17,6 +17,8 @@ const recorded = recordings(import.meta.url)
 
 const DIR = "packages/translate/test/fixtures/function-value-in-place"
 const REL = `${DIR}/input.ts`
+/** The functions that hand on what they read under a key nobody knows: a program of their own (T-P6-461). */
+const ANY_CODE = `${DIR}/any-code.ts`
 
 type Js = (...args: readonly unknown[]) => unknown
 
@@ -63,13 +65,16 @@ interface Fixture {
   readonly names: readonly string[]
 }
 
-async function fixture(): Promise<Fixture> {
-  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
+async function fixture(rel = REL): Promise<Fixture> {
+  const { program, outcomes } = await recorded(`${DIR}/${rel === REL ? "tsconfig.json" : "tsconfig.any-code.json"}`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
-  const mod = program.modules.find((m) => m.path === REL) as TsirModule
-  const js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
+  const mod = program.modules.find((m) => m.path === rel) as TsirModule
+  const js = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, unknown>
   return { mod, text: moduleText(mod).join("\n"), js, names: Object.keys(js).filter((name) => typeof js[name] === "function") }
 }
+
+/** The texts of both programs. */
+const texts = async (): Promise<{ readonly text: string }> => ({ text: `${(await fixture()).text}\n${(await fixture(ANY_CODE)).text}` })
 
 /** The text of one declaration. */
 function declaration(text: string, name: string): string {
@@ -91,22 +96,22 @@ const observed = ({ mod, js }: Fixture, name: string, n: number): Observed =>
   observe(js[name] as Js, mod.functions.find((f) => f.name === name)!.params.map((p) => argument(p.type, n)[0]))
 
 const probe = ({ mod, text }: Fixture, guards: readonly string[]): string =>
-  [HEADER([mod]), text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
+  [HEADER([mod]), text, `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
 
 describe("a function value that no `let` types (T-P6-190)", () => {
-  it("every row agrees with Node in the real Lean compiler, for every function and constant of the fixture", { timeout: 900000 }, async () => {
-    const f = await fixture()
-    expect(f.names.length).toBeGreaterThan(180)
+  it.each([[REL, 170, 8, [true, false]], [ANY_CODE, 10, 0, [false]]] as const)("every row agrees with Node in the real Lean compiler, for every function and constant of %s", { timeout: 900000 }, async (rel, functions, numbers, thrown) => {
+    const f = await fixture(rel)
+    expect(f.names.length).toBeGreaterThan(functions)
     const rows = f.names.flatMap((name) => NUMBERS.map((n) => ({ name, n, node: observed(f, name, n) })))
-    // Both outcomes occur, so neither arm of the guard is idle.
-    expect(new Set(rows.map((row) => "thrown" in row.node))).toEqual(new Set([true, false]))
+    // Both outcomes occur in the first program, so neither arm of the guard is idle.
+    expect(new Set(rows.map((row) => "thrown" in row.node))).toEqual(new Set(thrown))
     const constants = Object.entries(f.js).filter(([, value]) => typeof value === "number" || typeof value === "boolean")
-    expect(constants).toHaveLength(8)
+    expect(constants).toHaveLength(numbers)
     const guards = [
       ...rows.map((row) => guardFor(f, row.name, row.n, row.node)),
       ...constants.map(([name, value]) => `#guard ${name} == ${scalarTerm(value)}`),
     ]
-    const outcome = await lean(probe(f, guards), { name: "FunctionValueInPlaceProbe" })
+    const outcome = await lean(probe(f, guards), { name: `FunctionValueInPlace${rel === REL ? "" : "AnyCode"}Probe` })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })
@@ -120,7 +125,7 @@ describe("a function value that no `let` types (T-P6-190)", () => {
   })
 
   it("a value read in place carries its type, once for each time it is written, and a value a use types keeps its text", async () => {
-    const { text } = await fixture()
+    const { text } = await texts()
     const FNS = "(List (TsLean.JsNum → TsLean.JsResult ε TsLean.JsNum))"
     const INCREMENT = `${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}.increment`
     const LIST = `(TsLean.List.ofArray [${INCREMENT}])`
@@ -151,7 +156,7 @@ describe("a function value that no `let` types (T-P6-190)", () => {
   })
 
   it("in a block of a carrying `try` a call that hands a function on names the declared error type, and no other call does", async () => {
-    const { text } = await fixture()
+    const { text } = await texts()
     const named = (name: string, error = "TsLean.TslValue"): number => declaration(text, name).split(` : TsLean.JsResult ${error} _)`).length - 1
     const calls = {
       passed: 1, mapped: 1, fixedAdderLocal: 2, twiceIn: 1, finallyFn: 1, handlerFn: 1, loopInTry: 1, nestedTry: 2, chainIn: 1,

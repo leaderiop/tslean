@@ -96,7 +96,6 @@ export function keysOfElement(xs: readonly unknown[]): number { return typeof xs
 export function keysUntested(v: unknown): number { return Array.isArray(v) ? Object.keys(v[0]).length : -1 }
 export function valuesUntested(v: unknown): readonly string[] { return Array.isArray(v) ? Object.values(v[0]).map((x) => show(x)) : [] }
 export function ownUntested(v: unknown): boolean { return Array.isArray(v) && Object.hasOwn(v[0], "k") }
-export function readUntested(v: unknown, k: string): string { return Array.isArray(v) ? show(v[0][k]) : "no" }
 
 export const OF_LIST = ofParameter(["a", "b"])
 export const BOUND = bound([null])

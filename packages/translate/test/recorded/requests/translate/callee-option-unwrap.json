@@ -1,3 +1,4 @@
 [
+  {"tsconfig":"packages/translate/test/fixtures/callee-option-unwrap/tsconfig.any-code.json"},
   {"tsconfig":"packages/translate/test/fixtures/callee-option-unwrap/tsconfig.json"}
 ]

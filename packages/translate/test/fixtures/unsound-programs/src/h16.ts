@@ -1,13 +1,10 @@
-import { look, tick } from "./lib.ts"
+import { tick } from "./lib.ts"
 export function h16a(): string { const d: Record<string, number> = {}; return typeof d["toString"] }
 export function h16a2(): boolean { const d: Record<string, number> = {}; return d["toString"] === undefined }
 export function h16p(d: Record<string, number>, k: string): string { return typeof d[k] }
 export function h16pD(): string { return h16p({}, "toString") }
 export function h16p2(d: Record<string, number>, k: string): boolean { return d[k] === undefined }
 export function h16p2D(): boolean { return h16p2({}, "toString") }
-export function h16p3(d: Record<string, number>, k: string): number { return d[k] ?? 0 }
-export function h16p3D(): number { return h16p3({}, "constructor") }
-export function h16m(): boolean { return look({}, "valueOf") === undefined }
 export function h16in(d: Record<string, number>, k: string): boolean { return k in d }
 export function h16inD(): boolean { return h16in({}, "toString") }
 export function h16own(d: Record<string, number>, k: string): boolean { return Object.hasOwn(d, k) }

@@ -16,6 +16,8 @@ const recorded = recordings(import.meta.url)
  * emitted Lean. */
 
 const REL = "packages/front/test/fixtures/unchecked-index-names/input.ts"
+/** The functions that hand on what they read under a key nobody knows: a program of their own (T-P6-461). */
+const ANY_CODE = "packages/front/test/fixtures/unchecked-index-names-any-code/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/unchecked-index-names/tsconfig.json"
 
 type Kind = "num" | "bool" | "str" | "optNum" | "numArr" | "strArr" | "strArrArr" | "boxArr"
@@ -99,7 +101,7 @@ const FUNCTIONS: Readonly<Record<string, Signature>> = {
 }
 
 /** Compiled with the others, without a row: a parameter or a result with no term here, a run that throws, or an assumption (`x!`). */
-const COMPILED = ["fromISODate", "property", "shared", "afterThrow", "asserted", "called", "orZero"]
+const COMPILED = ["fromISODate", "property", "shared", "afterThrow", "asserted", "orZero"]
 
 function term(kind: Kind, v: unknown): string {
   switch (kind) {
@@ -172,6 +174,16 @@ describe("names bound to an index read agree with Node in the real Lean compiler
     const fixture = await node()
     const guards = Object.entries(FUNCTIONS).flatMap(([fn, { rows }]) => rows.map((args) => guardFor(fn, args, fixture[fn]!(...args))))
     const result = await run(guards, "UncheckedIndexNamesProbe")
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("a callee read under the index and tested compiles", { timeout: 600000 }, async () => {
+    const { program } = await recorded("packages/front/test/fixtures/unchecked-index-names-any-code/tsconfig.json")
+    const whole = program.modules.find((m) => m.path === ANY_CODE)!
+    const mod = { ...whole, functions: whole.functions.filter((f) => f.name === "called"), externals: [] }
+    expect(mod.functions).toHaveLength(1)
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\n`, { name: "UncheckedIndexNamesCalled" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })

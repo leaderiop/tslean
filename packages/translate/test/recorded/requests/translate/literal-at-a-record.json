@@ -1,3 +1,4 @@
 [
+  {"tsconfig":"packages/translate/test/fixtures/literal-at-a-record/tsconfig.any-code.json"},
   {"tsconfig":"packages/translate/test/fixtures/literal-at-a-record/tsconfig.json"}
 ]

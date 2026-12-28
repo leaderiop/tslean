@@ -538,12 +538,6 @@ export function nzInTry(h: Unary, v: number): number {
   return r
 }
 
-export function nzInTryLit(v: number): number {
-  let r = 0
-  try { r = 1; const g = [increment][v] ?? pos; r = g(v) } catch { return r }
-  return r
-}
-
 export function condMultiIn(v: number): number {
   return (v > 1 ? [(n: number): number => n][0] : [(n: number): number => n + 1][0]) === undefined ? 0 : 1
 }
@@ -661,11 +655,6 @@ export function chainLit(v: number): number {
   return (v > 1 ? [increment] : undefined)?.slice(0).length ?? 5
 }
 
-export function nullishUncalled(v: number): number {
-  const g = [increment][v] ?? increment
-  return v
-}
-
 export function tupleUncalled(v: number): number {
   const g = ([1, increment] as const)[1]
   return v
@@ -699,19 +688,6 @@ export function finalizerThrows(h: Unary, v: number): number {
 }
 
 // The right operand's functions have their type, the left one's none.
-export function nullishLeftOpen(h: Unary, v: number): number {
-  let r = 0
-  const g = [increment][v] ?? h
-  try { r = 1; r = g(pos(v)) } catch { return r }
-  return r
-}
-
-export function optionLeftOpen(hs: readonly Unary[], v: number): number {
-  let r = 0
-  const g = [(): number => 1][v] ?? hs[0]
-  try { r = 1; r = g === undefined ? 0 : g(pos(v)) } catch { return r }
-  return r
-}
 
 // A function that drops a parameter of its place is adapted where it lands.
 export function droppedTested(v: number): number {
@@ -758,7 +734,7 @@ export function prefixMap(v: number): number {
 }
 
 export function prefixMapToFns(v: number): number {
-  return applyAll(steps.map((g) => steps2[v] ?? g), v)
+  return applyAll(steps.map((g) => steps2.at(v) ?? g), v)
 }
 
 export function prefixFind(v: number): number {
@@ -931,16 +907,6 @@ export function fixedNzCall(v: number): number {
 export function fixedOrCall(v: number): number {
   const o: Unary | undefined = v > 1 ? increment : undefined
   const g = o || makeAdder(3)
-  return g(v)
-}
-
-export function fixedNzIndex(v: number): number {
-  const g = [(n: number): number => n][v] ?? increment
-  return g(v)
-}
-
-export function fixedNzIndexCall(v: number): number {
-  const g = [(n: number): number => n][v] ?? makeAdder(1)
   return g(v)
 }
 
@@ -1232,11 +1198,6 @@ export function fixedLitDropped(v: number): number {
   return v
 }
 
-export function fixedNullishDropsParameter(h: Unary, v: number): number {
-  const g = [(): number => 1][v] ?? h
-  return g(v)
-}
-
 export function fixedPlainCall(v: number): number {
   let r = 0
   try { r = 1; r = increment(pos(v)) } catch { return r }
@@ -1269,16 +1230,6 @@ export function fixedDiscardedCall(v: number): number {
   return v
 }
 
-export function fixedNullishUncalledCall(v: number): number {
-  const g = [increment][v] ?? makeAdder(1)
-  return v
-}
-
-export function fixedOrUncalled(v: number): number {
-  const g = [increment][v] || increment
-  return v
-}
-
 export function fixedNilBoth(v: number): number {
   const o: Unary | null | undefined = v > 1 ? pos : v > 0 ? null : undefined
   const g = o ?? increment
@@ -1292,16 +1243,3 @@ export function fixedChainSlice(v: number): number {
   return xs?.slice(0).length ?? 5
 }
 
-export function fixedNilableLeftOpen(h: Unary, v: number): number {
-  let r = 0
-  const g = ([increment][v] as Unary | null | undefined) ?? h
-  try { r = 1; r = g(pos(v)) } catch { return r }
-  return r
-}
-
-export function fixedOrLeftOpen(h: Unary, v: number): number {
-  let r = 0
-  const g = [increment][v] || h
-  try { r = 1; r = g(pos(v)) } catch { return r }
-  return r
-}

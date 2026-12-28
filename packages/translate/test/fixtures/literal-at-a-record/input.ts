@@ -58,8 +58,12 @@ export const nullishLit = (o: Record<string, number> | undefined): Record<string
 export const orLit = (o: Record<string, number> | undefined): Record<string, number> => o || { a: 1 }
 export const pairs = (n: number): readonly (readonly [string, Record<string, number>])[] => [["a", { k: n }], ["b", {}]]
 const OPS: Readonly<Record<string, (a: number, b: number) => number>> = { add: (a, b) => a + b, neg: (a) => -a }
-export const op = (k: string): number => {
-  const f = OPS[k]
+export const added = (): number => {
+  const f = OPS["add"]
+  return f === undefined ? 0 : f(3, 1)
+}
+export const negated = (): number => {
+  const f = OPS["neg"]
   return f === undefined ? 0 : f(3, 1)
 }
 const sizeOf = (o: Record<string, number>): number => Object.entries(o).length

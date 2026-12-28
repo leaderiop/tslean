@@ -18,6 +18,8 @@ const recorded = recordings(import.meta.url)
 
 const DIR = "packages/translate/test/fixtures/element-of-narrowed-unknown"
 const REL = `${DIR}/input.ts`
+/** The function that hands on what it reads under a key nobody knows: a program of its own (T-P6-461). */
+const ANY_CODE = `${DIR}/any-code.ts`
 
 const LISTS = [
   [], [undefined], [null], ["s"], ["", "b"], [7, null], [null, "x", undefined], [false, 1, "z", null], [[]], [["in", null]], [[null], "b"], [[undefined, 2, [3]]],
@@ -80,8 +82,8 @@ async function modules(config = "tsconfig.json"): Promise<readonly TsirModule[]>
   return program.modules
 }
 
-async function fixture(config?: string): Promise<Emitted> {
-  const mod = (await modules(config)).find((m) => m.path === REL) as TsirModule
+async function fixture(config?: string, rel = REL): Promise<Emitted> {
+  const mod = (await modules(config)).find((m) => m.path === rel) as TsirModule
   expect([...translate([mod]).declarations.values()].filter((d) => d.status === "refused")).toEqual([])
   return { mod, text: moduleText(mod).join("\n") }
 }
@@ -114,20 +116,21 @@ function guard(e: Emitted, name: string, args: readonly unknown[], node: Outcome
 /** A guard per function, per nil its parameter admits and per value. */
 function guards(e: Emitted, exports: Record<string, unknown>): readonly string[] {
   return ROWS.flatMap(({ fns, values, rest = [], outside }) =>
-    fns.flatMap((name) => {
+    fns.filter((name) => e.mod.functions.some((f) => f.name === name)).flatMap((name) => {
       const parameter = e.mod.functions.find((f) => f.name === name)!.params[0]!.type
       return [...nilsOf(parameter), ...values].map((v) => guard(e, name, [v, ...rest], outside?.(v) === true ? "model failure" : nodeRun(exports, name, [v, ...rest])))
     }),
   )
 }
 
-const load = async (): Promise<Record<string, unknown>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
+const load = async (rel = REL): Promise<Record<string, unknown>> => (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, unknown>
 
 describe("an element of an `unknown` value narrowed by `Array.isArray` (T-P6-215)", () => {
   it("every row and every constant agrees with Node in the real Lean compiler, and every function has a row", { timeout: 900000 }, async () => {
     const e = await fixture()
     const exports = await load()
-    expect(new Set([...ROWS.flatMap((r) => r.fns), ...HELPERS])).toEqual(new Set(e.mod.functions.map((f) => f.name)))
+    const other = await fixture("tsconfig.any-code.json", ANY_CODE)
+    expect(new Set([...ROWS.flatMap((r) => r.fns), ...HELPERS])).toEqual(new Set([...e.mod.functions, ...other.mod.functions].map((f) => f.name)))
     // The headline facts are Node's: an element past the end is `undefined`, and a nil one is no text.
     expect([["ofParameter", []], ["ofParameter", [null]], ["bound", [["a"]]], ["inner", [["a", "b"]]], ["kept", [null, "a"]], ["keysUntested", [null]]].map(([fn, arg]) => nodeRun(exports, fn as string, [arg]))).toEqual([
       { value: "undefined" }, { value: "null" }, { value: "object" }, { value: 2 }, { value: ["a"] }, { thrown: expect.any(Error) },
@@ -142,6 +145,15 @@ describe("an element of an `unknown` value narrowed by `Array.isArray` (T-P6-215
   it("with `noUncheckedIndexedAccess` off, every row agrees with Node too: `any` and `unknown` admit the element that is not there", { timeout: 900000 }, async () => {
     const e = await fixture("tsconfig.unchecked.json")
     const outcome = await lean(probe(e, guards(e, await load())), { name: "ElementOfNarrowedUnknownUnchecked" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it.each(["tsconfig.any-code.json", "tsconfig.any-code.unchecked.json"])("the function that reads the element under a key agrees with Node (%s)", { timeout: 900000 }, async (config) => {
+    const e = await fixture(config, ANY_CODE)
+    const rows = guards(e, await load(ANY_CODE))
+    expect(rows.length).toBeGreaterThan(VALUES.length - 1)
+    const outcome = await lean(probe(e, rows), { name: "ElementOfNarrowedUnknownAnyCode" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })

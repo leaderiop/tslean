@@ -75,9 +75,10 @@ async function extract(noUncheckedIndexedAccess: boolean, text = source): Promis
 let off: ExtractResult
 let on: ExtractResult
 let anyCode: ExtractResult
-const extracted = memoInTests(async () => ({ off: await extract(false), on: await extract(true), anyCode: await extract(false, anyCodeSource) }))
+let anyCodeOn: ExtractResult
+const extracted = memoInTests(async () => ({ off: await extract(false), on: await extract(true), anyCode: await extract(false, anyCodeSource), anyCodeOn: await extract(true, anyCodeSource) }))
 beforeEach(async () => {
-  ;({ off, on, anyCode } = await extracted())
+  ;({ off, on, anyCode, anyCodeOn } = await extracted())
 }, 120000)
 
 const outcome = (result: ExtractResult, name: string) => result.outcomes.find((o) => o.decl === `v:input.ts#${name}`)
@@ -87,9 +88,10 @@ const OPTION = (some: string): string => `"type":{"k":"option","some":${some},"n
 
 describe("names bound to an index read, `noUncheckedIndexedAccess` off (T-P6-90)", () => {
   it.each(SAME_AS_ON)("%s: extracted, the flag-on TSIR", (name) => {
-    expect(outcome(off, name)).toMatchObject({ status: "extracted", codes: [] })
-    expect(outcome(on, name)).toMatchObject({ status: "extracted", codes: [] })
-    expect(JSON.stringify(body(off, name))).toBe(JSON.stringify(body(on, name)))
+    const [without, flagged] = outcome(off, name) === undefined ? [anyCode, anyCodeOn] : [off, on]
+    expect(outcome(without, name)).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcome(flagged, name)).toMatchObject({ status: "extracted", codes: [] })
+    expect(JSON.stringify(body(without, name))).toBe(JSON.stringify(body(flagged, name)))
   })
 
   it.each(Object.entries(EXTRACTED))("%s: extracted; %s", (name) => {

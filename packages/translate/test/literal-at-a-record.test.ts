@@ -44,7 +44,7 @@ const ROWS: readonly Row[] = [
   ...["emptyAlone", "defaulted"].map((fn) => ({ fn, args: [] })),
   ...["k", "x"].map((k) => ({ fn: "readUnion", args: [k] })),
   ...[undefined, { k: 4 }].map((o) => ({ fn: "keptOr", args: [2, o] })),
-  ...["add", "neg", "x"].map((k) => ({ fn: "op", args: [k] })),
+  ...["added", "negated"].map((fn) => ({ fn, args: [] })),
   ...["nullish", "nullishLit", "orLit"].flatMap((fn) => [undefined, { z: 1, a: 2 }].map((o) => ({ fn, args: [o] }))),
   ...NS.map((n) => ({ fn: "lambdaBeside", args: [n, { z: 1 }] })),
   { fn: "mappedAnnotated", args: [[3, 1]] },
@@ -124,6 +124,11 @@ describe("an object literal at a string-keyed plain object (T-P6-185)", () => {
     const outcome = await lean(probe(e, wrong), { name: "LiteralAtARecordControl" })
     expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)
+  })
+
+  it("a table of functions, one of them taken by a key nobody knows and called: the table is refused, and so is its reader", async () => {
+    const { outcomes } = await recorded(`${DIR}/tsconfig.any-code.json`)
+    expect(Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], o.codes]))).toEqual({ OPS: ["TSL-E244"], op: ["TSL-E217"] })
   })
 
   it("refused: a record value that is no literal, a member with no static key, and a value that may hold an unseen key", { timeout: 900000 }, async () => {

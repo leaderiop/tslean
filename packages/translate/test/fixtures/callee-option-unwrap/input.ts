@@ -21,12 +21,6 @@ const thrower = (n: number): number => {
 
 // ---- the seven forms of the T-FLOW-15 sweep, each with the callee present and absent ------------------------------------
 // (1) a local from an index read
-export const viaIndex = (gs: ReadonlyArray<Fn>, i: number, n: number): number => {
-  const g = gs[i]
-  return g === undefined ? -1 : g(n)
-}
-export const indexPresent = (n: number): number => viaIndex([dbl, inc], 1, n)
-export const indexAbsent = (n: number): number => viaIndex([dbl, inc], 2, n)
 // (2) a local from `Map#get`
 export const viaMapGet = (m: ReadonlyMap<string, Fn>, k: string, n: number): number => {
   const g = m.get(k)

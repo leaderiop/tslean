@@ -93,7 +93,6 @@ export function andTest(xs: string[], i: number, j: number): number { const x = 
 export function orTest(xs: string[], i: number, j: number): number { const x = xs[i]; const y = xs[j]; if (!x || !y) return -1; return x.length + y.length }
 export function bothTest(xs: string[], i: number): number { const x = xs[i]; if (x === "x" || x === "y") return x.length; return -1 }
 export function closure(xs: string[], i: number, ys: string[]): string[] { const x = xs[i]; if (x === undefined) return []; return ys.map((y) => y + x) }
-export function called(fs: ((n: number) => number)[], i: number): number { const f = fs[i]; if (f) return f(1); return -1 }
 export function present(xs: string[], i: number): string[] { const x = xs[i]; if (x === undefined) return []; const y = x; return [x, y] }
 
 export function afterLongBlock(xs: string[], i: number): number { const x = xs[i]; let n = 0; if (x === undefined) { n = 1; return -n } return x.length }

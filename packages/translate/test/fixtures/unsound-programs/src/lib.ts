@@ -15,7 +15,6 @@ export const optB = (o: { readonly a: number; readonly b?: number }): number | u
 export const narrowA = (o: { readonly a: number }): { readonly a: number; readonly b?: number } => o
 export enum E { A, B }
 export function nameE(e: E): string { switch (e) { case E.A: return "a"; case E.B: return "b" } }
-export const look = (d: Record<string, number>, k: string): number | undefined => d[k]
 export const parseN = (s: string): N => JSON.parse(s) as N
 export const parseImplicit = (s: string): N => JSON.parse(s)
 export function setWide<T extends { v: string | number }>(o: T): T { o.v = "s"; return o }

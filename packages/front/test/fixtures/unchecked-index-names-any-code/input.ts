@@ -13,3 +13,4 @@ export function forInitializer(xs: string[], i: number): number { const x = xs[i
 export function reassigned(xs: number[], i: number): boolean { let x = xs[i]; x = 1; return x === undefined }
 export function nullishOther(xs: ("a" | "b")[], i: number): number { const x = xs[i]; const y = x ?? "c"; let r: 0 | 1 = 0; switch (y) { case "a": case "b": r = 1; break } return r ? 1 : 2 }
 export function nullishRead(xs: ("a" | "b")[], i: number): number { const y = xs[i] ?? "c"; let r: 0 | 1 = 0; switch (y) { case "a": case "b": r = 1; break } return r ? 1 : 2 }
+export function called(fs: ((n: number) => number)[], i: number): number { const f = fs[i]; if (f) return f(1); return -1 }

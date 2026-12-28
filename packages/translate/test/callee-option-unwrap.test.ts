@@ -27,6 +27,8 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 const DIR = "packages/translate/test/fixtures/callee-option-unwrap"
 const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
+/** The form that hands on what it reads under a key nobody knows: a program of its own (T-P6-461). */
+const ANY_CODE = `${DIR}/any-code.ts`
 
 type Fn = (...args: unknown[]) => unknown
 
@@ -160,11 +162,17 @@ async function extracted(): Promise<{ readonly mod: TsirModule; readonly refused
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, refused: program.modules.find((m) => m.path === REFUSED) as TsirModule, outcomes }
 }
 
+async function anyCode(): Promise<TsirModule> {
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.any-code.json`)
+  expect(outcomes.filter((o) => o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
+  return program.modules.find((m) => m.path === ANY_CODE) as TsirModule
+}
+
 /** The Lean text of the module: the header, the emitted module (it calls no external: `Map#get` is a library row since
  * T-P2-138), and the guards. */
 function program(mod: TsirModule, guards: readonly string[]): string {
   expect(collectExternalSignatures([mod])).toEqual([])
-  return [HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, ...guards].join("\n")
+  return [HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(mod.path)}`, ...guards].join("\n")
 }
 
 const id = (path: string, name: string): string => `v:${path}#${name}`
@@ -207,17 +215,21 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
   })
 
   it("every form agrees with Node in the real Lean compiler, present and absent, and the violated narrowing is a model failure", { timeout: 900000 }, async () => {
-    const { mod } = await extracted()
-    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const translation = translate([mod])
-    const generic = new Set(mod.functions.filter((f) => (translation.declarations.get(f.id as string) as { errorType?: string } | undefined)?.errorType === "generic").map((f) => f.name))
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic, mod))
     // The rows cover every entry point of the fixture that takes numbers and is neither a callee nor a helper.
     const covered = new Set(ROWS.map((r) => r.fn))
     for (const form of FORMS) expect([...covered].some((n) => n.toLowerCase().startsWith(form === "forOf" ? "forof" : form === "constant" ? "viaconstant" : form)), form).toBe(true)
-    const result = await lean(program(mod, guards))
-    expect(result.output).not.toContain("error")
-    expect(result.status).toBe(0)
+    const mods = [(await extracted()).mod, await anyCode()]
+    const inAnyCode = (row: Row): boolean => mods[1]!.functions.some((f) => f.name === row.fn)
+    expect(ROWS.filter(inAnyCode).length).toBeGreaterThan(0)
+    for (const mod of mods) {
+      const exports = (await import(pathToFileURL(join(REPO, mod.path)).href)) as Record<string, Fn>
+      const translation = translate([mod])
+      const generic = new Set(mod.functions.filter((f) => (translation.declarations.get(f.id as string) as { errorType?: string } | undefined)?.errorType === "generic").map((f) => f.name))
+      const guards = ROWS.filter((row) => inAnyCode(row) === (mod === mods[1])).map((row) => guardFor(row, exports[row.fn] as Fn, generic, mod))
+      const result = await lean(program(mod, guards))
+      expect(result.output).not.toContain("error")
+      expect(result.status).toBe(0)
+    }
   })
 
   it("the callee is unwrapped with `getDM` (a model failure on `none`) before the application, in every form", async () => {
@@ -225,7 +237,8 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     const emitted = moduleText(mod).join("\n")
     const unwrapThenApply = (name: string): RegExp => new RegExp(String.raw`let ${name}_some_\d+ ← ${name}${GET_DM}\n\s+let ${name}_\d+ ← ${name}_some_\d+ `)
     // (1) index, (2) Map#get, (3) find, (4) property, (5) parameter, (7) constant: the local keeps its Option; the application takes the unwrapped value.
-    for (const name of ["viaIndex", "viaMapGet", "viaFind", "viaProperty", "viaParameter"]) {
+    expect(bodyOf(moduleText(await anyCode()).join("\n"), "viaIndex")).toMatch(unwrapThenApply("g"))
+    for (const name of ["viaMapGet", "viaFind", "viaProperty", "viaParameter"]) {
       expect(bodyOf(emitted, name), name).toMatch(unwrapThenApply("g"))
     }
     expect(bodyOf(emitted, "viaForOf")).toMatch(unwrapThenApply("g"))

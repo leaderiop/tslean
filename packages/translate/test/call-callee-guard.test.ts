@@ -128,11 +128,15 @@ describe("no program the repository holds applies an Option-typed head (T-FLOW-1
 
   it("this task's fixture (the forms, the optional calls, the closures, the loops, the try) translates with every callee unwrapped", async () => {
     const dir = "packages/translate/test/fixtures/callee-option-unwrap"
-    const { program } = await recorded(`${dir}/tsconfig.json`)
-    const modules = program.modules.filter((m) => m.path.startsWith(dir))
-    const translation = translate(modules)
-    expect(translation.projectRefusals).toEqual([])
-    const text = modules.map((m) => translation.files[translation.modules.get(m.path)!.file]).join("\n")
+    let text = ""
+    // `viaIndex` has a program of its own (T-P6-498).
+    for (const config of ["tsconfig.json", "tsconfig.any-code.json"]) {
+      const { program } = await recorded(`${dir}/${config}`)
+      const modules = program.modules.filter((m) => m.path.startsWith(dir))
+      const translation = translate(modules)
+      expect(translation.projectRefusals).toEqual([])
+      text += modules.map((m) => `${translation.files[translation.modules.get(m.path)!.file]}\n`).join("")
+    }
     // Exactly the call sites whose callee is declared optional (the plain calls of `apply`, `dbl`, `recN` … are not counted);
     // 43 since T-P6-56 extracts `viaBoth` (a callee declared `Fn | null | undefined`, unwrapped through `val?`);
     // 45 since T-P6-334 accepts `g && g(n)`: `andCall` (`Fn | undefined`) and `andNullCall` (`Fn | null`).
