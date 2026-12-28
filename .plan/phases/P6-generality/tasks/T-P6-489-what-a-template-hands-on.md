@@ -17,6 +17,7 @@ touches:
   - "tests/mutation-scope.test.ts"
   - "packages/front/test/support/computed-keys.ts"
   - "spec/changes/CCR-EL-489.md"
+  - "spec/components/005-tsir-v0.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
