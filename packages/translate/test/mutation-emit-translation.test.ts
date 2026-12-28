@@ -111,10 +111,10 @@ describe("a module file", () => {
   })
   it("records each outcome", () => {
     const { t } = run()
-    expect(t.declarations.get("t:p.ts#R")).toEqual({ id: "t:p.ts#R", module: "p.ts", kind: "type", leanLine: 11, status: "emitted", lean: "TsLeanCorpus.P.Record_R", invented: [] })
+    expect(t.declarations.get("t:p.ts#R")).toEqual({ id: "t:p.ts#R", module: "p.ts", kind: "type", leanLine: 11, status: "emitted", lean: "TsLeanCorpus.P.Record_R", invented: [], operations: [] })
     expect(t.declarations.get("t:p.ts#J")).toMatchObject({ kind: "type", status: "refused", code: "TSL-E503" })
     expect(t.declarations.get("t:p.ts#J")).not.toHaveProperty("span")
-    expect(t.declarations.get("v:p.ts#c")).toEqual({ id: "v:p.ts#c", module: "p.ts", kind: "constant", leanLine: 30, span: SPAN, status: "emitted", lean: "TsLeanCorpus.P.c", invented: [] })
+    expect(t.declarations.get("v:p.ts#c")).toEqual({ id: "v:p.ts#c", module: "p.ts", kind: "constant", leanLine: 30, span: SPAN, status: "emitted", lean: "TsLeanCorpus.P.c", invented: [], operations: [{ operation: "lit", span: SPAN, names: ["TsLean.JsNum.int"] }] })
     expect(t.declarations.get("v:p.ts#m")).toEqual({ id: "v:p.ts#m", module: "p.ts", kind: "constant", leanLine: 32, span: SPAN, status: "refused", code: "TSL-E500", detail: `is on a reference cycle with \`n\`: ${CYCLE}` })
     expect(t.declarations.get("v:p.ts#a")).toMatchObject({ kind: "function", status: "emitted", lean: "TsLeanCorpus.P.a", errorType: "generic", recursive: true, invented: ["b_1"] })
     expect(t.declarations.get("v:p.ts#a")).not.toHaveProperty("backward")
