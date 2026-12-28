@@ -53,6 +53,7 @@ touches:
   - "packages/front/test/fixtures/other-modules-routes/**"
   - "packages/translate/test/recorded/**"
   - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -109,3 +110,6 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-28T00:33Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the second fixture folder of the front test, the recordings themselves, and the mutation scope, where the new source file goes.
+
+### 2026-12-28T00:34Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the test that pins the mutation scope.
