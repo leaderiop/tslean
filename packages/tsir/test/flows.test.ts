@@ -353,6 +353,15 @@ describe("logic, cond and assumeCast (self / castTo)", () => {
     }
   })
 
+  it("only the left operand of or and nullish chooses, and no field named `l` does (T-P6-451)", () => {
+    const choosing = (e: TsirExpr): readonly string[] => flowsOf(fn({ body: [exprStmt(e)] })).sites.filter((s) => s.choosing === true).map((s) => s.path)
+    expect(choosing(logic("or", leaf(), leaf()))).toEqual(["body[0].expr.l"])
+    expect(choosing(logic("nullish", leaf(), leaf()))).toEqual(["body[0].expr.l"])
+    const and: TsirExpr = { k: "logic", op: "and", l: leaf(BOOL), r: leaf(optionOf(BOOL)), type: optionOf(BOOL), span }
+    expect(flowsOf(fn({ body: [exprStmt(and)] })).sites.map((s) => [s.path, s.choosing])).toEqual([["body[0].expr.l", undefined], ["body[0].expr.r", undefined]])
+    expect(choosing({ k: "cond", test: leaf(BOOL), then: leaf(), else: leaf(), type: STR, span })).toEqual([])
+  })
+
   it("an `and` whose left operand is itself a flow elsewhere keeps that other site", () => {
     const l = leaf()
     const flows = flowsOf(fn({ body: [letOf("x", BOOL, logic("and", l, leaf()))] }))

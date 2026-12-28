@@ -5,8 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.453 |
+> | Revision       | 1.454 |
 > | Effective Date | 2026-10-07 |
+> | Change History | 1.454 (2026-12-28): CCR-EL-478 — T-P6-451 (soundness; TSL-S2; EL-COMP-007 revision 1.58 §6): a record field named `l` was taken for the left operand of `??`, so an absence that its type does not say was accepted there. |
 > | Change History | 1.453 (2026-12-27): CCR-EL-471 — T-P6-440 (soundness; TSL-S2; EL-COMP-007 revision 1.57 §10): a function handed to a built-in counts as kept unless the catalogue marks the member as one that only calls it (`facts.onlyCalls`). |
 > | Change History | 1.452 (2026-12-27): CCR-EL-474 — T-P6-442 (soundness; TSL-S2; EL-COMP-005 revision 1.48 §2): two instances of a generic have one name only if their type arguments are one list of types; a dictionary and a `Map` were one. |
 > | Change History | 1.451 (2026-12-27): CCR-EL-467 — T-P6-430 (soundness; TSL-S2; EL-COMP-009 revision 1.45 §1, §4, §7.3): a thrown `Record<string, V>` is a plain object in Lean and no `Map`. |

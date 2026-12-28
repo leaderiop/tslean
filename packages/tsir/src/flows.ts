@@ -320,6 +320,9 @@ export interface FlowSite {
   readonly span: SourceSpan
   /** True only for `castTo`: exactness checks it, no conversion happens there. */
   readonly checkOnly: boolean
+  /** The value is the left operand of `??` or `||`: an absent value there chooses the other operand and does not land. Said by the
+   *  node, since `path` holds names of the program (a field named `l`, T-P6-451). */
+  readonly choosing?: true
 }
 
 /** An argument of a callee TSIR cannot see into: related at lowering (front `lowerOpaqueCall`, T-FLOW-08). */
@@ -493,7 +496,7 @@ interface Owner {
 }
 
 type Pending =
-  | { readonly k: "site"; readonly to: TsirType; readonly rule: FlowRule; readonly checkOnly: boolean }
+  | { readonly k: "site"; readonly to: TsirType; readonly rule: FlowRule; readonly checkOnly: boolean; readonly choosing?: boolean }
   | { readonly k: "opaque"; readonly callee: LibModelId | ExternalId; readonly index: number }
 
 class Enumeration {
@@ -536,7 +539,7 @@ class Enumeration {
     if (this.emitting) {
       for (const p of pending) {
         if (p.k === "opaque") this.opaque.push({ value: e, callee: p.callee, index: p.index, path })
-        else this.addSite({ value: e, to: p.to, rule: p.rule, path, span: e.span, checkOnly: p.checkOnly })
+        else this.addSite({ value: e, to: p.to, rule: p.rule, path, span: e.span, checkOnly: p.checkOnly, ...(p.choosing === true ? { choosing: true } : {}) })
       }
     }
     this.node("expr", e as unknown as Entry, e.k, path, ctx)
@@ -638,7 +641,7 @@ class Enumeration {
     index: number | undefined,
     facts: readonly (TsirType | undefined)[] | undefined,
   ): readonly Pending[] {
-    const site = (to: TsirType | undefined, checkOnly = false): readonly Pending[] => (to === undefined ? [] : [{ k: "site", to, rule, checkOnly }])
+    const site = (to: TsirType | undefined, checkOnly = false, choosing = false): readonly Pending[] => (to === undefined ? [] : [{ k: "site", to, rule, checkOnly, choosing }])
     switch (rule) {
       case "declared":
         return site(entry.type as TsirType)
@@ -651,7 +654,7 @@ class Enumeration {
       case "self":
         // `a && b` yields `a` only when it is falsy: the left operand of `and` is a flow only when that is `false` (`logicLeftFlows`).
         if (table === "expr" && kind === "logic" && field === "l" && !logicLeftFlows(entry as unknown as Extract<TsirExpr, { readonly k: "logic" }>)) return []
-        return site(entry.type as TsirType)
+        return site(entry.type as TsirType, false, table === "expr" && kind === "logic" && field === "l" && entry.op !== "and")
       case "castTo": {
         const to = entry.to as TsirType
         return typeKey(to, true) === typeKey(entry.type, true) ? [] : site(to, true)

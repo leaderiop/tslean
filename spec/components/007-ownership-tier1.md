@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.57 |
+> | Revision | 1.58 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.58 (2026-12-28): CCR-EL-478 — T-P6-451 (soundness; TSL-S2) §6 *One absence for the other*: only the left operand of `??` and `\|\|` is not asked for its absences, and the flow site says so by its node. It was read from the end of the path of the site, which holds the names of fields, so a field named `l` was taken for one, and `{ ...x, l: null }.l === undefined` of `x: T` was `true` in Lean and is `false` in Node. |
 > | Change History | 1.57 (2026-12-27): CCR-EL-471 — T-P6-440 (soundness; TSL-S2) §10 *An object without a prototype*: a function handed to a built-in counts as kept, and as called from anywhere, unless the catalogue says that the built-in only calls it. `fs.push(() => Object.groupBy(xs, k))` was taken for a callback of that call, and `"toString" in v` of what `fs[0]()` answers was proven never `false`, where Node answers `false`. |
 > | Change History | 1.56 (2026-12-27): CCR-EL-462 — T-P6-425 (soundness; TSL-S2) adds to §6 *One absence for the other*: a value whose type admits `null` or `undefined`, where the type of its place admits only the other one, is refused `TSL-E305`. `(s as string \| null) === null` of `s: string \| undefined` was `true` in Lean and is `false` in Node, and so was `{ ...x, b: null }.b === undefined` of `x: T`. |
 > | Change History | 1.55 (2026-12-27): CCR-EL-459 — T-P6-423 (soundness; TSL-S2) adds to §10 *An object without a prototype*: a declaration that calls `Object.groupBy` is refused `TSL-E214` where the object it makes can get to an `in` of an `unknown` value. It was accepted, and `"toString" in v` was proven `true` where Node answers `false`. |
@@ -885,7 +886,8 @@ since the rule held where that value was built.
 A cast (`s as string | null` of a `string | undefined`), and an object literal that spreads a value of a type parameter (`{ ...x, f: null }` is a
 `T & { f: null }`, so it is a `T` whatever `T` says of `f`), give a value the absence that its type does not say, and `=== undefined` would answer for
 the wrong one. A flow, at any depth, of a value whose type admits `undefined` or `null` into a type that admits the other and not this one is refused
-`TSL-E305`. The left operand of `??` and `||` lands with a value, so its absences are not asked.
+`TSL-E305`. The left operand of `??` and `||` lands with a value, so its absences are not asked. The flow site of such an operand says so
+(`choosing`); the path of a site is for messages only, since it holds names of the program (T-P6-451).
 
 A field that every member requires is read as in any record. A value into the union follows *Widening*: `{ date: S }` leaves
 `time` out, so it is refused unless exact, and a value of the member that declares every field is not. The rule is wider than

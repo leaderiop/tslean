@@ -1612,7 +1612,7 @@ export function analyzeExactness(
     }
     for (const site of sitesOf(decl)) {
       // The left operand of `??` and `||` lands with a value: its absences choose the other operand.
-      const left = site.path.endsWith(".l")
+      const left = site.choosing === true
       const given = left ? presentPart(site.value.type, decls) : site.value.type
       const found = left && NIL_KINDS.has(given.k) ? undefined : nonRecordFlow(given, site.to, decls, originsOf(site.value, decls))
       if (found !== undefined) {

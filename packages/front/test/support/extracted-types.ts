@@ -7,8 +7,10 @@ import { extractTypeValid } from "../../src/extract.ts"
 
 /** Small programs written in a test, and what the types of their functions are in TSIR. */
 
-/** Extracts the files, each a list of declarations, none of which may be refused, and gives their modules by name. */
-export async function extracted(files: Readonly<Record<string, readonly string[]>>): Promise<ReadonlyMap<string, TsirModule>> {
+type Extraction = Awaited<ReturnType<typeof extractTypeValid>>
+
+/** Extracts the files, each a list of declarations, whatever is refused of them. */
+export async function extraction(files: Readonly<Record<string, readonly string[]>>): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-extracted-"))
   try {
     for (const [name, lines] of Object.entries(files)) {
@@ -17,12 +19,17 @@ export async function extracted(files: Readonly<Record<string, readonly string[]
       writeFileSync(file, lines.join("\n"))
     }
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, types: [] }, files: Object.keys(files).filter((name) => !name.startsWith("node_modules/")).map((name) => `${name}.ts`) }))
-    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
-    expect(outcomes.filter((o) => o.codes.length > 0).map((o) => `${o.decl} ${o.codes.join()}`)).toEqual([])
-    return new Map(program.modules.map((m) => [m.path.replace(/\.ts$/, ""), m]))
+    return await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** Extracts the files, none of whose declarations may be refused, and gives their modules by name. */
+export async function extracted(files: Readonly<Record<string, readonly string[]>>): Promise<ReadonlyMap<string, TsirModule>> {
+  const { program, outcomes } = await extraction(files)
+  expect(outcomes.filter((o) => o.codes.length > 0).map((o) => `${o.decl} ${o.codes.join()}`)).toEqual([])
+  return new Map(program.modules.map((m) => [m.path.replace(/\.ts$/, ""), m]))
 }
 
 /** A record as its fields, and its constants, in the order of their names. */
