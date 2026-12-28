@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { translate } from "../src/translation.ts"
 import { HEADER, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
 /** T-P6-413: a type that reaches itself stays in the module that declares it, and a use of it in another module is a reference to that
@@ -29,8 +30,7 @@ describe("a recursive type of another module (T-P6-413)", () => {
     expect(ran).toHaveLength(30)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
-    expect(wrong.output.match(/error/g)).toHaveLength(1)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 
   it("a theorem about a function of one module holds for every value of the type of another, and a false one is rejected", { timeout: 600000 }, async () => {

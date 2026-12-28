@@ -5,6 +5,7 @@ import { leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
 import { UNKNOWN_NO_CODEC, UNKNOWN_THROWN } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { lean } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 /* T-P6-412: the Lean codec of `TsLean.Unknown` (`encUnknown`, `decUnknown`) reads and writes what `ValueCodec` does in TypeScript, a
@@ -47,7 +48,7 @@ describe("the Lean codec of a value typed `unknown` (T-P6-412)", () => {
 
   it("control: a wrong value is rejected by the same probe", { timeout: 600000 }, async () => {
     const result = await lean(`import TsLean\nimport TsLean.Oracle\n\n#guard TsLean.TslValue.toJson (TsLean.Oracle.encUnknown TsLean.Unknown.null) == TsLean.TslValue.toJson (TsLean.Oracle.encUnknown TsLean.Unknown.undef)\n`, { name: "UnknownCodecControl", buildTargets: ["TsLean", "TsLean.Oracle"] })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD, { times: 1 })
   })
 })
 

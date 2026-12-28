@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { translate } from "../src/translation.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode, type Externals } from "./support/runs-as-node.ts"
 
 /** T-P6-334: a literal that holds an empty list is of the type of its place, also below `&&` and in what a callback gives back. */
@@ -31,8 +32,7 @@ describe("an empty list below `&&` and in the result of a callback (T-P6-334)", 
     expect(ran).toHaveLength(38)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
-    expect(wrong.output.match(/error/g)).toHaveLength(1)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 
   it.each(["andText", "andMaybeText", "andOtherNil", "andBoth"])("%s: a falsy left side that the result holds in another carrier is refused", async (name) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { translate } from "../src/translation.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
 /** T-P6-396: what `new Map` is given lands at the entries of the map it builds, and is converted there. */
@@ -22,8 +23,7 @@ describe("`new Map` of values of another type (T-P6-396)", () => {
     expect(ran).toHaveLength(17)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
-    expect(wrong.output.match(/error/g)).toHaveLength(1)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 
   it("a map whose records may have a key that the new value type would read has no conversion", async () => {

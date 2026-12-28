@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode, type Externals } from "./support/runs-as-node.ts"
 
 /** T-P6-406: `Object.freeze` of a literal keeps the type of its operand, and so does a generic function whose constraint knows a field
@@ -24,7 +25,6 @@ describe("`object` in the constraint of a type parameter (T-P6-406)", () => {
     expect(ran).toHaveLength(16)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
-    expect(wrong.output.match(/error/g)).toHaveLength(1)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 })
