@@ -8,6 +8,7 @@
 export { translate } from "./translation.ts"
 export type { DeclarationOutcome, ModuleOutcome, OracleEntry, ProjectRefusal, TranslateOptions, TranslatorCode, Translation } from "./translation.ts"
 export { DEFAULT_LEAN_ROOT, leanRootProblem } from "./lean-names.ts"
+export type { SourceOperation } from "./operations.ts"
 export { buildSourceMap, leanToTs, renderSourceMap, summarize, tsToLean, verifySourceMap } from "./sourcemap.ts"
 export type { FrontFacts, MapTotals, ModuleSourceMap, RefusedEntry, SourceMapEntry } from "./sourcemap.ts"
 

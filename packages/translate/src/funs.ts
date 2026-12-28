@@ -1,3 +1,4 @@
+import type { SourceOperation } from "./operations.ts"
 import { clockConstantProblem, clockUseProblem, clockUses, exprParts, idName, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
@@ -52,6 +53,8 @@ export interface FunctionEmission {
   readonly backward: readonly string[] | null
   /** The names the declaration's supply handed out, in order. */
   readonly invented: readonly string[]
+  /** What the text of each expression adds (T-P6-429). */
+  readonly operations: readonly SourceOperation[]
 }
 
 /** A constant that reads one whose value the reference run cannot tell (the verdict `blocked`, T-P6-209): the constants on the
@@ -66,6 +69,8 @@ export interface ConstantEmission {
   readonly lines: readonly string[]
   /** The names the declaration's supply handed out, in order. */
   readonly invented: readonly string[]
+  /** What the text of each expression adds (T-P6-429). */
+  readonly operations: readonly SourceOperation[]
   readonly unproven?: UnprovenRead
 }
 
@@ -147,7 +152,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     if (problem !== null) refuse("TSL-E500", problem)
   }
   if (recursive) lines.push("partial_fixpoint")
-  return { name: fn.name, lines, errorType: kind, backward: backward === null ? null : mutated, invented: [...names.invented] }
+  return { name: fn.name, lines, errorType: kind, backward: backward === null ? null : mutated, invented: [...names.invented], operations: scope.operations.operations(fn.body) }
 }
 
 /** Why Lean cannot elaborate the `do` block `block` ({@link elaborationDepth}), or `null`. */
@@ -431,7 +436,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // Every constant, pure term or not, is read in source order by JavaScript (T-OUT-18): judged here, before the bindings branch.
   const deadZone = deadZoneBlocker(source, program)
   if (deadZone !== null) refuse("TSL-E502", `reads a constant declared after it (temporal dead zone): ${deadZone}`)
-  if (emitted.bindings.length === 0) return { lines: [`def ${name} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }
+  if (emitted.bindings.length === 0) return { lines: [`def ${name} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented], operations: scope.operations.operations(value) }
   const refusal = (why: string): never => refuse("TSL-E502", `has a fallible initialiser (not a pure term): ${why}`)
   const blocker = evaluationBlocker(source, program)
   if (blocker !== null) refusal(blocker)
@@ -466,5 +471,6 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
       "    (by decide +kernel))",
     ].join("\n")],
     invented: [...names.invented],
+    operations: scope.operations.operations(value),
   }
 }

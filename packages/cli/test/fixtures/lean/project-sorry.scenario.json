@@ -56,7 +56,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "26add6535d6f545a2e7a8c025e2fe89c4462170ba90a13a30123eff7c032ff4b"
+        "sha256": "411063f3054f2bb826cad06d4ad72ad5ce4e5fe92e6108c77cf287ccb5f57ac4"
       },
       "result": {
         "exit": 0,
@@ -71,7 +71,7 @@
           "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\",\"sorryAx\"],\"hypotheses\":[],\"line\":6,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_claimed\",\"reaches\":[],\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 4)\"}",
           "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":9,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
           "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"hypotheses\":[],\"line\":20,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.uses_bad\",\"reaches\":[],\"statement\":\"1 = 2 ∧ True\"}",
-          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true}"
+          "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLean.JsNum.mul\",\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}],\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}}"
         ]
       }
     },

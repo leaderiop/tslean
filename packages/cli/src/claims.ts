@@ -11,6 +11,8 @@
  * independent evidence for one property is headlined by the strongest sound
  * level (`headline`); ASSUMED is what a property rests on, never a headline.
  */
+import { stopsProblems } from "./model-stops.ts"
+import type { ModelStop } from "./model-stops.ts"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { ALLOWED_AXIOMS } from "./lean/index.ts"
@@ -1065,6 +1067,8 @@ export interface DeclarationClaims {
   readonly build: string
   /** verify's `modelFault` (none | possible | not-determined): what a theorem's `model-fault` boundary is re-derived from. */
   readonly modelFault: string
+  /** verify's `stops`: where the model may stop, and why (EL-COMP-013 §2.2). `modelFault` is `possible` iff there is one. */
+  readonly stops: readonly ModelStop[] | null
   /** The declarations this one reaches (verify's `deps`): what `fidelity-refuted` follows. */
   readonly deps: readonly string[]
   readonly spec: PropertyClaim | null
@@ -1393,6 +1397,7 @@ export function combineClaims(
       translation: { status: String(tr.status), codes: strs(tr.codes), lean: typeof tr.lean === "string" ? tr.lean : null },
       build: String(v.build),
       modelFault: typeof v.modelFault === "string" ? v.modelFault : "not-determined",
+      stops: Array.isArray(v.stops) ? (v.stops as readonly ModelStop[]) : null,
       deps: [...new Set(strs(v.deps))].sort(byString),
       spec,
       fidelity,
@@ -1562,6 +1567,7 @@ function theoremBindingViolations(
     })
   })
   if (modelFaultUsed && registerKind.get("b:model-fault") !== "model-boundary") out.push("register: a theorem carries model-fault but the register has no model-boundary entry b:model-fault")
+  else if (registerKind.get("b:model-fault") !== "model-boundary" && declarations.some((d) => d.modelFault === "possible")) out.push("register: a function may stop but the register has no model-boundary entry b:model-fault")
   return out
 }
 
@@ -1598,6 +1604,7 @@ function declarationShapeViolations(declarations: readonly unknown[]): string[] 
     if (!obj(d.translation) || typeof d.translation.status !== "string" || !isStrArr(d.translation.codes) || (d.translation.lean !== null && typeof d.translation.lean !== "string")) out.push(`${at}.translation: not a {status, codes, lean} record`)
     if (typeof d.build !== "string") out.push(`${at}.build: not a string`)
     if (d.modelFault !== "none" && d.modelFault !== "possible" && d.modelFault !== "not-determined") out.push(`${at}.modelFault: ${recorded(d.modelFault)} is not none, possible or not-determined`)
+    else pushAll(out, stopsProblems(at, d.modelFault, d.stops))
     if (!isStrArr(d.deps)) out.push(`${at}.deps: not a string array`)
     if (d.spec !== null) pushAll(out, propertyShape(`${at}.spec`, d.spec))
     if (d.fidelity !== null) pushAll(out, propertyShape(`${at}.fidelity`, d.fidelity))

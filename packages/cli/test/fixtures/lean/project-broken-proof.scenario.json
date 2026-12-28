@@ -66,14 +66,14 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "2000b8f23970fd1ef3843ba0b2d3fc817cdee5881b439e490f96f1776d2a33a2"
+        "sha256": "ecae4469789687ac0113d5c27e13250c5bdc93fe2f618c16d79c0f4ab18a3d59"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true}"
+          "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLean.JsNum.mul\",\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}],\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}}"
         ]
       }
     }

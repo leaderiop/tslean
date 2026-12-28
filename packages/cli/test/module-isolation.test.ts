@@ -85,6 +85,10 @@ describe("ts-lean verify: a module Lean rejects (T-P6-317)", { timeout: 300000 }
     expect(other.deps).toEqual(["v:good.ts#good"])
     expect(other.modelFault).toBe("possible")
     expect(r.report.declarations.find((d) => d.id === "v:bad.ts#bad")!.modelFault).toBe("not-determined")
+    // What was not judged says so in its line: that it has no place is no answer (T-P6-429).
+    const lineOf = (id: string): string => r.stdout.split("\n").find((l) => l.startsWith(`  ${id}: `))!
+    expect(lineOf("v:bad.ts#bad")).toContain(" · may stop: not determined")
+    expect(lineOf("v:other.ts#other")).toContain(" · may stop: line 4 good (")
     // The rejected module is named, with Lean's error at the TypeScript line.
     const build = r.report.steps[2]!
     expect(build.status).toBe("fail")

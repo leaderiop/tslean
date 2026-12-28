@@ -47,7 +47,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "f30c85865971e082342d876e5c76d0e168639127dae7907bbb9e1b879b7d2740"
+        "sha256": "21362a0ad776fe9bb9337c55816b35784bfe1f8f1fbb50c1e74125f9011bdfa1"
       },
       "result": {
         "exit": 0,
@@ -55,7 +55,7 @@
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
           "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":8,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
-          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true}"
+          "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[],\"reasons\":[]}}"
         ]
       }
     },

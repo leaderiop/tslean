@@ -26,9 +26,11 @@
  * - `TSL_DECL`: per corpus Lean declaration named by the source maps: does it
  *   exist in the built environment, the corpus declarations its definition
  *   reaches (the dependency closure through the generated root, `TsLeanCorpus`
- *   for the corpus, and `TsLean`), and
- *   whether a model fault (`TsLean.JsFault.model`) or an opaque constant is
- *   reachable (a syntactic over-approximation: "none" means no path exists).
+ *   for the corpus, and `TsLean`), the opaque constants it reaches, and where
+ *   the model may stop in it (EL-COMP-013 §2.2, T-P6-429): the reasons its
+ *   definition can give, which of the operations it uses gives which, and
+ *   where it is given a function: by a parameter, or later through its result
+ *   (a syntactic over-approximation: nothing means no path exists).
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
 import { KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
@@ -54,7 +56,9 @@ open TslKernelAudit (sortNames moduleOf)
 def proofLib? : Option Name := ${proofLib === null ? "none" : `some ${lit(proofLib)}.toName`}
 def corpusPrefix : Name := ${lit(root)}.toName
 def libPrefix : Name := \`TsLean
-def modelFault : Name := \`TsLean.JsFault.model
+def modelError : Name := \`TsLean.ModelError
+def jsResult : Name := \`TsLean.JsResult
+def jsFault : Name := \`TsLean.JsFault
 
 /-- Declared in a module of the proof library (private declarations and
 declarations outside the library's namespace included); nothing without one. -/
@@ -309,12 +313,11 @@ def sharedAux (env : Environment) (n : Name) : Bool :=
 
 /-- The dependency closure of a corpus declaration through the corpus and the
 library: corpus declarations reached (a \`sharedAux\` is followed, not
-listed), whether \`JsFault.model\` is reached, and the opaque constants reached. -/
-partial def closure (env : Environment) (root : Name) : Array Name × Bool × Array Name := Id.run do
+listed), and the opaque constants reached. -/
+partial def closure (env : Environment) (root : Name) : Array Name × Array Name := Id.run do
   let mut seen : NameSet := {}
   let mut deps : NameSet := {}
   let mut opaques : NameSet := {}
-  let mut fault := false
   let mut work := [root]
   repeat
     match work with
@@ -323,7 +326,6 @@ partial def closure (env : Environment) (root : Name) : Array Name × Bool × Ar
       work := rest
       if seen.contains n then continue
       seen := seen.insert n
-      if n == modelFault then fault := true
       -- By module: a private definition is named \`_private.…\`.
       let some m := moduleOf env n | continue
       if !(corpusPrefix.isPrefixOf m || libPrefix.isPrefixOf m) then continue
@@ -335,7 +337,168 @@ partial def closure (env : Environment) (root : Name) : Array Name × Bool × Ar
       | some (.inductInfo i) => work := i.ctors ++ work
       | some (.ctorInfo c) => work := c.type.getUsedConstants.toList ++ work
       | _ => pure ()
-  return (sortNames deps.toList.toArray, fault, sortNames opaques.toList.toArray)
+  return (sortNames deps.toList.toArray, sortNames opaques.toList.toArray)
+
+/-- Declared in a module of the generated library or of \`TsLean\`: found by
+MODULE, not by name, because a private definition is named \`_private.…\`
+(\`Math.floor\` stops in one). -/
+def inGenerated (env : Environment) (n : Name) : Bool :=
+  (moduleOf env n).any corpusPrefix.isPrefixOf
+
+def inLibraries (env : Environment) (n : Name) : Bool :=
+  (moduleOf env n).any fun m => corpusPrefix.isPrefixOf m || libPrefix.isPrefixOf m
+
+/-- Can a value of the type \`e\` stop the model when it is used: is there a
+\`JsResult\` in it, the type of what a function of the program gives, or a fault?
+The definitions and the fields of the types it names are followed. A function
+with any other result is total in Lean (the offsets of a time zone). \`none\`: a
+type on the way has no definition. -/
+partial def canHoldStop (env : Environment) (e : Expr) : Option Bool := Id.run do
+  let mut seen : NameSet := {}
+  let mut followed := true
+  let mut work := e.getUsedConstants.toList
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if seen.contains n then continue
+      seen := seen.insert n
+      if n == jsResult || n == jsFault then return some true
+      if !inLibraries env n then continue
+      match env.find? n with
+      | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ work
+      | some (.inductInfo i) =>
+        for c in i.ctors do
+          if let some ci := env.find? c then work := ci.type.getUsedConstants.toList ++ work
+      | some (.opaqueInfo o) => if givesType o.type then followed := false
+      | some (.axiomInfo a) => if givesType a.type then followed := false
+      | _ => pure ()
+  return if followed then some false else none
+where
+  givesType : Expr → Bool
+    | .forallE _ _ b _ => givesType b
+    | t => t.isSort
+
+/-- Does whoever has a value of the type \`type\` supply something later that can
+stop: an argument of a function in it, the services of an \`EffM\` (a function of
+them)? Every type in it is unfolded with its arguments, down to the fields.
+\`none\`: it could not be followed to its end. -/
+partial def takesLater (env : Environment) (type : Expr) : Option Bool := Id.run do
+  let mut seen : Std.HashSet Expr := {}
+  let mut followed := true
+  let mut left := 5000
+  let mut work := [type]
+  repeat
+    match work with
+    | [] => break
+    | t :: rest =>
+      work := rest
+      let e := t.consumeMData.headBeta
+      if seen.contains e then continue
+      seen := seen.insert e
+      if left == 0 then return none
+      left := left - 1
+      match e with
+      | .sort _ | .lit _ | .bvar _ | .fvar _ => pure ()
+      | .lam _ _ b _ => work := b :: work
+      | .letE _ _ v b _ => work := b.instantiate1 v :: work
+      | .forallE _ d b _ =>
+        match canHoldStop env d with
+        | some true => return some true
+        | some false => work := b :: work
+        | none =>
+          followed := false
+          work := b :: work
+      | _ =>
+        let args := e.getAppArgs
+        let some c := e.getAppFn.constName? | followed := false
+        match env.find? c with
+        | some (.defnInfo d) => work := (d.value.instantiateLevelParams d.levelParams e.getAppFn.constLevels!).beta args :: work
+        | some (.inductInfo i) =>
+          work := args.toList ++ work
+          if inLibraries env c then
+            for k in i.ctors do
+              let some ci := env.find? k | continue
+              let mut t := ci.type.instantiateLevelParams ci.levelParams e.getAppFn.constLevels!
+              for a in args[:i.numParams] do t := t.bindingBody!.instantiate1 a
+              while t.isForall do
+                work := t.bindingDomain! :: work
+                t := t.bindingBody!
+        | some (.ctorInfo _) => work := args.toList ++ work
+        | _ => followed := false
+  return if followed then some false else none
+
+/-- The reasons \`root\` can give: the constructors of \`ModelError\` in the
+values it reaches (what takes a value apart, a matcher or a \`casesOn\`, has
+none: its alternatives are in the value that uses it), and \`outside\` for an opaque constant that can hide one
+(any of the generated library; one of \`TsLean\` whose type can hold a stop). -/
+partial def reasons (env : Environment) (root : Name) : NameSet := Id.run do
+  let mut seen : NameSet := {}
+  let mut found : NameSet := {}
+  let mut work := [root]
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if seen.contains n then continue
+      seen := seen.insert n
+      if !inLibraries env n then continue
+      match env.find? n with
+      | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ work
+      | some (.ctorInfo c) => if c.induct == modelError then found := found.insert (.mkSimple c.name.getString!)
+      | some (.opaqueInfo o) => if inGenerated env n || canHoldStop env (resultOf o.type) != some false then found := found.insert \`outside
+      | some (.axiomInfo a) => if inGenerated env n || canHoldStop env (resultOf a.type) != some false then found := found.insert \`outside
+      | _ => pure ()
+  return found
+where
+  resultOf : Expr → Expr
+    | .forallE _ _ b _ => resultOf b
+    | t => t
+
+/-- The constants the definition of \`root\` uses, of the two libraries. A definition that Lean made for a declaration (\`<decl>.mutual\`) is
+followed; another declaration is an operation, a call of it. -/
+partial def operations (env : Environment) (isDecl : Name → Bool) (root : Name) : Array Name := Id.run do
+  let rec helper (n : Name) : Bool := match n with
+    | .str p _ | .num p _ => isDecl p || helper p
+    | .anonymous => false
+  let mut seen : NameSet := {}
+  let mut out : Array Name := #[]
+  let mut work := [root]
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      let some (.defnInfo d) := env.find? n | continue
+      for u in d.value.getUsedConstants do
+        if seen.contains u || u == root then continue
+        seen := seen.insert u
+        if !inLibraries env u then continue
+        if inGenerated env u && !isDecl u && helper u then
+          work := u :: work
+          continue
+        out := out.push u
+  return sortNames out
+
+/-- What a declaration of the type \`type\` is given that can stop: its parameters,
+by name and by their place among those of the source (a time zone or another
+instance is none of them), and whether its result takes more later. \`none\` for
+the second: a type could not be followed to its end. -/
+def givenTo (env : Environment) (type : Expr) : Array (Name × Nat) × Option Bool := Id.run do
+  let mut t := type
+  let mut at_ := 0
+  let mut out := #[]
+  let mut followed := true
+  while t.isForall do
+    if t.bindingInfo!.isExplicit then at_ := at_ + 1
+    match canHoldStop env t.bindingDomain! with
+    | some true => out := out.push (t.bindingName!, at_)
+    | some false => pure ()
+    | none => followed := false
+    t := t.bindingBody!
+  return (out, if followed then takesLater env t else none)
 
 def strs (xs : Array Name) : Json := Json.arr (xs.map (Json.str ·.toString))
 
@@ -420,13 +583,33 @@ def run : CommandElabM Unit := do
     let externals := opaquesOf env o #[h]
     logInfo m!"TSL_HYP {(Json.mkObj [("constant", Json.str h.toString), ("module", Json.str mod), ("line", toJson line), ("externals", strs externals)]).compress}"
   let corpusNames : Array String := #[${corpusNames.map(lit).join(", ")}]
+  -- The declarations use the same few operations: each is judged once.
+  let judged ← IO.mkRef ({} : NameMap (Array Name))
+  let reasonsOf (n : Name) : CommandElabM (Array Name) := do
+    if let some r := (← judged.get).find? n then return r
+    let r := sortNames (reasons env n).toList.toArray
+    judged.modify (·.insert n r)
+    return r
+  let declared : NameSet := corpusNames.foldl (fun s n => s.insert n.toName) {}
   for s in corpusNames do
     let n := s.toName
     if !env.contains n then
       logInfo m!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool false)]).compress}"
       continue
-    let (deps, fault, opaques) := closure env n
-    logInfo m!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("fault", Json.bool fault), ("opaques", strs opaques)]).compress}"
+    let (deps, opaques) := closure env n
+    let some ci := env.find? n | continue
+    let mut used : Array Json := #[]
+    for u in operations env declared.contains n do
+      let r ← reasonsOf u
+      if !r.isEmpty then used := used.push (Json.mkObj [("lean", Json.str u.toString), ("reasons", strs r)])
+    let (given, later) := givenTo env ci.type
+    let stops := Json.mkObj [
+      ("reasons", strs (← reasonsOf n)),
+      ("operations", Json.arr used),
+      ("given", Json.arr (given.map fun (g, i) => Json.mkObj [
+        ("name", if g.hasMacroScopes then Json.null else Json.str (g.toString (escape := false))), ("at", toJson i)])),
+      ("later", match later with | some b => Json.bool b | none => Json.null)]
+    logInfo m!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)]).compress}"
 
 elab "#tsl_verify_introspect" : command => run
 
@@ -466,8 +649,19 @@ export interface IntrospectedDecl {
   readonly lean: string
   readonly present: boolean
   readonly deps?: readonly string[]
-  readonly fault?: boolean
   readonly opaques?: readonly string[]
+  readonly stops?: IntrospectedStops
+}
+
+/** Where the model may stop in one definition (EL-COMP-013 §2.2): every reason it can give, the operations it uses that can give one, and
+ * its parameters that can hold a function. */
+export interface IntrospectedStops {
+  readonly reasons: readonly string[]
+  readonly operations: readonly { readonly lean: string; readonly reasons: readonly string[] }[]
+  /** The parameters that can stop: the name (`null` when Lean made it), and the place among the parameters, from 1. */
+  readonly given: readonly { readonly name: string | null; readonly at: number }[]
+  /** Does whoever has the result supply something that can stop? `null`: a type could not be followed to its end. */
+  readonly later: boolean | null
 }
 
 export interface IntrospectedHypDef {

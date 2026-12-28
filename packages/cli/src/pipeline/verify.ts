@@ -27,6 +27,8 @@ export interface VerifyEvidence {
   readonly maps: readonly ModuleSourceMap[]
   /** The Lean module name of each TS module, by TS module path (what the source maps are keyed by). */
   readonly leanModules: ReadonlyMap<string, string>
+  /** What the Lean text of each expression adds, by declaration id (T-P6-429). */
+  readonly operations: TranslatedLean["operations"]
   /** The Lean audit of each audited library, in order (an audit that could not run is a step failure, not an entry). */
   readonly audits: readonly LeanAudit[]
   /** What each generated Lean module's build came to, by Lean name (T-P6-317): all `built` when the build passed.
@@ -220,6 +222,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     modules: translation?.modules ?? [],
     maps: translation?.maps ?? [],
     leanModules: translation?.leanModules ?? new Map(),
+    operations: translation?.operations ?? new Map(),
     audits,
     moduleBuilds: modulesBuilt,
     introspection,

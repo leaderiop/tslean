@@ -84,7 +84,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "923c1bf309f4c63c1e2d1ba37afeb193d203388c6059a6c942623586b51db4ac"
+        "sha256": "4dfd9e1d622b9186adc2311fa03edd5ca2459bced679d383038e7b0cdb7fa60e"
       },
       "result": {
         "exit": 0,
@@ -105,7 +105,7 @@
           "TSL_HYP {\"constant\":\"ProjProofs.Harmless\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":7,\"module\":\"ProjProofs\"}",
           "TSL_HYP {\"constant\":\"ProjProofs.JsEvery\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":17,\"module\":\"ProjProofs\"}",
           "TSL_HYP {\"constant\":\"_private.ProjProofs.0.ProjProofs.Hidden\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":9,\"module\":\"ProjProofs\"}",
-          "TSL_DECL {\"deps\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"fault\":true,\"lean\":\"TsLeanProject.Index.clamp\",\"opaques\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"present\":true}"
+          "TSL_DECL {\"deps\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"lean\":\"TsLeanProject.Index.clamp\",\"opaques\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\",\"reasons\":[\"outside\"]}],\"reasons\":[\"outside\"]}}"
         ]
       }
     },

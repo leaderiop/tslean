@@ -1,3 +1,4 @@
+import { OperationLog } from "./operations.ts"
 import { constantFlows, functionFlows } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -70,6 +71,8 @@ export interface DeclarationScope {
   /** The clock of a function that reads the host clock (T-P6-60, H-18): `null` for every other declaration. A lambda's
    * scope shares it, but no lambda reads it (`emitFunction` refuses the function, `clockUseProblem`). */
   readonly clock: ClockScope | null
+  /** What the text of each expression adds (T-P6-429). Shared by the scopes inside the declaration's. */
+  readonly operations: OperationLog
   /** Whether the statements emitted are a block of a `try` that carries locals (T-P2-33): its steps run at the error type
    * `ε × σ`, and a call that hands a function on names its own, `ε` (T-P6-190). A lambda's body is no such block: it runs at
    * the error type of the place the lambda lands in. Absent (the one optional field): a declaration starts in no such block,
@@ -154,7 +157,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     // is a value, and a function its initialiser holds in place (`[(n) => n].length`) runs at the empty one (T-P6-190).
     const typed = (err: string): string => leanType(constant.type, { decls: program.facts.types, names: lean, err })
     const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε"
-    return { program, emit, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null }
+    return { program, emit, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null, operations: new OperationLog() }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
@@ -185,5 +188,6 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     flows: functionFlows(fn, flowContext, BUILTIN_FLOW_FACTS),
     matched: new Map(),
     clock: program.clockReaders.has(fn.id as string) ? clockScope(names) : null,
+    operations: new OperationLog(),
   }
 }

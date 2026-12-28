@@ -91,7 +91,7 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: 3, error: null },
-      decls: modules.flatMap((m) => [...m.functions, ...m.constants].map((f) => ({ lean: lean(f.name), present: true, deps: f.name in REACHES ? [lean(REACHES[f.name]!)] : [], fault: false, opaques: [] }))),
+      decls: modules.flatMap((m) => [...m.functions, ...m.constants].map((f) => ({ lean: lean(f.name), present: true, deps: f.name in REACHES ? [lean(REACHES[f.name]!)] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } }))),
       hypotheses: [],
       theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
     },

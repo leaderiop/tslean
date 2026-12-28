@@ -516,7 +516,7 @@ const withFixedFront = (base: VerifyTarget, over: Partial<VerifyTarget>): Verify
   ...base,
   translateNeedsExtract: false,
   extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
-  translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map() }),
+  translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map() }),
   ...over,
 })
 

@@ -47,7 +47,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "f30c85865971e082342d876e5c76d0e168639127dae7907bbb9e1b879b7d2740"
+        "sha256": "21362a0ad776fe9bb9337c55816b35784bfe1f8f1fbb50c1e74125f9011bdfa1"
       },
       "result": {
         "exit": 0,
@@ -55,7 +55,7 @@
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ScratchProofs.false_claim':\\n(kernel) declaration type mismatch, 'ScratchProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
           "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":13,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_42\",\"reaches\":[],\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 42)\"}",
-          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true}"
+          "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[],\"reasons\":[]}}"
         ]
       }
     },

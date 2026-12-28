@@ -119,7 +119,7 @@ const list = (v) => (Array.isArray(v) ? v : [])
 const sortedUnique = (v) => [...new Set(list(v))].sort((a, b) => (txt(a) < txt(b) ? -1 : txt(a) > txt(b) ? 1 : 0))
 
 /** Every declaration row of the document equals the verify report's row (extraction, translation, build,
- * modelFault, deps, assumptions) and every theorem of the document equals the verify report's theorem
+ * modelFault, stops, deps, assumptions) and every theorem of the document equals the verify report's theorem
  * (status, about, assumptions, boundaries other than the two derived from the fidelity, `fidelity-refuted` and `not-compared`, kernelChecked, axioms):
  * a dropped, added or edited theorem or trust list fails. Total on any JSON value (never throws). */
 export function rowViolations(doc, verify) {
@@ -139,6 +139,7 @@ export function rowViolations(doc, verify) {
     }
     if (recorded([v.extraction, v.translation, v.build]) !== recorded([d.extraction, d.translation, d.build])) out.push(`declarations[${i}]: ${d.id} statuses differ from the verify report's row`)
     if (v.modelFault !== d.modelFault) out.push(`declarations[${i}]: ${d.id} modelFault ${recorded(d.modelFault)} is not the verify report's ${recorded(v.modelFault)}`)
+    if (recorded(v.stops ?? null) !== recorded(d.stops ?? null)) out.push(`declarations[${i}]: ${d.id} stops differ from the verify report's row`)
     if (recorded(sortedUnique(v.deps)) !== recorded(list(d.deps))) out.push(`declarations[${i}]: ${d.id} deps differ from the verify report's row`)
     if (recorded(sortedUnique(v.assumptions)) !== recorded(list(d.assumed).map((a) => (isObj(a) ? a.register : null)))) out.push(`declarations[${i}]: ${d.id} assumptions differ from the verify report's row`)
     const want = list(v.theorems).map((t) => `${txt(t?.name)}=${txt(t?.status)}`).sort().join("\u0000")

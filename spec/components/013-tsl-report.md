@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.37 |
+> | Revision | 1.38 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.38 (2026-12-28): CCR-EL-477 — T-P6-429 (ADR-EL-008): §2.2 is new: a function that the model may stop lists the places and the reasons (`stops`), and its printed line shows them; every other built function cannot be stopped. The old `modelFault` followed types and so was `possible` for every function. A function that a caller supplies, in a parameter or through the result, counts as a place (`given`); a declaration that was not judged has `stops` `null`. `b:model-fault` stands when a function may stop, with or without a theorem, and the `numberInput` entry says which numbers the model holds. |
 > | Change History | 1.37 (2026-12-28): CCR-EL-481 — T-P6-454 (soundness of what the report states): §3 *Hypotheses*, *Assumptions elsewhere in a statement*: every opaque constant that a statement reaches is named, and it counts as assumed unless it is certainly only mentioned. The theorems were true in Lean; what the report said they rest on was not: an assumption inside a definition of the statement, the type of an input or the conclusion was left out, and one beside a mention of an input, or on an opaque of `TsLean` through a definition of `TsLean`, was called a premise. A hypothesis on an input that reaches an external was a premise by rule, because it "holds of the model whatever the external returns"; that was wrong: it holds only for some answers of the external |
 > | Change History | 1.36 (2026-12-27): CCR-EL-472 — T-P6-441: §3: the entry of a module constant names the functions of the program that are not verified and could write it, and the text summary has one row for each theorem with every assumption it rests on. The JSON report has no new key. |
 > | Change History | 1.35 (2026-12-27): CCR-EL-468 — T-P6-432 (soundness; TSL-S2; EL-COMP-007 revision 1.60): §3 *What the prototype of a value decides*: the entry `a:prototype.<name>.<n>` covers a read by key of a dictionary too. |
@@ -261,7 +262,9 @@ serialized):
                       "kind": "function", "span": { "file": "…", "start": 0, "end": 0, "line": 1, "column": 1 },
                       "extraction": { "status": "extracted", "codes": [] },
                       "translation": { "status": "translated", "codes": [], "lean": "TsLeanCorpus.Apps.SimplifyPolicy.simplify" },
-                      "build": "built", "modelFault": "possible", "opaques": [], "deps": ["…"],
+                      "build": "built", "modelFault": "possible",
+                      "stops": [ { "operation": "/", "through": null, "line": 4, "reasons": ["nonIntegral", "signOfZero", "unsafeNumber"] } ],
+                      "opaques": [], "deps": ["…"],
                       "assumptions": ["a:realm.1", "a:realm.6.simplify.1"],
                       "theorems": [ { "name": "TsLeanProofs.SimplifyPolicy.…", "status": "PROVEN" } ] } ],
   "theorems": [ { "name": "…", "file": "proof/TsLeanProofs/SimplifyPolicy.lean", "line": 1, "status": "PROVEN", "kernelChecked": true,
@@ -302,13 +305,88 @@ never absent. Per row:
   rejects its module or one the module imports, §1.2), `not-reached` (not
   translated), or `not-determined` (the build did not run, gave no answer for
   the module, or the environment could not be read);
-- `modelFault`: `possible` when the definition's dependency closure through
-  `TsLeanCorpus` and `TsLean` reaches `TsLean.JsFault.model` or an opaque
-  constant, `none` when no such path exists (a syntactic over-approximation),
-  `not-determined` otherwise; `opaques` lists the opaque constants reached;
+- `modelFault`: `possible` when `stops` has a place, `none` when the definition
+  was judged and has none, `not-determined` when it was not judged (§2.2);
+- `stops`: the places where the model may stop, and why (§2.2);
+- `opaques`: the opaque constants that the definition or its type reaches;
 - `deps`: the corpus declarations the definition reaches;
 - `assumptions`: register ids in force for the declaration (§4);
 - `theorems`: the theorems about it (§3), each with its status.
+
+### 2.2 Where the model may stop (T-P6-429)
+
+The model stops with a fault, `TsLean.JsFault.model`, where it does not know the
+answer of JavaScript. A theorem says nothing of such an input, and a reader who
+sees no mark takes the function to be answered everywhere. So each row says it.
+
+**Cannot stop.** `ModelError` is an enumeration, so a definition gives a reason
+only when the constructor of that reason is in the value of a definition it
+reaches. The closure follows the VALUES of the definitions of the generated
+library and of `TsLean`. It does not follow types: a type names the constructors
+and builds none. A definition belongs to a library by the MODULE that
+declares it, never by its name: a `private` one is named `_private.…`. The
+function cannot stop when the closure has no reason, no opaque constant that can
+hide one, and nobody gives it a function that may stop. Nothing is guessed: this
+is read from the environment after the build.
+
+**What it is given.** A function of the program has a result `JsResult …` in
+Lean, and may stop. Whoever uses a declaration can supply one in two ways, and
+the whole type is read for them: a parameter that holds one, at any depth, and
+the result, when it takes one later: the parameter of a function that is
+returned, in a record or a list, behind a definition, and the services of an
+`Effect` (`EffM R E A` is a function of `R`). Definitions are unfolded with their
+arguments, and the fields of the types are read. A function with another result
+is total in Lean and is none of these (the time zone of the host).
+
+**Not judged.** A declaration that was not built, and one with a type that
+cannot be followed to its end (a type without a definition), has `modelFault`
+`not-determined` and `stops` `null`. An empty list says that the function cannot
+stop, and nothing else has one.
+
+**May stop.** Otherwise `stops` lists the places, in the order of the lines; an
+operation that a line has twice is there once. Each has
+
+- `operation`: the operator, the built-in or the read as TypeScript has it, or
+  the name of the function called or given (`db.findUser`). A function that is
+  given and never called there is listed at the line of the declaration, by the
+  name of the parameter, as `parameter 2` when the source has no name for it (a
+  pattern), or as `its result`;
+- `through`: the id of the function of the program that is called there, or
+  `null`; that row has the places inside it;
+- `line`: the line in the TypeScript source; `null` when the operation belongs to
+  no expression of the source (the end of a body that TypeScript says is never
+  reached);
+- `reasons`, sorted: `nonIntegral` (a fraction: the model has one value for all of
+  them), `signOfZero` (the sign of a zero), `unsafeNumber` (a whole number beyond
+  2^53 − 1), `unsupported` (a case that the
+  model does not cover: a value that is not of the type TypeScript says, an
+  inconsistent comparator, a regular expression or a JSON text beyond the bound on
+  steps, a text longer than the engine allows, the end of a body that is never
+  reached), `outside` (a
+  built-in without a model: Lean has a name for it and no definition), `given` (a function or a
+  service that it is given is called there, or handed on, and stops where that one stops).
+
+The translator records which operations the Lean text of each expression adds
+(`DeclarationOutcome.operations`), and Lean says which of them can give a reason.
+An operation that Lean finds in the definition and no expression recorded is
+listed with `line: null`, and so is a reason that no place has: the reasons of
+the places are exactly those of the function.
+
+**"May", never "does".** A place is one that the definition allows, not one that
+an input was found for: `xs.length + 1` is listed with a sum beyond 2^53. A
+function that may stop can still answer every input; one that cannot stop
+answers every input or does not end.
+
+**Numbers.** The `numberInput` entry of the register (`a:trust-<n>`) has the note
+of the TSIR, that a caller may give any JavaScript number, and after it what the
+model holds of them: whole numbers up to 2^53 − 1, NaN and the infinities exactly,
+-0 as 0, and every fraction as one value.
+
+**The printed line.** The row of a declaration in the text summary has
+`may stop: line 4 / (a fraction, the sign of a zero, a number beyond 2^53)`, with
+the places separated by `; `. It is there with or without a theorem. A built row
+with no such part cannot be stopped. A translated one that was not judged has
+`may stop: not determined`.
 
 ## 3. Theorems and claim levels
 
@@ -550,8 +628,7 @@ generator makes has `Object.prototype`.
 it is about and every corpus declaration they reach (`deps`), of those
 declarations' assumptions, plus its external hypotheses. `boundaries` holds
 `model-fault` when any of them has `modelFault` other than `none`: the model
-stops with a model fault where JavaScript computes outside it, and an opaque
-external may return anything, so the theorem speaks about JavaScript behaviour on
+may stop there (§2.2), and an opaque external may return anything, so the theorem speaks about JavaScript behaviour on
 such inputs only as far as its statement says.
 
 `boundaries` holds `not-compared` (T-P6-411) when a function or constant the
@@ -578,7 +655,8 @@ register entry `b:not-compared` gives the reason.
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
-| `model-boundary` | `b:model-fault`, `b:not-compared` | the theorems it bounds | §3 |
+| `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
+| `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
 
 Each entry has `level`, `statement`, `modules`, `decls` and `source`
 (repository location or `null`). Every entry's `level` is `ASSUMED`
@@ -841,8 +919,9 @@ declaration it is about and must be IDENTICAL in each of them; its `about`
 lists it. Its `boundaries` are `model-fault`, `fidelity-refuted` and `not-compared` only:
 `model-fault` is present iff a declaration it reaches (its `about` and their
 direct `deps`, verify's rule) has a `modelFault` other than `none` (every
-declaration row records verify's `modelFault`), and the register then holds the
-`model-boundary` entry `b:model-fault`; `fidelity-refuted` is re-derived from
+declaration row records verify's `modelFault` and `stops`, and the two agree: `possible` iff there is a place),
+and the register holds the `model-boundary` entry `b:model-fault` iff a function may stop
+or a theorem has the boundary; `fidelity-refuted` is re-derived from
 the fidelity headlines of what it reaches, and `not-compared` from the fidelity
 of the functions that reach what it is about (verify's own judgement of it is
 replaced: it read another DRT report). Its `assumed` (sorted, unique, all
@@ -854,11 +933,11 @@ them to the document. What a document alone CANNOT bind, stated exactly: (1)
 the `external-hypothesis` ids of a theorem, because the document does not embed
 the theorem's Lean hypotheses (an id can be added or dropped without
 detection by the path mode; the no-argument gate compares them with verify's
-`assumptions`); (2) verify's own record: `about`, `deps`, `modelFault`,
+`assumptions`); (2) verify's own record: `about`, `deps`, `modelFault`, `stops`,
 `kernelChecked`, `axioms`, a row without any property and the verify report's
 row list are as recorded; only the gate's no-argument mode compares them with
 the freshly produced verify report (`rowViolations`: statuses, `modelFault`,
-`deps`, assumptions, and per theorem `status`, `about`, `assumptions`,
+`stops`, `deps`, assumptions, and per theorem `status`, `about`, `assumptions`,
 `boundaries` apart from the derived `fidelity-refuted` and `not-compared`, `kernelChecked` and
 `axioms`); (3) the confirmation of an smt row's replay
 for a `spec` query whose replay returned (T-PS-25, CCR-EL-286, INV-EL-011's

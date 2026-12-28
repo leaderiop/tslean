@@ -72,7 +72,7 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: 2, error: null },
-      decls: ["okAt", "plain", "angle", "radius"].map((n) => ({ lean: lean(n), present: true, deps: [], fault: false, opaques: [] })),
+      decls: ["okAt", "plain", "angle", "radius"].map((n) => ({ lean: lean(n), present: true, deps: [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })),
       hypotheses: [],
       theorems: [
         { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", reaches: [], hypotheses: [] },

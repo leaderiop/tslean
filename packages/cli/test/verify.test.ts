@@ -348,8 +348,8 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     intro: {
       kernel: { ok: true, checked: 2, error: null },
       decls: [
-        { lean: "TsLeanCorpus.Apps.Probe.f", present: true, deps: ["TsLeanCorpus.Apps.Probe.g"], fault: false, opaques: [] },
-        { lean: "TsLeanCorpus.Apps.Probe.g", present: true, deps: [], fault: true, opaques: [] },
+        { lean: "TsLeanCorpus.Apps.Probe.f", present: true, deps: ["TsLeanCorpus.Apps.Probe.g"], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } },
+        { lean: "TsLeanCorpus.Apps.Probe.g", present: true, deps: [], opaques: [], stops: { reasons: ["nonIntegral"], operations: [], given: [], later: false } },
       ],
       hypotheses: [],
       theorems: [
@@ -399,7 +399,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
         maps: [{ ...ctx.maps[0]!, entries: [...ctx.maps[0]!.entries, { lean: "TsLeanCorpus.Apps.Probe.k", kind: "constant" as const, tsirId: k, leanLine: 12, ts: span(path, 200, 210), spanSource: "tsir" as const }] }],
         intro: {
           ...ctx.intro,
-          decls: [ctx.intro.decls[0]!, { ...ctx.intro.decls[1]!, deps }, { lean: "TsLeanCorpus.Apps.Probe.k", present: true, deps: [], fault: false, opaques: [] }],
+          decls: [ctx.intro.decls[0]!, { ...ctx.intro.decls[1]!, deps }, { lean: "TsLeanCorpus.Apps.Probe.k", present: true, deps: [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } }],
           theorems: [{ name: "TsLeanProofs.Probe.k_ok", module: "TsLeanProofs.Probe", line: 14, axioms: [], about: ["TsLeanCorpus.Apps.Probe.k"], reaches: [], statement: "k = 1", hypotheses: [] }],
         },
       }

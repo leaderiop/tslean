@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url"
 import { decodeNumber, fromJson } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
 
-import { HASH_A, build, combine, plain, resum, world } from "./support/claims-world.ts"
+import { HASH_A, STOP, build, combine, plain, resum, world } from "./support/claims-world.ts"
 import type { World } from "./support/claims-world.ts"
 
 import {
@@ -1291,16 +1291,45 @@ describe("F3: a theorem's trust lists are bound to the document and the register
   })
   it("model-fault is re-derived from the modelFault of what the theorem reaches", () => {
     expect(has(forge2((d) => (theoremOf(d).boundaries = [])), "boundaries: missing model-fault")).toBe(true)
-    expect(has(forge2((d) => (decl(d, "v:a.ts#f").modelFault = "none")), "boundaries: carries model-fault")).toBe(true)
+    expect(has(forge2((d) => Object.assign(decl(d, "v:a.ts#f"), { modelFault: "none", stops: [] })), "boundaries: carries model-fault")).toBe(true)
     expect(has(forge2((d) => (theoremOf(d).boundaries = ["model-fault", "zzz"])), "boundaries: zzz is not model-fault or fidelity-refuted")).toBe(true)
     // a fault in a dependency counts (verify's reach is the theorem's declarations and their direct deps)
     const w = world()
-    w.verify.declarations.find((d: any) => d.id === "v:a.ts#f").modelFault = "none"
-    w.verify.declarations.find((d: any) => d.id === "v:a.ts#g").modelFault = "possible"
+    Object.assign(w.verify.declarations.find((d: any) => d.id === "v:a.ts#f"), { modelFault: "none", stops: [] })
+    Object.assign(w.verify.declarations.find((d: any) => d.id === "v:a.ts#g"), { modelFault: "possible", stops: [STOP] })
     expect(forge2(() => undefined, w)).toEqual([])
     expect(has(forge2((d) => (theoremOf(d).boundaries = [])), "missing model-fault")).toBe(true)
     // the register must hold the boundary a theorem carries
     expect(has(forge2((d) => (d.register = d.register.filter((r: any) => r.id !== "b:model-fault"))), "no model-boundary entry b:model-fault")).toBe(true)
+    // and the one of a function that may stop, without any theorem (T-P6-429)
+    const alone = world()
+    alone.verify.theorems = []
+    for (const d of alone.verify.declarations) d.theorems = []
+    resum(alone)
+    expect(forge2(() => undefined, alone)).toEqual([])
+    expect(has(forge2((d) => (d.register = d.register.filter((r: any) => r.id !== "b:model-fault")), alone), "a function may stop but the register has no model-boundary entry b:model-fault")).toBe(true)
+    // no function may stop: the entry is not asked for
+    Object.assign(alone.verify.declarations.find((d: any) => d.id === "v:a.ts#f"), { modelFault: "none", stops: [] })
+    alone.verify.assumptions = alone.verify.assumptions.filter((r: any) => r.id !== "b:model-fault")
+    expect(forge2(() => undefined, alone)).toEqual([])
+  })
+  it("stops says what modelFault says, and each place has the shape of one (T-P6-429)", () => {
+    const f = (over: Record<string, unknown>) => forge2((d) => Object.assign(decl(d, "v:a.ts#f"), over))
+    expect(has(f({ stops: [] }), 'declarations[1]: modelFault is "possible" with 0 place(s) in stops')).toBe(true)
+    expect(has(f({ modelFault: "none" }), 'declarations[1]: modelFault is "none" with 1 place(s) in stops')).toBe(true)
+    expect(has(f({ modelFault: "not-determined" }), 'declarations[1]: modelFault is "not-determined" with stops judged')).toBe(true)
+    // Read alone, an empty list says that the function cannot stop: one that was not judged has none.
+    expect(has(f({ modelFault: "not-determined", stops: [] }), 'declarations[1]: modelFault is "not-determined" with stops judged')).toBe(true)
+    for (const modelFault of ["none", "possible"]) expect(has(f({ modelFault, stops: null }), `declarations[1]: modelFault is "${modelFault}" with stops null`)).toBe(true)
+    expect(has(f({ stops: undefined }), "declarations[1].stops: not an array")).toBe(true)
+    const place = (over: Record<string, unknown>) => f({ stops: [{ ...STOP, ...over }] })
+    expect(place({})).toEqual([])
+    expect(place({ line: null, through: "v:a.ts#g", reasons: ["given", "nonIntegral", "outside", "signOfZero", "unsafeNumber", "unsupported"] })).toEqual([])
+    expect(has(place({ more: 1 }), "stops[0]: not an {operation, through, line, reasons} record")).toBe(true)
+    expect(has(place({ operation: "" }), "stops[0].operation: not a name")).toBe(true)
+    expect(has(place({ through: 3 }), "stops[0].through: not a declaration id or null")).toBe(true)
+    for (const line of [0, 1.5, "4"]) expect(has(place({ line }), "stops[0].line: not a line or null")).toBe(true)
+    for (const reasons of [[], ["bogus"], ["toString"], ["unsafeNumber", "nonIntegral"], ["given", "given"], "given"]) expect(has(place({ reasons }), "stops[0].reasons: not a sorted list of reasons")).toBe(true)
   })
   it("assumed is the union of the assumptions of what the theorem reaches (plus theorem-scoped hypotheses)", () => {
     expect(has(forge2((d) => (theoremOf(d).assumed = [])), "assumed: missing a:1")).toBe(true)

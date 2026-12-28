@@ -325,6 +325,9 @@ describe("scripts/check-report-claims.mjs without an argument: the hashes and ro
     ])
     expect(edit((d) => (thm(d).name = "ghost")).some((x) => x.includes("ghost is not a theorem of the verify report"))).toBe(true)
     expect(edit((d) => (decl(d, "v:a.ts#f").modelFault = "none"))).toEqual(['declarations[1]: v:a.ts#f modelFault "none" is not the verify report\'s "possible"'])
+    for (const stops of [[], [{ operation: "/", through: null, line: 5, reasons: ["nonIntegral"] }], [{ operation: "/", through: null, line: 4, reasons: ["nonIntegral", "signOfZero"] }]]) {
+      expect(edit((d) => (decl(d, "v:a.ts#f").stops = stops))).toEqual(["declarations[1]: v:a.ts#f stops differ from the verify report's row"])
+    }
     expect(edit((d) => (decl(d, "v:a.ts#f").deps = []))).toEqual(["declarations[1]: v:a.ts#f deps differ from the verify report's row"])
     expect(edit((d) => (decl(d, "v:a.ts#f").assumed = []))).toEqual(["declarations[1]: v:a.ts#f assumptions differ from the verify report's row"])
   })
@@ -386,6 +389,7 @@ describe("F5: a value nested thousands of levels deep is a located violation in 
       }
       for (const f of [
         (d: any) => (decl(d, "v:a.ts#f").modelFault = deep),
+        (d: any) => (decl(d, "v:a.ts#f").stops = deep),
         (d: any) => (decl(d, "v:a.ts#f").extraction = deep),
         (d: any) => (decl(d, "v:a.ts#f").deps = [deep]),
         (d: any) => (decl(d, "v:a.ts#f").assumed = [{ register: deep }]),

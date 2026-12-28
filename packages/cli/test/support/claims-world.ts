@@ -15,6 +15,9 @@ export interface World {
   inputs: ClaimsInputs
 }
 
+/** A place where the model may stop (EL-COMP-013 §2.2). */
+export const STOP = { operation: "/", through: null, line: 4, reasons: ["nonIntegral"] }
+
 const row = (id: string, module: string, kind: string, over: Record<string, unknown> = {}): any => ({
   id,
   module,
@@ -24,6 +27,7 @@ const row = (id: string, module: string, kind: string, over: Record<string, unkn
   translation: { status: "translated", codes: [], lean: `Lean.${id.replace(/[^a-z]/gi, "_")}` },
   build: "built",
   modelFault: "none",
+  stops: [],
   opaques: [],
   deps: [],
   assumptions: [],
@@ -84,7 +88,7 @@ export function world(): World {
     steps: ["extract", "translate", "build", "audit", "theorems"].map((step) => ({ step, status: "pass", detail: "", failures: [] })),
     declarations: [
       row("t:a.ts#T", "a.ts", "type"),
-      row("v:a.ts#f", "a.ts", "function", { modelFault: "possible", deps: ["v:a.ts#g"], assumptions: ["a:1"], theorems: [{ name: "thm_f", status: "PROVEN" }] }),
+      row("v:a.ts#f", "a.ts", "function", { modelFault: "possible", stops: [STOP], deps: ["v:a.ts#g"], assumptions: ["a:1"], theorems: [{ name: "thm_f", status: "PROVEN" }] }),
       row("v:a.ts#g", "a.ts", "function"),
       row("v:b.ts#h", "b.ts", "function"),
       row("v:b.ts#r", "b.ts", "value", { extraction: { status: "refused", codes: ["TSL-E101"] }, translation: { status: "not-reached", codes: [], lean: null }, build: "not-reached" }),

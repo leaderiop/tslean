@@ -86,7 +86,7 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: names.length, error: null },
-      decls: names.map((name) => ({ lean: lean(name), present: true, deps: name === "p1" ? [lean(NUM)] : [], fault: false, opaques: [] })),
+      decls: names.map((name) => ({ lean: lean(name), present: true, deps: name === "p1" ? [lean(NUM)] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })),
       hypotheses: [],
       theorems: names.map((name) => ({ name: `T.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hypotheses: [] })),
     },

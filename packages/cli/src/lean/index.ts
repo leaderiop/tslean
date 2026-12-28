@@ -23,7 +23,7 @@ export type {
   IntrospectedHypDef,
   IntrospectedHypothesis,
   IntrospectedKernel,
-  IntrospectedTheorem,
+  IntrospectedStops, IntrospectedTheorem,
 } from "./introspect.ts"
 export { SCENARIO_FORMAT, UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, normalizeRun, sha256 } from "./scenario.ts"
 export type { LeanScenario, RecordedCall } from "./scenario.ts"

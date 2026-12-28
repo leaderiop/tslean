@@ -1,3 +1,4 @@
+import { OperationLog } from "../operations.ts"
 import { constantFlows, functionFlows, programFlowContext } from "@ts-lean/tsir"
 import type { DeclFlows, ProgramFlowContext, TsirConst, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
@@ -57,6 +58,7 @@ export function questionScope(home: TsirFunction | TsirConst, program: ProgramIn
     locals,
     matched: new Map(),
     clock: null,
+    operations: new OperationLog(),
   }
 }
 

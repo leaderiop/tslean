@@ -11,6 +11,7 @@ import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
 import type { OracleEntry, OracleView } from "./oracle.ts"
+import type { SourceOperation } from "./operations.ts"
 import { lineCommentText } from "./print.ts"
 import { indexProgram, programReadsLocalTime, ZONE_VARIABLE } from "./program.ts"
 import type { DeclRefusal, EmitGroup, Linked, ProgramIndex } from "./program.ts"
@@ -92,6 +93,8 @@ export type DeclarationOutcome =
       readonly backward?: { readonly mutated: readonly string[] }
       /** The names the declaration's supply invented, in order. */
       readonly invented: readonly string[]
+      /** What the Lean text of each expression adds, in the order of the source (T-P6-429); none for a type. */
+      readonly operations: readonly SourceOperation[]
     })
   | (OutcomeBase & {
       readonly status: "refused"
@@ -320,7 +323,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
       const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1, ...(inShapes === undefined ? {} : { leanFile: shapesFile }), ...(decl.span === undefined ? {} : { span: decl.span }) }
       const why = types.refused.get(id)
       declarations.set(id, why === undefined
-        ? { ...base, status: "emitted", lean: lean.ref(id, decl.k), invented: [] }
+        ? { ...base, status: "emitted", lean: lean.ref(id, decl.k), invented: [], operations: [] }
         : { ...base, status: "refused", code: "TSL-E503", detail: why })
     }
     for (const constant of module.constants) {
@@ -329,7 +332,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
       const refusal = linked.refusal(id)
       declarations.set(id, refusal !== undefined
         ? { ...base, status: "refused", code: refusal.code, detail: refusal.detail, ...(refusal.because === undefined ? {} : { because: refusal.because }) }
-        : { ...base, status: "emitted", lean: lean.ref(id), invented: (emission.constants.get(id) as { readonly emitted: ConstantEmission }).emitted.invented })
+        : { ...base, status: "emitted", lean: lean.ref(id), invented: (emission.constants.get(id) as { readonly emitted: ConstantEmission }).emitted.invented, operations: (emission.constants.get(id) as { readonly emitted: ConstantEmission }).emitted.operations })
     }
     const recursive = new Map(emission.order.flatMap((group) => group.members.map((id) => [id, group.recursive] as const)))
     for (const fn of module.functions) {
@@ -341,7 +344,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
         continue
       }
       const emitted = (emission.functions.get(id) as { readonly emitted: FunctionEmission }).emitted
-      declarations.set(id, { ...base, status: "emitted", lean: lean.ref(id), errorType: emitted.errorType, recursive: recursive.get(id)!, ...(emitted.backward === null ? {} : { backward: { mutated: emitted.backward } }), invented: emitted.invented })
+      declarations.set(id, { ...base, status: "emitted", lean: lean.ref(id), errorType: emitted.errorType, recursive: recursive.get(id)!, ...(emitted.backward === null ? {} : { backward: { mutated: emitted.backward } }), invented: emitted.invented, operations: emitted.operations })
     }
   }
 

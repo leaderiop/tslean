@@ -2,7 +2,9 @@ import { minOf, pushAll } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
+import { NUMBERS_HELD, modelStops, stopsProblems, stopsText } from "../model-stops.ts"
+import type { ModelFault, ModelStop } from "../model-stops.ts"
+import type { ModuleSourceMap, SourceMapEntry, SourceOperation } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
@@ -299,7 +301,9 @@ interface DeclRow {
   readonly extraction: { readonly status: "extracted" | "refused"; readonly codes: readonly string[] }
   readonly translation: { readonly status: "translated" | "refused" | "not-reached" | "missing"; readonly codes: readonly string[]; readonly lean: string | null }
   build: "built" | "missing" | "not-built" | "not-reached" | "not-determined"
-  modelFault: "possible" | "none" | "not-determined"
+  modelFault: ModelFault
+  /** `null`: not judged. */
+  stops: readonly ModelStop[] | null
   opaques: readonly string[]
   deps: readonly string[]
   assumptions: string[]
@@ -397,6 +401,8 @@ export interface BuildContext {
   readonly maps: readonly ModuleSourceMap[]
   /** The Lean module name of each TS module (`Translation.modules`), by TS module path. */
   readonly leanModules: ReadonlyMap<string, string>
+  /** What the Lean text of each expression adds, by declaration id (T-P6-429); without it no place has a line. */
+  readonly operations?: ReadonlyMap<string, readonly SourceOperation[]>
   readonly intro: Introspection | null
   /** What each generated Lean module's build came to (`VerifyEvidence.moduleBuilds`); absent or `null`: not known when
    * the build step did not pass, all built when it did. */
@@ -453,7 +459,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
           ? { status: "translated", codes: [], lean: entry.lean }
           : codes !== undefined ? { status: "refused", codes, lean: null } : { status: "missing", codes: [], lean: null },
         build: entry === undefined ? "not-reached" : buildOf(mod.path, info?.present === true),
-        modelFault: info?.present !== true ? "not-determined" : info.fault === true || (info.opaques ?? []).length > 0 ? "possible" : "none",
+        modelFault: "not-determined",
+        stops: null,
         opaques: info?.opaques ?? [],
         deps: [...new Set((info?.deps ?? []).map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined && x !== d.id))].sort(byString),
         assumptions: [],
@@ -471,6 +478,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       translation: { status: "not-reached", codes: [], lean: null },
       build: "not-reached",
       modelFault: "not-determined",
+      stops: null,
       opaques: [],
       deps: [],
       assumptions: [],
@@ -479,6 +487,18 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   }
   rows.sort((a, b) => byString(a.id, b.id))
   const rowById = new Map(rows.map((r) => [r.id, r]))
+
+  // Where the model may stop (§2.2): judged on the built definitions, so a declaration Lean does not hold stays `not-determined`.
+  const stops = modelStops(rows.flatMap((r) => {
+    const lean = r.translation.lean === null ? undefined : declInfo.get(r.translation.lean)?.stops
+    return lean === undefined ? [] : [{ id: r.id, line: r.span?.line ?? null, lean, operations: ctx.operations?.get(r.id) ?? [] }]
+  }), (lean) => index.byLean.get(lean)?.tsirId)
+  for (const r of rows) {
+    const places = stops.get(r.id)
+    if (places === undefined || places === null) continue
+    r.stops = places
+    r.modelFault = places.length > 0 ? "possible" : "none"
+  }
 
   // The assumption register: TSIR module assumptions (realm assumptions are
   // module-wide; the others are of the declaration their id names, e.g.
@@ -497,7 +517,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       const named = reliance?.decl ?? (exact !== null ? `v:${mod.path}#${exact[1]}` : owners.find((o) => o.name === name)?.id)
       const decls = named !== undefined ? [named] : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
       const kind = moduleWide ? "realm" : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
-      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
+      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {
         if (row.module !== mod.path) continue
         if (decls.length === 0 || decls.includes(row.id)) row.assumptions.push(id)
@@ -601,11 +621,11 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       statement: t.statement,
     }
   })
-  if (theorems.some((t) => t.boundaries.includes("model-fault"))) {
+  if (rows.some((r) => r.modelFault === "possible") || theorems.some((t) => t.boundaries.includes("model-fault"))) {
     addRegister({
       id: "b:model-fault",
       kind: "model-boundary",
-      statement: "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says",
+      statement: "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything: the `stops` of a declaration list where that may be; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says",
       scope: "theorem",
       source: null,
     }, null, [])
@@ -772,13 +792,14 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.declarations)) problems.push("report.declarations: not an array")
   else report.declarations.forEach((d, i) => {
     const at = `report.declarations[${i}]`
-    if (!keys(at, d, ["id", "module", "kind", "span", "extraction", "translation", "build", "modelFault", "opaques", "deps", "assumptions", "theorems"])) return
+    if (!keys(at, d, ["id", "module", "kind", "span", "extraction", "translation", "build", "modelFault", "stops", "opaques", "deps", "assumptions", "theorems"])) return
     str(`${at}.id`, d.id)
     oneOf(`${at}.kind`, d.kind, ["function", "constant", "type", "value"])
     if (keys(`${at}.extraction`, d.extraction, ["status", "codes"])) oneOf(`${at}.extraction.status`, d.extraction.status, ["extracted", "refused"])
     if (keys(`${at}.translation`, d.translation, ["status", "codes", "lean"])) oneOf(`${at}.translation.status`, d.translation.status, ["translated", "refused", "not-reached", "missing"])
     oneOf(`${at}.build`, d.build, ["built", "missing", "not-built", "not-reached", "not-determined"])
     oneOf(`${at}.modelFault`, d.modelFault, ["possible", "none", "not-determined"])
+    problems.push(...stopsProblems(at, d.modelFault, d.stops))
     strArr(`${at}.opaques`, d.opaques)
     strArr(`${at}.deps`, d.deps)
     strArr(`${at}.assumptions`, d.assumptions)
@@ -815,6 +836,12 @@ export function validateReport(report: unknown): string[] {
 }
 
 /** The text summary `verify` prints (exported for its test, T-P5-12: the input-domain lines). */
+/** The mark of a row where the model may stop. A built row without it cannot stop; one that was not judged says so. */
+function stopMark(d: DeclRow): string {
+  if (d.stops !== null && d.stops.length > 0) return ` · may stop: ${stopsText(d.stops)}`
+  return d.modelFault === "not-determined" && d.translation.status === "translated" ? " · may stop: not determined" : ""
+}
+
 export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
@@ -838,7 +865,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
       const unchecked = d.theorems.filter((t) => alone.has(t.name)).length
-      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${stopMark(d)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
       for (const t of d.theorems) lines.push(rowOf.get(t.name)!)
     }
     // A theorem about nothing that has a row above: a lemma.
@@ -912,7 +939,7 @@ export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout
   const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
   // The corpus' DRT evidence is its committed PR report (T-P5-12); a project has none.
   const drt = target.layout === CORPUS.layout ? { report: DRT_EVIDENCE, doc: readJson(join(root, DRT_EVIDENCE)) } : null
-  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, moduleBuilds: evidence.moduleBuilds, intro, drt }
+  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
 }
 
 /** A JSON file's value, or `null` when it is missing or not JSON. */

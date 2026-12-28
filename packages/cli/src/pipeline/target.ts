@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import type { ModuleSourceMap } from "@ts-lean/translate"
+import type { ModuleSourceMap, SourceOperation, Translation } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
@@ -36,7 +36,12 @@ export interface TranslatedLean {
   readonly leanModules: ReadonlyMap<string, string>
   /** The generated modules each generated module imports, by Lean name (`generatedGraph`, T-P6-317). */
   readonly leanImports: ReadonlyMap<string, readonly string[]>
+  /** What the Lean text of each expression adds, by declaration id (T-P6-429). */
+  readonly operations: ReadonlyMap<string, readonly SourceOperation[]>
 }
+
+const operationsOf = (translation: Translation): ReadonlyMap<string, readonly SourceOperation[]> =>
+  new Map([...translation.declarations].flatMap(([id, d]) => (d.status === "emitted" ? [[id, d.operations] as const] : [])))
 
 export interface VerifyTarget {
   readonly layout: ProjectLayout
@@ -112,10 +117,12 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
       let maps: ModuleSourceMap[] = []
       let leanModules: ReadonlyMap<string, string> = new Map()
       let leanImports: ReadonlyMap<string, readonly string[]> = new Map()
+      let operations: TranslatedLean["operations"] = new Map()
       try {
         const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { root: CORPUS.leanRoot })
         leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
         leanImports = generatedGraph(CORPUS.leanRoot, translation.modules.values())
+        operations = operationsOf(translation)
         maps = sourceMaps(files)
         const diff = compareTree(resolve(root, CORPUS.leanDir), files, [CORPUS.leanRoot])
         const failures = [
@@ -124,9 +131,9 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
           ...diff.orphan.map((f) => `orphan Lean corpus file ${CORPUS.leanDir}/${f}`),
         ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
         const { count, refusedT } = translatedCounts(maps)
-        return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; committed Lean corpus ${failures.length === 0 ? "identical" : "STALE"}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports })
+        return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; committed Lean corpus ${failures.length === 0 ? "identical" : "STALE"}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
       } catch (error) {
-        return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports })
+        return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
       }
     },
     prepare: () => null,
@@ -204,10 +211,11 @@ export function projectTarget(root: string, tsconfig: string, options: {
         const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: leanRoot })
         const leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
         const leanImports = generatedGraph(leanRoot, translation.modules.values())
+        const operations = operationsOf(translation)
         const maps = sourceMaps(files)
         const removed = writeLeanTree(workspace, files, leanRoot).removed
         const { count, refusedT } = translatedCounts(maps)
-        return step("translate", "pass", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; ${Object.keys(files).length} files written under ${leanRoot}${removed.length === 0 ? "" : `, ${removed.length} no longer generated removed`}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports })
+        return step("translate", "pass", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; ${Object.keys(files).length} files written under ${leanRoot}${removed.length === 0 ? "" : `, ${removed.length} no longer generated removed`}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
       } catch (error) {
         if (error instanceof ProjectRefused) return step("translate", "fail", `${error.what}: ${error.diagnostics.length} module(s)`, refusalFailures(error, layout.sourceRoot))
         return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
