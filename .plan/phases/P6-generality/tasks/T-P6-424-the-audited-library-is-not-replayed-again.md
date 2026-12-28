@@ -3,7 +3,7 @@ id: T-P6-424
 title: "One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited and the theorems are read in one Lean run, with one replay"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T02:56Z
 size: M
@@ -61,13 +61,13 @@ Amended 2026-12-28T06:17Z by obj-O2, after T-P6-465: a library is loaded as data
 3. After anything else (a finding, a crash, a time limit, a report that was cut) nothing of that run is used: the introspection and the audit of each library run alone, as before, and say which library is to blame.
 
 ## Acceptance criteria
-- [ ] A row for each end of the run without a full verdict: a finding, a crash, a timeout, killed, cut output, a missing summary, a refusal of the kernel → the separate runs
-- [ ] Through `verify`: a false axiom, a declaration put in past the kernel and a `sorry`, each in the generated library and in the proof library, each blamed on the right one; and a project in which both libraries hold the same name
-- [ ] A finding in the proofs does not take away the verdict on the generated library
-- [ ] The clean run says what the separate runs say, field by field; the corpus report and its digest do not change
-- [ ] An introspection and an audit called alone behave as before
-- [ ] Hand mutants of the new code; one that lives gets a row or a reason
-- [ ] CPU seconds before and after, on the final head
+- [x] A row for each end of the run without a full verdict: a finding, a crash, a timeout, killed, cut output, a missing summary, a refusal of the kernel → the separate runs
+- [x] Through `verify`: a false axiom, a declaration put in past the kernel and a `sorry`, each in the generated library and in the proof library, each blamed on the right one; and a project in which both libraries hold the same name
+- [x] A finding in the proofs does not take away the verdict on the generated library
+- [x] The clean run says what the separate runs say, field by field; the corpus report and its digest do not change
+- [x] An introspection and an audit called alone behave as before
+- [x] Hand mutants of the new code; one that lives gets a row or a reason
+- [x] CPU seconds before and after, on the final head
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -89,3 +89,16 @@ Amended 2026-12-28T06:17Z by obj-O2, after T-P6-465: a library is loaded as data
 - Hand mutants: 17, 16 killed, three of them by a row added for them. One lives: the introspection replays although the audit accepted. It changes no answer, only the time, and no row measures that.
 - Not run: `lean-scenarios --check`, the verify features, step 89, `pnpm check`, Stryker.
 - For the reviewer: is it right to believe the introspection of a process that has just run the audit? Both read the constants of one environment; the filter of `inspect.ts` is applied after the audit, which has to see all that a library says.
+
+### 2026-12-28T10:46Z · obj-O2 · review, the joint gate
+- Lands with T-P6-465, T-P6-426 and T-P6-489 (branch `tsl/joint-465-424-426`). The commits of this task are unchanged from 2c4e89d08, by `git range-diff`, but for the form of the spec record; so the CPU seconds, the mutants and the comparison with the separate runs above stand for this head.
+- The recorded scenarios, the corpus report and its digest were made again on the joint branch: no difference.
+
+### 2026-12-28T10:46Z · a091-successor · review, approved, done
+- **May the introspection of a process that has just run the audit be believed?** Yes: no attack I tried gained anything from the shared process. The programs of T-P6-465 gave the expected answers on 2c4e89d08, and constants of a library that are named like ours change nothing.
+- **`Lean.reduceBool` in a type**, the one way found for compiled code of a library to run while Lean reads a statement, brings the axiom `Lean.trustCompiler`. The one run stops at that finding before it reads a theorem; the separate runs read the theorems first.
+- **Every unclean end** leads to the separate runs or to an error of ours, by reading each exit. A theorem put past the kernel is refused.
+- **For T-P6-474** one run fits better: one reader behind the wall, one report.
+- **Run by me on 2c4e89d08:** `library-takes-no-part`, `verdict`, `pipeline` and my attack file, 120 of 120; `lean-scenarios.mjs --check`, 12 equal.
+- **Rebases** compared with `git range-diff`: the code is the approved one.
+- **Gate:** 25 checks green on 31ca58180; its cli-suite holds the tests of this task. `pnpm check` is deferred to the sentinel (§9.2). Stryker was not run (D-21). `features/ts_lean_verify*`: 166 passed on 9e95f9247; the other features are left to the sentinel.
