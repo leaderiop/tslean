@@ -14,6 +14,9 @@ touches:
   - "packages/drt/src/left-threads.ts"
   - "packages/drt/test/left-threads.test.ts"
   - "packages/cli/test/drt.test.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/changes/CCR-EL-540.md"
 kpis: []
 adrs: []
 evidence: []
