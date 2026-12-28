@@ -14,6 +14,7 @@ import { declLeanName } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -27,8 +28,6 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
  * or function spelled `mut`, `Type`, `local`, `sorry`, `λ`, `nоne` (Cyrillic
  * о) or `ｎｏｎｅ` emitted Lean that did not parse. Real Lean against FRESH
  * Node runs, over EVERY identifier-like token of the toolchain. */
-
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 /** JavaScript reserved words (strict mode, module code): no binding spells them. */
 const JS_RESERVED = new Set([

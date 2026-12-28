@@ -4,10 +4,11 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures, type ExternalSignature } from "../src/externals.ts"
-import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 /** T-FLOW-21: a `flatMap` callback's result is `U | readonly U[]`, flattened one level, and each arm lands in the call's
  * result element `U` (`flattenedResult`, `@ts-lean/tsir`'s `BUILTIN_FLOW_FACTS`). Where the arm differs from `U` only by an
@@ -53,30 +54,7 @@ const ROWS: Row[] = [
 ]
 
 /** The Lean term of a JavaScript value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num": {
-      const n = v as number
-      return `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-    }
-    case "str":
-      return `(TsLean.JsString.ofUnits #[${Array.from({ length: (v as string).length }, (_, k) => (v as string).charCodeAt(k)).join(", ")}])`
-    case "bool":
-      return v ? "true" : "false"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl === undefined || decl.k !== "record") throw new Error(`not a record: ${type.decl}`)
-      const record = v as Record<string, unknown>
-      return `({ ${decl.fields.map((f) => `${f.name} := ${term(record[f.name], f.type, mod)}`).join(", ")} } : ${declName(type.decl, "record")})`
-    }
-    default:
-      throw new Error(`no Lean term at ${type.k}`)
-  }
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 const shown = (v: unknown): string => JSON.stringify(v) ?? "undefined"
 
@@ -102,7 +80,7 @@ function projectedTerm(v: unknown, type: TsirType, mod: TsirModule): string {
     case "array":
       return `[${(v as unknown[]).map((x) => projectedTerm(x, type.elem, mod)).join(", ")}]`
     case "option":
-      return v === undefined ? "none" : `(some ${projectedTerm(v, type.some, mod)})`
+      return v === undefined ? term(v, type, mod) : `(some ${projectedTerm(v, type.some, mod)})`
     case "ref": {
       const decl = mod.types.find((t) => t.id === type.decl)
       if (decl === undefined || decl.k !== "record") throw new Error(`not a record: ${type.decl}`)

@@ -4,6 +4,7 @@ import { translate } from "../src/translation.ts"
 import type { LeanRun } from "../../cli/src/lean/start.ts"
 import { lean, moduleText, renderRun } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
+import { numberTerm as N, optionTerm } from "./support/value-printer.ts"
 
 /** `spreadMerge` (CCR-EL-142): several sources, later wins per key, an optional
  * key of a spread source falls through when absent, an explicit property
@@ -55,9 +56,8 @@ function emit(expr: TsirExpr): string {
   return lines[0]!.replace(/^return /, "")
 }
 
-const N = (n: number): string => `(TsLean.JsNum.int ${n})`
 const R = (a: number, k: number | undefined): string =>
-  `({ a := ${N(a)}, k := ${k === undefined ? "none" : `(some ${N(k)})`} } : TsLeanCorpus.Input.Record_R)`
+  `({ a := ${N(a)}, k := ${optionTerm(k)} } : TsLeanCorpus.Input.Record_R)`
 
 /** name, TSIR, expected Lean value of `R` (what JavaScript builds). */
 const CASES: readonly (readonly [string, TsirExpr, string])[] = [

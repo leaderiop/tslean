@@ -9,6 +9,7 @@ import { asFnName, ctorName, tagFnName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText, canonicalText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, optionTerm, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -25,9 +26,6 @@ const DIR = "packages/translate/test/fixtures/union-helper-names"
 const REL = `${DIR}/input.ts`
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-/** Code units, so the value is exact. */
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
 
 type Obj = Readonly<Record<string, unknown>>
 
@@ -51,7 +49,7 @@ const CTOR: Readonly<Record<string, string>> = {
   _sizeOf_2_eq: "_sizeOf_2_eq'",
 }
 
-const field = (v: unknown): string => (typeof v === "number" ? num(v) : Array.isArray(v) && v.length === 0 ? "[]" : v === undefined ? "none" : String(v))
+const field = (v: unknown): string => (typeof v === "number" ? num(v) : Array.isArray(v) && v.length === 0 ? "[]" : v === undefined ? optionTerm(v) : String(v))
 
 /** A fixture value as a Lean term of its union: the constructor applied to the variant record without its tag field. */
 const ctor = (union: string, tag: string, fields: Obj): string => {

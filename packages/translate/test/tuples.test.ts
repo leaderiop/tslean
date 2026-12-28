@@ -10,6 +10,7 @@ import { REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import * as js from "./fixtures/tuples/input.ts"
+import { numberTerm, optionTerm, stringTerm as str } from "./support/value-printer.ts"
 
 /** T-CHK-06 / T-P0-67: a fixed tuple is the right-nested product `A × B × C` in Lean and an array in JavaScript, so
  * every position where a tuple-typed value reaches the translator is either MODELLED (the emitted Lean elaborates and
@@ -36,28 +37,16 @@ const REFUSED = `${DIR}/refused.ts`
 // Lean values of the JavaScript ones
 // ---------------------------------------------------------------------------
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return ".nan"
-  if (v === Infinity) return ".posInf"
-  if (v === -Infinity) return ".negInf"
-  expect(Number.isSafeInteger(v)).toBe(true)
-  return `(.int (${Object.is(v, -0) ? 0 : v}))`
-}
-function str(s: string): string {
-  const units: number[] = []
-  for (let i = 0; i < s.length; i += 1) units.push(s.charCodeAt(i))
-  return `(JsString.ofUnits #[${units.join(", ")}])`
-}
 const bool = (b: boolean): string => (b ? "true" : "false")
 
 type Enc = (v: never) => string
-const N = num as Enc
+const N = numberTerm as Enc
 const S = str as Enc
 const B = bool as Enc
 /** A tuple: the right-nested product; a one-member tuple is its member (`leanType`). */
 const T = (...members: readonly Enc[]): Enc => ((v: readonly never[]) => (members.length === 1 ? members[0]!(v[0]!) : `(${members.map((m, i) => m(v[i]!)).join(", ")})`)) as unknown as Enc
 const L = (member: Enc, type: string): Enc => ((v: readonly never[]) => `([${v.map((x) => member(x)).join(", ")}] : List ${type})`) as unknown as Enc
-const O = (member: Enc, type: string): Enc => ((v: unknown) => (v === undefined ? `(none : Option ${type})` : `(some ${member(v as never)})`)) as unknown as Enc
+const O = (member: Enc, type: string): Enc => ((v: unknown) => (v === undefined ? `(${optionTerm(v)} : Option ${type})` : `(some ${member(v as never)})`)) as unknown as Enc
 const R = (fields: readonly (readonly [string, Enc])[], type: string): Enc =>
   ((v: Record<string, never>) => `({ ${fields.map(([name, e]) => `${name} := ${e(v[name]!)}`).join(", ")} } : ${type})`) as unknown as Enc
 
@@ -183,10 +172,10 @@ function thrownGuards(): string[] {
     } catch (error) {
       json = JSON.stringify(toJson(codec.encodeUntyped(error)))
     }
-    const call = `(pairThrower ${num(i)}).run`
+    const call = `(pairThrower ${numberTerm(i)}).run`
     out.push(
       json === undefined
-        ? `#guard match ${call} with | some (.ok r) => r == ${num(value as number)} | _ => false`
+        ? `#guard match ${call} with | some (.ok r) => r == ${numberTerm(value as number)} | _ => false`
         : `#guard match ${call} with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false`,
     )
   }
@@ -316,8 +305,8 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
       // `middle` of [1, "a", true, 2] is "a": the value of the LAST member is not
       `#guard match (middle ${QUAD([1, "a", true, 2] as never)}).run with | some (.ok r) => r == TsLean.JsString.ofUtf16 "2" | _ => false`,
       // `first` is 0, not the string
-      `#guard match (first (ε := Empty) ${PAIR([0, "a"] as never)}).run with | some (.ok r) => r == ${num(1)} | _ => false`,
-      `#guard match (arity3 (ε := Empty) ${TRIPLE([0, "a", true] as never)}).run with | some (.ok r) => r == ${num(2)} | _ => false`,
+      `#guard match (first (ε := Empty) ${PAIR([0, "a"] as never)}).run with | some (.ok r) => r == ${numberTerm(1)} | _ => false`,
+      `#guard match (arity3 (ε := Empty) ${TRIPLE([0, "a", true] as never)}).run with | some (.ok r) => r == ${numberTerm(2)} | _ => false`,
     ]
     // `middle` is generic in its error type like every projection
     wrong[0] = wrong[0]!.replace("(middle ", "(middle (ε := Empty) ")
