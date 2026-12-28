@@ -3,7 +3,7 @@ id: T-P6-551
 title: "The author of a changed script runs the tests that import it, before the review"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T19:32Z
 size: S
@@ -48,3 +48,17 @@ A change under `scripts/` names its own tests, by a command and not by the autho
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T19:37Z · obj-O2 · claimed → review
+- Did: branch `tsl/T-P6-551-tests-of-a-script`, 427c508e9. New `scripts/affected-tests.mjs [--run [--all]] [<file>...]`: for each changed file of scripts/, tests/ or a package's test/support/ the tests that name it or whose helper does, apart from those that reach it only through another script. `--run` starts the first group, the changed tests and the four files that read the whole of scripts/ with `run-check.mjs --tests-only`, as the gate does. It is built on `testsNaming` of the gate, not on vitest.
+- Found in the gate and repaired: `testsNaming` did not follow helpers in tests/support/. A change of scripts/hand-mutants.mjs did not name one of its three test files.
+- Acceptance: tests/affected-tests, gate-table → 38 passed; `node scripts/affected-tests.mjs --run` on this change → exit 0, 15 test files, 0 unexpected failures (three known rows of ../qadi). For the diff of T-P6-532 it names tests/drt-mutation-key.test.ts, also with package.json and vitest.config.ts in the diff: 11 files to run, 9 more left to the gate, 0.9 s
+- Tree: c045dd7b3b735f0d6a9f666005e5a4fbe0522aba; base 628db8e77
+- Baseline-only: no
+- Probes: the old list of helper folders in `testsNaming` → one row red in each of the two files
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commit above; full check deferred (§9.2)
+- Deviations: 1. The command of instruction 1 is not `vitest list --changed`: that follows imports alone, so a script started as a program is invisible to it, and it names every test when vitest.config.ts is in the diff. 2. Files that reach every test are printed as "not answered here"; they are not judged.
+- Open: not seen are a name put together from pieces, and a test that reads a folder without saying which file it means. A script without any reader is printed as such.
+- Next: after the landing the sentence in PROTOCOL §7 (pre-review gate) goes on main, with tests/check-plan.test.ts before and after: "for changed files under `scripts/`, `tests/` or a package's `test/support/`: `node scripts/affected-tests.mjs --run`, and a script that no test names is said in the handoff". T-P6-494 changes gate-rules.mjs too.
