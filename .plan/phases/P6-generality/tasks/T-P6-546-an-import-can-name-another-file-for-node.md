@@ -3,7 +3,7 @@ id: T-P6-546
 title: "An import can name another file for the checker than for Node, and the report does not say so"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-a091
 claimed_at: 2026-12-28T19:51Z
 size: M
@@ -80,3 +80,21 @@ For each import between files of the project, compare the file that the checker 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T20:11Z · obj-O1-a091 · claimed → review
+- **Did**: each import of the program is compared with the file that Node loads for it. Another file: the project is refused with `TSL-E010` at the import. Not known from the files alone: accepted, with one entry for the whole program, `a:files.1` (ASSUMED, on every declaration), which names five imports at most and counts the rest. Branch `tsl/O1-another-file-for-node`, on T-P6-545 and T-P6-548.
+- **Where Node's rules come from** (instruction 3): `nodeFile` in `packages/front/src/node-file.ts` writes out the algorithm of Node's documentation, and 34 rows compare it with the Node that runs the test. Node itself is not asked, for three reasons found in its sources: `conditions` of `require.resolve` is undocumented and 22.12.0 ignores it; `import.meta.resolve` ignores the importing file without a flag; a call goes through registered hooks. So the answer does not depend on the Node that runs ts-lean.
+- **Versions**: in the sources of 22.12.0, 22.22.0 and 26 one rule that chooses a file differs: names that begin with `#/`, known since 24.14.0 and 25.4.0; such an import stands in the entry. Six old `_stream_*` modules are gone in 26 and are answered "unknown". The rows ran on 26.13.0 and 22.22.0, and CI runs them on its 22.22.0. **22.12 was read, not run.**
+- **No code of the project runs**: a row each for a hook in NODE_OPTIONS and for the code of a package.
+- **Refused, with rows**: the four forms of the table that need no build (`types` beside `default`, `customConditions`, `moduleSuffixes`, `paths` over an installed package), a link in another folder, `%` in a relative import, `?x` as a second module, a module of Node behind `paths`, TypeScript source behind a declaration file.
+- **Accepted with the entry**: `paths` that Node does not know; a TypeScript source whose package gives JavaScript to Node (`src/v.ts`, `dist/v.js`), in the same words whether it is built or not; another file under `--conditions`; `#/`.
+- **Last row of the table**: `v.ts` beside a real `v.js` that `./v.js` loads: accepted with the entry, since `v.js` has to be what the compiler makes of `v.ts`. Without a `v.js`: nothing.
+- **The count**: all 711 tracked tsconfigs of this repository, the fixtures of the libraries included: none is newly refused, one has the entry (`project-outside-root/paths-import`, which maps `@shared/x.ts`). 708 open; three stop on nesting depth (TSL-E006), because they hold the fixture of that. qadi, read only: of the nine packages, eight have the entry with one import each (`@qadi/core`, to `src` by `paths`, to `lib` for Node) and core has none; features and `examples/http-advanced` have it; `examples/nextjs-newsroom` has nothing, as it stands and with `allowJs` off (a tsconfig of my own that extends it): it reads the packages through their declaration files. None is refused.
+- **Red first**: 27 of the 39 rows that stood then fail without the rule; there are 41 now.
+- **Cost**: 1000 files with 5 imports each, opened seven times on a loaded machine, median: 613 and 1326 ms before, 1405 and 1109 ms after. The noise is larger than the difference; at its best, 578 before and 786 after, so about 0.2 s for 5000 imports.
+- **Not looked at**: `--preserve-symlinks`, `--import` and hooks, `--experimental-package-map`, `NODE_PATH`; the specification says so. JavaScript behind a declaration file is T-P6-521.
+- **One guard was changed**: `tests/vitest-projects.test.ts` (d) took the word `child_process` anywhere for a use of it. It now takes the name where it is the whole text of a string; otherwise the list of Node's modules in `node-file.ts` makes every front test a spawning one. The old and the new rule give the same 497 of 1060 test files.
+- **Acceptance**: every box but `pnpm check`.
+- **Evidence**: head 20ae0798c. `imported-files` and `node-file`: 75 of 75 on 26.13.0 and on 22.22.0. With fourteen neighbouring files (`counted-assumption-owner`, `mutation-scope`, `compiler-options`, `diagnostics`, `project`, `project-references`, `linked-files`, `specs` and others) on the tree before the change of the guard: 1088 of 1089, the one red row being that guard; `vitest-projects` 9 of 9 after it. tsc 0, front hygiene ok
+- **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker, the whole front suite (it waits in the queue; the result is added here), the suites of cli and translate, `compare-outputs`.
+- **Next**: review by obj-O6 (a7fb9eca0ca867727).

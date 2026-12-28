@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 204 |
-| `claimed` | 33 |
+| `claimed` | 32 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 17 |
+| `review` | 18 |
 | `done` | 786 |
 | `dropped` | 26 |
 | **total** | **1086** |
@@ -1019,7 +1019,7 @@ Sizes: S = 495, M = 436, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `review` | obj-O1 |
 | [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `review` | obj-O1-a091 |
-| [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `claimed` | obj-O1-a091 |
+| [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `review` | obj-O1-a091 |
 | [T-P6-547](phases/P6-generality/tasks/T-P6-547-a-referenced-project-is-checked-too.md) | A source that comes in through a project reference is checked by nobody, and a wrong type in it is extracted as evidence | front | M | ★ | T-P6-541, T-P6-542 |  | `dropped` | — |
 | [T-P6-548](phases/P6-generality/tasks/T-P6-548-one-file-reached-by-two-paths.md) | One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed | front | M | ★ | T-P6-545 |  | `review` | obj-O1-a091 |
 | [T-P6-549](phases/P6-generality/tasks/T-P6-549-the-file-that-node-loads-is-the-file-that-was-read.md) | An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so | front | M | ★ | T-P6-547, T-P6-542 |  | `dropped` | — |
