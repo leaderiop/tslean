@@ -40,6 +40,7 @@ touches:
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/report.ts"
   - "packages/cli/test/**"
+  - "packages/translate/test/lean-probe-cache.test.ts"
   - "packages/tsir/src/node-crypto.d.ts"
   - "scripts/check-lean-axioms.mjs"
   - "scripts/check-lean-seam.mjs"
