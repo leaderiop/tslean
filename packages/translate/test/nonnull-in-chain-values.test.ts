@@ -153,11 +153,12 @@ describe("a `!` inside an optional chain (T-P6-308)", () => {
     expect(rows.filter(({ node }) => node === "throws").length).toBeGreaterThan(30)
   })
   it("every function of the module has its rows, or is refused", async () => {
-    const { declarations } = translate(await program())
-    const refused = (name: string): unknown => declarations.get(`v:${REL}#${name}`)
-    expect(refused("nullUnder")).toMatchObject({ status: "refused", code: "TSL-E500" })
-    const functions = (await program()).find((m) => m.path === REL)!.functions.map((f) => f.name)
-    expect(functions.filter((name) => ROWS[name] === undefined).sort()).toEqual(["isWider", "isX", "nullUnder", "same"])
+    // `nullUnder`: the `null` under the `!` would be read as the `undefined` of the chain; the exactness check says so (T-P6-425).
+    const { program: { modules }, outcomes } = await recorded(`${DIR}/tsconfig.json`)
+    const refused = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "refused").map(({ decl, codes }) => [decl.slice(decl.indexOf("#") + 1), codes])
+    expect(Object.fromEntries(refused)).toEqual({ calledField: ["TSL-E214"], calledLink: ["TSL-E214"], nullUnder: ["TSL-E305"] })
+    const functions = modules.find((m) => m.path === REL)!.functions.map((f) => f.name)
+    expect(functions.filter((name) => ROWS[name] === undefined).sort()).toEqual(["isWider", "isX", "same"])
   })
 
   it("a constant that is a chain with a false `!` is refused, and one whose chain is skipped is its value", async () => {
