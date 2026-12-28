@@ -42,7 +42,7 @@ Measured at c8681b554, one run each on a busy machine:
 
 ## Acceptance criteria
 - [ ] Four times as many names take less than five times the steps, and a long chain of answering functions ends; each row is red on the old code.
-- [ ] No outcome, no assumption and no Lean text of a recorded or generated program changes.
+- [ ] No outcome, no assumption and no Lean text of a recorded or generated program changes. The exception: constants that are each other's value are refused by the translator, and no longer by the front end.
 
 ## Out of scope
 - `evaluationBlocker`: T-P6-350 repairs it.
@@ -61,3 +61,7 @@ Measured at c8681b554, one run each on a busy machine:
 - **Mutants**, all killed: a part kept as whole (ring), nothing kept (three rows), the function of a `const` not kept (two rows).
 - **Same outcome**, the source on its base before the move here: 750 generated modules, 13,660 declarations, 11,961 assumptions, byte for byte.
 - **Not run:** the wide tests of the front end, `compare-outputs`, step 89 and the quick checks. They wait for the joint gate of gate 1 with T-P6-513.
+
+### 2026-12-28T15:43Z · obj-O7 · what the review found, 26d6f7f1d
+- **One outcome does change, and the entry above is wrong there.** Constants that are each other's value (`const a: F = b; const b: F = a`, `const s: F = s`): the front end refused them and their users before (`TSL-E241`, `TSL-E217`). Now it extracts them, and the translator refuses the constants (`TSL-E500`, over two files `TSL-E511`) and their users (`TSL-E507`). Nothing more is emitted. Number constants in a circle went this way already. The comment is corrected, and a row holds it; it is red on the old code.
+- **The search in a circle** is exact because no accepted type lets the answer of a call flow back into the name that is called. The comment at `once` says so, with the codes that refuse such types. a16a6959638695214 found this, and compared 374,611 questions of 10,000 random programs with a reference: no difference.
