@@ -9,5 +9,13 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.477 | 2026-12-28 | [CCR-EL-487](changes/CCR-EL-487.md) | T-P6-462 | components/008-tsl-diagnostics, components/016-construct-coverage | |
+| 1.476 | 2026-12-28 | [CCR-EL-469](changes/CCR-EL-469.md) | T-P6-438 | components/016-construct-coverage | |
+| 1.475 | 2026-12-27 | [CCR-EL-451](changes/CCR-EL-451.md) | T-P6-306, T-P6-334 | components/007-ownership-tier1 | |
+| 1.474 | 2026-12-27 | [CCR-EL-445](changes/CCR-EL-445.md) | T-P6-386, T-P6-396 | components/007-ownership-tier1, components/015-jscollections-semantics | |
+| 1.473 | 2026-12-27 | [CCR-EL-443](changes/CCR-EL-443.md) | T-P6-407 | components/011-effect-adapter, components/013-tsl-report | |
+| 1.472 | 2026-12-27 | [CCR-EL-444](changes/CCR-EL-444.md) | T-P6-401 | components/007-ownership-tier1 | |
+| 1.471 | 2026-12-27 | [CCR-EL-442](changes/CCR-EL-442.md) | T-P6-406 | components/007-ownership-tier1 | |
+| 1.470 | 2026-12-27 | [CCR-EL-441](changes/CCR-EL-441.md) | T-P6-308, T-P6-384 | components/008-tsl-diagnostics, components/016-construct-coverage | |
 | 1.469 | 2026-12-28 | [CCR-EL-480.2](changes/CCR-EL-480.2.md) | T-P6-453 | .harness/02-spec-writing/README, .harness/10-cross-cutting/change-control | |
 | 1.468 | 2026-12-28 | [CCR-EL-480](changes/CCR-EL-480.md) | T-P6-453 | README, process/definitions-of-done, process/requirement-id-scheme | |
