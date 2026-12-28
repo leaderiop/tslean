@@ -3,6 +3,7 @@ import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { ENDS, NotOfItsType, endGuard, inWords, valueGuard, valuePrinter } from "./support/value-printer.ts"
 
@@ -123,7 +124,6 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
   it("control: Lean refuses a guard with the other nil", { timeout: 900000 }, async () => {
     const both = option(NUM, "both")
     const outcome = await lean(program([`#guard ((${term(null, both)} : Nilable JsNum) == ${term(undefined, both)})`]), { name: "ValuePrinterControl" })
-    expect(outcome.status).toBe(1)
-    expect(outcome.output).toContain("did not evaluate to `true`")
+    expectRejected(outcome, FALSE_GUARD, { times: 1 })
   })
 })

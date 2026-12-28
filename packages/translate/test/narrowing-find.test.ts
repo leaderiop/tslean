@@ -110,7 +110,6 @@ describe("the element a find narrowed (T-P6-161)", () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "tag", arg: [B, A], lied: false }, "A", e)]), { name: "NarrowingFindControl" })
     expectRejected(outcome, FALSE_GUARD)
-    expect(outcome.output).toContain("did not evaluate to `true`")
   })
 
   it("a find that narrows nothing keeps its text", { timeout: 900000 }, async () => {

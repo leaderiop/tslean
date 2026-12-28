@@ -9,6 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { leanTerm } from "./support/value-printer.ts"
 
 /** T-P6-225: a list, an object, a function or a call made of a record that a type predicate claims has more fields. Its type is the one
@@ -94,7 +95,7 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     expect(outcome.status).toBe(0)
     // Control: another value is not the answer.
     const rejected = await lean([...text, guard("list", [{ v: 1 }], 2, mod)].join("\n"), { name: "ClaimedContainerControl", runTimeoutMs: 600000 })
-    expect(rejected.output).toContain("did not evaluate to `true`")
+    expectRejected(rejected, FALSE_GUARD, { times: 1 })
   })
 
   it("is refused at the function that uses an added field through it, and the rest of the module elaborates", { timeout: 900000 }, async () => {

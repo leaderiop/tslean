@@ -152,7 +152,6 @@ describe("an external whose signature holds `T | null | undefined` (T-P6-131)", 
     const e = await fixture()
     const outcome = await lean(probe(e, standIn, [guardFor({ fn: "plainAt", args: [[null]] }, { value: undefined }, e)]), { name: "NilableExternalsControl" })
     expectRejected(outcome, FALSE_GUARD)
-    expect(outcome.output).toContain("did not evaluate to `true`")
   })
 
   it("two calls that differ only in the nil they pass, return or hold call two externals", async () => {

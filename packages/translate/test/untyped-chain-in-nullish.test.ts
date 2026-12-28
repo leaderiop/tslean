@@ -133,7 +133,6 @@ describe("an optional chain under `??`, and a left operand of `||` at a union, b
     const mod = await fixture()
     // `nested({ a: "x", … }, null)` is `"x"` in Node.
     const result = await lean(program(mod, [guard(mod, "nested", [OBJECTS[1]!, null], "")]))
-    expect(result.output).toContain("did not evaluate to `true`")
     expectRejected(result, FALSE_GUARD)
   })
 })

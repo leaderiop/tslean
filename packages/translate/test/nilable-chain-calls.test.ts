@@ -139,7 +139,6 @@ describe("a library call through an optional chain on `T | null | undefined` (T-
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "widened", args: [null] }, { value: null }, e)]), { name: "NilableChainCallsControl" })
     expectRejected(outcome, FALSE_GUARD)
-    expect(outcome.output).toContain("did not evaluate to `true`")
   })
 
   it("the receiver is read through `val?` once; a receiver with one nil, or narrowed to one, is the `Option` it was", async () => {

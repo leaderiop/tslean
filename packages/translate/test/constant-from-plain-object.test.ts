@@ -62,7 +62,6 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     const mod = (await extracted("tsconfig.json")).find((m) => m.path === file("input"))!
     const outcome = await lean(text(mod, ["#guard own == none"]), { name: "ConstantFromPlainObjectControl" })
     expectRejected(outcome, FALSE_GUARD)
-    expect(outcome.output).toContain("did not evaluate to `true`")
   })
 
   it("with no value Lean computes is refused at the constant, a reader of a pure constant with none too; a reader of a refused one is TSL-E507", { timeout: 600000 }, async () => {

@@ -97,7 +97,6 @@ describe("a present index read bound to an optional type (T-P6-129)", () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "bound", args: [["ab"]] }, undefined, e)]), { name: "PresentIndexOptionalBindingControl" })
     expectRejected(outcome, FALSE_GUARD)
-    expect(outcome.output).toContain("did not evaluate to `true`")
   })
 
   it("the reference run of a constant fails where the binding fails in Lean, and completes elsewhere", { timeout: 900000 }, async () => {

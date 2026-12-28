@@ -37,8 +37,7 @@ const wrong = (sources: ReadonlyMap<string, string>, listed: readonly string[]):
 const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
   // Marked: null with undefined, or a throw with a failure of the model, and the fixture has both. They come first.
   "waiting": `
-    field-added-by-predicate name-capture narrowed-constant narrowed-to-some-variants narrowing-filters nilable-operand-of-or
-    nonnull-in-chain-values uncalled-local-function
+    field-added-by-predicate name-capture narrowed-constant narrowed-to-some-variants narrowing-filters nilable-operand-of-or uncalled-local-function
   `,
   // null and undefined are one word; the fixture types only one of the two.
   "nil": `
@@ -59,7 +58,7 @@ const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
   // Any failure is taken for the one expected; some do it on purpose, for an assumption that is violated.
   "failure": `
     at-call flag-dependent-types index-semantics literal-union-keyed-record-access many-conditional-spreads
-    math-computed-member narrowed-nilable-variant nilable-local-writes optional-length predicate-over-a-present-undefined
+    math-computed-member narrowed-nilable-variant nilable-local-writes optional-length
   `,
   // No two values of one word were found by the search of T-P6-427, which went by pattern and did not read these.
   "nothing found": `
