@@ -58,6 +58,22 @@ describe("the memory of the solver does not grow with the number of checks (T-P6
     expect(answers(big)).toEqual({ said: ["unknown out of memory", "sat", "unsat", "sat"], instances: 2 })
   }, 120_000)
 
+  it("a search that reaches the second limit and says so only in its reason ends the program too (T-P6-475)", () => {
+    const sequence = "\"(set-option :timeout 60000)(set-option :memory_high_watermark_mb 0)(set-option :memory_max_size 40)(declare-const s (Seq Int))(assert (= (seq.len s) 60))\" + Array.from({ length: 60 }, (_, i) => `(assert (= (seq.nth s ${i}) ${i * 7}))`).join(\"\")"
+    expect(answers(sequence)).toEqual({ said: ["unknown out of memory", "sat", "unsat", "sat"], instances: 2 })
+  }, 120_000)
+
+  it("a thread that ends in an error when no check runs costs no check its answer (T-P6-475)", () => {
+    expect(inOwnProcess(`
+      const threads = []
+      const node = process.getBuiltinModule("node:worker_threads")
+      node.Worker = class extends node.Worker { constructor(...given) { super(...given); threads.push(this) } }
+      const first = await runCheck("(assert true)")
+      // An error of a worker comes in a turn of its own.
+      await new Promise((r) => setImmediate(() => { threads[0].emit("error", new Error("Cannot enlarge memory arrays")); setImmediate(r) }))
+      console.log(JSON.stringify([first.status, (await runCheck("(assert false)")).status]))`)).toEqual(["sat", "unsat"])
+  }, 120_000)
+
   it("a thread of the program that ends in an error ends its check, and not the process (T-P6-475)", () => {
     // As the full 2 GiB do, which take a quarter of a minute to fill.
     expect(inOwnProcess(`

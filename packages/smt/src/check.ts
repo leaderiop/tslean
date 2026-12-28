@@ -71,6 +71,11 @@ function acquire(): Instance {
   }
   if (current === undefined) {
     const instance: Instance = { z3: startZ3(), queue: Promise.resolve(), inFlight: 0, uses: 0, retired: false, terminated: false, dead: false }
+    // A thread may also end in an error when no check runs: no later check goes there.
+    instance.z3.then(({ died }) => died).catch(() => {
+      instance.dead = true
+      retire(instance)
+    })
     // A failed initialization is not kept: the next call starts again.
     instance.z3.catch(() => {
       if (current === instance) current = undefined
@@ -134,7 +139,12 @@ async function checkInOwnContext({ api: { Z3: z3 }, died }: Z3Instance, script: 
       checked(z3.solver_from_string(context, solver, script))
       const answer = checked(await Promise.race([z3.solver_check_assumptions(context, solver, []), died]))
       if (answer === Z3_lbool.Z3_L_FALSE) return { status: "unsat", model: undefined }
-      if (answer === Z3_lbool.Z3_L_UNDEF) return { status: "unknown", model: undefined, ...(/\bmemout\b|max\. memory/.test(z3.solver_get_reason_unknown(context, solver)) ? { reason: OUT_OF_MEMORY } : {}) }
+      if (answer === Z3_lbool.Z3_L_UNDEF) {
+        const why = z3.solver_get_reason_unknown(context, solver)
+        // The second limit, met inside a search that then says "unknown" and sets no error: the program is not used again here either.
+        if (why.includes("out of memory")) throw new OutOfMemory(OUT_OF_MEMORY)
+        return { status: "unknown", model: undefined, ...(/\bmemout\b|max\. memory/.test(why) ? { reason: OUT_OF_MEMORY } : {}) }
+      }
       const model = checked(z3.solver_get_model(context, solver))
       z3.model_inc_ref(context, model)
       const text = checked(z3.model_to_string(context, model))
