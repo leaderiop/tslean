@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 204 |
-| `claimed` | 32 |
+| `claimed` | 30 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 19 |
-| `done` | 797 |
+| `review` | 17 |
+| `done` | 801 |
 | `dropped` | 27 |
 | **total** | **1094** |
 
@@ -946,7 +946,7 @@ Sizes: S = 501, M = 438, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-471](phases/P6-generality/tasks/T-P6-471-stacked-branches-land-together.md) | One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour | process | S | ★ | T-P6-443 |  | `done` | obj-O3-375 |
 | [T-P6-472](phases/P6-generality/tasks/T-P6-472-the-build-of-a-proof-library-is-shut-off.md) | The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find | process | L | ★ | T-P6-465, T-P6-513, T-P6-515 |  | `claimed` | obj-O1 |
-| [T-P6-473](phases/P6-generality/tasks/T-P6-473-a-name-that-looks-like-another.md) | A name or a text in a printed statement that looks like another one shows which characters it has | process | S |  | T-P6-469 |  | `review` | obj-O9 |
+| [T-P6-473](phases/P6-generality/tasks/T-P6-473-a-name-that-looks-like-another.md) | A name or a text in a printed statement that looks like another one shows which characters it has | process | S |  | T-P6-469 |  | `done` | obj-O9 |
 | [T-P6-474](phases/P6-generality/tasks/T-P6-474-compiled-files-are-read-behind-a-wall.md) | The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved | process | L | ★ | T-P6-472 |  | `todo` | — |
 | [T-P6-475](phases/P6-generality/tasks/T-P6-475-a-check-that-fills-the-memory-is-unknown.md) | A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on | smt | S |  | T-P6-470 |  | `done` | obj-O7 |
 | [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435, T-P6-475 |  | `done` | obj-O7 |
@@ -992,7 +992,7 @@ Sizes: S = 501, M = 438, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `done` | obj-O3-a091 |
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515 |  | `todo` | — |
 | [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `done` | obj-O1-rev-401 |
-| [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `done` | obj-O3-rev-409 |
 | [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `claimed` | obj-O1 |
 | [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `done` | obj-O1 |
@@ -1004,7 +1004,7 @@ Sizes: S = 501, M = 438, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-528](phases/P6-generality/tasks/T-P6-528-the-guard-refuses-a-failure-without-a-name.md) | The guard refuses a test row that takes any failure of the model; the last three files name theirs | translate | S |  | T-P6-518, T-P6-503, T-P6-498, T-P6-350, T-P6-351, T-P6-353 |  | `todo` | — |
 | [T-P6-529](phases/P6-generality/tasks/T-P6-529-the-list-of-types-is-ours-not-the-checkers.md) | The sequence of a module's types, and the fault a refused type names first, do not follow the checker's order | front | S |  | T-P6-504 |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-530](phases/P6-generality/tasks/T-P6-530-ranks-of-a-chain-of-types.md) | The generator of test values goes over all types once for each type of a chain, so a long chain of types takes minutes and turns gates red | drt | S | ★ | T-P6-484 |  | `done` | obj-O7 |
-| [T-P6-531](phases/P6-generality/tasks/T-P6-531-two-long-files-without-repeated-work.md) | The unsound suite keeps Lean's answers, and the replay tests start the command line once for each question | process | M | ★ | — |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-531](phases/P6-generality/tasks/T-P6-531-two-long-files-without-repeated-work.md) | The unsound suite keeps Lean's answers, and the replay tests start the command line once for each question | process | M | ★ | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-532](phases/P6-generality/tasks/T-P6-532-the-last-words-of-a-child.md) | What a child process said is read whole before it is judged, and one test file checks the repository once | process | S | ★ | — |  | `done` | obj-O2 |
 | [T-P6-533](phases/P6-generality/tasks/T-P6-533-classes-that-node-provides.md) | A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted | front | M | ★ | T-P6-490 |  | `claimed` | obj-O5 |
 | [T-P6-534](phases/P6-generality/tasks/T-P6-534-a-slow-row-makes-no-other-one-false.md) | A row that ran into its time limit makes no later row of a-defect-is-loud false | process | S | ★ | — |  | `done` | obj-O2 |
@@ -1024,7 +1024,7 @@ Sizes: S = 501, M = 438, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-548](phases/P6-generality/tasks/T-P6-548-one-file-reached-by-two-paths.md) | One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed | front | M | ★ | T-P6-545 |  | `review` | obj-O1-a091 |
 | [T-P6-549](phases/P6-generality/tasks/T-P6-549-the-file-that-node-loads-is-the-file-that-was-read.md) | An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so | front | M | ★ | T-P6-547, T-P6-542 |  | `dropped` | — |
 | [T-P6-550](phases/P6-generality/tasks/T-P6-550-a-wall-on-macos.md) | Does macOS offer a wall for the build of a proof library? | process | S |  | T-P6-472 |  | `todo` | — |
-| [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `review` | obj-O2 |
+| [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `done` | obj-O2 |
 | [T-P6-552](phases/P6-generality/tasks/T-P6-552-census-reads-the-pragma-of-a-javascript-file.md) | The library census counts a JavaScript file as unchecked although its pragma has it checked | process | S |  | T-P6-538 |  | `done` | obj-O9 |
 | [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552, T-P6-545 |  | `review` | obj-O9 |
 | [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `todo` | — |
