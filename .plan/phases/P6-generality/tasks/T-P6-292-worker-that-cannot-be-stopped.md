@@ -89,3 +89,11 @@ The same worker answers no `cpuUsage()` request, so since T-P6-281 the call ends
 - Found by the mutant run: the first form of (1) judged by the clock and took 1 of 48 healthy workers for busy on a crowded machine, which without `execve` is exit 137 for nothing. It now judges by processor time: 0 of 120.
 - Acceptance: 11 test files of the runner and the command → 440 of 441. The one failure was a row that allowed 1.7 s on the clock; it now takes either way of being given up, and its file passes three times on two processors with six busy programs. The reviewer's two probes end with the exit codes of Node.
 - Probes: 38 hand mutants, all killed.
+
+### 2026-12-28T06:35Z · obj-O7-rev-421 · a healthy run never ends by a signal
+- **The defect:** `atWork` can take a healthy worker for a busy one, when the machine does not run it for 2 s or when another thread of the process uses the 20 ms. Where Node has no `execve` (before 22.15, Windows) and that worker had not ended when the process exited, a good run ended with 137 (1 on Windows). Reproduced by calling `stopBusy` on a healthy worker.
+- **Now:** `drt` and `analyze` wait for the threads they stopped, after their reports are written and before they exit (`leftEnded`). A healthy one ends as soon as the machine runs it. The wait ends early only when the process has used 1 s of processor time: then a thread really goes on.
+- **What a user sees when the machine starves a healthy worker:** the run takes longer, up to 2 s for each worker so judged and then until the worker has ended. The verdict, the report and the exit code are the same.
+- **What remains:** a worker that gets no processor for 60 s after it was told to stop. If the module has calls left, they are `harness` failures that say they were not run, and the run is red. If none are left, the report is complete and right; with `execve` the exit code is too, and without it the process ends with 137 and says on stderr which code it would have had. 60 s is also what the runner grants a healthy worker everywhere else (`DEFAULT_PATIENCE_MS`).
+- Not a case in the repository: a runner closed in an exit listener. The comment of `leave` says why it must not be.
+- Checks: `left-threads.test.ts` and `cli/test/drt.test.ts`, 63 of 63.

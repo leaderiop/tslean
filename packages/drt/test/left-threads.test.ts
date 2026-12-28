@@ -281,6 +281,31 @@ process.exit(3)`
     expect(readFileSync(files[1]!, "utf8")).toBe("5\n")
   })
 
+  it.concurrent("as if nothing had been, where Node has no process.execve, when a healthy worker was taken for a busy one and the machine is slow to end it", async () => {
+    const old = join(dir, "slow.cjs")
+    writeFileSync(old, "delete process.execve\n")
+    const { out, err, ...end } = await ends(`const { leftEnded, stopBusy } = await import(${JSON.stringify(LEFT)})
+await leftEnded()
+const stop = Worker.prototype.terminate
+Worker.prototype.terminate = function () { return new Promise((d) => setTimeout(() => d(stop.call(this)), 2500)) }
+const healthy = new Worker("setInterval(() => {}, 1000)", { eval: true })
+await new Promise((d) => healthy.on("online", d))
+stopBusy("healthy", healthy, "a timer or request of the module")
+await leftEnded()
+process.exit(0)`, ["--require", old], { stops: true })
+    expect([end, out, err]).toEqual([{ code: 0, signal: null }, "", ""])
+  })
+
+  it.concurrent("after a short wait only, when a command waits for a thread that does go on", async () => {
+    const { out, err, ...end } = await ends(`const { leftEnded } = await import(${JSON.stringify(LEFT)})
+const [since, used] = [performance.now(), process.cpuUsage()]
+await leftEnded()
+const { user, system } = process.cpuUsage(used)
+process.stdout.write(String([user + system >= 1e6, performance.now() - since < 30000]))
+process.exit(3)`)
+    expect([end, out, err]).toEqual([{ code: 3, signal: null }, "true,true", ""])
+  })
+
   it.concurrent("without process.execve: by SIGKILL, never a success, with its whole output and a line that says why", async () => {
     const old = join(dir, "old.cjs")
     writeFileSync(old, "delete process.execve\n")

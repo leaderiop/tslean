@@ -104,9 +104,26 @@ export function whenEnded(module: string, patienceMs: number): Promise<string | 
   })).then((all) => all.find((what) => what !== null) ?? null)
 }
 
+/** The processor time, in ms, after which a thread that was told to stop and has not ended goes on for good: one that ends needs a few. */
+const GOES_ON_MS = 1000
+/** How long a command waits for such a thread, in ms, when the machine gives it no processor. */
+const LONGEST_WAIT_MS = 60_000
+
+/** Waits until each worker that was stopped has ended, or one is seen to go on. A command waits for this after its reports are written and before
+ * it exits: `atWork` can take a healthy worker for a busy one, and that one ends as soon as the machine runs it. Without the wait the process
+ * could be gone before that, and where Node has no `execve` a good run would end by SIGKILL. */
+export async function leftEnded(): Promise<void> {
+  const [since, used] = [performance.now(), host.cpuUsage()]
+  while (left.size > 0 && performance.now() - since < LONGEST_WAIT_MS) {
+    const { user, system } = host.cpuUsage(used)
+    if (user + system >= GOES_ON_MS * 1000) return
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
 /** The process exits, and would wait for the threads that are left. It becomes another program in their place, one that only gives the exit
  * code; where Node cannot do that (before 22.15, Windows) it ends itself, which is never a success, and says so, to the process that waits for it too
- * ({@link leaveExitCodeIn}). */
+ * ({@link leaveExitCodeIn}). A runner must not be closed in an exit listener: a worker first remembered then comes too late for this. */
 function leave(code: number): void {
   if (left.size === 0) return
   // The listeners that came after this one have their turn first: they remove files and end processes. As in Node, one that throws or that

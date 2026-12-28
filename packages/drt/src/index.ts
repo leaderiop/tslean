@@ -1,6 +1,6 @@
 export * from "./arbitrary.ts"
 export * from "./tsrunner.ts"
-export { leaveExitCodeIn } from "./left-threads.ts"
+export { leaveExitCodeIn, leftEnded } from "./left-threads.ts"
 export { dropCompileCache, keepCompileCacheIn } from "./compile-cache.ts"
 export * from "./compare.ts"
 export { helperEnded, helperStarted } from "./helper-watch.ts"

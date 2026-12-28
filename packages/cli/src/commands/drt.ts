@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, leftEnded, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -609,4 +609,10 @@ export function verdictLine(report: DrtReport, held: boolean): string {
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). */
-export const run = runDrtCommand
+export async function run(argv: readonly string[]): Promise<number> {
+  try {
+    return await runDrtCommand(argv)
+  } finally {
+    await leftEnded()
+  }
+}

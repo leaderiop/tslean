@@ -970,9 +970,12 @@ call (or the import, or the timer) that goes on. The loop may also begin when no
 call runs, from a timer of the module: so a worker that has none is asked, before
 it is stopped, whether it waits (the idle time of its event loop, which another
 thread can read), and one that uses 20 ms of processor time without waiting is
-remembered like the others. The process that has such a
-thread ends all the same. When it exits, after its reports are written and its
-output is flushed, it becomes a program that only gives its exit code
+remembered like the others; so is one that was not seen to wait for 2 s because
+the machine did not run it. Such a healthy worker ends as soon as it is run. So
+`drt` and `analyze`, once their reports are written, wait for the threads they
+stopped, until the process has used 1 s of processor time or 60 s have passed: a
+healthy run does not end by a signal. The process that has a thread that goes on
+ends all the same. When it exits, it becomes a program that only gives its exit code
 (`process.execve`, Node 22.15, not on Windows). Where that is missing it ends
 itself with SIGKILL and says so on stderr: never a success, and its reports are
 complete. A shard of `--jobs` that ends so has written its exit code to a file

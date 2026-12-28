@@ -4,7 +4,7 @@ import { RESULT_LOCAL, moduleHash, programTypeTable, toJson, valueCodec } from "
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
-import { ORACLE_START_FAILURE } from "@ts-lean/drt"
+import { ORACLE_START_FAILURE, leftEnded } from "@ts-lean/drt"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
 import { mkdtempSync, realpathSync, statSync } from "node:fs"
@@ -1097,6 +1097,14 @@ async function analyzeRun(
 
 /** Canonical CLI entry point (see main.ts dispatcher). `analyze` is a test seam: the pass whose report is written. */
 export async function run(argv: readonly string[], analyze: typeof runAnalyze = runAnalyze): Promise<number> {
+  try {
+    return await analyzeAndWrite(argv, analyze)
+  } finally {
+    await leftEnded()
+  }
+}
+
+async function analyzeAndWrite(argv: readonly string[], analyze: typeof runAnalyze): Promise<number> {
   const args = parseAnalyzeArgs(argv)
   if (args.help) {
     console.log(ANALYZE_HELP)

@@ -6,8 +6,11 @@ import { caseArbitrary } from "@ts-lean/drt"
 import type { DrtFunction } from "@ts-lean/drt"
 import { TslValueError } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
+import { Worker } from "node:worker_threads"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_SEED, parseDrtArgs, runDrtCommand } from "../src/commands/drt.ts"
+import { stopBusy } from "../../drt/src/left-threads.ts"
+import { run as runAnalyzeCommand } from "../src/commands/analyze.ts"
+import { DEFAULT_SEED, parseDrtArgs, run as runDrtEntry, runDrtCommand } from "../src/commands/drt.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { LeanToolchainError, toolchainVersion } from "../src/lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
@@ -632,6 +635,28 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
       err.mockRestore()
     }
   }, 60_000)
+
+  it.each([
+    ["drt", runDrtEntry],
+    ["analyze", runAnalyzeCommand],
+  ])("%s gives its exit code when each thread that it stopped has ended, so that a healthy run is never ended by a signal (T-P6-292)", async (name, run) => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const worker = new Worker("setInterval(() => {}, 1000)", { eval: true })
+    await new Promise((done) => worker.on("online", done))
+    const stop = worker.terminate.bind(worker)
+    let ended = false
+    worker.on("exit", () => { ended = true })
+    worker.terminate = async () => {
+      await new Promise((done) => setTimeout(done, 300))
+      return stop()
+    }
+    try {
+      stopBusy(`healthy-${name}`, worker, "a timer or request of the module")
+      expect([await run(["--help"]), ended]).toEqual([0, true])
+    } finally {
+      log.mockRestore()
+    }
+  })
 
   it("SIGTERM while --jobs shards run: the shard processes are killed, the tsl-drt-shards-* directory is removed, the process ends by SIGTERM", async () => {
     const dir = temp()
