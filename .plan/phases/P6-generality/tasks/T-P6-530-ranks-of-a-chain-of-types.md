@@ -3,7 +3,7 @@ id: T-P6-530
 title: "The generator of test values goes over all types once for each type of a chain, so a long chain of types takes minutes and turns gates red"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T16:48Z
 size: S
@@ -37,9 +37,9 @@ Two rows of T-P6-484 in `packages/drt/test/run.test.ts` passed their limit of 12
 3. Count the steps for a chain and for one four times as long.
 
 ## Acceptance criteria
-- [ ] The ranks are the same as those of the rounds for all generated declarations.
-- [ ] Four times as long a chain takes less than five times the steps; the row is red on the old code.
-- [ ] The rows of T-P6-484 are unchanged.
+- [x] The ranks are the same as those of the rounds for all generated declarations.
+- [x] Four times as long a chain takes less than five times the steps; the row is red on the old code.
+- [x] The rows of T-P6-484 are unchanged.
 
 ## Out of scope
 - Other loops of this kind; they are named in the handoff.
@@ -59,3 +59,9 @@ Two rows of T-P6-484 in `packages/drt/test/run.test.ts` passed their limit of 12
 - **Other loops until nothing changes**, by reading, not measured and not changed:
   - `packages/front/src/effects.ts`, the aliases of one function: goes over the function's statements again while an alias is new. Bounded by the function, not by the program.
   - `packages/translate/src/held-types.ts`, `#settle`: goes over the pairs of record types that lead back to each other. A long ring in the wrong order would cost its length squared.
+
+### 2026-12-28T17:22Z · obj-O3-rev-409 · review → done
+- Judged: affaf036a, on main 122aeb8f8. Read whole, with the readers of the ranks: they only ask for one declaration, so the new order of the map changes nothing.
+- **Against the old code itself**, not the rounds rewritten in the test: `finiteRanks` of 122aeb8f8 and of affaf036a give the same ranks for 40,000 generated sets of up to 14 declarations. They have circles through unions, tuples and aliases, unions without a variant, empty enums, a record twice in one union, and references to a declaration that is not there. 36,078 sets have a declaration without a rank, 29,380 of them beside ranked ones.
+- A declaration that waits for a missing one is never counted down to 0 and stays without a rank, as before. A union is found once: its count passes 0 only at the first variant.
+- Run: `arbitrary.test.ts` and `run.test.ts`, 111 of 111 in 30 s. The mutants and the red rows on the old code are the implementer's report; I did not run them again. The other tests of `packages/drt` run in the gate.
