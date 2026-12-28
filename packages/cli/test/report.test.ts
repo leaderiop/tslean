@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -6,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { runReport } from "../src/commands/report.ts"
 import { combine, plain, resum, world } from "./support/claims-world.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 import type { World } from "./support/claims-world.ts"
 import { checkFile, dir, eachReportTest, err, files, gate, out, put, report, written } from "./support/report-run.ts"
 
@@ -307,10 +307,11 @@ describe("scripts/check-report-claims.mjs without an argument: `analyze` compare
     ["one that dies in `analyze`, which ends with 0", () => put("dies.mjs", "process.exit(1)"), [/^analyze compared nothing with Lean on 2 counterexample\(s\), the oracle died: \S+ wrong$/, /^analyze compared no counterexample with Lean$/]],
     ["one that is not there", () => join(dir, "no-such-oracle"), [/^analyze compared nothing with Lean on 2 counterexample\(s\), the oracle was unavailable \(oracle unavailable: .+\): \S+ wrong$/, /^analyze compared no counterexample with Lean$/]],
     ["one whose second answer cannot be judged", () => put("half.mjs", HALF), [/^the answer of Lean could not be judged on 1 counterexample\(s\) of analyze, a fault of ts-lean: \S+ wrong$/]],
-  ])("%s", { timeout: 60_000 }, (_, oracle, said) => {
+    // `analyze` took 46 s once on a full machine, in analyze.test.ts.
+  ])("%s", { timeout: 120_000 }, (_, oracle, said) => {
     const to = join(dir, "smt-of-the-fixture.json")
-    const run = spawnSync(process.execPath, ["--experimental-strip-types", join(import.meta.dirname, "../src/main.ts"), "analyze", "--project", join(fixture, "tsconfig.json"), "--oracle", oracle(), "--out", to], { encoding: "utf8" })
-    expect(run.status, run.stderr).toBe(0)
+    const run = runCommand(process.execPath, ["--experimental-strip-types", join(import.meta.dirname, "../src/main.ts"), "analyze", "--project", join(fixture, "tsconfig.json"), "--oracle", oracle(), "--out", to])
+    expect(run.code, run.stderr).toBe(0)
     const found = gate.uncomparedViolations(JSON.parse(readFileSync(to, "utf8")))
     expect(found).toEqual(said.map((line) => expect.stringMatching(line)))
   })
@@ -612,9 +613,7 @@ describe("T-CLAIM-10 (C08.13): the corpus module fixtures/apps/spec-claims.ts en
   let reportCode = -1
   /** One ts-lean sub-command of the corpus pipeline, from the repository root (the corpus oracle is built there). */
   const cli = (args: string[]): number => {
-    const r = spawnSync(process.execPath, ["--experimental-strip-types", "packages/cli/src/main.ts", ...args], { cwd: process.cwd(), encoding: "utf8", maxBuffer: 1 << 28 })
-    if (r.error !== undefined) throw r.error
-    return r.status ?? 1
+    return runCommand(process.execPath, ["--experimental-strip-types", "packages/cli/src/main.ts", ...args], { cwd: process.cwd(), limitMs: 500_000 }).code
   }
   beforeAll(() => {
     // The module byte for byte, at its corpus path: the oracle key `v:apps/spec-claims.ts#…` is the corpus's own.
