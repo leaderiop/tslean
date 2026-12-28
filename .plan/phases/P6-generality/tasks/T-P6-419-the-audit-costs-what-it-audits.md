@@ -112,4 +112,26 @@ Measured before a change (obj-O2): the time is not the interpretation of the aud
 - `ts-lean verify` with `def reduceIte : Nat := 0` in the proof library → audit: fail, `PrCollide.lean:3:1: reduceIte: Lean's compiler declares this name too (module Lean.Meta.Tactic.Simp.BuiltinSimprocs.Core) …`.
 - `axiom-audit.test.ts`: a definition, a theorem with another statement, an inductive, an accepted copy; without the exception for copies that row alone is red.
 - Audits of `TsLean`, `TsLeanCorpus`, `TsLeanProofs` → clean. The audit of `TsLean`, three times in turn, seconds: before 6.85, 6.30, 6.25; after 6.75, 6.39, 7.00 (load 56 to 90); no cost larger than the spread.
-- Open: the 279 test files that ask Lean, on this head.
+
+### 2026-12-28T02:14Z — obj-O2 — status: review
+- Branch `tsl/T-P6-419-own-imports`, rebased onto main a8006a580; code tip 0870840e2.
+- **Two real reds, both repaired:**
+  1. `packages/translate/test/lean-reserved-names.test.ts`: `scripts/gen-lean-tokens.mjs` used `CommandElabM`, which it had only through the old imports of `TsLean`. It says `import Lean` now. The table is the same (223 tokens): a generated name stays readable in a proof that imports Lean too.
+  2. Check step 81: eight recorded Lean scenarios hold the hash of the audit program, which the new rule of the audit changes. Recorded again: 12 hashes differ, no answer of Lean.
+- **The golden of the corpus report moves:** `SimplifyPolicy.lean` has one import line more, so 31 of its theorems stand one line lower. The reviewer compared both reports field by field, nothing else differs, and the digest that this branch produces is that of his golden. The new golden is a commit of his in the stack of landing 3 (`tsl/O3-landing-3-b`). On this branch alone `packages/cli/test/verify.test.ts` is red for that reason.
+- **What the first list left out:** the 282 test files are those outside `packages/cli` and `tests/`. 71 more files there load the Lean module; they and `tests/test-record.test.ts` ran afterwards.
+- **What a proof loses when it imports a generated module and no more.** `import Lean` at the top of the file brings all of it back.
+  - Commands (35): those that register attributes (`register_simp_attr`, `register_label_attr`, `register_grind_attr`, `register_sym_simp_attr`, `register_linter_set`), the widgets (`#widget`, `#show_panel_widgets`), `postprocess_traces` and its two companions, `reprove`, `test_extern`, `elab_stx_quot`, and the commands with which Lean declares its own simprocs and options of tactics.
+  - Tactics (9): all of `Lean.Server.Test.Cancel`, which tests Lean itself. `do` elements (5): the reports and traces of `grind` and `sym`, and `skip` of the compiler. Attributes (2): `app_delab`, `builtin_env_linter`.
+  - Declarations: 35,072, 432 of them outside the namespace `Lean`.
+  - A macro that hands a name to a pattern (`rcases h with ⟨$x, _⟩`) needs the import too.
+  - The numbers of the first entry (25 commands, 4 `do` elements, one tactic) left out what is active only in an open namespace.
+- **Tactics in our documentation:** `simp`, `omega`, `decide`, `grind`, `mvcgen`, `split`, `rcases` and macros of them work with `import TsLean` alone (`lean/TsLean/Tests/ProofTactics.lean`, step 51).
+- There is no changelog file: `docs/getting-started.md` §4 says what changed and since when, and the history lines of EL-COMP-013 and `spec/README.md`.
+- Looked for other texts that lived off the old imports: every place that starts Lean, and every text that names a part of it → none left. All Lake targets build. `scripts/test262-subset.mjs` → pass (99.61 %).
+- Results:
+  - 282 test files at e0f127ce8, in three parts (971, 570 and 530 tests) → 2,070 of 2,071 passed; the red one is the first above, green at 0870840e2.
+  - 72 files at 0870840e2: 70 of the 71, `lean-reserved-names` and `tests/test-record.test.ts` → 1,671 of 1,672 tests passed; the red one is the golden above. The file that did not run is `tests/drt-mutation-post-state.test.ts`, which only the profile `local` runs.
+  - No file was repeated.
+  - Check steps 49 to 53, 74, 75, 76, 78, 79, 80-lake-oracle, 81, 82, 89 (both) and 90 → exit 0.
+- `pnpm check`: not run (PROTOCOL §9.2).
