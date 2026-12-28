@@ -3,7 +3,7 @@ date: 2026-12-27
 task: T-P6-298
 ---
 
-CCR-EL-453 — T-P6-298 (soundness; TSL-S2, TSL-C3; EL-COMP-007 revision 1.66 §6, EL-COMP-008 revision 1.139): records with no tag say which optional field may hold `undefined`. `is(x) ? "e" in x : false`, asked in a function that takes `{ a: S } \| { e: S }`, was `false` in Lean and `true` in Node for `{ a: 0, e: undefined }`, where `is` is a type predicate of `{ a?: S; e?: S \| undefined }`; so was a key of one union at another one. Both are refused `TSL-E305`. An optional field under `exactOptionalPropertyTypes` flows into the union, where it was refused, unless the program claims its key. No TSIR format change. Tests: `packages/front/test/marked-optional-at-open-union.test.ts`, `packages/translate/test/marked-optional-at-open-union.test.ts`.
+CCR-EL-453 — T-P6-298 (soundness; TSL-S2, TSL-C3; EL-COMP-007 revision 1.67 §6, EL-COMP-008 revision 1.139): records with no tag say which optional field may hold `undefined`. `is(x) ? "e" in x : false`, asked in a function that takes `{ a: S } \| { e: S }`, was `false` in Lean and `true` in Node for `{ a: 0, e: undefined }`, where `is` is a type predicate of `{ a?: S; e?: S \| undefined }`; so was a key of one union at another one. Both are refused `TSL-E305`. An optional field under `exactOptionalPropertyTypes` flows into the union, where it was refused, unless the program claims its key. No TSIR format change. Tests: `packages/front/test/marked-optional-at-open-union.test.ts`, `packages/translate/test/marked-optional-at-open-union.test.ts`.
 
 ## spec/components/007-ownership-tier1.md
 
