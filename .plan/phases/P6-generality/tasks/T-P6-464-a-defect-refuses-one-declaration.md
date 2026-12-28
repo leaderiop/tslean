@@ -151,3 +151,11 @@ An internal error while one function or constant is emitted refuses that declara
 - Deviations: `check-ccr` prints four entries that are registered and not cited, which came with T-P6-459 from a newer main; to be seen again at the landing.
 - Open: none
 - Next: at the landing, compare the changed lines with 06de81ebc; new revision numbers of the spec.
+
+### 2026-12-28T11:20Z · obj-O5 · done (moved onto the joint branch; the resolution waits for the reviewer's yes)
+- Did: the commits stand on f287cabf3 (`tsl/joint-292-459-486`), branch `tsl/O5-464-on-the-joint`. The rule is the reviewed one; what the joint branch brought is settled as follows.
+- **`leanKey` catches nothing** (settled with obj-O1-rev-401 and a6d5d3ccf06a634c7). What T-P6-382 needs, a type without a canonical form, is no error there: `sharedType` answers it itself.
+- **The first emission of a function** (`probe` in `packages/translate/src/funs.ts`, from T-P6-358) took any error for "nothing is asked". It takes a `TranslatorRefusal` for that now, which the second emission meets again, and lets every other error out. New row in `a-defect-refuses-one-declaration.test.ts`: an error at each operation of a function that is emitted twice refuses it with `TSL-E599`. The bare catch in place of it: killed by that row, and by no older one.
+- `analyze`: the end of T-P6-459 (`leftEnded`) runs inside `failingOnDefects`. `scripts/check-corpus-sourcemaps.mjs`: the decoded modules are translated inside `withoutDefects`.
+- Checks: 17 test files on 3085d62cf, 413 passed; 11 on f287cabf3, 277 passed; `tsc` 0; compare-outputs against 3085d62cf: 0 of 697 programs changed (not repeated for f287cabf3 and the new row).
+- Not run: `pnpm check`, the 14336 throws of the sweep a second time.
