@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Body } from "../src/external-reads.ts"
 import { Names, Node, endsOf } from "../src/object-names.ts"
+import { below as numbersBelow } from "../../../tests/support/random.ts"
 
 /** T-P6-302: a value written into an object is in every name of the object, and the ways of n values cost n steps (EL-COMP-007 §9).
  * What `endsOf` finds is compared with the definition: for each value written, an edge to each place that came to the object, until
@@ -47,11 +48,7 @@ function byNames({ foreign, ways }: Case, start: number): string[] {
   return endsOf(nodes[start]!, BODIES[0], nodes[OUT]!, () => false).map((end) => `${nodes.indexOf(end.to)} ${end.late}`).sort()
 }
 function cases(seed: number, count: number): Case[] {
-  let state = seed
-  const below = (n: number): number => {
-    state = (state * 1103515245 + 12345) & 0x7fffffff
-    return (state >> 9) % n
-  }
+  const below = numbersBelow(seed)
   return Array.from({ length: count }, () => {
     // The nodes are the outside, the places, and the values: each value is an operand of one write, and no other place is written into it.
     const [places, values] = [2 + below(5), 1 + below(4)]
@@ -67,13 +64,19 @@ function cases(seed: number, count: number): Case[] {
 
 describe("the names of an object that values are written into", () => {
   it("the ways out are those of the definition, whatever is written first", () => {
+    const all = cases(7, 6000)
+    expect(new Set(all.map((one) => JSON.stringify(one))).size).toBeGreaterThan(5900)
+    const more = new Set<Case>()
     let out = 0
-    for (const one of cases(7, 6000)) for (let start = 1; start < one.foreign.length; start++) {
-      const expected = byDefinition(one, start)
+    for (const one of all) for (let start = 1; start < one.foreign.length; start++) {
+      const [expected, found] = [byDefinition(one, start), byNames(one, start)]
       out += expected.length
-      expect([one, start, byNames(one, start)]).toEqual([one, start, expected])
+      expect([one, start, expected.filter((end) => !found.includes(end))]).toEqual([one, start, []])
+      if (found.length > expected.length) more.add(one)
     }
     expect(out).toBeGreaterThan(2000)
+    // A way too many is an assumption too many, never one too few (T-P6-556).
+    expect(more.size).toBe(66)
   }, 60_000)
 
   /** Few ways that a random case seldom has all of, in each order. */

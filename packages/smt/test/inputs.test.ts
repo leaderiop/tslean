@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { enumerateInputs, type InputChannel, type InputSpec } from "../src/inputs.ts"
+import { below, fractions } from "../../../tests/support/random.ts"
 
 /** The EV-16 shape: `transfer(accounts, from, to, amount)` with the tight
  * precondition "amount > 1000, the source account exists and holds at
@@ -112,14 +113,10 @@ describe("enumerateInputs", () => {
 /** A weak deterministic random stream for the transfer shape: the amounts
  * cluster below the precondition bar and the selector letters miss the
  * three generated accounts most of the time — the "random generators are
- * weak on tight preconditions" regime this task exists for. The LCG keeps
+ * weak on tight preconditions" regime this task exists for. The seed keeps
  * the stream fixed across runs (deterministic for a given seed). */
 function weakRandomInputs(seed: number, count: number): readonly TransferInput[] {
-  let state = seed >>> 0
-  const next = (): number => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 0x100000000
-  }
+  const next = fractions(seed)
   const letter = (): string => "abcdef"[Math.floor(next() * 6)]!
   const accounts = ["a", "b", "c"].map((account) => ({
     account,
@@ -150,11 +147,8 @@ describe("withSmtInputs semantics (the --smt-inputs mix)", () => {
    * needs no cross-package import; the DRT-side helper is exercised
    * end-to-end in the review evidence run. */
   function mix(random: readonly TransferInput[], smt: readonly TransferInput[], weight: number): TransferInput[] {
-    let state = SEED >>> 0
-    const flip = (): number => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-      return (state >>> 8) % 100
-    }
+    const draw = below(SEED)
+    const flip = (): number => draw(100)
     const stream: TransferInput[] = []
     for (let i = 0; i < SAMPLES; i++) {
       stream.push(flip() < weight ? smt[i % smt.length]! : random[i % random.length]!)

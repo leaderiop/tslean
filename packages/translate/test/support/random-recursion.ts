@@ -1,3 +1,4 @@
+import { words } from "../../../../tests/support/random.ts"
 /** Random recursive functions that hold themselves in a variable (T-P6-358): given, replaced, chosen and only asked for, in branches, loops, a
  * `try` and lambdas. Each one ends for every argument, and is written so that TypeScript accepts it. */
 
@@ -12,15 +13,10 @@ const app = (f: F, n: number): number => f(n)
 const twice = (f: F, n: number): number => f(f(n) > 3 ? 1 : 0)
 `
 
-/** Numbers below \`n\`, the same for the same seed (mulberry32). */
+/** Numbers below \`n\`, the same for the same seed. */
 function random(seed: number): (n: number) => number {
-  let a = seed
-  return (n) => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) % n
-  }
+  const next = words(seed)
+  return (n) => next() % n
 }
 
 interface Scope {

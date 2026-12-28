@@ -35,18 +35,7 @@ import {
   meet as qadiMeet,
   type SecurityLabel,
 } from "../../../qadi/packages/core/src/SecurityLabel"
-
-/** Deterministic PRNG (mulberry32) — fixed seed, reproducible corpus. */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a |= 0
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import { fractions } from "../support/random.ts"
 
 const SEED = 20260923
 const PAIRS = 2000
@@ -65,7 +54,7 @@ function randomLabel(rnd: () => number): SecurityLabel {
 }
 
 describe("DP-P05 differential: qadi SecurityLabel vs extraction-corpus model", () => {
-  const rnd = mulberry32(SEED)
+  const rnd = fractions(SEED)
 
   // Fixed witnesses: the qadi documentation pair, the empty edges, and a
   // duplicate-compartment label — crossed with each other in both orders.

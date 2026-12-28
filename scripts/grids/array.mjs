@@ -14,6 +14,7 @@
 // observes a zero's sign.
 
 import { strict as assert } from "node:assert"
+import { below } from "../../tests/support/random.ts"
 
 function check(condition, message) {
   if (!condition) throw new Error(`grid consistency: ${message}`)
@@ -719,24 +720,20 @@ const CMP_SORTED_ROWS = [
   [Infinity, -Infinity, 0, -1],
 ]
 
-// Deterministic longer rows (a seeded LCG, seed 29): long enough that V8's
+// Deterministic longer rows (seed 29): long enough that V8's
 // TimSort merges runs and gallops rather than only insertion-sorting, and
 // tie-heavy under `mod3`, so stability is exercised against Node.
-function lcgRows() {
-  let state = 29
-  const next = () => {
-    state = (state * 1103515245 + 12345) % 2147483648
-    return state
-  }
+function longRows() {
+  const next = below(29)
   const rows = []
   for (const n of [8, 33, 70]) {
     const xs = []
-    for (let k = 0; k < n; k += 1) xs.push(next() % 50)
+    for (let k = 0; k < n; k += 1) xs.push(next(50))
     rows.push(xs)
   }
   return rows
 }
-const LCG_ROWS = lcgRows()
+const LONG_ROWS = longRows()
 
 // Comparator-less string sort: the EV-11 witness ("😀" U+1F600, units
 // D83D DE00, sorts BEFORE "～" U+FF5E although its code point is larger),
@@ -895,7 +892,7 @@ function generate() {
     }
   }
   for (const name of ["sub", "mod3", "zero", "infDesc"]) {
-    for (const xs of LCG_ROWS) {
+    for (const xs of LONG_ROWS) {
       guards.push(encToSorted(xs, name))
       cmpRows += 1
     }

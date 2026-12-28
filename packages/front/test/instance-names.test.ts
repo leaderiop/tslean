@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { TsirType, toCanonicalJson } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { encodeTypeInstance, instanceKey } from "../src/mono.ts"
+import { words } from "../../../tests/support/random.ts"
 
 /** T-P6-442: two types have one instance name only if they are one type. `Record<string, V>` and `Map<string, V>` had one, so
  * `un<T>(x: T): unknown` had the body of whichever was called last, and `"a" in un(map())` was proved true. */
@@ -69,22 +70,11 @@ function valueAt(node: Ast, next: (count: number) => number, depth: number): unk
 const holdsType = (node: Ast): boolean =>
   node._tag === "Suspend" || [...(node.types ?? []), ...(node.elements ?? []), ...(node.rest ?? []), ...(node.propertySignatures ?? []).map((p) => p.type)].some(holdsType)
 
-/** A pseudo-random sequence of choices (mulberry32): the same types on every run. */
-function sequence(seed: number): () => number {
-  let state = seed
-  return () => {
-    state = (state + 0x6d2b79f5) | 0
-    let t = Math.imul(state ^ (state >>> 15), 1 | state)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return (t ^ (t >>> 14)) >>> 0
-  }
-}
-
 /** A list of one or two type arguments, and the lists that differ from it in one choice each. */
 function neighbours(seed: number): readonly (readonly TsirType[])[] {
-  const random = sequence(seed)
+  const random = words(seed)
   const made = (change: number): { readonly types: readonly TsirType[]; readonly choices: number } => {
-    const own = sequence(seed + 1)
+    const own = words(seed + 1)
     let at = -1
     const next = (count: number): number => (own() + (++at === change ? 1 + (random() % Math.max(1, count - 1)) : 0)) % count
     const ast = (TsirType as unknown as { readonly ast: Ast }).ast

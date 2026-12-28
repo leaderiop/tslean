@@ -9,11 +9,12 @@ import { argumentDecoder } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_NO_CODEC } from "../src/types.ts"
 import { lean, leanBuild } from "./support/lean-probe.ts"
-import { FIRST_BUDGET_MS, Oracle, REPO, RETRY_BUDGET_MS, SEED, classify, contextOf, leanOutcome, mulberry32, nodeOutcome } from "./support/oracle-process.ts"
+import { FIRST_BUDGET_MS, Oracle, REPO, RETRY_BUDGET_MS, SEED, classify, contextOf, leanOutcome, nodeOutcome } from "./support/oracle-process.ts"
 import type { Outcome, Verdict } from "./support/oracle-process.ts"
 import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
+import { fractions } from "../../../tests/support/random.ts"
 
 /* T-P4-02: the Lean DRT oracle.
  *
@@ -269,7 +270,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     console.log(`oracle DRT seed: ${SEED}`)
     const codec = contextOf(modules)
     const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
-    const rand = mulberry32(SEED)
+    const rand = fractions(SEED)
     // An Effect entry answers the run of its Effect under a services script (T-P5-14): packages/translate/test/effect-oracle.test.ts compares it with Node's runEffect.
     const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.exported && e.refused === null && e.effect === undefined)
     const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
@@ -454,7 +455,7 @@ describe("generated Lean decoders agree with ValueCodec.inhabits (T-P4-11, T-VAL
       return [ref]
     }))
     expect(declTypes.length).toBeGreaterThan(20)
-    const rand = mulberry32(SEED ^ 0x4005)
+    const rand = fractions(SEED ^ 0x4005)
     const wellTyped: (readonly [TsirType, TslValue])[] = []
     declTypes.forEach((ty, k) => {
       const share = Math.ceil(200 / declTypes.length)

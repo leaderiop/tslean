@@ -15,6 +15,8 @@
 // The enumeration is exhaustive over short clauses (every list of up to two atoms; every compound over atoms) and
 // seeded-random (SEED) over depth-three clauses. Both are deterministic.
 
+import { fractions } from "../../../../../tests/support/random.ts"
+
 /** The seed of the random part; changing it changes the sweep. */
 export const SEED = 34034
 
@@ -272,17 +274,6 @@ export const sel = (p: boolean, q: boolean): number => {
 
 // --- the enumeration -------------------------------------------------------------------------------------------------------
 
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 /** Every clause of the exhaustive part: lists of up to two atoms, then each compound over atoms. */
 function exhaustive(): Stmt[][] {
   const numbering = { n: 0 }
@@ -380,7 +371,7 @@ export function generateSweep(): { readonly functions: readonly SweepFunction[];
     clauses.push(clause)
   }
   for (const clause of exhaustive()) add(clause)
-  const rng = mulberry32(SEED)
+  const rng = fractions(SEED)
   const numbering = { n: 1000 }
   let attempts = 0
   const target = clauses.length + RANDOM_COUNT

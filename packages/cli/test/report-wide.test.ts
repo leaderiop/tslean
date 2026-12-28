@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 import { BENCH_CATALOGUE, BENCH_MODULE, CLAIMS_INTERNAL, MAX_DOCUMENT_ARRAY, MAX_RECORDED_CHARS, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { combine, plain, world } from "./support/claims-world.ts"
 import { checkFile, dir, eachReportTest, err, files, gate, out, put, report, written } from "./support/report-run.ts"
+import { fractions } from "../../../tests/support/random.ts"
 
 /** The wide documents of `ts-lean report` and its gate (F6), apart from `report.test.ts` since T-P6-119. */
 eachReportTest()
@@ -189,8 +190,7 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
     let n = 0
     let walked = 0
     let mostPasses = 0
-    let state = 0x2545f491
-    const rnd = (): number => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+    const rnd = fractions(0x2545f491)
     const base = world()
     const arrayPaths = (v: unknown, at: (string | number)[], out: (string | number)[][]): void => {
       if (at.length > 3) return

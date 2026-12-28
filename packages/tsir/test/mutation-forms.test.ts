@@ -547,7 +547,7 @@ describe("JSON.stringify: the modelled values (T-P2-63)", () => {
 
   it("each field a record cannot serialize is named", () => {
     const check = (fields: ReturnType<typeof field>[], value: TsirExpr = n) => {
-      const D = `t:a.ts#D${fields.map((f) => f.name).join("")}${Math.random()}`
+      const D = `t:a.ts#D${fields.map((f) => f.name).join("")}${records.size}`
       records.set(D, fields)
       return stringify(ref(D), object(D, fields.map((f) => [f.name, value] as const)))
     }

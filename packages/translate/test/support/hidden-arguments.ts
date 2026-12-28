@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { ProjectErrors, extractTypeValid } from "../../../front/src/extract.ts"
 import { translate } from "../../src/translation.ts"
 import { lean } from "./lean-probe.ts"
+import { fractions } from "../../../../tests/support/random.ts"
 
 /** T-P6-303: programs in which a function goes to a place that calls it, by the product of what it takes, the type it is seen at, the
  * way it gets there and the place. TypeScript lets the type show fewer parameters than the function takes, and JavaScript gives the
@@ -200,13 +201,7 @@ export async function wellTyped(): Promise<readonly Combination[]> {
 
 /** One program of about a third of the pairs of a type with its bound and a place, and of the bounds and places whose function comes from outside, by a fixed seed (mulberry32). */
 export function sampleOf(all: readonly Combination[], seed: number): readonly Combination[] {
-  let state = seed
-  const random = (): number => {
-    state = (state + 0x6d2b79f5) | 0
-    let t = Math.imul(state ^ (state >>> 15), 1 | state)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
+  const random = fractions(seed)
   const pairs = Map.groupBy(all, ({ seen, bound, way, site }) => `${way === undefined ? OUTSIDE : seen} ${bound} ${site.name}`)
   return [...pairs.values()].filter(() => random() < 1 / 3).map((of) => of[Math.floor(random() * of.length)]!)
 }

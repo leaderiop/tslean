@@ -30,6 +30,7 @@ import {
   permissionProvenance as fixturePermissionProvenance,
   type Role as FixtureRole,
 } from "../../fixtures/apps/permission-provenance.ts"
+import { fractions } from "../support/random.ts"
 
 /** Both `Role` shapes (real and fixture) share the same field names — a
  * grant list compares directly, field for field, no structural collapsing
@@ -156,14 +157,7 @@ describe("CCR-EL-089 differential: curated functional-seen permissionProvenance 
   })
 
   it("agrees with real qadi on every role of 400 seeded resolveRoleGraph catalogues (seed 3203)", () => {
-    // mulberry32: deterministic, seed recorded in the test name.
-    let state = 3203
-    const rand = () => {
-      state = (state + 0x6d2b79f5) | 0
-      let x = Math.imul(state ^ (state >>> 15), 1 | state)
-      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
-      return ((x ^ (x >>> 14)) >>> 0) / 4294967296
-    }
+    const rand = fractions(3203)
     const pick = <A,>(xs: ReadonlyArray<A>): A => xs[Math.floor(rand() * xs.length)]!
     const NAMES = ["r0", "r1", "r2", "r3", "r4", "r5", "missing"]
     let compared = 0

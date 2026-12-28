@@ -5,6 +5,7 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { elideVisitedSets, findVisitedSetWalk } from "../src/lower/visited-set.ts"
 import { keys, names, type Node } from "./fixtures/explicit-stack-walk/input.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
+import { fractions } from "../../../tests/support/random.ts"
 
 /** T-P0-75: the identity-keyed visited set of a last-in-first-out explicit-stack walk (`roleNames`,
  * `flattenPermissions`) is dropped by the lowering (`lower/visited-set.ts`, spec 007 §5a): on an acyclic graph it
@@ -309,14 +310,7 @@ function namesWithoutSet(self: Node): ReadonlySet<string> {
 /** A seeded random DAG over `size` nodes: each node points to some later ones (so nodes are shared, never cyclic),
  * names drawn from a small alphabet (so distinct nodes share names). Node 0 is the root. */
 function dag(seed: number, size: number): Node {
-  let state = seed >>> 0
-  const next = (): number => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
+  const next = fractions(seed)
   const nodes: Node[] = []
   for (let i = size - 1; i >= 0; i--) {
     const succ: Node[] = []

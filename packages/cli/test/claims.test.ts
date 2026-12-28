@@ -29,6 +29,7 @@ import {
   type QueryEvidence,
   type ReplayOutcome,
 } from "../src/claims.ts"
+import { fractions } from "../../../tests/support/random.ts"
 
 const gateModule: any = await import(pathToFileURL(join(process.cwd(), "scripts/check-report-claims.mjs")).href)
 
@@ -1514,8 +1515,7 @@ describe("F1: a malformed tsl-claims/1 document is a located violation, never an
     return out
   }
   const at = (d: any, p: (string | number)[]): any => p.reduce((a, k) => a[k], d)
-  let state = 0x9e3779b1
-  const rnd = (): number => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  const rnd = fractions(0x9e3779b1)
   const junk = [null, 0, -1, 1e308, "PROVEN", "TESTED", "BOUNDED", "REFUTED", "stale", "", "constructor", "__proto__", "pass", "fail", true, false, [], {}, [null], { level: "PROVEN" }, "a".repeat(64)]
 
   it("at least 1500 seeded mutations (delete, replace, duplicate, type-swap at every path): none throws, none accepts a changed claim", () => {

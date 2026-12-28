@@ -24,6 +24,7 @@ import {
   validatePlan,
 } from "../scripts/check-plan.mjs"
 import { lintSnippets } from "../scripts/lib/plan-lint-snippets.mjs"
+import { below } from "./support/random.ts"
 
 const roots: string[] = []
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -1597,11 +1598,10 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
 
     it("arbitrary text returns an array of strings (pseudo-random lines over the shell metacharacters)", () => {
       const alphabet = ["'", '"', "`", "#", "\\", "<<", "<", "-", "$", "(", ")", "{", "}", "|", ";", " ", "\t", "\r", "\n", "sh", "git", "switch", "main", "-C", "EOF", "exit 1", "||", "~~~", TICKS, "a"]
-      let seed = 12345
-      const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff)
+      const next = below(12345)
       for (let round = 0; round < 400; round += 1) {
         let text = ""
-        for (let piece = 0; piece < 60; piece += 1) text += alphabet[next() % alphabet.length]
+        for (let piece = 0; piece < 60; piece += 1) text += alphabet[next(alphabet.length)]
         const result = lintSnippets(round % 2 === 0 ? `${TICKS}sh\n${text}\n${TICKS}\n` : text, "doc.md")
         expect(Array.isArray(result)).toBe(true)
         expect(result.every((error) => typeof error === "string")).toBe(true)

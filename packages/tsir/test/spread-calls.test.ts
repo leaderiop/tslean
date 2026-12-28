@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { fromCharCodes, maxOf, minOf, pushAll } from "../src/bulk.ts"
+import { words } from "../../../tests/support/random.ts"
 
 /** T-CHK-16 (C09.14) repo-level guard: no call in a package source spreads an input-sized array into its argument list.
  *
@@ -301,14 +302,16 @@ describe("the bounded-stack helpers (T-CHK-16)", () => {
     for (const at of [4095, 8191, 0, 8998]) expect(fromCharCodes(pair(at))).toBe(String.fromCharCode(...pair(at)))
     expect(Array.from(fromCharCodes(pair(4095)))).toHaveLength(8999)
     // a deterministic pseudo-random sweep against the spread forms
-    let seed = 12345
-    const next = (): number => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff), seed)
+    const next = words(12345)
+    const met = new Set<string>()
     for (let round = 0; round < 200; round++) {
       const xs = Array.from({ length: next() % 40 }, () => [next() % 7 === 0 ? Number.NaN : (next() % 2001) - 1000, -0, 0][next() % 3 === 0 ? 1 + (next() % 2) : 0]!)
       expect(Object.is(maxOf(xs), Math.max(...xs))).toBe(true)
       expect(Object.is(minOf(xs), Math.min(...xs))).toBe(true)
       expect(fromCharCodes(xs)).toBe(String.fromCharCode(...xs))
+      met.add(xs.map((x) => (Object.is(x, -0) ? "-0" : String(x))).join())
     }
+    expect(met.size).toBeGreaterThan(190)
   })
 })
 

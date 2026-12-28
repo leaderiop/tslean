@@ -10,6 +10,7 @@ import type { Key } from "./fixtures/array-to-sorted/alias.ts"
 import * as js from "./fixtures/array-to-sorted/input.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { below } from "../../../tests/support/random.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -87,15 +88,10 @@ function copying<T, R>(run: (xs: T[]) => R, xs: readonly T[]): R {
   return out
 }
 
-// A seeded LCG (seed 53): rows long enough for V8's TimSort to merge runs.
-function lcg(n: number, seed: number, mod: number): number[] {
-  let state = seed
-  const out: number[] = []
-  for (let k = 0; k < n; k += 1) {
-    state = (state * 1103515245 + 12345) % 2147483648
-    out.push(state % mod)
-  }
-  return out
+/** `n` numbers below `most`: rows long enough for V8's TimSort to merge runs. */
+function numbers(n: number, seed: number, most: number): number[] {
+  const next = below(seed)
+  return Array.from({ length: n }, () => next(most))
 }
 
 const STR_ROWS: readonly (readonly string[])[] = [
@@ -108,9 +104,9 @@ const STR_ROWS: readonly (readonly string[])[] = [
   ["\ud800", "\udc00", "￿", "😀", "퟿"],
   ["é", "é", "e"],
 ]
-const NUM_DEFAULT_ROWS: readonly (readonly number[])[] = [[10, 9, 1], [-1, -10, 2], [NaN, 1, Infinity, -Infinity], [3, 1, 2], [], [0], lcg(40, 53, 1000)]
-const CMP_ROWS: readonly (readonly number[])[] = [[10, 9, 1], [5, -3, 0], [], [7], [Infinity, -Infinity, 0, -1], [3, NaN, 1], [1.5, 2], [2, 2, 1], lcg(70, 53, 50)]
-const MOD3_ROWS: readonly (readonly number[])[] = [[5, 3, 4, 1, 2, 0, 6, 9, 7], [-1, 2, -4, 5], lcg(70, 7, 50), [3, NaN, 1]]
+const NUM_DEFAULT_ROWS: readonly (readonly number[])[] = [[10, 9, 1], [-1, -10, 2], [NaN, 1, Infinity, -Infinity], [3, 1, 2], [], [0], numbers(40, 53, 1000)]
+const CMP_ROWS: readonly (readonly number[])[] = [[10, 9, 1], [5, -3, 0], [], [7], [Infinity, -Infinity, 0, -1], [3, NaN, 1], [1.5, 2], [2, 2, 1], numbers(70, 53, 50)]
+const MOD3_ROWS: readonly (readonly number[])[] = [[5, 3, 4, 1, 2, 0, 6, 9, 7], [-1, 2, -4, 5], numbers(70, 7, 50), [3, NaN, 1]]
 const LENGTH_ROWS: readonly (readonly string[])[] = [["ccc", "a", "bb", "d", "ee", "f", ""], ["😀", "ab", "c", "de"], []]
 const THROW_ROWS: readonly (readonly number[])[] = [[1, 99], [99], [3, 1, 2], [], [99, 99]]
 const KEY_ROWS: readonly (readonly Key[])[] = [["～", "😀"], ["b", "a", "B", "a"], [], ["😀", "b", "～", "B", "a"]]

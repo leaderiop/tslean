@@ -1,17 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { addReaching, deeper, mentionedFirst, settle, settleFacts, stronglyConnected, walked } from "../src/graph.ts"
 import type { Walk } from "../src/graph.ts"
+import { below as numbersBelow } from "../../../tests/support/random.ts"
 
 /** T-P6-410: the walks over calls and types answer what the plain ones answer, in the same order, with a step for each edge and
  * without the stack. */
 type Graph = ReadonlyMap<string, readonly string[]>
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
 function* graphs(count: number): Iterable<Graph> {
-  let state = 7
-  const below = (n: number): number => {
-    state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff
-    return (state >> 9) % n
-  }
+  const below = numbersBelow(7)
   for (const _ of range(count)) {
     const size = 1 + below(8)
     // One name in ten is of no node.
@@ -96,6 +93,8 @@ describe("walks over calls and types", () => {
       expect([...addReaching(new Set(["n0"]), graph.keys(), next)].sort()).toEqual(["n0", ...plain.map((way) => way.split(" ")[0]!)].sort())
     }
     expect([joined > 500, late > 100]).toEqual([true, true])
+    // The small ones come more than once.
+    expect(new Set([...graphs(4000)].map((graph) => JSON.stringify([...graph]))).size).toBeGreaterThan(2500)
   })
 
   it.each([["the first calls the next", false], ["the last is asked first", true]])("take a step for each edge of a long chain, and no stack: %s", (_, reversed) => {

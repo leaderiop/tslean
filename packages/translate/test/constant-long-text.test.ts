@@ -17,6 +17,7 @@ import { expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { scalarTerm } from "./support/value-printer.ts"
+import { below } from "../../../tests/support/random.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -64,8 +65,8 @@ function readers(A: string, text: string): readonly (readonly [string, string, s
 /** A text of `n` characters of `alphabet`, in no pattern. */
 function varied(n: number, alphabet = "abcdefghijklmnopqrstuvwxyz"): string {
   const chars = [...alphabet]
-  let state = n
-  return Array.from({ length: n }, () => chars[(state = (state * 48271 + 11) % 2147483647) % chars.length]!).join("")
+  const next = below(n)
+  return Array.from({ length: n }, () => chars[next(chars.length)]!).join("")
 }
 
 /** The kinds of text, by the bytes of one character. */

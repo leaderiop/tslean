@@ -9,6 +9,7 @@ import { encodeFunction, exactReal, fractionTerm } from "../src/encode.ts"
 import { fractionValue, parseModel, parseReal, rationalToNumber, reifyInputs } from "../src/reify.ts"
 import { runCheck } from "../src/check.ts"
 import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
+import { words } from "../../../tests/support/random.ts"
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -42,20 +43,16 @@ function moduleReturning(value: TsirExpr, params: readonly string[] = ["x"]): Ts
 const lit = (value: number): TsirExpr => ({ k: "lit", value, type: NUM, span: SP }) as unknown as TsirExpr
 
 /** A deterministic spread of fractional doubles: literals the encoder
- * writes, tiny, huge, negative and subnormal ones (seeded LCG, 0x7517). */
+ * writes, tiny, huge, negative and subnormal ones (seed 0x7517). */
 function sampleFractions(): readonly number[] {
   const fixed = [0.1, -0.1, 0.5, -0.5, 1.5, 0.49999999999999994, 1e-300, -1e-300, 5e-324, 2 ** 52 - 0.5, -(2 ** 52) + 0.5, 1 / 3, 2 / 3, 123456.789, -98765.4321, Math.PI, -Math.E]
   const out = [...fixed]
-  let seed = 0x7517
-  const next = (): number => {
-    seed = (seed * 1103515245 + 12345) % 2 ** 31
-    return seed / 2 ** 31
-  }
+  const next = words(0x7517)
   const view = new DataView(new ArrayBuffer(8))
   while (out.length < 400) {
     // Random bits, kept only when finite and not integral.
-    view.setUint32(0, Math.floor(next() * 2 ** 32))
-    view.setUint32(4, Math.floor(next() * 2 ** 32))
+    view.setUint32(0, next())
+    view.setUint32(4, next())
     const value = view.getFloat64(0)
     if (Number.isFinite(value) && !Number.isInteger(value)) out.push(value)
   }

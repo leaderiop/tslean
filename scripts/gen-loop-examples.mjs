@@ -140,9 +140,9 @@ const NODE_CHECKS = [
   {
     theorem: "firstAbove_returns_above (partial correctness): whenever firstAbove(x, limit) returns r, r > limit",
     script: `
-      // seeded LCG (seed 235): inputs of every sign, including non-integral ones
-      let seed = 235
-      const next = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * 2000 - 1000
+      // seed 235: inputs of every sign, including non-integral ones
+      const random = fractions(235)
+      const next = () => random() * 2000 - 1000
       let returned = 0
       for (let n = 0; n < 5000; n++) {
         const x = n % 3 === 0 ? Math.round(next()) : next()
@@ -170,12 +170,14 @@ const DIVERGENCE_CHECKS = [
   { theorem: "forever_frac (model boundary: the model fails nonIntegral, JavaScript diverges)", call: "forever(0.5)" },
 ]
 
+const RANDOM = pathToFileURL(resolve("tests/support/random.ts")).href
+
 function nodeArgs(body) {
   const url = pathToFileURL(resolve(REL)).href
   // "started" is printed once the fixture is loaded, so a divergence check
   // only passes when the CALL (not a slow start on a loaded machine) runs
   // into the timeout.
-  const source = `const { sumBelow, breakContinue, firstAbove, forever } = await import(${JSON.stringify(url)});\nconsole.log("started");\n${body}\nconsole.log("ok")`
+  const source = `const { sumBelow, breakContinue, firstAbove, forever } = await import(${JSON.stringify(url)});\nconst { fractions } = await import(${JSON.stringify(RANDOM)});\nconsole.log("started");\n${body}\nconsole.log("ok")`
   return ["--experimental-strip-types", "--input-type=module", "-e", source]
 }
 

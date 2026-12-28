@@ -30,6 +30,7 @@ import {
 import { parseModel, reifyInputs, replayCounterexample, symbolForParam } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
+import { fractions } from "../../../tests/support/random.ts"
 
 const target = inProcessTarget()
 
@@ -222,15 +223,6 @@ describe("record symbols: field names with `|`, and two records of one name", ()
   }, 120_000)
 })
 
-// A seeded generator (no randomness in outcomes: the seed is fixed).
-function lcg(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 2 ** 32
-  }
-}
-
 /** The alphabet of the adversarial names: SMT-LIB's special characters,
  * the old mapping's collapsed characters, the escape and separator
  * characters, non-ASCII, lone surrogates and whitespace. */
@@ -251,7 +243,7 @@ function adversarialNames(): readonly string[] {
   for (const length of [1, 2]) for (const name of strings(ALPHABET, length)) names.add(name)
   for (const length of [3, 4]) for (const name of strings(CORE, length)) names.add(name)
   // … seeded longer ones, and the spellings of the known collisions.
-  const random = lcg(0x7516)
+  const random = fractions(0x7516)
   for (let i = 0; i < 2000; i += 1) {
     const length = 3 + Math.floor(random() * 12)
     let name = ""
@@ -404,7 +396,7 @@ const SYNTHETIC_PREFIXES = ["", "", "v:", "l:", "t:", "x:", "pkg:", "lib:", "v:a
 
 function syntheticIds(): readonly string[] {
   const ids = new Set<string>(["", "v", "rec", "mk", "sel", "v:app#f", "v:index.ts#f", "v:src/a.ts#k", "l:x", "l:x#2", "l:x#2/3", "t:m.ts#R", "x:es/JSON#stringify", "pkg:effect/Effect#gen", "%0041", "a%0041b", "\uD800", "\uDC00", "\uD83D\uDE00", "\uDE00\uD83D", "|v:l:x|", "|l:x#2/3|", "v:%0041#f", "v:a/1", "v:a/1#2"])
-  const random = lcg(0x0a710)
+  const random = fractions(0x0a710)
   for (let i = 0; ids.size < 3000; i += 1) {
     const length = 1 + Math.floor(random() * 9)
     let id = SYNTHETIC_PREFIXES[Math.floor(random() * SYNTHETIC_PREFIXES.length)]!

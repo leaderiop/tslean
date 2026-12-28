@@ -8,12 +8,13 @@ import { fromJson, toJson } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { leanBuild, moduleText } from "./support/lean-probe.ts"
-import { Oracle, REPO, SEED, classify, contextOf, leanOutcome, mulberry32, nodeOutcome, settleDivergent, watched } from "./support/oracle-process.ts"
+import { Oracle, REPO, SEED, classify, contextOf, leanOutcome, nodeOutcome, settleDivergent, watched } from "./support/oracle-process.ts"
 import type { Outcome } from "./support/oracle-process.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsOutcome } from "../../drt/src/tsrunner.ts"
 import { DEFAULT_LEAN_ROOT, moduleNamespace } from "../src/lean-names.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { fractions } from "../../../tests/support/random.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -167,7 +168,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     expect(await compare("sumBelow", [{ frac: "0.5" }])).toMatchObject({ lean: { k: "fail", reason: "nonIntegral" }, verdict: "outside:fail:nonIntegral" })
     // A seeded differential over the loop functions (seed logged): agreement,
     // or a timeout on BOTH sides for the inputs where the JS loop never ends.
-    const rand = mulberry32(SEED)
+    const rand = fractions(SEED)
     const ints = Array.from({ length: 12 }, () => Math.floor(rand() * 25) - 6)
     console.log(`loop oracle seed: ${SEED}, inputs ${JSON.stringify(ints)}`)
     for (const n of ints) {
@@ -204,7 +205,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     for (const name of names) expect(table.find((e) => e.key === key(name))!.refused).toBeNull()
     // A seeded differential (seed logged): small integers, and the values
     // where `++`/`*=`/`%=` leave the integers (NaN, ±Infinity, a fraction).
-    const rand = mulberry32(SEED ^ 0x52)
+    const rand = fractions(SEED ^ 0x52)
     const ints = Array.from({ length: 16 }, () => Math.floor(rand() * 21) - 5)
     console.log(`T-P0-52 oracle seed: ${SEED ^ 0x52}, inputs ${JSON.stringify(ints)}`)
     const specials: readonly unknown[] = ["NaN", "+Inf", "-Inf", { negZero: true }, { frac: "0.5" }, { frac: "-2.5" }]
