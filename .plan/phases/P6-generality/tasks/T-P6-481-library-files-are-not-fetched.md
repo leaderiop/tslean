@@ -3,7 +3,7 @@ id: T-P6-481
 title: "Opening a project fetches the syntax tree of every library file and throws it away"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T07:51Z
 size: S
@@ -65,3 +65,17 @@ Requests that are asked again in the same run: half of 1,008,000 over 201 fixtur
 - **Processor seconds, one run each, before → after:** alias-chains 44.2 → 23.5, ts-nocheck 9.1 → 3.5, lower-panic-classes 129.3 → 82.7, class-heritage 3.3 → 2.9, origin 3.9 → 2.4, lower-expr 17.2 → 6.8, cli pipeline 16.9 → 12.6. Together 224 → 134. The runs before came first, under more load, so a part of the gain can be that; one extraction alone, measured in turns: `panic` 733 → 633 ms, `expr` 1,288 → 845 ms.
 - **Tests:** 15 files, 1,421 rows green; the types clean. No hand mutants.
 - **Next:** the review by a868d9042a7000864; then its own landing after T-P6-477.
+
+### 2026-12-28T09:49Z · obj-O1-rev-430 · review → done
+- Did: reviewed bf76485b2 against cc95adb79; no change of mine to the code. The head rebased onto main 696c419f5 is 5a22dca22, one commit, equal to bf76485b2 (`git range-diff`: `=`).
+- Acceptance, run on bf76485b2: `vitest run` of project-opening, project, origin, specs and ts-nocheck of `packages/front/test`: exit 0, 119 passed. `project-opening.test.ts` on cc95adb79: 1 failed, 222 files fetched instead of 4, as the entry above says. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 85550c4bc4a7a51a33dfaab678458881749704b4 (5a22dca22); base 696c419f5.
+- Baseline-only: no
+- Probes: 30 small projects of my own, `extractProgram` and `extractTypeValid`, each at two repository roots, old code and new code in one process, old first and then new first: 240 comparisons, no difference (refusals and thrown errors included). They have a linked package (its source or its `.d.ts`, also a root file, also with `preserveSymlinks`), a `.d.ts` and a `.ts` inside `node_modules` that is a root file, first and last, or reached by a relative import, one package of the same version in three places (also with a copy of the project's own), global and module augmentations from the project and from a package, `lib` and `path` references, `types` and `typeRoots`, a replaced library file, `noLib` with an own library, files called `lib.es5.d.ts`, JSON and JavaScript, project references, a project inside `node_modules`, one opened through a link, and names with spaces, `%`, `#` and other letters.
+- Probes, the answer by name: for each file of these 30 programs `getSourceFileMetadata(name)` agrees with what the two old questions say of the fetched file; no file lacks an answer. The client reads both from the same request; only the path could differ, and it did not.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: 5a22dca22. My runs were on bf76485b2; on 5a22dca22 the author ran project-opening, ts-nocheck and program-config (107 tests green), which I did not repeat. The comparisons of 669 projects, 2,062 programs, qadi and the 435 recordings are the author's; I did not repeat them.
+- Deviations: none.
+- Open: the checker process is a binary and was not read, so that a fetch has no effect in it rests on the comparisons.
+- Next: lands alone; the author starts the gate.
