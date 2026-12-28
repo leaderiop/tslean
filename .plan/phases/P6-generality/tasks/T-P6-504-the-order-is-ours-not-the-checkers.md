@@ -91,3 +91,18 @@ Two reasons why this is more than a golden:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T17:50Z · obj-O1-rev-401 · code ready for review, two runs still owed
+
+- State: code head 1738732d7 on `tsl/T-P6-504-order-is-ours`. Not `done`: `.reports/tsl/drt/pr.json` and 45 of 717 results of `.reports/tsl/drt/mutation.json` are of the old order. Both runs come once, on the head rebased over gate 2 (coordinator).
+- The rule: as the source writes it; where nothing is written, by name (EL-COMP-018 revision 1.20). `types/member-order.ts` sorts the mapped fields; it imports nothing as a value from another file of `types/`. Variants: `byVariantName` in `map-type.ts`.
+- New test `type-order.test.ts`, 6 rows. On main's `src/types` 5 are red; the row with the two swapped imports passes there too, because the files of the bases are read by name before `main.ts`. An earlier form of the test, with the entry file first, had that row red and the two rows about files green.
+- The guard for new code is its last row: with the checker's property lists reversed, the corpus gives the committed TSIR. It does not reverse the members of unions.
+- Changed on purpose: 6 goldens, their corpus Lean, 31 recordings. Each recording was compared with its old content: equal once the order of `types`, `fields` and `variants` and the generated union names are set aside; status and codes of every declaration are equal.
+- 10 test files had the old order written in them and got new expectations: own-nested-class-types, subset-of-a-named-union, synthesized-names, two-tag-fields, field-named-union, generic-nil-alias, object-prototype-field, union-capability (front), refused-owner, schema-tagged-struct (translate). `lower-panic` and its sweep list name the new reads.
+- Digest, claims part: `provenNotCompared` 0 to 107 with the step detail `b:not-compared`, only because `pr.json` is of the old order; it has to be 0 again after the run. 956 of 956 theorems PROVEN, verdict pass.
+- Runs, each file alone: the new test, the 20 files of the trial, the 30 files that read a changed recording: green. `tsc` clean. Quick checks: source-readers, guards, source-rows green; static-steps red in step 86 only (the 45 results). `guards` and `source-rows` ran before the last commit, which changes the new test and the list of the mutation scope.
+- Names: a union that nobody declares has a new name where its variants were not in the order of their names; put the names in alphabetical order to find it (`UnionStoredCharged-26d7909d9f6f` is `UnionChargedStored-c3947ec4757a`). No proof in `proof/` uses an old one.
+- Decided: a union alias in a `namespace` goes by name, because it declares no union here (coordinator agreed). An intersection has its fields by name, as the mapper merges it.
+- Open: the sequence of a module's types and which fault is named first still follow the checker, T-P6-529.
+- For T-P6-505: TypeScript 7.1 writes a base in `extends` as a type reference (`typeName`), 7.0 as an expression; `member-order.ts` reads both. The `baseTypes` query failed on 7.1.2, so it is not used.
