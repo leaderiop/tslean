@@ -171,3 +171,7 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 - Cores: 32 and 32 for the sentinel, the queue and the agents, one cgroup without a limit: no records are split.
 - Not covered, and used by no test: POSIX message queues (`/dev/mqueue`), System V shared memory, the user's part of `/sys/fs/cgroup`; a file outside the repository that a run reads and then removes is recorded as absent (older than this change).
 - Probes: 6 mutants, 5 killed. The sixth writes nothing for the call instead of a look: equivalent, the folder was opened before, and that is a look.
+
+### 2026-12-28T06:52Z · obj-O3-375 · done → done (note: files that run together have no record)
+- Measured, processor seconds per file, alone against many in one vitest: `front` 6.6 and 3.1 (30 files), `translate` 3.9 and 1.0 (30, alone with the tracer), `tsir` 1.4 and 0.4 (15). The tracer costs little: 6.9 against 6.6 for `front`.
+- **No task, by the coordinator:** what a process read cannot be told apart by file when it runs several, so none of them gets a record, and all run again next time. T-P6-477 and T-P6-479 cut the start instead.
