@@ -3,7 +3,7 @@ id: T-P6-494
 title: "A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T15:13Z
 size: M
@@ -97,3 +97,9 @@ The third gap (ab8aa09ce4c03d8c2, 2026-12-28): a test that lists the test files 
 - `tests/recorded-tsir-shares.test.ts` has a second row over the test files, on the names and the text of `recorded-tsir-fresh-*`: it is in `TEST_LISTERS` now.
 - A record whose log broke off lists the imports of the test and not its reads: named with that reason, no longer green without a word.
 - **Limits of the guard over the lists.** It sees that a file is started, not that all of its rows over the test files are. And a test that looks at fewer than half of the test files of every folder is not seen.
+
+### 2026-12-28T15:29Z · obj-O3-rev-409 · review → done
+- Approved at a78fe5fc3. I read the whole change against main 620c128da and its repair, and asked `pick` which rows a new `recorded-tsir-fresh-5.test.ts` starts: that showed the missing second row of `recorded-tsir-shares`, which is named now. I ran no test; the runs are those of the implementer.
+- `findRecord` in place of `lookUp` is stricter: a reason without a key counts for this tree only with the same inputs, else the commit decides. The three reasons in `LISTS_ELSEWHERE` are true. `last` is a stage of its own and does not start after a red one.
+- A log that broke off beside a second reason ("...; the log of the run is not whole") is not excused by name; both at once is rare, and accepted.
+- Accepted as named: half of a folder as the bound, a file that is started counts for all its rows, and no whole gate with a planted test.
