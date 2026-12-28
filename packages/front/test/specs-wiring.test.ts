@@ -16,10 +16,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { sweepStaleSpecDirs } from "../src/specs.ts"
+import { programConfig } from "./support/program-config.ts"
 
 const FIXTURE_DIR = decodeURIComponent(new URL("./fixtures/specs", import.meta.url).pathname)
 
-const TSCONFIG = JSON.stringify({
+const TSCONFIG = programConfig({
   compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, noUnusedParameters: true, noUnusedLocals: true },
   include: ["./**/*.ts"],
 })
@@ -57,9 +58,9 @@ function fixtureCopy(): string {
   // The fixture's compiler options (its tsconfig is not read: see above).
   const compilerOptions = {
     strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, allowImportingTsExtensions: true,
-    module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], erasableSyntaxOnly: false,
+    module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], erasableSyntaxOnly: false,
   }
-  writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify({ compilerOptions, files: ["input.ts"] }, null, 2)}\n`)
+  writeFileSync(join(dir, "tsconfig.json"), `${programConfig({ compilerOptions, files: ["input.ts"] })}\n`)
   return dir
 }
 
@@ -479,7 +480,7 @@ process.exit(9)
     const dir = project("//@ ensures __result > 0\nexport function g(n: number): number {\n  return n + 1\n}\n")
     mkdirSync(join(dir, "node_modules", "@types", "foo"), { recursive: true })
     writeFileSync(join(dir, "node_modules", "@types", "foo", "index.d.ts"), "declare const FOO: number\n")
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...JSON.parse(TSCONFIG), compilerOptions: { ...JSON.parse(TSCONFIG).compilerOptions, types: ["foo"] } }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ ...JSON.parse(TSCONFIG), compilerOptions: { ...JSON.parse(TSCONFIG).compilerOptions, types: ["foo"] } }))
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(specDiagnostics(program)).toEqual([])
     expect(fn(program, "g").specs?.ensures).toHaveLength(1)

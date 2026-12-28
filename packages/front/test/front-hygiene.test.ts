@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { withProject } from "../src/project.ts"
 // @ts-expect-error The gate is a plain ES module with no declarations.
 import * as gate from "../../../scripts/check-front-hygiene.mjs"
+import { programConfig } from "./support/program-config.ts"
 
 /** The front-end hygiene gate: the checker-adapter rules, the adapter-file rules and the test-seam rules (D-09 enforcement ii), and the compile-time half of the seam (D-09 enforcement i). */
 
@@ -344,7 +345,8 @@ describe("the raw checker types are not exported by tsapi.ts", () => {
     writeFileSync(path.join(root, "package.json"), '{ "type": "module" }\n')
     writeFileSync(
       path.join(root, "tsconfig.json"),
-      JSON.stringify({
+      programConfig({
+        // The planted file loads the declarations of the `typescript` package, which have errors of their own.
         compilerOptions: { strict: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [] },
         files: ["planted.ts"],
       }),

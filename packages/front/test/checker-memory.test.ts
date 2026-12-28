@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { withApi } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-389: `withApi` starts the checker with `GOGC=250` unless the caller has set `GOGC`, and leaves the environment of
  * this process as it was. The checker's own environment is read from `/proc`, so those rows run on Linux only; the rows
@@ -24,7 +25,7 @@ let before: string | undefined
 beforeEach(() => {
   before = env.GOGC
   dir = mkdtempSync(join(tmpdir(), "tslean-checker-memory-"))
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["index.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["index.ts"] }))
   writeFileSync(join(dir, "index.ts"), "export const x = 1\n")
 })
 

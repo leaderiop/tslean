@@ -5,6 +5,9 @@ import { memoInTests } from "./support/extract-cache.ts"
 import { extracted, FORMS } from "./support/members-handed-on.ts"
 import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
 import { foreignWriteAssumptions } from "../src/foreign-writes.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-441: a client can hand a module constant to a function of the program that writes what it is given. The function is refused,
  * and the entry of the constant said only what code outside the program must not do, so the client broke no word of it. */

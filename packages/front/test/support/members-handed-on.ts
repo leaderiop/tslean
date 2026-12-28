@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { extractTypeValid } from "../../src/extract.ts"
+import { programConfig } from "./program-config.ts"
 
 /** T-P6-449: ways to write `o.x = 2` through a member of a built-in that is not called where it is named, by the reviewer obj-O1-rev-430. */
 export const FORMS: Readonly<Record<string, string>> = {
@@ -27,7 +28,7 @@ export const FORMS: Readonly<Record<string, string>> = {
   descrsConst: `const g = "getOwnPropertyDescriptors" as const; const k: string = "assign"; const d = Object[g](Object) as Record<string, PropertyDescriptor>; const p = d[k]!.value as typeof Object.assign; p(o, { x: 2 })`,
 }
 
-const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2024", skipLibCheck: true, types: [] }
+const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2024", types: [] }
 
 export interface Extracted<M> {
   /** `extracted`, or the codes a declaration is refused with. */
@@ -44,7 +45,7 @@ export async function extracted<M>(text: string): Promise<Extracted<M>> {
     mkdirSync(join(root, "src"))
     writeFileSync(join(root, "package.json"), `{ "type": "module" }`)
     writeFileSync(join(root, "src/input.ts"), text)
-    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: OPTIONS, files: ["src/input.ts"] }))
+    writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: OPTIONS, files: ["src/input.ts"] }))
     const { outcomes, program } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
     const found = new Map(outcomes.map((o) => [o.decl.split("#")[1]!, o.status === "refused" ? o.codes.join() : o.status]))
     const notes = new Map<string, string>(program.modules.flatMap((m) => m.assumptions).map((a) => [a.id, a.note]))

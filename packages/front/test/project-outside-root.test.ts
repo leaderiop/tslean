@@ -8,6 +8,7 @@ import { extractProgram, loaderRefusals } from "../src/extract.ts"
 import { ProjectRefusal, withProject } from "../src/project.ts"
 import { relativeToRoot, spanOf } from "../src/span.ts"
 import type { Node, SourceFile } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-CHK-12 (C09.10, D-09): a project whose source graph leaves the repository root is REFUSED at load with the
  * located loader code `TSL-E005`, never a `ts-lean internal error:` stack trace. The T-FLOW-15 reviewer reproduced
@@ -38,7 +39,6 @@ const COMPILER_OPTIONS = {
   module: "nodenext",
   moduleResolution: "nodenext",
   target: "es2022",
-  skipLibCheck: true,
   types: [],
 } as const
 
@@ -130,7 +130,7 @@ describe("a project whose sources leave the repository root is refused, not thro
     const names = ["a", "b", "c", "d", "e", "f", "g"]
     for (const name of names) write(join(directory, "shared", `${name}.ts`), `export const ${name} = 1\n`)
     write(join(directory, "proj", "input.ts"), "export const own = 1\n")
-    write(join(directory, "proj", "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, include: ["input.ts", "../shared/*.ts"] }))
+    write(join(directory, "proj", "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, include: ["input.ts", "../shared/*.ts"] }))
 
     const errors = withProject({ repoRoot: join(directory, "proj"), tsconfig: "tsconfig.json" }, (loaded) => loaded.errors)
 
@@ -146,7 +146,7 @@ describe("a project whose sources leave the repository root is refused, not thro
     write(join(directory, "proj", "input.ts"), "export const own = 1\n")
     write(
       join(directory, "proj", "tsconfig.json"),
-      JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["../shared/c.ts", "input.ts", "../shared/a.ts", "../shared/b.ts"] }),
+      programConfig({ compilerOptions: COMPILER_OPTIONS, files: ["../shared/c.ts", "input.ts", "../shared/a.ts", "../shared/b.ts"] }),
     )
 
     const errors = withProject({ repoRoot: join(directory, "proj"), tsconfig: "tsconfig.json" }, (loaded) => loaded.errors)
@@ -161,7 +161,7 @@ describe("a project whose sources leave the repository root is refused, not thro
     const directory = temporaryDirectory()
     write(join(directory, "other", "deep", "x.ts"), "export const x = 1\n")
     write(join(directory, "work", "proj", "input.ts"), 'import { x } from "../../other/deep/x.ts"\n\nexport const y = x\n')
-    write(join(directory, "work", "proj", "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
+    write(join(directory, "work", "proj", "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
 
     const errors = withProject({ repoRoot: join(directory, "work", "proj"), tsconfig: "tsconfig.json" }, (loaded) => loaded.errors)
 
@@ -174,7 +174,7 @@ describe("a project whose sources leave the repository root is refused, not thro
     const directory = temporaryDirectory()
     write(join(directory, "shared", "bad.ts"), 'export const bad: number = "wrong"\n')
     write(join(directory, "proj", "input.ts"), "export const own = 1\n")
-    write(join(directory, "proj", "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, include: ["input.ts", "../shared/*.ts"] }))
+    write(join(directory, "proj", "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, include: ["input.ts", "../shared/*.ts"] }))
 
     const errors = withProject({ repoRoot: join(directory, "proj"), tsconfig: "tsconfig.json" }, (loaded) => loaded.errors)
 
@@ -190,7 +190,7 @@ describe("a project whose sources leave the repository root is refused, not thro
   it("a tsconfig that is itself outside the root is refused TSL-E005 (withProject throws the typed refusal, extractProgram returns it)", async () => {
     const directory = temporaryDirectory()
     write(join(directory, "proj", "input.ts"), "export const own = 1\n")
-    write(join(directory, "proj", "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
+    write(join(directory, "proj", "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
     write(join(directory, "root", "keep.txt"), "")
     const repoRoot = join(directory, "root")
     const tsconfig = join(directory, "proj", "tsconfig.json")
@@ -245,7 +245,7 @@ describe("controls: files that are outside the root by construction are not proj
       join(root, "input.ts"),
       'import { inner } from "inner-dep"\nimport { hoisted } from "hoisted-dep"\n\nexport function both(n: number): number {\n  return inner(n) + hoisted(n) + [1, 2].length\n}\n',
     )
-    write(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
+    write(join(root, "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
 
     const facts = withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, (loaded) => ({
       errors: loaded.errors,
@@ -262,7 +262,7 @@ describe("controls: files that are outside the root by construction are not proj
   it("the filesystem root as the repository root contains every project: no false refusal (T-CHK-12 review)", async () => {
     const directory = temporaryDirectory()
     write(join(directory, "input.ts"), "export function id(n: number): number {\n  return n\n}\n")
-    write(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
+    write(join(directory, "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
 
     const errors = withProject({ repoRoot: "/", tsconfig: join(directory, "tsconfig.json") }, (loaded) => loaded.errors)
 
@@ -275,7 +275,7 @@ describe("controls: files that are outside the root by construction are not proj
     const root = join(directory, "proj")
     write(join(root, "input.ts"), "export const own = 1\n")
     symlinkSync(join(directory, "real"), join(root, "shared"))
-    write(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, include: ["input.ts", "shared/*.ts"] }))
+    write(join(root, "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, include: ["input.ts", "shared/*.ts"] }))
 
     const result = await extractProgram("tsconfig.json", { repoRoot: root })
 

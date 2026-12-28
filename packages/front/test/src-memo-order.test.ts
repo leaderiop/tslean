@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest"
 import { resolveOrigin } from "../src/origin.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P2-144: front's `src` keeps no memo that outlives one extraction. A module-level memo is filled by the first
  * extraction of a process, so under vitest's `isolate: false` its code ran only in whichever test came first in file
@@ -50,7 +51,7 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
       writeFileSync(path.join(root, "input.ts"), 'import { probe } from "probe-lib"\nexport const value: number = probe()\n')
       writeFileSync(
         path.join(root, "tsconfig.json"),
-        JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [] }, files: ["input.ts"] }),
+        programConfig({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["input.ts"] }),
       )
 
       writePackage(root, "probe-lib")

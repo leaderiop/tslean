@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../src/extract.ts"
 import { shareChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
 
 shareChecker()
 
@@ -21,7 +22,7 @@ afterAll(() => {
 async function outcomeOfK(text: string): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-chosen-this-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, skipLibCheck: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
   writeFileSync(join(dir, "src", "a.ts"), text)
   const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })

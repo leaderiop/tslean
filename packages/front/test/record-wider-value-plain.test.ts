@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-69: a value whose type is a record with a key beyond the fields of an interface, alias or object record type,
  * flowing to a position of that type. TypeScript does not excess-check a value that is not a fresh literal, so
@@ -143,7 +147,7 @@ export function exactConcat(ps: readonly IPt[], qs: readonly IPt[]): readonly IP
 }
 `
 
-const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
+const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
 
 const dirs: string[] = []
 afterAll(() => {
@@ -154,7 +158,7 @@ const extraction = memoInTests(async () => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-record-wider-plain-"))
   dirs.push(dir)
   writeFileSync(join(dir, "input.ts"), SRC)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: FLAGS, files: ["input.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: FLAGS, files: ["input.ts"] }))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
 })
 

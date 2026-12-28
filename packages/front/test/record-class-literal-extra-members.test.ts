@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-62: an object literal at the type of an admitted record class (T-P6-05, T-P6-09) whose own property is a member of
  * the class that is not a field of its record (a get accessor, a method) is refused TSL-E214, located at that property:
@@ -172,7 +176,7 @@ export function unionOther(): Rect | Wide {
 }
 `
 
-const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
+const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
 
 const dirs: string[] = []
 afterAll(() => {
@@ -184,7 +188,7 @@ function project(source: string): string {
   dirs.push(dir)
   writeFileSync(join(dir, "input.ts"), source)
   writeFileSync(join(dir, "other.ts"), OTHER)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...FLAGS, allowImportingTsExtensions: true }, files: ["input.ts", "other.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...FLAGS, allowImportingTsExtensions: true }, files: ["input.ts", "other.ts"] }))
   return dir
 }
 

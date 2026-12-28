@@ -4,6 +4,10 @@ import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-95: `widerRecordFlow` (lower/expr.ts) relates every part of a type the translator's conversion rebuilds: a
  * function's parameters, which the conversion narrows from the target's to the value's; a record into the variant of a
@@ -76,7 +80,7 @@ export function handleField(s: { readonly h: Handle<W> }): { readonly h: Handle<
 export function handleOfEffect(e: Effect.Effect<W>): Handle<Pt> { return e }
 `
 
-const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
+const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
 
 const dirs: string[] = []
 afterAll(() => {
@@ -89,7 +93,7 @@ const extraction = memoInTests(async () => {
   // The repository's own `effect`.
   symlinkSync(resolve(import.meta.dirname, "../../../node_modules"), join(dir, "node_modules"))
   writeFileSync(join(dir, "input.ts"), SRC)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: FLAGS, files: ["input.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: FLAGS, files: ["input.ts"] }))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
 })
 

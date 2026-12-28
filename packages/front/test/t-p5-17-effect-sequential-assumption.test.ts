@@ -6,6 +6,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { Assumption, TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { effectAssumptions } from "../src/adapters/effect.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P5-17 — the Effect adapter's sequential-only assumption (EL-COMP-011 §7, BEH-EL-027). Every extracted declaration
  * that builds or returns an Effect computation carries one located `realm` assumption `a:effect.sequential.<name>` at
@@ -59,8 +63,8 @@ function project(): string {
   symlinkSync(EFFECT_PACKAGE, join(dir, "node_modules", "effect"))
   mkdirSync(join(dir, "src"))
   for (const [file, text] of Object.entries(SOURCES)) writeFileSync(join(dir, file), text)
-  const compilerOptions = { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, skipLibCheck: true, types: [] }
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./src/**/*.ts"] }, null, 2))
+  const compilerOptions = { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions, include: ["./src/**/*.ts"] }))
   return dir
 }
 

@@ -22,7 +22,7 @@ beforeEach(() => {
   closeKeptChecker()
   started = counts.started
   dir = mkdtempSync(join(tmpdir(), "tslean-reuse-"))
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["index.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["index.ts"] }))
   writeFileSync(join(dir, "index.ts"), "export const x: number = 1\n")
 })
 afterEach(() => {
@@ -88,7 +88,7 @@ describe("which process a run gets", () => {
   it.each([["again at once", false], ["after another project", true]])("a project that is opened %s is as it is on the disk now", async (_, between) => {
     const b = other("b", { "index.ts": "export const b: number = 1\n" })
     const a = other("a", { "index.ts": "import { d } from \"./dep/d.ts\"\nexport const x: number = d\n", "base.json": "{}" })
-    const config = (strict: boolean): void => writeFileSync(join(a, "base.json"), JSON.stringify({ compilerOptions: { noImplicitReturns: strict } }))
+    const config = (strict: boolean): void => writeFileSync(join(a, "base.json"), programConfig({ compilerOptions: { noImplicitReturns: strict } }))
     writeFileSync(join(a, "tsconfig.json"), programConfig({ extends: "./base.json", compilerOptions: { strict: true, noEmit: true, types: [], module: "esnext", moduleResolution: "bundler", allowImportingTsExtensions: true }, include: ["*.ts"] }))
     const now = async (change: () => void): Promise<readonly unknown[]> => {
       change()

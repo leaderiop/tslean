@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-46: `Object.entries(m)` of a string-keyed plain object (`Record<string, V>`, the TSIR `map` marked `plain`) and
  * `Object.fromEntries(xs)` of an array of `[string, V]` pairs into one lower to the `libCall` forms
@@ -14,7 +18,7 @@ import { memoInTests } from "./support/extract-cache.ts"
  * of `[string, V]` pairs; a call whose result no context fixes stays refused at the call. Every shape the forms do not
  * model keeps its old outcome. */
 
-const TSCONFIG = JSON.stringify({
+const TSCONFIG = programConfig({
   compilerOptions: {
     strict: true,
     noUncheckedIndexedAccess: true,
@@ -24,7 +28,6 @@ const TSCONFIG = JSON.stringify({
     module: "nodenext",
     moduleResolution: "nodenext",
     target: "es2022",
-    skipLibCheck: true,
     types: [],
     lib: ["es2022"],
   },

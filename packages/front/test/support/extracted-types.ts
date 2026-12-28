@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 import { expect } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../src/extract.ts"
+import { programConfig } from "./program-config.ts"
 
 /** Small programs written in a test, and what the types of their functions are in TSIR. */
 
@@ -18,7 +19,7 @@ export async function extraction(files: Readonly<Record<string, readonly string[
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, lines.join("\n"))
     }
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, types: [] }, files: Object.keys(files).filter((name) => !name.startsWith("node_modules/")).map((name) => `${name}.ts`) }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, types: [] }, files: Object.keys(files).filter((name) => !name.startsWith("node_modules/")).map((name) => `${name}.ts`) }))
     return await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   } finally {
     rmSync(dir, { recursive: true, force: true })

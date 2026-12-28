@@ -6,6 +6,10 @@ import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-83: a flow with two gaps is judged on both. `widerRecordFlow` (lower/expr.ts) relates the fields of a record class,
  * as it does a plain record's; `missingOnWidening` (ownership/exact.ts) reports, beside a gap at the value itself, which
@@ -117,7 +121,7 @@ export function lambdaRecursiveAfter(): number { return callRecursiveAfter((p): 
 export function lambdaThrows(): number { return call((_p): HS => { throw new Error("none") }) }
 `
 
-const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
+const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
 
 const dirs: string[] = []
 afterAll(() => {
@@ -128,7 +132,7 @@ const extraction = memoInTests(async () => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-flow-relations-below-"))
   dirs.push(dir)
   writeFileSync(join(dir, "input.ts"), SRC)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: FLAGS, files: ["input.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: FLAGS, files: ["input.ts"] }))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
 })
 

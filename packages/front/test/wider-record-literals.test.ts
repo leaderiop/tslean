@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { caches, checkpointTypeMap, createTypeMapContext, noteClassMember, rollbackTypeMap } from "../src/types/context.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-103: the wider values the class check of T-P6-67 did not see. A function literal's annotations are types of its own,
  * so the literal is judged against the function type of its position; a union's variant record names no class, so the mapper
@@ -131,7 +135,7 @@ export declare function eachList<T>(f: (n: number, extra: any) => readonly T[]):
 export declare function eachRest(f: (n: number, ...ws: readonly W[]) => any): number
 `
 
-const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
+const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
 
 const dirs: string[] = []
 afterAll(() => {
@@ -148,7 +152,7 @@ const extraction = memoInTests(async () => {
   writeFileSync(join(callbacks, "package.json"), JSON.stringify({ name: "callbacks", version: "1.0.0", type: "module", types: "index.d.ts", exports: { ".": { types: "./index.d.ts" } } }))
   writeFileSync(join(callbacks, "index.d.ts"), CALLBACKS)
   for (const [name, text] of Object.entries(FILES)) writeFileSync(join(dir, name), text)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: FLAGS, files: Object.keys(FILES) }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: FLAGS, files: Object.keys(FILES) }))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
 })
 

@@ -4,6 +4,10 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirFunction, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P2-158: the type mapper marks the `map` of a string-keyed plain object `plain: true` at each of its three sites (a
  * checker-typed `Record<K, V>` reference, a `Record` spelled in a type alias, a string index signature), and leaves an ES
@@ -13,7 +17,7 @@ import { extractTypeValid } from "../src/extract.ts"
  * needs the value. */
 
 const TSCONFIG = (unchecked: boolean): string =>
-  JSON.stringify({
+  programConfig({
     compilerOptions: {
       strict: true,
       noUncheckedIndexedAccess: unchecked,
@@ -23,7 +27,6 @@ const TSCONFIG = (unchecked: boolean): string =>
       module: "nodenext",
       moduleResolution: "nodenext",
       target: "es2022",
-      skipLibCheck: true,
       types: [],
       lib: ["es2022"],
     },

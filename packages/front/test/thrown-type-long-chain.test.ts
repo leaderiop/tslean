@@ -8,6 +8,7 @@ import { extractProgram } from "../src/extract.ts"
 import { LibraryRegistry } from "../src/registry/index.ts"
 import { analyzeThrownTypes } from "../src/throws.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-84: the thrown-type fixpoint runs until it is stable. A round carries a thrown type one call up a chain that is
  * declared callers first, so a bound on the rounds lost the types of a longer chain, and the `catch` policy (TSL-E239),
@@ -63,7 +64,7 @@ const extraction = memoInTests(async () => {
   writeFileSync(join(dir, "input.ts"), SOURCE)
   writeFileSync(
     join(dir, "tsconfig.json"),
-    JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022", "dom"] }, files: ["input.ts"] }),
+    programConfig({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022", "dom"] }, files: ["input.ts"] }),
   )
   // Extraction refuses a caller of `console.log` (T-P6-89: nothing fixes its result); the thrown types are settled before that.
   return extractProgram(join(dir, "tsconfig.json"), { repoRoot: REPO, reportOwnershipOnly: true })

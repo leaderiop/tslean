@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-09: class members beyond readonly fields and methods. A constructor that assigns every field once, from its
  * parameters and pure expressions, is the function `Class.constructor` returning the record, and `new C(…)` its call; a
@@ -366,7 +370,7 @@ describe("a static call whose method is declared outside the program is not a pr
       "}",
       "",
     ].join("\n"))
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }, files: ["input.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }, files: ["input.ts"] }))
     const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir, reportOwnershipOnly: true }) // the lowered call: extraction refuses it (T-P6-89)
     expect(outcomes.find((o) => o.decl === "v:input.ts#viaSub")?.status).toBe("extracted")
     const viaSub = program.modules.find((m) => m.path === "input.ts")?.functions.find((f) => f.name === "viaSub")

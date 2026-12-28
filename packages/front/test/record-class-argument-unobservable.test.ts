@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-70: a value of a wider record type passed as an argument of a program function at a record class parameter is
  * narrowed by the conversion to the class's record (it drops an own property the JavaScript object keeps, T-P6-67). The
@@ -243,7 +247,7 @@ export function viaArrayArgument(): number {
 }
 `
 
-const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
+const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
 
 const dirs: string[] = []
 afterAll(() => {
@@ -255,7 +259,7 @@ const extraction = memoInTests(async () => {
   dirs.push(dir)
   writeFileSync(join(dir, "input.ts"), SRC)
   writeFileSync(join(dir, "other.ts"), OTHER)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...FLAGS, allowImportingTsExtensions: true }, files: ["input.ts", "other.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...FLAGS, allowImportingTsExtensions: true }, files: ["input.ts", "other.ts"] }))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
 })
 

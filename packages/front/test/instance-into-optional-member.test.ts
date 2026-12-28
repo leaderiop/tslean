@@ -4,6 +4,10 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-141: the record of a class holds its fields only. Converted to a record type with an optional member, an instance
  * whose class (or base) has a method or a get accessor of that name lost it: the translation filled the member with `none`,
@@ -93,7 +97,7 @@ export const genericOfClassField = (): boolean => { const q: Gen<number> = { n: 
 export const copy = (): I => ({ ...new Req() })
 `
 
-const FLAGS = { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"], allowImportingTsExtensions: true }
+const FLAGS = { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"], allowImportingTsExtensions: true }
 const dirs: string[] = []
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
@@ -104,7 +108,7 @@ const extraction = memoInTests(async () => {
   dirs.push(dir)
   writeFileSync(join(dir, "input.ts"), SRC)
   writeFileSync(join(dir, "other.ts"), OTHER)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: FLAGS, files: ["input.ts", "other.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: FLAGS, files: ["input.ts", "other.ts"] }))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
 })
 

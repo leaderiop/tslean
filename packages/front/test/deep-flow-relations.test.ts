@@ -6,6 +6,10 @@ import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-82: the three flow relations (`widerRecordFlow` of lower/expr.ts, `missingOnWidening` and `nonRecordFlow` of
  * ownership/exact.ts) judge a flow at any nesting depth. Each used to stop at a counter (8, 16, 16) and answer "nothing
@@ -76,7 +80,7 @@ export function fromMap(m: ReadonlyMap<string, ${arrays("W", 9)}>): [string, ${a
 }
 `
 
-const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
+const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], lib: ["es2022"] }
 
 const dirs: string[] = []
 afterAll(() => {
@@ -87,7 +91,7 @@ const extraction = memoInTests(async () => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-deep-flow-relations-"))
   dirs.push(dir)
   writeFileSync(join(dir, "input.ts"), SRC)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: FLAGS, files: ["input.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: FLAGS, files: ["input.ts"] }))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
 })
 

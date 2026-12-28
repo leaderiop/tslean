@@ -6,6 +6,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { canFallOut, DEFAULT_STRIDE, generateSweep, RANDOM_COUNT, SEED, type Stmt } from "./fixtures/switch-clause-exits/sweep-generator.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -136,8 +140,8 @@ describe("T-CHK-34 a switch clause whose every path leaves is not a fall-through
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
   })
 
-  const SWEEP_TSCONFIG = JSON.stringify({
-    compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], allowImportingTsExtensions: true },
+  const SWEEP_TSCONFIG = programConfig({
+    compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [], allowImportingTsExtensions: true },
     files: ["sweep.ts"],
   })
 

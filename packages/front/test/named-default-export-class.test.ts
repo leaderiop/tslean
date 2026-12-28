@@ -9,6 +9,10 @@ import { libraryRegistry } from "../src/registry/index.ts"
 import type { CheckerAdapter, Node } from "../src/tsapi.ts"
 import { CheckerPanicError } from "../src/tsapi.ts"
 import type { Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-148: the record of `export default class C` (and of `export default interface I`) is `t:<file>#C`, the id of its
  * outcome row, although the symbol of a default export is named `default`: the module extracts as it does without `default`. */
@@ -24,7 +28,7 @@ type Extracted = Pick<Extraction, "outcomes" | "program">
 function write(files: Files): string {
   const dir = mkdtempSync(join(tmpdir(), "tsl-default-class-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
   symlinkSync(resolve(import.meta.dirname, "../../../node_modules"), join(dir, "node_modules"))
   mkdirSync(join(dir, "src"))
   for (const [name, lines] of Object.entries(files)) writeFileSync(join(dir, "src", name), [...lines, ""].join("\n"))

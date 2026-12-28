@@ -5,6 +5,10 @@ import { describe, expect, it } from "vitest"
 import { decodeTsirModule, idModule, idName, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 // T-CHK-08 (C09.6): spec 005 §2, an external's `params` are the checker-resolved
 // parameter types of its signature at the call, one per declared parameter.
@@ -138,9 +142,9 @@ describe("external rest shapes and synthesized parameter ids (T-CHK-18, C09.15)"
       writeFileSync(join(pkg, layout.dts), readFileSync(join(fixtures, "pkg-src", "index.d.ts"), "utf8"))
       mkdirSync(dirname(join(dir, layout.input)), { recursive: true })
       writeFileSync(join(dir, layout.input), readFileSync(join(fixtures, "pkg-input.ts"), "utf8"))
-      const tsconfig = JSON.parse(readFileSync(join(fixtures, "tsconfig.json"), "utf8")) as { files: string[] }
+      const tsconfig = JSON.parse(readFileSync(join(fixtures, "tsconfig.json"), "utf8")) as { compilerOptions: object; files: string[] }
       tsconfig.files = [layout.input]
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig(tsconfig))
       const { program } = await extractProgram(join(dir, "tsconfig.json"), RAW(dir))
       const module = program.modules.find((m) => m.path === layout.input)
       expect(module).toBeDefined()

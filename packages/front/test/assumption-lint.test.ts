@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { lintProgram, scanSourceFile } from "../../../scripts/check-assumptions.mjs"
 import type { AssumptionOccurrence } from "../../../scripts/check-assumptions.d.mts"
 import { withProject } from "../src/project.ts"
+import { programConfig } from "./support/program-config.ts"
 
 const dirs: string[] = []
 afterAll(() => {
@@ -23,14 +24,13 @@ function makeProject(files: Record<string, string>): string {
   return dir
 }
 
-const TSCONFIG = JSON.stringify({
+const TSCONFIG = programConfig({
   compilerOptions: {
     target: "esnext",
     strict: true,
     module: "esnext",
     moduleResolution: "bundler",
     noEmit: true,
-    skipLibCheck: true,
   },
   include: ["./**/*.ts"],
 })
