@@ -23,6 +23,7 @@ touches:
   - "packages/front/test/recursive-type-of-another-module.test.ts"
   - "packages/front/test/recursive-types.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/refused-enum-member-names.test.ts"
   - "packages/front/test/fixtures/other-modules/**"
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/type-decls.ts"
@@ -113,3 +114,6 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-28T00:34Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test that pins the mutation scope.
+
+### 2026-12-28T03:50Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)
+- `touches`: the test that injects a checker panic while enums are collected. A module now reads the types of the modules it imports, so a panic there refuses the uses in the importing module too.
