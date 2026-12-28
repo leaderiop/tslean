@@ -116,3 +116,11 @@ The checker gives the operand of a spread no contextual type. The rule of T-P6-3
 - **The qadi census** (step 71): this task moves nothing. Two codes differ from the committed file, `OPAQUE_KIND_BY_BRAND` and `opaqueKindOf`, and T-P6-386 of the train moves both and says why.
 - **Open:** step 88 on the final head, `pnpm check`.
 - **Added after the review** (ab8aa09ce4c03d8c2, approved at bc36ea8b8): the row `recordInTuple`, a record at a dictionary inside a tuple. It is the program that needs what the tuple rule finds; without that finding the front end takes it and the translator refuses it. Their surviving mutant is killed by it.
+
+### 2026-12-28T09:07Z · obj-O5 · on main after the first train (113b53c3c)
+- **Tree:** the same branch; the last commit with code or recordings is b0112f97c. The five commits of the task were put on main; the train below them has landed. `spec-changes --proof d8e65022a95e`: nothing is missing. The history row is `spec/changes/CCR-EL-463.md`.
+- **Two conflicts,** neither of a meaning: `emit.ts`, whose body T-P6-308 put into the log of the operations, and the list of programs in `name-capture.json`. The order of the two rules in `exact.ts` (the entry above) is kept.
+- **Recordings** made again with `record-tsir --all`: one changed, two stale ones dropped.
+- **compare-outputs against 874e3147a:** 4 of 685 programs change, the same four as in the entry above, for the same reasons; 2 are new.
+- **Checks:** `tsc -p packages/tsconfig.json` exit 0. 41 test files nearest to the change: 1,503 passed, 0 failed, after `lake build TsLean`.
+- **Open:** step 88 on the final head (it waits until landing 3 is on main), `pnpm check`.
