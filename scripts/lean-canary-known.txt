@@ -1,0 +1,6 @@
+# The failure that scripts/lean-canary.sh expects, and no other (T-P6-501). Without the line `task` none is expected.
+# After `task` come the lines that the canary prints with `>` for a build: the toolchain, then the modules, then the errors.
+task T-P6-502
+toolchain leanprover/lean4:v4.38.0-rc2
+module TsLean.String
+error lean/TsLean/String.lean: Tactic `rewrite` failed: Did not find an occurrence of the pattern

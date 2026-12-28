@@ -4,6 +4,8 @@
 
 A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the values into `reports/<phase>-exit.md` with the command and commit SHA, and **fails the exit** if a **hard** row misses. A missed **soft** row is recorded with a remediation task.
 
+A row that reads the nightly differential report (TSL-S3) also names its age: `node scripts/fetch-nightly-report.mjs --check-age`. At a phase exit and at a release it must exit 0, so the report is at most 7 days old. No daily check runs it, because it turns red by time alone.
+
 ## Baseline (M0), re-measured by T-M0-EXIT
 
 | KPI | Baseline (research) | Measurement |

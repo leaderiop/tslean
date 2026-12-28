@@ -10,7 +10,9 @@
 #                     (the scoped front attestation, D-16) is older than the staleness bound and no heartbeat of the
 #                     runner within the bound confirms its input hash (T-P4-16), or the branch is absent. front-rest is
 #                     advisory (D-16) and never read here. It never runs Stryker, and its result is never
-#                     cited as a mutation score (scores come only from attestations, verified by check-step 66);
+#                     cited as a mutation score (scores come only from attestations, verified by check-step 66).
+#                     While MUTATION_DEFERRED of scripts/lib/check-profile.mjs is true (D-21) the runner is stopped on
+#                     purpose: the job says "deferred by D-21" and is green. It judges again when the constant is false;
 #   record            always runs last and prints the night's row for .reports/tsl/nightly/README.md.
 # A canary or liveness `skipped`/absent result is a failure here: CI has network, so a skip means the job did not
 # measure anything. The 7-consecutive-green-nights record is kept by hand in .reports/tsl/nightly/README.md.
@@ -111,6 +113,8 @@ jobs:
   lean-canary:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    outputs:
+      note: ${{ steps.canary.outputs.note }}
     steps:
       - uses: actions/checkout@v5
       - name: Install elan (Lean version manager)
@@ -118,10 +122,17 @@ jobs:
           curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Lean candidate-toolchain canary
+        id: canary
         run: |
           set -o pipefail
           sh scripts/lean-canary.sh 2>&1 | tee lean-canary.log
           if grep -qF ": skipped (" lean-canary.log; then echo "lean-canary: skipped in CI: nothing was measured"; exit 1; fi
+          # A failure that scripts/lean-canary-known.txt names, and nothing else, is green with a notice (T-P6-501).
+          note=$(sed -nE 's/^canary: (known failure, T-P6-[0-9]+):.*/\1/p' lean-canary.log)
+          if [ -n "$note" ]; then
+            echo "::notice title=Lean canary::$note: the library does not build on the candidate, as scripts/lean-canary-known.txt says"
+            echo "note=$note" >> "${GITHUB_OUTPUT:-/dev/null}"
+          fi
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -132,6 +143,8 @@ jobs:
   mutation-liveness:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      note: ${{ steps.liveness.outputs.note }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -156,12 +169,18 @@ jobs:
         run: |
           node --input-type=module <<'EOF'
           import { appendFileSync } from "node:fs"
+          import { MUTATION_DEFERRED } from "./scripts/lib/check-profile.mjs"
           import { liveness } from "./scripts/mutation-runner.mjs"
           const root = process.env.TSL_LEDGER_ROOT || process.cwd()
           const { lines, failed } = liveness(root, { now: new Date() })
+          if (MUTATION_DEFERRED) {
+            lines.unshift("deferred by D-21: the mutation runner is stopped on purpose, so the lines below are not judged")
+            console.log(`::notice title=Mutation runner::${lines[0]}`)
+            if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "note=deferred by D-21\n")
+          }
           for (const line of lines) console.log(line)
           if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Mutation runner liveness\n\n${lines.map((line) => `- ${line}`).join("\n")}\n`)
-          process.exit(failed ? 1 : 0)
+          process.exit(failed && !MUTATION_DEFERRED ? 1 : 0)
           EOF
 
   record:
@@ -176,7 +195,9 @@ jobs:
           DRT_SUMMARY: ${{ needs.drt.outputs.summary }}
           TS_CANARY: ${{ needs.ts-canary.result }}
           LEAN_CANARY: ${{ needs.lean-canary.result }}
+          LEAN_CANARY_NOTE: ${{ needs.lean-canary.outputs.note }}
           LIVENESS: ${{ needs.mutation-liveness.result }}
+          LIVENESS_NOTE: ${{ needs.mutation-liveness.outputs.note }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}
           SHA: ${{ github.sha }}
@@ -185,6 +206,6 @@ jobs:
           for result in "$DRT" "$TS_CANARY" "$LEAN_CANARY" "$LIVENESS"; do
             [ "$result" = success ] || verdict=red
           done
-          row="| $(date -u +%Y-%m-%d) | [$RUN_ID]($RUN_URL) | \`${SHA:0:12}\` | $DRT (${DRT_SUMMARY:-no report}) | $TS_CANARY | $LEAN_CANARY | $LIVENESS | **$verdict** |"
+          row="| $(date -u +%Y-%m-%d) | [$RUN_ID]($RUN_URL) | \`${SHA:0:12}\` | $DRT (${DRT_SUMMARY:-no report}) | $TS_CANARY | $LEAN_CANARY${LEAN_CANARY_NOTE:+ ($LEAN_CANARY_NOTE)} | $LIVENESS${LIVENESS_NOTE:+ ($LIVENESS_NOTE)} | **$verdict** |"
           echo "$row"
           printf '### Record row\n\n```\n%s\n```\n' "$row" >> "$GITHUB_STEP_SUMMARY"

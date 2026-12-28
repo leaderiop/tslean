@@ -11,7 +11,8 @@
  *     manifest without that scope is not one) is past the staleness bound (STALE_DAYS of
  *     scripts/mutation-runner.mjs until T-P2-108 binds one) unless a heartbeat of the runner within the bound confirms
  *     that attestation's input hash (T-P4-16), on a package with no attestation (a heartbeat alone is never liveness),
- *     on an unreadable date and on a missing ledger branch, and passes on a fresh ledger;
+ *     on an unreadable date and on a missing ledger branch, and passes on a fresh ledger. Those rows run it with
+ *     MUTATION_DEFERRED at false; with the constant as it is, it is green with a notice while D-21 holds (T-P6-501);
  *   - the record step's own script, run as bash with each job result, prints a **green** row only when all four jobs
  *     succeed (the rule the 7-consecutive-green-nights record counts).
  */
@@ -87,6 +88,22 @@ describe("nightly.yml: shape", () => {
     }
   })
 
+  it("the Lean canary's known failure is a notice, and a note for the row of the night", () => {
+    const bin = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-known-"))
+    temps.push(bin)
+    writeFileSync(path.join(bin, "sh"), '#!/bin/bash\nprintf "%s\\n" "$CANARY_LINE"\n', { mode: 0o755 })
+    const run = workflow().jobs["lean-canary"].steps.find((step) => step.id === "canary")?.run ?? ""
+    const step = (line: string) => {
+      writeFileSync(path.join(bin, "outputs"), "")
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, CANARY_LINE: line, GITHUB_OUTPUT: path.join(bin, "outputs") }
+      const { code: status, stdout } = runCommand("bash", ["-e", "-c", run], { cwd: bin, env })
+      return { status, notice: /^::notice title=Lean canary::known failure, T-P6-502/m.test(stdout), note: readFileSync(path.join(bin, "outputs"), "utf8") }
+    }
+    expect(step("canary: known failure, T-P6-502: exactly what scripts/lean-canary-known.txt names")).toEqual({ status: 0, notice: true, note: "note=known failure, T-P6-502\n" })
+    expect(step("canary: build pass")).toEqual({ status: 0, notice: false, note: "" })
+    expect(record({ ...allSuccess, LEAN_CANARY_NOTE: "known failure, T-P6-502" }).out).toContain("| success (known failure, T-P6-502) | success | **green** |")
+  })
+
   it("the record job runs after every other job, also when one failed", () => {
     const job = workflow().jobs.record
     expect([...(job.needs ?? [])].sort()).toEqual(["drt", "lean-canary", "mutation-liveness", "ts-canary"])
@@ -108,7 +125,7 @@ describe("nightly.yml: the mutation job is a runner liveness check only (D-15)",
   it("the liveness script imports only the runner's read-only liveness check (scripts/mutation-runner.mjs)", () => {
     const run = workflow().jobs["mutation-liveness"].steps.find((step) => step.id === "liveness")?.run ?? ""
     const imported = [...run.matchAll(/^\s*import \{([^}]*)\} from "([^"]+)"/gm)].flatMap(([, names, from]) => names.split(",").map((name) => `${from}#${name.trim()}`)).sort()
-    expect(imported).toEqual(["./scripts/mutation-runner.mjs#liveness", "node:fs#appendFileSync"].sort())
+    expect(imported).toEqual(["./scripts/lib/check-profile.mjs#MUTATION_DEFERRED", "./scripts/mutation-runner.mjs#liveness", "node:fs#appendFileSync"].sort())
     expect(run).not.toMatch(/execFileSync|spawn/)
   })
 })
@@ -162,14 +179,25 @@ function fixtureLedger(attestations: Array<{ pkg: string; date: string; scope?: 
   return dir
 }
 
-/** Runs the liveness step's own `run` script (extracted from the YAML) as GitHub would, against `ledgerRoot`. */
-function liveness(ledgerRoot: string): { status: number | null; out: string } {
+/**
+ * Runs the liveness step's own `run` script (extracted from the YAML) as GitHub would, against `ledgerRoot`, with a module in the place of
+ * scripts/lib/check-profile.mjs that says whether mutation testing is deferred. By default it is not: the state after D-21.
+ */
+function liveness(ledgerRoot: string, { deferred = false } = {}): { status: number | null; out: string; note: string } {
   const step = workflow().jobs["mutation-liveness"].steps.find((candidate) => candidate.id === "liveness")
   if (step?.run === undefined) throw new Error("no liveness step")
-  const env: NodeJS.ProcessEnv = { ...process.env, TSL_LEDGER_ROOT: ledgerRoot, ...step.env }
+  const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-profile-"))
+  temps.push(dir)
+  const profile = path.join(dir, "check-profile.mjs")
+  writeFileSync(profile, `export const MUTATION_DEFERRED = ${deferred}\n`)
+  const outputs = path.join(dir, "outputs")
+  writeFileSync(outputs, "")
+  const run = step.run.replace('"./scripts/lib/check-profile.mjs"', JSON.stringify(profile))
+  if (run === step.run) throw new Error("the step does not read scripts/lib/check-profile.mjs")
+  const env: NodeJS.ProcessEnv = { ...process.env, TSL_LEDGER_ROOT: ledgerRoot, GITHUB_OUTPUT: outputs, ...step.env }
   delete env.GITHUB_STEP_SUMMARY
-  const result = runCommand("bash", ["-e", "-c", step.run], { cwd: REPO, env })
-  return { status: result.code, out: `${result.stdout}${result.stderr}` }
+  const result = runCommand("bash", ["-e", "-c", run], { cwd: REPO, env })
+  return { status: result.code, out: `${result.stdout}${result.stderr}`, note: readFileSync(outputs, "utf8") }
 }
 
 const fresh = (days = 0) => [
@@ -252,6 +280,25 @@ describe("nightly.yml: the liveness step against fixture ledgers", () => {
     expect(out).not.toMatch(/NaN/)
     expect(out).toMatch(/liveness: FAIL/)
     expect(status).toBe(1)
+  })
+})
+
+describe("nightly.yml: the liveness step while mutation testing is deferred (D-21, T-P6-501)", () => {
+  it.each([
+    ["a stale ledger", () => fixtureLedger(fresh(STALE_DAYS + 1)), /tsir: STALE/],
+    ["a package without an attestation", () => fixtureLedger(fresh().slice(0, 2)), /translate: MISSING/],
+    ["no ledger at all", () => fixtureLedger([], { ledger: false }), /no mutation-ledger branch/],
+  ] as const)("%s is green with a notice, still says what it found, and is red once the deferral ends", (_, ledger, found) => {
+    const root = ledger()
+    const now = liveness(root, { deferred: true })
+    expect(now.out).toMatch(/^::notice title=Mutation runner::deferred by D-21: /m)
+    expect(now.out).toMatch(found)
+    expect(now.note).toBe("note=deferred by D-21\n")
+    expect(now.status).toBe(0)
+    const later = liveness(root, { deferred: false })
+    expect(later.out).not.toMatch(/deferred/)
+    expect(later.note).toBe("")
+    expect(later.status).toBe(1)
   })
 })
 
@@ -338,6 +385,11 @@ describe("nightly.yml: the record job's verdict (the green rule the 7-night reco
     const row = out.trim().split("\n").at(-1) ?? ""
     expect(row).toMatch(/^\| \d{4}-\d{2}-\d{2} \| \[42\]\(https:\/\/example\.invalid\/runs\/42\) \| `0123456789ab` \| success \(pass: 1000067 cases, 0 divergences, 0 flaky, 0 harness, seed 20261212\) \| success \| success \| success \| \*\*green\*\* \|$/)
     expect(summary).toContain(row)
+  })
+
+  it("says in the row that the liveness check was deferred", () => {
+    const { out } = record({ ...allSuccess, LIVENESS_NOTE: "deferred by D-21" })
+    expect(out.trim()).toMatch(/\| success \| success \| success \(deferred by D-21\) \| \*\*green\*\* \|$/)
   })
 
   it("is red when any one job failed, was cancelled or was skipped", () => {
