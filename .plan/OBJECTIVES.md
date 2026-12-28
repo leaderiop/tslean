@@ -322,6 +322,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 **Done when:** Each message, level and score says what is true, in words a TypeScript user understands.
 
 Cases:
+- T-P6-469 — Under a statement the report names each constant and instance of the proof library that the text does not show: with an `LE Nat` that always holds, `f n ≤ 5` looks right and says nothing
 - T-P6-252 — A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain
 - T-P6-312 — The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws
 - T-P6-317 — One module that Lean rejects sets its whole library to 0 in the score and fails `verify`

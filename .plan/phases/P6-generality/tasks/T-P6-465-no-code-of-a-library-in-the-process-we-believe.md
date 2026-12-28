@@ -12,6 +12,7 @@ depends_on: [T-P6-429, T-P6-454]
 human_gate: null
 touches:
   - "packages/cli/src/lean/audit.ts"
+  - "packages/cli/src/lean/compiled.ts"
   - "packages/cli/src/lean/diagnostics.ts"
   - "packages/cli/src/lean/discovery.ts"
   - "packages/cli/src/lean/helper-watch.ts"
@@ -27,7 +28,12 @@ touches:
   - "packages/cli/src/lean/toolchain.ts"
   - "packages/cli/src/lean/version.ts"
   - "packages/cli/src/lean/workspace.ts"
+  - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/tsir/src/node-crypto.d.ts"
+  - ".reports/tsl/verify/report.json"
+  - "docs/cli.md"
   - "packages/cli/src/report.ts"
   - "packages/cli/test/**"
   - "scripts/check-lean-axioms.mjs"
