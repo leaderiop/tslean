@@ -39,6 +39,7 @@ Cases:
 - T-P6-425 — `(s as string | null) === null` of a `string | undefined` was proven `true`, and Node answers `false`
 - T-P6-427 — Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure
 - T-P6-503 — 11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none
+- T-P6-518 — Each test row that expects a failure of the model names which one
 - T-P6-465 — A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe
 - T-P6-430 — A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value
 - T-P6-441 — The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it
