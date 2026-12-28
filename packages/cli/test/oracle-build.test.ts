@@ -135,6 +135,21 @@ describe("buildProgramOracle through the recorded toolchain (no Lean)", () => {
     expect(built).toEqual({ unavailable: "oracle unavailable: lake build tsl-oracle failed (exit 1): - error: TsLeanProject/Src/B.lean:7:3: unknown identifier 'x'" })
   })
 
+  it("a Lean that ran out of memory is the first thing said, before the warnings of the libraries (T-P6-448)", () => {
+    const dir = temp()
+    const repository = fakeRepository()
+    const starved: LeanRun = {
+      exit: 1,
+      diagnostics: [{ file: "lean/TsLean/String.lean", line: 55, column: 2, severity: "warning", message: "a warning" }],
+      lines: ["✖ [35/37] Building TsLeanProject.Src.B (99s)", "error: Lean exited with code 137", "Some required targets logged failures:", "- TsLeanProject.Src.B", "error: build failed"],
+    }
+    const { tc } = recorded(dir, [
+      { op: "version", workspace: ".", result: VERSION },
+      { op: "build", workspace: ".", targets: ["tsl-oracle"], result: starved },
+    ])
+    expect(buildProgramOracle(tc, { modules, repository }, dir)).toEqual({ unavailable: "oracle unavailable: lake build tsl-oracle failed (exit 1): - TsLeanProject.Src.B was not built: Lean exited with code 137: it was killed, as the system does when the memory of the machine or of the run is used up" })
+  })
+
   it("what Lean gave up on is left out and the oracle is built without it; the same answer twice ends it (T-P6-448)", () => {
     const repository = fakeRepository()
     /** A Lean that gives up at the body of `twice`, `times` times. */

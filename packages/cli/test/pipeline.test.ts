@@ -673,6 +673,20 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
       : { message, ts: [] })
   })
 
+  it.each([
+    ["the system killed Lean", ["error: Lean exited with code 137"], /Lean exited with code 137: it was killed, .* memory .* is used up$/],
+    ["Lean says it", ["info: stderr:", "INTERNAL PANIC: out of memory", "error: Lean exited with code 1"], /Lean ran out of memory/],
+  ])("a build that ran out of memory is no refusal, and says so: %s", async (_, said, message) => {
+    const root = temp("tsl-pipeline-gave-up-")
+    write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE })
+    const run: LeanRun = { exit: 1, diagnostics: [], lines: ["✖ [3/9] Building TsLeanProject.Src.A (9s)", ...said, "Some required targets logged failures:", "- TsLeanProject.Src.A", "error: build failed"] }
+    const toolchain: LeanToolchain = { ...NO_LEAN, build: () => run, elaborate: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"] }) }
+    const evidence = await runVerifyPipeline(target(join(root, "tsconfig.json"), join(root, "ws")), { toolchain })
+    expect(evidence.maps.flatMap((m) => m.refused)).toEqual([])
+    expect(evidence.steps[2]!.status).toBe("fail")
+    expect(evidence.steps[2]!.failures[0]!.message).toMatch(message)
+  })
+
   it("a build that ran out of its time is no refusal", async () => {
     const root = temp("tsl-pipeline-gave-up-")
     write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE })

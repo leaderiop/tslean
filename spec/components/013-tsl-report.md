@@ -147,8 +147,11 @@ is translated and built once more. This is repeated while a build names a
 further one. The report is that of the last build. No other error is ever turned
 into a refusal: an error of the generated text, a rejected proof, the kernel's
 `deep recursion detected` (which depends on the stack of the process) and a
-build that outlives its bound in seconds fail the step as before. The committed
-Lean of the corpus is never left out of.
+build that outlives its bound in seconds fail the step as before. So does a Lean
+that ends for lack of memory, which depends on the machine: the failure names the
+module and the memory, from Lean's own `INTERNAL PANIC: out of memory` or from the
+code 137 of a process that the system killed; `analyze` gives it as the reason why
+there is no oracle. The committed Lean of the corpus is never left out of.
 
 | Exit | Meaning |
 | --- | --- |

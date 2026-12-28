@@ -137,26 +137,41 @@ export function leanModuleOf(root: string, file: string): string | null {
   return m === null ? null : `${root}.${m[1]!.split("/").join(".")}`
 }
 
+/** What `line` of a job of `lake` says when the job ended for lack of memory, or `null` (T-P6-448). Lean says so itself when the system
+ * gives it no more. Where the system kills it (Linux, a container), only the code of the kill is left: that is the usual cause, not a proof
+ * of it. Neither is a limit that Lean counts, so neither is ever a refusal. */
+export function outOfMemory(line: string): string | null {
+  if (line.includes("INTERNAL PANIC: out of memory")) return "Lean ran out of memory (INTERNAL PANIC: out of memory)"
+  const killed = /^error: (.* exited with code 137)$/.exec(line)
+  return killed === null ? null : `${killed[1]!}: it was killed, as the system does when the memory of the machine or of the run is used up`
+}
+
 /** The targets a failed `lake build` lists as failed (after `Some required targets logged failures:`), in its order,
  * each with the errors `lake` printed for it without a source position (Lean crashed, was killed, or a file is
- * missing). A module that was only not built because of an import is not in the list. */
-export function failedTargets(run: LeanRun): { readonly target: string; readonly unlocated: readonly string[] }[] {
+ * missing), and whether it ended for lack of memory. A module that was only not built because of an import is not in the list. */
+export function failedTargets(run: LeanRun): { readonly target: string; readonly unlocated: readonly string[]; readonly outOfMemory: boolean }[] {
   const at = run.lines.lastIndexOf("Some required targets logged failures:")
   if (at < 0) return []
   const unlocated = new Map<string, string[]>()
+  const starved = new Set<string[]>()
   let job: string[] | null = null
   for (const line of run.lines.slice(0, at)) {
+    const memory = outOfMemory(line)
     const head = /^\S+ \[\d+\/\d+\] \S+ (\S+)/u.exec(line)
     if (head !== null) {
       job = unlocated.get(head[1]!) ?? []
       unlocated.set(head[1]!, job)
+    } else if (memory !== null && job !== null) {
+      job.push(memory)
+      starved.add(job)
     } else if (line.startsWith("error: ")) job?.push(line.slice("error: ".length))
   }
-  const out: { target: string; unlocated: readonly string[] }[] = []
+  const out: { target: string; unlocated: readonly string[]; outOfMemory: boolean }[] = []
   for (const line of run.lines.slice(at + 1)) {
     const target = /^- (\S+)$/.exec(line)?.[1]
     if (target === undefined) break
-    out.push({ target, unlocated: unlocated.get(target) ?? [] })
+    const said = unlocated.get(target) ?? []
+    out.push({ target, unlocated: said, outOfMemory: starved.has(said) })
   }
   return out
 }
@@ -223,7 +238,7 @@ function refusedNamed(index: SourceIndex, message: string): { readonly why: stri
 /** A failed `lake build`'s error diagnostics → located failures. Each message
  * is the first line of the diagnostic's (a continuation is not reported). A
  * target `lake` lists as failed with no located error is a failure too, by its
- * name: the crash of one module is never hidden by the errors of another. */
+ * name: the crash of one module is never hidden by the errors of another, nor a lack of memory by the module's own. */
 export function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex, layout: ProjectLayout): ReportFailure[] {
   const out: ReportFailure[] = []
   for (const d of run.diagnostics) {
@@ -239,9 +254,9 @@ export function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex,
     const { tsirId, ts: at } = refused.entry
     out.push({ message: `${message}: ${refused.why}`, lean, theorem, ts: at === null || tsirId === null ? ts : [{ decl: tsirId, file: tsPath(layout.sourceRoot, at.file), line: at.line, column: at.column }] })
   }
-  for (const { target, unlocated } of failedTargets(run)) {
+  for (const { target, unlocated, outOfMemory: starved } of failedTargets(run)) {
     const file = `${target.split(".").join("/")}.lean`
-    if (out.some((f) => f.lean !== null && (f.lean.file === file || f.lean.file.endsWith(`/${file}`)))) continue
+    if (!starved && out.some((f) => f.lean !== null && (f.lean.file === file || f.lean.file.endsWith(`/${file}`)))) continue
     out.push({ message: `${target} was not built: ${unlocated.length === 0 ? "lake gives no reason" : unlocated.join(" | ")}`, lean: null, theorem: null, ts: [] })
   }
   if (out.length === 0) {

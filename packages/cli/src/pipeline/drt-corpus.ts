@@ -12,6 +12,7 @@ import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 import { translating } from "./defects.ts"
+import { failedTargets } from "./locate.ts"
 import { step } from "./steps.ts"
 import type { StepOutcome } from "./steps.ts"
 
@@ -190,7 +191,9 @@ export function buildOracle(tc: LeanToolchain, root: string, gaveUp: GaveUp = ()
 
 function oracleOrFailure(build: LeanRun, root: string, gaveUp: GaveUp): OracleCommand | StepOutcome<never> {
   if (build.exit !== 0) {
-    const shown = [...build.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`), ...build.lines]
+    // First, for a reader of the first lines only (`oracle unavailable: …`): the warnings of every library stand before it.
+    const memory = failedTargets(build).filter((t) => t.outOfMemory).map((t) => `${t.target} was not built: ${t.unlocated.join(" | ")}`)
+    const shown = [...memory, ...build.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`), ...build.lines]
     return { ...step("build", "fail", `lake build tsl-oracle failed (exit ${build.exit}):\n${shown.join("\n")}`), gaveUp: gaveUp(build) }
   }
   return { command: resolve(root, ".lake/build/bin/tsl-oracle"), args: [], cwd: root }

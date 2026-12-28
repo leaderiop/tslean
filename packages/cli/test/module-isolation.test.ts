@@ -300,6 +300,19 @@ describe("lakeFailures: a failed target without a located error is named (T-P6-3
     expect(failures(run(1, ["XR/A.lean", "R/C.lean"], crash))).toEqual(["no", "no", "R.A was not built: other"])
   })
 
+  // Recorded from `lake build` with 28 levels of pairs, under a limit of the run's memory and under one of the process's.
+  const killed = ["✖ [3/9] Building R.C (99s)", "trace: .> lean", "error: Lean exited with code 137"]
+  const panicked = ["✖ [3/9] Building R.C (81s)", "trace: .> lean", "info: stderr:", "INTERNAL PANIC: out of memory", "error: Lean exited with code 1"]
+  const KILLED = "R.C was not built: Lean exited with code 137: it was killed, as the system does when the memory of the machine or of the run is used up"
+  const PANICKED = "R.C was not built: Lean ran out of memory (INTERNAL PANIC: out of memory) | Lean exited with code 1"
+
+  it.each([["the system killed Lean", killed, KILLED], ["Lean says it", panicked, PANICKED]])("no memory is named, also beside an error of the same module: %s (T-P6-448)", (_, lines, said) => {
+    expect(failures(run(1, [], [...lines, ...listed("R.C")]))).toEqual([said])
+    expect(failures(run(1, ["R/C.lean"], [...lines, ...listed("R.C")]))).toEqual(["no", said])
+    // Of another module's job nothing is said here.
+    expect(failures(run(1, [], [...lines, "✖ [4/9] Building R.A", "error: other", ...listed("R.A")]))).toEqual(["R.A was not built: other"])
+  })
+
   it("with no reason, and with no list at all (the output's tail)", () => {
     expect(failures(run(1, [], listed("R.A")))).toEqual(["R.A was not built: lake gives no reason"])
     expect(failures(run(1, [], ["error: no lakefile"]))).toEqual(["error: no lakefile"])
