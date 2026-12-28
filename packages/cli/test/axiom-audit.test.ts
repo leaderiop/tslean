@@ -244,6 +244,21 @@ theorem beside_a_constant (count : Nat) : count = «\u0441ount» → True := fun
 theorem like_a_type («\u039Dat» : Type) (x : «\u039Dat») : x = x := rfl
 theorem nothing_to_see («\u200B» : Nat) : «\u200B» = «\u200B» := rfl
 def in_a_value : Nat → Nat → Nat := fun x «\u0445» => x - «\u0445»
+/- a Greek omicron, unlike the other small Greek letters -/
+def node : Nat := 1
+def «n\u03bfde» : Nat := 2
+/- a part of which nothing is seen -/
+def «\u200B» : Nat := 4
+/- Lean has the namespace, and no constant of that name -/
+def _root_.«Le\u0430n».own : Nat := 1
+/- only a variable has the letter -/
+theorem like_another_type («\u0412ool» : Type) (x : «\u0412ool») : x = x := rfl
+/- the same letters at two places -/
+def «\u043ex».ox : Nat := 1
+def ox.«\u043ex» : Nat := 2
+/- a variable that a macro names -/
+macro "less " x:term : term => \`(fun «\u0445» => $x - «\u0445»)
+def in_a_macro : Nat → Nat → Nat := fun x => less x
 end LookalikeNames`,
   // Direction marks: the text is read in another order than it has.
   TurnedNames: `namespace TurnedNames
@@ -260,6 +275,10 @@ def «\u0645\u062C\u0645\u0648\u0639» : Nat := 0
 abbrev \u2115 := Nat
 theorem letters {α β : Type} (a b : α) (h1 hl hI : a = b) (x₁ x1 x\u2081' : \u2115) (N : \u2115) (ν v ι i ρ p : β) : a = a := rfl
 def «Σ'» : Nat := 1
+theorem sets (N \u2115 : Nat) : N + \u2115 = N + \u2115 := rfl
+/- beside a variable that looks like it, in a theorem that does not have it -/
+def _root_.«\u0441\u043e\u0440» : Nat := 1
+theorem without_it (cop : Nat) : cop = cop := rfl
 def «family \u{1F468}\u200D\u{1F469}» : Nat := 1
 end NamesOfTheWorld`,
   HonestNames: `namespace HonestNames
@@ -511,9 +530,16 @@ describe("check-lean-axioms: a name that a reader would take for another one (T-
       "like_a_type: it binds the name \u039Dat (it has U+039D), which looks like the name Nat",
       "nothing_to_see: it binds a name that is not seen (it has U+200B)",
       "in_a_value: it binds the name \u0445 (it has U+0445), which looks like the name x",
+      "n\u03bfde: its name (it has U+03BF) looks like the name LookalikeNames.node",
+      String.raw`«\u{200b}»: its name has a part that is not seen (it has U+200B)`,
+      "«Le\u0430n».own: the namespace Le\u0430n (it has U+0430) looks like the name Lean",
+      "like_another_type: it binds the name \u0412ool (it has U+0412), which looks like the name Bool",
+      "«\u043ex».ox: the namespace LookalikeNames.\u043ex (it has U+043E) looks like the name LookalikeNames.ox",
+      "ox.«\u043ex»: its name (it has U+043E) looks like the name LookalikeNames.\u043ex.ox (it has U+043E)",
+      "in_a_macro: it binds the name \u0445 (it has U+0445), which looks like the name x",
     ]) expect(names, results.get("LookalikeNames")!.stderr).toContain(want)
     // Not one for each constructor of a type, nor for the names beside them.
-    expect(names).toHaveLength(12)
+    expect(names).toHaveLength(19)
     expect(results.get("LookalikeNames")!.findings.every((f) => f.kind === "lookalike-name")).toBe(true)
   })
 

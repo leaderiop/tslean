@@ -102,7 +102,7 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   // Lean makes a constant for a `match` that leaves cases out; nobody reads that one.
   a_match_with_cases_left_out: { lean: "(u : User) : isLeaf (.pair .leaf (.node [])) = false ∨ size (Access.mayEnter u) = 0 := .inl rfl", hides: [] },
   // A direction mark in a text would show what follows backwards; the statement has its code (T-P6-473).
-  a_turned_text: { lean: '(u : User) : ("a\u202Eb\u00a0c").length = 5 ∨ mayEnterIs u := .inl rfl', hides: [] },
+  a_turned_text: { lean: '(u : User) : ("a\u202Eb\u00a0c\ufff9").length = 6 ∨ mayEnterIs u := .inl rfl', hides: [] },
   own_class: { lean: "(u : User) : @Holds.holds User ⟨fun _ => True⟩ u := trivial", hides: [["{ holds := fun x => True }, of the type HidProofs.Holds HidProofs.User", null]] },
   implicit: { lean: "(u : User) : Claim (n := 0) u := .inl rfl", hides: [["n := 0, an argument of @HidProofs.Claim", null]] },
   a_numeral: { lean: "(u : User) : size (Access.mayEnter u) + 5 = 1000 := by show size (pure (u.blocked == false)) + 1000 = 1000; rfl", hides: [["the instance HidProofs.five of OfNat Nat 5", null]] },
@@ -388,7 +388,7 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
   })
 
   it("a character that is not seen, or that changes the direction of the text, stands as its code", () => {
-    expect(theorem("a_turned_text").statement).toContain(String.raw`"a\u{202e}b\u{a0}c".length`)
+    expect(theorem("a_turned_text").statement).toContain(String.raw`"a\u{202e}b\u{a0}c\u{fff9}".length`)
   })
 
   describe("the comparison with Node", () => {
