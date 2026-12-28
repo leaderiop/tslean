@@ -3,9 +3,9 @@ id: T-P6-545
 title: "The checker reports nothing in the sources of a referenced project, and they are extracted"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-a091
+claimed_at: 2026-12-28T18:42Z
 size: M
 priority: critical-path
 depends_on: [T-P6-541, T-P6-542]
@@ -27,6 +27,8 @@ ccr: null
 
 > **Filed 2026-12-28T18:37Z under PROTOCOL §16** by obj-O1-rev-262. Found by obj-O6 (a7fb9eca0ca867727) in the review of T-P6-542.
 > **Widened 2026-12-28T18:38Z** by obj-O6 on the coordinator's order, with the text of T-P6-547, which was filed at the same minute and is dropped. Built by a23725fad9c9aea9e in the order T-P6-545, T-P6-548, T-P6-546; reviewed by obj-O6.
+
+> **Decided 2026-12-28T18:42Z by the coordinator**, on a proposal of the implementer: the repair is not to open the referenced project beside the user's one. The program that is checked must be the program that is extracted. With `noUncheckedIndexedAccess` on outside and off inside, `(xs: readonly number[]): number => xs[0]` has no error for the inner project and is ill-typed in the program that we read. So the project is opened without its `references`, through a configuration in memory that extends the user's one, and that program is both checked and extracted. Instructions 2 to 4 and the second and third criterion are read in this sense: no import may mean another file than with the references, the options and the list of files are compared with the user's own project, TS6059 and TS6307 are left out only where the configuration in memory caused them, and a package that is not built is named together with `tsc -b`.
 
 ## Goal
 No declaration is extracted from a source file that the checker did not check, whichever project the file belongs to.
