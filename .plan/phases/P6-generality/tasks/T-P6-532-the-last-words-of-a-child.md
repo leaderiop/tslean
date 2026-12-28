@@ -25,6 +25,9 @@ touches:
   - "tests/drt-mutation-fresh.test.ts"
   - "packages/drt/src/node-runtime.d.ts"
   - "vitest.config.ts"
+  - "features/step-definitions/DrtSteps.ts"
+  - "tests/heavy-queue.test.ts"
+  - "tests/memory-scope.test.ts"
 kpis: []
 adrs: []
 evidence: []
