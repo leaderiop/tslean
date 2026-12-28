@@ -261,6 +261,13 @@ const THROUGH_PROC = /^\/proc\/[^/]+\/(?:task\/[^/]+\/)?(?:cwd|root|fd\/\d+)\/./
 const MACHINE = /^\/(?:proc|sys|dev(?!\/shm(?:\/|$)))(?:\/|$)/
 
 /**
+ * Where libselinux looks for the file system of SELinux, one after the other, when a program that has it starts (on Ubuntu 26.04 also
+ * `cat` and `mkdir`). It reads the kind of the answer and whether it is read-only, not how full it is. These paths and none below them; whether something is at
+ * `/selinux` stays an input.
+ */
+const SELINUX = ["/sys/fs/selinux", "/selinux"]
+
+/**
  * Where vitest notes, at the end of every run of its own, how long each file took and whether it failed, to choose the order of the next
  * run. A test that starts vitest reads it, and the other tests of the worktree write it at any time. Only this file: whatever
  * else changes among the installed packages during a run ends its key.
@@ -339,7 +346,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       seen.set(name, (seen.get(name) ?? new Set()).add(error === "0"))
     }
     // The state of a path says neither how full its disk is, nor what a path means after a mount.
-    if (operation === "f" && !MACHINE.test(file)) reasons.add("asks how full a disk is")
+    if (operation === "f" && !MACHINE.test(file) && !SELINUX.includes(file)) reasons.add("asks how full a disk is")
     if (operation === "v") reasons.add(`changes its view of the files (${file})`)
     if (operation === "i") look(file, lists)
     if (operation === "l") look(file, lists)

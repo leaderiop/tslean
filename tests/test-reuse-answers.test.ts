@@ -14,7 +14,8 @@ useRepository()
 
 it("a wrong answer of Lean that was kept is used by a test, and not in a run without reuse", async () => {
   const answers = path.join(dir, "cache/tslean/lean-probe")
-  for (const [name, value] of Object.entries(environment({ TSL_LEAN_PROBE: "", TSL_LEAN_PROBE_CACHE: "" }))) vi.stubEnv(name, value)
+  // The answers are kept for this row on GitHub too, where the job switches that off.
+  for (const [name, value] of Object.entries(environment({ TSL_LEAN_PROBE: "", TSL_LEAN_PROBE_CACHE: "", GITHUB_ACTIONS: "" }))) vi.stubEnv(name, value)
   try {
     const ask = () => lean("import Seven\nexample : seven = 7 := rfl\n", { workspace: root, buildTargets: ["Seven"] })
     expect(await ask()).toEqual({ status: 0, output: "" })
