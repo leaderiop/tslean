@@ -23,6 +23,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   for (const child of children.splice(0)) {
+    child.stdin?.destroy()
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
     await ended(child)
   }
@@ -145,10 +146,15 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
 })
 
 describe("scripts/lib/memory-scope.mjs", () => {
-  it("adds up a process and all below it", async () => {
-    const child = spawn("sh", ["-c", `"${process.execPath}" -e 'const a = Buffer.alloc(3e8, 1); console.log("in"); setInterval(() => a, 1000)'; :`], { stdio: ["ignore", "pipe", "ignore"] })
+  /** A shell and below it a program with 300 MB, which ends when this process closes its input or is gone, however that happens. */
+  const holder = async () => {
+    const script = 'const a = Buffer.alloc(3e8, 1); console.log(process.pid); process.stdin.resume().on("close", () => process.exit(a.length === 0 ? 1 : 0))'
+    const child = spawn("sh", ["-c", `"${process.execPath}" -e '${script}'; :`], { stdio: ["pipe", "pipe", "ignore"] })
     children.push(child)
-    await new Promise((resolve) => child.stdout.once("data", resolve))
+    return { child, below: Number(await new Promise<string>((resolve) => child.stdout.once("data", (data: Buffer) => resolve(data.toString())))) }
+  }
+  it("adds up a process and all below it", async () => {
+    const { child } = await holder()
     expect(memoryOfTree(child.pid!)).toBeGreaterThan(0.27)
     let over = 0
     const stop = watchTree(child.pid!, { limit: 0.1, over: () => over++, everyMs: 10 })
@@ -156,7 +162,14 @@ describe("scripts/lib/memory-scope.mjs", () => {
     await new Promise((resolve) => setTimeout(resolve, 60))
     expect(over, "told once").toBe(1)
     expect(stop()).toBeGreaterThan(0.27)
-    spawnSync("pkill", ["-KILL", "-P", String(child.pid)])
+  })
+  it("the program of the row above does not outlive it, also when only the shell is ended: one ran for three hours after a run that was stopped", async () => {
+    const { child, below } = await holder()
+    child.kill("SIGKILL")
+    await ended(child)
+    expect(alive(below)).toBe(true)
+    child.stdin!.destroy()
+    await vi.waitFor(() => expect(alive(below)).toBe(false), 10_000)
   })
   it("a note of a live file lasts until it is taken away", () => {
     const live = path.join(dir, "live")
