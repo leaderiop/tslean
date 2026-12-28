@@ -192,7 +192,8 @@ const IMPORT = /(?:^|[^\w$.])(?:(?:import|export)(\s+type)?\s[^"'`;]*?\bfrom\s*|
  *
  * That is enough for the list of that run: whether an `import("x")` happens is decided by code and data that the run read before it, and these are on the
  * list. While they are the same, a run does not load the module either, and what is behind it can change nothing. When one of them changes, the test
- * file runs, and gets a new list. That a file is asked about is no sign: Vite looks up the target of each `import("x")` it translates, loaded or
+ * file runs, and gets a new list. One that happens only sometimes, by time or load, would be missed: the only one in the sources of the packages
+ * (`packages/cli/src/pipeline/extract.ts`) follows the path of the code. That a file is asked about is no sign: Vite looks up the target of each `import("x")` it translates, loaded or
  * not. An `import … from "x"` needs no such question, since it is always loaded. Who has no run to ask gives no `opened` and gets every import.
  */
 export function staticImports(tree, file, known = new Map(), opened = null) {
