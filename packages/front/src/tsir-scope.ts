@@ -53,22 +53,25 @@ export function namedTypes(value: unknown): ReadonlySet<string> {
   return names
 }
 
-/** Whether a type is missing from the program: one of `modules` is its own and does not declare it. The types of a module that is
- * not there are not judged: a census worker lowers one module of its project (`onlyModule`). */
-export function missingTypes(modules: readonly TsirModule[]): (id: string) => boolean {
+/** What `modules` are: all of a project, or the one that a census worker lowers of it (`onlyModule`). */
+export type Lowered = "project" | "one module"
+
+/** Whether a type is missing from the program: no module declares it. Of `one module` only its own types are judged: the others are
+ * declared in modules that this run does not lower. */
+export function missingTypes(modules: readonly TsirModule[], lowered: Lowered): (id: string) => boolean {
   const paths = new Set<string | undefined>(modules.map((module) => module.path))
   const declared = new Set<string>(modules.flatMap((module) => module.types.map((type) => type.id)))
-  return (id) => !declared.has(id) && paths.has(idModule(id))
+  return (id) => !declared.has(id) && (lowered === "project" || paths.has(idModule(id)))
 }
 
-export function scopeViolations(program: TsirProgram): readonly ScopeViolation[] {
+export function scopeViolations(program: TsirProgram, lowered: Lowered = "project"): readonly ScopeViolation[] {
   const present = new Set<string>()
   for (const module of program.modules) {
     for (const fn of module.functions) present.add(fn.id)
     for (const constant of module.constants) present.add(constant.id)
   }
   const out: ScopeViolation[] = []
-  const missing = missingTypes(program.modules)
+  const missing = missingTypes(program.modules, lowered)
   for (const module of program.modules) {
     for (const item of [...module.types, ...module.functions, ...module.constants, ...module.externals]) {
       for (const id of namedTypes(item)) if (missing(id)) out.push({ decl: item.id, ref: id, why: "is no type of the program", span: "span" in item ? item.span : undefined })
@@ -96,8 +99,8 @@ export function scopeViolations(program: TsirProgram): readonly ScopeViolation[]
 }
 
 /** Throw a `ts-lean internal error` when the program is not well-scoped. */
-export function assertWellScoped(program: TsirProgram): void {
-  const violations = scopeViolations(program)
+export function assertWellScoped(program: TsirProgram, lowered: Lowered = "project"): void {
+  const violations = scopeViolations(program, lowered)
   if (violations.length === 0) return
   const lines = violations.slice(0, 20).map((v) => {
     const at = v.span === undefined ? "" : ` at ${v.span.file}:${v.span.line}:${v.span.column}`

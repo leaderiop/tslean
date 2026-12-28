@@ -3,6 +3,8 @@ import { join } from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { REPO, RECORDED_DIR, decodeRecording, unpackRecording } from "../../translate/test/support/recorded-program.ts"
+import { extractProgram } from "../src/extract.ts"
+import { extractProgram as lowerProject } from "../src/lower/module.ts"
 import { assertWellScoped, scopeViolations } from "../src/tsir-scope.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
@@ -62,11 +64,34 @@ describe("each type that a program names is in it (T-P6-488)", () => {
     expect(() => assertWellScoped(without(program, id))).toThrow(/Role__str is no type of the program/)
   })
 
-  it("a type of a module that was not extracted is not judged: a census worker lowers one module", async () => {
-    const { program } = await extractCached(`${REL}/tsconfig.json`, REPO)
-    const one = { ...without(program, `t:${REL}/other.ts#Link`), modules: program.modules.filter((m) => m.path !== `${REL}/other.ts`) }
-    expect(one.modules.length).toBeLessThan(program.modules.length)
-    expect(scopeViolations(one).filter((v) => v.ref.startsWith("t:"))).toEqual([])
+  /** Two modules, `input.ts` names types of `other.ts`. */
+  const CROSS = "packages/front/test/fixtures/refused-type-takes-its-users-two-modules"
+  const HERE = `v:${CROSS}/input.ts#here`, POINT = `t:${CROSS}/other.ts#Point`
+
+  it("a run over a whole project judges the types of every module, also of one that is not in the program", async () => {
+    const { program } = await extractCached(`${CROSS}/tsconfig.json`, REPO)
+    expect(program.modules.map((m) => m.path)).toEqual([`${CROSS}/input.ts`, `${CROSS}/other.ts`])
+    expect(scopeViolations(program)).toEqual([])
+    const gone = { ...program, modules: program.modules.filter((m) => m.path === `${CROSS}/input.ts`) }
+    for (const lost of [without(program, POINT), gone]) {
+      expect(scopeViolations(lost)).toContainEqual(expect.objectContaining({ decl: HERE, ref: POINT }))
+      expect(() => assertWellScoped(lost)).toThrow(/Point is no type of the program/)
+    }
+    expect(scopeViolations(gone, "one module")).toEqual([])
+  })
+
+  it("only a run that is asked for one module leaves the types of the others out", async () => {
+    const { program, outcomes } = await extractProgram(`${CROSS}/tsconfig.json`, { repoRoot: REPO, onlyModule: `${CROSS}/input.ts` })
+    expect(outcomes.find((o) => o.decl === HERE)?.status).toBe("extracted")
+    expect(scopeViolations(program, "one module")).toEqual([])
+    expect(scopeViolations(program).map((v) => v.ref)).toContain(POINT)
+  })
+
+  it("the extraction of a whole project fails when the module that declares a type is gone; that of one module does not ask", async () => {
+    const run = (onlyModule?: string) =>
+      lowerProject(`${CROSS}/tsconfig.json`, { repoRoot: REPO, onlyModule, annotate: (program) => void Object.assign(program, { modules: program.modules.filter((m) => m.path === `${CROSS}/input.ts`) }) })
+    await expect(run()).rejects.toThrow(/Point is no type of the program/)
+    await expect(run(`${CROSS}/input.ts`)).resolves.toBeDefined()
   })
 
   it("holds for every recorded program", () => {

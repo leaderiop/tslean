@@ -30,7 +30,7 @@ import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationD
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
-import { assertWellScoped, missingTypes, namedTypes } from "../tsir-scope.ts"
+import { assertWellScoped, missingTypes, namedTypes, type Lowered } from "../tsir-scope.ts"
 import { SELF_ID, lowerExpr, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
 import { lowerDefaultParameter, lowerPatternParameter, ownSignature, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
@@ -154,7 +154,7 @@ export async function extractProgram(
       // Every extraction result is well-scoped TSIR (T-P0-54, EL-COMP-005 §5.1):
       // a violation is a front-end bug and fails the extraction, never an
       // `extracted` outcome whose Lean names a binding it does not have.
-      assertWellScoped(result.program)
+      assertWellScoped(result.program, options?.onlyModule === undefined ? "project" : "one module")
       return { program: withContentHash(result.program), outcomes: result.outcomes }
     })
   } catch (error) {
@@ -333,7 +333,7 @@ export function buildProgram(
   // No two rows share an id (T-P6-38): checked once, before any pass finds a row by id (the closure below, the late
   // refusals, the census, the reports).
   assertUniqueOutcomeIds(outcomes)
-  const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, refusals)
+  const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, onlyModule === undefined ? "project" : "one module", refusals)
   // A refused named type re-refuses at every reference site with its own
   // located diagnostic (T-P0-28): one entry per distinct (code, message, span).
   const seen = new Set<string>()
@@ -431,12 +431,13 @@ function closeOverRefusedDependencies(
   modules: readonly TsirModule[],
   outcomes: DeclarationOutcome[],
   diagnostics: Diagnostic[],
+  lowered: Lowered,
   refusals: ReadonlyMap<string, Diagnostic> = new Map(),
 ): readonly TsirModule[] {
   let current = modules
   const rows = new Set<string>(outcomes.map((o) => o.decl))
   const declared = new Set<string>(modules.flatMap((module) => module.types.map((type) => type.id)))
-  const missing = missingTypes(modules)
+  const missing = missingTypes(modules, lowered)
   const isLost = (id: string): boolean => taken.has(id) || missing(id) || (rows.has(id) && !declared.has(id))
   // Each declaration that left the program with one it names, and that one.
   const taken = new Map<string, string>()
@@ -596,7 +597,8 @@ export function refuseAfterLowering(program: TsirProgram, outcomes: DeclarationO
     collectExternalIds([functions, constants], used)
     return { ...module, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
   })
-  const closed = closeOverRefusedDependencies(pruned, outcomes, diagnostics)
+  // No type leaves after the lowering, whose closure judged them all; the check at the end of the extraction judges them again.
+  const closed = closeOverRefusedDependencies(pruned, outcomes, diagnostics, "one module")
   ;(program as { modules: readonly TsirModule[] }).modules = closed
 }
 
