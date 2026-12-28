@@ -7,7 +7,7 @@
  * for the helpers in a package's test/support/. For the source of a package §7 asks for the whole suite.
  *
  * For each file it prints two lists. The first holds the tests that name the file, or a helper in a support folder that names it: `--run` runs these,
- * the changed test files, and the few that read the whole of scripts/. The second holds the tests that reach it only through another script: the gate runs
+ * the changed test files, the few that read the whole of scripts/, and the one that knows which tests can start a process. The second holds the tests that reach it only through another script: the gate runs
  * them (`script-tests`), and `--run --all` does. When a file has no test in the first list, `--run` runs its second one. The run is the one of the gate, in the heavy queue, with the records of the full check.
  *
  * It goes by the names that stand in the code, so it also sees a test that starts a script as a program or copies it, where no import says so.
@@ -20,6 +20,8 @@ import { parseArgs } from "node:util"
 import { READ_THE_FOLDER, runnable, testsThatName, withKnownFailures } from "./lib/gate-rules.mjs"
 
 const isHelper = (file) => /^(?:tests|packages\/[^/]+\/test)\/support\//.test(file)
+/** Whether each test file stands in the right project of vitest: a new test, or a script that starts a process now, needs a line in vitest.config.ts. */
+const LISTS_THE_TESTS = "tests/vitest-projects.test.ts"
 const isTest = (file) => file.endsWith(".test.ts")
 
 /** Of the changed files: those it answers for, the changed tests, and what it says nothing about. */
@@ -60,7 +62,7 @@ export function answer(changes, all = false) {
   }
   if (tests.length > 0) lines.push(`changed tests: ${tests.join(" ")}`)
   if (other.length > 0) lines.push(`not answered here (the suites of the packages, PROTOCOL §7, and the gate): ${other.join(" ")}`)
-  const wanted = [...new Set([...near, ...(all ? far : []), ...(known.length > 0 ? READ_THE_FOLDER : [])])]
+  const wanted = [...new Set([...near, ...(all ? far : []), ...(known.length > 0 ? READ_THE_FOLDER : []), ...(known.length + tests.length > 0 ? [LISTS_THE_TESTS] : [])])]
   const files = runnable(wanted).sort()
   const left = wanted.filter((file) => !files.includes(file))
   if (left.length > 0) lines.push(`left out, gone or not run by this profile (D-21): ${left.join(" ")}`)

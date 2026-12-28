@@ -41,6 +41,12 @@ describe("scripts/affected-tests.mjs", () => {
     expect(lines).toContain("left out, gone or not run by this profile (D-21): tests/gone.test.ts")
   })
 
+  it("a changed test or script has the list of the tests that can start a process looked at (T-P6-558)", () => {
+    const list = `tests/vitest-${"pro"}jects.test.ts`
+    expect(answer(["packages/cli/test/drt.test.ts"]).files).toEqual(["packages/cli/test/drt.test.ts", list])
+    expect(answer(["scripts/lib/last-words.mjs"]).files).toContain(list)
+  })
+
   it("a run gives the exit code of the tests, and one with nothing to run is not green (T-P6-558)", () => {
     const asked: string[][] = []
     const start = (code: number) => (args: string[]): number => (asked.push(args), code)
