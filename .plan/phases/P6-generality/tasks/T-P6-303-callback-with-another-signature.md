@@ -156,3 +156,6 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 
 ### 2026-12-28T01:13Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: `hidden-arguments.test.ts` is `hidden-arguments-end-to-end.test.ts`, and the list of the translator tests that start the front end names it with the reason. The guard `translate-front-free-guard.test.ts` was red without it; seen by a7fb9eca0ca867727.
+
+### 2026-12-28T08:50Z · obj-O1-rev-401 · on landing 3, with the first train on main
+- T-P6-401 lost two right programs, `let y = x; if (b) y = w; f(y)` with `w` declared at another type than `x`, and a name given a choice, `const y = b ? x : w; f(y)`. This task takes the second back where `x` and `w` are declared at one type, and the first there too.
