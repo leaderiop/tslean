@@ -3,9 +3,9 @@ id: T-P6-544
 title: "A project can declare a library method anew, and its result type is believed"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-28T18:36Z
 size: M
 priority: critical-path
 depends_on: []
