@@ -1,4 +1,4 @@
-import { writeFileSync, writeSync } from "node:fs"
+import { readFileSync, writeFileSync, writeSync } from "node:fs"
 import { isMainThread } from "node:worker_threads"
 import type { Worker } from "node:worker_threads"
 
@@ -16,6 +16,9 @@ interface Left {
   /** When it was told (`performance.now()`). */
   readonly since: number
   readonly ended: Promise<true>
+  readonly worker: Worker
+  /** The system's number of its thread; 0: not known. */
+  readonly thread: number
 }
 
 /** What the stub of `process` in this workspace does not have. */
@@ -45,12 +48,12 @@ export function leaveExitCodeIn(file: string): void {
   exitCodeFile = file
 }
 
-/** Stops `worker`, which was at `what`, and remembers it under `module` until it has ended. */
-export function stopBusy(module: string, worker: Worker, what: string): void {
+/** Stops `worker`, which was at `what`, and remembers it under `module` until it has ended. `thread`: the system's number of its thread, when known. */
+export function stopBusy(module: string, worker: Worker, what: string, thread = 0): void {
   const of = left.get(module) ?? new Set<Left>()
   left.set(module, of)
   let end: (value: true) => void = () => {}
-  const entry: Left = { what, since: performance.now(), ended: new Promise((resolve) => { end = resolve }) }
+  const entry: Left = { what, since: performance.now(), ended: new Promise((resolve) => { end = resolve }), worker, thread }
   of.add(entry)
   worker.on("exit", () => {
     of.delete(entry)
@@ -106,17 +109,61 @@ export function whenEnded(module: string, patienceMs: number): Promise<string | 
 
 /** The processor time, in ms, after which a thread that was told to stop and has not ended goes on for good: one that ends needs a few. */
 const GOES_ON_MS = 1000
+/** The same for the whole process, where the time of the thread cannot be had: other threads work too (T-P6-540). */
+const ALL_GO_ON_MS = 10_000
 /** How long a command waits for such a thread, in ms, when the machine gives it no processor. */
 const LONGEST_WAIT_MS = 60_000
+
+/** The processor time, in ms, that thread `id` of this process has used; null where the system does not say (T-P6-540). */
+function timeOfThread(id: number): number | null {
+  if (id === 0) return null
+  try {
+    // The name of the thread, in brackets, can hold spaces. Then `utime` and `stime`, in units of 10 ms.
+    const fields = readFileSync(`/proc/self/task/${id}/stat`, "utf8").replace(/^.*\) /s, "").split(" ")
+    return (Number(fields[11]) + Number(fields[12])) * 10
+  } catch {
+    return null
+  }
+}
+
+/** Reads how much processor time, in ms, the worker of `entry` has used since the first reading; null as long as nobody knows. A worker in a loop
+ * that V8 does not stop does not answer when it is asked itself, and one that the machine has not run yet does not either. */
+function clockOf({ worker, thread }: Left): () => number | null {
+  let first: number | null = timeOfThread(thread)
+  if (first !== null) {
+    const from = first
+    return () => { const now = timeOfThread(thread); return now === null ? null : now - from }
+  }
+  const asked = worker as unknown as { cpuUsage?(): Promise<{ readonly user: number; readonly system: number }> }
+  let last: number | null = null
+  let open = false
+  return () => {
+    if (!open && typeof asked.cpuUsage === "function") {
+      open = true
+      asked.cpuUsage().then(({ user, system }) => {
+        last = (user + system) / 1000
+        first ??= last
+        open = false
+      }, () => { /* it has ended: its exit is on its way */ })
+    }
+    return first === null || last === null ? null : last - first
+  }
+}
 
 /** Waits until each worker that was stopped has ended, or one is seen to go on. A command waits for this after its reports are written and before
  * it exits: `atWork` can take a healthy worker for a busy one, and that one ends as soon as the machine runs it. Without the wait the process
  * could be gone before that, and where Node has no `execve` a good run would end by SIGKILL. */
 export async function leftEnded(): Promise<void> {
   const [since, used] = [performance.now(), host.cpuUsage()]
+  const clocks = new Map<Left, () => number | null>()
   while (left.size > 0 && performance.now() - since < LONGEST_WAIT_MS) {
     const { user, system } = host.cpuUsage(used)
-    if (user + system >= GOES_ON_MS * 1000) return
+    for (const entry of [...left.values()].flatMap((of) => [...of])) {
+      const clock = clocks.get(entry) ?? clockOf(entry)
+      clocks.set(entry, clock)
+      const own = clock()
+      if (own === null ? user + system >= ALL_GO_ON_MS * 1000 : own >= GOES_ON_MS) return
+    }
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
 }

@@ -188,7 +188,7 @@ const RECHECK_MS = 10
 /** The ledger the worker shares with the runner: what it was given in the running phase, which phase that is, how many timers and requests
  * the module held when the last call ended (`left`) and when the running async call began (`before`), and, once a call is over, one more than
  * the time (microseconds) it was given in all (`total`; 0: it runs). */
-const LEDGER = { offset: 0, phase: 1, left: 2, before: 3, total: 4, length: 5 } as const
+const LEDGER = { offset: 0, phase: 1, left: 2, before: 3, total: 4, thread: 5, length: 6 } as const
 /** No phase has started on this worker. */
 const NO_PHASE = -1
 /** The two phases of a call: its run, and the settle a per-call worker adds after it. A `settle()` request (id < 0) has only the first. */
@@ -212,6 +212,8 @@ const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
 const beatEvery = setInterval
+// The system's number of this thread, by which the runner can read its processor time when it does not answer (left-threads.ts). Linux has one.
+try { store(workerData.ledger, ${LEDGER.thread}, toBig(require("node:fs").readlinkSync("/proc/thread-self").split("/").pop())) } catch {}
 // The cache for what Node makes of the program's text (compile-cache.ts). The runner's first worker writes it when it has loaded: Node writes when a stopped
 // worker is taken down, which can be while the last runner removes the directory, and that would leave it behind.
 let keepCompiled = () => {}
@@ -841,7 +843,7 @@ class Runner implements TsRunner {
     if (w !== null) {
       try {
         if (busy === undefined) w.terminate().catch(() => {})
-        else stopBusy(this.moduleUrl, w, busy)
+        else stopBusy(this.moduleUrl, w, busy, Number(Atomics.load(this.ledger, LEDGER.thread)))
       } catch {
         // already gone
       }

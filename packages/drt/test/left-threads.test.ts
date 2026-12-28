@@ -281,11 +281,17 @@ process.exit(3)`
     expect(readFileSync(files[1]!, "utf8")).toBe("5\n")
   })
 
-  it.concurrent("as if nothing had been, where Node has no process.execve, when a healthy worker was taken for a busy one and the machine is slow to end it", async () => {
-    const old = join(dir, "slow.cjs")
+  /** Another thread of the process, at work for 20 s: its time is not that of a stopped one (T-P6-540). */
+  const BESIDE = `const other = new Worker("for (const end = Date.now() + 20000; Date.now() < end;) { /* works */ }", { eval: true })
+await new Promise((d) => other.on("online", d))
+other.unref()`
+
+  it.concurrent.each([["", ""], [", beside a thread that works", BESIDE]])("as if nothing had been, where Node has no process.execve, when a healthy worker was taken for a busy one and the machine is slow to end it%s", async (_, beside) => {
+    const old = join(dir, `slow${count++}.cjs`)
     writeFileSync(old, "delete process.execve\n")
     const { out, err, ...end } = await ends(`const { leftEnded, stopBusy } = await import(${JSON.stringify(LEFT)})
 await leftEnded()
+${beside}
 const stop = Worker.prototype.terminate
 Worker.prototype.terminate = function () { return new Promise((d) => setTimeout(() => d(stop.call(this)), 2500)) }
 const healthy = new Worker("setInterval(() => {}, 1000)", { eval: true })
@@ -296,8 +302,9 @@ process.exit(0)`, ["--require", old], { stops: true })
     expect([end, out, err]).toEqual([{ code: 0, signal: null }, "", ""])
   })
 
-  it.concurrent("after a short wait only, when a command waits for a thread that does go on", async () => {
+  it.concurrent.each([["", ""], [", beside another one that works", BESIDE]])("after a short wait only, when a command waits for a thread that does go on%s", async (_, beside) => {
     const { out, err, ...end } = await ends(`const { leftEnded } = await import(${JSON.stringify(LEFT)})
+${beside}
 const [since, used] = [performance.now(), process.cpuUsage()]
 await leftEnded()
 const { user, system } = process.cpuUsage(used)
