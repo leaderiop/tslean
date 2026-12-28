@@ -102,3 +102,8 @@ Read from the test files, the row times in the logs of main's checks of 2026-12-
 - For the reviewer: a kept answer of Lean in `verdict.test.ts` means that a row no longer asks Lean a second time. A Lean that answered differently the second time would not be noticed there any more.
 
 **Beside this task, measured for the coordinator.** Translating the text of our checking program takes 4.4 to 5.0 of the 14 to 15.5 processor seconds of a small `verify` where all is built (32.6 % in the mean of three); importing Lean takes 0.8. The time is spread over 135 commands, the largest five hold 47 %, at 3 to 6 ms for each line. Left as it is.
+
+### 2026-12-28T22:12Z · obj-O3-375 · review, the row that the reviewer asked for
+- New head 47b983ecb. One row more in `verdict.test.ts`, 30 now: the audit of a library with a finding and the one run of the clean pair are asked again past the kept answers, and the whole answers are compared, all but the replay time.
+- Seen red with a planted second answer: another name in the finding; one more line in the clean run. The row alone is green; the whole file was not run again after it.
+- This corrects the last point above. A Lean that answers differently the second time is noticed for a clean run by this row and by `verify-shipped-build.test.ts` (there only what is printed), and for a finding by this row. The other rows never compared a second answer with the first, also not before this task.
