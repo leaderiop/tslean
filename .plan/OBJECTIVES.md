@@ -132,6 +132,7 @@ Cases:
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
 - T-P6-480 — a changed golden or other data file asks for the checks that read it, not for all of them
 - T-P6-443 — one gate judges several approved branches together and lands them
+- T-P6-509 — The joint gate says in seconds which branch cannot land, and makes no file twice for one tree
 - T-P6-471 — branches that stand on each other land together; the gate does not run for a part of them
 - T-P6-439 — the rows of the fixtures that deviate from their origin have a file of their own
 - T-P6-437 — the gate rebases over new code of main by itself, judges again and merges
