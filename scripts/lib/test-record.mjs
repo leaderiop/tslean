@@ -35,7 +35,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { harmSince, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
+import { harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -590,11 +590,29 @@ export function buildTracer(dir) {
 
 const HARD_LIMIT_MS = 30 * 60_000
 
-const finished = (command, args, options) =>
+/**
+ * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
+ * The tree is ended inside `abort()`, since an interrupted check exits right after it.
+ */
+const finished = (command, args, { signal, ...options }) =>
   new Promise((resolve) => {
-    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, timeout: HARD_LIMIT_MS, killSignal: "SIGKILL" }, (error, stdout, stderr) =>
-      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() }))
+    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, killSignal: "SIGKILL" }, (error, stdout, stderr) => {
+      clearTimeout(limit)
+      clearTimeout(givenUp)
+      signal?.removeEventListener("abort", end)
+      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() })
+    })
     const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
+    let givenUp
+    const end = () => {
+      if (child.pid === undefined) return
+      killTree(child.pid)
+      // What has left the tree can hold the output open: the answer does not wait for that.
+      givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), 5_000)
+    }
+    const limit = setTimeout(end, HARD_LIMIT_MS)
+    if (signal?.aborted) end()
+    else signal?.addEventListener("abort", end, { once: true })
   })
 
 /**
