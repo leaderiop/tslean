@@ -71,3 +71,9 @@ No test and no script judges the output of a child process before all of it has 
 - Deviations: none
 - Open: `OracleProcess` in packages/drt/src/run.ts also judges at `exit`: answers still in the pipe would be lost and a case blamed for the crash, which its second try corrects. Read, not seen; not changed here.
 - Next: places whose child has no pipe, or where only the end counts, were left
+
+### 2026-12-28T17:10Z · obj-O2 · review → review
+- Did: head 034728dee, after the review: `close` in features/step-definitions/DrtSteps.ts and in one row of tests/heavy-queue.test.ts, `whenRead` for `run` in tests/memory-scope.test.ts. The proxy of packages/cli/test/effect-oracle-port-data.test.ts stays: its oracle has the output of the proxy itself (`inherit`), so the proxy reads nothing.
+- Acceptance: tests/memory-scope, tests/heavy-queue, features/ts_lean_drt.steps → 74 passed
+- Tree: 67e71d06d9c1b89058816c6d7d95d0bd2b824f84
+- Open: a shard of `drt --jobs` is judged at `close` with no bound. Nothing that the DRT code starts has the shard's stderr; a program under test that itself starts a child with inherited output and leaves it would hold the shard for as long as that child lives. `OracleProcess`, which judges at `exit`, is repaired in T-P6-527.
