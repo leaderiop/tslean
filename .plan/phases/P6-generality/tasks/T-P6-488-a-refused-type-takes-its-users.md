@@ -25,6 +25,8 @@ touches:
   - "spec/changes/CCR-EL-503.md"
   - "packages/front/test/refused-type-takes-its-users.test.ts"
   - "packages/front/test/fixtures/refused-type-takes-its-users/**"
+  - ".reports/tsl/census/generality/**"
+  - "packages/front/test/fixtures/refused-type-takes-its-users-rows/**"
   - "packages/front/test/fixtures/refused-type-takes-its-users-two-modules/**"
 kpis: [TSL-C3]
 adrs: []
@@ -93,7 +95,7 @@ So the code of the refusal does not matter. In all six the refused type is an in
 
 - [x] A generic that holds itself through a union (a list, a tree) is accepted, by Lean too, and agrees with Node
 - [x] No message about a declaration that is gone lacks a cause; a row holds it over the recordings
-- [ ] What comes back in the recorded programs and in qadi is counted
+- [x] What comes back in the recorded programs and in qadi is counted
 
 ## Handoff notes
 
@@ -123,3 +125,10 @@ So the code of the refusal does not matter. In all six the refused type is an in
 - Rows: six forms, each refused without the repair, accepted with it and by Lean; a list and two walks of a tree agree with Node (`generic-held-through-a-union.test.ts`).
 - "it is not extracted" is gone. If nothing refused what is missing, the message says that this is a defect of ts-lean; no recorded program has that message, and none of the 63 programs of the sweep.
 - Not run yet: `record-tsir --check`, qadi, the whole suites.
+
+### 2026-12-28T09:58Z · obj-O1-rev-262 · an accepted declaration is in the program (8916bf650)
+- On the coordinator's order inside this task: a union that is lost only because it names a refused type had the row `typeOnly` and no message. collect.ts looked up only interfaces as declarations of the source. It is refused now and names the type of the source that is the cause.
+- The general check: an accepted type row is declared, or stands for a type whose parts are all in the program; an accepted function or constant is in the program. Otherwise the row becomes a refusal, and where nothing explains the loss the message says that it is a defect. Generics are left out, and aliases without a reading of their own: each use maps them.
+- From accepted to refused: recordings 0 of 455, qadi 0 of 986 declarations (its census is the same to the byte; a run over the whole of its core gives the same rows as 10eefad43), generality corpora 1: `ZodIssueOptionalMessage` in zod (TSL-E107, its member class `ZodError`). TSL-C3 stays 26.48 %.
+- What comes back through the repair of a623eb4e5: nothing in these programs. No module of qadi can be built that could not be before: none named a missing type.
+- a868d9042a7000864 approved the code. Open: the suites (running), the last rebase, the entry.
