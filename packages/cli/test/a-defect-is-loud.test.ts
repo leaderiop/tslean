@@ -68,9 +68,11 @@ function met(id: string | readonly string[] | null, run: () => Promise<number>):
 }
 
 /** The last command. A row that has run out of time leaves it running, and its planted error and the console are those of the whole file:
- * the next row begins after it (T-P6-534). */
+ * the next row begins after it, and after those that the row starts when it goes on (T-P6-534). */
 let going: Promise<unknown> = Promise.resolve()
-afterEach(() => going, 300_000)
+afterEach(async () => {
+  for (let last: unknown; last !== going; await new Promise((resolve) => setTimeout(resolve, 0))) await (last = going)
+}, 300_000)
 
 async function meet(id: string | readonly string[] | null, run: () => Promise<number>): Promise<{ readonly code: number; readonly out: readonly string[]; readonly err: readonly string[] }> {
   const out: string[] = []
