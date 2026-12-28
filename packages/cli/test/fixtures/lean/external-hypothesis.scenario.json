@@ -58,7 +58,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "f298afa49431fc7ce0577f01bc92e594ec60ace8780ec50d0e8134cca5b260df"
+        "sha256": "37fa357c1e517b9c9f1e4f29674b5b0508538f89a4cc3554a793dde70140950b"
       },
       "result": {
         "exit": 0,
@@ -66,7 +66,7 @@
         "lines": [],
         "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ScratchProofs.Harmless\"}],\"line\":9,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.via_def\",\"reaches\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"ScratchProofs.Harmless → True\"}",
+          "TSL_THEOREM {\"about\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"full\":null,\"hides\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ScratchProofs.Harmless\"}],\"line\":9,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.via_def\",\"reaches\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"ScratchProofs.Harmless → True\"}",
           "TSL_HYP {\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":8,\"module\":\"ScratchProofs\"}",
           "TSL_DECL {\"deps\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"lean\":\"ScratchCorpus.Apps.Guard.safeOrZero\",\"opaques\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\",\"reasons\":[\"outside\"]}],\"reasons\":[\"outside\"]}}"
         ]
@@ -78,7 +78,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "285178d53f01c2acd38b1b2678e3582ff7ec616814cf44d5ef4c4832f5df194e"
+        "sha256": "ad21cfd964b5c30a1f5b5eb5c44c872f945b839136178599c3bfbd08469e907c"
       },
       "result": {
         "exit": 0,

@@ -91,6 +91,11 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   another_parameter_of_ours: { lean: "(u : User) : TsLean.Array.length ([] : List Bool) = JsNum.int 0 ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [["α := Bool, an argument of @TsLean.Array.length", null]] },
   // Applied before anything says what it takes.
   a_function_without_a_type: { lean: "(u : User) : (∃ f : Fin 3 → Nat, f 1 = size (Access.mayEnter u)) := ⟨fun _ => _, rfl⟩", hides: [["the type Fin 3 of the number 1", null]] },
+  // The variable has an argument that no text stands for.
+  a_function_with_a_hidden_argument: { lean: "(u : User) : (∃ f : {n : Nat} → Fin 3 → Nat, @f 7 1 = size (Access.mayEnter u)) := ⟨fun {_} _ => _, rfl⟩", hides: [["the type Fin 3 of the number 1", null], ["n := 7, an argument of f", null]] },
+  a_type_of_the_hidden_argument: { lean: "(u : User) : (∃ f : {n : Nat} → Fin (n + 1) → Nat, @f 7 1 = size (Access.mayEnter u)) := ⟨fun {_} _ => _, rfl⟩", hides: [["α := {n : Nat} → Fin (n + 1) → Nat, an argument of @Exists", null], ["n := 7, an argument of f", null]] },
+  // Lean finds the instance for `Fin (n + 1)` before anything says what `n` is: that does not say it.
+  a_number_within_the_type: { lean: "(u : User) : (∃ f : {n : Nat} → Fin (n + 1) → Nat → Nat, @f 0 0 1 = size (Access.mayEnter u)) := ⟨fun {_} _ _ => _, rfl⟩", hides: [["α := {n : Nat} → Fin (n + 1) → Nat → Nat, an argument of @Exists", null], ["n := 0, an argument of f", null]] },
   // What it is applied to and gives says the rest.
   a_function_that_the_text_fixes: { lean: "(u : User) : (∃ f, f = (fun v : User => v.blocked) ∧ f u = u.blocked) := ⟨_, rfl, rfl⟩", hides: [] },
   the_type_of_a_match: { lean: "(u : User) : (match u.blocked with | true => (1 : Fin 1) | false => 1) = 0 ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [["match u.blocked with | true => 1 | false => 1, of the type Fin 1", null]] },

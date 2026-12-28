@@ -396,22 +396,25 @@ def solve (own leans : Name → Bool) (s : State) : MetaM (Array String) := do
     -- Instances that Lean finds, and those that are ours.
     let mut rest := #[]
     for p in parts do
-      let r ← withLCtx p.lctx p.insts do
+      -- Whether it is known and right, and whether this says more than before.
+      let (r, more) ← withLCtx p.lctx p.insts do
         let u ← instantiateMVars p.unknown
         if !u.hasExprMVar then
-          return some (← same u p.real)
-        unless p.kind matches .inst do return none
+          return (some (← same u p.real), true)
+        unless p.kind matches .inst do return (none, false)
         let type ← instantiateMVars (← inferType u)
         if let some i ← find leans type then
-          if ← same i p.real then
+          -- With an unknown in it, it is as far as the text goes: what the term has there is not taken from the comparison.
+          if ← withoutModifyingState (same i p.real) then
+            if i.hasExprMVar then return (none, u.isMVar && (← same u i))
             discard <| same u i
-            return some true
-        if type.hasExprMVar then return none
-        return some ((← usual own leans p.real) && (← same u p.real))
+            return (some true, true)
+        if type.hasExprMVar then return (none, false)
+        return (some ((← usual own leans p.real) && (← same u p.real)), true)
+      if more then moved := true
       match r with
-      | some true => moved := true
+      | some true => pure ()
       | some false =>
-        moved := true
         out := out.push (← withLCtx p.lctx p.insts (describe p))
         withLCtx p.lctx p.insts <| discard <| same p.unknown p.real
       | none => rest := rest.push p
