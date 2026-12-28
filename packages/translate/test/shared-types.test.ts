@@ -12,6 +12,7 @@ import * as claims from "./fixtures/shared-types/claims/input.ts"
 import * as input from "./fixtures/shared-types/input.ts"
 import { HEADER, declaredAs, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { runsAsNode } from "./support/runs-as-node.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -404,6 +405,22 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
     const { status, output } = await lean(`${HEADER([mod])}\n${text}\nopen ${namespacePrefix(path, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name: "SharedTypesClaims" })
     expect(output).not.toContain("error")
     expect(status).toBe(0)
+  })
+
+  it("such a type has its name before the types of modules that import each other, and each function agrees with Node", { timeout: 600000 }, async () => {
+    const modules = (await recorded(`${DIR}/cycle/tsconfig.json`)).program.modules
+    const shapes = shapesOf(...modules)
+    // The types of `a.ts` are in the file of the shapes, since `b.ts` names them (T-P6-413), and the name of a tuple stands before the ones
+    // that mention it. `W3` holds the recursive `A`, so it has no name.
+    const [name] = shapes.match(/^abbrev Tuple_\S+/m)!
+    const moved = shapes.slice(shapes.indexOf("structure Record_A where"))
+    expect(shapes.indexOf(name)).toBeLessThan(shapes.length - moved.length)
+    expect(moved.split("\n").find((line) => line.startsWith("  deep : "))).toContain(`Shapes.${name.slice("abbrev ".length)} × `)
+    const { ran, agrees, wrong } = await runsAsNode(modules, `${DIR}/cycle`, ["b", "a", "c"], { c: ["walk", "called", "other", "tail"], b: ["twice"] })
+    expect(ran).toHaveLength(5)
+    expect(agrees.output).not.toContain("error")
+    expect(agrees.status).toBe(0)
+    expect(wrong.output.match(/error/g)).toHaveLength(1)
   })
 
   it("answers as Node does on both sides of the edge, with the instances found through the name, and the same scripts prove both", { timeout: 900000 }, async () => {
