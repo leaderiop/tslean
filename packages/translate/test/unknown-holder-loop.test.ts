@@ -61,6 +61,8 @@ const VALUES: readonly unknown[] = [
   { a: [1, { b: ["x", ["y"]] }], c: "z" },
   [[[]], { k: [[]] }, "w", [true, false, null]],
   { 2: "two", 1: "one", b: ["q", "r"], a: [] },
+  // The case of the DRT that told a step of 2 into an object from the step of 1 (T-P6-412); the 200 cases of a pull request can miss it.
+  { "": [[{ "": "" }]] },
 ]
 
 function program(mod: TsirModule, guards: readonly string[]): string {
