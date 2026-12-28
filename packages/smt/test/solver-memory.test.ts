@@ -82,6 +82,18 @@ describe("the memory of the solver does not grow with the number of checks (T-P6
     expect(answers(sequence)).toEqual({ said: ["unknown out of memory", "sat", "unsat", "sat"], instances: 2 })
   }, 120_000)
 
+  it("a search that gives up at the first limit and says only that it was canceled: the memory is named, and nothing of it is said of a later check", () => {
+    const sequence = "\"(set-option :timeout 60000)(set-option :memory_high_watermark_mb 40)(declare-const s (Seq Int))(assert (= (seq.len s) 60))\" + Array.from({ length: 60 }, (_, i) => `(assert (= (seq.nth s ${i}) ${i * 7}))`).join(\"\")"
+    expect(answers(sequence)).toEqual({ said: ["unknown out of memory", "sat", "unsat", "sat"], instances: 2 })
+  }, 120_000)
+
+  it("a search that runs out of time below the limit does not name the memory", () => {
+    const cubes = "\"(declare-const a Int)(declare-const b Int)(declare-const c Int)(assert (> a 0))(assert (> b 0))(assert (> c 0))(assert (= (+ (* a a a) (* b b b)) (* c c c)))\""
+    expect(inOwnProcess(`
+      const { status, reason } = await runCheck(${cubes}, 500)
+      console.log(JSON.stringify([status, reason ?? "no reason"]))`)).toEqual(["unknown", "no reason"])
+  }, 120_000)
+
   it("a thread that ends in an error when no check runs costs no check its answer (T-P6-475)", () => {
     expect(inOwnProcess(`
       const threads = []

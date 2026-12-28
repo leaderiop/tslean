@@ -1,4 +1,5 @@
 import { Z3_ast_print_mode, Z3_error_code, Z3_lbool } from "z3-solver"
+import type { Z3_context, Z3_solver } from "z3-solver"
 
 import { startZ3 } from "./z3-instance.ts"
 import type { Z3Instance } from "./z3-instance.ts"
@@ -45,7 +46,7 @@ interface Instance {
   uses: number
   retired: boolean
   terminated: boolean
-  /** Its program has ended, so it answers no check any more, also none that waits for its turn. */
+  /** Its program has ended, or has taken what a check may take, so it answers no check any more, also none that waits for its turn. */
   dead: boolean
 }
 
@@ -120,7 +121,7 @@ const FULL = /\bexit\(101\)|Cannot enlarge memory|Memory allocation failed/
  * whenever the engine collects them, and by then there would be no context.
  *
  * When the program has ended, nothing is given back: a call would abort the instance, hide the cause, and no later check would get an answer. */
-async function checkInOwnContext({ api: { Z3: z3 }, died }: Z3Instance, script: string): Promise<CheckResult> {
+async function checkInOwnContext({ api: { Z3: z3 }, died }: Z3Instance, script: string): Promise<CheckResult & { readonly atLimit: boolean }> {
   const config = z3.mk_config()
   const context = z3.mk_context_rc(config)
   z3.set_ast_print_mode(context, Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT)
@@ -138,18 +139,20 @@ async function checkInOwnContext({ api: { Z3: z3 }, died }: Z3Instance, script: 
     try {
       checked(z3.solver_from_string(context, solver, script))
       const answer = checked(await Promise.race([z3.solver_check_assumptions(context, solver, []), died]))
-      if (answer === Z3_lbool.Z3_L_FALSE) return { status: "unsat", model: undefined }
+      const atLimit = reachedLimit(z3, context, solver)
+      if (answer === Z3_lbool.Z3_L_FALSE) return { status: "unsat", model: undefined, atLimit }
       if (answer === Z3_lbool.Z3_L_UNDEF) {
         const why = z3.solver_get_reason_unknown(context, solver)
         // The second limit, met inside a search that then says "unknown" and sets no error: the program is not used again here either.
         if (why.includes("out of memory")) throw new OutOfMemory(OUT_OF_MEMORY)
-        return { status: "unknown", model: undefined, ...(/\bmemout\b|max\. memory/.test(why) ? { reason: OUT_OF_MEMORY } : {}) }
+        // At the first limit some searches say only "canceled" or "unknown". One that ran out of time says "timeout".
+        return { status: "unknown", model: undefined, atLimit, ...(/\bmemout\b|max\. memory/.test(why) || (atLimit && why !== "timeout") ? { reason: OUT_OF_MEMORY } : {}) }
       }
       const model = checked(z3.solver_get_model(context, solver))
       z3.model_inc_ref(context, model)
       const text = checked(z3.model_to_string(context, model))
       z3.model_dec_ref(context, model)
-      return { status: "sat", model: text }
+      return { status: "sat", model: text, atLimit }
     } catch (error) {
       runs = error instanceof Refused
       throw error
@@ -159,6 +162,18 @@ async function checkInOwnContext({ api: { Z3: z3 }, died }: Z3Instance, script: 
   } finally {
     if (runs) z3.del_context(context)
   }
+}
+
+/** Has the program taken as much memory as the first limit allows? Z3 counts the most it ever took, not what this check took, so an instance that
+ * reached the limit takes no further check. */
+function reachedLimit(z3: Z3Api["Z3"], context: Z3_context, solver: Z3_solver): boolean {
+  const limit = Number(z3.global_param_get("memory_high_watermark_mb"))
+  const statistics = z3.solver_get_statistics(context, solver)
+  z3.stats_inc_ref(context, statistics)
+  const at = Array.from({ length: z3.stats_size(context, statistics) }, (_, i) => i).find((i) => z3.stats_get_key(context, statistics, i) === "max memory")
+  const most = at === undefined ? 0 : z3.stats_get_double_value(context, statistics, at)
+  z3.stats_dec_ref(context, statistics)
+  return limit > 0 && most >= limit
 }
 
 /** Check an SMT-LIB 2 script with Z3 and return the result with the model
@@ -196,7 +211,12 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
       // The parameter is now applied: Z3's :timeout is milliseconds, and a
       // script that already sets it (the solve.ts driver) wins — last set-option
       // is the one Z3 honors.
-      return await checkInOwnContext(z3, `(set-option :timeout ${timeoutMs})\n${script}`)
+      const { atLimit, ...result } = await checkInOwnContext(z3, `(set-option :timeout ${timeoutMs})\n${script}`)
+      if (atLimit) {
+        instance.dead = true
+        retire(instance)
+      }
+      return result
     }
   } catch (error) {
     if (error instanceof Refused) throw error
