@@ -401,7 +401,8 @@ a claim about the external stands for it: `∃ r, safe n = r ∧ (r = pure true 
 assumes. So an entry too many is possible, a missing one is not. What the walk
 does not follow (an inductive predicate, a structure, a predicate of the
 toolchain) is named by its entry: "it may be inside `C` (not followed)". The
-same holds of a statement whose walk does not end.
+same holds of a statement whose walk does not end. Where Lean cannot print the
+proposition, its text names the theorem and the externals instead.
 
 A value is computed, not assumed. A condition written as data
 (`(!a || b) = true`, `(bif a then m else n) = k`) is therefore no entry, and

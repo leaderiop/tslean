@@ -113,6 +113,8 @@ structure Opaques where
   /-- The variables that an \`∃\` binds over a claim that reaches an opaque constant, with the constants of that claim:
   such a variable can be a name for what the opaque constant answers (\`∃ r, safe n = r ∧ (r = pure true → …)\`). -/
   named : Std.HashMap FVarId (Array Name) := {}
+  /-- The theorem whose statement is read. -/
+  theorem_ : Name := .anonymous
 
 def opaquesIn (env : Environment) (untrusted : Name → Bool) : Opaques := Id.run do
   let mut usedBy : Std.HashMap Name (List Name) := {}
@@ -169,7 +171,11 @@ structure Assumed where
 def assumed (o : Opaques) (binder : Name) (t : Expr) (inside : Option Name := none) : MetaM Assumed := do
   let env ← getEnv
   let constant := t.getAppFn.constName?.filter (inProofLib env)
-  return { binder := binder.eraseMacroScopes.toString, constant, externals := opaquesOf env o (o.roots t), type := toString (← ppExpr t), inside }
+  let externals := opaquesOf env o (o.roots t)
+  -- The text is what tells two hypotheses apart, so one that Lean cannot print (it is too deep) says whose it is.
+  let type ← tryCatchRuntimeEx (toString <$> PrettyPrinter.ppExpr t) fun _ =>
+    return s!"a part of the statement of {o.theorem_} about {String.intercalate ", " (externals.map toString).toList} that Lean cannot print"
+  return { binder := binder.eraseMacroScopes.toString, constant, externals, type, inside }
 
 /-! What a statement assumes of an opaque constant below its own binders (T-P6-454). \`claimed\` walks what the
 statement proves, \`value\` a value in it. An opaque constant is only mentioned there as long as every step is one of
@@ -356,6 +362,7 @@ def run : CommandElabM Unit := do
     let some ranges ← findDeclarationRanges? n | continue
     let axioms ← collectAxioms n
     let mod := (moduleOf env n).map (·.toString) |>.getD ""
+    let o := { o with theorem_ := n }
     let hyps ← liftTermElabM <| forallTelescope ci.type fun xs body => do
       let mut acc : Array Assumed := #[]
       for x in xs do

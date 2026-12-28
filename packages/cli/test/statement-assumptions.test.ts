@@ -76,6 +76,15 @@ instance : Law Nat := ⟨fun _ => Total → via one = pure true⟩
 `
 
 /** `Twice14` unfolds to 2^14 claims that only mention the external: more than the walk unfolds. */
+/** A type that Lean unfolds one level at a time: 3000 levels are more than its limit on recursion, so the walk of a value of it fails. */
+const DEEP = `def Deep (α : Type) : Nat → Type
+  | 0 => α
+  | n + 1 => Deep α n
+def deep {α : Type} (a : α) : (n : Nat) → Deep α n
+  | 0 => a
+  | n + 1 => deep a n
+theorem deep_mention : deep (safe one) 3 = deep (safe one) 3 := rfl
+${["safe one", "secret"].map((e, i) => `set_option maxRecDepth 100000 in\ntheorem too_deep${i} : deep (${e}) 3000 = deep (${e}) 3000 := rfl\n`).join("")}`
 const TWICE = `def Twice0 : Prop := Reads one
 theorem twice0 : Twice0 := rfl
 ${Array.from({ length: 14 }, (_, k) => `def Twice${k + 1} : Prop := Twice${k} ∧ Twice${k}\ntheorem twice${k + 1} : Twice${k + 1} := ⟨twice${k}, twice${k}⟩\n`).join("")}`
@@ -140,6 +149,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   right_of_or: { lean: ": 1 = 2 ∨ (Total → via one = pure true) := .inr fun h => use h one", assumes: [[SAFE]] },
   left_of_an_equation: { lean: ": (open Classical in if Total then 1 else 1) = 1 := by simp", assumes: [[SAFE]] },
   right_of_an_equation: { lean: ": 1 = (open Classical in if Total then 1 else 1) := by simp", assumes: [[SAFE]] },
+  comparison_in_a_value: { lean: ": (open Classical in if safe one = pure true then 1 else 1) = 1 := by simp", assumes: [[SAFE]] },
+  predicate_in_a_value: { lean: ": @Classical.epsilon _ ⟨safe one⟩ (Eq (safe one)) = @Classical.epsilon _ ⟨safe one⟩ (Eq (safe one)) := rfl", assumes: [[SAFE]] },
   let_in_a_value: { lean: ": 1 = (open Classical in let t := (if Total then 1 else 1); t) := by simp", assumes: [[SAFE]] },
   function_of_a_proof: { lean: ": (fun (_ : Total) => 1) = fun _ => 1 := rfl", assumes: [[SAFE]] },
   structure_built_in_place: { lean: "(h : Total) : (World.mk 1 h).size = 1 := rfl", assumes: [[SAFE], [SAFE]] },
@@ -182,7 +193,7 @@ beforeAll(async () => {
   const dir = tempDir("tsl-statement-")
   const proofDir = join(dir, "proofs")
   mkdirSync(proofDir)
-  writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${TWICE}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
+  writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${TWICE}${DEEP}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
   const out = join(dir, "report.json")
   // The generated library holds a private definition between `viaSafe` and `safe` (the translator writes none today):
   // Lean names it `_private.…`, so a search by name stops there.
@@ -233,6 +244,20 @@ describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () 
       expect([h.kind, h.externals]).toEqual(["external", [SAFE]])
       expect(report.assumptions.find((a) => a.id === h.register)!.statement).toMatch(/it may be inside HidProofs\.Twice\d+ \(not followed\)$/)
     }
+  })
+
+  it("a statement whose walk fails counts whole as assuming, by a text of its own", () => {
+    expect(theorem("deep_mention").hypotheses).toEqual([])
+    const found = [["too_deep0", SAFE], ["too_deep1", "HidProofs.secret"]].map(([name, external]) => {
+      const t = theorem(name!)
+      expect(t.externals).toEqual([external])
+      expect(t.hypotheses.map((h) => [h.kind, h.externals])).toEqual([["external", [external]]])
+      return report.assumptions.find((a) => a.id === t.hypotheses[0]!.register)!.statement
+    })
+    expect(found).toEqual([
+      `a hypothesis on opaque external(s) ${SAFE.replace("TsLeanProject.External.", "")}: a part of the statement of HidProofs.too_deep0 about ${SAFE} that Lean cannot print; it may be inside Eq (not followed)`,
+      "a hypothesis on opaque external(s) HidProofs.secret: a part of the statement of HidProofs.too_deep1 about HidProofs.secret that Lean cannot print; it may be inside Eq (not followed)",
+    ])
   })
 
   it.each(Object.entries(ROWS))("%s", (name, row) => {

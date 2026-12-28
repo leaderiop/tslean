@@ -47,16 +47,20 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "aeb08a43ff0e03c1df1d2f1018fd60daf15a13bdd0e3e052a9c6227a144b8681"
+        "sha256": "f35fdc07bfed8a7f8ddc2cd2f0e8f8b636afea250933e26e4495e40dbb76076f"
       },
       "result": {
-        "exit": 0,
-        "diagnostics": [],
-        "lines": [
-          "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":8,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
-          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true}"
-        ]
+        "exit": 1,
+        "diagnostics": [
+          {
+            "file": "<introspection>/Introspect.lean",
+            "line": 1,
+            "column": 0,
+            "severity": "error",
+            "message": "object file '{{repo}}/.lake/build/lib/lean/TsLeanCorpus.olean' of module TsLeanCorpus does not exist"
+          }
+        ],
+        "lines": []
       }
     },
     {

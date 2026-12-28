@@ -84,7 +84,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "69ea13122aab23bcb5f8ab93c327ad8ac79912b1d5687ab0d9c0b9ab9de4fd98"
+        "sha256": "906bb744832466b2801e9443e3dfc4c08c4892ead51cd80e7c5862451cdc84f0"
       },
       "result": {
         "exit": 0,
