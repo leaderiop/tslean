@@ -333,7 +333,8 @@ describe("the door for one start (start.ts)", { timeout: 60_000 }, () => {
   it("the limit holds also when the shell before lake was killed and the parent is stopped", async () => {
     const pids = pidFile()
     const lake = fakeLake(`#!/bin/sh\ntrap '' TERM\necho "$PPID $$" >> ${pids}\nwhile :; do :; done\n`)
-    const { child, errors } = parent([programOf(DOORS[1], lake, "{ timeoutMs: 1000 }", `lean.build(cwd, [])`)])
+    // Long enough that the parent is stopped before its own limit, also on a busy machine.
+    const { child, errors } = parent([programOf(DOORS[1], lake, "{ timeoutMs: 5000 }", `lean.build(cwd, [])`)])
     try {
       await vi.waitFor(() => expect(pidsOf(pids), errors()).toHaveLength(2), { timeout: 30_000, interval: 5 })
       const [shell, own] = pidsOf(pids) as [number, number]
