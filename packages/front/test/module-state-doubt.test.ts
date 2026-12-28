@@ -25,9 +25,15 @@ async function project(files: Readonly<Record<string, string>>, onlyModule?: str
   scratch.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, "src", name)), { recursive: true })
-    writeFileSync(join(dir, "src", name), `${text}\n`)
+  // An installed package has a package.json. Without one its files count as the project's, unless a folder above the program happens to have
+  // one: then a row depends on where TMPDIR is.
+  const manifests = Object.keys(files).flatMap((name) => {
+    const at = /^(.*node_modules\/([^/@]+|@[^/]+\/[^/]+))\//.exec(name)
+    return at === null || `${at[1]}/package.json` in files ? [] : [[`${at[1]}/package.json`, JSON.stringify({ name: at[2], version: "1.0.0", types: "index.d.ts" })]]
+  })
+  for (const [name, text] of [...Object.entries(files), ...manifests]) {
+    mkdirSync(dirname(join(dir, "src", name!)), { recursive: true })
+    writeFileSync(join(dir, "src", name!), `${text}\n`)
   }
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir, ...(onlyModule === undefined ? {} : { onlyModule }) })
 }
