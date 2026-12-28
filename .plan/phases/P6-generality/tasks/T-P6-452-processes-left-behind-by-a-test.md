@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-444]
 human_gate: null
 touches:
+  - "packages/front/test/sweep-program-reuse.test.ts"
   - "scripts/lib/leftovers.mjs"
   - "scripts/lib/leftovers-global.mjs"
   - "scripts/lib/leftovers-setup.mjs"
