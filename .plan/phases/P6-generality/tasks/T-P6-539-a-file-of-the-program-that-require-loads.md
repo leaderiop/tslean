@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/test/node-modules-that-run-code.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "spec/changes/CCR-EL-541.md"
   - "spec/components/005-tsir-v0.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
@@ -63,7 +64,7 @@ Which outcomes change in the 703 programs, qadi, tempo and zod. Tell the coordin
 
 ## Acceptance criteria
 - [ ] Each form above is refused, and the message names the place
-- [ ] `require` of a harmless module of Node and of a package stays as it is
+- [ ] `require` of a harmless module of Node stays as it is. That of a package counts: the checker resolves no name in a `require`, and the name of the project or a linked folder is a file of the program (changed by obj-O1 while building; T-P6-521 can tell them apart by where the file lies)
 - [ ] Each changed recording, golden and census number has a cause
 - [ ] Hand-applied mutants of each new branch are killed
 - [ ] Step 89 green for both libraries

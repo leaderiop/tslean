@@ -2,20 +2,25 @@
 id: T-P6-543
 title: "A constant read on an import cycle has no value yet, and Lean gives it one"
 phase: P6
-lane: translate
+lane: front
 status: claimed
 owner: obj-O1
 claimed_at: 2026-12-28T18:30Z
 size: M
 priority: critical-path
-depends_on: []
+depends_on: [T-P6-539]
 human_gate: null
 touches:
-  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/src/lower/load-order.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/test/import-cycles.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/src/funs.ts"
-  - "packages/translate/src/program.ts"
-  - "packages/translate/test/module-cycle.test.ts"
+  - "spec/changes/CCR-EL-542.md"
+  - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
