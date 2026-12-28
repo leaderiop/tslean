@@ -377,6 +377,22 @@ describe("a branch that was begun before", () => {
     expect(world.changes("--proof", old).code).toBe(0)
   })
 
+  it("refuses an earlier state of what main has in other words, and says what to do", () => {
+    const world = newWorldBefore()
+    world.git("switch", "-q", "-c", "work")
+    world.row("spec/README.md", "1.3 (2026-12-19): CCR-EL-007 — T-P0-07 (x): the first words")
+    world.row("spec/a.md", "1.2 (2026-12-19): CCR-EL-007: §1")
+    const old = world.commit("the first state")
+    world.git("switch", "-q", "main")
+    world.row("spec/README.md", "1.3 (2026-12-19): CCR-EL-007 — T-P0-07 (x): the last words")
+    world.row("spec/a.md", "1.2 (2026-12-19): CCR-EL-007: §1")
+    world.commit("landed")
+    world.moveSpec()
+    world.git("switch", "-q", "work")
+    expect(world.changes("--take")).toMatchObject({ code: 3, out: expect.stringContaining("CCR-EL-007: only spec/README.md has a row, and no document; main has this change in other words") })
+    expect(world.git("rev-parse", "HEAD")).toBe(old)
+  })
+
   it("does not take a row that the branch edited or removed: it prints it and leaves it", () => {
     const { world } = begun((w) => {
       w.edit("spec/a.md", "CCR-EL-001: §1 says more", "CCR-EL-001: §1 says much more")

@@ -294,7 +294,7 @@ export function recordsOf(changes, { known, has, names }) {
     const tasks = [...new Set(rows.flatMap(({ text }) => tasksOf(text)))]
     if (rows.length === 0) faults.push(`${id}: ${[...docs.keys()].join(", ")} has a row and ${REGISTER} none`)
     else if (tasks.length === 0) faults.push(`${id}: the row in ${REGISTER} names no task after the id`)
-    if (docs.size === 0) faults.push(`${id}: only ${REGISTER} has a row, and no document`)
+    if (docs.size === 0) faults.push(`${id}: only ${REGISTER} has a row, and no document${known.has(id) ? "; main has this change in other words, so the branch holds an earlier state of it: leave its commits out, git rebase --onto <the last of them>, and take the rest" : ""}`)
     let name = id
     if (known.has(id)) {
       if (rows.length > 0 && !tasks.some((task) => known.get(id).has(task))) faults.push(`${id} is on main already, for ${[...known.get(id)].join(", ") || "another change"}, and here for ${tasks.join(", ") || "no task"}: this branch needs another number`)
