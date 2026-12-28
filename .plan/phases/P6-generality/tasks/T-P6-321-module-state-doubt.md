@@ -25,6 +25,8 @@ touches:
   - "fixtures/README.md"
   - "spec/components/005-tsir-v0.md"
   - "packages/translate/test/module-state-doubt.test.ts"
+  - "packages/translate/test/support/unsound-programs.ts"
+  - "packages/translate/test/unsound-programs.test.ts"
   - "packages/translate/test/fixtures/module-state-doubt/**"
   - "packages/translate/test/recorded/**"
   - "packages/front/test/module-init-names.test.ts"
@@ -178,3 +180,6 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - Corrects two numbers of the entry above, which I had written from memory and have now counted in the result files. The new guards had 36 mutants, not 38. 32 are killed, ten of them only after a row was added for each; the other four (not three) changed nothing, and their code is gone: a spread asked twice, a name that is missing asked for in two places, the texts of a template as an argument. They were judged in one pass over the programs of both tests, not one at a time.
 - Of the older mutants, the 29 whose text still exists ran again: 28 killed, N7 (a member of an object literal) after a new row. Seven had their code replaced by the new rule.
 - The golden has a new row for the static name `constructor` of 32 owners, not 31.
+
+### 2026-12-28T03:30Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)
+- `touches`: four programs of the unsound suite are refused beside a function that can write their class and give Node's value alone; the test takes that as an outcome of its own (asked by the coordinator).
