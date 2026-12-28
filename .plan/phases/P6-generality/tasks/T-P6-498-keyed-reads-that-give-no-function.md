@@ -3,7 +3,7 @@ id: T-P6-498
 title: "A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-28T13:18Z
 size: M
@@ -138,3 +138,18 @@ The attack of a868d9042a7000864 broke the forms of "What looks sound" as they we
 
 ### 2026-12-28T13:18Z · obj-O6 · todo → claimed
 - The first slice, a stated condition with a filter for visible calls (CCR-EL-508, CCR-EL-509), is on `tsl/O6-keyed-reads-entry`, on top of T-P6-497 and T-P6-461. They are not done yet; the coordinator ordered that the three land together, with step 89 green. The claim comes late: the work began before it.
+
+### 2026-12-28T23:59Z · obj-O6 · claimed → review
+- **Did**: a program with such reads that calls no value out of data in sight is accepted under one stated condition, `a:keyed-reads.<name>.1`, which lists every place and what is assumed of packages, and says too that no read gives code of Node that loads or runs code (CCR-EL-508, CCR-EL-509). What rests on it is counted apart in the report, the census and TSL-C3. An object with a `call`, `apply` or `bind` of its own counts as called.
+- **Since the approval of ae3355d20**, by the join with T-P6-467, 468, 522 and 427: (1) af183a398, a mistake of the join: every unit is asked whether it builds code, and the name in `import process from "node:process"` read as a use of the whole object, so twelve harmless rows of T-P6-522 were refused. An import and an `export { … }` are judged by what they take, as on main. (2) aba050744, three conditions about packages in `visible-calls.ts` whose mutants lived: without them no call of the fixtures, tempo, zod or qadi is judged otherwise, so they are gone, with a row for a constant that a package declares as `5` and that holds a text.
+- **Probes**: the 71 hand mutants on the final joined text: 70 killed. The one that lives is `declarations.length > 0` in `nameTraced`, accepted by the reviewer: a name without a declaration counts as global before that.
+- **The price, against main f74e14900**: tempo 67 extracted before and after, 51 declarations under the condition; zod 18 and 18, none; our fixtures 257 and 257, 9 under it; qadi 115 before and 103 after. The twelve: `Errors.ts` 8, `HydrationMetrics.ts` 2, `PortSpanEncode.ts` 1, `Signature.ts` 1. (On edfa463f3 they were fourteen of 117: main itself has lost two of them since.) Census of the libraries: TSL-C3 stays 26.48 %, 51 declarations under the condition.
+- **"At most 15 reads refuse" is NOT met**: in qadi 36 reads go on, at 32 places of 22 files, beside 225 calls of a value that the source does not show. The coordinator set a stated condition for this first slice; a shorter list and qadi's twelve are the next one. The refusal names the first read and the first call only.
+- **Two calls that qadi pays for**: `PortSpanEncode.ts:59` `Schema.decodeUnknownSync(schema)(lenient)`, and `Qadi.ts:158` `handler(asked).pipe`.
+- **The newsroom of qadi** (counted before the join, on 7e21b1eb6): as it stands it is refused whole (TSL-E007) on every head. With `allowJs` off, in a copy: 30 extracted and 241 refused on d36611994, 28 and 243 with this task; the two are the constants `metadata` (`app/layout.tsx:3`) and `config` (`proxy.ts:41`). 153 calls are not shown, 15 of them because three files (`processGlobal.ts`, `runtime.ts`, Next's `routes.d.ts`) declare something for all; T-P6-537 wins those back.
+- **Known gaps**, rows of `GAPS`, false under the condition and accepted with the entry: a store under a key nobody knows; a member that `Object.fromEntries` makes; `apply` taken out of `Reflect`; a function of the library that calls it, by `call`; the name of a method of the program. Of packages, rows of `ASSUMED`: one that hands out a value of the project under the name of its method; a member copied into an object of the project or of the package; one stored under a joined name; a package that makes its object anew from what stands under a key.
+- **Tree**: 8d514400be9414600aac2a76e14df25df9943278; base da2c48568 (tsl/O6-joint-1). Baseline-only: no. Branch `tsl/O6-joint-2`, commit dab30bcaf.
+- **Evidence, one time for the three tasks, on the joined tree**: step 89 (`run-check.mjs --step 89-generality-proofs 89-unsound-programs`; the partial run passed, exit 3 is what it says of every partial run): SemverProofs 27 of 27 PROVEN, TempoProofs 82 of 82 PROVEN, 20 of them under the condition of the keyed reads; the unsound programs 22 of 22 tests. `compare-outputs` against da2c48568: 31 of 723 programs changed, 17 new, 0 gone. In 30 of the 31 no declaration that both sides have changes its status; what differs is the new entries, rows that moved to a program of their own, the bodies whose rows were rewritten, numbers of entries and one sentence of a message. The 31st is tempo's own `tsconfig.json`, 69 extracted before and 18 after: it takes in the test files, and `ts-lean` refuses that project whole (TSL-E001, no `@types/node`). `record-tsir --check`: 496 recordings are what the front end gives. tsc 0, front hygiene ok.
+- **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21), the whole suites.
+- **Open**: the class of T-P6-461 is open until T-P6-490 is on main: a changed built-in prototype, `Object.prototype.toString` too, is its matter.
+- **Next**: `done` by the reviewer. Then a shorter list and qadi's twelve; then the cast in a module constant (TSL-E502).

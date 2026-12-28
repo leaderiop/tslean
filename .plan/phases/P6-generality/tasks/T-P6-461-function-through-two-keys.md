@@ -3,7 +3,7 @@ id: T-P6-461
 title: 'Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time'
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-28T04:03Z
 size: M
@@ -123,3 +123,12 @@ Most of them are in tempo, which is counted in two configurations: ordinary read
 ### 2026-12-28T04:03Z · obj-O6 · todo → claimed
 - Both tasks it depends on are written and joined on `tsl/O1-T457-T455`, not on main yet; this one is built on that branch. The count of instruction 4 comes first.
 - To the entry of T-P6-455 of today: `compare-outputs` changes only the text in 11 programs, not in 10.
+
+### 2026-12-28T23:59Z · obj-O6 · claimed → review
+- **Did**: what a key nobody knows reads out counts as any code where its value goes on, whatever is read and whatever its type says (CCR-EL-486). A test with `typeof` ends it. `packages/front/src/lower/function-through-a-key.ts`.
+- **On the joined tree**: `t427.ts#rec`, `numIdx`, `numTuple`, `recKey` and the whole of `t468.ts` read or write under such a key and would refuse the state of all the other unsound programs. They stand, unchanged, in `unsound-programs-any-code` and `unsound-programs-any-key`; `t468.ts` alone, because beside a call it no longer has Node's value when it runs alone. `optional-constant-of-an-arrow/read.ts` reads its lists at a written index.
+- **Tree**: 8d514400be9414600aac2a76e14df25df9943278; base da2c48568 (tsl/O6-joint-1). Baseline-only: no. Branch `tsl/O6-joint-2`, commit dab30bcaf.
+- **Evidence, one time for the three tasks, on the joined tree**: step 89 (`run-check.mjs --step 89-generality-proofs 89-unsound-programs`; the partial run passed, exit 3 is what it says of every partial run): SemverProofs 27 of 27 PROVEN, TempoProofs 82 of 82 PROVEN, 20 of them under the condition of the keyed reads; the unsound programs 22 of 22 tests. `compare-outputs` against da2c48568: 31 of 723 programs changed, 17 new, 0 gone. In 30 of the 31 no declaration that both sides have changes its status; what differs is the new entries, rows that moved to a program of their own, the bodies whose rows were rewritten, numbers of entries and one sentence of a message. The 31st is tempo's own `tsconfig.json`, 69 extracted before and 18 after: it takes in the test files, and `ts-lean` refuses that project whole (TSL-E001, no `@types/node`). `record-tsir --check`: 496 recordings are what the front end gives. tsc 0, front hygiene ok.
+- **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21), the whole suites.
+- **Open**: the class is NOT closed. A program that changes a built-in prototype (`Object.prototype.toString` too) is refused by T-P6-490's rule, which is not on main.
+- **Next**: `done` by the reviewer.

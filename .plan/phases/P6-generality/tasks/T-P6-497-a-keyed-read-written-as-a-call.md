@@ -3,7 +3,7 @@ id: T-P6-497
 title: "`Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-28T11:24Z
 size: S
@@ -69,3 +69,11 @@ Seven forms, each at the top of a file and in a function, 14 programs, all false
 
 ### 2026-12-28T11:24Z · obj-O6 · todo → claimed
 - Branch `tsl/O6-reflect-get`, on T-P6-461 (349928f97). Scope as the coordinator set it: the brothers too, in one table.
+
+### 2026-12-28T23:59Z · obj-O6 · claimed → review
+- **Did**: `Reflect.get`, the descriptions of members and their brothers are read as `o[k]` is; one table says of each built-in and each form of the syntax whether it can give Function, and each "yes" and "no" is run in Node (CCR-EL-507). A use of `Proxy`, and a definition that can show a hidden member, count as Function does.
+- **Tree**: 8d514400be9414600aac2a76e14df25df9943278; base da2c48568 (tsl/O6-joint-1). Baseline-only: no. Branch `tsl/O6-joint-2`, commit dab30bcaf.
+- **Evidence, one time for the three tasks, on the joined tree**: step 89 (`run-check.mjs --step 89-generality-proofs 89-unsound-programs`; the partial run passed, exit 3 is what it says of every partial run): SemverProofs 27 of 27 PROVEN, TempoProofs 82 of 82 PROVEN, 20 of them under the condition of the keyed reads; the unsound programs 22 of 22 tests. `compare-outputs` against da2c48568: 31 of 723 programs changed, 17 new, 0 gone. In 30 of the 31 no declaration that both sides have changes its status; what differs is the new entries, rows that moved to a program of their own, the bodies whose rows were rewritten, numbers of entries and one sentence of a message. The 31st is tempo's own `tsconfig.json`, 69 extracted before and 18 after: it takes in the test files, and `ts-lean` refuses that project whole (TSL-E001, no `@types/node`). `record-tsir --check`: 496 recordings are what the front end gives. tsc 0, front hygiene ok.
+- **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21), the whole suites.
+- **Open**: `apply` taken out of `Reflect` and `Array.from.call`, both accepted by the reviewer; they are rows of T-P6-498's `GAPS`, with the entry.
+- **Next**: `done` by the reviewer.
