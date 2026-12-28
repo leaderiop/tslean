@@ -84,6 +84,25 @@ export const DOCUMENT_READERS = [
   ["spec/process/", named("tests", "check-dod-table")],
   ["spec/subset/", named("tests", "run-check-known-failures")],
 ]
+/**
+ * The `script:` steps of the full check: their command, whether it starts Lean, and what they read. No record says what a script reads, so
+ * this is from their text. What else they read has no rule and asks for everything: src/, fixtures/apps/, fixtures/assumptions/.
+ */
+export const SCRIPT_STEPS = [
+  { command: ["node", "spec/scripts/check-contracts.mjs"], reads: ["Contracts/", ".reports/samples/", "proof/Proof/"] },
+  { command: ["node", "spec/scripts/check-source-maps.mjs"], reads: ["fixtures/golden/*.map.json", ".reports/dpg1/", "proof/Proof/"] },
+  { command: ["node", "spec/scripts/check-ir-doc.mjs"], reads: ["spec/components/002-effect-ir-v1.md"] },
+  { command: ["node", "--experimental-strip-types", "spec/scripts/verification-report.ts", "--validate"], lean: true, reads: ["Contracts/", "fixtures/golden/*.elir.json", "fixtures/golden/*.lean", "proof/Proof/", "lean/EffectLean/"] },
+  { command: ["node", "--experimental-strip-types", "spec/scripts/extraction-dashboard.ts"], lean: true, reads: ["fixtures/corpus/", "lean/EffectLean/", "packages/cli/src/lean/", "scripts/lib/lean-run.mjs"] },
+].map(({ command, lean = false, reads }) => ({ command, lean, reads: [...reads, command.find((word) => word.startsWith("spec/scripts/"))] }))
+const scriptSteps = (lean) => {
+  const steps = SCRIPT_STEPS.filter((step) => step.lean === lean)
+  return {
+    builds: lean, when: [...new Set(steps.flatMap(({ reads }) => reads))], reads: CODE,
+    run: ({ paths, everything }) => steps.filter(({ reads }) => everything || paths.some((file) => matchesAny(reads, file))).map(({ command }) => (lean ? queued(command) : command)),
+  }
+}
+
 const readersOf = (table) => ({ paths }) => {
   const files = runnable([...new Set(table.filter(([pattern]) => paths.some((file) => matchesAny([pattern], file))).flatMap(([, tests]) => tests))])
   return files.length === 0 ? [] : [queued(vitest(...files))]
@@ -250,6 +269,14 @@ export const CHECKS = [
   {
     name: "document-readers", seconds: 20, when: DOCUMENT_READERS.map(([pattern]) => pattern), reads: CODE, run: readersOf(DOCUMENT_READERS),
     why: "The same for documents and lists: their readers start no Lean, so nothing waits for its build.",
+  },
+  {
+    name: "script-steps", seconds: 6, ...scriptSteps(false),
+    why: "The scripts of the full check that hold the contracts, the source maps of the first extractor and the document of its IR against their files.",
+  },
+  {
+    name: "script-steps-lean", seconds: 60, ...scriptSteps(true),
+    why: "The same for the scripts that start Lean: the reports of the first proofs, and the corpus of the first extractor.",
   },
   {
     name: "gate-readers", seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,

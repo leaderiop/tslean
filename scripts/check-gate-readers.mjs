@@ -19,7 +19,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkProfile, excludedTests } from "./lib/check-profile.mjs"
 import { pick, unknownPaths } from "./lib/gate-rules.mjs"
-import { git, keyMaker, lookUp, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
+import { committed, git, keyMaker, lookUp, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
 
 /** Sources, tests and the plan: their rules are of folders, and what they leave to the sentinel is said by `leftToTheSentinel`. */
 const NO_DATA = /^(?:packages\/[^/]+\/(?:src|test)|scripts|lean|proof|tests|features|\.plan|\.tasks)\//
@@ -55,6 +55,19 @@ export function leftOut(tracked, records, { choose = pick, unknown = unknownPath
   })
 }
 
+/** Code that decides which data a test reads. */
+const DECIDES = /^(?:packages\/[^/]+\/(?:src|test)|scripts|spec\/scripts|src|tests|features)\//
+
+/**
+ * Whether what a record says was read is what this tree reads: the record fits this tree, or it was made at a commit whose code is the same.
+ * One of another branch can name a file that only the code there reads. `commitTree(commit)` gives the files of a commit, or null.
+ */
+export function speaksForTree({ fits, commit, looks }, tree, commitTree) {
+  if (fits) return true
+  const there = /^[0-9a-f]{40}$/.test(commit ?? "") ? commitTree(commit) : null
+  return there !== null && looks.filter((file) => DECIDES.test(file)).every((file) => there.state(file) === tree.state(file))
+}
+
 /** The records of the test files of `root` that say what they read in this tree. */
 export async function recordsHere(root, directory, any = false) {
   const tree = worktree(root)
@@ -62,8 +75,8 @@ export async function recordsHere(root, directory, any = false) {
   // Those the profile leaves out run in no check, so the gate cannot choose them either.
   const excluded = excludedTests(checkProfile())
   const files = [...(await testFiles(root)).keys()].filter((file) => !excluded.includes(file))
-  const found = files.map((file) => [file, lookUp(directory, file, tree, keyOf)]).map(([file, { record, none, known }]) => [file, record ?? (none !== undefined || (any && known?.self === tree.state(file)) ? known : null)])
-  return { files, records: new Map(found.filter(([, record]) => record !== null)) }
+  const found = files.map((file) => [file, lookUp(directory, file, tree, keyOf)]).map(([file, { record, none, known }]) => [file, record !== undefined ? { ...record, fits: true } : (none !== undefined || (any && known?.self === tree.state(file)) ? known : null)])
+  return { files, tree, records: new Map(found.filter(([, record]) => record !== null)) }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -71,15 +84,32 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const directory = recordDirectory()
   if (directory === null) console.log("check-gate-readers: nothing compared: there are no records here")
   else {
-    const { files, records } = await recordsHere(root, directory, process.argv.includes("--any"))
+    const { files, records, tree } = await recordsHere(root, directory, process.argv.includes("--any"))
     const missing = leftOut(git(root, ["ls-files", "-z"]).split("\0").filter(Boolean), records)
     const compared = `${records.size} of ${files.length} test files have a record that counts`
-    if (missing.length === 0) console.log(`check-gate-readers: ok: the gate chooses every known reader of a data file (${compared})`)
+    const byTest = new Map()
+    for (const { file, tests } of missing) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
+    const trees = new Map()
+    const commitTree = (commit) => {
+      try {
+        if (!trees.has(commit)) trees.set(commit, committed(root, commit))
+      } catch {
+        trees.set(commit, null) // not in this repository any more
+      }
+      return trees.get(commit)
+    }
+    let red = 0
+    for (const [test, read] of byTest) {
+      const record = records.get(test)
+      const said = `${test} reads ${read.slice(0, 3).join(", ")}${read.length > 3 ? ` and ${read.length - 3} more` : ""}, and the gate does not run it when they change`
+      if (speaksForTree(record, tree, commitTree)) {
+        red += 1
+        console.error(`check-gate-readers: ${said}`)
+      } else console.log(`check-gate-readers: NOT JUDGED: in ${record.root} at ${record.commit} ${said}. The code there is not the code here, so this says nothing about this tree; the full check judges it`)
+    }
+    if (red === 0) console.log(`check-gate-readers: ok: the gate chooses every known reader of a data file (${compared}${byTest.size === 0 ? "" : `, ${byTest.size} not judged`})`)
     else {
-      const byTest = new Map()
-      for (const { file, tests } of missing) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
-      for (const [test, read] of byTest) console.error(`check-gate-readers: ${test} reads ${read.slice(0, 3).join(", ")}${read.length > 3 ? ` and ${read.length - 3} more` : ""}, and the gate does not run it when they change`)
-      console.error(`check-gate-readers: ${missing.length} data files. Add each test to the row of its files in DATA_READERS (scripts/lib/gate-rules.mjs), or give the file no rule: then it asks for every check (${compared}).`)
+      console.error(`check-gate-readers: ${red} test files. Add each to the row of its files in DATA_READERS (scripts/lib/gate-rules.mjs), or give the files no rule: then they ask for every check (${compared}).`)
       process.exitCode = 1
     }
   }
