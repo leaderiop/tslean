@@ -84,6 +84,7 @@ touches:
   - "packages/translate/test/externals.test.ts"
   - "scripts/check-corpus-sourcemaps.mjs"
   - "scripts/tsl-census-e2e.mjs"
+  - "tests/pipe-12-lean-scripts.test.ts"
   - "packages/tsir/src/builtins/throws.ts"
   - "packages/tsir/test/built-ins-that-cannot-throw.test.ts"
   - "packages/front/test/no-prototype.test.ts"
