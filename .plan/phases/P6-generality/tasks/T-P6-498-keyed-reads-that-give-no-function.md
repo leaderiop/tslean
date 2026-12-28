@@ -54,6 +54,7 @@ The refusal names the first read only. Whoever has 31 finds them one by one: say
 ## Acceptance criteria
 - [ ] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result; a form that does not hold is not accepted, and the reason stands here
 - [ ] The refusal says how many reads there are, and names the first form as a way out
-- [ ] qadi and tempo are counted before and after
+- [ ] The measure of success is qadi: 31 reads that refuse, 16 of them of the three forms, 14 of 117 lost. After this task at most 15 reads refuse, and the entry says how many of the 14 a user gets back with how many lines
+- [ ] tempo is counted before and after (51 lost in each config, 28 lines bring them back)
 
 ## Handoff notes

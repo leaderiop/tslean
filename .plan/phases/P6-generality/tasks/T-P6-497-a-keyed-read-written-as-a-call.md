@@ -3,9 +3,9 @@ id: T-P6-497
 title: "`Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-28T11:24Z
 size: S
 priority: critical-path
 depends_on: [T-P6-461]
@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/lower/function-through-a-key.ts"
   - "packages/front/test/support/function-keys.ts"
   - "packages/front/test/function-through-a-key.test.ts"
+  - "packages/front/src/lower/syntax-shape.ts"
+  - "packages/translate/test/recorded/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/**"
 kpis: [TSL-S2]
@@ -45,13 +47,18 @@ Seven forms, each at the top of a file and in a function, 14 programs, all false
 ## Instructions
 1. The programs as rows of `function-keys.ts`, red.
 2. One rule for the read and not a second one: such a call is a read under a key, and `KeyReads` judges where its value goes on, as for `o[k]`. The answer that asks the type of the first argument goes.
-3. A sweep over the ways to write the call × the ways to hide the class × where the value goes on.
-4. Count the real projects. In qadi `Reflect.get(frame.container, …)` of `JsonHazard.ts` is one such read.
+3. Its brothers, in one table: every built-in and every form of the syntax that reads a member under a key it is given, or gives members back, with "may give Function", yes or no, and a reason for each: `Object.values`, `Object.entries`, `Object.getOwnPropertyDescriptors`, `Object.assign`, `Reflect.apply`, the functions that `JSON` calls, a pattern with a computed key, a spread. The table decides, and no special case beside it.
+4. A sweep over the ways to write the call × the ways to hide the class × where the value goes on.
+5. Count the real projects. In qadi `Reflect.get(frame.container, …)` of `JsonHazard.ts` is one such read.
 
 ## Acceptance criteria
 - [ ] No program of the sweep keeps a theorem that Node refutes
 - [ ] `Reflect.get(o, k)` and `o[k]` get the same answer in every row that has both
+- [ ] Every "no" of the table has a program that shows it in Node
 - [ ] The refusal names the read and a way out that works, as a row
 - [ ] The loss in the real projects is counted
 
 ## Handoff notes
+
+### 2026-12-28T11:24Z · obj-O6 · todo → claimed
+- Branch `tsl/O6-reflect-get`, on T-P6-461 (349928f97). Scope as the coordinator set it: the brothers too, in one table.
