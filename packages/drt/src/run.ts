@@ -1592,7 +1592,9 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
         // A parameter type without a form (T-VAL-06): the codec's refusal text, which the
         // translator's oracle entry carries for the same type; the generator's own
         // refusals (a raw position, no finite value) keep their wording.
-        notRun.push({ key: fn.key, exported: true, reason: failure instanceof TslValueError ? `no oracle: ${failure.reason}` : `no generator: ${failure instanceof Error ? failure.message : String(failure)}` })
+        const why = failure instanceof Error ? failure.message : String(failure)
+        const reason = failure instanceof TslValueError ? `no oracle: ${failure.reason}` : `no generator: ${/^Maximum call stack/.test(why) ? `no value could be drawn, a parameter's type is too deep (${why})` : why}`
+        notRun.push({ key: fn.key, exported: true, reason })
       }
     }
   }

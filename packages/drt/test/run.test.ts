@@ -342,7 +342,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
       functions: [fn("echo", [{ k: "ref", decl: "t:fx#C0" as TypeId }], NUM), fn("quarter", [NUM], NUM)],
       codec: valueCodec(typeTable([...decls, ...chain])), oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test",
     })
-    expect(report.notRun).toEqual([{ key: "v:fx.ts#echo", exported: true, reason: "no generator: Maximum call stack size exceeded" }])
+    expect(report.notRun).toEqual([{ key: "v:fx.ts#echo", exported: true, reason: "no generator: no value could be drawn, a parameter's type is too deep (Maximum call stack size exceeded)" }])
     expect(report.totals.compared).toBe(1)
   }, 120000)
 
