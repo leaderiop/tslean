@@ -3,7 +3,7 @@ id: T-P6-351
 title: "A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-27T20:55Z
 size: S
@@ -60,9 +60,9 @@ const heldStrict: (n: number) => number = strict
 2. One answer for the error type of a constant, read by the definition, by a reference that carries its type and by the lift of a call.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/constant-holding-a-declared-thrower.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/constant-holding-a-declared-thrower.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -73,3 +73,20 @@ const heldStrict: (n: number) => number = strict
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/var.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-28T01:16Z · obj-O6 · claimed → review
+- Did: one answer for the error type of a constant, `scope.ts#errorTypeOfDeclaration`: the one of the functions it holds, itself or through other constants. The definition (`declarationScope`), a reference that carries its type (`expr/narrowing.ts#optionRef`) and the lift of a call (`effect.ts#effectCallLift`) read it. A constant that holds functions that throw at two types is refused, `TSL-E500`, naming one function of each. EL-COMP-008 says so (CCR-EL-465).
+- Acceptance:
+  - `packages/translate/test/constant-holding-a-declared-thrower.test.ts` → passed, on the rebased head, with Node against `#guard`s; it was red before the change
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files; `gen-tsir-goldens.mjs --check` → exit 0, 53
+  - 23 affected test files on the head of T-P6-353 below → 431 passed, 3 failed. The three are of the old train below, not of these commits: two recordings made stale by its rebase (`name-capture`), and `hidden-arguments.test.ts` missing from a list. Its owner says that the first is repaired on `tsl/train-second` and repairs the second.
+- Tree: 2a22b60f5f4fb896f62c007fc59efb0536066cdf, commit 10a4538a1 of `tsl/O6-optional-constant`, on T-P6-350 (cffbc6d3a, 914723cdc), on 6d2763eaf, an old head of the second train. It is not on main, and is rebased once, when that train has its final head.
+- Outputs: `compare-outputs --base` that head, for T-P6-350, 351 and 353 together: see the handoff of T-P6-353.
+- Baseline-only: no full run (§9.2).
+- Probes: 11 hand mutants, 11 killed, before the rebase.
+- Regenerated artifacts: one recording.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: none.
+- Open: `record-tsir --check` has not finished on this base; it is to run after the rebase, as are the affected files.
+- Next: a review of the commit; its code does not depend on the rebase but in `scope.ts`, where the train renamed `leanType` to `typeText`.
