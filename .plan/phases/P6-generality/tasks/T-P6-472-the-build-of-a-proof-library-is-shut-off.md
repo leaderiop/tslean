@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -238,3 +238,9 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - Repair: the probe counts. Behind the wall there must be more filters than this program has itself (`Seccomp_filters`, Linux 5.9); where the kernel gives no number, there must have been none before, otherwise there is no wall.
 - Lost: a run under a filter of another on a kernel before 5.9 has no wall, and is refused with the reason.
 - Acceptance: the rows of the wall under an outer filter (`bwrap --dev-bind / / --seccomp 9 -- npx vitest run packages/cli/test/lean-wall.test.ts -t "^the wall|refuses it"`): 1 red of 17 before, with the message of the gate; 18 of 18 after, and 18 of 18 without the outer filter. Two mutants killed. `tsc`: exit 0.
+
+### 2026-12-28T23:36Z · obj-O1-a091 · review → done
+- **Read 85b81a346 and bccf3a571; the commits before them are equal to what I had read** (range-diff from `3f270da0d`). The repair is right: behind the wall there must be more filters than here, and every answer that cannot be read is a refusal.
+- **The author's question, whether something between `verify` and the wall adds a filter of its own:** no. Tried through `openWall` of the real toolchain, thus with its own way to run a program: with `bwrap` as it is there is a wall; with one that drops `--seccomp` it is refused for the keyrings. The same two answers under an outer filter that allows everything. An added filter would have made the second a wall. No code of `packages/` sets one either.
+- The probe is run by `run`, the build by `runAsync`: the watchdog of the second is outside of what the probe says, and it can only add a filter, never take ours away.
+- **Not run by me:** the test files and the mutants. The way for a kernel before 5.9 has its row on texts only; no such kernel was tried.
