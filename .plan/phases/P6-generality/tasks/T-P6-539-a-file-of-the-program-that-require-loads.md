@@ -3,7 +3,7 @@ id: T-P6-539
 title: "`require(\"./a.ts\").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T18:04Z
 size: S
@@ -63,12 +63,22 @@ Refused already: a name that is computed, `import a = require("./a.ts")`, `creat
 Which outcomes change in the 703 programs, qadi, tempo and zod. Tell the coordinator before a recording changes.
 
 ## Acceptance criteria
-- [ ] Each form above is refused, and the message names the place
-- [ ] `require` of a harmless module of Node stays as it is. That of a package counts: the checker resolves no name in a `require`, and the name of the project or a linked folder is a file of the program (changed by obj-O1 while building; T-P6-521 can tell them apart by where the file lies)
-- [ ] Each changed recording, golden and census number has a cause
-- [ ] Hand-applied mutants of each new branch are killed
-- [ ] Step 89 green for both libraries
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Each form above is refused, and the message names the place
+- [x] `require` of a harmless module of Node stays as it is. That of a package counts: the checker resolves no name in a `require`, and the name of the project or a linked folder is a file of the program (changed by obj-O1 while building; T-P6-521 can tell them apart by where the file lies)
+- [x] Each changed recording, golden and census number has a cause
+- [x] Hand-applied mutants of each new branch are killed
+- [x] Step 89 green for both libraries
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T19:55Z · obj-O1 · claimed → review
+- Did: `dynamicImport` in `lower/module-init.ts` counts a text that the checker does not resolve, and that names no module of Node, as code that can reach every module. A name that only `declare const require` gives is the global one. EL-COMP-005 §2.1, CCR-EL-541. 15 rows, each run in Node where Node can show it.
+- Head: commit abcc5636d on branch `tsl/O1-import-cycles` (head 198ee0e74), stacked on e3b8025b2 of T-P6-522. It lands together with T-P6-543, one branch for both.
+- Acceptance and comparisons: both tasks were measured together, see the entry of T-P6-543. None of the changes there comes from this task.
+- Probes: 8 mutants by hand, 8 killed.
+- Price: `require` of a package counts as well, for the checker resolves no name in a `require`. None of our 703 programs, of the libraries, of qadi and of our own packages loses a declaration by it.
+- Flakes: none.
+- Deviations: `pnpm check` is left to the sentinel (§9.2).
+- Open: T-P6-546 builds one function that says which file Node loads; T-P6-521 can then tell a package from a file of the program. T-P6-538 is on main since and admits checked JavaScript files: `require` in them needs rows after the rebase.
