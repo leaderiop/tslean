@@ -62,6 +62,38 @@ export const twiceGiven = (n: number): number => {
   const u: C = { k: "c", x: n }
   return val({ ...u, ...(n > 0 ? { k: "c" as const } : { k: "d" as const, y: 1 }), ...(n > 1 ? { k: "d" as const, y: 2 } : { x: 5 }) })
 }
+/** The checker gives a literal with an empty list no type of the program: its place gives it the union. */
+export interface Leaf { readonly t: "leaf"; readonly n: number; readonly kids: readonly number[] }
+export interface Node { readonly t: "node"; readonly n: number; readonly kids: readonly number[]; readonly w: number }
+export type Tree = Leaf | Node
+const total = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0)
+const sum = (t: Tree): number => (t.t === "leaf" ? t.n + total(t.kids) : 100 * t.n + t.w + total(t.kids))
+export const emptyList = (n: number): number => {
+  const rest = { n }
+  const t: Tree = { ...rest, kids: [], ...(n > 1 ? { t: "leaf" } : { t: "node", w: 4 }) }
+  return sum(t)
+}
+export const emptyListAfter = (n: number): number => {
+  const leaf: Leaf = { t: "leaf", n, kids: [n] }
+  const t: Tree = { ...leaf, ...(n > 1 ? { t: "node", w: 6 } : { n: 9 }), kids: [] }
+  return sum(t)
+}
+export const list = (n: number): number => {
+  const leaf: Leaf = { t: "leaf", n, kids: [n] }
+  const t: Tree = { ...leaf, ...(n > 1 ? { t: "node" as const, w: 6 } : { n: 9 }), kids: [n, ...leaf.kids, 3] }
+  return sum(t)
+}
+/** Everything that only reads may stand in both arms. */
+export interface Part { readonly k: "part"; readonly n: number; readonly text: string; readonly point: { readonly at: number }; readonly on: boolean; readonly odd: number }
+export interface Full { readonly k: "full"; readonly n: number; readonly text: string; readonly point: { readonly at: number }; readonly on: boolean; readonly odd: number; readonly w: number }
+export type Shape = Part | Full
+const size = (s: Shape): number => (s.k === "full" ? 1000 * s.w + s.text.length + s.point.at + s.odd + (s.on ? 5 : 0) : s.text.length + s.point.at + s.odd + (s.on ? 5 : 0))
+export const everyRead = (n: number): number => {
+  const a = { n }
+  const m = n > 2 ? undefined : n
+  const s: Shape = { ...a, ...(n > 1 ? { k: "full" as const, w: 2 } : { k: "part" as const }), text: `${n}!`, point: { at: a.n }, on: !(n === 1) && typeof m === "number", odd: m === undefined ? 7 : m }
+  return size(s)
+}
 /** No type is written: the literal has the union that the checker gives it. */
 const inferred = (n: number) => ({ ...(n > 1 ? { k: "v" as const, v: n } : { k: "e" as const, e: "abc" }), z: 1 })
 export const unwritten = (n: number): number => {

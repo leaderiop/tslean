@@ -47,6 +47,10 @@ export function isPlainRead(expr: TsirExpr): boolean {
       return expr.parts.every(isPlainRead)
     case "assumeCast":
       return isLiteralAsItself(expr)
+    case "array":
+      return expr.items.every((item) => isPlainRead(item.value))
+    case "object":
+      return expr.fields.every((field) => isPlainRead(field.value))
     default:
       return isTotalPure(expr)
   }

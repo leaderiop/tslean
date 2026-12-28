@@ -175,8 +175,9 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const present = at === undefined ? undefined : presentType(ctx, at)
     const union = present?.k === "ref" ? declarations(ctx.types).get(present.decl) : undefined
     if (present !== undefined && union?.k === "union") {
-      return literalAtUnion(ctx, node, sources, present, union)
-        ?? refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where a source beside them calls a function or one side has a key that its member does not declare — write the conditional outside: `c ? { … } : { … }`")
+      const literal = literalAtUnion(ctx, node, sources, present, union)
+      if (literal !== undefined) return landsIf("refusal" in typed, literal)
+      if ("type" in typed) return refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where a source beside them calls a function or one side has a key that its member does not declare — write the conditional outside: `c ? { … } : { … }`")
     }
     if ("refusal" in typed) return refuseType(ctx, typed)
   }
