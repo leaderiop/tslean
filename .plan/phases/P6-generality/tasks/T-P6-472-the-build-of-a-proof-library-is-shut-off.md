@@ -19,6 +19,8 @@ touches:
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/**"
+  - "packages/cli/src/report.ts"
+  - ".github/workflows/check.yml"
   - "docs/cli.md"
   - "docs/getting-started.md"
   - "spec/README.md"
@@ -55,6 +57,10 @@ Study first, and put the result here before anything is built.
 - [ ] The study: for each way, what it stops, on which systems it is there (also in a container and on CI, where user namespaces can be off), and its cost for a build
 - [ ] Rows with a real `verify` for both programs above, red before the change
 - [ ] The entry `b:proof-library-build` and the spec say what applied in this run and what is still open
+- [ ] Three rows, each shown to do its harm without the wall first, with harmless marks in a folder of the test: a library that changes the toolchain, `node_modules` or our program; one that leaves a process behind; one that asks `systemd --user` to start something
+- [ ] The verdict line and the summary say "proof library built without isolation" where that is so, and the JSON report has a field: which way applied (`bwrap`, second user, none) and why not a better one
+- [ ] The option that asks for a wall fails for every way but a real wall, and when the probe cannot tell; our CI uses it, tried on `ubuntu-latest`
+- [ ] The time on a large library, with and without the wall
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -90,3 +96,11 @@ Tried with a library of one module, Lean 4.34.0, Linux 7.2 (Fedora 44). Its buil
 2. Where that is refused and `verify` is root in a container: another user, ended as a whole. Otherwise: the process group is ended, as today.
 3. The way is tested by a probe before each run, not guessed from the system. `b:proof-library-build` says which of the three applied, and what is open. An option makes `verify` fail without a wall; our own CI uses it.
 4. The reading of the compiled files behind a wall, with an export as text, is a slice of its own.
+
+### 2026-12-28T06:24Z · obj-O1 · the coordinator's decisions on the study
+- The proposal 1 to 4 stands.
+- A theorem stays PROVEN without a wall, but the reader must see it without the register: in the verdict line, in the summary and in a field of the report. A theorem that needs no library of the user stays plain PROVEN.
+- No silent step down: when `bwrap` is there and the probe fails, the reason is printed. No setting of the system is changed for the user; the message names the command at most.
+- Packages are fetched in a step of its own before the build, behind its own wall, with the network open. If that grows, it becomes a task.
+- The reading of the compiled files is T-P6-474.
+- It is built on the landed T-P6-465. T-P6-467 comes first.

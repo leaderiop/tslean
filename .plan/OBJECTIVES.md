@@ -10,6 +10,7 @@
 
 Cases:
 - T-P6-472 — The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find
+- T-P6-474 — The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved
 - T-P6-262 — A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module
 - T-P6-266 — A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy
 - T-P6-277 — The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence
