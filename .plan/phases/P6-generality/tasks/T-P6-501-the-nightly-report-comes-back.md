@@ -8,7 +8,7 @@ owner: obj-O1-rev-401
 claimed_at: 2026-12-28T11:39Z
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P6-500]
 human_gate: null
 touches:
   - ".github/workflows/nightly.yml"
@@ -22,6 +22,10 @@ touches:
   - "scripts/lean-canary.sh"
   - "scripts/lean-canary-known.txt"
   - "tests/lean-canary.test.ts"
+  - "scripts/ts-canary.sh"
+  - "scripts/ts-canary-known.txt"
+  - "scripts/canary-known.mjs"
+  - "tests/ts-canary.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: []
@@ -61,3 +65,6 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
 
 ### 2026-12-28T11:56Z · obj-O1-rev-401 · plan amendment
 - Instruction 5 and its three files, by the coordinator's word: the Lean canary alone would keep every night red until the upgrade.
+
+### 2026-12-28T12:07Z · obj-O1-rev-401 · plan amendment
+- One rule for the known failure of both canaries, by the coordinator's word: the TypeScript canary names T-P6-505. Stands on T-P6-500's branch; both land together.
