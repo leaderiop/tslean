@@ -3,7 +3,7 @@ id: T-P6-473
 title: "A name or a text in a printed statement that looks like another one shows which characters it has"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T09:05Z
 size: S
@@ -27,6 +27,10 @@ touches:
   - "THIRD_PARTY_NOTICES.md"
   - "spec/changes/CCR-EL-502.md"
   - "packages/cli/src/lean/visible.ts"
+  - "packages/cli/src/lean/scenario.ts"
+  - "packages/cli/src/lean/recorded.ts"
+  - "packages/cli/src/lean/recording.ts"
+  - "scripts/lean-scenarios.mjs"
   - "scripts/check-lean-seam.mjs"
 kpis: [TSL-S2]
 adrs: []
@@ -57,6 +61,7 @@ T-P6-469 refuses a name that Lean's parser does not read back as itself. These r
 1. A character that is not seen or changes the direction of the text (the Unicode categories Cc, Cf, Zl, Zp, and spaces other than U+0020) is printed as `\u{…}` wherever the report prints a statement, a name or a hypothesis.
 2. A name with a letter that looks like another one has its characters beside it, as compilers do. Greek letters, indices and `ℕ` are in most proofs and stay as they are; the capitals that look like Latin ones (`Α Β Ε Ζ Η Ι Κ Μ Ν Ο Ρ Τ Υ Χ`), `ο` and the Kelvin sign are the ones to show.
 3. Take the list of letters from Unicode's table of confusables, with its version, and not by hand.
+4. (Added 2026-12-28 on the coordinator's order.) `scripts/lean-scenarios.mjs --write` records nothing while the library of the repository is not built from its sources as they are, and leaves a scenario as it is when a run ended for a reason that is no answer of Lean. Found here: recorded after a rebase and before a build, `broken-proof` had "no such file" as its expected answer.
 
 ## Acceptance criteria
 - [ ] Rows with a real `verify`: `Νat`, a Cyrillic letter, a character without width, a direction mark in a name and in a string
@@ -69,3 +74,11 @@ T-P6-469 refuses a name that Lean's parser does not read back as itself. These r
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28 — obj-O9 — claimed → review
+- Branch: `tsl/T-P6-473`, on `tsl/T-P6-469` at 5a9f1d7ff; it goes onto main after T-P6-469.
+- The audit refuses a name that a reader would take for another one of the same libraries or of Lean, and a bound name that looks like another one of its declaration or a constant that this one uses (`lookalike-name`). The shapes come from Unicode's confusables.txt 18.0.0. A direction mark in a name counts as not readable. Characters that are not seen are printed as `\u{…}`.
+- Checked at 2fe0c7f7c: five quick checks green; 35 test files, 33 green at first, the other two after a repair (56 tests). The corpus report is unchanged. The audit of TsLeanProofs takes about 2.5 s more processor time.
+- Hand mutants: 21, all killed; 17 of them were judged by the Lean libraries of the rows directly, not through the test file.
+- Instruction 4: three rows in `lean-scenarios.test.ts` (30 passed); tried with a changed source of the library: exit 1, nothing written.
+- Open: `axiom-audit.test.ts` as a whole and the quick checks on the last head, after the timed run of T-P6-493.
