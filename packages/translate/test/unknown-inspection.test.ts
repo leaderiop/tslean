@@ -7,6 +7,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -15,8 +16,8 @@ const recorded = recordings(import.meta.url)
  * onto the carrier `TsLean.Unknown`, every row run in Node (this process imports the fixture) and checked by a `#guard`
  * in the real Lean compiler. The values cover every constructor and every `other` tag (a `Date`, a `Map`, a class
  * instance: `object`; a function; a symbol; a bigint): `isPlainObject` agrees with JavaScript on all of them, a class
- * instance and `null` included. A row marked `orModelFailure` is one whose answer needs what the carrier erases (the
- * identity of two objects, under R-Identity): Lean may only fail the model there, never answer otherwise than Node.
+ * instance and `null` included. A row marked `fails` is one whose answer needs what the carrier erases (the
+ * identity of two objects, under R-Identity): Lean fails there with `unsupported`.
  * `containsValue`'s string branch is the call form `String.includes` (T-P0-78, `TsLean.JsString.includes`, a search over
  * UTF-16 code units): its rows pair strings with astral characters, both halves of a surrogate pair, lone surrogates and
  * the empty needle. `k in v` over the carrier (T-P0-77) is `TsLean.Unknown.hasProperty`, run at every value and at own,
@@ -110,7 +111,7 @@ const CONTAINS_STRINGS: readonly string[] = ["", "a", "ab", "b", "\u{1F600}", "\
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  readonly orModelFailure?: true
+  readonly fails?: true
 }
 
 const ROWS: readonly Row[] = [
@@ -120,13 +121,13 @@ const ROWS: readonly Row[] = [
   ...VALUES.map((v) => ({ fn: "isMissing", args: [v] })),
   ...VALUES.map((v) => ({ fn: "numberOr", args: [v, -1] })),
   ...VALUES.map((v) => ({ fn: "flagOf", args: [v] })),
-  ...VALUES.map((v) => ({ fn: "keysOf", args: [v], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) })),
-  ...VALUES.flatMap((v) => ["a", "0", "toString", "zz"].map((k) => ({ fn: "hasKey", args: [v, k], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) }))),
+  ...VALUES.map((v) => ({ fn: "keysOf", args: [v], ...(opaqueObject(v) ? { fails: true as const } : {}) })),
+  ...VALUES.flatMap((v) => ["a", "0", "toString", "zz"].map((k) => ({ fn: "hasKey", args: [v, k], ...(opaqueObject(v) ? { fails: true as const } : {}) }))),
   ...VALUES.map((v) => ({ fn: "kindOf", args: [v] })),
   // `k in v` over the carrier narrowed to an object (T-P0-77): every value, every key; a model failure only where the
   // carrier erased the answer.
-  ...VALUES.flatMap((v) => IN_KEYS.map((k) => ({ fn: "hasKeyIn", args: [v, k], ...(inErased(v) ? { orModelFailure: true as const } : {}) }))),
-  ...[...VALUES, { b: 1 }].flatMap((v) => ["hasA", "hasAParen", "localHasA", "unionIn", "keysIfA"].map((fn) => ({ fn, args: [v], ...(inErased(v) ? { orModelFailure: true as const } : {}) }))),
+  ...VALUES.flatMap((v) => IN_KEYS.map((k) => ({ fn: "hasKeyIn", args: [v, k], ...(inErased(v) ? { fails: true as const } : {}) }))),
+  ...[...VALUES, { b: 1 }].flatMap((v) => ["hasA", "hasAParen", "localHasA", "unionIn", "keysIfA"].map((fn) => ({ fn, args: [v], ...(inErased(v) ? { fails: true as const } : {}) }))),
   // Reads narrowed to `null`, `undefined` and the literal `"a"` (a user predicate): the value the program holds.
   ...[...VALUES, "a", "b"].flatMap((v) => ["nullBack", "undefBack", "litBack"].map((fn) => ({ fn, args: [v] }))),
   // Reads narrowed to the number literal `1` and the boolean literal `true` (`v is 1`, `v is true`): extracted at the
@@ -154,12 +155,12 @@ const ROWS: readonly Row[] = [
   ...[null, "a", 1].map((xs) => ({ fn: "snFound", args: [xs, 1] })),
   // `includes` (SameValueZero): NaN finds NaN, -0 finds 0, a string never finds a number; two objects need identity.
   ...[[1, "a", null], [Number.NaN], [0], [], [undefined], [true, 2]].flatMap((xs) => [1, "a", null, Number.NaN, -0, undefined, true, "1"].map((n) => ({ fn: "containsValue", args: [xs, n] }))),
-  { fn: "containsValue", args: [[{}], {}], orModelFailure: true },
-  { fn: "containsValue", args: [[[1]], [1]], orModelFailure: true },
+  { fn: "containsValue", args: [[{}], {}], fails: true },
+  { fn: "containsValue", args: [[[1]], [1]], fails: true },
   { fn: "containsValue", args: [[{}, 1], 1] },
   // Two fractions are one erased `frac`: SameValueZero of two is undecided (a model failure, never Node's other answer);
   // an integer never equals a fraction.
-  ...[0.5, 0.25].map((n) => ({ fn: "containsValue", args: [[0.5], n], orModelFailure: true as const })),
+  ...[0.5, 0.25].map((n) => ({ fn: "containsValue", args: [[0.5], n], fails: true as const })),
   { fn: "containsValue", args: [[0.5], 1] },
   { fn: "containsValue", args: [[1], 0.25] },
   { fn: "containsValue", args: [[0.25, 1], 1] },
@@ -171,7 +172,7 @@ const ROWS: readonly Row[] = [
     [{ a: { b: 1 } }, "a.b"], [{ a: { b: 1 } }, "a.c"], [{ a: { b: 1 } }, "a"], [{ a: 1 }, ""], [[1], "0"], [{ toString: 1 }, "toString"],
     [{}, "toString"], [{ a: null }, "a.b"], [{ a: [1] }, "a.0"], [null, "a"], ["ab", "length"],
   ].map((args) => ({ fn: "getByPath", args })),
-  { fn: "getByPath", args: [{ a: new Date(0) }, "a.b"], orModelFailure: true },
+  { fn: "getByPath", args: [{ a: new Date(0) }, "a.b"], fails: true },
   ...[[[[[]]], 1], [[[[]]], 2], [{ a: { b: {} } }, 5], [{ a: { b: {} } }, 1], [1, 0], [[], -1], [{ a: [1, { b: 2 }] }, 2]].map((args) => ({ fn: "exceedsJsonDepth", args })),
 ]
 
@@ -253,8 +254,7 @@ describe("inspected `unknown` values agree with Node in the real Lean compiler (
       const node = (exports[row.fn] as Fn)(...row.args)
       const call = `(${row.fn}${generic(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, k) => argTerm(row.fn, k, a)).join(" ")})`
       const head = `-- ${row.fn}(${row.args.map(shownUnknown).join(", ")}) — Node: ${shownUnknown(node)}`
-      const ok = `some (.ok v) => v == ${resultTerm(RESULTS[row.fn] as Result, node)}`
-      return `${head}\n#guard (match ${call}.run with | ${ok}${row.orModelFailure ? " | some (.error (.model _)) => true" : ""} | _ => false)`
+      return `${head}\n${endGuard(call, row.fails ? ENDS.modelFails("unsupported") : ENDS.value(`v == ${resultTerm(RESULTS[row.fn] as Result, node)}`))}`
     })
     const text = `${HEADER([mod])}\n${emitted.join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
     const result = await lean(text, { name: "UnknownInspectionProbe" })

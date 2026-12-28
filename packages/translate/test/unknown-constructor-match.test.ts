@@ -7,6 +7,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -90,7 +91,7 @@ const ROWS: readonly Row[] = [
   ...["", "ab"].flatMap((a) => VALUES.map((b) => ({ fn: "bothStr", args: [a, b] }))),
 ]
 
-/** A fraction is one erased `frac`: arithmetic on it may fail the model (never answer otherwise than Node). */
+/** A fraction is one erased `frac`: arithmetic on it fails the model. Every other function gives Node's value of it. */
 const fractional = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)
 
 function resultTerm(kind: Result, v: unknown): string {
@@ -189,9 +190,8 @@ describe("a constructor test of an `unknown` local is a match on the carrier (T-
       const node = (exports[row.fn] as Fn)(...row.args)
       const call = `(${row.fn} (ε := Empty) ${row.args.map((a, k) => argTerm(row.fn, k, a)).join(" ")})`
       const head = `-- ${row.fn}(${row.args.map(shownUnknown).join(", ")}) — Node: ${shownUnknown(node)}`
-      const ok = `some (.ok v) => v == ${resultTerm(RESULTS[row.fn] as Result, node)}`
-      const failure = row.args.some(fractional) ? " | some (.error (.model _)) => true" : ""
-      return `${head}\n#guard (match ${call}.run with | ${ok}${failure} | _ => false)`
+      const fails = row.fn === "numPlus" && row.args.some(fractional)
+      return `${head}\n${endGuard(call, fails ? ENDS.modelFails("nonIntegral") : ENDS.value(`v == ${resultTerm(RESULTS[row.fn] as Result, node)}`))}`
     })
     const text = `${HEADER([mod])}\n${emitted.join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
     const result = await lean(text, { name: "UnknownConstructorMatchProbe" })
