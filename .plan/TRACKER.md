@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 196 |
-| `claimed` | 25 |
+| `todo` | 195 |
+| `claimed` | 26 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -786,7 +786,7 @@ Sizes: S = 458, M = 412, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `done` | wf196-impl-T-P6-310 |
 | [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303 |  | `todo` | — |
 | [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `todo` | — |
-| [T-P6-313](phases/P6-generality/tasks/T-P6-313-drt-blind-spots.md) | The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write | drt | L | ★ | T-P6-277 |  | `todo` | — |
+| [T-P6-313](phases/P6-generality/tasks/T-P6-313-drt-blind-spots.md) | The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write | drt | L | ★ | T-P6-277 |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-314](phases/P6-generality/tasks/T-P6-314-libraries-against-node.md) | The three scored libraries are compared with Node, and the report says how many declarations were | drt | L | ★ | T-P6-313, T-P6-315 |  | `todo` | — |
 | [T-P6-315](phases/P6-generality/tasks/T-P6-315-lean-fixpoint-issue.md) | Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused | lean | S |  | — |  | `done` | wf194-impl-T-P6-315 |
 | [T-P6-316](phases/P6-generality/tasks/T-P6-316-soundness-gate.md) | Gate 0: no known false statement is open | process | S | ★ | T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340, T-P6-352, T-P6-384, T-P6-395, T-P6-305, T-P6-388, T-P6-401, T-P6-407, T-P6-421, T-P6-423, T-P6-425, T-P6-430, T-P6-432, T-P6-434, T-P6-440, T-P6-441, T-P6-442, T-P6-449, T-P6-451, T-P6-455, T-P6-457, T-P6-461, T-P6-465, T-P6-466, T-P6-469, T-P6-472, T-P6-474, T-P6-467, T-P6-491, T-P6-499 |  | `todo` | — |

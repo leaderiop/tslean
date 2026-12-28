@@ -3,16 +3,19 @@ id: T-P6-313
 title: "The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-rev-401
+claimed_at: 2026-12-28T11:35Z
 size: L
 priority: critical-path
 depends_on: [T-P6-277]
 human_gate: null
 touches:
-  - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/compare.ts"
+  - "packages/cli/test/drt-blind-spots.test.ts"
+  - "tests/nightly-workflow.test.ts"
+  - ".github/workflows/nightly.yml"
+  - ".reports/tsl/nightly/README.md"
   - "packages/drt/test/blind-spots.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
   - "spec/components/009-drt-encoding.md"
@@ -69,3 +72,10 @@ The generator creates each of the seven situations, and the gate finds the S fam
 - **Aliases, tried in `../tsl-O1-drt-aliases` (branch `tsl/O1-drt-aliases`, not for review)**. The request of a case is a tree and stays one: what is shared is a matter of the Node call alone. After the arguments are read back from the request, every two equal objects at positions of one type become ONE object, in every second case. The ties (T-P4-07) already make such positions equal, so no new draw is needed, no case changes its request, and the seeds stay. The arguments of a parameter the declaration writes stay trees (R-UniqueParam).
 - **The defect**: Node runs `a === b` on objects (refused today, TSL-E303), the model answers `false`. 200 cases each, seed 7: without sharing 0 divergences in `a === b`, `p.left === p.right`, `p.left === b || p.right === b` and `xs.indexOf(x) !== i`; with it 39, 48, 55 and 35. `a.n + b.n` and `[a, b, a]` stay at 0.
 - **Still to do for this situation**: the replay and the shrinker must share too, or they run a tree and call it `flaky` (seen; the number of the case says it now, which a replay and the shrinker keep); the report counts the shared cases; EL-COMP-009 §8.7 *Trees* and ADR-EL-014 say today that no shared reference is drawn.
+
+### 2026-12-28T11:35Z · obj-O1-rev-401 · todo → claimed (touches narrowed)
+- By the coordinator's word; reviewer obj-O1-rev-430. The sketch of obj-O1 (143ccb928, `tsl/O1-drt-aliases`) is mine now.
+- **Order**: `packages/drt/src/arbitrary.ts` is held by T-P6-484 and T-P6-448, `run.ts` by T-P6-484 (PROTOCOL §3 rule 4). They are not in my `touches`; situations 1 to 3 and 5 start when those two are on main, by a plan amendment. Instruction 4 needs neither and is the first slice.
+- **Instruction 4, measured with `gh run view` before any change: the nightly does run.** Each of the last 16 nights has a run, all red. In the six I opened (2026-12-17, 20, 24, 26, 27, 28) the job `drt` is green; the last one: 1,000,157 cases, 0 divergences, 0 flaky, seed 20261228. Its report is an artifact of the run and nobody brings it into the repository, so `.reports/tsl/drt/nightly.json` is still the one of 2026-11-29.
+- What makes those nights red are the other three jobs. `mutation-liveness`: the runner is stopped on purpose (D-21). `ts-canary`: skipped, it asks for `typescript@typescript@7.1.2 '7.1.2'`; `scripts/ts-canary.sh` builds a wrong name (last night). `lean-canary`: `TsLean.String` does not build on v4.38.0-rc2 (last night).
+- KPI-GATES gives no age limit for the report; instruction 4 assumes one.
