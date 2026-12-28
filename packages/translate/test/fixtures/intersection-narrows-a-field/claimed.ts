@@ -28,6 +28,11 @@ export function untaggedSpread(n: number): number { const b: { readonly at: numb
 /** A claim that is no intersection. */
 export function textGiven(n: number): number { const l = loose(n); if (isText(l)) { const t: Text = { ...l, _tag: "B" }; return t.at } return 0 }
 export function textSpread(n: number): number { const l = loose(n); const p = { _tag: "B" }; if (isText(l)) { const t: Text = { ...l, ...p }; return t.at } return 0 }
+/** Two fields are claimed and one is given again: the other claim is checked, and true. */
+interface Both { readonly _tag: string | number; readonly at: number | null }
+const isBothText = (b: Both): b is Text => b.at !== null && b._tag !== 0
+export function textOfTwo(n: number): number { const b: Both = { _tag: "A", at: n }; if (isBothText(b)) { const t: Text = { ...b, _tag: "B" }; return t.at } return 0 }
+export function textOfTwoSpread(n: number): number { const b: Both = { _tag: "A", at: n }; const p = { _tag: "B" }; if (isBothText(b)) { const t: Text = { ...b, ...p }; return t.at } return 0 }
 /** Each branch gives the tag again. */
 export function textInBoth(n: number): number { const l = loose(n); if (isText(l)) { const t: Text = { ...l, ...(n > 5 ? { _tag: "B" } : { _tag: "C" }) }; return t.at } return 0 }
 /** Only one branch gives the number again, or a field that may be missing: the claim is checked, and true. */

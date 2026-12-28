@@ -9,7 +9,7 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/intersection-narrows-a-field"
 const RUN = {
-  claimed: ["tagGiven", "allGiven", "tagSpread", "tagInBoth", "otherGiven", "oneGiven", "oneGivenAgain", "tagAdded", "untaggedGiven", "untaggedSpread", "textGiven", "textSpread", "textInBoth", "atInOne", "atPerhaps", "many", "manyElse"],
+  claimed: ["tagGiven", "allGiven", "tagSpread", "tagInBoth", "otherGiven", "oneGiven", "oneGivenAgain", "tagAdded", "untaggedGiven", "untaggedSpread", "textGiven", "textSpread", "textOfTwo", "textOfTwoSpread", "textInBoth", "atInOne", "atPerhaps", "many", "manyElse"],
   input: ["literal", "atMember", "narrowed", "decided", "three", "present", "required", "called", "optional"],
 }
 
@@ -18,15 +18,15 @@ describe("an intersection that narrows a field (T-P6-438)", () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const modules = program.modules.filter((m) => !m.path.endsWith("/refused.ts") && !m.path.endsWith("/lacking.ts"))
     const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ["trace", "claimed", "input"], RUN)
-    expect(ran).toHaveLength(26)
+    expect(ran).toHaveLength(28)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
   })
-  it("a tag that the stored record lacks and no source of a spread gives is refused", async () => {
+  it("a field that the stored record lacks and no source of a spread gives is refused", async () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const { declarations } = translate(program.modules.filter((m) => m.path.endsWith("/lacking.ts")))
-    for (const fn of ["updated", "merged", "copied"])
-      expect(declarations.get(`v:${DIR}/lacking.ts#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("the field `._tag` has no emission here") })
+    for (const [fn, field] of [["updated", "_tag"], ["merged", "_tag"], ["copied", "_tag"], ["moreUpdated", "more"], ["moreMerged", "more"]] as const)
+      expect(declarations.get(`v:${DIR}/lacking.ts#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(`the field \`.${field}\` has no emission here`) })
   })
 })
