@@ -18,6 +18,6 @@ describe("a generic that holds itself through a union (T-P6-488)", () => {
     expect(ran).toHaveLength(3)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
+    expect(wrong.output.match(/did not evaluate to `true`/g)).toHaveLength(1)
   })
 })
