@@ -621,7 +621,7 @@ function mayGainKey(given: Given, to: TsirType, types: TypeTable): boolean {
     open.push([part, at])
     return false
   }
-  for (let next = open.pop(); next !== undefined; next = open.pop()) if (gainsKey(...next, types, seen, later)) return true
+  for (let next = open.pop(); next !== undefined; next = open.pop()) if (gainsKey(next[0], next[1], types, seen, later)) return true
   return false
 }
 
