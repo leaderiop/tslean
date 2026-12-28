@@ -98,7 +98,7 @@ describe("a constant that holds a function which throws a declared type (T-P6-35
     expect(refusal("value")).toBe(`${fallible} uses a function that may throw (JavaScript fails to load the module when an initialiser throws)`)
     expect(refusal("valueOfTwo")).toBe(`${fallible} calls \`other\`, which may throw (JavaScript fails to load the module when an initialiser throws)`)
     expect(refusal("inEffect")).toMatch(/^TSL-E500: a call of `.*#held`, which throws a declared type, inside an Effect computation/)
-    for (const name of ["held", "plainField", "untypedField", "readsField", "stepOfField"]) expect(declarations.get(`v:${DIR}/refused.ts#${name}`), name).toMatchObject({ status: "emitted" })
+    for (const name of ["held", "plainField", "untypedField", "readsField", "stepOfField", "boxAndThrower"]) expect(declarations.get(`v:${DIR}/refused.ts#${name}`), name).toMatchObject({ status: "emitted" })
     await probe(modules, [`#guard (match (readsField ${numberTerm(4)}).run with | some (.ok v) => v == ${numberTerm((await exportsOf("refused.ts")).readsField!(4 as never))} | _ => false)`], "ConstantDeclaredThrowerRefused")
   })
 

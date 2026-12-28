@@ -1,5 +1,5 @@
 import { OperationLog } from "./operations.ts"
-import { constantFlows, functionFlows, idName, walkExpr } from "@ts-lean/tsir"
+import { constantFlows, functionFlows, idName, stronglyConnected, walkExpr } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
@@ -147,8 +147,45 @@ interface HeldErrorType {
   readonly kind: ErrorType
 }
 
-/** The error types of the functions that the constant `id` holds, written in it or named by it, itself or through other constants, each with
- * the first that has it. */
+/** The error type of the functions a constant holds, `generic` where it holds none that throws; `mixed`: they have two or more. */
+type HeldKind = ErrorType | "mixed"
+
+const kindKey = (kind: HeldKind): string => (typeof kind === "string" ? kind : JSON.stringify(kind.declared))
+const joined = (a: HeldKind, b: HeldKind): HeldKind => (a === "generic" ? b : b === "generic" || kindKey(a) === kindKey(b) ? a : "mixed")
+
+/** Of each constant of a program, the error type of the functions that it holds, written in it or named by it, itself or through other
+ * constants. What it has by a record field of its own is not in here: a constant that names it does not have that. */
+const HELD = new WeakMap<ProgramIndex, ReadonlyMap<string, HeldKind>>()
+
+function heldByConstants(program: ProgramIndex): ReadonlyMap<string, HeldKind> {
+  const known = HELD.get(program)
+  if (known !== undefined) return known
+  const named = (id: string): readonly string[] => program.references(id).filter(({ edge }) => edge === "call" || edge === "value").map(({ target }) => target)
+  const found = new Map<string, HeldKind>()
+  for (const group of stronglyConnected(program.facts.constants.keys(), named)) {
+    let kind: HeldKind = "generic"
+    for (const id of group) {
+      const constant = program.declaration(id)
+      if (constant?.kind === "constant") for (const type of thrownInside(constant.node)) kind = joined(kind, thrownKind(type))
+      for (const target of named(id)) {
+        const decl = program.declaration(target)
+        kind = joined(kind, decl?.kind === "function" ? errorTypeOf(decl.node, program.fixedError(target), program.meetsFunctionField(target)) : (found.get(target) ?? "generic"))
+      }
+    }
+    for (const id of group) found.set(id, kind)
+  }
+  HELD.set(program, found)
+  return found
+}
+
+/** The error type of the functions that the constant `id` holds, a record field of its own counted. */
+function heldErrorType(id: string, program: ProgramIndex): HeldKind {
+  const own = program.meetsFunctionField(id) || fillsFunctionField(id, program) ? "opaque" : "generic"
+  return joined(own, heldByConstants(program).get(id) ?? "generic")
+}
+
+/** The error types of the functions that the constant `id` holds, each with the first that has it: what a refusal says. It walks all that
+ * the constant names, so it is asked only of one that holds two ({@link heldErrorType}). */
 function heldErrorTypes(id: string, program: ProgramIndex): readonly HeldErrorType[] {
   const found = new Map<string, HeldErrorType>()
   if (program.meetsFunctionField(id) || fillsFunctionField(id, program)) found.set("opaque", { by: "a record field", kind: "opaque" })
@@ -180,16 +217,15 @@ export function errorTypeOfDeclaration(id: string, program: ProgramIndex): Error
   const decl = program.declaration(id)
   if (decl?.kind === "function") return errorTypeOf(decl.node, fixed, program.meetsFunctionField(id))
   if (!fixed) return "generic"
-  const held = heldErrorTypes(id, program)
-  return held.length === 1 ? held[0]!.kind : "opaque"
+  const held = heldErrorType(id, program)
+  return held === "generic" || held === "mixed" ? "opaque" : held
 }
 
 /** Two error types the constant `id` holds functions at, each with the first that has it; `undefined`: it holds none, or all at one. */
 export function mixedErrorTypes(id: string, program: ProgramIndex): readonly HeldErrorType[] | undefined {
   const type = program.facts.constants.get(id)
   if (type === undefined || !(mentionsFunction(type, program.facts.types) || fillsFunctionField(id, program))) return undefined
-  const held = heldErrorTypes(id, program)
-  return held.length > 1 ? held.slice(0, 2) : undefined
+  return heldErrorType(id, program) === "mixed" ? heldErrorTypes(id, program).slice(0, 2) : undefined
 }
 
 /** The Lean text of an error type (`null`: generic). */

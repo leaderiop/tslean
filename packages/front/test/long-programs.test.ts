@@ -65,6 +65,12 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 
+/** Constants, each of which holds the function that throws of the one before (T-P6-351). */
+const HOLDING: Readonly<Record<string, (i: number) => string>> = {
+  "a function": (i) => `export const c${i}: F | undefined = ${i === 0 ? "f" : `c${i - 1}`}`,
+  "a record with one": (i) => `export const c${i}: { readonly f: F } = ${i === 0 ? "{ f }" : `c${i - 1}`}`,
+}
+
 /** Function literals in one body, each of which calls the one before; `first` is what the first one answers, `last` what the body does with the last. */
 const literals = (n: number, params: string, type: string, first: string, last: string, result = "number"): string =>
   `${V}export function all(o: V, g: () => void): ${result} {\n${lines(n, (i) => `const a${i} = (${params}: ${type}): ${type} => ${i === 0 ? first : `a${i - 1}(${params})`}`)}${last.replaceAll("LAST", `a${n - 1}`)} }\nexport const one = 1\n`
@@ -162,6 +168,15 @@ export function viaOwn(n: number): number { return own(n) }`)
     expect([...translate(modules).declarations.values()].map(({ id, status }) => [id.replace(/^.*#/, ""), status]).sort()).toEqual([
       ["circleA", "refused"], ["circleB", "refused"], ["f", "emitted"], ["own", "refused"], ["viaA", "refused"], ["viaOwn", "refused"],
     ])
+  }, 60_000)
+
+  it.each(Object.entries(HOLDING))("constants that hold %s of the one before: four times as many take four times the steps of the translation", async (_, line) => {
+    const of = async (n: number): Promise<TsirProgram["modules"]> => (await programOf(`type F = (n: number) => number\nconst f = (n: number): number => { if (n > 3) throw new Error("e"); return n }\n${lines(n, line)}`)).modules
+    const [short, long] = [await of(60), await of(240)]
+    const declared = emittedOf(short)
+    const few = await callsMade(() => emittedOf(short))
+    const many = await callsMade(() => expect(emittedOf(long)).toBe(declared + 180))
+    expect(many / few).toBeLessThan(5)
   }, 60_000)
 
   it.each([["a ring of functions", 2000], ["types that mention the next one", 2500], ["unions whose members hold the next one", 2000], ["a ring of types", 2500]] as const)("%s: %i of them need no stack of their own", async (shape, n) => {

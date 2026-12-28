@@ -36,3 +36,5 @@ export const untypedField: Box = { step: untyped }
 export const readsField = (n: number): number => { const g = untypedField.step; return g(n) }
 export const stepOfField: Step = plainField.step
 export const fieldAndThrower: readonly Step[] = [plainField.step, held]
+// The field is the other constant's: this one holds one declared thrower.
+export const boxAndThrower: readonly [Box, Step] = [plainField, held]
