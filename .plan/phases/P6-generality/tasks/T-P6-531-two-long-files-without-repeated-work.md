@@ -3,7 +3,7 @@ id: T-P6-531
 title: "The unsound suite keeps Lean's answers, and the replay tests start the command line once for each question"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T16:52Z
 size: M
@@ -56,14 +56,14 @@ ccr: null
 4. Nothing is measured before the coordinator ends the pause for runs.
 
 ## Acceptance criteria
-- [ ] Two runs of `unsound-programs.test.ts` on the same tree: the second starts no Lean for the suite's texts, and every row is green
-- [ ] A changed line in one program: Lean runs again; the answers are those of a run with `TSL_LEAN_PROBE_CACHE=off`
-- [ ] The rows of instruction 1, each red without its rule
-- [ ] No start of the command line with the same arguments twice in `analyze-lean-replay.test.ts`, except where two runs are compared; no row analyses the whole corpus to look at the bench
-- [ ] What each removed start proved is named in the handoff with the row that still proves it
-- [ ] Two reports of `analyze` over the whole corpus are compared byte for byte once a day, with the real oracle: step 90 does it in the check that reuses nothing, and no other check pays for it
-- [ ] The extraction of a program with four times as many modules takes less than five times the steps to name the origins in it; the row is red on the old code, and all recordings are what the front end gives
-- [ ] No limit of time is higher than before
+- [x] Two runs of `unsound-programs.test.ts` on the same tree: the second starts no Lean for the suite's texts, and every row is green
+- [x] A changed line in one program: Lean runs again; the answers are those of a run with `TSL_LEAN_PROBE_CACHE=off`
+- [x] The rows of instruction 1, each red without its rule
+- [x] No start of the command line with the same arguments twice in `analyze-lean-replay.test.ts`, except where two runs are compared; no row analyses the whole corpus to look at the bench
+- [x] What each removed start proved is named in the handoff with the row that still proves it
+- [x] Two reports of `analyze` over the whole corpus are compared byte for byte once a day, with the real oracle: step 90 does it in the check that reuses nothing, and no other check pays for it
+- [x] The extraction of a program with four times as many modules takes less than five times the steps to name the origins in it; the row is red on the old code, and all recordings are what the front end gives
+- [x] No limit of time is higher than before
 
 **Moved to T-P6-526 on 2026-12-28, by the coordinator's decision,** word for word: "Processor seconds and wall time of both files before and after, on a quiet computer". So `done` here says nothing about a saving measured in quiet.
 What is known so far was measured on a shared machine and is no answer to it:
@@ -84,3 +84,31 @@ What is known so far was measured on a shared machine and is no answer to it:
 - **Repair:** the folder is found once for a program, kept beside the list of its paths. The 470 modules: 94 s before and 40 s now, 78 and 31 processor seconds, the same result byte for byte (program and outcomes). Machine not quiet.
 - Row in `origin.test.ts`: 15 times the steps for four times the files on the old code, below 5 now.
 - **For the gate:** the change of `lean-probe*.ts` is part of the key of every kept Lean answer, so every probe asks Lean once more.
+
+### 2026-12-28T19:42Z · obj-O3-rev-409 · review → done
+- **Approved by af5dd0310fcfda82d:** the text of 1f6df5b3c, which stood on 30fe76b2e. Its five commits are equal by range-diff since. `done` confirmed by af5dd0310fcfda82d after two corrections of the table.
+- **No saving is measured in quiet.** That criterion is in T-P6-526. The times below are from a shared machine at loads of 40 to 80.
+
+**Kept answers of the unsound suite**
+- Lean's part of the two texts: 0.2 s each from the kept answers. After `h03l([1])` became `h03l([7])` in `h03.ts` Lean was asked again for both, 26 and 48 s. A run with `TSL_LEAN_PROBE_CACHE=off` on the same text gave the same output, byte for byte, and so did the kept answers after it. This change gives the output that was there before it, so the trial shows that Lean is asked again, not that another answer comes through.
+- Rules of the key, each taken out by hand, red every time in `lean-probe-cache.test.ts`: the rule for texts asked of the terms too; actions; a syntax of the text's own; hidden effects; `extern` in every attribute; a string with a brace; the one plain form of it; strings and comments left out.
+- The review found two ways around the rule: a macro behind the braces of an interpolated string, and `attribute [extern …]`. Both are closed, with rows.
+
+**What each removed start of the replay file proved, and what proves it now**
+| Removed | Proves it now |
+|---|---|
+| The scripted oracle a second time; the Lean side off two more times; the bench with the Lean side off once more; the faults twice more | The same start, made once and read by each of these rows |
+| The project with a failing build, without the bench, to see that no workspace is left | The run with a failing build and the bench: its folder is empty at the end |
+| `--bench --keep-workspace` over the whole corpus | The project with `--bench --keep-workspace`: both workspaces are kept and named |
+| The whole corpus twice, once for its oracle and once for `--root` | One run of the corpus with the bench, with a stand-in for `lake`: which oracle is asked for, in which order, and where each is built |
+| The corpus's own row building the real oracle | Check-step 90: `analyze` over the corpus builds it, and the step is red when the oracle was not there. `oracle-build.test.ts` has only how `corpusOracle` treats what `lake` answers |
+| The default of `--root` | Check-step 90, which gives none |
+| Two reports of the bench over the whole corpus, compared | Two reports of the project with the bench, compared here; of the whole corpus with the real oracle once a day, step 90 with `--twice` |
+
+`--project` alone has its own real run in row (e). Two runs with the same arguments are left only where they are compared.
+
+**The folder of a program** is found once: `origin.test.ts` counts the steps, 15 times as many for four times the files on the old code, below 5 now. All 463 recordings were what the front end gives.
+
+**Runs on 1f6df5b3c:** the replay file 33/33; the unsound suite 23/23 without kept answers, asked anew, and from the kept ones; `lean-probe-cache`, `origin` and `report` green. Earlier, with the same scripts and product code: `check-report-claims.mjs --twice` exit 0.
+
+**After the landing** every kept Lean answer is asked for once more, because `lean-probe*.ts` is part of its key.

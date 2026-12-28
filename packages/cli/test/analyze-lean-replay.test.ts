@@ -234,7 +234,7 @@ process.stdin.on("data", (chunk) => {
 })
 
 /** The whole corpus with the bench, extracted and analyzed once, with an oracle that does not build: `cwds` is where its builds ran, `built` what each part was given. No verdict
- * comes from Lean; `oracle-build.test.ts` has the corpus oracle that builds. */
+ * comes from Lean here: check-step 90 analyzes the corpus with the oracle that it builds, and is red without one. */
 const corpus = () => once("the corpus", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tslean-lean-replay-"))
   const log = join(dir, "cwd.log")
