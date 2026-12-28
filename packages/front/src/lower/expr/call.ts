@@ -23,8 +23,9 @@ import { libConstUndefined } from "./lib-const.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, isDiagnostic, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
+import { refuseForeignCallee } from "./member-sources.ts"
 import { lowerMathKeyedCall } from "./math-call.ts"
-import { errorClassConstructorOrigin, esConstructorOrigin, esGlobalFunctionOrigin } from "./origins.ts"
+import { errorClassConstructorOrigin, esConstructorOrigin, esGlobalFunctionOrigin, esGlobalName } from "./origins.ts"
 import { provenPresent } from "./present.ts"
 import { qualifiedText } from "./syntax.ts"
 import { unresolvedDetail } from "./var.ts"
@@ -94,6 +95,12 @@ export function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // A `new` target resolves through the constructor row of its global; every other callee through the checker's declaration.
   const origin = (isNew ? (esConstructorOrigin(ctx, callee) ?? errorClassConstructorOrigin(ctx, callee)) : undefined) ?? resolveOrigin(ctx.adapter, ctx.program, callee) ?? (isNew ? undefined : esGlobalFunctionOrigin(ctx, callee))
   const ref: BuiltinRef | undefined = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+
+  // The library's function by a signature that is not the library's (T-P6-544): before the arguments, whose places it types.
+  if (origin?.k === "lib" && (!isNew || esGlobalName(ctx, callee) !== undefined)) {
+    const foreign = refuseForeignCallee(ctx, node, callee, qualifiedText(callee) ?? origin.name)
+    if (foreign !== undefined) return foreign
+  }
 
   // Scheduling the sequential model does not run (the async adapter, T-P5-05): `Promise.race`, `then`, `new Promise`,
   // the timers (TSL-E407), and a `Promise.all` that is not awaited (TSL-E406).

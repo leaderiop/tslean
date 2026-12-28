@@ -1,7 +1,7 @@
 import type { Diagnostic, TsirExpr } from "@ts-lean/tsir"
 import { builtinRefOfOrigin, builtinRow, canonicalModelId, selectForm } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, FormId } from "@ts-lean/tsir/builtins"
-import { SyntaxKind } from "../../tsapi.ts"
+import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { lowerOpaqueCall } from "../call-flows.ts"
 import { freshAssumption, refuseExpr } from "../context.ts"
@@ -13,6 +13,7 @@ import { lowerExpr } from "./lower.ts"
 import { ctxSpan, isDiagnostic, refuseType, typeAt, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { esGlobalName } from "./origins.ts"
+import { refuseForeignOverload } from "./member-sources.ts"
 import { isTotalPure } from "./total-pure.ts"
 
 /* `Math[k](…)` with a key of a union of literals (T-P6-58). */
@@ -55,6 +56,11 @@ export function lowerMathKeyedCall(ctx: LowerContext, node: Node, callee: Node, 
     if (ref === undefined) return refuse(`its key type admits ${JSON.stringify(member)}, which names no \`Math\` function`)
     refs.push({ member, ref })
   }
+  // T-P6-544: a signature that the program or a package adds to one of them types the call.
+  const math = certain(() => ctx.adapter.typeAt(access.expression))
+  const called = refs.map(({ member }) => (math === undefined ? undefined : certain(() => ctx.adapter.propertyNamed(math, member))))
+  const foreign = refuseForeignOverload(ctx, node, called, "Math[…]")
+  if (foreign !== undefined) return foreign
   const typed = typeAt(ctx, node)
   if ("refusal" in typed) return refuseType(ctx, typed)
   const type = typed.type

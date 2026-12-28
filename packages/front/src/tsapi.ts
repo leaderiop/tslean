@@ -63,6 +63,7 @@
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
  *   callSignatures / constructSignatures  lower/default-params.ts ownSignature, lower/module.ts overloadGap, lower/module-init.ts (computed keys), types.ts function types
  *   signatureOfDeclaration        lower/default-params.ts ownSignature (T-P6-93): the signature a function writes, an overload implementation's included
+ *   signaturePath                 lower/expr/member-sources.ts (T-P6-544): who writes the overload that a call of a library function takes
  *   resolvedSignature             lower/module.ts external declarations and generic instances' conditionals (T-P6-15), lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
  *   declaredSignature / baseConstraint / declaresConstraint  lower/call-flows.ts (T-FLOW-22): the opaque-site relation reads a type-parameter parameter through its constraint
@@ -291,6 +292,9 @@ export interface CheckerAdapter {
   /** The signature a resolved (instantiated) one was made from: the declaration's own parameter types, its type parameters left as
    * parameters. A signature that was not instantiated is its own declared signature. `undefined` = the checker panicked. */
   declaredSignature(signature: SignatureRef): SignatureRef | undefined
+  /** The file path of the declaration that writes `signature`, one overload of a set, without resolving the node; `undefined` for one
+   * that no declaration writes (a call of an untyped function). The signature of a member of several types has the declaration of one of them. */
+  signaturePath(signature: SignatureRef): string | undefined
   /** Lazy: `parameters` and `returnType` are fetched when first read. */
   signatureShape(signature: SignatureRef): SignatureShape
   parameterType(signature: SignatureRef, index: number): TypeRef | undefined
@@ -365,11 +369,12 @@ function declarationPathsOf(symbol: TsSymbol): readonly string[] {
   return s.declarations.map((d) => d.path)
 }
 
-/** Whether a declaration file is one of the ES library's (`lib.*.d.ts`, bundled or installed). */
+/** Whether a declaration file is one of the ES library's (`lib.*.d.ts`, bundled or installed). A folder of the program that has the names
+ * of TypeScript's (`vendor/typescript/lib/lib.own.d.ts`) holds none. */
 export function isEsLibraryPath(value: string): boolean {
   const path = value.replaceAll("\\", "/").toLocaleLowerCase("en-US")
   if (path.startsWith("bundled:///libs/lib.")) return true
-  return /\/(?:@typescript\/typescript-[^/]+|typescript)\/lib\/lib\.[^/]+\.d\.ts$/.test(path)
+  return /\/node_modules\/(?:@typescript\/typescript-[^/]+|typescript)\/lib\/lib\.[^/]+\.d\.ts$/.test(path)
 }
 
 /** `CheckerAdapter.isLibraryType`. The value declaration of a class is the class, also where an interface merges with it. */
@@ -863,6 +868,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const resolved = unwrapSignature(signature)
       return wrapSignature(contain(() => resolved.getTarget() ?? resolved, undefined))
     },
+    signaturePath: (signature) => (unwrapSignature(signature).declaration as DeclarationHandle | undefined)?.path,
     baseConstraint: (type) => {
       const parameter = unwrapType(type)
       if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined

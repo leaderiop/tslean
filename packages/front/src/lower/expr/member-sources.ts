@@ -1,12 +1,13 @@
 import { allFields, recordsOf, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declarationPackage, isEsLibraryPath } from "../../origin.ts"
-import { certain } from "../../tsapi.ts"
+import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { MemberDeclaration, Node, SymbolRef } from "../../tsapi.ts"
 import { declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
+import { refuseType, typeAt } from "./lowered.ts"
 import { memberRead } from "./member-symbols.ts"
 
 /* Where a member of a value is declared: by its own type, by the library, or added to a type of the library by the program or a package. */
@@ -128,4 +129,41 @@ export function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, 
   const own = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
   if (own === undefined || hasOwn(memberSources(ctx, own, name))) return undefined
   return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read of a member added to a type from outside the library or the package that declares the type: the value is made without it, and the model holds the type's own members alone`)
+}
+
+/** A call of the library's function `name` that the checker types by a declaration of the program or of a package, refused, located
+ * (T-P6-544). `interface ReadonlyMap<K, V> { get(k: K): V }` merges with the library's and adds an overload, which comes first: the call
+ * has the type that this overload claims, and runs the library's function, which does not know of it. The other calls of the same
+ * function, which take an overload of the library, are not touched.
+ *
+ * `called`: the function, or each member that a key may name (`Math[k](x)`). Not for `new C(…)` of a class of the program: its
+ * constructor is its own, whatever constructor of the library it runs. */
+export function refuseForeignOverload(ctx: LowerContext, node: Node, called: readonly (SymbolRef | undefined)[], name: string): Diagnostic | undefined {
+  const added = called.flatMap((symbol) => (symbol === undefined ? [] : ctx.adapter.declarationPaths(symbol).filter((path) => !isEsLibraryPath(path))))
+  // The common call, of a method that the library alone declares: no query. A property and a variable (`String`) have the signatures of their type.
+  if (added.length === 0 && called.every((symbol) => symbol !== undefined && ctx.adapter.symbolFacts(symbol).has("method"))) return undefined
+  const taken = certain(() => ctx.adapter.resolvedSignature(node))
+  const path = taken === undefined ? undefined : ctx.adapter.signaturePath(taken)
+  // The signature of several members has the declaration of one of them alone. (A receiver of several types has no call in the model.)
+  const isKnown = path !== undefined && called.length === 1
+  const foreign = path !== undefined && !isEsLibraryPath(path) ? path : isKnown ? undefined : added[0]
+  if (foreign === undefined) return undefined
+  // An overload that claims `any` is refused for that, with its origin (TYPE-IN-4).
+  const typed = typeAt(ctx, node)
+  if ("refusal" in typed && typed.refusal.code === "TSL-E100") return refuseType(ctx, typed)
+  return refuseExpr(ctx, "TSL-E214", node, `the call of \`${name}\` is typed by an overload that ${writerOf(ctx, foreign)} adds to the library's: the library's function runs, and nothing says that it does what the added declaration claims`)
+}
+
+/** {@link refuseForeignOverload} for a callee that is a name or a member read by its name. */
+export function refuseForeignCallee(ctx: LowerContext, node: Node, callee: Node, name: string): Diagnostic | undefined {
+  const at = callee.kind === SyntaxKind.PropertyAccessExpression ? (callee as unknown as { readonly name: Node }).name : callee
+  return refuseForeignOverload(ctx, node, [certain(() => ctx.adapter.symbolAt(at))], name)
+}
+
+/** Who wrote the file at `path`, for a message: a package by its name, a file of the program by its path in the repository. */
+function writerOf(ctx: LowerContext, path: string): string {
+  const pkg = declarationPackage(ctx.adapter, path)
+  if (pkg !== undefined) return `the package ${pkg.manifest?.name ?? pkg.installedAs}`
+  const root = ctx.repoRoot.endsWith("/") ? ctx.repoRoot : `${ctx.repoRoot}/`
+  return path.toLowerCase().startsWith(root.toLowerCase()) ? path.slice(root.length) : "a file outside the repository"
 }

@@ -180,6 +180,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-written-values" },
   // T-P6-426: spreads whose operand takes its type from the place, so a lost read of the holder or of the rest parameter types none.
   { fixture: "operand-of-a-spread" },
+  // T-P6-544: a call of a library function that an overload of the program types, by a name and by a key of `Math`.
+  { fixture: "library-signature" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -632,6 +634,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
   "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
+  "library-signature": ["typeAt", "propertyNamed"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
