@@ -16,6 +16,8 @@ touches:
   - "scripts/gate.mjs"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
+  - "scripts/lib/stand-back.mjs"
+  - "vitest.config.ts"
   - "scripts/check-steps/README.md"
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
