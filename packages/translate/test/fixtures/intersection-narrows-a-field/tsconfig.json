@@ -15,6 +15,7 @@
   "files": [
     "claimed.ts",
     "input.ts",
+    "lacking.ts",
     "refused.ts",
     "trace.ts"
   ]

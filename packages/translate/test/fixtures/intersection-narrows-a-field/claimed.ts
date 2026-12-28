@@ -22,9 +22,17 @@ export function oneGiven(n: number): number { const w: Wide = { _tag: "A", at: n
 export function oneGivenAgain(n: number): number { const w: Wide = { _tag: "A", at: n }; if (isWideA(w)) { const a: A = { ...w, _tag: "A" }; return sum(a) } return 0 }
 /** The record that is stored has no tag at all. */
 export function tagAdded(n: number): number { const b = { at: n }; const p = { _tag: "A" as const }; if (isAt(b)) { const a: A = { ...b, ...p }; return sum(a) } return 0 }
+const isAnyA = (b: { readonly at: number | string }): b is { readonly at: number | string } & A => b.at !== ""
+export function untaggedGiven(n: number): number { const b: { readonly at: number | string } = { at: n > 1 ? "q" : n }; if (isAnyA(b)) { const a: A = { ...b, _tag: "A", at: 3 }; return sum(a) } return 0 }
+export function untaggedSpread(n: number): number { const b: { readonly at: number | string } = { at: n > 1 ? "q" : n }; const p = { _tag: "A" as const, at: 3 }; if (isAnyA(b)) { const a: A = { ...b, ...p }; return sum(a) } return 0 }
 /** A claim that is no intersection. */
 export function textGiven(n: number): number { const l = loose(n); if (isText(l)) { const t: Text = { ...l, _tag: "B" }; return t.at } return 0 }
 export function textSpread(n: number): number { const l = loose(n); const p = { _tag: "B" }; if (isText(l)) { const t: Text = { ...l, ...p }; return t.at } return 0 }
+/** Each branch gives the tag again. */
+export function textInBoth(n: number): number { const l = loose(n); if (isText(l)) { const t: Text = { ...l, ...(n > 5 ? { _tag: "B" } : { _tag: "C" }) }; return t.at } return 0 }
+/** Only one branch gives the number again, or a field that may be missing: the claim is checked, and true. */
+export function atInOne(n: number): number { const w: Wide = { _tag: "A", at: n }; if (isWideA(w)) { const a: A = { ...w, ...(n > 1 ? { at: 1 } : {}) }; return sum(a) } return 0 }
+export function atPerhaps(n: number): number { const w: Wide = { _tag: "A", at: n }; const p: { readonly at?: number } = n > 1 ? { at: 1 } : {}; if (isWideA(w)) { const a: A = { ...w, ...p }; return sum(a) } return 0 }
 /** Enough conditionals to be written once each; the claimed record is inside one, and what replaces its tag is after it. */
 type Many = Text & { readonly a?: number; readonly b?: number; readonly c?: number; readonly d?: number }
 export function many(n: number): number {
@@ -32,5 +40,12 @@ export function many(n: number): number {
   if (!isText(l)) return 0
   const zero: Text = { _tag: "x", at: 0 }
   const m: Many = { ...zero, ...(n > 0 ? { a: 1 } : {}), ...(n > 1 ? { b: 2 } : {}), ...(n > 2 ? { c: 4 } : {}), ...(n >= 0 ? { ...l } : {}), ...(n > 3 ? { d: 8 } : {}), _tag: "B" }
+  return m.at + (m.a ?? 0) + (m.b ?? 0) + (m.c ?? 0) + (m.d ?? 0)
+}
+export function manyElse(n: number): number {
+  const l = loose(n)
+  if (!isText(l)) return 0
+  const zero: Text = { _tag: "x", at: 0 }
+  const m: Many = { ...zero, ...(n > 0 ? { a: 1 } : {}), ...(n > 1 ? { b: 2 } : {}), ...(n > 2 ? { c: 4 } : {}), ...(n < 0 ? {} : { ...l }), ...(n > 3 ? { d: 8 } : {}), _tag: "B" }
   return m.at + (m.a ?? 0) + (m.b ?? 0) + (m.c ?? 0) + (m.d ?? 0)
 }

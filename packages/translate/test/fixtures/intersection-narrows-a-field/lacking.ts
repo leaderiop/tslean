@@ -1,0 +1,8 @@
+/** T-P6-438: the record that is stored has no tag, and nothing gives it: no value of Lean is that of Node, which has none either. */
+interface A { readonly _tag: "A"; readonly at: number }
+interface Bare { readonly at: number }
+const isA = (b: Bare): b is Bare & A => b.at >= 0
+const sum = (a: A): number => a.at + (a._tag === "A" ? 100 : 200)
+export function updated(n: number): number { const b: Bare = { at: n }; if (isA(b)) { const a: A = { ...b, at: 3 }; return sum(a) } return 0 }
+export function merged(n: number): number { const b: Bare = { at: n }; const p = { at: 3 }; if (isA(b)) { const a: A = { ...b, ...p }; return sum(a) } return 0 }
+export function copied(n: number): number { const b: Bare = { at: n }; if (isA(b)) { const a: A = { ...b }; return sum(a) } return 0 }

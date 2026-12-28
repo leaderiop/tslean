@@ -84,7 +84,7 @@ export function spreadSource(value: TsirExpr, settled: (name: string) => boolean
   if (type === undefined || stored === undefined || claimed === undefined) return value
   const held = new Map(stored.fields.map((f) => [f.name, fieldValueType(f)]))
   const changed = claimed.fields.filter((f) => !held.has(f.name) || !sameHeldType(held.get(f.name)!, fieldValueType(f), ctx))
-  return changed.length > 0 && changed.every((f) => held.has(f.name) && settled(f.name)) ? { ...value, type } : value
+  return changed.every((f) => settled(f.name)) ? { ...value, type } : value
 }
 
 /** What the spread of `value` gives the field `name` of the record it is copied into: the field that is read, and its read out of the term
