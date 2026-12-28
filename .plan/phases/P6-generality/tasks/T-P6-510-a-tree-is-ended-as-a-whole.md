@@ -37,10 +37,19 @@ When a run is ended, nothing that it started lives on, also not a process that s
 3. Never signal a number that is not known to be ours and still running.
 
 ## Acceptance criteria
-- [ ] A row with a command that starts processes without end: after the kill none is left; the row is red with the present `killTree`
-- [ ] The same without systemd
-- [ ] A row shows that a process outside the run is not signalled
+- [x] A row with a command that starts processes without end: after the kill none is left; the row is red with the present `killTree`
+- [x] The same without systemd
+- [x] A row shows that a process outside the run is not signalled
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T16:10Z · obj-O2 · for review
+- **`killTree`** stops what it finds, looks again until nothing new is there and no thread can start anything, and only then kills. It looks at parent, group and session, so it also finds a process whose parent has ended. Groups are signalled as a whole. What sits in a scope `tsl-run-…` or `tsl-check-…` that does not hold this process is ended by the kernel (`cgroup.kill`). It blocks until all signals are sent, at most 5 s, since T-P6-479 calls it in an `abort()` that is followed by the exit.
+- **`heavy.mjs`**: a run in a scope that is interrupted ends what is left in the scope. Before, a child with a session of its own lived on.
+- **Rows** in `tests/memory-scope.test.ts`: a starter whose processes have sessions of their own, and a chain where each starts the next and ends, each in a scope and without systemd, with two processes beside the run that must live; a process that only the scope still holds; an interrupted run.
+- **Planted faults**, each red: the old `killTree` (both rows with sessions, and the scope row; the chain was no fault of the old one), one look instead of several, no signals to groups, no `cgroup.kill`, no end of the scope in `heavy.mjs`. Ten repeats of the rows under a load above 50: green.
+- **Limits:** without a scope, a process that left group and session and whose parent ended before the first look is not found, and an interrupted run without systemd still only signals its group. Before each signal the start of the process is compared; between the comparison and the signal its number could in theory be free and used again, since Node has no pidfd. No row shows that comparison.
+- Not needed: `scripts/lib/test-record.mjs`. The runs alone of T-P6-479 call `killTree` as it is.
+- **Not part of this:** the two DRT rows of the red check of c7b8a4ebf (`endless-cases`, `starved-worker`). See the message to the coordinator: no process was left behind there.

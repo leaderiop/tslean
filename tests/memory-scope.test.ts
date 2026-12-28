@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { describeDeath, liveFiles, memoryOfTree, noteLive, reportsLive, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { describeDeath, killTree, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
@@ -199,6 +199,65 @@ describe("scripts/lib/memory-scope.mjs", () => {
     expect(reportsLive(command)).toHaveLength(added)
   })
 })
+
+/** The processes with `mark` among their words that still run. */
+const marked = (mark: string): number[] =>
+  readdirSync("/proc").filter((name) => /^\d+$/.test(name)).map(Number).filter((pid) => {
+    try {
+      return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes(mark) && alive(pid)
+    } catch {
+      return false
+    }
+  })
+
+/** Each starts processes until it is ended. Were it not, it would stop by its count, and what it started ends after 30 s. */
+const STARTERS: [string, (mark: string) => string][] = [
+  // A second starter in a session of its own, and everything it starts in another one.
+  ["with sessions of their own", (mark) => `L='i=0; while [ $i -lt 3000 ]; do i=$((i+1)); setsid sleep 30.${mark} & done; sleep 30.${mark}'; setsid sh -c "$L" & eval "$L"`],
+  // Each starts the next one and ends, so that none is there for long and none has a parent.
+  ["one after the other", (mark) => `: ${mark}; f() { [ $1 -gt 0 ] && f $(($1-1)) & }; f 30000; f 30000; sleep 30.${mark}`],
+]
+describe.runIf(process.platform === "linux").each([["in a scope", true], ["without systemd", false]] as const)("killTree while the run starts processes, %s (T-P6-510)", (_way, inScope) => {
+  it.runIf(HAS_SYSTEMD || !inScope).each(STARTERS)("nothing is left of those %s, and what is beside it goes on", async (_title, script) => {
+    const mark = `${process.pid}${Math.random().toString().slice(2, 12)}`
+    const beside = [false, true].map((detached) => spawn("sleep", ["30"], { stdio: "ignore", detached }))
+    const words = [...(inScope ? scoped(1)!.words : []), "sh", "-c", script(mark)]
+    const child = spawn(words[0]!, words.slice(1), { stdio: "ignore", detached: true })
+    children.push(...beside, child)
+    try {
+      await vi.waitFor(() => expect(marked(mark).length).toBeGreaterThan(2), { timeout: 20_000, interval: 5 })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      killTree(child.pid!)
+      await ended(child)
+      await vi.waitFor(() => expect(marked(mark)).toEqual([]), { timeout: 5000 })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(marked(mark)).toEqual([])
+      expect(beside.map((one) => alive(one.pid!))).toEqual([true, true])
+    } finally {
+      for (let left = marked(mark); left.length > 0; left = marked(mark)) for (const pid of left) if (alive(pid)) process.kill(pid, "SIGKILL")
+    }
+  }, 60_000)
+})
+
+it.runIf(HAS_SYSTEMD)("killTree ends with the scope what has no parent, group or session of the run any more (T-P6-510)", async () => {
+  const words = [...scoped(1)!.words, "sh", "-c", `setsid sh -c 'setsid sleep 30 & echo $! > "${dir}/lost"'; sleep 30`]
+  const child = spawn(words[0]!, words.slice(1), { stdio: "ignore", detached: true })
+  children.push(child)
+  const lost = await vi.waitFor(() => Number(/^\d+\n/.exec(readFileSync(path.join(dir, "lost"), "utf8"))![0]), { timeout: 20_000 })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(alive(lost)).toBe(true)
+  killTree(child.pid!)
+  await vi.waitFor(() => expect(alive(lost)).toBe(false), { timeout: 5000 })
+}, 60_000)
+
+it.runIf(HAS_SYSTEMD)("a run that is interrupted leaves no child with a session of its own (T-P6-510)", async () => {
+  const both = run(["sh", "-c", `setsid sleep 30 & echo $! > "${dir}/apart"; wait`])
+  const apart = await vi.waitFor(() => Number(/^\d+\n/.exec(readFileSync(path.join(dir, "apart"), "utf8"))![0]), { timeout: 20_000 })
+  expect(alive(apart)).toBe(true)
+  both.child.kill("SIGTERM")
+  await both.ended
+  await vi.waitFor(() => expect(alive(apart)).toBe(false), { timeout: 5000 })
+}, 60_000)
 
 describe("a package suite (T-P6-444)", () => {
   it.skipIf(!HAS_SYSTEMD)("that dies of its memory in a scope after a green summary has no record, and one that lives has", async () => {

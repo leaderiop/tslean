@@ -43,7 +43,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
-import { describeDeath, describeUse, diedOfMemory, killTree, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
@@ -336,6 +336,7 @@ if (running.pid !== undefined) {
     const use = stopUse()
     if (use !== null) console.error(`heavy: ${describeUse(use, limit)}`)
     else if (seen !== undefined) console.error(`heavy: its processes held at most ${seen.toFixed(1)} GiB of memory, limit ${limit}`)
+    if (scope !== null && interrupted) endScope(scope.unit) // a child with a group of its own has not had the signal
     if (scope !== null) death = await diedOfMemory(scope.unit, signal === "SIGKILL" || status === 128 + os.constants.signals.SIGKILL)
     if (death !== null) {
       // Whatever the command said before: a part of it was ended.
