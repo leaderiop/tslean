@@ -117,3 +117,17 @@ Each of 1 to 7 has a row. The order stays: the note, the line of the tracer and 
 ### 2026-12-28T15:58Z · obj-O3-rev-409 · design approved by obj-O3-375, claimed
 - Point 2 is narrower, on the reviewer's word: only a string that names a path of `packages/front/src` makes the file run, or one that names `packages/front` alone or a folder above it that is walked. A changed fixture of `packages/front/test` makes the file run already, as an input of its own.
 - The count comes first, with a patch that does not land: it can end the task.
+
+### 2026-12-28T16:13Z · obj-O3-rev-409 · the count: the task goes on
+A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `extractProgram` in the 57 files of `packages/cli`, `packages/translate` and `features` that still run after a change of `lower/expr/call.ts`, once T-P6-519 has landed. Four at a time, on a busy computer.
+
+| | files | processor seconds of the files | requests | different programs | seconds to extract each once |
+| --- | --- | --- | --- | --- | --- |
+| all | 57 | 1,790 | 494 | 308 | 287 |
+| extraction below half of the run | 50 | 1,455 | | 86 | 53 |
+
+- **The bound of the design holds:** the extraction costs less than half of what it can save. Its seconds are elapsed ones; the checker is a process of its own, whose processor time was not measured. Even at two processors for each second the first row stays at a third, and the second at 7 %.
+- **One rule more: a file is asked only when its noted extractions took less than half of its run.** Seven files are over it (`unsound-programs`, `scale-bound`, `extract-crash-freedom`, `hidden-arguments-end-to-end`, `external-lossy-arguments`, `container-of-a-claimed-record`, `main`): they hold 222 of the 308 programs and most of the extraction, and run as today.
+- **What it can bring is at most 1,455 processor seconds**, of 6,176 for the whole check after the one comment line. The conditions of the design take files away from that; how many is not known yet.
+- Options: 493 of 494 requests have `onLoaded` alone, which `extractTypeValid` always sets; whether the caller set one of its own has to be noted there and not in `extractProgram`. One has `reportOwnershipOnly`.
+- One of the 57 was red in the count (`cross-module-ref`), and green in three runs alone, one of them with the notes: taken for the load, its reason was not kept.
