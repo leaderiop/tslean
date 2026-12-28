@@ -26,6 +26,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { harmSince } from "./memory-scope.mjs"
 import { git, sha256 } from "./record-key.mjs"
 import { changedSince, commitOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
 
@@ -61,7 +62,7 @@ export const DECLARED = {
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
 const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
 /** Started by name. The shared part of a key says which Node, Lean and z3 there are, of these it says nothing: the text of the program does. */
-const PROGRAMS = ["bash", "bwrap", "cc", "git", "npx", "pnpm", "ps", "sh", "tar"]
+const PROGRAMS = ["bash", "busctl", "bwrap", "cc", "git", "npx", "pnpm", "ps", "sh", "systemctl", "systemd-run", "tar"]
 /** Every place where one is, or would be found before that. */
 const programs = (root, env) => (runEnvironment(env).PATH ?? "").split(":").filter((dir) => path.isAbsolute(dir) && dir !== root && !dir.startsWith(`${root}/`)).flatMap((dir) => PROGRAMS.map((name) => path.join(dir, name)))
 
@@ -212,7 +213,8 @@ export function startViews(root, directory, textOf = () => SPOILED) {
  * Runs a file that is declared with `reads` in its view, and returns its record as `measure` does. A skipped test may be one that cannot
  * run in a view: then there is no key.
  */
-async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared }) {
+async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, kills }) {
+  const harm = harmSince(kills)
   // Before the view is made: it holds the texts of now, and a change after this moment ends the key.
   const startedAt = Date.now()
   const before = worktree(root)
@@ -239,6 +241,9 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")
-  const record = { file, counts, ms, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
-  return record.none === null ? withKey(root, record, { shared, texts }) : record
+  const memory = Math.max(run.memory ?? 0, gone.memory ?? 0) || undefined
+  const record = { file, counts, ms, memory, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
+  const keyed = record.none === null ? withKey(root, record, { shared, texts }) : record
+  const harmed = harm() // the last question: every run is over
+  return harmed === null ? keyed : { ...keyed, harmed }
 }

@@ -202,6 +202,19 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     }
   })
 
+  it("leaves no record when the kernel ended a process for its memory in one of its runs, however green it is (T-P6-444)", async () => {
+    const how = at(DATA, list(FIXTURES)) as object
+    // Asked for the whole check, then before the first run in a view and after the last one.
+    let asked = 0
+    const kills = () => ({ group: "here", count: ++asked >= 3 ? 1 : 0 })
+    expect(shape(await start({ ...how, kills })).alone).toEqual([DATA])
+    expect(asked).toBeGreaterThanOrEqual(3)
+    expect(out).toContainEqual(expect.stringMatching(/alone, [1-9]\d+ MiB, no record: the kernel ended a process for its memory while it ran$/))
+    expect(readRecord(store, DATA)).toBeNull()
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(shape(await start(how)).reused).toEqual([DATA])
+  })
+
   it("holds a file git does not know yet", async () => {
     put("packages/p/test/new/seven.txt", "7")
     test(DATA, '  expect(fs.readFileSync("packages/p/test/new/seven.txt", "utf8")).toBe("7")')
