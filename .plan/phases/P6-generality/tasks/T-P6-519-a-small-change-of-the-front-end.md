@@ -18,6 +18,7 @@ touches:
   - "scripts/run-check.mjs"
   - "packages/cli/test/library-takes-no-part.test.ts"
   - "packages/cli/test/library-takes-no-part-cli.test.ts"
+  - "packages/cli/test/support/forging-library.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/front/test/scale-sweep.test.ts"
@@ -29,6 +30,7 @@ touches:
   - "tests/step-record.test.ts"
   - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
