@@ -136,6 +136,7 @@ Cases:
 - T-P6-495 — the 64 calls that are left, in 25 files, have a limit too, and the list of the guard is empty
 - T-P6-493 — a check runs only what has changed: an unchanged commit in less than 60 s
 - T-P6-519 — a small change of the front end costs far fewer processor seconds, and an unchanged commit less than 60 s (after T-P6-493)
+- T-P6-540 — The wait for a stopped thread counts the processor time of that thread, not of the whole process
 - T-P6-534 — A row that ran into its time limit makes no later row of a-defect-is-loud false
 - T-P6-532 — What a child process said is read whole before it is judged, and one test file checks the repository once
 - T-P6-525 — Two DRT rows about waiting processes are right on a loaded machine too
