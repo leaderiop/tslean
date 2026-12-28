@@ -10,6 +10,8 @@ export function listAtRecord(xs: ReadonlyMap<string, readonly number[]>): readon
 export function textAtRecord(s: string): number { return lengths(...s) }
 export function setAtRecord(s: ReadonlySet<string>): readonly Len[] { return [...s] }
 export function mapAtRecord(n: number): number { const m = new Map<string, Len>([["x", [n]], ["z", { length: 3 }]]); return m.size }
+type Lens = { readonly [key: string]: Len }
+export function recordInTuple(r: { readonly a: readonly number[] }): number { return new Map<string, Lens>([["x", r]]).size }
 export function excessInMap(m: ReadonlyMap<string, A>): readonly (readonly [string, B])[] { return [...m] }
 export function setOrNoneAtRecord(s: ReadonlySet<string> | undefined): readonly Len[] { return [...(s ?? [])] }
 export function excessInMapOrNone(m: ReadonlyMap<string, A> | undefined): readonly (readonly [string, B])[] { return [...(m ?? [])] }

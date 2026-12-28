@@ -115,3 +115,4 @@ The checker gives the operand of a spread no contextual type. The rule of T-P6-3
 - **Found:** `[...(s ?? [])]` where `s` is a `Set`, a `Map` or a text stays refused (`TSL-E512`), a line at O5.
 - **The qadi census** (step 71): this task moves nothing. Two codes differ from the committed file, `OPAQUE_KIND_BY_BRAND` and `opaqueKindOf`, and T-P6-386 of the train moves both and says why.
 - **Open:** step 88 on the final head, `pnpm check`.
+- **Added after the review** (ab8aa09ce4c03d8c2, approved at bc36ea8b8): the row `recordInTuple`, a record at a dictionary inside a tuple. It is the program that needs what the tuple rule finds; without that finding the front end takes it and the translator refuses it. Their surviving mutant is killed by it.

@@ -12,6 +12,8 @@ const REFUSED: Readonly<Record<string, readonly [string, string]>> = {
   textAtRecord: ["TSL-E305", "structural flow of l:s into Len[] at `[]`: the value there is a string"],
   setAtRecord: ["TSL-E305", "structural flow of l:s into Len[] at `[]`: the value there is a string"],
   mapAtRecord: ["TSL-E305", "structural flow of an array expression into [string, Len] at `[]`: the value there is an array"],
+  // Only the rule for the positions of a tuple finds it: a dictionary type names no field `a`.
+  recordInTuple: ["TSL-E305", "into its parameter type Len at `[].[].a`: the value there is an array"],
   excessInMap: ["TSL-E305", "to [string, B][] reads `[].[].more`"],
   setOrNoneAtRecord: ["TSL-E305", "structural flow of l:s into Len[] at `[]`: the value there is a string"],
   excessInMapOrNone: ["TSL-E305", "widening of l:m to [string, B][] reads `[].[].more`"],
