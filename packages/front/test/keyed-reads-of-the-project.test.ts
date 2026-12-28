@@ -158,7 +158,7 @@ process.stdout.write(JSON.stringify(out))`
 
   it("says of an extracted function that the model does not run what it builds or calls, and of another one that it is not extracted", async () => {
     const messageOf = async (name: string, first: string): Promise<string | undefined> => {
-      const dir = write(name, { "a.ts": `${STATE}export function go(d: { readonly [k: string]: (s: string) => number }, k: string): number { ${first}return d[k]!("text") }\n` })
+      const dir = write(name, { "a.ts": `${STATE}export function go(v: unknown, k: string): string { ${first}return Array.isArray(v) ? show(v[0][k]) : "no" }\nfunction show(v: unknown): string { return typeof v === "string" ? v : "" }\n` })
       const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
       return program.diagnostics.find(({ code }) => code === "TSL-E244")?.message
     }
