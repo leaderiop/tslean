@@ -46,7 +46,7 @@ interface Watchdog {
   unref(): void
 }
 const start = spawn as unknown as (command: string, args: readonly string[], options: { readonly cwd: string; readonly detached: true; readonly stdio: readonly ["pipe", "ignore", "ignore"] }) => Watchdog
-const host = (globalThis as unknown as { readonly process: { readonly platform: string; kill(pid: number, signal: string): void } }).process
+const host = (globalThis as unknown as { readonly process: { readonly platform: string; kill(pid: number, signal: "SIGKILL"): void } }).process
 
 let current: { readonly dog: Watchdog; readonly fd: number } | null = null
 
@@ -70,10 +70,10 @@ function watchdog(): { readonly dog: Watchdog; readonly fd: number } | null {
   return current
 }
 
-/** The process group `pid` leads gets `signal`; nothing happens when it leads none or the group is gone. */
-export function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
+/** Kills the process group `pid` leads; nothing happens when it leads none or the group is gone. */
+function killGroup(pid: number): void {
   try {
-    host.kill(-pid, signal)
+    host.kill(-pid, "SIGKILL")
   } catch {
     // already gone
   }
@@ -89,7 +89,7 @@ export function helperStarted(pid: number | undefined): void {
  * give to another program, leaves the list. */
 export function helperEnded(pid: number | undefined): void {
   if (pid === undefined || pid === 0) return
-  killGroup(pid, "SIGKILL")
+  killGroup(pid)
   current?.dog.stdin.write(`- ${pid}\n`)
 }
 

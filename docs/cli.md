@@ -301,6 +301,9 @@ give that code while the function goes on, so the process ends itself: exit
 for `analyze`. The report is complete: it was written before. A line on stderr
 says why, and which exit code the run would have had
 (`This process ends itself with SIGKILL: ... Its exit code would have been 0.`).
+The same can happen, on these systems only, when nothing goes on for good: the
+machine must then have kept a thread that was told to stop from running at all
+while the rest of the process used 10 s of processor time.
 With `drt --jobs N` the shard processes do this and the run itself ends with its
 usual exit code; a shard that is ended by anything else fails the run, by its
 number.

@@ -195,13 +195,15 @@ export interface CallOptions {
 }
 
 /** The process group `pid` leads gets `signal`; nothing happens when it leads none or the group is gone. */
-export function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
+function signalGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
   try {
     host.kill(-pid, signal)
   } catch {
     // already gone
   }
 }
+/** Kills the process group `pid` leads. It takes no signal: one that opens the debugger could be handed to it (T-P6-559). */
+export const endGroup = (pid: number): void => signalGroup(pid, "SIGKILL")
 /** The program `name`, or `null` where there is none. */
 export function findProgram(name: string): string | null {
   const dirs = [...(host.env.PATH ?? "").split(delimiter), "/usr/bin", "/bin"].filter((dir) => dir !== "")
@@ -214,7 +216,8 @@ export function findProgram(name: string): string | null {
     }
   }) ?? null
 }
-export const host = (globalThis as unknown as { readonly process: { readonly platform: string; readonly env: Readonly<Record<string, string | undefined>>; kill(pid: number, signal: string): void } }).process
+const host = (globalThis as unknown as { readonly process: { readonly platform: string; readonly env: Readonly<Record<string, string | undefined>>; kill(pid: number, signal: "SIGTERM" | "SIGKILL"): void } }).process
+export const onLinux = host.platform === "linux"
 
 /** A code above 128 is no answer of Lean: 128 + n is how lake says that signal n ended its `lean`, and how a shell in front of lake
  * says it of lake. Were it a result, "the exit code is not 0" would hold for a text that Lean never judged (T-P6-415). The end of
@@ -342,15 +345,15 @@ export function callsOver(
       let grace: ReturnType<typeof setTimeout> | undefined
       const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
         failure ??= new LeanToolchainTimeout(timeoutMs, command)
-        if (child.pid !== undefined) killGroup(child.pid, "SIGTERM")
+        if (child.pid !== undefined) signalGroup(child.pid, "SIGTERM")
         grace = setTimeout(() => {
-          if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+          if (child.pid !== undefined) signalGroup(child.pid, "SIGKILL")
         }, KILL_GRACE_MS)
         settleIfKilled()
       }, timeoutMs)
       const onAbort = (): void => {
         failure ??= new LeanToolchainError("lake was interrupted", command)
-        if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+        if (child.pid !== undefined) signalGroup(child.pid, "SIGKILL")
         settleIfKilled()
       }
       signal?.addEventListener("abort", onAbort, { once: true })
@@ -360,7 +363,7 @@ export function callsOver(
         size += chunk.length
         if (size > maxBuffer) {
           failure ??= new LeanToolchainError(`lake wrote more than ${maxBuffer} bytes`, command)
-          if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+          if (child.pid !== undefined) signalGroup(child.pid, "SIGKILL")
           settleIfKilled()
           return
         }

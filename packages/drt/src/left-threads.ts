@@ -24,7 +24,11 @@ interface Left {
 /** What the stub of `process` in this workspace does not have. */
 interface Host {
   on(event: "exit", listener: (code: number) => void): unknown
-  listeners(event: "exit"): ((code: number) => void)[]
+  on(event: "beforeExit", listener: () => void): unknown
+  on(event: "uncaughtExceptionMonitor", listener: (failure: unknown) => void): unknown
+  removeListener(event: "exit", listener: (code: number) => void): unknown
+  /** Node calls the exit listeners now, or has. */
+  readonly _exiting?: boolean
   readonly exitCode?: number | string | null
   readonly pid: number
   readonly execPath: string
@@ -32,7 +36,7 @@ interface Host {
   /** Node 22.15; not on Windows. */
   readonly execve?: (file: string, args: readonly string[], env: Readonly<Record<string, string | undefined>>) => never
   kill(pid: number, signal: "SIGKILL"): unknown
-  exit(code?: number | string | null): never
+  exit: (...code: readonly (number | string | null | undefined)[]) => never
   cpuUsage(since?: { readonly user: number; readonly system: number }): { readonly user: number; readonly system: number }
 }
 const host = process as unknown as Host
@@ -40,6 +44,8 @@ const host = process as unknown as Host
 const left = new Map<string, Set<Left>>()
 let watching = false
 let exitCodeFile: string | null = null
+/** What nobody caught, while Node ends the process for it. */
+let crash: { readonly failure: unknown } | null = null
 
 /** For a process that another one waits for: when it cannot end with its exit code, it writes the code to `file` first (one line, the last
  * thing it does). The file is there in no other case, so whoever finds it knows that the process had come to its end. Name it when the
@@ -62,7 +68,7 @@ export function stopBusy(module: string, worker: Worker, what: string, thread = 
   })
   if (!watching && isMainThread) {
     watching = true
-    host.on("exit", leave)
+    watch()
   }
   worker.terminate().catch(() => {})
   // It holds nobody up who has nothing else to do; whoever waits for it has a timer.
@@ -168,25 +174,47 @@ export async function leftEnded(): Promise<void> {
   }
 }
 
+/** {@link leave} has the last turn: the other exit listeners remove files and end processes. They are not asked for and not called here, so nobody
+ * gets `process` from us (T-P6-559); instead `leave` goes behind them wherever Node is about to call them. */
+function watch(): void {
+  const last = (): void => {
+    host.removeListener("exit", leave)
+    host.on("exit", leave)
+  }
+  last()
+  // When nothing is left to do: behind the listeners that another listener of this event adds (not behind one that it adds after a wait).
+  host.on("beforeExit", () => queueMicrotask(last))
+  // As in Node, an exit listener that throws or that calls `process.exit` is the last one; Node's own way would then wait for the threads.
+  host.on("uncaughtExceptionMonitor", (failure) => {
+    crash = { failure }
+    if (host._exiting === true) return leave(1)
+    last()
+    // Node calls the exit listeners at once, or a listener has dealt with it.
+    queueMicrotask(() => { crash = null })
+  })
+  const exit = host.exit
+  host.exit = (...code) => {
+    if (host._exiting !== true) {
+      crash = null
+      last()
+    } else if (left.size > 0) end(Number(code[0] ?? host.exitCode ?? 0))
+    return exit(...code)
+  }
+}
+
 /** The process exits, and would wait for the threads that are left. It becomes another program in their place, one that only gives the exit
  * code; where Node cannot do that (before 22.15, Windows) it ends itself, which is never a success, and says so, to the process that waits for it too
- * ({@link leaveExitCodeIn}). A runner must not be closed in an exit listener: a worker first remembered
- * then comes too late for this. Nor may a listener that was there before the first such worker call `process.exit`: this one then has no turn. */
+ * ({@link leaveExitCodeIn}). A runner must not be closed in an exit listener: a worker first remembered then comes too late for this. */
 function leave(code: number): void {
   if (left.size === 0) return
-  // The listeners that came after this one have their turn first: they remove files and end processes. As in Node, one that throws or that
-  // calls `process.exit` is the last one; Node's own `process.exit` would wait for the threads.
-  host.exit = (asked) => end(Number(asked ?? host.exitCode ?? code))
-  try {
-    const all = host.listeners("exit")
-    for (const listener of all.slice(all.indexOf(leave) + 1)) listener.call(process, code)
-  } catch (failure) {
+  if (crash !== null) {
+    // Node says it after the exit listeners, and has no turn here.
+    const { failure } = crash
     try {
       writeSync(2, `${failure instanceof Error ? failure.stack ?? failure.message : String(failure)}\n`)
     } catch {
       // nobody reads it
     }
-    end(Number(host.exitCode ?? 1))
   }
   end(Number(host.exitCode ?? code))
 }

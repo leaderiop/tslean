@@ -1,4 +1,4 @@
-import { callsOver, findProgram, host, killGroup } from "./adapter.ts"
+import { callsOver, endGroup, findProgram, onLinux } from "./adapter.ts"
 import type { Guard, LeanStarter } from "./adapter.ts"
 import type { LakeBinary } from "./discovery.ts"
 
@@ -46,13 +46,13 @@ function programs(): readonly [string, string] | null {
 export function boundedToolchain(lake: LakeBinary, options: { readonly timeoutMs: number; readonly maxBuffer?: number }): LeanStarter {
   const guard: Guard = {
     start(command, args) {
-      const found = host.platform === "linux" ? programs() : null
+      const found = onLinux ? programs() : null
       if (found === null) return null
       const [setpriv, sleep] = found
       return { command: setpriv, args: ["--pdeathsig", "TERM", "/bin/sh", "-c", LEAD, "tsl-lean-start", sleep, String(Math.ceil(options.timeoutMs / 1000) + SPARE_S), command, ...args] }
     },
     ended(pid) {
-      if (pid !== undefined && pid !== 0) killGroup(pid, "SIGKILL")
+      if (pid !== undefined && pid !== 0) endGroup(pid)
     },
   }
   return callsOver(guard, lake, options).starter
