@@ -68,3 +68,23 @@ Splitting the changed sources, reading them by name or not reading them saves fa
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T21:53Z · obj-O3-375 · claimed, instruction 1
+Read from the test files, the row times in the logs of main's checks of 2026-12-28 and the log of T-P6-424. Four short timings beside that, outside vitest, at low weight and a load of about 33. The gains are estimates, but for the row of `drt-mutation-key`. "Lean runs" are runs of our own checking program; the builds by Lake come on top.
+
+| File | What it starts | Same input again | To gain without a weaker row | Stop rule |
+|---|---|---|---|---|
+| library-takes-no-part | 24 `verify`, about 42 Lean runs | only the two-line library G, built each time | under a sixth: each library attacks in its own way and needs its own workspace | out |
+| verify-shipped-build | 8 `verify` | the second runs are what the rows ask about | nearly nothing | out |
+| verdict | 1 build, 40 Lean runs | 11 of the 40: the first question of 6 rows, 2 whole rows, 3 audits of the same clean library | about a quarter | out |
+| drt-mutation-key | no Lean; about 36 calculations of 717 keys | the 147 goldens are read and written out 35 times in **one** calculation | **about nine tenths of a calculation** | **stays** |
+| verify-project | 9 `verify` with Lean, about 15 starts of the command line for refusals | three rows ask only for printed counts | about a quarter | out |
+| large-types | 19 Lean probes, 9 of them until Lean gives up | none; the answers are kept already | none: the giving up is the question | out |
+| analyze-lean-replay | the command line for each row | T-P6-531 has done that | nothing left that is known | out |
+| long-programs | no Lean; three extractions for each of 26 shapes | the first of the three only warms up | about a sixth | out |
+| gave-up | 3 `verify`, 1 `analyze` | the function that Lean gives up on, 3 times | under a third: each run asks through another command or proof | out |
+| lower-panic-queries | the front end with one planted failure for each position | none; the checker is kept already | none | out |
+
+**The one that stays.** `gateView` in `scripts/lib/drt-mutation-key.mjs` is asked 35 times in one calculation and reads all goldens each time. Asked once for each calculation, in a trial copy: 3.8 to 5.5 processor seconds before, 0.3 to 0.9 after, and the keys and the inputs of all 717 mutants are equal, with and without the nightly case count. The other files of a calculation are read once already, so this makes it more consistent, not less. The file is no input of the keys, so no recorded mutation result ends. It saves about 2 % of the test time that landings ask for, by calculation, which is below the 5 % of the stop rule.
+
+**What the other files share.** Each Lean run translates the text of our checking program again (88 kB): 6.2 processor seconds against 0.7 for `import Lean` alone, so about 5.5 in each run, of the 17 that a small clean `verify` took in T-P6-424. No single definition stands out. A compiled form of it would help every `verify`, also for users. But the build of a proof library runs its code before our program starts, and could replace a compiled file that lies on the disk. T-P6-465 closed exactly such ways. So this needs a design of its own and is not part of this task.
