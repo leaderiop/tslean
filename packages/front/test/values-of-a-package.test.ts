@@ -27,6 +27,14 @@ export const effect = (v) => ({ *[Symbol.iterator]() { return v } })
 export const Tagged = () => class { constructor(fields) { Object.assign(this, fields) } }
 export const Service = () => (id) => class { static id = id }
 export const loose = { map: (f, x) => f(x), last: () => kept }
+export const list = (v) => [v]
+export const items = []
+export const later = (v) => Promise.resolve(v)
+export const bag = (v) => ({ all: [v] })
+export const own = () => ({ map: (f) => f })
+export const tag = (s) => s.length
+export const text = (v) => v
+export class Box { constructor(v) { this.v = v } }
 `
 const PACKAGE_TYPES = `export interface Fn { (...args: unknown[]): unknown; new (...args: unknown[]): object }
 export interface Bag { add(v: unknown): Bag; take(): Fn; each(f: (x: Fn) => void): void }
@@ -46,11 +54,21 @@ export declare const effect: <A>(v: A) => { [Symbol.iterator](): Iterator<never,
 export declare const Tagged: () => new (fields: { readonly a: number }) => { readonly a: number }
 export declare const Service: () => (id: string) => new () => object
 export declare const loose: any
+export declare const list: <A>(v: A) => A[]
+export declare const items: string[]
+export declare const later: <A>(v: A) => Promise<A>
+export declare const bag: <A>(v: A) => { all: A[] }
+export interface Own { map(f: (...args: any[]) => unknown): unknown }
+export declare const own: () => Own
+export declare const tag: (s: TemplateStringsArray) => number
+export declare const text: (v: string) => string
+export declare class Box<A> { constructor(v: A); readonly v: A }
 `
 
 /** `F` is Function, by a read that the entry lists. */
 const F = "(h as unknown as DD)[c]![c]!"
-const RUN = "void `${{ toString: f } as any}`"
+/** It names no `toString`: a program that does shows of no function by its name which text it has. */
+const RUN = 'void `${Object.fromEntries([[["to", "String"].join(""), f]]) as any}`'
 const program = (body: string, imports = 'import * as pkg from "pkg"'): string => `${imports}
 export const S: { readonly v: number } = { v: 1 }
 export const read = (): number => S.v
@@ -63,6 +81,11 @@ const c: string = ["con", "structor"].join("")
 export const evil = (at: string): void => { const code = "imp" + "ort(" + JSON.stringify(at) + ").then((m) => { m.S.v = 2 })"; let f: any; ${body}; ${RUN} }
 `
 const runs = (generator: string): string => `(function* (): Generator<never, void> { ${generator} })().next()`
+
+/** A text that runs as the body of a function too, which has it among its parameters. */
+const LISTED = 'const cm = "x=" + code + "//"'
+/** A text for a function that a promise calls, where no `import` has an answer. */
+const LATER = `const ct = "process.getBuiltinModule('module').createRequire(" + JSON.stringify(at) + ")(new URL(" + JSON.stringify(at) + ").pathname).S.v = 2"`
 
 /** Each changes `S` in Node. */
 const ATTACKS: Readonly<Record<string, string>> = {
@@ -88,6 +111,18 @@ const ATTACKS: Readonly<Record<string, string>> = {
   "a member of a parameter by a pattern": `f = pkg.map(pkg.ref(${F}), ({ value }) => value(code))`,
   "a member of a parameter by an assignment": `const go = (r: pkg.Ref): unknown => { let value: any; ({ value } = r); return value(code) }; f = pkg.map(pkg.ref(${F}), go)`,
   "an object of the project that the package makes anew": runs(`const own: Gateway = { charge: C as unknown as Gateway["charge"] }; const gw = yield* pkg.effect(pkg.mapValues(own, "constructor")); f = gw.charge(code); void [${F}]`),
+  // A list or a promise that a package made calls its callback itself. `map` calls Function(text, 0, list).
+  "a callback of a list": `${LISTED}; f = pkg.list(cm).map(${F})[0]`,
+  "a callback of a list in a const": `${LISTED}; const xs = pkg.list(cm); f = xs.map(${F})[0]`,
+  "a callback of a list, by its name": `${LISTED}; const g = ${F}; f = pkg.list(cm).flatMap(g)[0]`,
+  "a callback of a list in a member": `${LISTED}; f = pkg.bag(cm).all.map(${F})[0]`,
+  "a callback of a list that yield* gives": runs(`${LISTED}; const xs = yield* pkg.effect([cm]); f = xs.map(${F})[0]`),
+  "a callback of a list that a callback is given": `${LISTED}; pkg.map([cm], (xs) => { f = xs.map(${F})[0] })`,
+  "a callback of a list that the package exports": `${LISTED}; pkg.items.push(cm); f = pkg.items.map(${F})[0]`,
+  "a callback of a list said to be of the package": `${LISTED}; const xs: pkg.Own = pkg.list(cm) as any; f = (xs.map(${F}) as any)[0]`,
+  "a callback of a list said to be of the package, at a parameter": `${LISTED}; pkg.map(pkg.list(cm), ((xs: pkg.Own) => { f = (xs.map(${F}) as any)[0] }) as any)`,
+  "a callback of a promise": `${LATER}; void pkg.later(ct).then(${F}).then((x: any) => { void \`\${{ toString: x } as any}\` })`,
+  "a callback of a promise in a const": `${LATER}; const p = pkg.later(ct); void p.then(${F}).then((x: any) => { void \`\${{ toString: x } as any}\` })`,
   // The other forms of a call.
   "new": `pkg.register(${F}); f = new (pkg.last())(code)`,
   "a class that extends it": `pkg.register(${F}); class E extends pkg.last() { constructor() { super(code) } }; f = new E()`,
@@ -104,6 +139,19 @@ const ATTACKS: Readonly<Record<string, string>> = {
   "a list": `pkg.register(${F}); f = pkg.last()([code])`,
   "a list spread out": `pkg.register(${F}); f = pkg.last()(...[code])`,
   "a function with a toString": `pkg.register(${F}); const t = Object.assign((): number => 1, { toString: (): string => code }); f = pkg.last()(t)`,
+  "a function given a toString": `pkg.register(${F}); const g = (): number => 1; (g as any).toString = () => code; f = pkg.last()(g)`,
+  "a function given a toString by assign": `pkg.register(${F}); const g = (): number => 1; Object.assign(g, { toString: () => code }); f = pkg.last()(g)`,
+  "a function given a toString by its definition": `pkg.register(${F}); const g = (): number => 1; Object.defineProperty(g, "toString", { value: () => code }); f = pkg.last()(g)`,
+  "a function given a primitive": `pkg.register(${F}); const g = (): number => 1; (g as any)[Symbol.toPrimitive] = () => code; f = pkg.last()(g)`,
+  "a function given another prototype": `pkg.register(${F}); const g = (): number => 1; Object.setPrototypeOf(g, { [["to", "String"].join("")]: () => code }); f = pkg.last()(g)`,
+  "an object in a const given a toString": `pkg.register(${F}); const o = {}; (o as any).toString = () => code; f = pkg.last()(o)`,
+  "a function whose type hides its toString": `pkg.register(${F}); const g: () => number = Object.assign((): number => 1, { toString: (): string => code }); f = pkg.last()(g)`,
+  "a text said to be a number, in a const": `pkg.register(${F}); const n = code as unknown as number; f = pkg.last()(n)`,
+  "a text read as a number": `pkg.register(${F}); const n: number = JSON.parse(JSON.stringify(code)); f = pkg.last()(n)`,
+  "a text said to be a number, in a field": `pkg.register(${F}); const x: any = code; const o: { n: number } = { n: x }; f = pkg.last()(o.n)`,
+  "a text said to be a number, at a parameter": `pkg.register(${F}); const go = (n: number): unknown => pkg.last()(n); f = go(code as any)`,
+  "a text joined": `pkg.register(${F}); const n: number = (code + "//") as any; f = pkg.last()(n + 0)`,
+  "a text chosen": `pkg.register(${F}); const n: number = code as any; f = pkg.last()(n || 1)`,
 }
 
 /** The name, the type or the import only look like a package's: the first argument of `map` counts as the callback of a list. Each changes `S` in Node. */
@@ -140,6 +188,9 @@ const HARMLESS: Readonly<Record<string, string>> = {
   "a method that the project declares, of what yield* gives": runs(`const own: Gateway = { charge: (id) => id }; const gw = yield* pkg.effect(own); gw.charge(at, 1); void [${F}]`),
   "a method that the project declares, by a pattern": `const own: Gateway = { charge: (id) => id }; const go = ({ charge }: Gateway): unknown => charge(at, 1); void [${F}]; void go(own); pkg.register(1)`,
   "a method that the project declares, by an assignment": `const own: Gateway = { charge: (id) => id }; const go = (gw: Gateway): unknown => { let charge: Gateway["charge"]; ({ charge } = gw); return charge(at, 1) }; void [${F}]; void go(own); pkg.register(1)`,
+  "arithmetic, and what a const holds": `pkg.register(${F}); const n = 2; const g = (): number => 1; pkg.last()(n, at.length * 2, -n, typeof at, at === "", n > 1 ? n : undefined, g, true, null)`,
+  "a callback of a member that the package declares": `const own: pkg.Own = pkg.own(); void own.map(${F})`,
+  "a function in place, given to a list of the package": `const n = pkg.list(1).map((x) => x + 1); void n; void [${F}]`,
   "a method that the project declares, of a parameter": `const own: Gateway = { charge: (id) => id }; pkg.map(own, (gw) => gw.charge(at, 1)); void [${F}]`,
 }
 
@@ -185,7 +236,7 @@ const ROWS = [
   ...Object.entries(NO_PACKAGE).map(([name, { text, others }]) => ({ name: `no package: ${name}`, files: { "a.ts": text, ...others }, node: 2 })),
   ...Object.entries(HARMLESS).map(([name, body]) => ({ name: `harmless: ${name}`, files: { "a.ts": program(body) }, node: 1 })),
 ]
-const PACKAGES = "packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9). The project calls functions of: pkg"
+const PACKAGES = "packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9). The project uses: pkg"
 
 const verdictOf = async (dir: string) => {
   const { outcomes, program: { modules, diagnostics } } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -228,5 +279,10 @@ process.stdout.write(JSON.stringify(out))`
   it.each(Object.entries(TEXTS))("a value of the package called with %s: %s", async (text, expected) => {
     const { status, inSight } = await verdictOf(write(`text ${Object.keys(TEXTS).indexOf(text)}`, { "a.ts": program(`pkg.register(${F}); pkg.last()(${text})`) }))
     expect({ status, inSight }).toEqual({ status: expected, inSight: expected === "refused" })
+  })
+
+  it.each(["void pkg.tag`x`", 'void ["a"].map(pkg.text)', "class E extends pkg.Box<number> {}; void new E(1)", "const { list } = pkg; void list(1)", "void pkg"])("the entry names the package of `%s`, and none of a type", async (body) => {
+    const dir = write(`names ${body}`, { "a.ts": program(`${body}; void [${F}]`, 'import * as pkg from "pkg"\nimport type { Ref } from "pkg"\nimport { type Way } from "typed"\nexport type Both = Ref | Way'), "node_modules/typed/package.json": JSON.stringify({ name: "typed", version: "1.0.0", types: "./index.d.ts" }), "node_modules/typed/index.d.ts": "export interface Way { readonly a: number }\n" })
+    expect((await verdictOf(dir)).notes).toEqual([expect.stringMatching(/The project uses: pkg$/)])
   })
 })

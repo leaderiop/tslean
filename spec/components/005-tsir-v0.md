@@ -341,11 +341,14 @@ key nobody knows, or put under the name of a method by `Object.fromEntries`, get
 project, no module it declares itself, and nothing typed `any`. What a function of a package does with a value it is given is EL-COMP-007 §9's to
 say, so `Effect.map(e, f)` calls nothing in sight; `setTimeout` and its kind do, which `node:timers` hands on. What a package gives back is never
 shown: the result of a call, a member of one, what `yield*` gives, a parameter of a function in place that it is given, a class that extends one. A
-call of such a value is no call in sight only where nothing it is given can become the text of a program: a number, a truth value, `undefined`, `null`,
-a function with the `toString` of the language, an object in place without `toString`, `valueOf`, `__proto__`, a spread and a computed name, and a text in place
-of ASCII letters, digits and `_ . / : @ -` without `--`. A text given to a package that has `constructor` or `__proto__` as a step of a path refuses.
-The entry names the packages whose functions the project calls, and says that they are assumed not to call a value they are given with a text and not to hand back Function or
-another function that builds code.
+call of such a value is no call in sight only where the source shows that nothing it is given can become the text of a program. No type is asked,
+since a cast says `number` of a text. Shown are a number, a truth value, `undefined`, `null`, what an operator gives but `+`, a function in
+place, an object in place without a name that says its text, a spread and a computed name, a text in place of ASCII letters, digits and
+`_ . / : @ -` without `--`, and a function or a `const` of one of these by its name, where the program names `toString` and `valueOf` only
+to call them, and `toPrimitive`, `__proto__` and `setPrototypeOf` nowhere. A list or a promise that a package made calls its callback as
+one of the program does (`pkg.list(x).map(f)`): only a member that the package declares itself is the package's. A text given to a package that has
+`constructor` or `__proto__` as a step of a path refuses. The entry names the packages that the project imports a value from, and says that they are
+assumed not to call a value they are given with a text and not to hand back Function or another function that builds code.
 
 *Refused though right*: a program that hands on `d[k]`, and calls a value out of data, has its state refused where all that comes out is a text or a number too, and where the
 source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a

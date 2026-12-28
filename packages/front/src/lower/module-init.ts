@@ -13,7 +13,7 @@ import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { projectCode } from "./project-code.ts"
-import { MAKES_THE_TEXT, VisibleCalls } from "./visible-calls.ts"
+import { VisibleCalls } from "./visible-calls.ts"
 import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
 /**
@@ -296,7 +296,7 @@ function relPath(repoRoot: string, fileName: string): string {
 export interface KeyedReads {
   /** Every one of them. */
   readonly places: readonly SourceSpan[]
-  /** The packages whose functions the program calls: what is assumed of them is EL-COMP-007 §9. */
+  /** The packages that the program imports a value from: what is assumed of them is EL-COMP-007 §9. */
   readonly packages: readonly string[]
   /** The declarations that only these reads would refuse: a claim about one holds where none of them gives Function to a call. */
   readonly decls: ReadonlySet<string>
@@ -2626,18 +2626,25 @@ class ModuleInitAnalysis {
       isSymbolOfTheLibrary: (key) => this.isSymbolOfTheLibrary(key),
       isGlobal: (name) => this.isGlobal(name),
       inProgram: (declaration) => this.programFile(declaration),
-      packageOf: (name) => this.packageOf(name),
-      isMemberOfProject: (owner, name) => {
+      packageOf: (name) => {
+        const packages = this.packagesOf(name)
+        // The project declares it, in part too: `declare module`.
+        return packages.includes(undefined) ? undefined : packages[0]
+      },
+      packagesOf: (name) => this.packagesOf(name).flatMap((from) => from ?? []),
+      memberFrom: (owner, name) => {
         const type = certain(() => this.adapter.typeAt(owner))
         const members = type === undefined ? [] : certain(() => this.adapter.unionParts(type)).flatMap((part) => certain(() => this.adapter.propertyNamed(part, name)) ?? [])
         const declarations = members.map((member) => certain(() => this.adapter.declarationsOf(member)))
-        return declarations.length > 0 && declarations.every((of) => of.length > 0 && of.every((declaration) => this.programFile(declaration)))
+        if (declarations.length === 0 || declarations.some((of) => of.length === 0)) return undefined
+        if (declarations.flat().every((declaration) => this.programFile(declaration))) return "project"
+        const paths = members.flatMap((member) => this.adapter.declarationPaths(member))
+        return paths.every((path) => !isEsLibraryPath(path) && declarationPackage(this.adapter, path) !== undefined) ? "package" : undefined
       },
       isAny: (at) => {
         const facts = this.factsOf(certain(() => this.adapter.typeAt(at)))
         return facts === undefined || facts.has("any") || facts.has("error")
       },
-      isNoText: (at) => this.isNoText(certain(() => this.adapter.typeAt(at))),
     })
   }
 
@@ -2645,26 +2652,16 @@ class ModuleInitAnalysis {
     return type === undefined ? undefined : this.adapter.typeFacts(type)
   }
 
-  /** The installed package that declares what `name` is an import of; `undefined`: the project declares it, in part too (`declare module`). */
-  private packageOf(name: Node): string | undefined {
+  /** For each declaration of what `name` is an import of, the installed package it stands in; `undefined`: another place. A type is no value. */
+  private packagesOf(name: Node): readonly (string | undefined)[] {
     const symbol = certain(() => this.adapter.symbolAt(name))
-    if (symbol === undefined || !this.adapter.symbolFacts(symbol).has("alias")) return undefined
-    const paths = this.adapter.declarationPaths(certain(() => this.adapter.canonicalSymbol(symbol)))
-    const packages = paths.map((path) => declarationPackage(this.adapter, path))
-    const first = packages[0]
-    return packages.some((from) => from === undefined) ? undefined : (first?.manifest?.name ?? first?.installedAs)
-  }
-
-  private isNoText(type: TypeRef | undefined): boolean {
-    const facts = this.factsOf(type)
-    if (type === undefined || facts === undefined) return false
-    if (facts.has("union")) return certain(() => this.adapter.unionParts(type)).every((part) => this.isNoText(part))
-    if (facts.has("stringLike")) return false
-    if ((["numberLike", "booleanLike", "bigintLike", "undefined", "null", "void"] as const).some((fact) => facts.has(fact))) return true
-    // The text of a function is its source, where it has the `toString` of the language.
-    return this.adapter.callSignatures(type).length > 0 && [...MAKES_THE_TEXT].every((name) => {
-      const member = certain(() => this.adapter.propertyNamed(type, name))
-      return member === undefined || this.adapter.declarationPaths(member).every(isEsLibraryPath)
+    if (symbol === undefined || !this.adapter.symbolFacts(symbol).has("alias")) return []
+    const target = certain(() => this.adapter.canonicalSymbol(symbol))
+    const facts = this.adapter.symbolFacts(target)
+    if (!(["function", "variable", "class", "enum", "valueModule"] as const).some((fact) => facts.has(fact))) return []
+    return this.adapter.declarationPaths(target).map((path) => {
+      const from = declarationPackage(this.adapter, path)
+      return from?.manifest?.name ?? from?.installedAs
     })
   }
 

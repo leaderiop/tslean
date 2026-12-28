@@ -23,11 +23,12 @@ export interface CallFacts {
   readonly inProgram: (declaration: Node) => boolean
   /** The installed package that declares what the name is an import of. */
   readonly packageOf: (name: Node) => string | undefined
-  /** Every declaration of the member `name` of the value `owner` stands in the code of the project. */
-  readonly isMemberOfProject: (owner: Node, name: string) => boolean
+  /** The packages that declare, in part too, the value that the name is an import of. */
+  readonly packagesOf: (name: Node) => readonly string[]
+  /** Where every declaration of the member `name` of the value `owner` stands: all in the code of the project, or all in installed packages. */
+  readonly memberFrom: (owner: Node, name: string) => "project" | "package" | undefined
   readonly isAny: (at: Node) => boolean
   /** By its type the value becomes no text that somebody could choose: a number, a truth value, none, a function. */
-  readonly isNoText: (at: Node) => boolean
 }
 
 /** A place that is run, and what it is given; `undefined`: the source does not show that. */
@@ -66,8 +67,21 @@ const LEADS_ON: ReadonlySet<string> = new Set(["constructor", "__proto__"])
 const ASKS_FOR_FUNCTION = /(?:^|[^\w$])(?:constructor|__proto__)(?:$|[^\w$])/
 /** Texts of these characters alone are no program that writes: no call, no assignment, no second word. `--` is one. */
 const A_NAME = /^(?!.*--)[A-Za-z0-9_./:@-]*$/
-/** Members that say which text an object becomes. */
-export const MAKES_THE_TEXT: ReadonlySet<string> = new Set(["toString", "valueOf", "__proto__"])
+/** Members that say which text a value becomes, and what gives it another prototype. */
+const SAYS_ITS_TEXT: ReadonlySet<string> = new Set(["toString", "valueOf", "toPrimitive", "__proto__", "setPrototypeOf"])
+const CALLED_FOR_A_TEXT: ReadonlySet<string> = new Set(["toString", "valueOf"])
+/** Forms that give a number, a truth value, `undefined`, `null` or the name of a type, whatever they stand on. */
+const NO_TEXT: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword, SyntaxKind.PrefixUnaryExpression, SyntaxKind.PostfixUnaryExpression,
+  SyntaxKind.TypeOfExpression, SyntaxKind.VoidExpression, SyntaxKind.DeleteExpression,
+])
+/** Operators that give a number or a truth value of any two values. `+` can join texts. */
+const GIVES_A_NUMBER: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken, SyntaxKind.CaretToken,
+  SyntaxKind.LessThanLessThanToken, SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken, SyntaxKind.LessThanToken, SyntaxKind.LessThanEqualsToken, SyntaxKind.GreaterThanToken, SyntaxKind.GreaterThanEqualsToken,
+  SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken, SyntaxKind.InKeyword, SyntaxKind.InstanceOfKeyword,
+])
+const CHOOSES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarToken, SyntaxKind.AmpersandAmpersandToken, SyntaxKind.QuestionQuestionToken])
 
 interface Named { readonly name?: Node; readonly propertyName?: Node; readonly initializer?: Node; readonly dotDotDotToken?: Node }
 interface CallView { readonly expression?: Node; readonly tag?: Node; readonly arguments?: readonly Node[] }
@@ -81,7 +95,8 @@ export class VisibleCalls {
   private readonly nodes: Node[] = []
   private readonly verdicts = new Map<Node, boolean>()
   private readonly made = new Map<Node, boolean>()
-  /** The packages whose functions the program calls. */
+  private readonly plain = new Map<Node, boolean>()
+  /** The packages that the program imports a value from. */
   readonly packages = new Set<string>()
 
   constructor(files: readonly SourceFile[], facts: CallFacts) {
@@ -123,6 +138,11 @@ export class VisibleCalls {
     if (text !== undefined && (node.kind === SyntaxKind.Identifier || node.kind === SyntaxKind.StringLiteral)) this.texts.set(text, [...(this.texts.get(text) ?? []), node])
     const view = node as unknown as Named & CallView
     switch (node.kind) {
+      case SyntaxKind.ImportClause:
+      case SyntaxKind.NamespaceImport:
+      case SyntaxKind.ImportSpecifier:
+        if (view.name !== undefined) for (const from of this.facts.packagesOf(view.name)) this.packages.add(from)
+        return
       case SyntaxKind.PropertyAssignment:
       case SyntaxKind.PropertyDeclaration:
         // Of a pattern the value is a target.
@@ -199,14 +219,13 @@ export class VisibleCalls {
         if (callee.kind === SyntaxKind.ImportKeyword) return []
         if (callee.kind === SyntaxKind.SuperKeyword) return baseOf(classAround(node)).map((called) => ({ called, args }))
         const member = memberOf(callee)
-        const from = this.packageBehind(callee)
         const ofPackage = this.nameOfPackage(callee) || this.madeByPackage(callee)
-        if (from !== undefined) this.packages.add(from)
         if (ofPackage && args.some((arg) => ASKS_FOR_FUNCTION.test(textIn(arg) ?? ""))) return [unknown(node)]
         // `find(f)` of the program itself is no member of the library.
         const library = member ?? (callee.kind === SyntaxKind.Identifier && this.facts.isGlobal(callee) ? textOf(callee) : undefined)
-        // What a package does with a function that it is given is EL-COMP-007 §9's to say.
-        const given = ((ofPackage ? TAKES_A_CALLBACK : CALLBACKS).get(library ?? "") ?? []).flatMap((at) => (args[at] === undefined ? [] : [args[at]]))
+        // What a package does with a function that it is given is EL-COMP-007 §9's to say. A list or a promise that it made is the library's.
+        const byPackage = ofPackage && (member === undefined || this.memberOfPackage(ownerOf(callee), member))
+        const given = ((byPackage ? TAKES_A_CALLBACK : CALLBACKS).get(library ?? "") ?? []).flatMap((at) => (args[at] === undefined ? [] : [args[at]]))
         const first = member !== undefined && RUNS_ITS_FIRST.has(member) && args[0] !== undefined && textOf(ownerOf(callee)) === "Reflect" ? [args[0]] : []
         return [{ called: member !== undefined && RUNS_ITS_RECEIVER.has(member) && first.length === 0 ? ownerOf(callee) : callee, args }, ...[...first, ...given].map(unknown)]
       }
@@ -217,11 +236,13 @@ export class VisibleCalls {
 
   // --- values of a package -------------------------------------------------
 
-  /** The package whose name `at` is, or a member of one, or what a call of these gives. */
-  private packageBehind(at: Node): string | undefined {
-    let from = strip(at)
-    while (from.kind === SyntaxKind.PropertyAccessExpression || from.kind === SyntaxKind.CallExpression) from = ownerOf(from)
-    return from.kind === SyntaxKind.Identifier ? this.facts.packageOf(from) : undefined
+  /** The package declares the member itself: its own `map`, not that of a list. A type that the project writes for the owner says nothing. */
+  private memberOfPackage(owner: Node, member: string): boolean {
+    if (owner.kind === SyntaxKind.Identifier) for (const declaration of this.facts.declarationsAt(owner)) {
+      const { initializer, type } = declaration as unknown as Named & { readonly type?: Node }
+      if (type !== undefined && this.facts.inProgram(declaration)) return initializer !== undefined && this.memberOfPackage(strip(initializer), member)
+    }
+    return this.facts.memberFrom(owner, member) === "package"
   }
 
   /** What is called comes out of a package, and nothing that it is given can become the text of a program. A package can hand Function out
@@ -285,17 +306,52 @@ export class VisibleCalls {
     return call?.kind === SyntaxKind.CallExpression && (call.arguments ?? []).some((arg) => same(arg, taken)) && (this.nameOfPackage(strip(call.expression!)) || this.madeByPackage(call.expression!))
   }
 
-  /** Neither a text that can be a program nor what makes one of itself. An object in place is "[object Object]", which is none. */
+  /** The source shows that it is no text that can be a program, and that it makes none of itself. No type is asked: one can say `number` of a
+   * text. An object in place is "[object Object]", a function is its source, and either has another text where the program names what says it. */
   private isNoText(arg: Node): boolean {
     const at = strip(arg)
     const text = textIn(at)
     if (text !== undefined) return A_NAME.test(text)
-    if (at.kind === SyntaxKind.SpreadElement) return false
-    if (isFunctionLike(at)) return true
-    if (at.kind === SyntaxKind.ObjectLiteralExpression) {
-      return (at as unknown as { readonly properties: readonly (Node & Named)[] }).properties.every(({ kind, name }) => kind !== SyntaxKind.SpreadAssignment && name !== undefined && name.kind !== SyntaxKind.ComputedPropertyName && !MAKES_THE_TEXT.has(textOf(name) ?? ""))
+    const view = at as unknown as { readonly whenTrue: Node; readonly whenFalse: Node; readonly left: Node; readonly right: Node; readonly operatorToken: Node; readonly properties: readonly (Node & Named)[] }
+    switch (at.kind) {
+      case SyntaxKind.ArrowFunction:
+      case SyntaxKind.FunctionExpression:
+        return true
+      case SyntaxKind.ObjectLiteralExpression:
+        return view.properties.every(({ kind, name }) => kind !== SyntaxKind.SpreadAssignment && name !== undefined && name.kind !== SyntaxKind.ComputedPropertyName && !SAYS_ITS_TEXT.has(textOf(name) ?? ""))
+      case SyntaxKind.ConditionalExpression:
+        return this.isNoText(view.whenTrue) && this.isNoText(view.whenFalse)
+      case SyntaxKind.BinaryExpression:
+        return CHOOSES.has(view.operatorToken.kind) ? this.isNoText(view.left) && this.isNoText(view.right) : GIVES_A_NUMBER.has(view.operatorToken.kind)
+      case SyntaxKind.Identifier:
+        if (this.facts.isGlobal(at)) return textOf(at) === "undefined"
+        return this.saysNoText() && this.nameGivesNoText(at)
+      default:
+        return NO_TEXT.has(at.kind)
     }
-    return this.facts.isNoText(at)
+  }
+
+  private nameGivesNoText(name: Node): boolean {
+    const known = this.plain.get(name)
+    if (known !== undefined) return known
+    // `const n: number = n || 1`.
+    this.plain.set(name, false)
+    const declarations = this.facts.declarationsAt(name)
+    const verdict = declarations.length > 0 && declarations.every((declaration) => this.declaresNoText(declaration))
+    this.plain.set(name, verdict)
+    return verdict
+  }
+
+  private declaresNoText(declaration: Node): boolean {
+    if (!this.facts.inProgram(declaration)) return false
+    if (declaration.kind === SyntaxKind.FunctionDeclaration) return true
+    const { initializer } = declaration as unknown as Named
+    return declaration.kind === SyntaxKind.VariableDeclaration && initializer !== undefined && declaration.parent?.kind === SyntaxKind.VariableDeclarationList && bindingKind(declaration.parent) === "const" && this.isNoText(initializer)
+  }
+
+  /** The program gives no value a text: it only calls `x.toString()` and `x.valueOf()`, and does not name the others. */
+  private saysNoText(): boolean {
+    return [...SAYS_ITS_TEXT].every((name) => (this.texts.get(name) ?? []).every((use) => CALLED_FOR_A_TEXT.has(name) && use.parent?.kind === SyntaxKind.PropertyAccessExpression && same((use.parent as unknown as Named).name, use) && !isAssignmentTarget(use.parent)))
   }
 
   // --- traced --------------------------------------------------------------
@@ -386,7 +442,7 @@ export class VisibleCalls {
   }
 
   private isDeclared(owner: Node, name: string): boolean {
-    return !LEADS_ON.has(name) && this.facts.isMemberOfProject(owner, name)
+    return !LEADS_ON.has(name) && this.facts.memberFrom(owner, name) === "project"
   }
 
   /** What a caller gives, a parameter, or what `yield*` does, or a member of one. A package can be who gives it, so it can hold a function of its own. */
