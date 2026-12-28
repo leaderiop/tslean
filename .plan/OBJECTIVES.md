@@ -113,6 +113,7 @@ Cases:
 - T-P6-444 — a run has a memory limit of its own and dies alone
 - T-P6-447 — a landing takes the processor from work that can wait
 - T-P6-443 — one gate judges several approved branches together and lands them
+- T-P6-471 — branches that stand on each other land together; the gate does not run for a part of them
 - T-P6-439 — the rows of the fixtures that deviate from their origin have a file of their own
 - T-P6-437 — the gate rebases over new code of main by itself, judges again and merges
 - T-P6-436 — the tracer does not look again at a call it has recorded
