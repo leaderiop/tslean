@@ -32,7 +32,17 @@ say() { printf '%s\n' "$*"; }
 if [ -n "$WANTED" ]; then
   VERSION="$WANTED"
 else
-  VERSION=$(npm view typescript@7.x version 2>/dev/null | sort -V | tail -1)
+  # As JSON: one version is a text, several are a list. Without it several are lines like `typescript@7.1.2 '7.1.2'` (T-P6-500).
+  VERSION=$(npm view typescript@7.x version --json 2>/dev/null | node -e '
+    let text = ""
+    process.stdin.on("data", (part) => { text += part }).on("end", () => {
+      let answer
+      try { answer = JSON.parse(text) } catch { return }
+      const parts = (version) => version.split(".").map(Number)
+      const newest = [answer].flat().filter((version) => /^7\.\d+\.\d+$/.test(version))
+        .sort((a, b) => parts(a)[1] - parts(b)[1] || parts(a)[2] - parts(b)[2]).at(-1)
+      if (newest !== undefined) console.log(newest)
+    })')
   if [ -z "$VERSION" ]; then
     say "ts-canary: skipped (offline) — could not query npm for the latest 7.x"
     exit 0
@@ -68,10 +78,7 @@ fi
 
 INSTALL_LOG=$(pnpm add -D "typescript@$VERSION" 2>&1)
 if [ $? -ne 0 ]; then
-  if [ -z "$WANTED" ]; then
-    say "ts-canary: skipped (offline) — could not fetch typescript@$VERSION (exit 0)"
-    exit 0
-  fi
+  # npm listed the version a moment ago, so this is no "offline": say what the installer said.
   say "ts-canary: failed — could not install typescript@$VERSION (exit 4)"
   say "$INSTALL_LOG" | tail -3
   exit 4
