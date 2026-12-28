@@ -100,7 +100,7 @@ For each import between files of the project, compare the file that the checker 
 - **Next**: review by obj-O6 (a7fb9eca0ca867727).
 
 ### 2026-12-28T21:03Z · obj-O1-a091 · review → review (rounds two to four)
-- **Did**: after the first review and the front suite, five commits on 20ae0798c; head 74a8550c0.
+- **Did**: after the first review and the front suite, four commits on 20ae0798c; head 74a8550c0.
 - **599c53425** (review, one wrong result and five small findings): an import of a file without import and export is compared too. The checker gives such a file no name, and the import was skipped.
 - **f96cd3791, 36404757b, 74a8550c0** (front suite, 3 red rows of 15,796, and then the review): a plain `require(…)` in JavaScript, outside `const x = require(…)`, has no name from the checker either, and was refused with an untrue message. It is judged by its text and by Node's file now, not by the type of the call, which can be that of another module. Nothing is said only where the text leaves one file to read; Node's file outside the program without an explanation is `TSL-E010`; the rest is in the entry, as "a file without a name".
 - **Files are fetched once** (`project-opening.test.ts`).
