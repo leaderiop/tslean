@@ -3,7 +3,7 @@ id: T-P6-448
 title: "A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T23:43Z
 size: M
@@ -111,7 +111,7 @@ Instruction 1 of the first text, the cause in Lean, is answered in the handoff o
 - [x] The report of `drt` says what was not compared, and `analyze` answers `unknown` where it makes no input
 - [x] `compare-outputs`: no program that verifies today is refused; each changed program is named, with the reason
 - [x] Hand-applied mutants of each limit are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -257,3 +257,19 @@ a868d9042a7000864 approved the report writer at dc180f1d2. One commit follows, f
 
 ### 2026-12-28T05:37Z · obj-O7 · the suites on dc180f1d2
 `drt`: 765 passed. `smt` and `tsir` with `analyze`, `report` and `report-size`: 2,999 passed and 1 failed, the row of ce190c103, which was saved in the worktree during the run and met the old code. a868d9042a7000864 ran `reported-value` and `report-size` on ce190c103: 23 passed. The suites were not repeated there.
+
+### 2026-12-28T19:33Z · obj-O1-rev-430 · review → done (head 9174b7419, on main ffa762b3b)
+- Did: independent review. The code and the text were approved at 27e24f68b, the test table of the last commit at ab0c3314b (the same patch here).
+- Range-diff of 9eae701e8 against 9174b7419, 23 commits: 20 "=", three "!", read here. In 2 only a neighbouring line differs. In 1 and 10 it is T-P6-530, which is below them now: the import line of `packages/drt/src/arbitrary.ts` (`minOf` is not used any more, `maxOf` stays), and in `packages/drt/test/arbitrary.test.ts` the import lines and the place of the block of T-P6-530 after the one of this task. No line of either task is lost.
+- Acceptance, by the reviewer on 9174b7419: `npx vitest run --maxWorkers=2 packages/drt/test/arbitrary.test.ts packages/drt/test/unknown-values.test.ts packages/drt/test/run.test.ts` exit 0, 157 passed.
+- By the author, not repeated: the mutants, the suites on earlier heads, the type check of this head.
+- **Not run on this head by anybody yet, and a condition of this entry:** `record-tsir --check`, `compare-outputs` against main (no program that verifies today is refused, each changed one named), step 89 for both proof libraries, and the suites of drt, cli, translate and smt. obj-O7 runs them with the joint gate. If one is red, or a program is lost, this entry does not hold and the head comes back to the reviewer.
+- Valid for one move, onto a later main or into the joint branch, if the range-diff shows only "=". Otherwise the head goes back to the reviewer.
+- This entry is for T-P6-448 alone. T-P6-463, whose three commits stand in the same branch, has its own reviewer.
+- Tree: d73fd9e0a5ddbae85e38e1e32031d86709a9eb6a (9174b7419)
+- Baseline-only: no
+- Probes: those of the earlier rounds; none on this head
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: none
+- Next: the joint gate.
