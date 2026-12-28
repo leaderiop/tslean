@@ -38,6 +38,9 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "packages/cli/src/lean/compiled.ts"
   - "vitest.config.ts"
+  - "scripts/check-lean-seam.mjs"
+  - "spec/process/definitions-of-done.md"
+  - "packages/cli/test/lean-toolchain.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
