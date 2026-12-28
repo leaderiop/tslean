@@ -27,6 +27,7 @@
  * it, located (TSL-E500), never as something else. */
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import type { Assumption, Diagnostic, LibModelId, SourceSpan, TsirConst, TsirExpr, TsirField, TsirFunction, TsirModule, TsirType, TypeId } from "@ts-lean/tsir"
 import { allFields, isPrimitiveType, findNode, typeKey } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
@@ -42,6 +43,7 @@ import { lowerOpaqueCall } from "../lower/call-flows.ts"
 import { areaEntries, EFFECT_ROWS, effectModelLabel, portContractNote } from "../registry/effect.ts"
 import { admitsPackageVersion, packageRangeOf } from "../registry/index.ts"
 import { declarationPackage } from "../origin.ts"
+import { fileNodeLoads } from "./node-resolve.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -136,49 +138,63 @@ function effectNameOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefin
   return declared?.module === undefined || declared.ungoverned !== undefined ? undefined : { module: declared.module, name: adapter.symbolName(symbol) }
 }
 
-/** The functions of Effect whose code was read (T-P6-467), by the file they are in: each reads its argument, keeps no reference to it and
- * gives it to nobody. `functions`: how a user writes each, and what it calls, which was read too. `sha256`: the file, by version. Any other
- * version or file is code nobody has read. */
-const READ_FILES: readonly { readonly module: string; readonly file: string; readonly functions: ReadonlyMap<string, readonly [written: string, calls: string]>; readonly sha256: ReadonlyMap<string, string> }[] = [
-  {
-    module: "record",
-    file: "dist/Record.js",
+/** The functions of Effect whose code was read (T-P6-467), by the module they are in: each reads its argument, keeps no reference to it and
+ * gives it to nobody. `functions`: what each calls, which was read too. `sha256`: the file, by version. Any other version or file is code
+ * nobody has read. */
+const READ_FILES: ReadonlyMap<string, { readonly functions: ReadonlyMap<string, string>; readonly sha256: ReadonlyMap<string, string> }> = new Map([
+  ["Record", {
     functions: new Map([
-      ["keys", ["Record.keys", "`Object.keys`"]],
-      ["size", ["Record.size", "`Record.keys`, which calls `Object.keys`"]],
+      ["keys", "`Object.keys`"],
+      ["size", "`Record.keys`, which calls `Object.keys`"],
     ]),
     sha256: new Map([
       ["4.0.0-rc.117", "c5e031b0b29b02fd1760da23843d04c3d288809c56af47e4443a4b567fc2154d"],
       ["4.1.2", "a696412bf2fe9bd785f5454caa4be6325d0fd927e6b8df86bccc6b21a611ae8b"],
     ]),
-  },
-]
+  }],
+])
+
+/** The file behind `import … from "effect"`, by version: it gives each module of {@link READ_FILES} under its own name, from the file beside it. */
+const READ_INDEX: ReadonlyMap<string, string> = new Map([
+  ["4.0.0-rc.117", "4829ecf5d351de9fff1a87d71d4a333d9f42489164098a114377b65ac91520a9"],
+  ["4.1.2", "656bed08750f75b3a36dcf47b4d25e23ebf4c4a5b250e7ca472e2ae4b1bc3c76"],
+])
 
 /** A function of a package that is on the list of read ones. */
 export interface ReadFunction {
   /** The function with its package, version, file and what it calls, in words. */
   readonly what: string
-  /** Why the installed code is not the one that was read, or `undefined`: it is. */
+  /** Why the code that runs is not the one that was read, or `undefined`: it is. */
   readonly differs: string | undefined
 }
 
-/** The function of {@link READ_FILES} that `symbol` is, judged by the file that is installed. */
-export function readFunctionAt(adapter: CheckerAdapter, symbol: SymbolRef): ReadFunction | undefined {
-  const name = effectNameOfSymbol(adapter, symbol)
-  const row = name === undefined ? undefined : READ_FILES.find((r) => r.module === name.module)
-  const [written, calls] = row?.functions.get(name?.name ?? "") ?? []
-  const manifest = row === undefined || written === undefined ? undefined : declarationPackage(adapter, adapter.declarationPaths(symbol)[0] as string)?.manifest
-  if (row === undefined || manifest === undefined) return undefined
-  const label = `\`${written}\` of effect@${manifest.version} (${row.file}`
-  const read = row.sha256.get(manifest.version ?? "")
-  if (read === undefined) return { what: `${label})`, differs: `it was read in ${[...row.sha256.keys()].join(" and ")}` }
-  let installed: string
-  try {
-    installed = createHash("sha256").update(readFileSync(`${manifest.root}/${row.file}`, "utf8")).digest("hex")
-  } catch {
-    return { what: `${label})`, differs: "the file cannot be read" }
+/** The function `names` (`["Record", "keys"]`) that the module `from` imports from `specifier`, if it is one of {@link READ_FILES}, judged by
+ * the files that Node loads for that import. What the type checker calls it says nothing here: a declaration can name another file. */
+export function readFunctionAt(from: string, specifier: string, names: readonly string[]): ReadFunction | undefined {
+  const [module, name, more] = specifier === "effect" ? names : specifier.startsWith("effect/") ? [specifier.slice("effect/".length), ...names] : []
+  const row = module === undefined || more !== undefined ? undefined : READ_FILES.get(module)
+  const calls = row?.functions.get(name ?? "")
+  if (row === undefined || calls === undefined) return undefined
+  const loaded = fileNodeLoads(from, "effect", specifier === "effect" ? "." : `./${module}`)
+  const said = `\`${module}.${name}\` of effect`
+  if (loaded === undefined) return { what: said, differs: "which file runs cannot be decided" }
+  const { version } = loaded
+  const [path, file] = specifier === "effect" ? [loaded.path, loaded.file].map((index) => join(dirname(index), `${module}.js`)) as [string, string] : [loaded.path, loaded.file]
+  const hash = (file: string): string | undefined => {
+    try {
+      return createHash("sha256").update(readFileSync(file, "utf8")).digest("hex")
+    } catch {
+      return undefined
+    }
   }
-  return installed === read ? { what: `${label}, SHA-256 ${read}; it calls ${calls})`, differs: undefined } : { what: `${label})`, differs: `the file has the SHA-256 ${installed}` }
+  const label = `${said}@${version} (${file}`
+  const read = row.sha256.get(version ?? "")
+  if (read === undefined) return { what: `${label})`, differs: `it was read in ${[...row.sha256.keys()].join(" and ")}` }
+  if (specifier === "effect" && hash(loaded.path) !== READ_INDEX.get(version ?? "")) return { what: `${label})`, differs: "the file behind `effect` is another one" }
+  const found = hash(path)
+  return found === read
+    ? { what: `${label}, SHA-256 ${read}; it calls ${calls})`, differs: undefined }
+    : { what: `${label})`, differs: found === undefined ? "the file cannot be read" : `the file has the SHA-256 ${found}` }
 }
 
 /** The found version of an un-governed `effect` package a symbol is declared in, `undefined` for every other symbol

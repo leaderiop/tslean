@@ -210,7 +210,7 @@ So `const O = Object`, `[Object]`, `f(Object)`, `{ ...rest } = Object` and `Obje
   = XS`), so a function-typed member with such a name counts as a write of the containers that have it;
 - *one module-level name*: its assignment, `++` or `--` changes what the name holds, and no object;
 - *an instance of a class*: a store to a field of `this` in a static member, or in a member of a class whose `this` its own chain makes
-  (no base, a base that allocates as above, or a base of a package). A base that returns another object makes `this` that object: a store
+  (no base, or a base that allocates as above). A base that returns another object makes `this` that object: a store
   there is one of any object, and so is what the class defines on it, a field or a parameter property.
 
 A method can also run on an object that is no instance. `f.call(K)` counts as a write of any object, and a method read off its object is a
@@ -342,13 +342,15 @@ that is an argument of a function, a class, a method or a tag that a package dec
 code names where it names such a function and does not call it (`[K].forEach(emit)`, a base class). The constant is refused where a write of
 the code the model does not run can change it. The same holds of a declaration under `declare`, whose code is no code of the program: a function, a class, a
 global, a namespace. A base class of a package can return
-the object it is given (`constructor(o) { return o }`), and the fields and the stores on `this` of the class below it are then writes of that object. So `this` of
-such a class counts as a new object only where the base is given nothing but values the code makes for it: its own constructor calls `super` so, or every use of its
-name builds it so, is the base of a class that does, or builds nothing.
+any object that a package ever got, from its arguments or from an earlier call (`constructor() { return kept }`). So `this` of a class with such a base never counts
+as a new object: the fields of the class and the stores on `this` are writes of any object. Whether the base got the constant is not asked, so a function that names
+the constant and builds such a class loses it.
 
 A package function is known only when its code was read: a list in the front end has the function, what it calls, and the SHA-256 of its file for each
-version. It has `Record.keys` of Effect, which is `Object.keys(self)`, and `Record.size`, the length of that. Another version or another file is unknown again, and the message
-says so. The list counts for a constant that keeps its value under the exceptions above, which is no proxy and has no getter, so nothing runs when it is read.
+version. It has `Record.keys` of Effect, which is `Object.keys(self)`, and `Record.size`, the length of that. The file is the one that Node loads for the import in
+that module, found through `node_modules` and the `exports` of the package, and never the one that the type checker reads. For an import of `effect` itself the hash of its index is
+asked too. Unknown again, and named in the message, is a function of another version or file, or one for which the files do not say what runs: a condition of
+`exports` that depends on how Node is started and names another file, a package that names itself `effect`. A module between that hands the function on is not followed. The list counts for a constant that keeps its value under the exceptions above, which is no proxy and has no getter, so nothing runs when it is read.
 
 Where the code hands on a literal and writes nothing itself, the message names the way out: one under `Object.freeze`, all the way down, cannot be written and is never refused.
 

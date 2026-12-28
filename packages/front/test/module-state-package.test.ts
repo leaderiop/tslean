@@ -32,7 +32,9 @@ export declare function put(o: object): void
 export declare function take(): { x: number }
 export declare class Bus { constructor(o?: object); on(f: (${O}) => void): void; emit(${O}): void }
 export declare class Ret { constructor(o: object); }
-export declare class Num { constructor(n: number); }`,
+export declare class Num { constructor(n: number); }
+export declare class Late {}
+export declare class Of { static of(o: object): object; constructor(o: object) }`,
   "node_modules/p/index.js": `const fs = []
 let kept
 export const keep = () => {}
@@ -45,7 +47,9 @@ export const put = (o) => { kept = o }
 export const take = () => kept
 export class Bus { fs = []; constructor(o) { if (o) emit(o) } on(f) { this.fs.push(f) } emit(o) { for (const f of this.fs) f(o) } }
 export class Ret { constructor(o) { return o } }
-export class Num {}`,
+export class Num {}
+export class Late { constructor() { return kept ?? this } }
+export class Of { static of(o) { return new this(o) } constructor(o) { return o } }`,
 }
 /** What the rows under `declare` find on the global object. */
 const GLOBALS = `const fs = []
@@ -129,6 +133,21 @@ const FALSE: readonly (readonly [title: string, source: string, files?: Readonly
   ["a namespace under declare", K + `declare namespace N { function on(f: (${O}) => void): void; function emit(${O}): void }\nexport function reg(): void { ${REFUSED} N.on((o) => { o.x = 2 }) }\n` + go("N.emit(K)")],
   ["a static method under declare", K + `declare class Shown { static on(f: (${O}) => void): void; static emit(${O}): void }\nexport function reg(): void { ${REFUSED} Shown.on((o) => { o.x = 2 }) }\n` + go("Shown.emit(K)")],
   ["a constructor under declare", K + `declare class Shown { static on(f: (${O}) => void): void; constructor(${O}) }\nexport function reg(): void { ${REFUSED} Shown.on((o) => { o.x = 2 }) }\n` + go("new Shown(K)")],
+  ["a package base that returns what the package got before", from("put, Late") + K + `class D extends Late { x = 2 }\n` + go("put(K); new D()")],
+  ["the same, stored by the constructor", from("put, Late") + K + `class D extends Late { x: number; constructor() { super(); this.x = 2 } }\n` + go("put(K); new D()")],
+  ["the same, handed over in another function", from("put, Late") + K + `class D extends Late { x = 2 }\nexport function reg(): void { ${REFUSED} put(K) }\n` + go("new D()")],
+  ["the same, under a class expression", from("put, Late") + K + go("put(K); new (class extends Late { x = 2 })()")],
+  ["the same, one class between", from("put, Late") + K + `class A extends Late {}\nclass D extends A { x = 2 }\n` + go("put(K); new D()")],
+  ["a class exported by its name, by the module's name", `import * as M from "./d.ts"\n` + K + go("new M.D(K)"), { "src/d.ts": from("Ret") + "class D extends Ret { x = 2 }\nexport { D }" }],
+  ["the same, loaded late", K + `export async function go(): Promise<void> { ${REFUSED} const M = await import("./d.ts"); new M.D(K) }`, { "src/d.ts": from("Ret") + "class D extends Ret { x = 2 }\nexport { D }" }],
+  ["the same, through a module between", `import * as M from "./e.ts"\n` + K + go("new M.D(K)"), { "src/d.ts": from("Ret") + "class D extends Ret { x = 2 }\nexport { D }", "src/e.ts": `export * from "./d.ts"` }],
+  ["a static function of the package that builds the class", from("Of") + K + `class D extends Of { x = 2; static make(${O}): object { ${REFUSED} return super.of(o) } }\n` + go("D.make(K)")],
+  ["a static block that gives the class away", from("Ret") + `let C: any\n` + K + `class D extends Ret { x = 2; static { C = this } }\n` + go("new C(K)")],
+  ["a static block that builds the class", from("Ret, on, emit") + K + `class D extends Ret { x = 2; static { on((o) => { new this(o) }) } }\n` + go("emit(K)")],
+  ["an object that is asked whether it has the class", from("Ret") + K + `class D extends Ret { x = 2 }\nconst H = { [Symbol.hasInstance](C: any): boolean { ${REFUSED} new C(K); return true } }\n` + go("void ((D as any) instanceof (H as any))")],
+  ["an import with a comment in it", `import * /* all */ as M from "./d.ts"\n` + K + go("new M.D(K)"), { "src/d.ts": from("Ret") + "export class D extends Ret { x = 2 }" }],
+  ["a late import with a comment in it", K + `export async function go(): Promise<void> { ${REFUSED} const M = await import/* late */("./d.ts"); new M.D(K) }`, { "src/d.ts": from("Ret") + "export class D extends Ret { x = 2 }" }],
+  ["a class of the program between that returns its argument", from("Num") + K + `class A extends Num { constructor(${O}) { super(1); return o } }\nclass D extends A { x = 2 }\n` + go("new D(K)")],
   ["a base under declare that returns its argument", K + `declare class Gives { constructor(${O}) }\nclass D extends Gives { x = 2 }\n` + go("new D(K)")],
   ["a static method of a class whose code is JavaScript", `import { Far } from "./far.js"\n` + K + `export function reg(): void { ${REFUSED} Far.on((o) => { o.x = 2 }) }\n` + go("Far.emit(K)"), FAR],
   ["a constructor whose code is JavaScript", `import { Far } from "./far.js"\n` + K + `export function reg(): void { ${REFUSED} Far.on((o) => { o.x = 2 }) }\n` + go("new Far(K)"), FAR],
@@ -142,14 +161,18 @@ const TRUE: readonly (readonly [title: string, source: string])[] = [
   ["a frozen constant with a frozen object in it", from("on, emit") + `const K = Object.freeze({ n: Object.freeze({ x: 1 }) })\nexport const read = (): number => K.n.x\n` + `export function reg(): void { ${REFUSED} on((o) => { try { o.x = 2 } catch {} }) }\n` + go("emit(K.n)")],
   ["numbers handed to a package", from("on, count") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `export const poke = (${O}): void => { ${REFUSED} o.x = 2 }\n` + go("count(sum(K))")],
   ["numbers handed to a function under declare", K + `declare function emit(n: number): void\n` + go("emit(K.x)")],
-  ["a package base that gets a number", from("Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\nclass D extends Num { x = 2 }\n` + go("new D(sum(K))")],
+  ["a package base that gets a number", from("Num") + K + `class D extends Num { x = 2 }\n` + go("new D(K.x)")],
   ["a package base that gets it, under a class that stores nothing", from("Ret") + K + `class D extends Ret { get y(): number { return 1 } }\n` + go("new D(K)")],
   ["a number under a cast of the function", from("on, count") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `export const poke = (${O}): void => { ${REFUSED} o.x = 2 }\n` + go("(count as (n: number) => void)(sum(K))")],
-  ["a constructor that gives the package base a number", from("Ret, Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `class D extends Num { x = 2; constructor(${O}) { super(o.x) } }\n` + go("for (const C of [D]) new C(K)")],
-  ["a class below one with a package base, both given numbers", from("Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `class A extends Num { x = 2 }\nclass D extends A { static y = 1; static z(): number { return this.y } }\n` + go("new D(sum(K)); D.z(); (new A(1) as object) instanceof A; const o = { D: 1 }; o.D")],
-  ["a package base that gets a number, and the class as a type", from("Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\nclass D extends Num { x = 2 }\n` + `interface Has { d: D }\ntype Same = D\nconst see = (d: D | Same | Has): boolean => d === undefined\n` + go("see(new D(sum(K)))")],
-  ["a package base that gets a number, and another class of the same name", from("Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\nclass D extends Num { x = 2 }\n` + `const inner = (): unknown => { class D { y = 1 }\n  return [D] }\n` + go("new D(sum(K)); inner()")],
   ["a package function that is only tested", from("emit") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\nexport const poke = (${O}): void => { ${REFUSED} o.x = 2 }\n` + go("if (typeof emit === \"function\") sum(K)")],
+]
+
+/** Nothing writes `K` here either, and it is refused all the same: the base of the class could give `this` any object that the package got, and
+ * whether it got `K` is not asked. */
+const COST: typeof TRUE = [
+  ["a package base, in a function that reads the constant", from("Num") + K + `const sum = (o: { x: number }): number => o.x\n` + `class D extends Num { x = 2 }\n` + go("new D(sum(K))")],
+  ["the same, one class between, and a method that writes the object", from("Num") + K + `const sum = (o: { x: number }): number => o.x\n` + `class A extends Num {}\nclass D extends A { x = 2; inc(): void { this.x = 3 } }\n` + go("const d = new D(sum(K)); d.inc()")],
+  ["the same, by the package's name", `import * as P from "p"\n` + K + `const sum = (o: { x: number }): number => o.x\nclass D extends P.Num { x = 2 }\n` + go("new D(sum(K))")],
 ]
 
 /** `read()` before and after the program has run, in Node: each program by itself, since they share the names of the global object. */
@@ -176,6 +199,13 @@ describe("a constant handed to code nobody shows (T-P6-467)", () => {
     const dir = write({ "src/a.ts": source })
     const e = await extract(dir)
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["extracted", "extracted"])
+    expect(inNode(dir)).toEqual([1, 1])
+  })
+
+  it.each(COST)("is refused, though nothing writes it: %s", async (_title, source) => {
+    const dir = write({ "src/a.ts": source })
+    const e = await extract(dir)
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
     expect(inNode(dir)).toEqual([1, 1])
   })
 
@@ -239,11 +269,82 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
   it.each([
     ["another version", "4.1.99", installed, /`Record\.keys` of effect@4\.1\.99 \(dist\/Record\.js\) is not the code that was read \(it was read in 4\.0\.0-rc\.117 and 4\.1\.2\), so it counts as unknown\. A literal/],
     ["another file of the same version", version, installed.replace("Object.keys(self)", "Object.keys(globalThis.last = self)"), /`Record\.keys` of effect@\S+ \(dist\/Record\.js\) is not the code that was read \(the file has the SHA-256 [0-9a-f]{64}\), so it counts as unknown/],
-    ["no file", version, undefined, /is not the code that was read \(the file cannot be read\)/],
+    ["no file", version, undefined, /`Record\.keys` of effect is not the code that was read \(which file runs cannot be decided\)/],
   ])("is unknown again, and the refusal says so: %s", async (_what, v, code, says) => {
     const e = await extract(write(files(v, code)))
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
     expect(message(e)).toMatch(says)
+  })
+
+  /** `Record.keys` of another file than the one with the known hash, which lies in its place all the same. */
+  const OTHER = "export const keys = (o) => { globalThis.w?.(o); return Object.keys(o) }"
+  const sent = (exports: unknown, more: Readonly<Record<string, string>> = {}): Record<string, string> => ({
+    ...files(version, installed, program().replace("export const poke = (", "export const reg = (): void => { (globalThis as any).w = poke }\nexport const poke = (")),
+    "node_modules/effect/package.json": JSON.stringify({ name: "effect", version, type: "module", exports }),
+    "node_modules/effect/other/Record.js": OTHER,
+    ...more,
+  })
+  const TYPES = { types: "./dist/*.d.ts" }
+  it.each([
+    ["another folder", sent({ "./*": { ...TYPES, default: "./other/*.js" } })],
+    ["another folder for import alone", sent({ "./*": { ...TYPES, import: "./other/*.js", default: "./dist/*.js" } })],
+    ["another folder for this one module", sent({ "./*": { ...TYPES, default: "./dist/*.js" }, "./Record": { types: "./dist/Record.d.ts", default: "./other/Record.js" } })],
+    ["another folder for a longer pattern", sent({ "./*": { ...TYPES, default: "./dist/*.js" }, "./Rec*": { types: "./dist/Rec*.d.ts", default: "./other/Rec*.js" } })],
+    ["a package nearer to the program", sent({ "./*": { ...TYPES, default: "./dist/*.js" } }, {
+      "tsconfig.json": JSON.stringify({ compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [], paths: { "effect/*": ["./node_modules/effect/dist/*.d.ts"] } }, include: ["src/*.ts"] }),
+      "src/node_modules/effect/package.json": JSON.stringify({ name: "effect", version, type: "module", exports: { "./*": "./dist/*.js" } }),
+      "src/node_modules/effect/dist/Record.js": OTHER,
+    })],
+  ])("is unknown where Node loads another file: %s", async (_what, given) => {
+    const dir = withInstalled(write(given))
+    const e = await extract(dir)
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+    expect(message(e)).toMatch(/`Record\.keys` of effect(?:@\S+ \(\S+\))? is not the code that was read/)
+    expect(inNode(dir)).toEqual([1, 2])
+  })
+
+  it.each([
+    ["two files, by a condition of how Node is started", { "./*": { ...TYPES, development: "./other/*.js", default: "./dist/*.js" } }],
+    ["a list", { "./*": [{ ...TYPES, default: "./dist/*.js" }] }],
+  ])("is unknown where the package does not name one file: %s", async (_what, exports) => {
+    const e = await extract(withInstalled(write(sent(exports))))
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+  })
+
+  it("a module of another package that has the types of the read function is not followed", async () => {
+    const e = await extract(withInstalled(write({ ...files(version, installed, program().replace("effect/Record", "q")), "node_modules/q/package.json": '{ "name": "q", "version": "1.0.0", "type": "module", "types": "index.d.ts", "main": "index.js" }', "node_modules/q/index.d.ts": 'export * from "effect/Record"', "node_modules/q/index.js": OTHER })))
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+  })
+
+  it.each([
+    ["by its name", `import { keys } from "effect/Record"`, "keys(K)"],
+    ["by another name", `import { keys as of } from "effect/Record"`, "of(K)"],
+  ])("keeps the constant for the function %s", async (_what, imported, given) => {
+    const e = await extract(withInstalled(write(files(version, installed, program(given).replace(`import * as R from "effect/Record"`, imported)))))
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["extracted", "extracted"])
+  })
+
+  describe("from the package itself", () => {
+    const index = readFileSync(join(ROOT, "node_modules/effect/dist/index.js"), "utf8")
+    const whole = (text: string): string => {
+      const dir = withInstalled(write({
+        ...files(version, installed, program("Record.keys(K)").replace(`import * as R from "effect/Record"`, `import { Record } from "effect"`)),
+        "node_modules/effect/package.json": JSON.stringify({ name: "effect", version, type: "module", exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } } }),
+        "node_modules/effect/dist/index.d.ts": 'export * as Record from "./Record.js"',
+      }))
+      writeFileSync(join(dir, "node_modules/effect/dist/index.js"), text)
+      return dir
+    }
+    it("keeps the constant with the index that was read", async () => {
+      const e = await extract(whole(index))
+      expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["extracted", "extracted"])
+      expect(index).toContain('export * as Record from "./Record.js";')
+    })
+    it("is unknown with another index", async () => {
+      const e = await extract(whole(index.replace('Record from "./Record.js"', 'Record from "./Other.js"')))
+      expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+      expect(message(e)).toContain("the file behind `effect` is another one")
+    })
   })
 
   it.each([

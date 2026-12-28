@@ -684,88 +684,13 @@ class ModuleInitAnalysis {
   /** `this` is an object of a class that `new` allocated, or the class itself: no base constructor gives `this` another object. */
   private thisIsMadeHere(use: Node): boolean {
     const member = memberOfThis(use)
-    return member !== undefined && (hasModifier(member, SyntaxKind.StaticKeyword) || this.baseMakesThis(member.parent as Node))
+    return member !== undefined && (hasModifier(member, SyntaxKind.StaticKeyword) || this.baseAllocates(member.parent as Node, new Set()))
   }
 
-  /** `super()` gives a new object: a base of the program or of the library allocates it, and so does one of a package that is given nothing
-   * it could return (`constructor(o) { return o }`; T-P6-467). */
-  private baseMakesThis(declaration: Node): boolean {
-    if (this.baseAllocates(declaration, new Set())) return true
-    let base = children(heritageOf(declaration)[0] as Node)[0]
-    while (base !== undefined && base.kind !== SyntaxKind.Identifier) {
-      const inner: Node | undefined = (base as unknown as { readonly expression?: Node }).expression
-      base = inner === undefined ? undefined : strip(inner)
-    }
-    if (base === undefined) return false
-    const parent = this.classDeclarationOf(base)
-    return parent === undefined && resolveOrigin(this.adapter, this.program, base)?.k === "package" && this.builtOfOwnValues(declaration)
-  }
-
-  /** No code of the program gives the base of the class an object that the code did not make for it. The base gets what `super` is given or,
-   * under a class without a constructor, what each construction of the class is given. So every use of its name has to be a construction, a
-   * base of a class of which this is true too, or a use that builds nothing; whoever has the class as a value can build it of anything. */
-  private builtOfOwnValues(declaration: Node): boolean {
-    const known = this.ownBuilds.get(declaration)
-    if (known !== undefined) return known
-    // For a class that is its own base in ill-typed code.
-    this.ownBuilds.set(declaration, false)
-    const found = this.buildsOfOwnValues(declaration)
-    this.ownBuilds.set(declaration, found)
-    return found
-  }
-
-  private readonly ownBuilds = new Map<Node, boolean>()
-
-  private buildsOfOwnValues(declaration: Node): boolean {
-    const view = declaration as unknown as { readonly name?: Node; readonly members: readonly Node[] }
-    const constructor = view.members.find((member) => member.kind === SyntaxKind.Constructor && (member as unknown as { readonly body?: Node }).body !== undefined)
-    const own = (args: readonly Node[] | undefined): boolean => (args ?? []).every((arg) => this.ownValue(arg))
-    if (constructor !== undefined) return superCalls(constructor).every((call) => own((call as unknown as { readonly arguments: readonly Node[] }).arguments))
-    const name = textOf(view.name)
-    if (name === undefined || declaration.kind !== SyntaxKind.ClassDeclaration || hasModifier(declaration, SyntaxKind.DefaultKeyword)) return false
-    // `ns.D`, `ns[k]` and what a module loaded late gives are not looked for by name.
-    if (hasModifier(declaration, SyntaxKind.ExportKeyword) && [...this.files.values()].some((file) => /\*\s*as\s|\bimport\s*\(|\brequire\s*\(/.test((file as unknown as { readonly text: string }).text))) return false
-    if (view.members.some((member) => hasModifier(member, SyntaxKind.StaticKeyword) && handsThisOn(member))) return false
-    return (this.identifiers().get(name) ?? []).every((use) => {
-      const parent = use.parent as Node
-      if (same(use, view.name) || isMemberName(use)) return true
-      const declared = this.classDeclarationOf(use)
-      if (declared !== undefined && !same(declared, declaration)) return true
-      if (parent.kind === SyntaxKind.ImportSpecifier || parent.kind === SyntaxKind.ExportSpecifier) return (parent as unknown as { readonly propertyName?: Node }).propertyName === undefined
-      const at = outermost(use)
-      const user = at.parent as Node
-      if (user.kind === SyntaxKind.NewExpression && same((user as unknown as { readonly expression: Node }).expression, at)) return own((user as unknown as { readonly arguments?: readonly Node[] }).arguments)
-      if (user.kind === SyntaxKind.ExpressionWithTypeArguments) return this.builtOfOwnValues((user.parent as Node).parent as Node)
-      if (user.kind === SyntaxKind.PropertyAccessExpression) return view.members.some((member) => hasModifier(member, SyntaxKind.StaticKeyword) && textOf((member as unknown as { readonly name?: Node }).name) === textOf((user as unknown as { readonly name: Node }).name))
-      return user.kind === SyntaxKind.BinaryExpression && (user as unknown as { readonly operatorToken: Node }).operatorToken.kind === SyntaxKind.InstanceOfKeyword
-    })
-  }
-
-  private identifiersByText: ReadonlyMap<string, readonly Node[]> | undefined
-
-  /** The names in the code of the program, types left out, by their text. */
-  private identifiers(): ReadonlyMap<string, readonly Node[]> {
-    if (this.identifiersByText !== undefined) return this.identifiersByText
-    const found = new Map<string, Node[]>()
-    const queue: Node[] = [...this.files.values()]
-    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-      if (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) continue
-      if (node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration) continue
-      if (node.kind === SyntaxKind.Identifier) {
-        const text = textOf(node) ?? ""
-        const known = found.get(text)
-        if (known === undefined) found.set(text, [node])
-        else known.push(node)
-      }
-      pushAll(queue, children(node))
-    }
-    this.identifiersByText = found
-    return found
-  }
-
-  /** A class whose `this` can be another object defines its fields on that object. */
+  /** A class whose `this` can be another object defines its fields on that object. A base of a package can give back every object that a
+   * package ever got, from its arguments or from an earlier call (`constructor() { return kept }`; T-P6-467). */
   private definesOnAnother(declaration: Node): boolean {
-    return definesFields(declaration) && !this.baseMakesThis(declaration)
+    return definesFields(declaration) && !this.baseAllocates(declaration, new Set())
   }
 
   /** A call can run a function on an object the code gives it (`xs.forEach(f, K)`). It cannot where it gives fewer
@@ -1901,9 +1826,24 @@ class ModuleInitAnalysis {
     return read !== undefined && read.differs === undefined
   }
 
+  /** By the import that `callee` begins with, in the module itself: `R.keys`, `keys`, `Record.keys`. Any other way to such a function (a
+   * module between, a name of the program's own) is not followed. */
   private readFunction(callee: Node): ReadFunction | undefined {
-    const symbol = certain(() => this.adapter.symbolAt(callee.kind === SyntaxKind.Identifier ? callee : (callee as unknown as { readonly name: Node }).name))
-    return symbol === undefined ? undefined : readFunctionAt(this.adapter, certain(() => this.adapter.canonicalSymbol(symbol)))
+    const members: string[] = []
+    let root = callee
+    while (root.kind === SyntaxKind.PropertyAccessExpression) {
+      members.unshift(textOf((root as unknown as { readonly name: Node }).name) ?? "")
+      root = (root as unknown as { readonly expression: Node }).expression
+    }
+    if (root.kind !== SyntaxKind.Identifier) return undefined
+    const symbol = certain(() => this.adapter.symbolAt(root))
+    const [bound, more] = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol, (path) => this.files.has(path.toLowerCase())))
+    if (bound === undefined || more !== undefined) return undefined
+    const imported = bound.kind === SyntaxKind.NamespaceImport ? [] : bound.kind === SyntaxKind.ImportSpecifier ? [textOf((bound as unknown as { readonly propertyName?: Node }).propertyName ?? (bound as unknown as { readonly name: Node }).name) ?? ""] : undefined
+    let statement: Node | undefined = bound
+    while (statement !== undefined && statement.kind !== SyntaxKind.ImportDeclaration) statement = statement.parent
+    if (imported === undefined || statement === undefined) return undefined
+    return readFunctionAt((root.getSourceFile() as SourceFile).fileName, (statement as unknown as { readonly moduleSpecifier: { readonly text: string } }).moduleSpecifier.text, [...imported, ...members])
   }
 
   /** The functions handed a constant that are on the list of read ones, and are not the code that was read, by the constant. */
@@ -2667,34 +2607,6 @@ class ModuleInitAnalysis {
       if (id === base || id.startsWith(`${base}__`) || (unit.statement.kind === SyntaxKind.ClassDeclaration && id.startsWith(`${base}.`))) out.push(id as DeclId)
     }
     return out.sort()
-  }
-}
-
-/** The calls of `super` in a constructor. */
-function superCalls(node: Node): readonly Node[] {
-  const own = node.kind === SyntaxKind.CallExpression && strip((node as unknown as { readonly expression: Node }).expression).kind === SyntaxKind.SuperKeyword ? [node] : []
-  return [...own, ...children(node).flatMap(superCalls)]
-}
-
-/** Code that has `this` and does more with it than to name a member of it. */
-function handsThisOn(node: Node): boolean {
-  if (node.kind === SyntaxKind.ThisKeyword) return node.parent.kind !== SyntaxKind.PropertyAccessExpression
-  return children(node).some(handsThisOn)
-}
-
-/** The name of a member, where it is declared or read: `m` in `o.m`, in `{ m: 1 }` and in a class. */
-function isMemberName(identifier: Node): boolean {
-  const parent = identifier.parent as unknown as Node & { readonly name?: Node }
-  switch (parent.kind) {
-    case SyntaxKind.PropertyAccessExpression:
-    case SyntaxKind.PropertyAssignment:
-    case SyntaxKind.PropertyDeclaration:
-    case SyntaxKind.MethodDeclaration:
-    case SyntaxKind.GetAccessor:
-    case SyntaxKind.SetAccessor:
-      return same(parent.name, identifier)
-    default:
-      return false
   }
 }
 

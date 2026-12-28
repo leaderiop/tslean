@@ -920,9 +920,6 @@ export const read = (): number => K.x
 class C { y = 1 }
 export const look = (): boolean => { ${REFUSED} return (K as object) instanceof C }
 export const poke = (o: { x: number }): void => { ${REFUSED} o.x = 2 }` }, ["K", "read"]],
-  ["an instance of a class with a base of a package", { "a.ts": `import { Base } from "p"
-${STATE}class D extends Base { x = 1; inc(): void { this.x = 2 } }
-export function set(): number { ${REFUSED} const d = new D({}); d.inc(); return sum(K) }`, "../node_modules/p/index.d.ts": `export declare class Base { constructor(o: object) }` }, ["K", "read"]],
   ["a static field beside a base that returns its argument", { "a.ts": `${STATE}class A { constructor(o: object) { ${REFUSED} return o } }
 class D extends A { static n = 1; static inc(): void { this.n = 2 } }
 export function set(): number { ${REFUSED} D.inc(); return sum(K) }` }, ["K", "read"]],
@@ -945,6 +942,22 @@ describe("module state a write can change is refused, with its readers (T-P6-321
     const e = await project(files)
     expect(outcome(e, state!)).toMatch(/^refused /)
     expect(readers.map((name) => outcome(e, name))).toEqual(readers.map(() => expect.stringMatching(/^refused /)))
+  })
+})
+
+/** Nothing writes these either, and they are refused all the same. */
+const LOST: typeof KEPT = [
+  // The base can give `this` any object that the package ever got (`constructor() { return kept }`), and nobody asks whether it got `K` (T-P6-467).
+  ["an instance of a class with a base of a package", { "a.ts": `import { Base } from "p"
+${STATE}class D extends Base { x = 1; inc(): void { this.x = 2 } }
+export function set(): number { ${REFUSED} const d = new D({}); d.inc(); return sum(K) }`, "../node_modules/p/index.d.ts": `export declare class Base { constructor(o: object) }` }, ["K", "read"]],
+]
+
+describe("module state no write changes, and that is refused, with its readers (T-P6-467)", () => {
+  it.each(LOST)("%s", async (_, files, [state, ...readers]) => {
+    const e = await project(files)
+    expect(outcome(e, state!)).toBe("refused TSL-E244")
+    expect(readers.map((name) => outcome(e, name))).toEqual(readers.map(() => "refused TSL-E217"))
   })
 })
 
