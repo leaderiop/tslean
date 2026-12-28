@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 49 |
+| `claimed` | 48 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 4 |
-| `done` | 698 |
+| `done` | 699 |
 | `dropped` | 21 |
 | **total** | **977** |
 
@@ -910,7 +910,7 @@ Sizes: S = 433, M = 394, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-434](phases/P6-generality/tasks/T-P6-434-one-function-per-question-to-an-unknown.md) | One corpus function per question to an `unknown` value, so that Node and Lean are compared on each | drt | M | ★ | T-P6-412, T-P6-421 |  | `claimed` | obj-O9 |
 | [T-P6-435](phases/P6-generality/tasks/T-P6-435-no-run-ends-in-a-stack-overflow.md) | Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before | translate | M |  | T-P6-410 |  | `claimed` | obj-O7 |
 | [T-P6-436](phases/P6-generality/tasks/T-P6-436-the-tracer-does-not-read-a-path-again.md) | 95 % of the calls the tracer looks at say what its log already holds, and it resolves their paths again each time: it skips a call it has recorded, as long as no name has changed since | process | M |  | T-P6-420 |  | `todo` | — |
-| [T-P6-437](phases/P6-generality/tasks/T-P6-437-the-gate-follows-main.md) | gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges | process | S |  | T-P6-418, T-P6-433 |  | `claimed` | obj-O3-375 |
+| [T-P6-437](phases/P6-generality/tasks/T-P6-437-the-gate-follows-main.md) | gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges | process | S |  | T-P6-418, T-P6-433 |  | `done` | obj-O3-375 |
 | [T-P6-438](phases/P6-generality/tasks/T-P6-438-intersection-narrows-a-field.md) | An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }` | front | M |  | T-P6-413, T-P6-426 |  | `claimed` | obj-O5 |
 | [T-P6-439](phases/P6-generality/tasks/T-P6-439-deviations-have-a-file-of-their-own.md) | The verify report reads one row of fixtures/README.md, and that file changed 185 times in a week: the rows that deviate have a small file of their own | process | S |  | T-P6-418 |  | `claimed` | obj-O3-375 |
 | [T-P6-440](phases/P6-generality/tasks/T-P6-440-a-built-in-keeps-a-function.md) | A function that a built-in keeps (`fs.push(f)`, `m.set("a", f)`) is taken for a callback of that call: `"toString" in v` of what `Object.groupBy` makes is proven never `false`, and Node says `false` | front | M | ★ | T-P6-423 |  | `done` | obj-O9 |
