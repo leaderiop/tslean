@@ -23,6 +23,13 @@ touches:
   - "packages/cli/src/lean/toolchain.ts"
   - "packages/cli/src/lean/wall.ts"
   - "packages/cli/src/node-cli.d.ts"
+  - "packages/cli/src/lean/audit.ts"
+  - "packages/cli/src/lean/proof-build.ts"
+  - "packages/cli/src/lean/recorded.ts"
+  - "packages/cli/src/pipeline/oracle-build.ts"
+  - "packages/drt/test/clock-reads.test.ts"
+  - "packages/drt/test/date-zones.test.ts"
+  - "packages/drt/test/zone-window.test.ts"
   - "packages/cli/src/claims.ts"
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "spec/process/definitions-of-done.md"
@@ -87,6 +94,8 @@ The way is settled below, in the design of 2026-12-28.
 - [ ] A package cannot change the compiled files of another one: a row with two packages
 - [ ] Without a wall `verify` refuses the proofs of others before it builds anything, and says why and what to do
 - [ ] With `--trust-proof-build` a theorem is proven under a named assumption with the packages listed, in the report, in the text and beside the verdict; it has another claim level than PROVEN, and no gate or release check of ours accepts such a report
+- [ ] From T-P6-515: no run believes a compiled file of the repository that the code of a proof library changed, also after a killed run; and an honest run beside it neither fails nor loses the library for it
+- [ ] A combined report (`tsl-claims/1`) of a run that trusted the code does not pass, also when its theorems are about no declaration
 - [ ] Our CI installs `bwrap` and checks that the wall holds there; if it cannot hold, the coordinator hears of it first
 - [ ] What the reviewer asked for at 6eee65411: no way out through a link, only the library's own modules, no Lake outside the wall in a folder that others could write, the keyrings of the kernel, a probe that also looks outside `/tmp` and tries to write into a folder that is only read
 - [ ] The report, EL-COMP-013 and the docs say what applied in this run and what is still open
@@ -150,3 +159,7 @@ It takes the place of the overlay of 6eee65411. Tried by hand: Lake builds a lib
 6. **No wall.** `verify` refuses the proofs of others before it builds. With `--trust-proof-build` it runs, and what passes is proven under the assumption that the build code of the listed packages is honest: never PROVEN, and refused by our gates. Such a run removes the kept library afterwards, whatever a comparison says. macOS: T-P6-550.
 
 This replaces the decision of 06:24Z that a theorem stays PROVEN without a wall.
+
+### 2026-12-28T19:37Z · obj-O1 · what comes over from T-P6-515
+By the coordinator's decision of 2026-12-28T19:20Z the lists of the repository's compiled files leave T-P6-515: a list compared at the end takes the honest build of another run for a change, and then removed the library while that run used it. The three-run program and its rows are here now, with a mark in the place of the lists: only a run that trusts the code removes the library.
+Files that the design needs and that were not named are added to `touches`.
