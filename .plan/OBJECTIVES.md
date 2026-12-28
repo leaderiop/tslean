@@ -336,7 +336,6 @@ Found on the way (one line each: the program, what happens, what should happen):
 
 - The walks that are left, for one later slice: a chain of more than about 500 types between two families of types ends the run in a stack overflow (500 pass, 700 do not), in `ownership/exact.ts`, `callback-arguments.ts#landings`, `wider-record.ts#widerRecordFlow`, `external-reads.ts#sourcesOf` and `type-relations.ts#claimsTag` / `claimsRecordTag` (the last two found by the review of T-P6-435), and two walks are quadratic: `functionOf` in `own-parameters.ts` (1,000 aliases 27 s) and `functionUses` for literals that call the one before (1,000 take 5 s). A large generated schema can reach the overflow, and it ends the run for the whole program. Before the design: ask ae7abec53ee039d37 whether a throw in the translator can become the refusal of one declaration, so that front end and translator get the same net.
 - `held-types.ts#settle` goes over a ring of record types until nothing changes, and is not slow: at most 0.01 s for 400 records (T-P6-530, measured). `#heldAt` around it needs a stack as deep as the ring: 800 records given to it by hand overflow. No program was found that gets there: the front end refuses the read of such a ring from 300 records on (`TSL-E305`).
-- Test generators with `(state * 1103515245 + 12345)`: the product is larger than a number holds exactly, so from the seeds 1, 7 and 42 the state ends in one circle of 10,466 values and cases repeat (4,000 graphs were 664 different ones). `Math.imul` keeps every digit. `graph.test.ts` is repaired in T-P6-536; `object-names`, `array-sort`, `array-to-sorted`, `fraction-value`, `spread-calls` and `check-plan` have the same line, and how much they repeat is not measured.
 
 ## O8 — Built-ins, calls and callbacks
 
@@ -401,6 +400,7 @@ Cases:
 - T-P6-446 — The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module
 - T-P6-459 — `analyze` leaves out the comparison with Lean and says so only in its report file, and `verify --project` never says that nothing was compared with Node
 - T-P6-527 — An oracle that starts slowly is not reported as a program without an end
+- T-P6-555 — A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat
 
 Found on the way (one line each: the program, what happens, what should happen):
 - Beside each assumption and each premise of a theorem the report should say that nobody checked whether it can hold, and that a theorem with a false one says nothing: `(h : safe 1 = false)` is listed as an assumption and the theorem is PROVEN, with no such word (row `false_in_itself` of T-P6-454). A possible second step, not promised: find a false one by itself, for example with a witness of the DRT.
