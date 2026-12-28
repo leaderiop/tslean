@@ -3,9 +3,9 @@ id: T-P6-512
 title: "the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-28T23:02Z
 size: S
 priority: normal
 depends_on: [T-P6-498]

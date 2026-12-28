@@ -6,9 +6,9 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 204 |
+| `todo` | 203 |
 | `claimed` | 30 |
-| `in-progress` | 0 |
+| `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 18 |
@@ -985,7 +985,7 @@ Sizes: S = 501, M = 439, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-509](phases/P6-generality/tasks/T-P6-509-the-joint-gate-refuses-before-it-makes.md) | The joint gate says in seconds which branch cannot land, and makes no file twice for one tree | process | S |  | T-P6-443 |  | `done` | obj-O2 |
 | [T-P6-510](phases/P6-generality/tasks/T-P6-510-a-tree-is-ended-as-a-whole.md) | a process that starts while a run is being ended does not get away | process | S |  | T-P6-479 |  | `claimed` | obj-O2 |
 | [T-P6-511](phases/P6-generality/tasks/T-P6-511-a-list-handed-to-a-library-function.md) | A list that a constant hands to a library function comes back in qadi: `hydrationDropReasons` and `isHydrationDropReason`, by a change of the program or by a statement about the function | front | S |  | T-P6-467 |  | `todo` | — |
-| [T-P6-512](phases/P6-generality/tasks/T-P6-512-the-qadi-census-counts-small-projects.md) | the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once | evidence | S |  | T-P6-498 |  | `todo` | — |
+| [T-P6-512](phases/P6-generality/tasks/T-P6-512-the-qadi-census-counts-small-projects.md) | the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once | evidence | S |  | T-P6-498 |  | `in-progress` | obj-O9 |
 | [T-P6-513](phases/P6-generality/tasks/T-P6-513-compiled-files-that-came-with-a-project.md) | A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2` | process | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `todo` | — |
 | [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `claimed` | obj-O1 |
