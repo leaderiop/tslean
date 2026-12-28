@@ -134,6 +134,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",
   "packages/front/test/specs-wiring.test.ts",
+  "packages/front/test/compiler-options.test.ts",
   "packages/translate/test/absence-routes.test.ts",
   "packages/translate/test/alias-groups.test.ts",
   "packages/translate/test/array-index-callbacks.test.ts",
