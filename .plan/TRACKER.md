@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 45 |
+| `claimed` | 44 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 12 |
+| `review` | 13 |
 | `done` | 719 |
 | `dropped` | 24 |
 | **total** | **1005** |
@@ -949,7 +949,7 @@ Sizes: S = 447, M = 405, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-473](phases/P6-generality/tasks/T-P6-473-a-name-that-looks-like-another.md) | A name or a text in a printed statement that looks like another one shows which characters it has | process | S |  | T-P6-469 |  | `todo` | — |
 | [T-P6-474](phases/P6-generality/tasks/T-P6-474-compiled-files-are-read-behind-a-wall.md) | The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved | process | L | ★ | T-P6-472 |  | `todo` | — |
 | [T-P6-475](phases/P6-generality/tasks/T-P6-475-a-check-that-fills-the-memory-is-unknown.md) | A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on | smt | S |  | T-P6-470 |  | `done` | obj-O7 |
-| [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435 |  | `claimed` | obj-O7 |
+| [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435, T-P6-475 |  | `review` | obj-O7 |
 | [T-P6-477](phases/P6-generality/tasks/T-P6-477-small-programs-share-the-library.md) | Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own | front | M | ★ | T-P6-393 |  | `claimed` | obj-O3-375 |
 | [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M | ★ | — |  | `todo` | — |
 | [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `todo` | — |
