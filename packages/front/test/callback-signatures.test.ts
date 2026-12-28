@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { walkStmts, type TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-303: a function that is given more arguments than its type shows. `[5, 5].map(g)` gives `g: (a: number) => number` the index too,
  * and Lean proved that the two elements are equal. What the program does not show is stated; what it does show is passed on
@@ -144,7 +145,7 @@ export function hides(c: boolean, g: N2): number { return apply(c ? g : (...a: r
   })
 
   const refuses = async (source: string): Promise<boolean> => {
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, files: ["input.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, files: ["input.ts"] }))
     writeFileSync(join(dir, "input.ts"), source)
     const found = (await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })).program.diagnostics.map((d) => d.code)
     // What uses a refused constant is refused after it.
@@ -157,7 +158,7 @@ export function hides(c: boolean, g: N2): number { return apply(c ? g : (...a: r
 it("two constants that are each other's value, in two modules, are refused before a user is lowered (T-P6-303)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-circular-names-"))
   try {
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, files: ["a.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, files: ["a.ts"] }))
     writeFileSync(join(dir, "a.ts"), 'import { b } from "./b.ts"\nexport const a: (n: number) => number = b\nexport function use(): readonly number[] { return [1].map(a) }\n')
     writeFileSync(join(dir, "b.ts"), 'import { a } from "./a.ts"\nexport const b: (n: number) => number = a\n')
     expect((await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })).outcomes.map((o) => o.codes)).toEqual([["TSL-E241"], ["TSL-E241"], ["TSL-E241"]])

@@ -6,6 +6,7 @@ import { asWritten, forEachNode, toCanonicalJson } from "@ts-lean/tsir"
 import type { TsirModule, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/index.ts"
 import { analyzeExactness } from "../src/ownership/exact.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-382: a tuple and a function type have no declaration, so a type that mentions the next one twice was written twice, at every level:
  * 12 levels took 3.7 MB of TSIR, 16 levels ended with `Invalid string length`. Growth is counted here in the nodes of the written text. */
@@ -34,7 +35,7 @@ async function chain(kind: Kind, levels: number): Promise<TsirModule> {
   directories.push(directory)
   const types = Array.from({ length: levels }, (_, i) => `type A${i} = ${LEVELS[kind](`A${i + 1}`)}`)
   const compilerOptions = { target: "esnext", strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: false, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), `export interface Point { readonly x: number; readonly y: number }
 ${types.join("\n")}
 type A${levels} = Point
@@ -66,7 +67,7 @@ describe("two types with one name", () => {
     const directory = mkdtempSync(join(tmpdir(), "tsl-one-name-"))
     directories.push(directory)
     const compilerOptions = { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, allowImportingTsExtensions: true, types: [] }
-    writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
+    writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions, include: ["./**/*.ts"] }))
     for (const [name, text] of Object.entries(files)) writeFileSync(join(directory, name), text)
     const { program } = await extractProgram("tsconfig.json", { repoRoot: directory })
     expect(() => toCanonicalJson(program)).not.toThrow()
@@ -125,7 +126,7 @@ describe("a type that mentions another one twice, level after level", () => {
   it("a generic function has an instance for each type that is written once", async () => {
     const directory = mkdtempSync(join(tmpdir(), "tsl-repeated-types-"))
     directories.push(directory)
-    writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
+    writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
     writeFileSync(join(directory, "index.ts"), `type Two<X> = readonly [X, X]
 type Sixteen<X> = Two<Two<Two<Two<X>>>>
 function first<X>(x: Two<X>): X { return x[0] }
@@ -189,7 +190,7 @@ export function called(x: Deep): Deep { const y = same(x); return y }
     const directory = mkdtempSync(join(tmpdir(), "tsl-deep-flows-"))
     directories.push(directory)
     const compilerOptions = { target: "esnext", strict: true, exactOptionalPropertyTypes: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }
-    writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
+    writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions, include: ["./**/*.ts"] }))
     writeFileSync(join(directory, "index.ts"), SOURCE)
     const { program } = await extractProgram("tsconfig.json", { repoRoot: directory })
     expect(program.diagnostics).toEqual([])
