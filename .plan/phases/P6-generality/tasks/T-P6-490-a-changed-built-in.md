@@ -12,10 +12,13 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/changed-built-in.ts"
+  - "packages/front/src/lower/built-in-source.ts"
+  - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/syntax-shape.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/test/support/changed-built-in-programs.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
