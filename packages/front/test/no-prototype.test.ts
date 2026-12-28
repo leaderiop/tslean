@@ -30,6 +30,11 @@ describe("an object without a prototype that the program makes (T-P6-421)", () =
   it.each(asked)("%s: refused at the call that makes it", (name) => {
     expect(outcome(name)).toEqual(["refused", ["TSL-E214"]])
   })
+  // Asked once for each path, the 29 levels take longer than the limit, and they do end.
+  it("a type that repeats its part at every level is asked about once for each part (T-P6-382)", { timeout: 10_000 }, async () => {
+    const deep = await extractCached("packages/front/test/fixtures/no-prototype-deep/tsconfig.json", ROOT)
+    expect(deep.outcomes.filter((o) => o.status !== "typeOnly").map((o) => [o.decl.split("#")[1], o.status])).toEqual([["first", "extracted"], ["named", "extracted"]])
+  })
   it("refused where it is made, and what uses that declaration with it", () => {
     expect(outcome("by__num")).toEqual(["refused", ["TSL-E214"]])
     expect(outcome("inConstant")).toEqual(["refused", ["TSL-E214"]])

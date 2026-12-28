@@ -1,0 +1,35 @@
+// A type that repeats its part at every level (T-P6-382), in a program that asks an `unknown` value for a name (T-P6-421): what can hold an
+// object without a prototype is asked of each part once.
+interface Point { readonly x: number; readonly y: number }
+type T0 = readonly [T1, T1]
+type T1 = readonly [T2, T2]
+type T2 = readonly [T3, T3]
+type T3 = readonly [T4, T4]
+type T4 = readonly [T5, T5]
+type T5 = readonly [T6, T6]
+type T6 = readonly [T7, T7]
+type T7 = readonly [T8, T8]
+type T8 = readonly [T9, T9]
+type T9 = readonly [T10, T10]
+type T10 = readonly [T11, T11]
+type T11 = readonly [T12, T12]
+type T12 = readonly [T13, T13]
+type T13 = readonly [T14, T14]
+type T14 = readonly [T15, T15]
+type T15 = readonly [T16, T16]
+type T16 = readonly [T17, T17]
+type T17 = readonly [T18, T18]
+type T18 = readonly [T19, T19]
+type T19 = readonly [T20, T20]
+type T20 = readonly [T21, T21]
+type T21 = readonly [T22, T22]
+type T22 = readonly [T23, T23]
+type T23 = readonly [T24, T24]
+type T24 = readonly [T25, T25]
+type T25 = readonly [T26, T26]
+type T26 = readonly [T27, T27]
+type T27 = readonly [T28, T28]
+type T28 = readonly [T29, T29]
+type T29 = Point
+export function first(t: T0): T1 { return t[0] }
+export function named(v: unknown): boolean { return typeof v === "object" && v !== null && "toString" in v }

@@ -17,7 +17,7 @@
  * A dictionary is read by key in its own keys (`JsMap.ownGetM`), where Node goes on to the prototype (T-P6-432): `d["x"]` of
  * `Object.create({ x: 1 })` is `1`. So a read by key counts beside the `in`, in the same entry. An object WITHOUT a prototype is read
  * right, so the ones the program makes are not refused for it. */
-import { exprParts, pushAll, programTypeTable, stmtParts, type Assumption, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, walkStmts } from "@ts-lean/tsir"
+import { exprParts, metAgain, pushAll, programTypeTable, stmtParts, type Assumption, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, walkStmts } from "@ts-lean/tsir"
 import { builtinCallOf, canonicalModelId, isDateValueType } from "@ts-lean/tsir/builtins"
 import type { ReachedByName } from "./foreign-writes.ts"
 import type { LateRefusal } from "./lower/module.ts"
@@ -164,8 +164,10 @@ class Ways {
     return node
   }
 
-  /** Can a value of `type` be, or hold, a plain object with string keys or an `unknown` value? */
-  #canHold(type: TsirType, met: Set<string>): boolean {
+  /** Can a value of `type` be, or hold, a plain object with string keys or an `unknown` value? A part that several paths lead to
+   * is asked about once (T-P6-382): a first `true` ends the walk. */
+  #canHold(type: TsirType, met: Set<string | object>): boolean {
+    if (metAgain(type, met)) return false
     const holds = (t: TsirType): boolean => this.#canHold(t, met)
     switch (type.k) {
       case "num":
