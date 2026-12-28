@@ -13,7 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/project.ts"
   - "packages/front/test/files-of-the-program.test.ts"
-  - "spec/components/005-tsir-v0.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/subset/002-supported-subset-v1.md"
+  - "spec/changes/CCR-EL-570.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
