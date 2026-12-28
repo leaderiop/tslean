@@ -182,6 +182,7 @@ goldens Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './unstable/sync'
     ["another version", { ...exact, known: known.replace("7.1.2", "7.1.1") }],
     ["one more missing module", { ...gone, tsc: `${MISSING}${MISSING.replaceAll("unstable/sync", "unstable/fs")}` }],
     ["another missing module in the place of a known one", { ...gone, tsc: MISSING.replace("unstable/ast", "unstable/fs") }],
+    ["a missing module that is not the candidate's", { ...gone, tsc: `${MISSING}packages/front/src/b.ts(1,1): error TS2307: Cannot find module '@ts-lean/tsir' or its corresponding type declarations.\n` }],
     ["a crash beside the missing modules", { ...gone, tsc: `${MISSING}panic: runtime error: invalid memory address\n` }],
     ["a type check that was killed after it named the missing modules", { ...gone, tscExit: 137 }],
     ["another error of the goldens beside the missing modules", { ...gone, goldens: "Error: ENOSPC: no space left on device, write" }],

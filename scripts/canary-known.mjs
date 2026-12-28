@@ -58,7 +58,8 @@ function tscErrors(log) {
 export function tsFacts([tscExit, tscLog, goldensExit, goldensLog, testsExit, testsLog = ""]) {
   const errors = tscErrors(tscLog)
   const missing = new Set(errors.flatMap((error) => error.missing ?? []))
-  const compared = missing.size === 0 ? errors : errors.filter(({ message }) => message === undefined)
+  // A module of another name that is missing is no consequence of the candidate's.
+  const compared = missing.size === 0 ? errors : errors.filter((error) => error.message === undefined || (error.message.startsWith("error TS2307:") && error.missing === undefined))
   // The stack of an error names places in our files, and a path in its message the folder of the canary.
   const goldens = goldensLog.split("\n").filter((line) => /^\s*stale golden|^\S*error\b/i.test(line)).map((line) => `goldens ${line.trim().replace(/ (in|imported from|at) \/.*$/, "")}`)
   const tests = [...testsLog.matchAll(/^ FAIL +(.*)$/gm)].map(([, name]) => `test ${name}`)
