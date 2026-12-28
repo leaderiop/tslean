@@ -3,7 +3,7 @@ id: T-P6-501
 title: "Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1-rev-401
 claimed_at: 2026-12-28T11:39Z
 size: M
@@ -51,11 +51,12 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
 4. The age is shown in KPI-GATES, and it is red only at a phase exit or a release. No daily check turns red by time alone.
 
 ## Acceptance criteria
-- [ ] The step of the liveness job, run as GitHub runs it: green with the notice while deferred, and with the constant at false red on the same ledger
-- [ ] Rows for the script, each refused with its reason: another repository, another workflow, a commit that is not on `main`, too few cases, a verdict that is not `pass`, a run whose `drt` is not green; and a run that is red for another job is taken
-- [ ] The script changes and commits one file, and nothing when the report is the one it has
-- [ ] The report of the newest green night is committed
+- [x] The step of the liveness job, run as GitHub runs it: green with the notice while deferred, and with the constant at false red on the same ledger
+- [x] Rows for the script, each refused with its reason: another repository, another workflow, a commit that is not on `main`, too few cases, a verdict that is not `pass`, a run whose `drt` is not green; and a run that is red for another job is taken
+- [x] The script changes and commits one file, and nothing when the report is the one it has
+- [x] The report of the newest green night is committed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The Lean canary: green for exactly the known failure; red, by a row each, for another version, one more or another module, another error, and a build that passes
 
 ## Out of scope
 - What the generator draws (T-P6-313), and the canaries.
@@ -68,3 +69,24 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
 
 ### 2026-12-28T12:07Z · obj-O1-rev-401 · plan amendment
 - One rule for the known failure of both canaries, by the coordinator's word: the TypeScript canary names T-P6-505. Stands on T-P6-500's branch; both land together.
+
+### 2026-12-28T11:49Z · obj-O1-rev-401 · claimed → review
+- Did: the step of `mutation-liveness` reads `MUTATION_DEFERRED` and is green with a notice while it is true; its findings are still printed. The row of the night says "(deferred by D-21)". New: `scripts/fetch-nightly-report.mjs`. The report of 2026-12-28 is committed. KPI-GATES asks for `--check-age` at a phase exit and a release. The Lean canary prints the errors of its build, and is green with a notice only while exactly the failure of `scripts/lean-canary-known.txt` is there.
+- Acceptance: `tests/fetch-nightly-report.test.ts`, `tests/lean-canary.test.ts`, `tests/nightly-workflow.test.ts`, `tests/blocking-calls-guard.test.ts`, the three `tests/drt-*` that read the reports and `packages/tsir/test/value.test.ts` → green. The script against GitHub, in a local clone without a push address: one commit of one file, the bytes of the artifact; a second call commits nothing.
+- Not tried: the changed workflow on GitHub. It goes out with the sentinel's push.
+- Probes: none by machine (D-21). The rows of the liveness step run each ledger with the constant at true and at false.
+- Assumptions: 1. The age limit is 7 days; no document gave one (the coordinator agreed). 2. When the newest night's `drt` is red, the script takes the newest green one and prints a WARNING. A report that fails a check is refused, and no older one is taken instead. 3. A night with the deferred check counts as green in the record row; whether it counts for the seven nights of T-P4-19 is not decided here.
+- Open: the run stays red until `ts-canary` is green: T-P6-500 makes it measure, and it then reports 7.1.2 as a break. The sentinel does not call the script yet. The coordinator puts this at the top of its loop when the task is on `main`, after the line that waits for `tsl-main.lock`; tried with stand-ins:
+```
+  # the report of the newest green night, after noon UTC (GitHub starts the 02:17 run as late as 10 o'clock). It commits one file or nothing.
+  # 0 = taken or nothing new, 3 = the night is red: the answer for today. Anything else: again after an hour, three times a day at most.
+  day=$(date -u +%F); now=$(date +%s)
+  read -r last tries at < <(cat "$ST/nightly" 2>/dev/null; echo "none 0 0")
+  [ "$last" = "$day" ] || { tries=0; at=0; }
+  if [ "$(date -u +%-H)" -ge 12 ] && [ "$tries" -lt 3 ] && [ $((now - at)) -ge 3600 ]; then
+    (cd "$ROOT" && node scripts/fetch-nightly-report.mjs) >"$ST/nightly.log" 2>&1; r=$?
+    sed "s/^/$(date '+%F %T') /" "$ST/nightly.log" | tee -a "$ST/history"
+    case $r in 0 | 3) tries=3 ;; *) tries=$((tries + 1)) ;; esac
+    echo "$day $tries $now" >"$ST/nightly"
+  fi
+```
