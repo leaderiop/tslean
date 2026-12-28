@@ -1,0 +1,207 @@
+import { spawn } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { Worker } from "node:worker_threads"
+import { typeTable, valueCodec } from "@ts-lean/tsir"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { runDrt } from "../src/run.ts"
+import type { DrtFunction, DrtOptions } from "../src/run.ts"
+import { openTsRunner } from "../src/tsrunner.ts"
+import type { TsCall, TsRunner } from "../src/tsrunner.ts"
+
+/* T-P6-292: a thread that V8 does not stop. Whether a loop over `JSON.parse` is one depends on the moment, so the rows in this process take
+ * the stop away instead: `terminate` does nothing until the row lets it. The rows at the end start a process that also has the real loop. */
+
+const RUNNER = resolve(import.meta.dirname, "../src/tsrunner.ts")
+let dir: string
+let count = 0
+beforeAll(() => { dir = mkdtempSync(join(tmpdir(), "tsl-left-")) })
+afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+const terminate = Worker.prototype.terminate
+let kept: Worker[] = []
+let started = 0
+/** From here on no worker stops. */
+const keep = (): void => {
+  Worker.prototype.terminate = function (this: Worker): Promise<number> {
+    kept.push(this)
+    return new Promise(() => {})
+  }
+}
+const letGo = async (): Promise<void> => {
+  Worker.prototype.terminate = terminate
+  await Promise.all(kept.splice(0).map((w) => w.terminate()))
+}
+const open: TsRunner[] = []
+afterEach(async () => {
+  for (const r of open.splice(0)) r.close()
+  await letGo()
+  started = 0
+})
+
+const SOURCE = `export function loops(): number { for (;;) { /* for ever */ } }
+export function one(): number { return 1 }
+export function maybe(s: string): number { if (s.length > 0) for (;;) { /* for ever */ } return 7 }
+`
+const module = (source = SOURCE): string => {
+  const file = join(dir, `m${count++}.ts`)
+  writeFileSync(file, source)
+  return file
+}
+const runner = (file: string, over: Partial<Parameters<typeof openTsRunner>[1]> = {}): TsRunner => {
+  const r = openTsRunner(file, { timeoutMs: 200, patienceMs: 1500, isolation: "per-module", ...over })
+  open.push(r)
+  return r
+}
+const call = (exportName: string): TsCall => ({ exportName, kind: "function", async: false, args: [] })
+const notRun = (what: string): unknown => ({ k: "runner", cause: "unstoppable", message: `not run: ${what} goes on in a thread that did not end within 1500 ms after it was stopped, and nothing more of the module is started beside it` })
+const returned = { k: "returned", value: 1, argsAfter: [], erased: [] }
+
+describe("a worker that does not stop", () => {
+  it.each(["per-call", "per-module"] as const)("is the last one of its module, and each call after it says so: %s", async (isolation) => {
+    keep()
+    const file = module()
+    const r = runner(file, { isolation })
+    expect(await r.run([call("loops"), call("one"), call("one")])).toEqual([{ k: "timeout", ms: 200 }, notRun("the call of loops"), notRun("the call of loops")])
+    // for good, in this runner and in the next one, and without another wait
+    const since = performance.now()
+    expect(await r.run([call("one")])).toEqual([notRun("the call of loops")])
+    expect(await runner(file).run([call("one")])).toEqual([notRun("the call of loops")])
+    expect(performance.now() - since).toBeLessThan(1000)
+    expect(kept.length).toBe(1)
+    // another module is not concerned
+    expect(await runner(module()).run([call("one")])).toEqual([returned])
+  })
+
+  it("is waited for: when it ends in time the next call runs, and when it ends late the module runs again", async () => {
+    keep()
+    const r = runner(module(), { patienceMs: 60_000 })
+    const [first, second] = [r.run([call("loops")]), r.run([call("one")])]
+    expect(await first).toEqual([{ k: "timeout", ms: 200 }])
+    let early = false
+    void second.then(() => { early = true })
+    await new Promise((done) => setTimeout(done, 300))
+    expect(early).toBe(false)
+    await letGo()
+    expect(await second).toEqual([returned])
+
+    keep()
+    const late = runner(module())
+    expect(await late.run([call("loops"), call("one")])).toEqual([{ k: "timeout", ms: 200 }, notRun("the call of loops")])
+    await letGo()
+    expect(await late.run([call("one")])).toEqual([returned])
+  })
+
+  it("may be at the import or at a timer of the module", async () => {
+    keep()
+    const file = module("for (;;) { /* for ever */ }\nexport function one(): number { return 1 }\n")
+    const r = runner(file, { loadTimeoutMs: 400 })
+    expect(await r.run([call("one")])).toEqual([{ k: "runner", cause: "load-timeout", message: "module did not load within 400 ms" }])
+    expect(await r.run([call("one")])).toEqual([notRun("the import of the module")])
+    const timer = runner(module("export function arms(): number { setTimeout(() => { for (;;) { /* for ever */ } }, 0); return 1 }\nexport function one(): number { return 1 }\n"), { isolation: "per-call" })
+    expect(await timer.run([call("arms"), call("one")])).toEqual([returned, notRun("a timer or request of the module")])
+  })
+
+  it("does not hold up a runner that is closed while it waits, and leaves the outcome to `close`", async () => {
+    keep()
+    const r = runner(module(), { patienceMs: 60_000 })
+    const [first, second] = [r.run([call("loops")]), r.run([call("one")])]
+    await first
+    r.close()
+    expect(await second).toEqual([{ k: "runner", cause: "died", message: "the runner was closed" }])
+  })
+
+  it("a runner closed in the middle of a call leaves its worker behind for the next runner", async () => {
+    keep()
+    const file = module()
+    const r = runner(file)
+    const cut = r.run([call("one"), call("loops")])
+    await vi.waitFor(async () => { await r.run([]); expect(await Promise.race([cut, new Promise((d) => setTimeout(() => d("waits"), 50))])).toBe("waits") })
+    r.close()
+    await cut
+    expect(await runner(file).run([call("one")])).toEqual([notRun("a call of the module")])
+  })
+})
+
+const fn = (home: string, file: string, name: string): DrtFunction => ({
+  key: `v:${file}#${name}`, module: file, name, kind: "function", exported: true, params: [{ k: "str" }], result: { k: "num" }, throws: null, refused: null,
+  modulePath: join(home, file), mutatesParams: [], mutatesCaptures: false, async: false,
+})
+
+it("the gate names each function that was not run any more, counts none as agreed, and the counts add up to the cases", async () => {
+  keep()
+  const home = mkdtempSync(join(dir, "gate-"))
+  const source = "export function first(s: string): number { return 7 }\nexport function hangs(s: string): number { for (;;) { /* for ever */ } }\nexport function later(s: string): number { return 7 }\n"
+  writeFileSync(join(home, "a.ts"), source)
+  writeFileSync(join(home, "b.ts"), "export function other(s: string): number { return 7 }\n")
+  const oracle = join(home, "oracle")
+  writeFileSync(oracle, `while IFS= read -r line; do
+  case "$line" in
+    *tsl-drt-sync*) f="\${line#*\\"fn\\":\\"}"; echo "{\\"error\\":\\"unknown function \${f%%\\"*}\\"}" ;;
+    *) echo '{"ok":{"int":"7"}}' ;;
+  esac
+done
+`)
+  const functions = [fn(home, "a.ts", "first"), fn(home, "a.ts", "hangs"), fn(home, "a.ts", "later"), fn(home, "b.ts", "other")]
+  const options: DrtOptions = { functions, codec: valueCodec(typeTable([])), oracle: { command: "bash", args: [oracle], cwd: home }, modules: [], seed: 1, casesPerFunction: 5, timeoutMs: 200, patienceMs: 1000, profile: "test", maxShrinks: 3 }
+  const report = await runDrt(options)
+  expect(report.functions.map((f) => [f.key, f.cases, f.ok, f.harness])).toEqual([["v:a.ts#first", 5, 5, 0], ["v:a.ts#hangs", 5, 0, 5], ["v:a.ts#later", 5, 0, 5], ["v:b.ts#other", 5, 5, 0]])
+  const t = report.totals
+  expect([report.verdict, t.cases, t.agree, t.harness, t.agree + t.outOfModel + t.divergences + t.harness]).toEqual(["fail", 20, 10, 10, 20])
+  for (const key of ["v:a.ts#hangs", "v:a.ts#later"]) {
+    const records = report.harness.filter((h) => h.key === key)
+    expect(records.length).toBe(5)
+    expect(records.every((h) => /not run: the call of hangs goes on in a thread that did not end/.test(h.detail))).toBe(true)
+  }
+})
+
+/** Runs a process that has such a thread when it exits: the real loop, and a runner whose stop does nothing, so that the thread is there for certain. */
+const ends = (program: string, node: readonly string[] = []): Promise<{ readonly code: number | null; readonly signal: string | null; readonly out: string; readonly err: string }> => {
+  const file = join(dir, `p${count++}.mts`)
+  const hang = module("export function json(): number { const s = JSON.stringify(Array.from({ length: 1e6 }, (_, i) => ({ i }))); for (;;) JSON.parse(s) }\n")
+  writeFileSync(file, `import { writeFileSync } from "node:fs"
+import { Worker } from "node:worker_threads"
+Worker.prototype.terminate = () => new Promise(() => {})
+const { openTsRunner } = await import(${JSON.stringify(RUNNER)})
+const r = openTsRunner(${JSON.stringify(hang)}, { timeoutMs: 5000, patienceMs: 1000, isolation: "per-call" })
+await r.run([{ exportName: "json", kind: "function", async: false, args: [] }])
+r.close()
+${program}
+`)
+  return new Promise((done) => {
+    const child = (spawn as unknown as (command: string, args: readonly string[], options: object) => { stdout: NodeStream; stderr: NodeStream; on(event: "close", f: (code: number | null, signal: string | null) => void): void; kill(signal: string): void })(process.execPath, ["--experimental-strip-types", ...node, file], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] })
+    // A process that does not end is ended here, and the row is red by its signal.
+    const limit = setTimeout(() => child.kill("SIGKILL"), 90_000)
+    let [out, err] = ["", ""]
+    child.stdout.on("data", (c) => { out += String(c) })
+    child.stderr.on("data", (c) => { err += String(c) })
+    child.on("close", (code, signal) => {
+      clearTimeout(limit)
+      done({ code, signal, out, err })
+    })
+  })
+}
+interface NodeStream { on(event: "data", listener: (chunk: unknown) => void): void }
+
+const BIG = `await new Promise((d) => process.stdout.write("x".repeat(3e6) + "end\\n", () => d(null)))`
+
+describe("the process ends", { timeout: 120_000 }, () => {
+  it.concurrent.each([
+    ["by process.exit", `${BIG}\nprocess.exit(3)`, 3],
+    ["when it has nothing more to do", `${BIG}\nprocess.exitCode = 4`, 4],
+    ["with success, when that is its answer", BIG, 0],
+  ])("%s: its exit code, its whole output, no word of ours or of Node, and every exit listener has run", async (_, program, code) => {
+    const mark = join(dir, `mark-${count++}`)
+    const { out, err, ...end } = await ends(`process.on("exit", (c) => writeFileSync(${JSON.stringify(mark)}, String(c)))\n${program}`)
+    expect([end, out.length, out.slice(-4), err]).toEqual([{ code, signal: null }, 3e6 + 4, "end\n", ""])
+    expect(readFileSync(mark, "utf8")).toBe(String(code))
+  })
+
+  it.concurrent("without process.execve: by SIGKILL, never a success, with its whole output and a line that says why", async () => {
+    const old = join(dir, "old.cjs")
+    writeFileSync(old, "delete process.execve\n")
+    const { out, err, ...end } = await ends(`${BIG}\nprocess.exit(0)`, ["--require", old])
+    expect([end, out.length, err]).toEqual([{ code: null, signal: "SIGKILL" }, 3e6 + 4, "This process ends itself with SIGKILL: the call of json goes on in a thread that Node cannot stop. Its exit code would have been 0.\n"])
+  })
+})

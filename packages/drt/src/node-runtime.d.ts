@@ -14,7 +14,10 @@ declare module "node:worker_threads" {
     on(event: string, listener: (payload: unknown) => void): this
     postMessage(value: unknown): void
     terminate(): Promise<number>
+    unref(): void
   }
+
+  export const isMainThread: boolean
 }
 
 // T-P4-05: the DRT run drives the `tsl-oracle` process through pipes. The
@@ -60,4 +63,5 @@ declare module "node:os" {
 declare module "node:fs" {
   export function mkdtempSync(prefix: string): string
   export function writeFileSync(path: string | URL, data: string): void
+  export function writeSync(fd: number, data: string): number
 }

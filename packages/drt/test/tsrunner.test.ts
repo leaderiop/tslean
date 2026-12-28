@@ -1195,7 +1195,7 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
       expect(values(outs)).toEqual([7])
       const waited = isolation === "per-call" ? 1040 : 340
       expect(runner.faults()).toEqual([{
-        message: `the settle after a call returned was given up ${waited + 500} ms after it started, and the worker was not seen to use its budget of ${waited} ms: the machine did not run it, or the module blocks without using the processor`,
+        message: `the settle after a call returned was given up ${waited + 500} ms after it started, and the worker was not seen to use its budget of ${waited} ms: the machine did not run it, or the module blocks without using the processor, or is in calls of the engine that let nobody look`,
         afterCall: isolation === "per-call" ? -1 : 0,
         undecided: true,
       }])
@@ -1220,7 +1220,7 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
   reads("a call that blocks for ever without the processor ends at the second limit as `starved`, and the next call runs on a fresh worker", async () => {
     const runner = start({ patienceMs: 500 })
     const outs = await watched(runner.run([call("parkedForEver"), call("countCall")]), "parkedForEver")
-    expect(outs[0]).toEqual({ k: "runner", cause: "starved", message: "the call was given up 800 ms after it started, and the worker was not seen to use its budget of 300 ms: the machine did not run it, or the module blocks without using the processor" })
+    expect(outs[0]).toEqual({ k: "runner", cause: "starved", message: "the call was given up 800 ms after it started, and the worker was not seen to use its budget of 300 ms: the machine did not run it, or the module blocks without using the processor, or is in calls of the engine that let nobody look" })
     expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
     expect(runner.restarts).toBe(1)
   })

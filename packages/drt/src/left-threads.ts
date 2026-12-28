@@ -1,0 +1,94 @@
+import { writeSync } from "node:fs"
+import { isMainThread } from "node:worker_threads"
+import type { Worker } from "node:worker_threads"
+
+/* T-P6-292 — threads that V8 does not stop.
+ *
+ * `worker.terminate()` asks V8 to stop at its next check. Node 26.13 loses that request in a loop over `JSON.parse` of a large
+ * text: the loop goes on for ever, however often it is asked. Only the end of the process ends such a thread, and
+ * `process.exit` waits for it. So a worker that was stopped in the middle of its work is remembered here until it has ended:
+ * no other thread of its module is started beside it, and a process that exits before that ends without waiting. */
+
+/** A worker that was told to stop in the middle of its work, and has not ended. */
+interface Left {
+  /** What it was doing. */
+  readonly what: string
+  /** When it was told (`performance.now()`). */
+  readonly since: number
+  readonly ended: Promise<true>
+}
+
+/** What the stub of `process` in this workspace does not have. */
+interface Host {
+  on(event: "exit", listener: (code: number) => void): unknown
+  listeners(event: "exit"): ((code: number) => void)[]
+  readonly exitCode?: number | string | null
+  readonly pid: number
+  readonly execPath: string
+  readonly env: Readonly<Record<string, string | undefined>>
+  /** Node 22.15; not on Windows. */
+  readonly execve?: (file: string, args: readonly string[], env: Readonly<Record<string, string | undefined>>) => never
+  kill(pid: number, signal: "SIGKILL"): unknown
+}
+const host = process as unknown as Host
+
+const left = new Map<string, Set<Left>>()
+let watching = false
+
+/** Stops `worker`, which was at `what`, and remembers it under `module` until it has ended. */
+export function stopBusy(module: string, worker: Worker, what: string): void {
+  const of = left.get(module) ?? new Set<Left>()
+  left.set(module, of)
+  let end: (value: true) => void = () => {}
+  const entry: Left = { what, since: performance.now(), ended: new Promise((resolve) => { end = resolve }) }
+  of.add(entry)
+  worker.on("exit", () => {
+    of.delete(entry)
+    if (of.size === 0 && left.get(module) === of) left.delete(module)
+    end(true)
+  })
+  if (!watching && isMainThread) {
+    watching = true
+    host.on("exit", leave)
+  }
+  worker.terminate().catch(() => {})
+  // It holds nobody up who has nothing else to do; whoever waits for it has a timer.
+  worker.unref()
+}
+
+/** Waits until every worker of `module` that was stopped has ended, for each at most `patienceMs` from its stop. Null when there is none;
+ * else what is left at the end, or null when they have all ended. */
+export function whenEnded(module: string, patienceMs: number): Promise<string | null> | null {
+  const of = left.get(module)
+  if (of === undefined) return null
+  return Promise.all([...of].map(async ({ what, since, ended }) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const patience = new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), Math.max(0, since + patienceMs - performance.now())) })
+    const inTime = await Promise.race([ended, patience])
+    clearTimeout(timer)
+    return inTime ? null : what
+  })).then((all) => all.find((what) => what !== null) ?? null)
+}
+
+/** The process exits, and would wait for the threads that are left. It becomes another program in their place, one that only gives the exit
+ * code; where Node cannot do that (before 22.15, Windows) it ends itself, which is never a success, and says so. */
+function leave(code: number): void {
+  if (left.size === 0) return
+  // The listeners that came after this one have their turn first: they remove files and end processes.
+  const all = host.listeners("exit")
+  for (const listener of all.slice(all.indexOf(leave) + 1)) listener.call(process, code)
+  const status = Number(host.exitCode ?? code)
+  try {
+    const env = Object.fromEntries(Object.entries(host.env).filter(([name]) => !name.startsWith("NODE_")))
+    host.execve?.(host.execPath, [host.execPath, "-e", `process.exit(${status})`], env)
+  } catch {
+    // not allowed here
+  }
+  try {
+    const what = [...left.values()].flatMap((of) => [...of].map((entry) => entry.what)).join(", ")
+    writeSync(2, `This process ends itself with SIGKILL: ${what} goes on in a thread that Node cannot stop. Its exit code would have been ${status}.\n`)
+  } catch {
+    // nobody reads it
+  }
+  host.kill(host.pid, "SIGKILL")
+}

@@ -492,15 +492,23 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
         errors += chunk
         if (args.verbose) console.error(chunk.trimEnd())
       })
-      child.on("exit", (code: number | null) => {
+      child.on("exit", (code: number | null, signal: string | null) => {
         running.delete(child)
         helperEnded(child.pid)
-        done(code === 0 ? null : `shard ${i}/${args.jobs} exited with ${code}: ${errors.slice(-2000)}`)
+        done(code === 0 ? null : `shard ${i}/${args.jobs} ${code === null ? `was ended by ${signal ?? "a signal"}` : `exited with ${code}`}: ${errors.slice(-2000)}`)
       })
     }))
     const failures = (await Promise.all(children)).filter((f): f is string => f !== null)
     if (failures.length > 0) return failures.join("\n")
-    return mergeReports(Array.from({ length: args.jobs }, (_, i) => JSON.parse(readFileSync(join(tmp, String(i), `${args.profile}.json`), "utf8")) as DrtReport))
+    const parts: DrtReport[] = []
+    for (let i = 0; i < args.jobs; i += 1) {
+      try {
+        parts.push(JSON.parse(readFileSync(join(tmp, String(i), `${args.profile}.json`), "utf8")) as DrtReport)
+      } catch (failure) {
+        return `shard ${i}/${args.jobs} ended without a whole report: ${failure instanceof Error ? failure.message : String(failure)}`
+      }
+    }
+    return mergeReports(parts)
   } finally {
     removeTree(tmp)
   }

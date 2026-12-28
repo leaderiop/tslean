@@ -959,6 +959,22 @@ has from 24.6; on an older Node the clock on the wall is the only measure and a
 worker the machine does not run is still reported as a timeout or a fault. The
 budget on the Lean side is measured on the process, as follows.
 
+*A thread that does not stop (T-P6-292).* A worker that is stopped while its
+module works is not always gone: V8 of Node 26.13 loses the request in a loop
+over `JSON.parse` of a large text, however often it is made. So the runner
+starts no other worker of that module before the old one has ended, and waits
+for that at most 60 s. After that nothing more of the module is run in this
+process, unless the thread ends after all: each case left, of whatever function
+of the module, is a `harness` failure that says it was not run and names the
+call (or the import, or the timer) that goes on. The process that has such a
+thread ends all the same. When it exits, after its reports are written and its
+output is flushed, it becomes a program that only gives its exit code
+(`process.execve`, Node 22.15, not on Windows). Where that is missing it ends
+itself with SIGKILL and says so on stderr: never a success. A shard of `--jobs`
+that ends so, or leaves no whole report, fails the run by its number. `analyze`
+(EL-COMP-010 §7) has the same runner and the same rule: a replay that was not
+run is `failed`, and confirms nothing.
+
 *The time of the oracle (T-P6-408).* The per-call budget of the oracle is the
 processor time, user and system, that its process uses from the moment the
 request is at the head of the queue, summed over all its threads and all its

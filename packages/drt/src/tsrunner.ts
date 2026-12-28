@@ -6,6 +6,7 @@ import type { JsErrorInfo } from "./compare.ts"
 import { holdCompileCache, releaseCompileCache } from "./compile-cache.ts"
 import { judgeCase } from "./given-time.ts"
 import { EFFECT_WORKER_SOURCE } from "./effect.ts"
+import { stopBusy, whenEnded } from "./left-threads.ts"
 import type { EffectCall, EffectExit, EffectOutcome, PortCall } from "./effect.ts"
 
 export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectServices, LayerRef, PortCall, PortStub, StubReply } from "./effect.ts"
@@ -49,6 +50,9 @@ export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectSe
  * was not seen to use its budget by then is `runner: starved` (a call) or an `undecided` entry of `faults()` (a
  * settle), which is a failure of the run, not an observation of the module. The reading is `Worker.cpuUsage`
  * (Node 24.6): a Node without it keeps the clock on the wall as the only measure, as before.
+ *
+ * A worker that is stopped while it works is replaced only when it has ended (T-P6-292): there are loops V8 does not stop. After
+ * `patienceMs` more, nothing of the module is run any longer in this process, and each call says so (`runner: unstoppable`).
  *
  * Effect exports (T-P5-03c, `effect.ts`): `runEffect(calls)` runs an Effect-returning export with
  * `Effect.runSyncExit` in the same worker and queue, with the same timers, isolation and faults as `run`, and
@@ -98,7 +102,7 @@ export type TsOutcome =
   /** The engine's own call-stack limit: not ECMAScript semantics. */
   | ({ readonly k: "stack" } & ClockFact)
   | { readonly k: "timeout"; readonly ms: number }
-  | { readonly k: "runner"; readonly cause: "load" | "load-timeout" | "not-callable" | "uncloneable" | "died" | "starved"; readonly message: string }
+  | { readonly k: "runner"; readonly cause: "load" | "load-timeout" | "not-callable" | "uncloneable" | "died" | "starved" | "unstoppable"; readonly message: string }
 
 export interface TsRunnerOptions {
   /** Per-call budget: the time the call is given once it is at the head of the queue (time the machine withholds from the worker is not counted). */
@@ -606,9 +610,20 @@ class Runner implements TsRunner {
     }
   }
 
+  /** Starts a worker, when none of this module is left that was stopped at its work and goes on. */
   private start(): void {
     const gen = ++this.generation
     this.ready = false
+    const ended = whenEnded(this.moduleUrl, this.patienceMs)
+    if (ended === null) this.begin(gen)
+    else void ended.then((what) => this.guarded(gen, () => {
+      if (gen !== this.generation) return
+      if (what === null) this.begin(gen)
+      else this.failAll({ k: "runner", cause: "unstoppable", message: `not run: ${what} goes on in a thread that did not end within ${this.patienceMs} ms after it was stopped, and nothing more of the module is started beside it` })
+    }))
+  }
+
+  private begin(gen: number): void {
     this.served = false
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
@@ -627,7 +642,7 @@ class Runner implements TsRunner {
       this.guarded(gen, () => {
         if (gen === this.generation && !this.ready) {
           this.restarts += 1
-          this.failAll({ k: "runner", cause: "load-timeout", message: `module did not load within ${this.loadTimeoutMs} ms` })
+          this.failAll({ k: "runner", cause: "load-timeout", message: `module did not load within ${this.loadTimeoutMs} ms` }, "the import of the module")
         }
       })
     }, this.loadTimeoutMs)
@@ -773,7 +788,7 @@ class Runner implements TsRunner {
   /** The patience has ended. What the worker posted before is read first: the host's own thread may have been stalled as well. */
   private giveUp(watch: Watch): void {
     this.timer = this.after(0, () => {
-      const message = `${watch.what} was given up ${watch.budget + this.patienceMs} ms after it started, and the worker was not seen to use its budget of ${watch.budget} ms: the machine did not run it, or the module blocks without using the processor`
+      const message = `${watch.what} was given up ${watch.budget + this.patienceMs} ms after it started, and the worker was not seen to use its budget of ${watch.budget} ms: the machine did not run it, or the module blocks without using the processor, or is in calls of the engine that let nobody look`
       this.fault({ k: "runner", cause: "starved", message })
     })
   }
@@ -810,7 +825,8 @@ class Runner implements TsRunner {
     return given
   }
 
-  private stop(): void {
+  /** `busy`: what the worker is stopped at, when it did not end that itself. */
+  private stop(busy?: string): void {
     this.generation += 1
     this.clearTimer()
     const w = this.worker
@@ -819,15 +835,16 @@ class Runner implements TsRunner {
     this.held = null
     if (w !== null) {
       try {
-        w.terminate().catch(() => {})
+        if (busy === undefined) w.terminate().catch(() => {})
+        else stopBusy(this.moduleUrl, w, busy)
       } catch {
         // already gone
       }
     }
   }
 
-  private recycle(): void {
-    this.stop()
+  private recycle(busy?: string): void {
+    this.stop(busy)
     if (this.queue.length > 0) this.start()
   }
 
@@ -871,12 +888,15 @@ class Runner implements TsRunner {
     const phase = Number(Atomics.load(this.ledger, LEDGER.phase))
     const begun = phase === runPhase(next.id) || phase === settlePhase(next.id)
     const left = Atomics.load(this.ledger, LEDGER.left) > 0n
+    const died = outcome.k === "runner" && outcome.cause === "died"
+    const own = !begun || this.held !== null || next.id < 0
+    const busy = died ? undefined : own ? "a timer or request of the module" : `the call of ${"exportName" in next.call ? next.call.exportName : "the module"}`
     if (this.served && this.held === null && next.id >= 0 && !begun) {
       // The module's own timer ended or blocked the worker between the last reply and the call that was sent since: that call was not begun, so a
       // fresh worker makes it. Only a worker that answered before may do so: a module that ends every worker before its first call would be started
       // for ever. Where the clock on the wall is the only measure, a block is no more than a delay, and says nothing when the module held nothing.
       if (this.measured() || outcome.k !== "timeout" || left) this.recordSettleFault(this.blockOf(outcome))
-      this.recycle()
+      this.recycle(busy)
       return
     }
     if (outcome.k === "timeout" && this.suspect === null && this.held === null && begun && canBeInterrupted(next.call) && Atomics.load(this.ledger, LEDGER.before) > 0n) {
@@ -884,7 +904,7 @@ class Runner implements TsRunner {
       // the gate, and an answer there would hide the block. So it is made again here: in a worker where nothing was left behind, with the same budget.
       this.suspect = this.blockOf(outcome)
       this.restarts += 1
-      this.recycle()
+      this.recycle(busy)
       return
     }
     this.suspect = null // it had no answer the second time either: the outcome is the call's own
@@ -896,16 +916,16 @@ class Runner implements TsRunner {
     if (kept !== null || (head !== undefined && head.id < 0)) this.recordSettleFault(outcome)
     if (head !== undefined && head.id >= 0) this.lastReplied = head.id
     this.restarts += 1
-    this.stop()
+    this.stop(busy)
     head?.done(kept ?? outcome)
     if (this.queue.length > 0) this.start()
   }
 
   /** Every queued call gets `outcome`; the worker is dropped. */
-  private failAll(outcome: AnyOutcome): void {
+  private failAll(outcome: AnyOutcome, busy?: string): void {
     const all = this.queue.splice(0)
     this.suspect = null
-    this.stop()
+    this.stop(busy)
     for (const q of all) q.done(outcome)
   }
 
@@ -962,7 +982,7 @@ class Runner implements TsRunner {
   close(): void {
     this.closed = true
     try {
-      this.failAll({ k: "runner", cause: "died", message: "the runner was closed" })
+      this.failAll({ k: "runner", cause: "died", message: "the runner was closed" }, this.queue.length > 0 ? "a call of the module" : undefined)
       releaseCompileCache(this)
     } catch {
       // closing never throws

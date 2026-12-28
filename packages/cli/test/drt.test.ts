@@ -566,6 +566,32 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     })
   }
 
+  it.each([
+    ["is killed", 'process.kill(process.pid, "SIGKILL")', "drt: shard 1/2 was ended by SIGKILL: "],
+    ["ends well and leaves no report", "process.exit(0)", "drt: shard 1/2 ended without a whole report: ENOENT"],
+    ["ends well and leaves half a report", 'const out = process.argv[process.argv.lastIndexOf("--out") + 1]; const fs = require("node:fs"); fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(out + "/pr.json", "{"); process.exit(0)', "drt: shard 1/2 ended without a whole report: "],
+  ])("a --jobs shard that %s: exit 2, the shard is named, and no report is written (T-P6-292)", async (_, does, words) => {
+    const dir = temp()
+    const first = join(dir, "first.cjs")
+    writeFileSync(first, `if (process.argv.includes("--shard") && process.argv.includes("1/2")) { ${does} }\n`)
+    const oracle = join(dir, "oracle.sh")
+    // The other shard ends well, whatever its cases give.
+    writeFileSync(oracle, "#!/bin/sh\nexit 1\n")
+    execFileSync("chmod", ["755", oracle])
+    vi.stubEnv("NODE_OPTIONS", `--require ${first}`)
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await runDrtCommand(["--root", REPO, "--out", join(dir, "reports"), "--oracle", oracle, "--jobs", "2", "--timeout", "100", "--cases", "1", "--only", "v:apps/predicate-tree.ts"])).toBe(2)
+      expect(err.mock.calls.join("\n")).toContain(words)
+      expect(existsSync(join(dir, "reports"))).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+      log.mockRestore()
+      err.mockRestore()
+    }
+  }, 60_000)
+
   it("SIGTERM while --jobs shards run: the shard processes are killed, the tsl-drt-shards-* directory is removed, the process ends by SIGTERM", async () => {
     const dir = temp()
     const pids = join(dir, "oracle-pids")
