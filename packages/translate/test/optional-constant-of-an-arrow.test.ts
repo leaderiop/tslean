@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -17,8 +18,6 @@ const DIR = "packages/translate/test/fixtures/optional-constant-of-an-arrow"
 
 const extracted = async (): Promise<Awaited<ReturnType<typeof recorded>>> => recorded(`${DIR}/tsconfig.json`)
 const moduleAt = (modules: readonly TsirModule[], name: string): TsirModule => modules.find((m) => m.path === `${DIR}/${name}`)!
-const int = (v: number): string => `(TsLean.JsNum.int (${v}))`
-
 describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
   it("is a function at any type it is declared at", async () => {
     const { program } = await extracted()
@@ -46,7 +45,7 @@ describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
     for (const [id, d] of declarations) expect(d, id).toMatchObject({ status: "emitted" })
     const node = (await import(pathToFileURL(join(REPO, DIR, file)).href)) as Record<string, (n: number) => number>
     expect(Object.keys(node)).toHaveLength(count)
-    const guards = Object.keys(node).flatMap((name) => [-4, 0, 8].map((n) => `#guard (match (${name} ${int(n)} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok v) => v == ${int(node[name]!(n))} | _ => false)`))
+    const guards = Object.keys(node).flatMap((name) => [-4, 0, 8].map((n) => `#guard (match (${name} ${numberTerm(n)} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok v) => v == ${numberTerm(node[name]!(n))} | _ => false)`))
     const blocks = modules.map((m) => files[emitted.get(m.path)!.file]!).map((text) => text.slice(text.indexOf("\nnamespace ")))
     const result = await lean([HEADER(modules), ...blocks, `open ${namespacePrefix(modules.at(-1)!.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n", { name: `OptionalConstantOfAnArrow_${file.slice(0, -3)}` })
     expect(result.output).not.toContain("error")
@@ -61,7 +60,7 @@ describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
     for (const [id, d] of declarations) expect(d, id).toMatchObject({ status: "emitted" })
     const { run } = (await import(pathToFileURL(join(REPO, DIR, "effects.ts")).href)) as { run: (n: number) => Effect.Effect<number> }
     const file = files[emitted.get(module.path)!.file]!
-    const guard = `#guard (match (run ${int(4)} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok eff) => (match (eff ()).run with | some (.ok v) => v == ${int(Effect.runSync(run(4)))} | _ => false) | _ => false)`
+    const guard = `#guard (match (run ${numberTerm(4)} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok eff) => (match (eff ()).run with | some (.ok v) => v == ${numberTerm(Effect.runSync(run(4)))} | _ => false) | _ => false)`
     const result = await lean([HEADER([module]), file.slice(file.indexOf("\nnamespace ")), `open ${namespacePrefix(module.path, DEFAULT_LEAN_ROOT)}`, guard].join("\n") + "\n", { name: "OptionalEffectConstant" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

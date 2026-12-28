@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -50,7 +51,7 @@ describe("a constant whose initialiser runs a function that another constant hol
     expect(values.sort()).toEqual(["kAppliedInc", "kFirst", "kGuarded", "kInc", "kLength", "kNever", "kNeverDirect", "kTested"])
     expect(names.filter((n) => !values.includes(n)).sort()).toEqual([...Object.keys(CALLS), "cBox", "cCircle", "cLooping", "cThrower"].sort())
     const blocks = [held, input].map((m) => files[emitted.get(m.path)!.file]!).map((file) => file.slice(file.indexOf("\nnamespace ")))
-    const guards = values.map((n) => `#guard ${n} == TsLean.JsNum.int (${node[n]})`)
+    const guards = values.map((n) => `#guard ${n} == ${numberTerm(node[n])}`)
     const text = [HEADER([held, input]), ...blocks, `open ${namespacePrefix(input.path, DEFAULT_LEAN_ROOT)}`, ...guards]
     const result = await lean(text.join("\n") + "\n", { name: "RecursiveThroughConstant" })
     expect(result.output).not.toContain("error")

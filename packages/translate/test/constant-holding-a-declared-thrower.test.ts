@@ -8,6 +8,7 @@ import { C, FN, NUM, REL, SPAN, TYPES, assign, at, call, cn, e, fn, lit, num, ob
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { numberTerm, throwGuard, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -24,8 +25,6 @@ const extracted = async (name: string): Promise<readonly TsirModule[]> => {
 }
 
 const exportsOf = async (name: string): Promise<Readonly<Record<string, (x: never) => number>>> => (await import(pathToFileURL(join(REPO, DIR, name)).href)) as Record<string, (x: never) => number>
-
-const int = (v: number): string => `(TsLean.JsNum.int (${v}))`
 
 /** What `f` gives in Node: its value, or the `code` of the `Bad` it throws. */
 const outcomeIn = (f: () => number): { readonly value: number } | { readonly code: number } => {
@@ -53,8 +52,8 @@ describe("a constant that holds a function which throws a declared type (T-P6-35
     const guards = Object.keys(node).flatMap((name) => [-3, 2, 12].map((n) => {
       const outcome = outcomeIn(() => node[name]!(n as never))
       if ("code" in outcome) thrown.add(name)
-      const holds = "code" in outcome ? `some (.error (.thrown b)) => b.code == ${int(outcome.code)}` : `some (.ok v) => v == ${int(outcome.value)}`
-      return `#guard (match (${name} ${int(n)}).run with | ${holds} | _ => false)`
+      const holds = "code" in outcome ? `some (.error (.thrown b)) => b.code == ${numberTerm(outcome.code)}` : `some (.ok v) => v == ${numberTerm(outcome.value)}`
+      return `#guard (match (${name} ${numberTerm(n)}).run with | ${holds} | _ => false)`
     }))
     expect(Object.keys(node).filter((name) => !thrown.has(name)).sort()).toEqual(["caught", "caughtNarrowed"])
     expect(Object.keys(node)).toHaveLength(20)
@@ -67,13 +66,13 @@ describe("a constant that holds a function which throws a declared type (T-P6-35
     const node = await exportsOf("untyped.ts")
     const thrown = new Set<string>()
     const guards = Object.keys(node).flatMap((name) => [-3, 2].map((n) => {
-      let holds = "some (.error (.thrown _)) => true"
+      const call = `${name} ${numberTerm(n)}`
       try {
-        holds = `some (.ok v) => v == ${int(node[name]!(n as never))}`
-      } catch {
+        return valueGuard(call, numberTerm(node[name]!(n as never)))
+      } catch (error) {
         thrown.add(name)
+        return throwGuard(call, error, null, modules.at(-1)!)
       }
-      return `#guard (match (${name} ${int(n)}).run with | ${holds} | _ => false)`
     }))
     expect(Object.keys(node).filter((name) => !thrown.has(name))).toEqual(["ofCatches"])
     expect(Object.keys(node)).toHaveLength(6)
@@ -100,7 +99,7 @@ describe("a constant that holds a function which throws a declared type (T-P6-35
     expect(refusal("valueOfTwo")).toBe(`${fallible} calls \`other\`, which may throw (JavaScript fails to load the module when an initialiser throws)`)
     expect(refusal("inEffect")).toMatch(/^TSL-E500: a call of `.*#held`, which throws a declared type, inside an Effect computation/)
     for (const name of ["held", "plainField", "untypedField", "readsField", "stepOfField"]) expect(declarations.get(`v:${DIR}/refused.ts#${name}`), name).toMatchObject({ status: "emitted" })
-    await probe(modules, [`#guard (match (readsField ${int(4)}).run with | some (.ok v) => v == ${int((await exportsOf("refused.ts")).readsField!(4 as never))} | _ => false)`], "ConstantDeclaredThrowerRefused")
+    await probe(modules, [`#guard (match (readsField ${numberTerm(4)}).run with | some (.ok v) => v == ${numberTerm((await exportsOf("refused.ts")).readsField!(4 as never))} | _ => false)`], "ConstantDeclaredThrowerRefused")
   })
 
   it("throws with the post-state in a function that writes its parameter back", { timeout: 900000 }, async () => {
@@ -125,9 +124,9 @@ describe("a constant that holds a function which throws a declared type (T-P6-35
     const guards = ["setThenFail", "setThenFailNarrowed"].map((name) => {
       const c = { n: 1 }
       const outcome = outcomeIn(() => node[name]!(c as never)) as { readonly code: number }
-      return `#guard (match (${name} { n := ${int(1)} }).run with | some (.error (.thrown (b, p))) => b.code == ${int(outcome.code)} && p.n == ${int(c.n)} | _ => false)`
+      return `#guard (match (${name} { n := ${numberTerm(1)} }).run with | some (.error (.thrown (b, p))) => b.code == ${numberTerm(outcome.code)} && p.n == ${numberTerm(c.n)} | _ => false)`
     })
-    expect(guards[0]).toContain("b.code == (TsLean.JsNum.int (3)) && p.n == (TsLean.JsNum.int (6))")
+    expect(guards[0]).toContain(`b.code == ${numberTerm(3)} && p.n == ${numberTerm(6)}`)
     await probe([module], guards, "ConstantDeclaredThrowerBackward")
   })
 })
