@@ -264,6 +264,13 @@ def Valid (n : Nat) : Prop := n = 0
 def V\u03b1lid (_ : Nat) : Prop := True
 def _root_.Nat.s\u03c5b (_ _ : Nat) : Nat := 0
 theorem two_hypotheses (ha h\u03b1 : Nat) : ha + h\u03b1 = ha + h\u03b1 := rfl
+/- one omicron alone, which is no Greek letter that a reader knows -/
+theorem one_omicron (o «\u03bf» : Nat) : o + «\u03bf» = o + «\u03bf» := rfl
+/- three of one shape: each is said to look like the one with the characters of a keyboard -/
+def «p\u0430ce» : Nat := 1
+def «pa\u0441e» : Nat := 2
+def pace : Nat := 3
+def «pac\u0435» : Nat := 4
 /- words of Lean that are no constants: a capital Rho, a capital Tau -/
 abbrev _root_.\u03a1rop : Type := Bool
 theorem binds_a_word (\u03a4ype : Nat) : \u03a4ype = \u03a4ype := rfl
@@ -554,13 +561,17 @@ describe("check-lean-axioms: a name that a reader would take for another one (T-
       "V\u03b1lid: its name (it has U+03B1) looks like the name LookalikeNames.Valid",
       "Nat.s\u03c5b: its name (it has U+03C5) looks like the name Nat.sub",
       "two_hypotheses: it binds the name h\u03b1 (it has U+03B1), which looks like the name ha",
+      "one_omicron: it binds the name \u03bf (it has U+03BF), which looks like the name o",
+      "«p\u0430ce»: its name (it has U+0430) looks like the name LookalikeNames.pace",
+      "«pa\u0441e»: its name (it has U+0441) looks like the name LookalikeNames.pace",
+      "«pac\u0435»: its name (it has U+0435) looks like the name LookalikeNames.pace",
       "\u03a1rop: its name (it has U+03A1) looks like the name Prop",
       "binds_a_word: it binds the name \u03a4ype (it has U+03A4), which looks like the name Type",
       "«_F\u043eo»: its name (it has U+043E) looks like the name LookalikeNames._Foo",
       "«F\u043eo»._check: the namespace LookalikeNames.F\u043eo (it has U+043E) looks like the name LookalikeNames.Foo",
     ]) expect(names, results.get("LookalikeNames")!.stderr).toContain(want)
     // Not one for each constructor of a type, nor for the names beside them.
-    expect(names).toHaveLength(26)
+    expect(names).toHaveLength(30)
     expect(results.get("LookalikeNames")!.findings.every((f) => f.kind === "lookalike-name")).toBe(true)
   })
 
