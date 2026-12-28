@@ -30,6 +30,7 @@ interface Host {
   readonly execve?: (file: string, args: readonly string[], env: Readonly<Record<string, string | undefined>>) => never
   kill(pid: number, signal: "SIGKILL"): unknown
   exit(code?: number | string | null): never
+  cpuUsage(since?: { readonly user: number; readonly system: number }): { readonly user: number; readonly system: number }
 }
 const host = process as unknown as Host
 
@@ -65,17 +66,27 @@ export function stopBusy(module: string, worker: Worker, what: string): void {
   worker.unref()
 }
 
-/** How long a worker that does not wait is looked at, in ms: one that has just answered is at its last few instructions. */
+/** The processor time, in ms, after which a worker that has not waited is at work: one that has just answered is at its last few instructions. */
 const LOOK_MS = 20
+/** How long the look goes on, in ms, when the machine gives the worker no processor. */
+const LONGEST_LOOK_MS = 2000
 
 /** Is `worker` running something, now? Its loop counts the time it waits, and this thread can read that without its help: a worker that waits
  * has waited longer at the second look. Asked before a worker that has no call is stopped: a timer of its module may have started a loop
- * at any time, and one that waits ends when it is told, so nothing has to be remembered of it. */
+ * at any time, and one that waits ends when it is told, so nothing has to be remembered of it. A busy machine may keep a worker from
+ * coming to its wait, so the look is measured in processor time: while this thread sleeps, what the process uses is its workers'. */
 export function atWork(worker: Worker): boolean {
   const waited = (): number => (worker as unknown as { readonly performance: { eventLoopUtilization(): { readonly idle: number } } }).performance.eventLoopUtilization().idle
-  const [first, since] = [waited(), performance.now()]
-  do if (waited() > first) return false
-  while (performance.now() - since < LOOK_MS)
+  const first = waited()
+  for (let look = 0; look < 100; look += 1) if (waited() > first) return false
+  const [since, used] = [performance.now(), host.cpuUsage()]
+  const sleeps = new Int32Array(new SharedArrayBuffer(4))
+  for (let pause = 1; performance.now() - since < LONGEST_LOOK_MS; pause = Math.min(2 * pause, 16)) {
+    Atomics.wait(sleeps, 0, 0, pause)
+    if (waited() > first) return false
+    const { user, system } = host.cpuUsage(used)
+    if (user + system >= LOOK_MS * 1000) return true
+  }
   return true
 }
 

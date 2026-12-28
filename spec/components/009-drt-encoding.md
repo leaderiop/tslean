@@ -969,7 +969,8 @@ of the module, is a `harness` failure that says it was not run and names the
 call (or the import, or the timer) that goes on. The loop may also begin when no
 call runs, from a timer of the module: so a worker that has none is asked, before
 it is stopped, whether it waits (the idle time of its event loop, which another
-thread can read), and one that does not is remembered like the others. The process that has such a
+thread can read), and one that uses 20 ms of processor time without waiting is
+remembered like the others. The process that has such a
 thread ends all the same. When it exits, after its reports are written and its
 output is flushed, it becomes a program that only gives its exit code
 (`process.execve`, Node 22.15, not on Windows). Where that is missing it ends
