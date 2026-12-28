@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 200 |
-| `claimed` | 30 |
+| `claimed` | 26 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 12 |
-| `done` | 754 |
+| `done` | 758 |
 | `dropped` | 24 |
 | **total** | **1035** |
 
@@ -900,8 +900,8 @@ Sizes: S = 464, M = 418, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-424](phases/P6-generality/tasks/T-P6-424-the-audited-library-is-not-replayed-again.md) | One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited and the theorems are read in one Lean run, with one replay | process | M |  | T-P6-419, T-P6-465 |  | `done` | obj-O2 |
 | [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-426](phases/P6-generality/tasks/T-P6-426-operand-of-a-spread.md) | The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512 | front | M |  | T-P6-334, T-P6-396 |  | `done` | obj-O5 |
-| [T-P6-427](phases/P6-generality/tasks/T-P6-427-one-printer-for-node-and-lean.md) | Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure | translate | L | ★ | — |  | `claimed` | obj-O2 |
-| [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `claimed` | obj-O2 |
+| [T-P6-427](phases/P6-generality/tasks/T-P6-427-one-printer-for-node-and-lean.md) | Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure | translate | L | ★ | — |  | `done` | obj-O2 |
+| [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `done` | obj-O2 |
 | [T-P6-429](phases/P6-generality/tasks/T-P6-429-where-the-model-stops.md) | `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told | evidence | L | ★ | T-P6-411 |  | `done` | obj-O9 |
 | [T-P6-430](phases/P6-generality/tasks/T-P6-430-thrown-dictionary-is-a-map.md) | A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value | translate | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-431](phases/P6-generality/tasks/T-P6-431-the-recordings-are-checked-in-shares.md) | One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each | process | S |  | T-P6-418 |  | `done` | obj-O3-375 |
@@ -961,7 +961,7 @@ Sizes: S = 464, M = 418, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-485](phases/P6-generality/tasks/T-P6-485-questions-asked-again.md) | Half of the questions to the checker are asked again within one extraction | front | M |  | T-P6-481, T-P6-484 |  | `todo` | — |
 | [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | The calls without a limit in the 27 test files that no open branch changes | process | M |  | T-P6-483 |  | `done` | obj-O7-rev-421 |
 | [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `todo` | — |
-| [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `claimed` | obj-O1-rev-262 |
+| [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-490](phases/P6-generality/tasks/T-P6-490-a-changed-built-in.md) | A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original | front | M | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-491](phases/P6-generality/tasks/T-P6-491-the-configuration-of-a-package-is-code.md) | The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off | process | M | ★ | T-P6-472 |  | `todo` | — |
@@ -972,7 +972,7 @@ Sizes: S = 464, M = 418, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-496](phases/P6-generality/tasks/T-P6-496-one-depth-for-test-values.md) | How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports | drt | S |  | T-P6-484 |  | `todo` | — |
 | [T-P6-497](phases/P6-generality/tasks/T-P6-497-a-keyed-read-written-as-a-call.md) | `Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class | front | S | ★ | T-P6-461 |  | `claimed` | obj-O6 |
 | [T-P6-498](phases/P6-generality/tasks/T-P6-498-keyed-reads-that-give-no-function.md) | A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes | front | M | ★ | T-P6-461, T-P6-497 |  | `claimed` | obj-O6 |
-| [T-P6-499](phases/P6-generality/tasks/T-P6-499-a-build-that-has-nothing-to-build-waits-for-nobody.md) | Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom | process | S | ★ | T-P6-422 |  | `claimed` | obj-O2 |
+| [T-P6-499](phases/P6-generality/tasks/T-P6-499-a-build-that-has-nothing-to-build-waits-for-nobody.md) | Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom | process | S | ★ | T-P6-422 |  | `done` | obj-O2 |
 | [T-P6-500](phases/P6-generality/tasks/T-P6-500-the-typescript-canary-measures-nothing.md) | The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist | process | S |  | — |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-501](phases/P6-generality/tasks/T-P6-501-the-nightly-report-comes-back.md) | Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases | process | M |  | T-P6-500 |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-502](phases/P6-generality/tasks/T-P6-502-the-library-on-the-next-lean.md) | The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings | lean | M |  | — |  | `todo` | — |
