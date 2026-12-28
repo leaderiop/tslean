@@ -13,11 +13,13 @@
  *
  * Exit code: 0 when the report was taken or is the one that is here, or is young enough; 3 when the job `drt` of the newest night is red (an older
  * green report was taken all the same, if there is one): these two are the answer for the day. 1 when the report was refused, could not be fetched
- * or committed, or is too old: a later try may give another answer. 2 on a wrong argument.
+ * or committed, or is too old: a later try may give another answer. 2 on a wrong argument. 128 and
+ * the number of the signal when one asked it to stop under the lock: the commit is then done or undone, and the lock released.
  */
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { constants, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
@@ -26,6 +28,8 @@ export const REPORT = ".reports/tsl/drt/nightly.json"
 export const WORKFLOW = ".github/workflows/nightly.yml"
 /** `NIGHTLY_MIN_TOTAL` of packages/cli/src/pipeline/drt-corpus.ts (TSL-S3); a test compares them. */
 export const MIN_CASES = 1_000_000
+/** `DRT_REPORT_FORMAT` of packages/drt/src/run.ts, the one that the readers on `main` know; a test compares them. */
+export const FORMAT = "tsl-drt-report/2"
 /** How old the report may be at a phase exit or a release. No document gave a number: 7 is the choice of T-P6-501, agreed with the coordinator on 2026-12-28. */
 export const MAX_AGE_DAYS = 7
 const DAY_MS = 86_400_000
@@ -58,13 +62,31 @@ export function whyNotThisRun(run, repository) {
 
 /** Why `report` is not the result of the night of `run`, or `null`. */
 export function whyNotThisReport(report, run) {
-  if (!String(report.format).startsWith("tsl-drt-report/") || report.profile !== "nightly") return `it is a ${report.format} of the profile ${report.profile}, not a nightly report`
+  if (report.format !== FORMAT || report.profile !== "nightly") return `it is a ${report.format} of the profile ${report.profile}, not a ${FORMAT} of the profile nightly`
   if (report.verdict !== "pass") return `its verdict is ${report.verdict}, although the job is green`
-  const { cases, divergences, harness } = report.totals ?? {}
-  if (divergences !== 0 || harness !== 0) return `it has ${divergences} divergences and ${harness} errors of the harness, although its verdict is pass`
+  const { cases, divergences, flaky, harness } = report.totals ?? {}
+  if (divergences !== 0 || flaky !== 0 || harness !== 0) return `it has ${divergences} divergences, ${flaky} flaky cases and ${harness} errors of the harness, although its verdict is pass`
   if (!(cases >= MIN_CASES)) return `it has ${cases} cases, and a night has at least ${MIN_CASES}`
   const night = nightOf(report)
   if (night === null || night < run.created_at.slice(0, 10) || night > run.updated_at.slice(0, 10)) return `its seed ${report.seed} is not the date of the run, ${run.created_at.slice(0, 10)}`
+  return null
+}
+
+/** The `tsirHash` of a golden module: `moduleHash` of packages/tsir, for a file that is written already. */
+function hashOf(golden) {
+  const sorted = (value) =>
+    Array.isArray(value) ? value.map(sorted) : value !== null && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value
+  return createHash("sha256").update(`${JSON.stringify(sorted(JSON.parse(golden)), null, 2)}\n`).digest("hex")
+}
+
+/** Why the modules that `report` names are not the golden modules of `commit`, or `null`. This ties a report, which names no commit, to one. */
+function whyNotThisCommit(root, report, commit) {
+  const golden = (name) => output(root, "git", "show", `${commit}:fixtures/golden/tsir/${name}`)
+  const { modules } = JSON.parse(golden("manifest.json"))
+  const compared = new Map((report.modules ?? []).map(({ path: module, tsirHash }) => [module, tsirHash]))
+  const other = modules.filter((module) => compared.get(module) !== hashOf(golden(`${module.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`)))
+  if (other.length > 0) return `it compared another ${other[0]} than ${commit.slice(0, 9)} has (${other.length} of ${modules.length} modules differ)`
+  if (compared.size !== modules.length) return `it compared ${compared.size} modules, and ${commit.slice(0, 9)} has ${modules.length}`
   return null
 }
 
@@ -93,6 +115,21 @@ function isOnMain(root, commit) {
   return spawnSync("git", ["merge-base", "--is-ancestor", commit, "main"], { cwd: root, timeout: 60_000 }).status === 0
 }
 
+/** The number of the first signal that asked this process to stop while it held the lock, or `null`. */
+let stopped = null
+
+/**
+ * From here on a signal is noted and no more: by default it would end the process with the lock taken and the file changed, while the commit that
+ * it started goes on. What is left takes a moment, and then the process ends with the code of the signal. Before the lock a signal ends it at once.
+ */
+function noteSignals() {
+  for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(name, () => {
+      stopped ??= constants.signals[name]
+    })
+  }
+}
+
 /** Fetches, checks and commits; answers whether the newest night is red. */
 export async function fetchReport(from) {
   const root = primaryCheckout(from)
@@ -119,10 +156,12 @@ export async function fetchReport(from) {
   }
   const report = JSON.parse(text)
   refuse(whyNotThisReport(report, run))
+  refuse(whyNotThisCommit(root, report, run.head_sha))
   const night = nightOf(report)
   const what = `the night ${night}: ${report.totals.cases} cases, 0 divergences, at ${run.head_sha.slice(0, 9)} (run ${run.id})`
 
   await withMainLock({ primary: root, who: "fetch-nightly-report", what: "nightly report", say }, () => {
+    noteSignals()
     const branch = output(root, "git", "branch", "--show-current").trim()
     if (branch !== "main") throw new Refused(`the primary checkout is on ${branch || "no branch"}, not on main`)
     const changed = output(root, "git", "status", "--porcelain", "--untracked-files=no").trim()
@@ -149,7 +188,7 @@ export function ageOf(report, now) {
   const night = nightOf(report)
   if (night === null) return { line: `the seed ${report.seed} of ${REPORT} is not the date of a night: its age is unknown`, failed: true }
   const days = Math.floor((now - Date.parse(`${night}T00:00:00Z`)) / DAY_MS)
-  return { line: `${REPORT} is of the night ${night}, ${days} days old (at a phase exit or a release at most ${MAX_AGE_DAYS})`, failed: days > MAX_AGE_DAYS }
+  return { line: `${REPORT} is of the night ${night}, ${days} days old (at a phase exit or a release at most ${MAX_AGE_DAYS})`, failed: days < 0 || days > MAX_AGE_DAYS }
 }
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -169,4 +208,6 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLTo
     console.error(`fetch-nightly-report: ${error.message}`)
     process.exitCode = 1
   }
+  await new Promise((resolve) => setImmediate(resolve)) // a signal that came during the last command is handed over here
+  if (stopped !== null) process.exitCode = 128 + stopped
 }

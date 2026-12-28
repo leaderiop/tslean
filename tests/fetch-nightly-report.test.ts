@@ -1,9 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { spawn } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { constants, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
+import { DRT_REPORT_FORMAT } from "../packages/drt/src/index.ts"
+import { moduleHash } from "../packages/tsir/src/index.ts"
 import { NIGHTLY_MIN_TOTAL } from "../packages/cli/src/pipeline/drt-corpus.ts"
-import { ageOf, MAX_AGE_DAYS, MIN_CASES, nightOf, REPORT } from "../scripts/fetch-nightly-report.mjs"
+import { ageOf, FORMAT, MAX_AGE_DAYS, MIN_CASES, nightOf, REPORT } from "../scripts/fetch-nightly-report.mjs"
 import { runCommand } from "./support/run-command.mjs"
 
 /* T-P6-501: the script against a repository of its own, with a stand-in for `gh` that answers from files. */
@@ -22,7 +25,12 @@ const git = (...args: string[]): string => {
 }
 const put = (file: string, value: unknown): void => writeFileSync(join(answers, file), JSON.stringify(value))
 
+/** Two golden modules, whose keys are not in order. */
+const GOLDENS = ["apps/a.ts", "apps/b.ts"].map((path) => ({ path, functions: [{ name: "f", body: { z: 1, a: [2, 1] } }], constants: [], externals: [], types: [], assumptions: [] }))
+const MODULES = GOLDENS.map((module) => ({ path: module.path, tsirHash: moduleHash(module as never) }))
+
 const report = (over: object = {}) => ({
+  modules: MODULES,
   format: "tsl-drt-report/2", profile: "nightly", seed: 20261228, verdict: "pass",
   totals: { cases: 1_000_157, divergences: 0, flaky: 0, harness: 0 }, ...over,
 })
@@ -39,8 +47,9 @@ const nights = (...all: Night[]): void => {
     put(`report-${id}`, report(over))
   }
 }
+const environment = () => ({ ...process.env, PATH: `${join(scratch, "bin")}:${process.env["PATH"]}`, ANSWERS: answers })
 const fetch = () => {
-  const { code, stdout, stderr } = runCommand("node", [SCRIPT], { cwd: root, env: { ...process.env, PATH: `${join(scratch, "bin")}:${process.env["PATH"]}`, ANSWERS: answers } })
+  const { code, stdout, stderr } = runCommand("node", [SCRIPT], { cwd: root, env: environment() })
   return { code, out: stdout + stderr }
 }
 
@@ -60,6 +69,9 @@ beforeEach(() => {
   mkdirSync(join(root, ".reports/tsl/drt"), { recursive: true })
   mkdirSync(answers)
   writeFileSync(join(root, REPORT), JSON.stringify(report({ seed: 20261127 })))
+  mkdirSync(join(root, "fixtures/golden/tsir"), { recursive: true })
+  writeFileSync(join(root, "fixtures/golden/tsir/manifest.json"), JSON.stringify({ modules: GOLDENS.map(({ path }) => path) }))
+  for (const module of GOLDENS) writeFileSync(join(root, `fixtures/golden/tsir/${module.path.replace("/", "__").replace(".ts", "")}.tsir.json`), JSON.stringify(module))
   writeFileSync(join(root, "other"), "1")
   git("init", "-q", "-b", "main")
   git("config", "user.name", "fixture")
@@ -112,11 +124,17 @@ describe("the report of the nightly comes back (T-P6-501)", () => {
     ["another workflow", { run: { path: ".github/workflows/check.yml" } }, "it is a run of .github/workflows/check.yml"],
     ["another branch", { run: { head_branch: "topic" } }, "it ran on topic, not on main"],
     ["a commit that is not on main", { run: { head_sha: "1".repeat(40) } }, "is not on main here"],
-    ["too few cases", { report: { totals: { cases: 999_999, divergences: 0, harness: 0 } } }, "it has 999999 cases"],
-    ["no number of cases", { report: { totals: { divergences: 0, harness: 0 } } }, "it has undefined cases"],
+    ["too few cases", { report: { totals: { cases: 999_999, divergences: 0, flaky: 0, harness: 0 } } }, "it has 999999 cases"],
+    ["no number of cases", { report: { totals: { divergences: 0, flaky: 0, harness: 0 } } }, "it has undefined cases"],
     ["a verdict that is not pass", { report: { verdict: "fail" } }, "its verdict is fail"],
-    ["a divergence", { report: { totals: { cases: 1_000_157, divergences: 1, harness: 0 } } }, "it has 1 divergences"],
-    ["the report of another profile", { report: { profile: "pr" } }, "not a nightly report"],
+    ["a divergence", { report: { totals: { cases: 1_000_157, divergences: 1, flaky: 0, harness: 0 } } }, "it has 1 divergences"],
+    ["a flaky case", { report: { totals: { cases: 1_000_157, divergences: 0, flaky: 3, harness: 0 } } }, "3 flaky cases"],
+    ["a format that main does not know", { report: { format: "tsl-drt-report/99" } }, "it is a tsl-drt-report/99"],
+    ["another TSIR than its commit has", { report: { modules: [MODULES[0], { path: "apps/b.ts", tsirHash: "0" }] } }, "it compared another apps/b.ts than"],
+    ["a module fewer than its commit has", { report: { modules: [MODULES[0]] } }, "it compared another apps/b.ts than"],
+    ["a module more than its commit has", { report: { modules: [...MODULES, { path: "apps/c.ts", tsirHash: "0" }] } }, "it compared 3 modules"],
+    ["no modules", { report: { modules: undefined } }, "2 of 2 modules differ"],
+    ["the report of another profile", { report: { profile: "pr" } }, "of the profile pr, not a"],
     ["the report of another night", { report: { seed: 20261226 } }, "its seed 20261226 is not the date of the run"],
   ])("refuses %s, and changes nothing", (_, night, why) => {
     nights(night)
@@ -155,7 +173,38 @@ describe("the report of the nightly comes back (T-P6-501)", () => {
     expect(git("status", "--porcelain")).toBe("")
   })
 
-  it("asks for as many cases as the nightly profile runs", () => expect(MIN_CASES).toBe(NIGHTLY_MIN_TOTAL))
+  it.each(["SIGTERM", "SIGINT", "SIGHUP"] as const)("%s during the commit: it is finished, the lock is released, and the code names the signal", async (signal) => {
+    nights({})
+    const begun = join(scratch, `begun-${count}`)
+    writeFileSync(join(root, ".git/hooks/pre-commit"), `#!/bin/sh\ntouch ${begun}\nsleep 1\n`, { mode: 0o755 })
+    const child = spawn("node", [SCRIPT], { cwd: root, env: environment(), stdio: "ignore" })
+    const ended = new Promise((done) => child.on("exit", (code, by) => done({ code, by })))
+    await expect.poll(() => existsSync(begun), { timeout: 20_000 }).toBe(true)
+    child.kill(signal)
+    expect(await ended).toEqual({ code: 128 + constants.signals[signal], by: null })
+    expect(existsSync(join(root, ".git/tsl-main.lock"))).toBe(false)
+    expect(git("status", "--porcelain")).toBe("")
+    expect(git("log", "-1", "--format=%s")).toContain("nightly: the night 2026-12-28")
+  })
+
+  it("a signal that git gets too: the old report is back and the lock released", async () => {
+    nights({})
+    const begun = join(scratch, `begun-${count}`)
+    writeFileSync(join(root, ".git/hooks/pre-commit"), `#!/bin/sh\ntouch ${begun}\nsleep 1\n`, { mode: 0o755 })
+    const child = spawn("node", [SCRIPT], { cwd: root, env: environment(), stdio: "ignore", detached: true })
+    const ended = new Promise((done) => child.on("exit", (code, by) => done({ code, by })))
+    await expect.poll(() => existsSync(begun), { timeout: 20_000 }).toBe(true)
+    process.kill(-(child.pid ?? 0), "SIGTERM")
+    expect(await ended).toEqual({ code: 143, by: null })
+    expect(existsSync(join(root, ".git/tsl-main.lock"))).toBe(false)
+    expect(git("status", "--porcelain")).toBe("")
+    expect(git("log", "--format=%s")).toBe("first")
+  })
+
+  it("asks for as many cases as the nightly profile runs, in the format of the readers", () => {
+    expect(MIN_CASES).toBe(NIGHTLY_MIN_TOTAL)
+    expect(FORMAT).toBe(DRT_REPORT_FORMAT)
+  })
 })
 
 describe("the age of the committed report", () => {
@@ -164,6 +213,7 @@ describe("the age of the committed report", () => {
     expect(ageOf(report(), at(0))).toEqual({ line: expect.stringContaining("night 2026-12-28, 0 days old"), failed: false })
     expect(ageOf(report(), at(MAX_AGE_DAYS)).failed).toBe(false)
     expect(ageOf(report(), at(MAX_AGE_DAYS + 1)).failed).toBe(true)
+    expect(ageOf(report(), at(-1))).toEqual({ line: expect.stringContaining("-1 days old"), failed: true })
     expect(ageOf(report({ seed: 1592606800 }), at(0))).toEqual({ line: expect.stringContaining("its age is unknown"), failed: true })
   })
   it.each([[20261228, "2026-12-28"], [20260230, null], [1592606800, null], [1, null]])("the night of the seed %s is %s", (seed, night) => {

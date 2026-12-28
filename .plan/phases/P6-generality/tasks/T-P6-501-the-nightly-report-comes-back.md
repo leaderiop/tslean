@@ -90,3 +90,8 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
     echo "$day $tries $now" >"$ST/nightly"
   fi
 ```
+
+### 2026-12-28T12:00Z · obj-O1-rev-401 · review (answers to the findings on 98c71f29f)
+- 1 (a kill during the commit left `main` locked): under the lock a signal is noted, the commit is finished or undone, the lock released, and the exit code is 128 and its number. Four rows, red before: SIGTERM, SIGINT, SIGHUP to the script, and SIGTERM to the whole group. SIGKILL stays open.
+- 2: the format has to be `DRT_REPORT_FORMAT`, held by a test. 3: `flaky` has to be 0. 5: a night in the future is red.
+- 4: the report's `tsirHash` list is compared with the goldens of the run's commit. The real report passes with all 52 modules.
