@@ -127,7 +127,8 @@ const HELD = 75
  *
  * Lake takes the outputs of a module away before it makes them again, and writes the trace last: until then the old trace can stand beside
  * new outputs, and Lake would call them built if the source is again what it was. So nothing is believed while an output of the last minute is
- * newer than its trace (`rebuilt`), and Lake is asked again after that: if the trace came in between, it is the new one. An older output may be
+ * newer than its trace (`rebuilt`), and Lake is asked again after that: if the trace came in between, it is the new one.
+ * That output may be of a module this build does not need, so it looks for up to 10 s. One without a trace is never built for Lake. An older output may be
  * newer than its trace in a copied folder. The text is for any POSIX shell: `/bin/sh` is dash on Debian and Ubuntu. */
 const WAITING = `flock=$1 inode=$2 lake=$3
 shift 3
@@ -141,21 +142,24 @@ rebuilt() {
       */build/lib/lean/*) trace=$of.trace ;;
       *) trace=$file.trace ;;
     esac
-    [ "$trace" -nt "$file" ] || echo "$file"
+    [ ! -e "$trace" ] || [ "$trace" -nt "$file" ] || echo "$file"
   done 2>&1
 }
-for try in 1 2 3; do
+second=0
+while [ $second -lt 10 ]; do
   built "$@" > /dev/null && [ -d .lake/build ] || break
   if [ -z "$(rebuilt)" ] && said=$(built "$@"); then
     [ -z "$said" ] || printf '%s\\n' "$said"
     exit 0
   fi
   sleep 1
+  second=$((second + 1))
 done
 (
-  for second in 1 2 3 4 5 6 7 8 9 10; do
-    sleep 1
+  while sleep 1; do
     read -r name < /proc/$$/comm && [ "$name" = flock ] || exit
+    second=$((second + 1))
+    [ $second -lt 10 ] || break
   done
   holder='a process that /proc/locks does not name'
   while read -r _ kind _ _ pid place _; do

@@ -716,11 +716,11 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
   })
 
   // T-P6-499: in the gate a check held the lock for 11 minutes, and tests beside it that needed nothing built reached their limit.
-  /** A module `W` whose trace is `after` seconds younger than its outputs, all written `ago` seconds before now. */
-  const moduleOf = (workspace: string, ago: number, after: number): void => {
+  /** A module whose trace is `after` seconds younger than its outputs, all written `ago` seconds before now; `null`: it has no trace yet. */
+  const moduleOf = (workspace: string, ago: number, after: number | null, name = "W"): void => {
     const [lib, ir, at] = [join(workspace, ".lake/build/lib/lean"), join(workspace, ".lake/build/ir"), Date.now() / 1000 - ago]
     for (const dir of [lib, ir]) mkdirSync(dir, { recursive: true })
-    for (const [file, time] of [[join(lib, "W.olean"), at], [join(lib, "W.ilean"), at], [join(ir, "W.c"), at], [join(lib, "W.trace"), at + after]] as const) {
+    for (const [file, time] of [[join(lib, `${name}.olean`), at], [join(lib, `${name}.ilean`), at], [join(ir, `${name}.c`), at], ...(after === null ? [] : [[join(lib, `${name}.trace`), at + after] as const])] as const) {
       writeFileSync(file, "")
       execFileSync("touch", ["-d", `@${time}`, file], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as never)
     }
@@ -747,7 +747,7 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
   })
 
   // Lake writes the trace of a module after its outputs, so for a moment the old trace stands beside the new ones.
-  it("what the other one is just making again is not built, whatever lake says of it", { timeout: 60_000 }, async () => {
+  it("what the other one is just making again is not built, whatever lake says of it", { timeout: 120_000 }, async () => {
     const tools = processToolchain({ path: jealous(), source: "PATH" })
     for (const [ago, after] of [[2, -600], [2, 0]] as const) {
       const workspace = temp()
@@ -764,6 +764,29 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
       await first
       await second
       expect(started(workspace), "it was built, under the lock").toBe(2)
+    }
+  })
+
+  it("a module of another target that is not ready keeps nobody: one without a trace never, one with its old trace until the new one is there", { timeout: 60_000 }, async () => {
+    const workspace = temp()
+    const tools = processToolchain({ path: jealous(), source: "PATH" })
+    const stop = new AbortController()
+    const first = tools.buildAsync!(workspace, ["600"], { signal: stop.signal }).catch((error: unknown) => error)
+    try {
+      await until(() => existsSync(join(workspace, "busy")))
+      moduleOf(workspace, 5, 1)
+      moduleOf(workspace, 1, null, "Fresh")
+      const answered = tools.buildAsync!(workspace, ["built"])
+      expect(await Promise.race([answered, new Promise((done) => setTimeout(() => done("it waits"), 20_000))])).toMatchObject({ lines: ["nothing to do", "late"] })
+      moduleOf(workspace, 1, -600, "Again")
+      const second = tools.buildAsync!(workspace, ["built"])
+      await new Promise((done) => setTimeout(done, 4000))
+      moduleOf(workspace, 1, 1, "Again")
+      expect(await Promise.race([second, new Promise((done) => setTimeout(() => done("it waits"), 20_000))])).toMatchObject({ lines: ["nothing to do", "late"] })
+      expect([existsSync(join(workspace, "busy")), started(workspace)], "the first one is still at work").toEqual([true, 1])
+    } finally {
+      stop.abort()
+      await first
     }
   })
 
