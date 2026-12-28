@@ -19,6 +19,8 @@ touches:
   - "packages/translate/test/support/planted.ts"
   - "spec/components/010-smt-analyzer.md"
   - "packages/translate/src/translation.ts"
+  - "packages/translate/src/funs.ts"
+  - "spec/changes/CCR-EL-491.md"
   - "packages/translate/src/refusal.ts"
   - "packages/translate/src/defects.ts"
   - "packages/translate/src/index.ts"
