@@ -51,6 +51,33 @@ None of them alone brings back qadi's 14: together they cover 16 of the 31 reads
 ## Also
 The refusal names the first read only. Whoever has 31 finds them one by one: say how many there are, and name the next ones.
 
+## Decided 2026-12-28 by the coordinator: a stated condition for the first slice
+The first slice lands together with T-P6-461 and T-P6-497, with step 89 green for all its libraries. A program with such reads is accepted under an entry, and no proof is claimed:
+
+> None of the keyed reads listed here gives the built-in Function, or no code calls it with a text.
+
+- Every place is listed, file and line. Only the claims that need the entry get it, and the report, the census and TSL-C3 count them apart: "proven", and "proven under this condition".
+- A filter refuses a program that visibly calls a value out of data. It is a refusal and never a reason for a claim. A program that passes it and is false in Node is a fixture: accepted, with the entry, which names the place that makes it false.
+- EL-COMP-007 §9 also says that a package function does not call a value handed to it with a text, in a spec change of its own.
+- Boundary: a changed built-in prototype is refused by T-P6-490's rule. The class of T-P6-461 is not closed before T-P6-490 is on main.
+
+What stays for later: shorten the list of places, and win qadi's 14 back.
+
+## Measured, so that nobody has to measure it again
+Why "no place can call a value out of data" is no proof: `o.m(…)` with a written `m` is safe only if nothing was stored under that name, and one `o[k] = v` with an unknown `k` makes every name doubtful. Sites of the project config, counted by a throwaway script over the syntax and not checked one by one:
+
+| sites | tempo | qadi |
+| --- | --- | --- |
+| a method of a value that the source does not show, with free arguments | 43 | 279 |
+| the callee is a value out of data | 3 | 195 |
+| a parameter is called | 7 | 37 |
+| a value that is not shown is stored under an unknown key | 9 | 8 |
+
+The attack of a868d9042a7000864 broke the forms of "What looks sound" as they were drafted:
+- **`Object.hasOwn(o, k)`**: `Object.getPrototypeOf(async () => {})` is an object that owns `constructor`; `k` can be an object whose `toString` answers twice; `Object.hasOwn` can be replaced; `delete o[k]` can come between. `Object.keys(o)` and `propertyIsEnumerable` held.
+- **A table of the source**: `T[k]` can give `__defineGetter__`, and an accessor on `Object.prototype` then gets `T` as its `this`.
+- **A parameter that every call gives a known name**: it is also written by `({ k } = …)`, and its function is imported by `import { "f" as g }`.
+
 ## Acceptance criteria
 - [ ] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result; a form that does not hold is not accepted, and the reason stands here
 - [ ] The refusal says how many reads there are, and names the first form as a way out
