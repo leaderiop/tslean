@@ -3,7 +3,7 @@ id: T-P6-448
 title: "A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T23:43Z
 size: M
@@ -188,3 +188,20 @@ Eight functions of 22 levels take 1.91 GB and 175 s: the time adds up, the memor
 ### 2026-12-28T03:21Z · obj-O7 · review → claimed: d726c7ab7 is NOT to be landed, its approval is withdrawn
 `analyze` can end without a report. Functions with a parameter of 15 levels that they never read get its default value, and the whole value goes into the report: one function gives 65 MB, six give 390 MB, and nine end with "Invalid string length", exit 1, no report and no finding on the terminal. a16a6959638695214 found it in the review of T-P6-463; measured on d726c7ab7 alone.
 In work: one writer for the values in the report, on the terminal and in `drt`. A large value has each equal part once, what is still too long is cut and says so, the report has a total, and a report that cannot be written leaves the findings on the terminal and an exit code that is not 0. a868d9042a7000864 reviews that part on the next head.
+
+### 2026-12-28T05:12Z · obj-O7 · claimed → review, head ce190c103
+a868d9042a7000864 approved the report writer at dc180f1d2. One commit follows, for their remark: a value that comes with shared parts is unfolded first, so it is written and hashed as the same value written out.
+
+**What changed since d726c7ab7.**
+- One writer for values, `packages/tsir/src/reported-value.ts`, for `analyze` and `drt`, in the file and on the terminal. A large value has each equal part once and stays a `tsl-value` (the real oracle answered such a request as it did the whole one). Over 20,000 characters of text it is cut (`analyze --value-limit` writes more), with its length and the SHA-256 of the whole.
+- A cut value is never taken for a whole one: `fromJson` and the Lean decoder refuse it, and `claimInvariants` refuses a report whose cut value lacks its length or hash. Every replay runs on the whole value.
+- All rows together take at most 100,000,000 characters. A report that cannot be written gives exit 1 from `analyze`, `drt` and `report`, and the findings are printed all the same.
+- Nine functions with an unread parameter of 15 levels: no report before; now ten REFUTED and 58 kB.
+
+**Guards.** `walk-guard`, `spread-calls`, `id-grammar-guard` and `translate-front-free-guard` were red on the approved heads of T-P6-410, 435 and 448; I had not run them. Repaired: T-P6-410 at d9e283c51, T-P6-435 at 938bac3f6, and here. The gate's quick checks without `plan-state` are green on 9fa06fc56 but for `memo-in-tests`, which names two tests of the train (T-P6-401, T-P6-407) that its next head has repaired.
+
+**Checks.** `report-size`, `reported-value` and `claims`; `drt.test` with `analyze-lean-replay` (65); the tests of the translator and of `gave-up` that this task touches (55). 21 mutants of the writer: the survivors got rows and are killed, two conditions without effect are gone. The suites of `drt`, `smt` and `tsir` run on ce190c103's parent and are not finished; a run of them together ended at my memory limit of 8 GB (T-P6-470).
+
+**Before it lands.**
+- After T-P6-465, which builds the generated library before the proof library: `gaveUpIn` has to read the first build only, with a row in which a proof library prints exactly the line it looks for. A proof can print any file name and any head of a job, so nothing less than two builds closes that.
+- On the final head of the second train: `record-tsir --check` and `compare-outputs`, once.

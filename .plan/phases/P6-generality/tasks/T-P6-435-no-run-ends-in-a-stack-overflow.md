@@ -109,3 +109,6 @@ Branch `tsl/T-P6-435-flat-walks`, four commits on T-P6-410 (cae98a7d3), which is
 - Its programs noticed one of three faults put into `foreign-writes.ts`. The tests of this repository notice each: without `#got(at)` in `#answersFrom`, without it in `#answersOfDecl`, and without the second turn of a loop (`reads-across-foreign-code`: 1, 1 and 7 of 492 rows red). No row was added.
 - One more walk that still overflows, found by the review: `type-relations.ts#claimsTag` / `claimsRecordTag`, at 700 records read as 700 others; 500 pass. All that are left stand in one line under O7.
 - Open: `record-tsir --check` and `compare-outputs` on the final head.
+
+### 2026-12-28T05:12Z · obj-O7 · 3df666688 approved by ab8aa09ce4c03d8c2; head 938bac3f6
+3df666688 repairs `walk-guard` and `spread-calls`, which were red on 7fdb9105d. After it come only the two commits of T-P6-410 for recorded programs (tests and recordings). Still open: `record-tsir --check` and `compare-outputs` on the final head of the train.

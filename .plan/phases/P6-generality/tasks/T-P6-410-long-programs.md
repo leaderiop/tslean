@@ -93,3 +93,6 @@ Processor time, on main and on the train of O5 alike:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T05:12Z · obj-O7 · head d9e283c51, tests and recordings alone
+`function-uses-skipped`, `initialiser-reach` and `open-function-locals` read recorded programs, as `translate-front-free-guard` asks of every new test of the translator. Still open: the two long runs on the final head of the train.

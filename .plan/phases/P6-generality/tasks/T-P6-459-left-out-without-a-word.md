@@ -3,7 +3,7 @@ id: T-P6-459
 title: "`analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-28T02:44Z
 size: S
@@ -60,3 +60,13 @@ Who reads the terminal of a command knows which comparison did not happen, why, 
 
 ### 2026-12-28T02:44Z · obj-O7 · claim
 - Branch `tsl/O9-said-on-the-terminal`, worktree `../tsl-O9-said`, on main at 86f2a4f0d. `commands/verify.ts` gets two lines in `finish`; T-P6-415, 429, 439, 441 and 454 hold it, so it is not in `touches`.
+
+### 2026-12-28T05:12Z · obj-O7 · claimed → review, head 63c96b608
+- `analyze` and `report` say on how many counterexamples Lean was compared, and for the others why not and what to do.
+- A throw in the translator was hidden by `analyze` alone: the line names the fault as one of ts-lean and the functions that were then read from the TSIR, and the report has `summary.translatorFailure`. `verify` fails at its translate step and `drt` ends with an uncaught error, both with exit 1, so step 90 fails there already.
+- A second silent case: a program that the translator refuses as a whole. It gives no table and does not throw, so `analyze` read every function from the TSIR without a word. It has a line of its own.
+- Modules outside `apps/` are named by `analyze` and `drt`; the corpus has none today. `drt --no-build` says that it takes the oracle as it was last built. `verify` says when nothing was compared with Node.
+- No exit code changes.
+- Tests: `lean-comparison`, `report`, `analyze`, `analyze-lean-replay`, `drt-nothing-compared` and `verify-project` pass. 11 mutants: two survived, got rows, and are killed. All quick checks of the gate but `plan-state` are green on this head.
+
+**Second part, after T-P6-429 is on `main`:** check step 90 fails when the report of `analyze` counts "oracle unavailable" or a crash, or has a `translatorFailure`, and says which; one row with an oracle that is killed in `analyze` only.

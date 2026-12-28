@@ -56,3 +56,7 @@ Branch `tsl/O7-let-in-models`, on T-P6-448 (d726c7ab7), for both change `reify.t
 - Two rows of `reify.test.ts` and one of `replay-rules.test.ts` used a constructor that does not exist, `(jsWeird 1)`, for "encoder bug". They have a value of another sort now, for an unknown form is no longer blamed on the encoder.
 - Mutants: 16, of them 14 killed. `no-reverse` and `let-anywhere` could not be noticed in legal SMT-LIB, so their conditions are gone. `first-only` and `as-any` survived at first and have a row each.
 - `packages/smt`, 21 files: 392 passed and 2 failed; one of the rows above, repaired, and `check-isolation`, which has a time limit of 1 ms and passed when repeated. After the repair 103 passed in the three files. Typecheck, builtin ids, imports, front hygiene. No whole suite, no `compare-outputs`: no Lean text changes.
+
+### 2026-12-28T05:12Z · obj-O7 · the finding of the review is repaired, head 85b7c6823
+Rebased on T-P6-448 (ce190c103), which bounds what a report has of a value. New rows: a parameter that is read, 16 levels in three functions, 17 levels, and 10 levels in thirty functions; each input reads back whole, and the function beside them keeps its finding. By hand, 16 levels: three functions 40 kB (no report before), thirty functions 383 kB and exit 0, in 623 s with 7.1 GB. That memory is the solver's and not of the values: T-P6-470.
+123 tests passed in `report-size`, `model-let`, `reify` and `replay-rules`, two commits of T-P6-448 before this head.
