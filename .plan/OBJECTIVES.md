@@ -138,6 +138,7 @@ Cases:
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
 - T-P6-510 — a process that starts while a run is being ended does not get away (after T-P6-479)
+- T-P6-524 — the daily check judges each record by the runs of its own file, so a real red elsewhere does not switch the reuse off
 - T-P6-480 — a changed golden or other data file asks for the checks that read it, not for all of them
 - T-P6-443 — one gate judges several approved branches together and lands them
 - T-P6-509 — The joint gate says in seconds which branch cannot land, and makes no file twice for one tree

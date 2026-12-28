@@ -1,0 +1,53 @@
+---
+id: T-P6-524
+title: "A real red of one test file makes the daily check call the records of other files wrong"
+phase: P6
+lane: process
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-28T16:01Z
+size: S
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "scripts/lib/load-flakes.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "tests/support/reuse-repository.ts"
+  - "tests/test-reuse.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-524 — One file, one verdict
+
+> **Filed 2026-12-28T16:01Z under PROTOCOL §16** by obj-O3-375 on the coordinator's order. Reviewer: a23725fad9c9aea9e.
+
+## Goal
+The daily check without reuse judges each record by the runs of its own file. What was red in other files does not matter.
+
+## Why
+The check of c7b8a4ebf (2026-12-28, 15:42 to 16:57, load 75 to 95) compared 952 records and called two wrong, so the reuse is off on the whole machine: `packages/drt/test/endless-cases.test.ts` and `packages/drt/test/starved-worker.test.ts`. Both were red under load and green again alone with the counts of their records.
+
+A load flake is excused only when `rerunLoadFlakes` explains EVERY failure of the check. Here 8 files had failed, more than the 6 it runs again at most (`nothing was re-run: 8 files failed, more than 6`), and one of them was really red. So nothing was excused, although `settle` then ran the two files alone itself, and they were green.
+
+## The two records miss nothing that explains the red
+- `endless-cases`: traced again on c7b8a4ebf, it reads exactly the 254 paths and the folder of its record from cd25a3687.
+- `starved-worker`: it reads all of its 239 paths, and in the new run the places where `cat` is looked for. The watcher in `packages/drt/src/helper-watch.ts` starts `cat` only when the process ends before a helper was taken off its list, so it is a matter of a moment at the end of a run. `/usr/bin/cat` is of October, and none of the other places has one. It cannot have made the test red.
+
+## Instructions
+A file that was red is no difference when all of this holds; else the reuse goes off as before:
+1. the load was above the guard of the queue all the time that it ran; an unknown load or time is no such load;
+2. alone, on the same tree, it is green at the first try, with the counts of its record.
+
+A file that was green with other counts, or did not run, is a difference as before. The check stays red for a red test in any case.
+
+## Acceptance criteria
+- [ ] A row for each condition, and one with two files of which one record is wrong
+- [ ] The first of them is red with the old code
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
