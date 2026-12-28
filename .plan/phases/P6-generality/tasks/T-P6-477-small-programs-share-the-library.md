@@ -174,3 +174,13 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 - Deviations: the guard does not see every form; its comment names what is left.
 - Open: the hand mutants, T-P6-452.
 - Next: front-end tests that other branches add must use `programConfig`, or the guard is red at the landing. The product starts a checker for each opening and closes it, so the fault with added and removed files needs no entry.
+
+### 2026-12-28T16:47Z · obj-O3-375 · done, the owed hand mutants of `kept-checker.ts`
+- Did: six rows, new or stronger, in `sweep-program-reuse.test.ts`; one line less in `support/kept-checker.ts`.
+- Probes: 18 mutants, one at a time, each in a fresh closed box (no network, no other program, 16 probes before each start), as the user allowed for these alone. The rows as they were caught 10. Not caught: k1, k6, k8, k9, k12, k16, k17, k18.
+  - k6 (the last snapshot goes too early), k9 (an inner program takes the kept process), k12 (the process stays in use), k16 and k17 (`shareChecker` does not end it, or does not share), k18 (a new process does not end the one before): each has a row now, and is red with it, again in the box.
+  - k1, the call that cleared the nodes: covered by the lines beside it, and taken out. The closed project hands nothing on, and the last snapshot releases the rest before the next program asks for a file. The reviewer asked the checker process itself, with six sequences of projects.
+  - **k8 open**, the switch for a run without reuse: by reading red in `extract-cache.test.ts`, "no program is opened in the kept checker"; not run. The user is asked.
+- Acceptance: both test files without a mutant, in the box → 28 of 28. By the reviewer: sweep-program-reuse and extract-cache → 52 of 52.
+- Review: approved by obj-O1-rev-430 at 3b1f15324, the line of k1 included.
+- Open: k8. `clearSourceFileCache` has no caller any more; it can leave the type `CheckerProcess` when somebody has `tsapi.ts` open.

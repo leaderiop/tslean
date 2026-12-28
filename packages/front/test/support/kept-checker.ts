@@ -46,13 +46,12 @@ function reopen(process: CheckerProcess, opening: Opening): Snapshot {
   const project = String(opening?.openProjects?.[0])
   const before = open
   open = undefined
-  // The nodes of the last run go: a fact remembered by node under an injected panic would be read by the next run.
-  process.clearSourceFileCache()
   // Every file may have changed since the process read it, and the process does not look by itself. "Everything" makes it read again the
   // texts, but not the list of files of a project: for that its configuration has to be named. What was parsed stays: it is found by content.
   if (before !== undefined) process.updateSnapshot({ closeProjects: [before.project], fileChanges: { invalidateAll: true } }).dispose()
   const snapshot = process.updateSnapshot({ ...opening, fileChanges: { changed: [project] } })
-  // Only now: the last snapshot kept the parsed files alive until this one had taken them.
+  // Only now: the last snapshot kept the parsed files alive until this one had taken them. With it the nodes of the last run go, since its
+  // project was closed above and handed nothing on: a fact remembered by node under an injected panic would be read by the next run.
   before?.snapshot.dispose()
   open = { project, snapshot }
   counts.opened++

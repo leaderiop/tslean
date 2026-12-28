@@ -4,7 +4,7 @@ import { basename, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
-import { closeKeptChecker, counts, keptProcess, onKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
+import { closeKeptChecker, counts, keptProcess, onKeptChecker, onKeptCheckerSync, shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
 import { sourceStack, stackOfNames, wholeStack } from "./support/whole-stack.ts"
 
@@ -124,6 +124,7 @@ describe("which process a run gets", () => {
 
   it("a program that is opened while another one is open has a process of its own, and the outer one goes on", () => {
     const inner = other("inner", { "index.ts": "export const i: number = 1\n" })
+    const opened = counts.opened
     const text = onKeptCheckerSync(() =>
       withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, ({ adapter, sourceFiles }) => {
         const nested = withProject({ repoRoot: inner, tsconfig: "tsconfig.json" }, (project) => project.sourceFiles.map((file) => file.text).join())
@@ -132,6 +133,15 @@ describe("which process a run gets", () => {
     )
     expect(text).toEqual(["export const i: number = 1\n", expect.any(String)])
     expect(counts.started - started).toBe(1)
+    expect(counts.opened - opened, "the kept process got the outer one only").toBe(1)
+  })
+
+  it("programs that are opened one after the other in one run share the process", () => {
+    const opened = counts.opened
+    onKeptCheckerSync(() => {
+      for (const _ of [1, 2]) withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, () => undefined)
+    })
+    expect([counts.started - started, counts.opened - opened]).toEqual([1, 2])
   })
 
   it("a file that was changed between two runs is read again", async () => {
@@ -146,14 +156,22 @@ describe("which process a run gets", () => {
     const process = keptProcess()!
     const open = process.updateSnapshot.bind(process)
     const snapshots: ReturnType<typeof open>[] = []
+    /** Whether the program before was still there when the next one was opened: only then its parsed files are not parsed again. */
+    const held: boolean[] = []
+    let last: ReturnType<typeof open> | undefined
     process.updateSnapshot = (opening) => {
       const snapshot = open(opening)
+      if (opening?.openProjects !== undefined) {
+        if (last !== undefined) held.push(!last.isDisposed())
+        last = snapshot
+      }
       snapshots.push(snapshot)
       return snapshot
     }
     for (const project of [FIXTURE, FIXTURE, OTHER]) await names(REPO, project)
     expect(snapshots.filter((snapshot) => !snapshot.isDisposed())).toEqual([snapshots.at(-1)])
     expect(snapshots.at(-1)!.getProjects()).toHaveLength(1)
+    expect(held).toEqual([true, true])
   })
 
   it("a new one after a process that no longer answers", async () => {
@@ -166,16 +184,19 @@ describe("which process a run gets", () => {
   it("a new one for another mutant of a mutation run", async () => {
     const globals = globalThis as { __stryker__?: { activeMutant?: string | undefined } }
     const before = globals.__stryker__
+    const processes: ReturnType<typeof keptProcess>[] = []
     try {
       for (const activeMutant of ["1", "1", "2"]) {
         globals.__stryker__ = { ...before, activeMutant }
         await onKeptChecker(() => withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, () => undefined))
+        processes.push(keptProcess())
       }
     } finally {
       if (before === undefined) delete globals.__stryker__
       else globals.__stryker__ = before
     }
     expect(counts.started - started).toBe(2)
+    expect(() => processes[0]!.updateSnapshot({ openProjects: [join(dir, "tsconfig.json")] }), "the one before has ended").toThrow()
   })
 
   it("its own one outside `onKeptChecker`, after a run that threw too", async () => {
@@ -218,6 +239,28 @@ describe("which process a run gets", () => {
       ownFrom(counts.opened)
       expect(onKeptCheckerSync(text)).toContain("const")
     })
+  })
+
+  /** What was kept after the tests of the file that shares; not undefined before. */
+  let left: unknown = "not asked"
+  describe("`shareChecker`, for all tests of a file", () => {
+    // Runs after the `afterAll` of `shareChecker`: the last one that is named runs first.
+    afterAll(() => {
+      left = keptProcess()
+    })
+    shareChecker()
+
+    it("opens every program in the kept process", () => {
+      const opened = counts.opened
+      for (const _ of [1, 2]) withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, () => undefined)
+      expect([counts.started - started, counts.opened - opened]).toEqual([1, 2])
+    })
+  })
+  it("`shareChecker` ends the process with the file, and the next program has its own", () => {
+    expect(left).toBeUndefined()
+    const opened = counts.opened
+    withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, () => undefined)
+    expect(counts.opened).toBe(opened)
   })
 
   it("none once the file has ended", async () => {
