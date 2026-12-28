@@ -519,8 +519,8 @@ describe("check-lean-axioms: a name that a reader would take for another one (T-
 
   it("a mark that changes the direction of the text is refused in any name, and shown as its code", () => {
     expect(found("TurnedNames", "unreadable-name")).toEqual([
-      String.raw`TurnedNames.«a\u{202e}b»: its name has the part "a\u{202e}b", which a printed statement does not show as it is`,
       String.raw`TurnedNames.bound: it binds the name "a\u{2067}b", which a printed statement does not show as it is`,
+      String.raw`TurnedNames.«a\u{202e}b»: its name has the part "a\u{202e}b", which a printed statement does not show as it is`,
     ])
   })
 

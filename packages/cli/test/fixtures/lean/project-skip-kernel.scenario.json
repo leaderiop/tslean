@@ -52,7 +52,7 @@
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
-        "sha256": "c35715b5b3e2d66aef9271a41da2e874e6b3b4a491e64a9b158aa93ff0ad85ca"
+        "sha256": "0f4ef7b66cbc88f44522c7180c8c7a25fc9d36228ba25b87f9f1aa77463788df"
       },
       "result": {
         "exit": 0,
@@ -90,7 +90,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "12b2d01f3066e46d7da7dfc22238af02703f67ff05781d6a7eceb6bdecb9ec19"
+        "sha256": "61f652e28c9c1ed4ad9ab62d17cb163d8e8f2f07491af86f4ea3ba147197c113"
       },
       "result": {
         "exit": 0,
@@ -107,7 +107,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "ba9df8b3b36e7ebaaa628d432380124433f477bb3f2b1e297add33f5da8e5e99"
+        "sha256": "71fe3a6c955e593f24f773f30e1ee2511cff15f6c661ac03d8bdf5013dee1b96"
       },
       "result": {
         "exit": 0,
