@@ -67,11 +67,14 @@ function leftOvers(source: string): readonly string[] {
       const [test, then, other] = [x["test"], x["consequent"], x["alternate"]] as [Node, Node, Node]
       if ((isWord(other) && !names(test, false)) || (isWord(then) && !names(test, true))) found.push(x)
     }
+    if (x.type === "LogicalExpression" && x["operator"] !== "&&" && isWord(x["right"] as Node)) found.push(x)
     if (x.type === "ReturnStatement" && isNode(x["argument"]) && isWord(x["argument"])) {
       const [inside, around] = [up.at(-1), up.at(-2)]
-      const test = [inside, around].find((node, i) => node?.type === "IfStatement" && (i === 0 || inside?.type === "BlockStatement"))
+      const branch = inside?.type === "BlockStatement" && around?.type === "IfStatement" ? inside : x
+      const test = branch === x ? inside : around
       const afterAnIf = inside?.type === "BlockStatement" && (inside["body"] as readonly Node[]).some((each) => each.type === "IfStatement" && each.start < x.start)
-      if (test !== undefined ? !names(test["test"] as Node, true) : afterAnIf || (inside?.type === "SwitchCase" && inside["test"] === null)) found.push(x)
+      const leftOver = test?.type === "IfStatement" ? !names(test["test"] as Node, test["consequent"] === branch) : afterAnIf || (inside?.type === "SwitchCase" && inside["test"] === null)
+      if (leftOver) found.push(x)
     }
     for (const [key, each] of Object.entries(x)) if (key !== "type") visit(each, [...up, x])
   }
@@ -86,6 +89,8 @@ const NO_VALUE: Readonly<Record<string, readonly string[]>> = {
   "field-added-by-predicate.test.ts": ['name === "portPassed" ? SERVICES : "()"'],
   // A value of Node: T-P6-461 changes this file, and the line goes when it has landed.
   "literal-node-text.test.ts": ['v ? "true" : "false"'],
+  // The output of Lean, not a value of Node.
+  "oracle-post-state.test.ts": ['/\\) (true|false) \\(/.exec(line ?? "")?.[1] ?? "none"'],
   // The body of a stand-in, chosen by the declared result.
   "optional-chain-calls.test.ts": ['chain ? "none" : "()"'],
 }
@@ -156,6 +161,10 @@ describe("no test of the translator writes a printer of its own (T-P6-427)", () 
     ["any other tag as the second variant", 'const term = (o: U) => (o.level === "one" ? `(Union_TwoTags.one { n := ${num(o.n)} })` : `(Union_TwoTags.two {})`)'],
     ["any other tag as the second variant, with its field", 'const term = (o: U) => (o._tag === "Ok" ? ok(o) : `(Union_R.Err { error := ${str(o.error)} })`)'],
     ["any other tag as the second variant, after an if", 'function term(o: U) { if (o._tag === "Ok") return ok(o); return `(Union_R.Err { error := ${str(o.error)} })` }'],
+    ["any other tag in an `else`", 'function term(o: U) { if (o.tag === "a") return a(o); else return "(Union_T.two {})" }'],
+    ["any other tag in an `else` with braces", 'function term(o: U) { if (o.tag === "a") { return a(o) } else { return "(Union_T.two {})" } }'],
+    ["any other tag after `??`", 'const term = (o: U) => WORDS[o.tag] ?? "(Union_T.two {})"'],
+    ["any other tag after `||`", 'const term = (o: U) => WORDS[o.tag] || "(Union_T.two {})"'],
     ["any other tag in a `default`", 'function term(o: U) { switch (o.code) { case "a": return a(o); default: return "(Union_I.custom {})" } }'],
     ["both nils as `none`", 'const term = (v: unknown) => (v === undefined || v === null ? "none" : some(v))'],
     ["both nils as `none`, after a colon", 'const term = (v: unknown) => (v !== undefined && v !== null ? some(v) : "none")'],
@@ -170,6 +179,8 @@ describe("no test of the translator writes a printer of its own (T-P6-427)", () 
     for (const source of [
       'const term = (v: unknown) => (v === undefined ? "none" : some(v))',
       'const term = (v: unknown) => (v !== undefined ? some(v) : "none")',
+      'function term(v: unknown) { if (v !== undefined) return some(v); else return "none" }',
+      'function term(v: unknown) { if (v !== undefined) { return some(v) } else { return "none" } }',
       'const term = (o: object) => ("k" in o ? some(o.k) : "none")',
       'function num(v: number) { if (Number.isNaN(v)) return ".nan"; if (v === Infinity) { return ".posInf" } return int(v) }',
       'function term(o: U) { if (o._tag === "Gone") return "(Union_W.Gone {})"; if (o._tag === "Empty") return "(Union_W.Empty {})"; throw new Error("no variant") }',
