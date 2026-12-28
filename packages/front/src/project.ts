@@ -392,13 +392,14 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const programOpenMs = performance.now() - openStarted
     const { program, adapter } = opened
     const options = program.getCompilerOptions()
+    // Asked by name, before the file is fetched: a file comes with its whole syntax tree, and the library's are megabytes that nobody reads.
     const sourceFiles = program.getSourceFileNames()
+      .filter((fileName) => {
+        const metadata = program.getSourceFileMetadata(fileName)
+        return metadata?.isFromExternalLibrary !== true && metadata?.isDefaultLibrary !== true
+      })
       .map((fileName) => program.getSourceFile(fileName))
-      .filter((file): file is SourceFile =>
-        file !== undefined &&
-        !program.isSourceFileFromExternalLibrary(file) &&
-        !program.isSourceFileDefaultLibrary(file),
-      )
+      .filter((file): file is SourceFile => file !== undefined)
 
     // Before the checker or any pass reads a source: a source nested past the bound overflows the stack of every
     // recursive pass and takes the native checker cubic time (T-CHK-16), so the project is refused here, located.

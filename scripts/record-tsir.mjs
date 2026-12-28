@@ -31,7 +31,7 @@ import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, decodeRecording, p
 const SELF = fileURLToPath(import.meta.url)
 
 /** The files TypeScript loaded for a program, without those of its own library. */
-const loadedFiles = ({ program }) => program.getSourceFileNames().filter((name) => !program.isSourceFileDefaultLibrary(program.getSourceFile(name)))
+const loadedFiles = ({ program }) => program.getSourceFileNames().filter((name) => program.getSourceFileMetadata(name)?.isDefaultLibrary !== true)
 
 /** The name of a recording holds what `programInputs` found without TypeScript. A program that read more would keep its
  * name when that is edited, and its recording would answer for a program it was not made from. So each file TypeScript
