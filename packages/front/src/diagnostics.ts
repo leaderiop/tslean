@@ -54,6 +54,11 @@ export const CODES = {
     title: "Import means another file for Node",
     hint: "Let TypeScript and Node find the same file: import it by its relative path, or give the types condition, paths and moduleSuffixes the file that runs.",
   },
+  "TSL-E011": {
+    block: "loader",
+    title: "Name shared between files",
+    hint: "Export the name from its file and import it where it is used, or make the file a module with `export {}`.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

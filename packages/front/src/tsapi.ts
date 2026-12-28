@@ -101,7 +101,7 @@ export type {
   Diagnostic as TypeScriptDiagnostic,
   Program,
 } from "typescript/unstable/sync"
-export { SyntaxKind } from "typescript/unstable/ast"
+export { SyntaxKind, isTypeNode } from "typescript/unstable/ast"
 export type {
   ClassDeclaration,
   EnumDeclaration,

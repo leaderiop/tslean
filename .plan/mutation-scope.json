@@ -35,6 +35,7 @@
     "packages/front/src/project-references.ts",
     "packages/front/src/registry/effect.ts",
     "packages/front/src/registry/index.ts",
+    "packages/front/src/script-files.ts",
     "packages/front/src/specs.ts",
     "packages/front/src/throws.ts",
     "packages/front/src/trust.ts",

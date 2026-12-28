@@ -7,6 +7,7 @@ import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { optionProblems } from "./compiler-options.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
+import { sharedNames, type SharedName } from "./script-files.ts"
 import {
   compareWithOwn,
   configWithoutReferences,
@@ -26,6 +27,7 @@ import {
   type Program,
   type SourceFile,
   type TypeScriptDiagnostic,
+  isEsLibraryPath,
 } from "./tsapi.ts"
 
 export interface ProjectInput {
@@ -34,7 +36,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011"
   readonly typescriptCode?: number
 }
 
@@ -371,6 +373,20 @@ function otherFileError({ file, at, says }: ImportFinding, shown: (path: string)
   }
 }
 
+/** TSL-E011 at a name that a file without import and export declares and another file shares (T-P6-563). */
+function sharedNameError({ file, name, pos, end, declaredIn, also }: SharedName, shown: (path: string) => string, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+  const what = also === undefined
+    ? `"${name}" is declared in ${shown(declaredIn)}, which has no import and no export, and is used in ${shown(file)}`
+    : `"${name}" is declared in ${shown(file)}, which has no import and no export, and also in ${isEsLibraryPath(also) ? "the library of TypeScript" : shown(also)}`
+  return {
+    code: "TSL-E011",
+    category: "error",
+    message: `Name shared between files: ${what}. For the checker it is one global name, and Node loads each file as a module, where the name is local.`,
+    span: positionSpan({ fileName: file, pos, end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
+    hint: also === undefined ? "Export the name from its file and import it where it is used." : "Give the name another spelling, or make its file a module with `export {}`.",
+  }
+}
+
 interface OutsideFile {
   readonly path: string
   /** `root`: named by the tsconfig `include`/`files`; `import`: reached through an import. */
@@ -562,6 +578,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       },
       (file) => program.getSourceFileMetadata(file)?.packageJsonType,
     )
+    const running = program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)).flatMap((name) => program.getSourceFile(name) ?? [])
     const loaded: LoadedProject = {
       program,
       adapter,
@@ -575,6 +592,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...twoPathErrors(program, tsconfig, repoRoot),
         ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
         ...findings.filter(({ differs }) => differs).map((finding) => otherFileError(finding, shown, program, tsconfig, repoRoot)),
+        ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>
