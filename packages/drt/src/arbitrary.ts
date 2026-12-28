@@ -1172,29 +1172,30 @@ export function argumentsArbitrary(
 function readsByKey(params: readonly TsirType[], codec: ValueCodec): boolean {
   let holder = false
   let string = false
-  const seen = new Set<string>()
-  const visit = (ty: TsirType): void => {
+  const seen = new Set<TypeId>()
+  /** What to read, each once: a tuple can hold one type at many places (T-P6-448). A set gives what is added while it is read. */
+  const open = new Set(params)
+  const add = (types: readonly TsirType[]): void => types.forEach((ty) => open.add(ty))
+  for (const ty of open) {
     if (isUnknownType(ty)) holder = true
     switch (ty.k) {
-      case "str": string = true; return
-      case "array": return visit(ty.elem)
-      case "tuple": return ty.elems.forEach(visit)
-      case "option": return visit(ty.some)
-      case "map": return visit(ty.value)
+      case "str": string = true; break
+      case "array": add([ty.elem]); break
+      case "tuple": add(ty.elems); break
+      case "option": add([ty.some]); break
+      case "map": add([ty.value]); break
       case "ref": {
-        if (seen.has(ty.decl)) return
+        if (seen.has(ty.decl)) break
         seen.add(ty.decl)
         const decl = codec.types.decl(ty.decl)
-        if (decl?.k === "record") decl.fields.forEach((f) => visit(f.type))
-        else if (decl?.k === "alias") visit(decl.target)
-        else if (decl?.k === "union") decl.variants.forEach((v) => visit({ k: "ref", decl: v.record }))
-        else if (decl?.k === "typeofUnion") decl.members.forEach(visit)
-        return
+        if (decl?.k === "record") add(decl.fields.map((f) => f.type))
+        else if (decl?.k === "alias") add([decl.target])
+        else if (decl?.k === "union") add(decl.variants.map((v) => ({ k: "ref", decl: v.record })))
+        else if (decl?.k === "typeofUnion") add(decl.members)
+        break
       }
-      default: return
     }
   }
-  params.forEach(visit)
   return holder && string
 }
 
