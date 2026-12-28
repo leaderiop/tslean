@@ -25,6 +25,7 @@ inductive Kind where
   | bound (name : Name)
   | numeral (n : Expr)
   | made (e : Expr)
+  | leftOut
   | implicit (name : Name) (f : Expr)
   | inst
   deriving Inhabited
@@ -120,7 +121,39 @@ def equal (a b : Expr) : M Unit := do
 
 def isDecidable (type : Expr) : MetaM Bool := forallTelescopeReducing type fun _ t => return t.getAppFn.isConstOf \`\`Decidable
 
+/-- Is the variable \`i\` of \`e\` applied, or a field of it read? -/
+partial def isUsed (e : Expr) (i : Nat) : Bool := match e with
+  | .app f a => f.isBVar && f.bvarIdx! == i || isUsed f i || isUsed a i
+  | .proj _ _ b => b.isBVar && b.bvarIdx! == i || isUsed b i
+  | .lam _ d b _ | .forallE _ d b _ => isUsed d i || isUsed b (i + 1)
+  | .letE _ t v b _ => isUsed t i || isUsed v i || isUsed b (i + 1)
+  | .mdata _ b => isUsed b i
+  | _ => false
+
+/-- What the text says of the type of a variable that it applies: that it is a function, not from what to what. -/
+partial def arrow (real : Expr) : MetaM (Option Expr) := do
+  let .forallE n _ b bi ← whnf real | return none
+  if b.hasLooseBVars then return none
+  let result ← match ← arrow b with
+    | some r => pure r
+    | none => mkFreshTypeMVar (kind := .natural)
+  return some (.forallE n (← mkFreshTypeMVar (kind := .natural)) result bi)
+
 def print (e : Expr) : MetaM String := TslInspect.shown e "a term that Lean cannot print"
+
+/-- An instance by its name, with the instances that it is made of behind it: the name alone may be one of Lean's. -/
+def instanceText (real : Expr) : MetaM String := do
+  let .const c us := real.getAppFn | print real
+  if (← getEnv).isConstructor c || isMatcherCore (← getEnv) c then return ← print real
+  let (_, bis, _) ← forallMetaBoundedTelescope (← inferType (.const c us)) real.getAppNumArgs
+  let mut parts := #[]
+  for a in real.getAppArgs, bi in bis do
+    if bi.isInstImplicit then
+      let text ← print a
+      parts := parts.push (if text.contains ' ' && !text.startsWith "{" then s!"({text})" else text)
+  let name ← print real
+  -- An explicit argument is in the text already.
+  return String.intercalate " " (name :: parts.toList)
 
 def describe (p : Part) : MetaM String := do
   let real ← instantiateMVars p.real
@@ -128,8 +161,9 @@ def describe (p : Part) : MetaM String := do
   | .bound n => return s!"the type {← print real} of {n.eraseMacroScopes}"
   | .numeral n => return s!"the type {← print real} of the number {← print (← instantiateMVars n)}"
   | .made e => return s!"{← print (← instantiateMVars e)}, of the type {← print real}"
+  | .leftOut => return s!"{← print real}, which the text leaves out"
   | .implicit n f => return s!"{n.eraseMacroScopes} := {← print real}, an argument of {← print f}"
-  | .inst => return s!"the instance {← print real} of {← print (← instantiateMVars (← inferType real))}"
+  | .inst => return s!"the instance {← instanceText real} of {← print (← instantiateMVars (← inferType real))}"
 
 /-- The type \`t\` is needed now. When it is an unknown, nothing gave it: it is reported, and what the term has is taken. -/
 def needed (t : Expr) : M Unit := do
@@ -158,6 +192,12 @@ partial def go (e : Expr) (pos : SubExpr.Pos) (nil := false) (expected : Option 
     let d' ← if shown then Prod.fst <$> go d pos.pushBindingDomain else unknown (some (← inferType d)) (.bound n) d
     let expected ← expected.mapM (whnf ·)
     if let some (.forallE _ t _ _) := expected then discard <| same d' t
+    if isUsed b 0 then
+      let now ← instantiateMVars d'
+      if now.getAppFn.isMVar then
+        match ← arrow d with
+        | some t => discard <| same now t
+        | none => needed now
     withLocalDecl n bi d' fun x => do
       let expected := match expected with | some (.forallE _ _ t _) => some (t.instantiate1 x) | _ => none
       let (b', t) ← go (b.instantiate1 x) pos.pushBindingBody (expected := expected)
@@ -184,7 +224,7 @@ where
   /-- Nothing in the text stands for \`e\`. -/
   unseen (e : Expr) : M (Expr × Expr) := do
     let type ← inferType e
-    return (← unknown (some type) (.made e) e, type)
+    return (← unknown (some type) .leftOut e, type)
   /-- \`(a b : T)\`: the type stands behind the last name. -/
   grouped (d b : Expr) (pos : SubExpr.Pos) : M Bool := do
     let .forallE _ d' b' _ := b | return false
@@ -342,7 +382,7 @@ def solve (own leans : Name → Bool) (s : State) : MetaM (Array String) := do
   let mut parts := s.parts
   let mut later := s.later
   let mut out := s.names
-  let rank : Kind → Int | .bound _ => 0 | .numeral _ => 1 | .made _ => 2 | .implicit .. => 3 | .inst => 4
+  let rank : Kind → Int | .bound _ => 0 | .numeral _ => 1 | .made _ | .leftOut => 2 | .implicit .. => 3 | .inst => 4
   repeat
     let mut moved := false
     -- What waits.

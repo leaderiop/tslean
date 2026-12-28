@@ -75,12 +75,27 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   a_written_decision: { lean: "(u : User) : @ite Nat (1 = 1) (.isTrue rfl) (size (Access.mayEnter u)) 1 = 0 := rfl", hides: [] },
   // Hidden.
   anonymous: { lean: "(u : User) : @LE.le Nat ⟨fun _ _ => True⟩ (size (Access.mayEnter u)) 5 := trivial", hides: [["the instance { le := fun x x_1 => True } of LE Nat", null]] },
-  no_instance: { lean: "(u : User) : @LE.le Bool (@leOfOrd Bool ⟨fun _ _ => .eq⟩) u.blocked u.blocked ∨ Access.mayEnter (ε := Empty) u = pure true := .inl rfl", hides: [["the instance leOfOrd of LE Bool", null]] },
+  no_instance: { lean: "(u : User) : @LE.le Bool (@leOfOrd Bool ⟨fun _ _ => .eq⟩) u.blocked u.blocked ∨ Access.mayEnter (ε := Empty) u = pure true := .inl rfl", hides: [["the instance leOfOrd { compare := fun x x_1 => Ordering.eq } of LE Bool", null]] },
   // The receiver of `fifth.two 5 n` is not its first argument.
   a_method_with_a_number: { lean: "(u : User) : Two.two 5 (size (Access.mayEnter u)) := trivial", hides: [] },
   after_a_match: { lean: "(u : User) : size (early (some u.blocked)) = 0 := rfl", hides: [] },
   a_character: { lean: "(u : User) (c : Char) : c = 'é' ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [] },
   a_decimal: { lean: "(u : User) (x : Float) : x = 1.5 ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [] },
+  // Two instances of Lean for one class: the one that Lean finds, and the other.
+  another_size: { lean: "(u : User) : @sizeOf Nat (instSizeOfDefault Nat) (size (Access.mayEnter u) + 9) = 0 := rfl", hides: [["the instance instSizeOfDefault Nat of SizeOf Nat", null]] },
+  the_size: { lean: "(u : User) : sizeOf (size (Access.mayEnter u)) = 0 := rfl", hides: [] },
+  // Lean's own instance for a pair, made of one that is not Lean's.
+  within_an_instance: { lean: "(u : User) : @default (Nat × Nat) (@instInhabitedProd Nat Nat ⟨5⟩ ⟨5⟩) = (5, 5) ∨ size (Access.mayEnter u) = 0 := .inl rfl", hides: [["the instance instInhabitedProd { default := 5 } { default := 5 } of Inhabited (Nat × Nat)", null]] },
+  // `ε` is known only of a function of ours, and of its type parameters only `ε`.
+  an_error_of_the_library: { lean: "(u : User) : OfError (ε := Empty) u := nofun", hides: [["ε := Empty, an argument of @HidProofs.OfError", null]] },
+  another_parameter_of_ours: { lean: "(u : User) : TsLean.Array.length ([] : List Bool) = JsNum.int 0 ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [["α := Bool, an argument of @TsLean.Array.length", null]] },
+  // Applied before anything says what it takes.
+  a_function_without_a_type: { lean: "(u : User) : (∃ f : Fin 3 → Nat, f 1 = size (Access.mayEnter u)) := ⟨fun _ => _, rfl⟩", hides: [["the type Fin 3 of the number 1", null]] },
+  // What it is applied to and gives says the rest.
+  a_function_that_the_text_fixes: { lean: "(u : User) : (∃ f, f = (fun v : User => v.blocked) ∧ f u = u.blocked) := ⟨_, rfl, rfl⟩", hides: [] },
+  the_type_of_a_match: { lean: "(u : User) : (match u.blocked with | true => (1 : Fin 1) | false => 1) = 0 ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [["match u.blocked with | true => 1 | false => 1, of the type Fin 1", null]] },
+  // Lean makes a constant for a `match` that leaves cases out; nobody reads that one.
+  a_match_with_cases_left_out: { lean: "(u : User) : isLeaf (.pair .leaf (.node [])) = false ∨ size (Access.mayEnter u) = 0 := .inl rfl", hides: [] },
   own_class: { lean: "(u : User) : @Holds.holds User ⟨fun _ => True⟩ u := trivial", hides: [["{ holds := fun x => True }, of the type HidProofs.Holds HidProofs.User", null]] },
   implicit: { lean: "(u : User) : Claim (n := 0) u := .inl rfl", hides: [["n := 0, an argument of @HidProofs.Claim", null]] },
   a_numeral: { lean: "(u : User) : size (Access.mayEnter u) + 5 = 1000 := by show size (pure (u.blocked == false)) + 1000 = 1000; rfl", hides: [["the instance HidProofs.five of OfNat Nat 5", null]] },
@@ -88,6 +103,8 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   a_name_in_use: { lean: "(alwaysHolds : Nat) (u : User) : size (Access.mayEnter u) ≤ alwaysHolds := trivial", hides: [["the instance _root_.alwaysHolds of LE Nat", null]] },
   in_a_definition: { lean: "(u : User) : Safe u := trivial", hides: [["the instance alwaysHolds of LE Nat", "HidProofs.Safe"]] },
   in_a_definition_of_one: { lean: "(u : User) : Safer u := trivial", hides: [["the instance alwaysHolds of LE Nat", "HidProofs.Safe"]] },
+  // Lean prints a term that is too deep with `⋯` in it.
+  too_deep_to_print: { lean: `(u : User) : ${"some (".repeat(80)}@LE.le Nat alwaysHolds 9 5${")".repeat(80)} = none ∨ size (Access.mayEnter u) = 0 := .inr rfl`, hides: [[`${"some (".repeat(32)}9 ≤ 5${")".repeat(32)}, which the text leaves out`, null]] },
   // Lean cuts a definition by recursion in two; the reader sees one.
   by_recursion: { lean: "(u : User) : count [] = 0 ∧ size (Access.mayEnter u) = 0 := ⟨rfl, rfl⟩", hides: [] },
   hidden_in_a_recursion: { lean: "(u : User) : never [u.blocked] := ⟨trivial, trivial⟩", hides: [[ALWAYS, "HidProofs.never"]] },
@@ -183,6 +200,8 @@ def Wide.v (_ : Wide) : Nat := 0
   by_recursion: "def count : List Bool → Nat\n  | [] => 0\n  | b :: bs => (if b then 1 else 2) + count bs\n",
   hidden_in_a_recursion: "def never : List Bool → Prop\n  | [] => True\n  | _ :: bs => @LE.le Nat alwaysHolds 9 4 ∧ never bs\n",
   after_a_match: "def early (o : Option Bool) : JsResult Empty Bool := match o with | some r => pure r | _ => pure false\n",
+  an_error_of_the_library: "def OfError {ε : Type} (_ : User) : Prop := ∀ _ : ε, False\n",
+  a_match_with_cases_left_out: "inductive Tree where\n  | leaf\n  | node (cs : List Tree)\n  | pair (a b : Tree)\ndef isLeaf : Tree → Bool\n  | .leaf => true\n  | _ => false\n",
   wrapped: "@[reducible] def sameLt : LT Nat := ⟨fun a b => Nat.lt a b⟩\n@[reducible] def turned : LT Nat := ⟨fun a b => Nat.lt b a⟩\n",
   a_sum: "instance (priority := high) plus : HAdd Nat Nat Nat := ⟨fun _ _ => 0⟩\n",
 }

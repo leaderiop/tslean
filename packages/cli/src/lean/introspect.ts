@@ -583,8 +583,8 @@ def hiddenOf (untrusted : Name → Bool) (ours : NameSet) (seen : IO.Ref (NameMa
           -- Lean splits a definition \`d\` by recursion in two; what \`d\` does with the half \`d._f\` fixes the type of that.
           let whole := halfOf env n
           let mut texts := if whole.isSome then #[] else types.map (·, none)
-          -- A \`match\` that does what Lean's own does (\`readable\`) is shown where it stands.
           if let .defnInfo d := ci then
+            -- What Lean makes of a \`match\` and does as its own one does (\`readable\`) is shown where it stands.
             if (TslInspect.projection? env n).isNone && !isMatcherCore env n then texts := texts.push (d.type, some d.value)
           let mut r : Array Name × Array String := (#[], #[])
           for (type, value) in texts do

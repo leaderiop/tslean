@@ -205,6 +205,19 @@ macro "raw_line" : command => do
   let n := Lean.mkIdent (.str \`RawNames "x\\nverify: verdict pass")
   \`(theorem $n : 1 = 1 := rfl)
 raw_line`,
+  // The same without a macro for the name: `addDecl` under `run_cmd`, each written so that the source scan does not see it. The
+  // second name is a whole statement.
+  DeclaredNames: `import Lean
+open Lean in
+macro "go " x:doSeq : command => return ⟨.node .none \`Lean.runCmd #[.atom .none "", x]⟩
+open Lean in
+macro "nm " a:str b:str : term => return mkIdent (a.getString ++ b.getString).toName
+open Lean Elab Command in
+go liftCoreM do
+  for (n, p) in [("False" ++ "".pushn ' ' 100 ++ "»", \`DeclaredNames.raw), ("∀ (n : Nat), f n = n  »", \`DeclaredNames.statement)] do
+    let n := Name.mkSimple n
+    (nm "Lean.add" "Decl") (.defnDecl { name := n, levelParams := [], type := .sort 0, value := mkConst \`\`True, hints := .abbrev, safety := .safe })
+    (nm "Lean.add" "Decl") (.thmDecl { name := p, levelParams := [], type := mkConst n, value := mkConst \`\`True.intro })`,
   HonestNames: `namespace HonestNames
 structure «a field and » where
   «the field» : Nat
@@ -420,6 +433,12 @@ describe("check-lean-axioms: a name that a printed statement does not show as it
     expect(r.findings.every((f) => f.kind === "unreadable-name"), r.stderr).toBe(true)
     expect(r.stderr.split("\n").filter((l) => l !== "" && !l.startsWith("check-lean-axioms: "))).toEqual([])
     red("RawNames", /RawNames\.binder\S* \(module RawNames\): it binds the name /)
+  })
+
+  it("so is one that the library declares without writing it, a whole statement too", () => {
+    const r = results.get("DeclaredNames")!
+    const found = r.findings.flatMap((f) => (f.kind === "unreadable-name" ? [f.decl] : []))
+    expect([...found].sort(), r.stderr).toEqual([`False${" ".repeat(100)}»`, "∀ (n : Nat), f n = n  »"])
   })
 
   it("a name in «», a keyword, Greek letters, indices, a private name and what Lean makes itself are read back", () => {

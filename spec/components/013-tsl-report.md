@@ -515,8 +515,10 @@ be shown:
    the notation of another one.
 
 An entry names the part: `the instance X of C`, `n := 0, an argument of @f`,
-`the type T of x`, `the type T of the number 1`, `e, of the type T`, or the name
-of a constant. Where one hidden part decides others, the first is named. Whenever
+`the type T of x`, `the type T of the number 1`, `e, of the type T`, the name of
+a constant, or `e, which the text leaves out` for what stands behind a `⋯`. An
+instance has those that it is made of behind it. Where one hidden part decides
+others, the first is named. Whenever
 `hides` is not empty, `full` has the statement with every argument, every type
 of a variable or a number and no notation; else it is `null`.
 
