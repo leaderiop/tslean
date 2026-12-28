@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { whenRead } from "../scripts/lib/last-words.mjs"
 import { describeDeath, liveFiles, memoryOfTree, noteLive, reportsLive, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
@@ -51,7 +52,8 @@ const run = (command: string[], extra: Record<string, string> = {}, options: { c
   children.push(child)
   let out = ""
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (out += chunk))
-  return { child, ended: ended(child), out: () => out }
+  // Its rows read the output at the end, and what a killed run had started can have the pipe for a while.
+  return { child, ended: new Promise<number | null>((resolve) => whenRead(child, resolve)), out: () => out }
 }
 /** Takes memory without end, 50 MB at a time, for 20 s at most, and is green if nothing stops it. */
 const EATS = "const all = []; const end = Date.now() + 20000; const more = () => { all.push(Buffer.alloc(5e7, 1)); if (Date.now() < end && all.length < 60) setTimeout(more, 10) }; more()"

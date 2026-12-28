@@ -62,7 +62,7 @@ child.stdout.on("data", (chunk) => {
     process.stdout.write((pending.shift() ? mutate(line) : line) + "\\n")
   }
 })
-child.on("exit", (code) => process.exit(code ?? 1))
+child.on("close", (code) => process.exit(code ?? 1))
 `
 
 interface FunctionRow {

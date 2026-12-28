@@ -434,7 +434,7 @@ describe("the idle guard (T-P6-136)", () => {
       children.push(child)
       let stderr = ""
       child.stderr.on("data", (chunk) => (stderr += chunk))
-      await exited(child)
+      await new Promise((resolve) => child.on("close", resolve))
       expect(stderr).toMatch(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle and \d+\.\d % was used by runs of low weight that give way, over the last/)
     } finally {
       clearInterval(timer)
