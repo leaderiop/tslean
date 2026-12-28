@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 207 |
-| `claimed` | 31 |
+| `todo` | 206 |
+| `claimed` | 32 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1038,7 +1038,7 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-562](phases/P6-generality/tasks/T-P6-562-a-comparison-that-skips-says-so.md) | compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed | process | S | ★ | — |  | `in-progress` | obj-O7 |
 | [T-P6-563](phases/P6-generality/tasks/T-P6-563-a-script-file-has-no-globals-for-node.md) | What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there | front | S | ★ | T-P6-546 |  | `review` | obj-O1-a091 |
 | [T-P6-564](phases/P6-generality/tasks/T-P6-564-test-workers-are-processes.md) | All test workers of a check are threads of one process and wait for its memory lock: the spawning files get processes | process | S | ★ | — |  | `review` | obj-O3-375 |
-| [T-P6-565](phases/P6-generality/tasks/T-P6-565-fresh-threads-only-where-needed.md) | `tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable | process | M | ★ | — |  | `todo` | — |
+| [T-P6-565](phases/P6-generality/tasks/T-P6-565-fresh-threads-only-where-needed.md) | `tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable | process | M | ★ | — |  | `claimed` | obj-O3-375 |
 | [T-P6-566](phases/P6-generality/tasks/T-P6-566-the-rest-of-the-silent-steps.md) | The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go | process | S |  | T-P6-557 |  | `todo` | — |
 | [T-P6-567](phases/P6-generality/tasks/T-P6-567-a-proven-name-that-looks-like-a-refused-one.md) | A proven name that looks like a refused one is named too, and each such pair is said once | process | S |  | T-P6-473 |  | `todo` | — |
 | [T-P6-568](phases/P6-generality/tasks/T-P6-568-harmless-mutants-of-changed-built-ins.md) | The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand | front | S |  | T-P6-490 |  | `todo` | — |

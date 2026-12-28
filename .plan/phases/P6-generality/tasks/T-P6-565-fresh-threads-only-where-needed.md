@@ -3,9 +3,9 @@ id: T-P6-565
 title: "`tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-28T21:16Z
 size: M
 priority: critical-path
 depends_on: []
