@@ -160,6 +160,7 @@ describe("a value read after code the program does not show (T-P6-302)", () => {
 
   it("no other declaration has an entry", async () => {
     const named = new Set((await loaded()).assumptions.filter((a) => a.id.startsWith(PREFIX)).map((a) => a.id.slice(PREFIX.length).replace(/\.\d+$/, "")))
-    expect([...named].sort()).toEqual(Object.values(CASES).flatMap(({ entry }) => (entry === undefined ? [] : [entry[0]])).sort())
+    // `Box` is a class that a caller can write, as `Box.prototype.late = …` does (T-P6-466).
+    expect([...named].sort()).toEqual(["Box", ...Object.values(CASES).flatMap(({ entry }) => (entry === undefined ? [] : [entry[0]]))].sort())
   })
 })
