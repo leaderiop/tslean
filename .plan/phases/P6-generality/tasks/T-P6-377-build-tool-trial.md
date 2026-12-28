@@ -3,7 +3,7 @@ id: T-P6-377
 title: "Trial of Turborepo with a stop rule"
 phase: P6
 lane: process
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -49,3 +49,17 @@ Turborepo shares its local cache between worktrees without setup. On the code of
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T21:43Z · obj-O3-375 · todo → dropped
+- Decided by the coordinator on this calculation. Nothing was installed and the task was never claimed.
+- The last 100 landings on main with a change of code, replayed against the records of 830 test files (T-P6-375; 16,177 s of test time):
+
+  | Rule | Test time a landing asks for, mean | median | saved, mean |
+  |---|---|---|---|
+  | Turborepo, with the inputs that the tests really read | 92 % | 100 % | 8 % |
+  | Turborepo, only the declared dependencies between packages | 79 % | 100 % | 21 % |
+  | our results per test file | 71 % | 97 % | 29 % |
+
+- The stop rule asks for 40 % saved, no wrong skip, and more than our own results per file. The first row saves 8 %. The second stays below 40 % too and skips wrongly: in 33 of the 100 landings it leaves out test files that read a changed file, 1,455 times in all. The tests of every package read files of other packages.
+- Nx would decide by the same packages, so it was not looked at.
+- Limits: a calculation, not a run of the tool, so the time of a change that affects everything was not measured. A landing is all commits with one task number. The records are of different days; about 230 of today's 1,064 test files have none. A file that was split since is not matched to its parts. New files in a folder that a test lists are not counted.
