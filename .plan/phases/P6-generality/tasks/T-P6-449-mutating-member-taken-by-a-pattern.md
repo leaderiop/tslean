@@ -3,7 +3,7 @@ id: T-P6-449
 title: 'A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })`'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T23:01Z
 size: S
@@ -55,7 +55,7 @@ The scan of the module state looks for the name of a member at a property access
 - [x] Each row above has its verdict in the test
 - [x] Hand-applied mutants are killed
 - [x] `node scripts/compare-outputs.mjs --base <base>`: each difference explained
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -80,3 +80,10 @@ The scan of the module state looks for the name of a member at a property access
 
 ### 2026-12-28T01:56Z · obj-O1 · open, closed by T-P6-455
 - Which names a key can have is answered by `stringKeys` alone, and its body still goes by the type of the key, as before this task. A key that a cast claims in a step of its own is taken at its word, a false result on main and here: `const j = k as "x"; const p = a[j]; [2].forEach(p, L)`, the same with a union, a number, a parameter of type `number`, a pattern and `Reflect.get` (six programs run). A cast in the brackets is right already. Agreed with obj-O6: T-P6-455 owns that body and takes the six as rows; there is no second answer.
+
+### 2026-12-28T02:17Z · a868d9042a7000864 · review → done (written by a4acaf9379d5cf3d7)
+- **Approved** by a868d9042a7000864 as it stands joined with T-P6-321, at 6821d59d4. Of T-P6-449 alone (8a6cffa87) 8 programs are still false (`Reflect` under a written string, `getOwnPropertyDescriptor(s)` as a known key); joined with T-P6-321 all 8 are refused. So it does not land without T-P6-321.
+- **His programs** at 6821d59d4: the 41 writers, the 26 forms and about 110 later ones in 3 shapes, and about 1,190 new ones in 5 shapes. None is false, and every writer on the client's side is named in the entry. About 60 were ill-typed and say nothing. Not done by him: Lean on them, `compare-outputs`, whole suites, mutants.
+- **The join**, by a4acaf9379d5cf3d7, read by him: the author's commits are one commit for each task; the branches stay. `writes` is a set of kinds since T-P6-321, and `writers()` asks for one that is not `binding:…`, since the assignment of a name changes no object. `takes` adds "any", `givesThis` and `prototypes`. A key that can be any string: `handedOn` decides, and a plain store is left out.
+- **Given up**, right programs: `keys`, `rest` and `owner` of the fixture (now in `members-handed-on/given-up/`): `Object` in a pattern is a value (T-P6-321), and a function taken out of it is not known.
+- **On the join**: 9 test files, 1,769 passed; recordings made again; `gen-tsir-goldens --check` 53 equal; the qadi census is fresh.

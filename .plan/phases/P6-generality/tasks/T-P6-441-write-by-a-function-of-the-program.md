@@ -3,7 +3,7 @@ id: T-P6-441
 title: 'The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T21:59Z
 size: S
@@ -74,7 +74,7 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 - [x] `npx vitest run packages/cli/test/function-input-register.test.ts packages/translate/test/reads-across-foreign-code.test.ts` → exit 0, red before
 - [x] The client that calls `w(K)` is a run, in Node and over Lean, that the note covers by its text; without the entry the run is a wrong value
 - [x] Hand-applied mutants are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - To refuse `read`: it would take true theorems away.
@@ -117,3 +117,10 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 
 ### 2026-12-28T01:56Z · obj-O1 · a stale comparison says so
 - `verify` prints `STALE COMPARISON` with the modules and the command to run, when `.reports/tsl/drt/pr.json` ran on another TSIR than the one it verifies; before, 13 more theorems counted as never compared and nothing said why. `verify.test.ts` holds that line empty before it compares the digest: 1 passed with the new file, red with that of main, and its message is the instruction. `drt-nothing-compared` has the row of the function. The report itself has no new key, and its digest is the golden.
+
+### 2026-12-28T02:17Z · a868d9042a7000864 · review → done (written by a4acaf9379d5cf3d7)
+- **Approved** by a868d9042a7000864 as it stands joined with T-P6-321, at 6821d59d4. Of T-P6-449 alone (8a6cffa87) 8 programs are still false (`Reflect` under a written string, `getOwnPropertyDescriptor(s)` as a known key); joined with T-P6-321 all 8 are refused. So it does not land without T-P6-321.
+- **His programs** at 6821d59d4: the 41 writers, the 26 forms and about 110 later ones in 3 shapes, and about 1,190 new ones in 5 shapes. None is false, and every writer on the client's side is named in the entry. About 60 were ill-typed and say nothing. Not done by him: Lean on them, `compare-outputs`, whole suites, mutants.
+- **The join**, by a4acaf9379d5cf3d7, read by him: the author's commits are one commit for each task; the branches stay. `writes` is a set of kinds since T-P6-321, and `writers()` asks for one that is not `binding:…`, since the assignment of a name changes no object. `takes` adds "any", `givesThis` and `prototypes`. A key that can be any string: `handedOn` decides, and a plain store is left out.
+- **Given up**, right programs: `keys`, `rest` and `owner` of the fixture (now in `members-handed-on/given-up/`): `Object` in a pattern is a value (T-P6-321), and a function taken out of it is not known.
+- **On the join**: 9 test files, 1,769 passed; recordings made again; `gen-tsir-goldens --check` 53 equal; the qadi census is fresh.
