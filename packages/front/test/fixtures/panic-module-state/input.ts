@@ -77,3 +77,9 @@ export function handed(f: (this: { x: number }, n: number) => number): number {
   Array["from"]([1], f, H)
   return Math["max"](1, 2)
 }
+// A built-in that gives a function its `this`, handed on as a value.
+export function chooser(): unknown {
+  const q: any = 1
+  void q
+  return Array.from
+}

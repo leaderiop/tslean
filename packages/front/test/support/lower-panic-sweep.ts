@@ -600,7 +600,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   // T-P6-65: its `unionParts` read is the shared one of `types/substitution.ts` (`unionMembers`), swept in an earlier target.
   "flag-dependent-types": ["typeAt", "isAssignable", "properties"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
-  "literal-union-keyed-record-access/refused": ["typeText", "typesAt"],
+  "literal-union-keyed-record-access/refused": ["typeText"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
   "unknown-holder-panic": ["typeAt", "typeOfSymbol", "tupleElements"],
   "adapter-json": ["parentOf", "typeAt"],

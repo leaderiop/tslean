@@ -151,6 +151,7 @@ const NOT_ON_K: Readonly<Record<string, string>> = {
   "a member with the name of one that chooses, which is no function": "const o = { map: 1 }; const n = [o.map]; void n; f(K)",
   "the constructor of a base of the program": "class A { constructor(a: any, b: any) { void a; void b } } class B extends A { constructor(a: any, b: any) { super(a, b) } } void new B(1, K); f(K)",
   "a class that passes its arguments on to a base of the library": "class D extends Array<any> {} void new D(f, K)",
+  "a class whose constructor keeps its arguments from an unknown base": 'const B: new (g: any, k: any) => object = JSON.parse("0"); class D extends B { constructor(a: any, b: any) { super(1, 2); void a; void b } } void new D(f, K)',
   "a class without a base": "class D { constructor(readonly a: any, readonly b: any) {} } void new D(1, 2); f(K)",
   "a function of the program": "const two = (a: any, b: any): number => (a === b ? 1 : 0); two(f, K)",
   "a known call with a literal out of range": "Math.max(1e999, 1); f(K)",
