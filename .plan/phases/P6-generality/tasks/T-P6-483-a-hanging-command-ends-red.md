@@ -29,6 +29,7 @@ touches:
   - "tests/gate-readers.test.ts"
   - "tests/gates-on-the-repository.test.ts"
   - "tests/hand-mutants-answers.test.ts"
+  - "tests/long-run-options.test.ts"
   - "tests/memory-scope.test.ts"
   - "tests/mutation-guard-census.test.ts"
   - "tests/run-command.test.ts"
@@ -38,6 +39,7 @@ touches:
   - "tests/support/run-command.d.mts"
   - "tests/support/run-command.mjs"
   - "tests/temporary-room.test.ts"
+  - "tests/test-reuse.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
