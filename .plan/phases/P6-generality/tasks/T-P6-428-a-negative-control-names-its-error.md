@@ -22,6 +22,7 @@ touches:
   - "spec/process/definitions-of-done.md"
   - "tests/differential/for-of-head.differential.test.ts"
   - "tests/stryker-lean-skip.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
