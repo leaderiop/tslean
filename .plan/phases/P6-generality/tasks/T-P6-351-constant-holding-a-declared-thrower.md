@@ -90,3 +90,12 @@ const heldStrict: (n: number) => number = strict
 - Deviations: none.
 - Open: `record-tsir --check` has not finished on this base; it is to run after the rebase, as are the affected files.
 - Next: a review of the commit; its code does not depend on the rebase but in `scope.ts`, where the train renamed `leanType` to `typeText`.
+
+### 2026-12-28T01:51Z · obj-O6 · review → review
+- Did, for finding F1 of the review (a16a6959638695214): a function written in the constant counts too. `throwers` holds functions only, so `const d: F | undefined = (n) => { …; throw "neg" }` and `[(n) => { …; throw bad }]` were stated at a free error type, and Lean rejected the module. With T-P6-353 the first form was a program lost. `program.ts#thrownInside` gives what such a function throws; the closure of `fixedError` starts from it too, and `scope.ts#heldErrorTypes` reads it, so the check for two types sees it.
+- Acceptance: `constant-holding-a-declared-thrower.test.ts` → 4 passed, 3 of them red on the source before. New rows: the optional constant that throws `Bad`, a text and an `Error`, called directly and after a test; the lists; one that catches its own throw; and an untyped thrower beside `strict`, refused `TSL-E500`. 11 affected files → 164 passed. Static steps 12, 60, 70, 84 → ok.
+- Tree: f7a9ce437086748af0b3dce2a9b248ee69e7cd92, head 3a83c8f1e of `tsl/O6-optional-constant`.
+- Probes: 5 hand mutants. 4 are killed; the fifth set `thrownType` of a constant, which nothing reads, so that line is not in the change.
+- A library call that can throw needs nothing: its declaration in Lean is generic in the error type.
+- Open: `compare-outputs` and `record-tsir --check` run after the rebase, on the final head of the second train.
+- Next: the reviewer runs his programs again.
