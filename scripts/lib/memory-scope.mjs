@@ -113,6 +113,32 @@ const MACHINE = {
 const STOP_MS = 5000
 
 /**
+ * The processes of `seen` (pid -> `{ parent, group, session }`, `pid` and below) in the order in which they are to be killed. When a group loses its last member
+ * with a parent in another group of the session, the kernel wakes all that is stopped in it; whoever is woken has to be dead by then. So a process comes before
+ * its parent, and one that does not tie its group to the session, because its parent has ended or is in another session, before those that do. When a group is
+ * tied only by something that one of its own members started through another group, no order is right.
+ */
+export function killOrder(pid, seen) {
+  const rank = new Map([...seen.keys()].map((one) => [one, 0]))
+  const above = (one) => (one === pid ? undefined : seen.get(seen.get(one).parent))
+  const loose = [...seen.keys()].filter((one) => one !== pid && above(one)?.session !== seen.get(one).session)
+  const ties = [...seen].filter(([one, { group, session }]) => above(one)?.session === session && above(one).group !== group)
+  for (let round = 0, changed = true; changed && round < 100; round++) {
+    changed = false
+    const raise = (one, least) => {
+      if (rank.get(one) >= least) return
+      rank.set(one, least)
+      changed = true
+    }
+    for (const one of seen.keys()) if (above(one) !== undefined) raise(one, rank.get(seen.get(one).parent) + 1)
+    const highest = new Map()
+    for (const [one, { group }] of ties) highest.set(group, Math.max(highest.get(group) ?? 0, rank.get(one)))
+    for (const one of loose) raise(one, (highest.get(seen.get(one).group) ?? -1) + 1)
+  }
+  return [...seen.keys()].sort((a, b) => rank.get(b) - rank.get(a))
+}
+
+/**
  * Ends `pid`, a child of this process whose end it has not been told yet, and all that it started: also what starts while this looks (T-P6-510). It returns when
  * every signal is sent.
  *
@@ -127,7 +153,7 @@ const STOP_MS = 5000
 export function killTree(pid, machine = MACHINE) {
   const { self, processes, processOf, isStill, send, now } = machine
   const known = new Map() // pid -> start
-  const parents = new Map() // pid -> its parent when it was seen last
+  const seen = new Map() // pid -> its parent, group and session when it was seen last
   const isKnown = (one) => known.has(one) && processOf(one)?.start === known.get(one)
   const isOurGroup = (group) => known.has(group) && (processOf(group) === null || isKnown(group)) // it may outlive its leader
   const until = now() + STOP_MS
@@ -152,7 +178,7 @@ export function killTree(pid, machine = MACHINE) {
     }
     const fresh = [...found].filter(([one, start]) => known.get(one) !== start)
     for (const [one, start] of fresh) known.set(one, start)
-    for (const [one, { parent }] of all) if (found.has(one)) parents.set(one, parent)
+    for (const one of found.keys()) seen.set(one, all.get(one))
     if (still && fresh.length === 0) break
     if (now() > until) {
       machine.say(`killTree: after ${STOP_MS / 1000} s not every process below ${pid} was stopped; ${known.size} are ended, and one that was started meanwhile may go on`)
@@ -169,15 +195,9 @@ export function killTree(pid, machine = MACHINE) {
   const around = scopeIn(machine.groupOf(self))?.[1]
   const scopes = left.map((one) => scopeIn(machine.groupOf(one))).filter((found) => found && found[1] !== around && (Number(found[2]) === self || known.has(Number(found[2]))))
   for (const scope of new Set(scopes.map((found) => found[1]))) machine.endScope(scope)
-  // The deepest first: the end of a parent wakes a stopped group below it, which has to be dead by then. The groups last, for the same reason.
-  const depth = (one) => {
-    let steps = 0
-    for (let above = parents.get(one); known.has(above) && steps < known.size; above = parents.get(above)) steps++
-    return steps
-  }
   const groups = new Set(left.map((one) => processOf(one)?.group).filter((group) => group !== undefined && isOurGroup(group)))
-  const deepestFirst = left.map((one) => [depth(one), one]).sort(([a], [b]) => b - a)
-  for (const [, one] of deepestFirst) if (isKnown(one)) send(one, "SIGKILL")
+  for (const one of killOrder(pid, new Map(left.map((one) => [one, seen.get(one)])))) if (isKnown(one)) send(one, "SIGKILL")
+  // Last, since a group may hold the parent of another one.
   for (const group of groups) if (isOurGroup(group)) send(-group, "SIGKILL")
 }
 

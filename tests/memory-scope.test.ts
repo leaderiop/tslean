@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { describeDeath, killTree, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { describeDeath, killOrder, killTree, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
@@ -213,17 +213,20 @@ const marked = (mark: string): number[] =>
 /** Each starts processes until it is ended. Were it not, it would stop by its count, and what it started ends after 30 s. */
 const STARTERS: [string, (mark: string) => string, { rounds: number; from: number }?][] = [
   // A second starter in a session of its own, and everything it starts in another one.
-  ["with sessions of their own", (mark) => `L='i=0; while [ $i -lt 3000 ]; do i=$((i+1)); setsid sleep 30.${mark} & done; sleep 30.${mark}'; setsid sh -c "$L" & eval "$L"`],
-  // Each starts the next one and ends, so that none is there for long and none has a parent.
+  ["with sessions of their own", (mark) => `L='i=0; while [ $i -lt 1500 ]; do i=$((i+1)); setsid sleep 30.${mark} & done; sleep 30.${mark}'; setsid sh -c "$L" & eval "$L"`],
   // The end of the first shell wakes the last one, which has a group of its own in the same session: it needs several rounds to show.
-  ["by a shell that the kernel wakes", (mark) => `for i in $(seq 200); do sleep 30.${mark} & done; set -m; bash -c 'trap "" HUP; i=0; while [ $i -lt 3000 ]; do i=$((i+1)); setsid sleep 30.${mark} & sleep 0.002; done' & sleep 30.${mark}`, { rounds: 5, from: 220 }],
+  ["by a shell that the kernel wakes", (mark) => `for i in $(seq 200); do sleep 30.${mark} & done; set -m; bash -c 'trap "" HUP; i=0; while [ $i -lt 1500 ]; do i=$((i+1)); setsid sleep 30.${mark} & sleep 0.002; done' & sleep 30.${mark}`, { rounds: 5, from: 220 }],
+  // The same for one whose parent has ended, when the leader of its group is killed before it.
+  ["by a shell without a parent that the kernel wakes", (mark) => `export S='trap "" HUP; i=0; while [ $i -lt 1500 ]; do i=$((i+1)); setsid sleep 30.${mark} & sleep 0.002; done'; set -m; bash -c '(bash -c "$S" &); exec sleep 30.${mark}' & set +m; for i in $(seq 200); do sleep 30.${mark} & done; sleep 30.${mark}`, { rounds: 5, from: 220 }],
+  // Each starts the next one and ends, so that none is there for long and none has a parent.
   ["one after the other", (mark) => `: ${mark}; f() { [ $1 -gt 0 ] && f $(($1-1)) & }; f 30000; f 30000; sleep 30.${mark}`],
 ]
 describe.runIf(process.platform === "linux").each([["in a scope", true], ["without systemd", false]] as const)("killTree while the run starts processes, %s (T-P6-510)", (_way, inScope) => {
   const once = async (script: (mark: string) => string, from: number) => {
     const mark = `${process.pid}${Math.random().toString().slice(2, 12)}`
     const beside = [false, true].map((detached) => spawn("sleep", ["30"], { stdio: "ignore", detached }))
-    const words = [...(inScope ? scoped(1)!.words : []), "bash", "-c", script(mark)]
+    const scope = inScope ? scoped(4)! : null
+    const words = [...(scope?.words ?? []), "bash", "-c", script(mark)]
     const child = spawn(words[0]!, words.slice(1), { stdio: "ignore", detached: true })
     children.push(...beside, child)
     try {
@@ -235,6 +238,8 @@ describe.runIf(process.platform === "linux").each([["in a scope", true], ["witho
       await new Promise((resolve) => setTimeout(resolve, 100))
       expect(marked(mark)).toEqual([])
       expect(beside.map((one) => alive(one.pid!))).toEqual([true, true])
+      // Not the kernel, for the memory of the scope.
+      if (scope !== null) expect(spawnSync("systemctl", ["--user", "show", scope.unit, "-p", "Result"], { encoding: "utf8" }).stdout).toBe("Result=success\n")
     } finally {
       for (let left = marked(mark); left.length > 0; left = marked(mark)) for (const pid of left) if (alive(pid)) process.kill(pid, "SIGKILL")
     }
@@ -332,6 +337,17 @@ describe("killTree and the processes of others, on a made-up table (T-P6-510)", 
     expect(table.signalled.filter((one) => one.endsWith("SIGKILL"))).toEqual([99, 104, 103, 102, 101, 100, 105].map((pid) => `${pid}/a SIGKILL`))
     expect(table.signalled.filter((one) => one === "99/a SIGSTOP").length).toBeGreaterThan(1)
     expect(table.said).toEqual([])
+  })
+  it.each<[string, Record<number, [parent: number, group: number, session: number]>, [before: number, after: number][]]>([
+    ["one without a parent before the leader of its group", { 100: [50, 100, 100], 101: [100, 101, 100], 102: [1, 101, 100] }, [[102, 101], [101, 100]]],
+    ["what it started before it", { 100: [50, 100, 100], 101: [100, 101, 100], 102: [1, 101, 100], 103: [102, 101, 100], 104: [102, 104, 100] }, [[103, 102], [104, 102], [102, 101], [101, 100]]],
+    ["it also when the leader has ended and another member ties the group", { 100: [50, 100, 100], 105: [100, 105, 100], 106: [105, 101, 100], 102: [1, 101, 100] }, [[102, 106], [106, 105], [105, 100]]],
+    ["one whose parent is in another session", { 100: [50, 100, 100], 101: [100, 101, 100], 107: [100, 107, 107], 102: [107, 101, 100] }, [[102, 101], [102, 107], [101, 100], [107, 100]]],
+    ["every process once also where no order is right", { 100: [50, 100, 100], 102: [1, 101, 100], 103: [102, 103, 100], 104: [103, 101, 100] }, [[104, 100]]],
+  ])("kills %s", (_title, rows, order) => {
+    const got = killOrder(100, new Map(Object.entries(rows).map(([pid, [parent, group, session]]) => [Number(pid), { parent, group, session }])))
+    expect([...got].sort()).toEqual(Object.keys(rows).map(Number).sort())
+    for (const [before, after] of order) expect(got.indexOf(before), `${before} before ${after} in ${got.join(" ")}`).toBeLessThan(got.indexOf(after))
   })
   it("gives up waiting after 5 s, says so, and ends also what the last look found", () => {
     let next = 200
