@@ -16,6 +16,7 @@ touches:
   - "packages/tsir/test/built-ins-that-cannot-throw.test.ts"
   - "packages/drt/test/compile-cache.test.ts"
   - "tests/vitest-projects.test.ts"
+  - "packages/smt/test/solver-memory.test.ts"
 kpis: []
 adrs: []
 evidence: []
