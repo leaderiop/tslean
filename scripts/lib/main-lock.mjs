@@ -56,7 +56,8 @@ const ownerOf = (text) => {
 /** Takes the lock of a dead owner over. False when another process was first. */
 function takeOver(primary, lock, dead, say) {
   const { who, what, pid } = ownerOf(dead)
-  const left = [...(existsSync(path.join(primary, ".git", "index.lock")) ? [".git/index.lock"] : []), ...git(primary, "status", "--porcelain", "--untracked-files=no").split("\n").filter((line) => line !== "")]
+  // Without `--no-optional-locks` the status takes `index.lock` for a moment, and another waiter would see an unfinished command in it (T-P6-460).
+  const left = [...(existsSync(path.join(primary, ".git", "index.lock")) ? [".git/index.lock"] : []), ...git(primary, "--no-optional-locks", "status", "--porcelain", "--untracked-files=no").split("\n").filter((line) => line !== "")]
   if (left.length > 0) throw new LockRefused(`${lock} was left by ${who} (${what}), whose process ${pid} is gone, and the primary checkout is not clean: ${left.map((line) => line.trim()).join(", ")}. Put it right, then remove the lock`)
   const mine = path.join(lock, `dead-${process.pid}-${randomBytes(4).toString("hex")}`)
   try {

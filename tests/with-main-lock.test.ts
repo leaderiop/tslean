@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -201,6 +201,23 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     expect(existsSync(lock)).toBe(false)
   })
 
+  it("a takeover looks at the primary checkout without a lock on the index, which another waiter would take for an unfinished command", async () => {
+    const { end } = await killed()
+    end()
+    // Git runs this hook when it has written the index, which it does under `index.lock`; `git status` writes it when a time stamp is stale.
+    const hooks = path.join(dir, "hooks")
+    mkdirSync(hooks)
+    writeFileSync(path.join(hooks, "post-index-change"), `#!/bin/sh\ntouch '${dir}/index-written'\n`, { mode: 0o755 })
+    git(primary, "config", "core.hooksPath", hooks)
+    utimesSync(path.join(primary, "tracked"), 1, 1)
+    const { status, stderr } = run(words("second", "--", "true"))
+    expect(status, stderr).toBe(0)
+    expect(stderr).toContain("took over the lock of first")
+    expect(existsSync(path.join(dir, "index-written"))).toBe(false)
+    spawnSync("git", ["status"], { cwd: primary })
+    expect(existsSync(path.join(dir, "index-written")), "a plain git status writes the index here").toBe(true)
+  })
+
   it("kill -9 of the owner, and ten wait: one takes over, and there is never more than one", async () => {
     const { end } = await killed()
     end()
@@ -219,7 +236,7 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     const live = JSON.stringify({ ...owner(), who: "faster", pid: process.pid, procStart: undefined, group: undefined })
     const bin = path.join(dir, "bin")
     mkdirSync(bin)
-    writeFileSync(path.join(bin, "git"), `#!/bin/sh\n[ "$1" = status ] && echo '${live}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
+    writeFileSync(path.join(bin, "git"), `#!/bin/sh\ncase " $* " in *" status "*) false ;; esac || echo '${live}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
     const { status, stderr } = spawnSync("node", ["scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "1", "--", "touch", path.join(dir, "ran")], { cwd: work, encoding: "utf8", env: { ...env, PATH: `${bin}:${env.PATH}` } })
     expect(status, stderr).toBe(3)
     expect(stderr).toContain("is still held by faster")
@@ -247,7 +264,7 @@ syncBuiltinESMExports()
 `)
     const bin = path.join(dir, "bin")
     mkdirSync(bin)
-    writeFileSync(path.join(bin, "git"), `#!/bin/sh\n[ "$1" = status ] && echo '${JSON.stringify(live)}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
+    writeFileSync(path.join(bin, "git"), `#!/bin/sh\ncase " $* " in *" status "*) false ;; esac || echo '${JSON.stringify(live)}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
     const { status, stderr } = spawnSync("node", ["--import", hook, "scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "1", "--", "touch", path.join(dir, "ran")], { cwd: work, encoding: "utf8", env: { ...env, PATH: `${bin}:${env.PATH}` } })
     expect(status, stderr).toBe(3)
     expect(owner()).toMatchObject({ who: "faster", group: process.pid })
