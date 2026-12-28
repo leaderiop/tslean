@@ -35,6 +35,9 @@ const lines = (n: number, line: (i: number) => string): string => Array.from({ l
 const V = "interface V { v: number }\n"
 const FN = "export type F = (n: number) => number\nexport const f = (n: number): number => n\n"
 const body = (n: number, line: (i: number) => string): string => `${V}export function all(o: V): number { let s = 0\n${lines(n, line)}return s }\n`
+/** `n` locals that start with `init`; then each takes what the next one is, so that `last` goes back over all of them, against the order of the statements. */
+const againstOrder = (n: number, type: string, init: string, last: string): string =>
+  lines(n, (i) => `let a${i}: ${type} = ${init}`) + lines(n, (i) => `a${i} = ${i === n - 1 ? last : `a${i + 1}`}`)
 /** The programs, by their length. `emits`: how many declarations of one of length `n` are emitted. */
 /* `from`: the shorter of the two lengths, where 60 is too short to tell. */
 const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; readonly emits: (n: number) => number; readonly from?: number }>> = {
@@ -62,6 +65,9 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "constants that name the one before, each called": { of: (n) => FN + lines(n, (i) => `export const c${i}: F = ${i === 0 ? "f" : `c${i - 1}`}\nexport function g${i}(n: number): number { return c${i}(n) }`), emits: (n) => 2 * n + 1 },
   "locals that name the one before, each called": { of: (n) => `${FN}export function all(n: number): number { let s = 0\n${lines(n, (i) => `const c${i}: F = ${i === 0 ? "f" : `c${i - 1}`}; s = s + c${i}(n)`)}return s }`, emits: (n) => (n > 200 ? 1 : 2), from: 240 },
   "functions that answer what the one before answers, each called": { of: (n) => FN + lines(n, (i) => `export function m${i}(): F { return ${i === 0 ? "f" : `m${i - 1}()`} }\nexport function g${i}(n: number): number { const h = m${i}(); return h(n) }`), emits: (n) => 2 * n + 1, from: 240 },
+  // Lean refuses the longer ones at their name; what is counted is all before that.
+  "locals that take what the next one is, first to last": { of: (n) => `${V}export function all(o: V, p: V): number { ${againstOrder(n, "V", "p", "o")}return a0.v }`, emits: (n) => (n < 199 ? 2 : 1), from: 200 },
+  "locals that take the function the next one holds, first to last": { of: (n) => `${FN}export function all(g: F, n: number): number { if (n <= 0) return g(n)\n${againstOrder(n, "F", "f", "g")}return all(a0, n - 1) }`, emits: () => 2, from: 200 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 

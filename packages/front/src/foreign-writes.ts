@@ -13,7 +13,7 @@
  * A module constant that holds an object is state for every module that can reach it, from the end of the module's load. It has one
  * entry, at the constant, when its module exports it or the program gives it away; every reader's claim lists that entry, as it
  * reaches the constant. */
-import { deeper, exprParts, idName, placeExprs, pushAll, typeTable, walked, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
+import { deeper, exprParts, idName, placeExprs, pushAll, settleFacts, typeTable, walked, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
 import { baseOfPlace, Reach, type Given } from "./foreign-reach.ts"
@@ -60,7 +60,7 @@ interface Root {
 }
 type Roots = ReadonlyMap<string, Root>
 const NONE: ReadonlyMap<string, Root> = new Map()
-const rootsOf = (roots: readonly Root[]): Roots => new Map(roots.map((root) => [root.kept === true ? `${root.id} kept` : root.id, root]))
+const rootsOf = (roots: readonly Root[]): Map<string, Root> => new Map(roots.map((root) => [root.kept === true ? `${root.id} kept` : root.id, root]))
 const union = (all: readonly Roots[]): Roots => {
   const some = all.filter((roots) => roots.size > 0)
   return some.length < 2 ? (some[0] ?? NONE) : new Map(some.flatMap((roots) => [...roots]))
@@ -590,7 +590,9 @@ class Reader {
   readonly #decl: Decl
   readonly #scope: Scope
   /** What each local can be, whatever the order. */
-  readonly #env = new Map<string, Roots>()
+  readonly #env = new Map<string, Map<string, Root>>()
+  /** The values of a name that the flow being followed has not met, while they are found out ({@link #bindAll}). */
+  #newOf: ((id: string) => Roots) | undefined
   /** Where each value was got: read there, it is as it was. */
   readonly #births = new Map<string, State>()
   readonly #points = new Map<string, Point>()
@@ -621,7 +623,7 @@ class Reader {
   }
   *#summary(): Walk<Summary> {
     const body = bodyOf(this.#decl)
-    yield* this.#bindAll(body)
+    this.#bindAll(body)
     if ("params" in this.#decl) for (const p of this.#decl.params) this.#births.set(p.id, START)
     if (isExpr(body)) {
       yield* this.#expr(body, START)
@@ -653,7 +655,7 @@ class Reader {
 
   /* ---------------- what each name can be ---------------- */
 
-  *#bindAll(body: Body): Walk<void> {
+  #bindAll(body: Body): void {
     const flows: { readonly id: string; readonly from: TsirExpr; readonly kept: boolean }[] = []
     const flow = (id: string | undefined, from: TsirExpr, kept: boolean): void => void (id !== undefined && flows.push({ id, from, kept }))
     const literals: Body[] = []
@@ -690,17 +692,33 @@ class Reader {
         },
       })
     }
-    for (let grown = true; grown; ) {
-      grown = false
-      for (const { id, from, kept: written } of flows) {
-        const known = this.#env.get(id) ?? NONE
-        const roots = yield* this.#roots(from)
-        const next = union([known, written ? kept(roots) : roots])
-        if (next.size === known.size) continue
-        this.#env.set(id, next)
-        grown = true
+    // A name can take its values against the order of the statements (T-P6-536). Each flow is followed again when a name it reads has
+    // more of them, and only with those: what an expression can be of several values is what it can be of each.
+    const values = new Map([...this.#env].map(([id, roots]): [string, [string, Root][]] => [id, [...roots]]))
+    const met = new Map(flows.map((one) => [one, new Map<string, number>()] as const))
+    settleFacts<(typeof flows)[number], string>(flows, (one, reads) => {
+      const before = met.get(one)!
+      const read = new Map<string, number>()
+      this.#newOf = (id) => {
+        reads(id)
+        const all = values.get(id) ?? []
+        read.set(id, all.length)
+        return new Map(all.slice(before.get(id)))
       }
-    }
+      const roots = walked(this.#roots(one.from))
+      for (const [id, count] of read) before.set(id, count)
+      const known = this.#env.get(one.id) ?? new Map<string, Root>()
+      const more = [...(one.kept ? kept(roots) : roots).entries()].filter(([key]) => !known.has(key))
+      if (more.length === 0) return []
+      // The values of a name are its own map: `#roots` can answer the one of another name.
+      this.#env.set(one.id, known)
+      const all = values.get(one.id)
+      if (all === undefined) values.set(one.id, more)
+      else pushAll(all, more)
+      for (const [key, root] of more) known.set(key, root)
+      return [one.id]
+    })
+    this.#newOf = undefined
   }
 
   /** Whether a parameter of this type is a value other code can write. What a given computation answers is assumed not to change
@@ -736,7 +754,7 @@ class Reader {
     if (shape.allocates && !this.#all.holds(expr.type)) return NONE
     const parts: Roots[] = []
     for (const source of shape.sources) {
-      if (source.k === "local" || source.k === "captured") parts.push(this.#env.get(source.local) ?? NONE)
+      if (source.k === "local" || source.k === "captured") parts.push(this.#newOf?.(source.local) ?? this.#env.get(source.local) ?? NONE)
       else if (source.k !== "opaque") parts.push(yield* this.#roots(source.of))
     }
     if (expr.k === "yieldStar") parts.push(this.#got(expr))

@@ -151,17 +151,14 @@ class DeadFunctions {
   #keepReached(fn: TsirFunction): void {
     const group = recursiveGroups(this.#program, this.#program.declaration(String(fn.id))!.module).get(String(fn.id)) ?? []
     const reached = new Set([...group, ...fn.params.map((p) => String(p.id)).filter((id) => this.#holders.has(id))])
-    const given: (readonly [string, ReadonlySet<string>])[] = []
+    const given = new Map([...this.#holders.keys()].map((id) => [id, [] as string[]] as const))
     walkStmts(fn.body, {
       stmt: (s) => {
-        if (s.k === "let" && s.init !== null) given.push([String(s.id), namedIn(s.init)])
-        else if (s.k === "assign") given.push([rootOf(s), namedIn(s.value)])
+        if (s.k === "let" && s.init !== null) pushAll(given.get(String(s.id)) ?? [], [...namedIn(s.init)])
+        else if (s.k === "assign") pushAll(given.get(rootOf(s)) ?? [], [...namedIn(s.value)])
       },
     })
-    for (let before = -1; before !== reached.size; ) {
-      before = reached.size
-      for (const [id, value] of given) if (this.#holders.has(id) && !value.isDisjointFrom(reached)) reached.add(id)
-    }
+    addReaching(reached, given.keys(), (id) => given.get(id)!)
     for (const id of this.#holders.keys()) if (!reached.has(id)) this.#holders.delete(id)
   }
 
@@ -188,10 +185,11 @@ class DeadFunctions {
         } else if (s.k === "assign") given.push([rootOf(s), s.value])
       },
     })
-    for (let before = -1; before !== this.#there.size; ) {
-      before = this.#there.size
-      for (const [id, value] of given) if (value === null || !this.#isThere(value)) this.#there.delete(id)
-    }
+    const names = new Map([...this.#there].map((id) => [id, [] as string[]] as const))
+    for (const [id, value] of given) if (value?.k === "var") names.get(id)?.push(String(value.ref))
+    // What is given a value that is not there, and what is given one of those.
+    const missing = new Set(given.filter(([, value]) => value === null || !this.#isThere(value)).map(([id]) => id))
+    for (const id of addReaching(missing, names.keys(), (local) => names.get(local)!)) this.#there.delete(id)
   }
 
   /** Whether the value of `e` is a list or a record in Node, whatever its type claims, so that a member can be read of it. Only what is

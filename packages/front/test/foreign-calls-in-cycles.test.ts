@@ -7,6 +7,7 @@ import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
 import { extractProgram } from "../src/extract.ts"
 import { foreignWriteAssumptions } from "../src/foreign-writes.ts"
 import { programConfig } from "./support/program-config.ts"
+import { callsMade } from "./support/calls-made.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 
 shareChecker()
@@ -268,4 +269,33 @@ export function reads(): number { return same.v + looped.v + beside.v + through.
     expect(small).toBeGreaterThan(25)
     steps(await programOf({ index: source(100) }), 5 * small)
   }, 120_000)
+})
+
+/** T-P6-536: what a local can be is found with a visit for each change, whatever the order of the statements. */
+describe("values that come to a local against the order of the statements", () => {
+  /** The values that `ask` reads too late, as its entries name them. */
+  const readLate = async (body: string): Promise<readonly string[]> => {
+    const program = await programOf({ m: `${TYPES}export function ask(o: V, p: V, q: V, g: () => void): number { ${body} }\n` })
+    const found = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined, () => ({ writers: [], whole: true }))
+    return [...new Set([...found.values()].flat().flatMap((a) => /the parameter `(\w)`/.exec(JSON.stringify(a))?.[1] ?? []))].sort()
+  }
+  it.each([
+    ["one after the other, each a round later", "let a: V = { v: 0 }; let b: V = { v: 1 }; let c: V = { v: 2 }; a = b; b = c; c = o; c = p; g(); return a.v", ["o", "p"]],
+    ["one of them in the first round", "let a: V = { v: 0 }; let b: V = q; let c: V = { v: 2 }; a = b; b = c; c = o; b = p; g(); return a.v", ["o", "p", "q"]],
+    ["round a circle", "let a: V = q; let b: V = { v: 1 }; let c: V = { v: 2 }; a = b; b = c; c = a; c = o; g(); return b.v", ["o", "q"]],
+    ["of a choice between two", "let a: V = { v: 0 }; let b: V = { v: 1 }; let c: V = { v: 2 }; a = b.v > 0 ? b : c; b = c; c = o; b = p; g(); return a.v", ["o", "p"]],
+    ["and not to the one that hands on", "let a: V = { v: 0 }; let b: V = { v: 1 }; a = o; a = b; g(); return b.v", []],
+  ])("%s", async (_, body, values) => {
+    expect(await readLate(body)).toEqual(values)
+  }, 60_000)
+
+  it("a step for each object a local can be, and not for each time it is asked", async () => {
+    // Each local has an object of its own, so the last can be one and the first all of them: 16 times as many for four times the locals.
+    const steps = async (n: number): Promise<number> => {
+      const program = await programOf({ m: `${TYPES}export function f(o: V): number { ${range(n).map((i) => `let a${i}: V = { v: ${i} }; `).join("")}${range(n).map((i) => `a${i} = ${i === n - 1 ? "o" : `a${i + 1}`}; `).join("")}return a0.v }\n` })
+      return callsMade(() => foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined, () => ({ writers: [], whole: true })))
+    }
+    const [few, many] = [await steps(50), await steps(200)]
+    expect(many / few).toBeLessThan(17)
+  }, 60_000)
 })

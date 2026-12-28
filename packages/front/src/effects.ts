@@ -1,4 +1,4 @@
-import { addReaching, clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, initialisersIn, isPrimitiveType, programTypeTable, settle, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
+import { addReaching, clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, initialisersIn, isPrimitiveType, programTypeTable, settle, settleFacts, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinCallThrows, builtinRef, type ThrowContext, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { findReceiverMutations } from "./lower/receiver-mutation.ts"
 import { programFreshResults } from "./ownership/local.ts"
@@ -294,7 +294,9 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
   const flow = (expr: TsirExpr): Reach => flowOf(expr, fresh)
   const is = new Map<LocalId, Set<LocalId>>()
   const holds = new Map<LocalId, Set<LocalId>>()
-  let changed = false
+  /** The locals that a visit gave something new to, and what it is told each local it asks for (`settleFacts`). */
+  let changed: LocalId[] = []
+  let asked: ((local: LocalId) => void) | undefined
   const add = (map: Map<LocalId, Set<LocalId>>, local: LocalId, values: ReadonlySet<LocalId>): void => {
     if (params.has(local)) return // a parameter's own storage and contents are the parameter
     let set = map.get(local)
@@ -305,14 +307,14 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
     for (const value of values) {
       if (!set.has(value)) {
         set.add(value)
-        changed = true
+        changed.push(local)
       }
     }
   }
   /** The parameters a local's value IS (part of): a parameter is itself. */
-  const isParams = (root: LocalId): ReadonlySet<LocalId> => (params.has(root) ? new Set([root]) : (is.get(root) ?? NONE))
+  const isParams = (root: LocalId): ReadonlySet<LocalId> => (asked?.(root), params.has(root) ? new Set([root]) : (is.get(root) ?? NONE))
   /** The parameters reached from a local's value: what it is, and what it holds. */
-  const reachParams = (root: LocalId): ReadonlySet<LocalId> => (params.has(root) ? new Set([root]) : union(is.get(root) ?? NONE, holds.get(root) ?? NONE))
+  const reachParams = (root: LocalId): ReadonlySet<LocalId> => (asked?.(root), params.has(root) ? new Set([root]) : union(is.get(root) ?? NONE, holds.get(root) ?? NONE))
   /** A flow in terms of parameters: what the value is part of, what it holds. */
   const resolve = (flow: Reach): { readonly is: Set<LocalId>; readonly holds: Set<LocalId> } => ({
     is: unionAll([...[...flow.same].map(isParams), ...[...flow.part].map(reachParams)]),
@@ -338,39 +340,54 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
     },
   })
 
-  // Aliases, to a fixpoint (monotone over a finite set of parameters).
-  do {
-    changed = false
-    walkStmts(statements, {
-      stmt: (statement) => {
-        if (statement.k === "let" && statement.init !== null) bind(statement.id, flow(statement.init))
-        if (statement.k === "assign") {
-          const { root, depth } = placeRootAndDepth(statement.target)
-          const value = flow(statement.value)
-          if (depth === 0) bind(root, value)
-          else add(holds, root, reachOf(value))
-        }
-        // An element of the iterable is a part of it.
-        if (statement.k === "forOf") bind(statement.binding, { same: NONE, part: rootsOf(flow(statement.iterable)), holds: NONE })
-        if (statement.k === "try" && statement.catchBinding !== null) add(is, statement.catchBinding, params)
-      },
-      expr: (expr) => {
-        const call = writeCallOf(expr)
-        if (call !== undefined && call.operand !== null) {
-          // The written operand may now hold every other operand of the call.
-          const operand = rootsOf(flow(call.operand))
-          const others = exprParts(expr).filter((part) => !Array.isArray(part) && part !== call.operand) as TsirExpr[]
-          const stored = unionAll(others.map((other) => reachOf(flow(other))))
+  // Aliases, to a fixpoint (monotone over a finite set of parameters): what each statement and expression hands on, in their order, and
+  // again when a local it asks for has changed (T-P6-536).
+  const steps: (() => void)[] = []
+  const binds = (local: LocalId, from: Reach): void => void steps.push(() => bind(local, from))
+  walkStmts(statements, {
+    stmt: (statement) => {
+      if (statement.k === "let" && statement.init !== null) binds(statement.id, flow(statement.init))
+      if (statement.k === "assign") {
+        const { root, depth } = placeRootAndDepth(statement.target)
+        const value = flow(statement.value)
+        if (depth === 0) binds(root, value)
+        else steps.push(() => add(holds, root, reachOf(value)))
+      }
+      // An element of the iterable is a part of it.
+      if (statement.k === "forOf") binds(statement.binding, { same: NONE, part: rootsOf(flow(statement.iterable)), holds: NONE })
+      if (statement.k === "try" && statement.catchBinding !== null) {
+        const caught = statement.catchBinding
+        steps.push(() => add(is, caught, params))
+      }
+    },
+    expr: (expr) => {
+      const call = writeCallOf(expr)
+      if (call !== undefined && call.operand !== null) {
+        // The written operand may now hold every other operand of the call.
+        const operand = rootsOf(flow(call.operand))
+        const others = (exprParts(expr).filter((part) => !Array.isArray(part) && part !== call.operand) as TsirExpr[]).map(flow)
+        steps.push(() => {
+          const stored = unionAll(others.map(reachOf))
           for (const root of operand) add(holds, root, stored)
-        }
-        if (expr.k === "lambda") {
-          const host = directCallbacks.get(expr)
-          const received = host === undefined ? params : unionAll(exprParts(host).filter((part) => !Array.isArray(part)).map((part) => reachOf(flow(part as TsirExpr))))
-          for (const param of expr.params) add(is, param.id, received)
-        }
-      },
-    })
-  } while (changed)
+        })
+      }
+      if (expr.k === "lambda") {
+        const host = directCallbacks.get(expr)
+        const received = host === undefined ? undefined : exprParts(host).filter((part) => !Array.isArray(part)).map((part) => flow(part as TsirExpr))
+        steps.push(() => {
+          const values = received === undefined ? params : unionAll(received.map(reachOf))
+          for (const param of expr.params) add(is, param.id, values)
+        })
+      }
+    },
+  })
+  settleFacts<() => void, LocalId>(steps, (step, reads) => {
+    changed = []
+    asked = reads
+    step()
+    return changed
+  })
+  asked = undefined
 
   const direct = new Set<LocalId>()
   const sites = new Map<TsirStmt | TsirExpr, ReadonlySet<LocalId>>()

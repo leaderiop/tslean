@@ -90,19 +90,24 @@ export function mentionedFirst(roots: Iterable<string>, mentions: (node: string)
  * their last visit; every other visit would change nothing. So the changes come in the order of the full rounds, and the cost
  * grows with the reads and not with the nodes times the length of a chain. */
 export function settle<N>(nodes: Iterable<N>, visit: (node: N, reads: (other: N) => void) => boolean): void {
+  settleFacts<N, N>(nodes, (node, reads) => (visit(node, reads) ? [node] : []))
+}
+
+/** {@link settle} where the facts are not the nodes' own: `visit` calls `reads` with each fact it asks for, and answers those that changed. */
+export function settleFacts<N, F>(nodes: Iterable<N>, visit: (node: N, reads: (fact: F) => void) => Iterable<F>): void {
   const order = [...new Set(nodes)]
-  const indexOf = new Map(order.map((node, i) => [node, i] as const))
-  const readers = order.map(() => new Set<number>())
+  const readers = new Map<F, Set<number>>()
   let round = new Queue(order.map((_, i) => i))
   for (let next = new Queue([]); round.size > 0; round = next, next = new Queue([])) {
     for (let at = round.take(); at !== undefined; at = round.take()) {
       const reader = at
-      const changed = visit(order[reader]!, (other) => {
-        const read = indexOf.get(other)
-        if (read !== undefined) readers[read]!.add(reader)
+      const changed = visit(order[reader]!, (fact) => {
+        const known = readers.get(fact)
+        if (known === undefined) readers.set(fact, new Set([reader]))
+        else known.add(reader)
       })
       // One before it, or itself, had its turn in this round.
-      if (changed) for (const one of readers[reader]!) (one > reader ? round : next).add(one)
+      for (const fact of changed) for (const one of readers.get(fact) ?? []) (one > reader ? round : next).add(one)
     }
   }
 }

@@ -42,6 +42,12 @@ describe("paramMutationFacts: aliases are resolved to a fixpoint", () => {
     expect(facts.direct).toEqual([P])
   })
 
+  it("an element is a part of what its container is given only later, through another local (T-P6-536)", () => {
+    const [E, W, Y] = [id("e"), id("w"), id("y")]
+    const facts = paramMutationFacts([binding(W, objectOf()), forOf(E, v(W), [assign(at(E, "n"), lit(1))]), assign(at(W, "inner"), v(Y)), assign(at(Y), v(P))], [P, Q])
+    expect(facts.direct).toEqual([P])
+  })
+
   it("a whole-local assignment makes the local the parameter; a write to its own slot mutates it", () => {
     const B = id("b")
     const facts = paramMutationFacts([binding(B, arrayOf()), assign(at(B), v(P)), assign(at(B, "n"), lit(1))], [P])

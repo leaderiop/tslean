@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { describe, expect, it } from "vitest"
-import type { TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { describe, expect, it, vi } from "vitest"
+import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { callsMade } from "../../front/test/support/calls-made.ts"
 import { withoutDeadFunctions } from "../src/dead-functions.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
@@ -248,6 +249,34 @@ theorem down_spec {ε : Type} (k : Nat) (h : JsNum.safeInt k) :
     const body = (name: string): string => new RegExp(`^def ${name} [^]*?(?=^(?:def|partial_fixpoint|end|mutual|tsl_monotone)\\b)`, "m").exec(text)![0]
     expect(body("keptAsIs")).toContain("(TsLean.JsNum.int 41)")
     expect(body("unreadLists")).toContain("let _ ← TsLean.JsNum.gt n (TsLean.JsNum.int 1)")
+  })
+
+  it("lists of functions that go from local to local against the order of the statements: four times as many take four times the steps", async () => {
+    const span = { file: "m.ts", start: 0, end: 0, line: 1, column: 1 }
+    const NUM: TsirType = { k: "num" }
+    const LIST: TsirType = { k: "array", elem: { k: "fn", params: [NUM], result: NUM, throws: null }, readonly: true }
+    const list = (ref: `l:${string}`): TsirExpr => ({ k: "var", ref, type: LIST, span })
+    /** `let a0: F[] = []; …; a0 = a1; …; an = g; return f(a0)`: what `g` holds is told of one more local by each statement before. */
+    const steps = async (n: number): Promise<{ readonly calls: number; readonly compared: number }> => {
+      const body: TsirStmt[] = [
+        ...Array.from({ length: n }, (_, i): TsirStmt => ({ k: "let", id: `l:a${i}`, name: `a${i}`, mutable: true, type: LIST, init: { k: "array", items: [], type: LIST, span } })),
+        ...Array.from({ length: n }, (_, i): TsirStmt => ({ k: "assign", target: { k: "local", local: `l:a${i}` }, value: list(i === n - 1 ? "l:g" : `l:a${i + 1}`) })),
+        { k: "return", value: { k: "call", callee: "v:m.ts#f", args: [list("l:a0")], type: NUM, span } },
+      ]
+      const fn = { id: "v:m.ts#f", name: "f", exported: true, typeParams: [], params: [{ id: "l:g", name: "g", type: LIST }], result: NUM, throws: null, effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }, ownership: null, specs: null, span, body } as unknown as TsirFunction
+      const program = indexProgram([{ path: "m.ts", types: [], functions: [fn], constants: [], externals: [], assumptions: [] }])
+      const compared = vi.spyOn(Set.prototype, "isDisjointFrom")
+      try {
+        const calls = await callsMade(() => withoutDeadFunctions(fn, program))
+        return { calls, compared: compared.mock.calls.length }
+      } finally {
+        compared.mockRestore()
+      }
+    }
+    const [few, many] = [await steps(100), await steps(400)]
+    expect(few.calls).toBeGreaterThan(400)
+    expect(many.calls / few.calls).toBeLessThan(5)
+    expect(many.compared).toBeLessThanOrEqual(5 * few.compared)
   })
 
   it("a function that is given on along many ways is read once", { timeout: 60000 }, async () => {

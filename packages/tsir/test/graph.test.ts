@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addReaching, deeper, mentionedFirst, settle, stronglyConnected, walked } from "../src/graph.ts"
+import { addReaching, deeper, mentionedFirst, settle, settleFacts, stronglyConnected, walked } from "../src/graph.ts"
 import type { Walk } from "../src/graph.ts"
 
 /** T-P6-410: the walks over calls and types answer what the plain ones answer, in the same order, with a step for each edge and
@@ -145,6 +145,44 @@ describe("walks over calls and types", () => {
       return left-- > 0
     })
     expect(visits).toEqual(["a", "b", "a", "a", "a"])
+  })
+})
+
+describe("settleFacts", () => {
+  /** What each name holds, in the order it is found: `[name, from]` gives the name all that the other one holds. */
+  const held = (flows: readonly (readonly [string, string])[], find: (visit: (flow: readonly [string, string], reads: (name: string) => void) => string[]) => void): unknown => {
+    const holds = new Map([["n0", new Set(["n0"])], ["n1", new Set(["n1"])]])
+    find(([name, from], reads) => {
+      reads(from)
+      const own = holds.get(name) ?? new Set<string>()
+      const size = own.size
+      for (const one of holds.get(from) ?? []) own.add(one)
+      holds.set(name, own)
+      return own.size > size ? [name] : []
+    })
+    return [...holds].map(([name, all]) => [name, [...all]])
+  }
+  it("names that several flows give values to hold what the rounds find, in their order", () => {
+    let late = 0
+    for (const graph of graphs(4000)) {
+      const flows = [...graph].flatMap(([name, others]) => others.map((other) => [name, other] as const))
+      let rounds = 0
+      const plain = held(flows, (visit) => {
+        for (let changed = true; changed; rounds++) {
+          changed = false
+          for (const flow of flows) if (visit(flow, () => undefined).length > 0) changed = true
+        }
+      })
+      if (rounds > 2) late++
+      expect(held(flows, (visit) => settleFacts(flows, visit))).toEqual(plain)
+    }
+    expect(late).toBeGreaterThan(100)
+  })
+  it("a visit for each change, however many flows a name has", () => {
+    const flows = [...range(1000).map((i) => [`n${i + 2}`, `n${i + 3}`] as const), ["n1002", "n0"] as const]
+    let visits = 0
+    held(flows, (visit) => settleFacts(flows, (flow, reads) => (visits++, visit(flow, reads))))
+    expect(visits).toBeLessThanOrEqual(2 * flows.length)
   })
 })
 

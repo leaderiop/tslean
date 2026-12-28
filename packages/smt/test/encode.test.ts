@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { encodeFunction } from "../src/encode.ts"
+import { encodeFunction, recordDeclsOf } from "../src/encode.ts"
 
 const STR = { k: "str" } as TsirType
 const NUM = { k: "num" } as TsirType
@@ -190,6 +190,26 @@ describe("encodeFunction", () => {
     } as unknown as TsirModule
     const { script } = encodeFunction(mod, "one", 3)
     expect([...script.matchAll(/\(declare-datatypes \(\(\|rec:t:ledger#(\w+)\|/g)].map((match) => match[1])).toEqual(["Inner", "Middle", "Outer"])
+  })
+
+  it("declares records that each hold the next one with a step for each, in the order in which they can be declared", () => {
+    let read = 0
+    const chain = (n: number): TsirModule => ({
+      ...transferModule,
+      types: Array.from({ length: n }, (_, i) => ({ k: "record" as const, id: `t:m#R${i}`, name: `R${i}`, exact: true, get fields() {
+        read++
+        return [{ name: "n", type: i === n - 1 ? NUM : ({ k: "ref", decl: `t:m#R${i + 1}` } as TsirType), optional: false }]
+      } })),
+    })
+    expect([...recordDeclsOf(chain(4)).keys()]).toEqual(["t:m#R3", "t:m#R2", "t:m#R1", "t:m#R0"])
+    read = 0
+    expect(recordDeclsOf(chain(1000)).size).toBe(1000)
+    expect(read).toBeLessThan(10_000)
+  })
+
+  it("a record that holds itself, or one that does, has no declaration", () => {
+    const record = (name: string, holds: string) => ({ k: "record", id: `t:m#${name}`, name, exact: true, fields: [{ name: "n", type: { k: "ref", decl: `t:m#${holds}` }, optional: false }] })
+    expect(recordDeclsOf({ ...transferModule, types: [record("A", "B"), record("B", "A"), record("C", "A")] } as unknown as TsirModule).size).toBe(0)
   })
 
   it("declares record datatypes with qualified selectors", () => {

@@ -1,7 +1,7 @@
-import { eachNodeOnce, pushAll } from "@ts-lean/tsir"
+import { eachNodeOnce, pushAll, settleFacts } from "@ts-lean/tsir"
 import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
-import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
+import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { specEnvironment } from "./bindings.ts"
 import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
@@ -349,7 +349,7 @@ export interface RecordDecl {
  * encoded subset (options, unions, maps, functions, bigint, …). */
 export function sortFor(
   type: TsirType,
-  records: ReadonlyMap<string, RecordDecl>,
+  records: Pick<ReadonlyMap<string, RecordDecl>, "get">,
   types: TypeTable,
 ): string | undefined {
   const resolved = types.resolve(type)
@@ -392,27 +392,23 @@ export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl>
   const types = programTypeTable([tsir])
   /** By the sort: the records in a value of it. The solver's smallest list is empty. */
   const sizes = new Map<string, number>()
-  let progress = true
-  while (progress) {
-    progress = false
-    for (const decl of tsir.types) {
-      if (decl.k !== "record" || map.has(decl.id)) continue
-      if (decl.fields.some((field) => field.optional)) continue
-      const fields: { name: string; sort: string }[] = []
-      for (const field of decl.fields) {
-        const sort = sortFor(field.type, map, types)
-        if (sort === undefined) break
-        fields.push({ name: field.name, sort })
-      }
-      if (fields.length !== decl.fields.length) continue
-      const sort = recordSortSymbol(decl.id)
-      const size = fields.reduce((sum, field) => sum + (sizes.get(field.sort) ?? 0), 1)
-      if (size > RECORD_TREE_LIMIT) continue
-      sizes.set(sort, size)
-      map.set(decl.id, { id: decl.id, name: decl.name, sort, fields, constants: new Map(decl.constants?.map(({ name, value }) => [name, value])) })
-      progress = true
+  // Each is tried again when a record it asks for has its declaration (T-P6-536).
+  settleFacts<TsirTypeDecl, string>(tsir.types, (decl, reads) => {
+    if (decl.k !== "record" || map.has(decl.id) || decl.fields.some((field) => field.optional)) return []
+    const known = { get: (id: string) => (reads(id), map.get(id)) }
+    const fields: { name: string; sort: string }[] = []
+    for (const field of decl.fields) {
+      const sort = sortFor(field.type, known, types)
+      if (sort === undefined) return []
+      fields.push({ name: field.name, sort })
     }
-  }
+    const sort = recordSortSymbol(decl.id)
+    const size = fields.reduce((sum, field) => sum + (sizes.get(field.sort) ?? 0), 1)
+    if (size > RECORD_TREE_LIMIT) return []
+    sizes.set(sort, size)
+    map.set(decl.id, { id: decl.id, name: decl.name, sort, fields, constants: new Map(decl.constants?.map(({ name, value }) => [name, value])) })
+    return [decl.id]
+  })
   return map
 }
 
