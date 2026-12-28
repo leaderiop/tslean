@@ -5,11 +5,9 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-001 |
-> | Revision | 1.0 |
-> | Effective Date | 2026-09-27 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-27): BEH-EL-001..004 give ADR-EL-007/008/009/011 their normative statements, invariants, and enforcement rows (CCR-EL-108). |
 
 _The library-level acceptance qualification applies to every behavior below:
 there is no user-visible CLI scenario yet — scenarios arrive with the

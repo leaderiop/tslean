@@ -5,15 +5,9 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-004 |
-> | Revision | 1.4 |
-> | Effective Date | 2026-12-01 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.4 (2026-12-27): CCR-EL-431 — T-P6-322: BEH-EL-016 states the ninth realm assumption (realm.9, the greatest sizes of the engine; EL-COMP-007 §10) among the verbatim notes, `a:realm.1` … `a:realm.9`. |
-> | Change History | 1.3 (2026-12-19): CCR-EL-314 — T-P6-54: BEH-EL-016 states the eighth realm assumption (realm.8, local time; H-17, EL-COMP-007 §10) among the verbatim notes, `a:realm.1` … `a:realm.8`; BEH-EL-015 records a local-time member call of `Date` as the located reliance `a:realm.8.<name>.<n>`. |
-> | Change History | 1.2 (2026-12-18): CCR-EL-313 — T-P6-53: BEH-EL-013's local allocation that does not escape includes a local `Date` (D-17 decision 4, EL-COMP-007 revision 1.30 §4a): a `setTime` / `setUTC*` statement on an owned local `Date` is translated as the rebinding of its one owner, and a setter whose `Date` another name, a closure or the caller can observe stays `TSL-E313`, never modelled as a copy. |
-> | Change History | 1.1 (2026-12-18): CCR-EL-312 — T-P6-52: BEH-EL-016 states the seventh realm assumption (realm.7, `Date` objects; H-17, EL-COMP-007 §10) among the verbatim notes, `a:realm.1` … `a:realm.7`; BEH-EL-015 records a member call on a `Date` that is not a fresh `new Date(…)` as the located reliance `a:realm.7.<name>.<n>`, and refuses a cast into `Date` of a value that is not one (TSL-E305). |
-> | Change History | 1.0 (2026-12-01): CCR-EL-263 — T-P3-09: BEH-EL-013..016 give ADR-EL-012 its normative statements (mutation translated only under proven unique ownership, identity only on primitive operands, reflection only over exact values or a declared exact boundary, the realm assumed out loud and its reflected operations refused), with INV-EL-013..015 and their enforcing gates, and their acceptance scenarios REQ-EL-011 BDD-S52..S56 (`features/ts_lean_extract.feature`, the real `ts-lean extract`). |
 
 _Previous: [003 — claim levels](./003-claim-levels.md)_
 

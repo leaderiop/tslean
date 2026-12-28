@@ -5,12 +5,10 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-URS |
-> | Revision       | 1.0 |
-> | Effective Date | 2026-09-22 |
+> | History | [the changes of the specification](CHANGES.md), and the rows before them |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | User Requirements Specification |
-> | Change History | 1.0 (2026-09-22): Seeded from the assurance case GXP-URS-01..12 (EL-COUNCIL-06 §2, baseline inspection GXP-FI-02); namespace retained per CCR-EL-001 (OP-2). |
 
 ---
 

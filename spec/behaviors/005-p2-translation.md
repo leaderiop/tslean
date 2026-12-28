@@ -5,12 +5,9 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-005 |
-> | Revision | 1.1 |
-> | Effective Date | 2026-12-01 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.1 (2026-12-01): CCR-EL-274 — T-P2-61: BEH-EL-018 no longer lists a carried local assigned inside a `Loop.run` loop of the `try` among the `TSL-E505` refusals (the loop runs at the carrying block's error type and is translated); `TSL-E505` keeps the two backward-function cases. |
-> | Change History | 1.0 (2026-12-01): CCR-EL-267 — T-P2-17: BEH-EL-017..020 give ADR-EL-010 and ADR-EL-013 their normative statements (a finite `for…of` is a Lean `for`, every other loop a `TsLean.Loop.run` whose non-termination is `none`; early exits are loop outcomes and the control flow no lowering preserves is refused `TSL-E504`/`TSL-E505`/`TSL-E506`/`TSL-E306`; the generated tree is the translator's and a hand-written file on it is never overwritten or deleted; no `axiom` or other trust in generated, library or PROVEN proof code), with INV-EL-016/017 (and the existing INV-EL-003) and their enforcing gates, and their acceptance scenarios REQ-EL-012 BDD-S57..S61 (`features/ts_lean_verify.feature`, the real `ts-lean verify`). |
 
 _Previous: [004 — Tier-1 ownership](./004-tier1-ownership.md)_
 

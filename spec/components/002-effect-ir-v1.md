@@ -5,11 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-002 |
-> | Revision       | 1.0 |
-> | Effective Date | 2026-09-23 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status         | Planning — non-normative (component record; normative surface via REQ citations) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-23): DP-M04 — the `elir/0` format written down: node inventory, determinism contract, versioning policy, golden corpus (CCR-EL-017). |
 
 The Effect IR (ELIR) is the serialized intermediate representation between the
 extractor (`src/extract.ts`) and the Lean emitter (`src/emitLean.ts`). This

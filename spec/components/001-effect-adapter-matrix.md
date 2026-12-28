@@ -5,13 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-001 |
-> | Revision       | 1.2 |
-> | Effective Date | 2026-09-23 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status         | Planning — non-normative (component record) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.2 (2026-12-18): CCR-EL-336 — T-P5-15 enforces the pin policy in the new pipeline: the `4.x` row is the specification of the governed range the Effect registry entries carry (`packageRange`, `packages/front/src/registry/effect.ts`), and a declaration of an `effect` package outside it (another major, no recorded version, no `package.json`) is refused with the located `TSL-E408` (EL-COMP-008), the new pipeline's form of E050; the `5.x` row says so. |
-> | Change History | 1.1 (2026-09-28): CCR-EL-140 — T-P5-01 adds the semantics pointer: this matrix remains the recognition/version-governance record; the Lean meaning of the recognized surface is normative in EL-COMP-011 (revision 1.0), and the two documents' division of authority is fixed there (§9: the matrix governs recognition, 011 governs meaning). |
-> | Change History | 1.0 (2026-09-23): Initial matrix — effect-4 adapter active (CCR-EL-015). |
 
 The recognition layer (`src/effect-adapter.ts`) is the single source of
 Effect-name truth for the extractor; DoD 10 fails any `Effect.*` comparison

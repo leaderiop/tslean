@@ -5,11 +5,9 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-003 |
-> | Revision | 1.1 |
-> | Effective Date | 2026-11-30 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.1 (2026-12-01): CCR-EL-257 — T-PS-24: BEH-EL-011 and the `ts-lean analyze`/`report` half of BEH-EL-010 gain their acceptance scenarios, REQ-EL-013 `features/ts_lean_analyze.feature` (BDD-F14, BDD-S46..S51), executed against the real CLI on `fixtures/analyze-claims/`; the T-PS-24 pointers are replaced by the scenario ids.<br>1.0 (2026-11-30): CCR-EL-255 — T-PS-09: BEH-EL-010..012 give ADR-EL-015 its normative statements (the five claim levels and their one judge, the untrusted solver whose counterexamples count only after replay, PROVEN only from the Lean kernel), with INV-EL-011/012 and their enforcing gates; the analyze/report scenarios are filed as T-PS-24. |
 
 The SMT lane (`@ts-lean/smt`, `ts-lean analyze`), the DRT lane
 (`ts-lean drt`), the Lean pipeline (`ts-lean verify`) and the assumption

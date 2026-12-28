@@ -5,12 +5,10 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-01 |
-> | Revision       | 1.0 |
-> | Effective Date | 2026-09-22 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
-> | Change History | 1.0 (2026-09-22): Initial release. URS series fixed as `GXP-URS-*` (council ratification OP-2, CCR-EL-001) — artifact 06 §2 citations remain valid without a renumber map. |
 
 _Previous: — | Next: [Definitions of Done](./definitions-of-done.md)_
 

@@ -5,11 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-003 |
-> | Revision       | 1.0 |
-> | Effective Date | 2026-09-23 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status         | Planning — non-normative (component record) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-23): Initial library — EffectLean.Core (CCR-EL-018). |
 
 ## Scope (v0)
 

@@ -5,12 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-004 |
-> | Revision       | 1.6 |
-> | Effective Date | 2026-09-23 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status         | Planning — non-normative (component record) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.6 (2026-12-27): CCR-EL-456 — T-P6-413: a type that `<Root>/Shapes.lean` holds for its module (EL-COMP-008, `TSL-E511`) has `leanFile`, and its `leanLine` is a line of that file. No other entry has the key. |
-> | Change History | 1.5 (2026-12-12): a monomorphized instance's entry carries `instanceOf`, its generic's source name (`tsir/0.11`, EL-COMP-005 §2), and the round trip looks for that name in the instance's span, which is the generic's node and never spells the instance's `f__<key>` (CCR-EL-297, T-P4-17). 1.4 (2026-12-11): a type entry takes its span from its TSIR declaration (`tsir/0.10`, EL-COMP-005 §2): `spanSource` is `tsir` for every entry, a synthesized type (an inline object type, a literal union, a variant record, an instantiation) is spanned at the earliest site the front end synthesized it at, the manifest's `typeSpans` no longer reach the maps, the round trip exempts a synthesized type from the identifier check and requires every type entry to carry its TSIR span (CCR-EL-293, T-P0-27). 1.3 (2026-10-04): the translator writes each module file and records every declaration's Lean line; `tsl-map/1` maps are built from the translator's per-declaration outcomes, not from the Lean text; a translator refusal row carries the outcome's code, detail and line (CCR-EL-194). 1.2 (2026-09-29): a translator refusal is a registered `TSL-E5NN` line in place of the declaration; refused functions are reported like refused constants (CCR-EL-159). 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
 
 Two traceability artifacts, both gate-checked (DoD 14):
 

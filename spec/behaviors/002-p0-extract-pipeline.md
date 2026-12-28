@@ -5,12 +5,9 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-002 |
-> | Revision | 1.1 |
-> | Effective Date | 2026-09-28 |
+> | History | [the changes of the specification](../CHANGES.md), and the rows before them |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.1 (2026-09-30): BEH-EL-007 names the accepted version range instead of the single `tsir/0` spelling: producers write `tsir/0.1`, readers accept exactly `tsir/0.1` and `tsir/0` and refuse other versions and unknown keys (EL-COMP-005 §8, CCR-EL-161). |
-> | Change History | 1.0 (2026-09-28): BEH-EL-005..009 give ADR-EL-002/003/004/005/006 their normative statements, invariants, and enforcement rows (CCR-EL-127). |
 
 The P0 half of the pipeline — `@ts-lean/front`, `@ts-lean/tsir`, `@ts-lean/cli`
 — is the first strangler-fig increment (ARCHITECTURE §5). These behaviors are
