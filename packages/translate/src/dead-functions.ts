@@ -1,4 +1,4 @@
-import { exprParts, metAgain, placeExprs, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { exprParts, placeExprs, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { constantBySpelling, formById } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirFunction, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { backwardModeOf } from "./backward-mode.ts"
@@ -191,7 +191,9 @@ class DeadFunctions {
    * given the function and is not taken out.) */
   #holdsFunction(type: TsirType, seen = new Set<string>(), met = new Set<object>()): boolean {
     const t = unaliased(type, { resolve: (id) => this.#program.facts.types.get(id) })
-    if (metAgain(t, met)) return false
+    // Every type, not only one that can double: an alias may hold itself in a list (`type J = readonly J[]`).
+    if (met.has(t)) return false
+    met.add(t)
     const inner = (next: TsirType): boolean => this.#holdsFunction(next, seen, met)
     switch (t.k) {
       case "fn":
