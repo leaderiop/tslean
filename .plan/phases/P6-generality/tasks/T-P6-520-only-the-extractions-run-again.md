@@ -72,3 +72,26 @@ A change that makes the front end slower or hungrier with the same output: the t
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T15:28Z · obj-O3-rev-409 · the design, for review by obj-O3-375; no code yet
+
+**Where the note is made.** In `extractProgram` of `packages/front/src/extract.ts`. The command line reaches it through `packages/cli/src/pipeline/extract.ts`, about 20 tests of `packages/translate` and two of `packages/smt` call it by `../../front/src/extract.ts`, and both ways end there. `extractProgram` of `lower/module.ts` is behind it and makes no note: a file that imports it runs.
+
+**What a note holds.** The request in the form of `packages/translate/test/support/recorded-program.ts` (T-P6-363): the tsconfig, the plain options, and for a program outside the repository all its files, since the test removes them. Its name is the hash of its content, so it is stored once. That file also takes the absolute paths out of a result. Beside it the hash of the whole result, or of the refusal: code, message and place of each error. The schema domains of the command line are part of the result; `extractProgram` makes them for a note by the same `schemaInputDomains`. A value that the canonical text cannot hold (a function, a map, a class) makes no hash, and the file runs.
+
+**No note is missing in silence.** Three checks, and each that fails makes the file run:
+1. *Each process that loaded the front end has said so.* A test can start a program with an environment of its own, so a variable that names the folder of the notes can be lost. The tracer sees every process: it gets one more line, the process that opened `packages/front/src/extract.ts`. Each of these must have written `loaded` at the import and `ended n` with the number of its requests; each request must have its result. A process that was killed has no `ended`.
+2. *Nobody took anything else of the front end.* The modules on the list of the test that are not of `packages/front` may import from it only `extractTypeValid`, `extractProgram` of `extract.ts`, `ProjectErrors`, `assertTypeValid` in the one place of the command line, and types. An import by `*`, `export *`, or of another name makes the file run. This is read from the texts, as `staticImports` does; the same reader as the guard in `scripts/check-extract-callers.mjs`, not a second one.
+3. *Only sources of the front end changed.* All that differs from the record is below `packages/front/src/`. One other input, and the file runs, as today.
+
+**What no check sees** is a list with a guard, as the task says: a test that times the front end, counts its queries, measures its memory, interrupts it or makes it fail on purpose, and one that looks at its standard output. `onLoaded`, `registry`, `reportOwnershipOnly` and `numberInputs` need no list: a request with one of them is no plain request.
+
+**When it is asked.** The records are looked up first, as today. For those that differ only below `packages/front/src/`, the requests are put together, each once, and extracted in worker processes, 8 at most, the memory of T-P6-363. A record counts when each of its requests gives the same hash. The answers are kept by the name of the program and the key of the front end's sources, so the gate and the check of main ask once.
+
+**The control in shadow mode.** The first run asks all noted programs with the sources unchanged. A hash that is another one there comes from the design (a path, an order, the time) and not from a change; until there is none, the 50 do not begin. After that the output says for each change: would count, or which request gave another result; and the file runs.
+
+**What it can bring, and the cost.** At most about 1,300 of the 4,266 elapsed seconds of T-P6-519; from it goes the extraction: 345 programs took 54 s with 8 threads on a loaded computer (T-P6-363). The programs of the command line are not among those 345 and are not counted yet. **The first step is that count**: requests, different programs, and their seconds, from one run with notes only. If the extraction costs more than half of what it saves in processor seconds, this task ends there with its numbers.
+
+**Order:** the note and the tracer's line; the count; the checks 1 to 3, each with its row; the shadow mode; nothing is skipped before 50 changes.
+
+**Questions to the reviewer.** Is the line of the tracer enough for a worker thread, which has the number of its process? I hold yes: the notes count requests per process, not per thread. And: may a note be made in a run that takes shared modules (T-P6-479)? The sources of the front end are still opened there, because the cache is asked by the text of the module; a row should hold that.
