@@ -9,6 +9,7 @@ import { type Branch, branchOf, git, joint, type Joint, put, started, until } fr
 const [A, B, C, D] = ["T-P0-02", "T-P0-03", "T-P0-04", "T-P0-05"] as const
 const all = (...branches: Branch[]): string[] => branches.map(({ task }) => branchOf(task))
 const land = (made: Joint, ...branches: Branch[]) => made.together("--merge", ...all(...branches))
+const goOn = (made: Joint, ...branches: Branch[]) => made.together("--merge", "--go-on", ...all(...branches))
 const a: Branch = { task: A, commits: [{ "a/one": "1" }, { "a/two": "1" }] }
 const b: Branch = { task: B, commits: [{ "b/one": "1" }] }
 const c: Branch = { task: C, commits: [{ "shared/one": "1" }] }
@@ -58,6 +59,79 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(land(made, upper, c, a).status).toBe(0)
     expect(made.landed().filter((line) => line.startsWith(A))).toEqual([`${A}: 1`, `${A}: 2`, `${A}: done`])
     expect(made.landed().at(-1)).toBe(trackers(C, A, B))
+  })
+
+  // T-P6-471. Each changes the line that the one below it wrote, so that an old copy of that one is a conflict.
+  const low: Branch = { ...a, commits: [{ "a/one": "1" }, { "a/one": "2" }] }
+  const middle: Branch = { ...b, on: A, commits: [{ "a/one": "3" }] }
+  const top: Branch = { ...c, on: B, commits: [{ "a/one": "4" }, { "a/one": "5" }] }
+  const plan = (made: Joint): string => made.commit(made.primary, { ".plan/OBJECTIVES.md": "a line more" })
+
+  it("three that stand on each other, given in the wrong order, land when main has gained a plan commit", () => {
+    const made = joint([low, middle, top])
+    plan(made)
+    const { status, out } = land(made, top, low, middle)
+    expect(out).toContain(`order: ${A}, ${B} (after ${A}), ${C} (after ${A}, ${B})`)
+    expect(out).not.toContain("OUT")
+    expect(status).toBe(0)
+    expect(made.landed().slice(1)).toEqual([`${A}: 1`, `${A}: 2`, `${A}: done`, `${B}: 1`, `${B}: done`, `${C}: 1`, `${C}: 2`, `${C}: done`, trackers(A, B, C)])
+    expect(readFileSync(path.join(made.primary, "a/one"), "utf8")).toBe("5")
+    expect(started(made.ran()).filter((name) => name === "a")).toHaveLength(1)
+  })
+
+  it("they are stacked again when main moves while they are judged, also with a third between them", async () => {
+    const urgent: Branch = { task: D, priority: "critical-path", commits: [{ "b/one": "1" }] }
+    const made = joint([low, middle, urgent])
+    writeFileSync(path.join(made.dir, "hold-b"), "")
+    const child = made.startTogether("--merge", ...all(low, middle, urgent))
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await until(() => existsSync(path.join(made.dir, "ran.txt")) && readFileSync(path.join(made.dir, "ran.txt"), "utf8").includes("start b"))
+    made.commit(made.primary, { "shared/repair": "1" })
+    rmSync(path.join(made.dir, "hold-b"))
+    expect(await ended).toBe(0)
+    expect(made.landed().at(-1)).toBe(trackers(D, A, B))
+    expect(readFileSync(path.join(made.primary, "a/one"), "utf8")).toBe("3")
+  })
+
+  it("a branch that stands on one that is not given stops the command, which names that one", () => {
+    const made = joint([low, middle, { ...c, commits: [{ "q/x": "1" }] }])
+    plan(made)
+    // The one below is on main in another form: what stands on its old copy is in conflict.
+    made.commit(made.primary, { "a/one": "0" })
+    const before = git(made.primary, "rev-parse", "main")
+    const { status, out } = land(made, middle, c)
+    expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*conflict in a/one[^]*it holds commits of ${A} \\(done\\) too`))
+    expect(status).toBe(3)
+    expect(git(made.primary, "rev-parse", "main")).toBe(before)
+    expect(made.ran()).toEqual([])
+  })
+
+  it("a branch that stands on another state of one that is given is not taken for one that stands on it", () => {
+    const made = joint([low, middle])
+    // Someone writes the last commit of the lower branch again after the upper one was begun.
+    git(made.joint, "switch", "-q", branchOf(A))
+    git(made.joint, "commit", "-q", "--amend", "--allow-empty", "-m", `${A}: done, said again`)
+    git(made.joint, "switch", "-q", "tsl/together")
+    const { status, out } = land(made, low, middle)
+    expect(out).toMatch(new RegExp(`REFUSED: 1 of 2 branches[^]*OUT +${B}[^\\n]*does not stand on the branch of ${A} that is given[^\\n]*rebase it`))
+    expect(status).toBe(3)
+    expect(made.ran()).toEqual([])
+  })
+
+  it("a branch that is really in conflict stops the command before anything runs, with all that stands on it; --go-on judges the others", () => {
+    const free: Branch = { task: D, commits: [{ "b/one": "1" }] }
+    const made = joint([low, middle, top, free])
+    made.commit(made.primary, { "a/one": "0" })
+    const before = git(made.primary, "rev-parse", "main")
+    const stopped = land(made, low, middle, top, free)
+    expect(stopped.out).toMatch(new RegExp(`REFUSED: 3 of 4 branches cannot land, and nothing was run[^]*OUT +${A}[^\\n]*conflict in a/one[^]*OUT +${B}[^\\n]*it stands on ${A}[^]*OUT +${C}[^\\n]*it stands on ${A}[^]*--go-on`))
+    expect(stopped.status).toBe(3)
+    expect(git(made.primary, "rev-parse", "main")).toBe(before)
+    expect(made.ran()).toEqual([])
+    const { status, out } = goOn(made, low, middle, top, free)
+    expect(out).toContain(`MERGED ${D}`)
+    expect(status).toBe(1)
+    expect(made.landed().at(-1)).toBe(trackers(D))
   })
 
   it.each<[string, (made: Joint) => string[], RegExp]>([
@@ -163,7 +237,7 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     ["files no rule knows on both sides", { ...a, commits: [{ "odd-1": "1" }] }, { ...b, commits: [{ "odd-2": "1" }] }, /odd-2, which no rule knows, as T-P0-02 did/],
   ])("the later of two that change %s goes, before anything runs", (_title, one, two, reason) => {
     const made = joint([one, two, { ...c, commits: [{ "q/x": "1" }] }])
-    const { status, out } = land(made, one, two, c)
+    const { status, out } = goOn(made, one, two, c)
     expect(status).toBe(1)
     expect(out).toMatch(new RegExp(`OUT +${B}`))
     expect(out).toMatch(reason)
@@ -172,7 +246,7 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
 
   it("a branch that changes the packages to install lands alone", () => {
     const made = joint([{ ...a, commits: [{ "a/package.json": "{}" }] }, b])
-    const { status, out } = land(made, a, b)
+    const { status, out } = goOn(made, a, b)
     expect(status).toBe(1)
     expect(out).toMatch(new RegExp(`OUT +${A}[^\\n]*a/package\\.json: it lands alone`))
     expect(made.landed().at(-1)).toBe(trackers(B))

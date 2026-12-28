@@ -9,7 +9,8 @@ import { type Branch, branchOf, git, joint, type Joint, put, started, until } fr
 
 const [A, B, C, D] = ["T-P0-02", "T-P0-03", "T-P0-04", "T-P0-05"] as const
 const all = (...branches: Branch[]): string[] => branches.map(({ task }) => branchOf(task))
-const land = (made: Joint, ...branches: Branch[]) => made.together("--merge", ...all(...branches))
+/** With `--go-on`: what goes out before anything runs would stop the command otherwise (T-P6-471). */
+const land = (made: Joint, ...branches: Branch[]) => made.together("--merge", "--go-on", ...all(...branches))
 const a: Branch = { task: A, commits: [{ "a/one": "1" }, { "a/two": "1" }] }
 const b: Branch = { task: B, commits: [{ "b/one": "1" }] }
 const c: Branch = { task: C, commits: [{ "shared/one": "1" }] }
@@ -55,10 +56,11 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
     const made = joint([made1, quiet, { ...c, commits: [{ "b/one": "1" }] }])
     const names = [branchOf(A), branchOf(B), branchOf(C)]
     const first = made.together(...names)
-    expect(first.status).toBe(1)
+    expect(first.status, "it stops for a person to read").toBe(3)
+    expect(started(made.ran())).toEqual([])
     const moved = /--moved (T-P0-03:[0-9a-f]+)/.exec(first.out)![1]!
     expect(first.out).not.toMatch(new RegExp(`OUT +${A}`))
-    expect(made.together("--moved", `${B}:00000000`, ...names).status).toBe(1)
+    expect(made.together("--moved", `${B}:00000000`, ...names).status).toBe(3)
     const { status, out } = made.together("--merge", "--moved", moved, ...names)
     expect(out).toContain("MERGED")
     expect(status).toBe(0)
@@ -71,7 +73,7 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
     const made = joint([one])
     const read = /--moved (\S+:[0-9a-f]+)/.exec(land(made, one).out)![1]!
     made.commit(made.primary, { "in/z": "1", "made/list": "z 1\nsum 1\n" })
-    const { status, out } = made.together("--merge", "--moved", read, ...all(one))
+    const { status, out } = made.together("--merge", "--go-on", "--moved", read, ...all(one))
     expect(out).toMatch(/made\/list, line 1:\n +\+b 1/)
     expect(out).not.toContain("MERGED")
     expect(status).toBe(1)
@@ -132,7 +134,7 @@ writeFileSync("made/list", text)
     const read = /--moved (\S+:[0-9a-f]+)/.exec(land(made, one).out)?.[1]
     expect(read).toBeDefined()
     made.commit(made.primary, { "in/other": "1" })
-    const { status, out } = made.together("--merge", "--moved", read!, ...all(one))
+    const { status, out } = made.together("--merge", "--go-on", "--moved", read!, ...all(one))
     expect(out).not.toContain("MERGED")
     expect(status).toBe(1)
   })

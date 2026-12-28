@@ -108,19 +108,23 @@ export function notReady(root) {
  * branch that stood on another one does when that one has landed. Returns `left`, the commits left out for that, or `refused`, why it did not: then the
  * branch is where it was. The proof has two parts. Each other commit has its counterpart. And the tree is the one that a merge of the two sides gives:
  * a commit that main took back is still in the merge, so it cannot be left out unseen. A landing before the merge base is the matter of `goneLandings`.
+ *
+ * `lower` is the tip of the branch that this one was built on, when `main` is that branch after a rebase of its own (T-P6-471). Then only the commits
+ * after `lower` move, and the merge begins there: from the merge base, the two copies of the lower branch would be a conflict wherever this one goes on
+ * from it. Only who has put that branch into `main` may give it: what `lower` holds is not looked at again.
  */
-export function rebaseOnto(root, main) {
+export function rebaseOnto(root, main, lower) {
   const unready = notReady(root)
   if (unready !== null) return { refused: unready }
   const before = git(root, "rev-parse", "HEAD")
-  const merges = git(root, "rev-list", "--merges", `${main}..${before}`).split("\n").filter(Boolean)
+  const merges = git(root, "rev-list", "--merges", `${lower ?? main}..${before}`).split("\n").filter(Boolean)
   if (merges.length > 0) return { refused: `the branch has a merge commit, and a rebase would drop what it holds of its own: ${describe(root, merges[0])}` }
-  const merged = run(root, "merge-tree", "--write-tree", "--name-only", main, before)
+  const merged = run(root, "merge-tree", "--write-tree", "--name-only", ...(lower === undefined ? [] : [`--merge-base=${lower}`]), main, before)
   const [tree, ...rest] = merged.stdout.split("\n")
   if (merged.status === 1) return { refused: `the rebase over main has a conflict in ${rest.slice(0, rest.indexOf("")).join(", ")}` }
   if (merged.status !== 0) return { refused: `git merge-tree failed: ${merged.stderr.trim()}` }
 
-  const base = git(root, "merge-base", main, before)
+  const base = lower ?? git(root, "merge-base", main, before)
   const landed = onMain(root, { base, before, main })
   const left = landed.map((commit) => describe(root, commit))
   const without = left.length === 0 ? "" : ` (without what main has had already: ${left.join("; ")})`

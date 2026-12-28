@@ -11,7 +11,8 @@
  * 1. They are stacked onto main, critical-path first, a branch after those it stands on or depends on. Each rebase has the proof of
  *    scripts/lib/gate-rebase.mjs. A branch goes out when it is in conflict, holds commits of a task that is not given, or changes a file outside the
  *    touches of its own tasks, and so does one that has to land alone: it changes the packages to install, or files that no rule knows as another one
- *    here does.
+ *    here does. A branch that stands on another one here is moved with its own commits only, from the old tip of that one to its new one. When a branch
+ *    goes out now, nothing is run and nothing lands: the command says why and stops. `--go-on` judges the others without it.
  * 2. Behind each branch the commands that write files run again, if it changes what they read (`MAKERS` in scripts/lib/gate-rules.mjs). What moves,
  *    moved with that branch, since the tree below it was up to date. Lines that claim nothing are committed behind it. Any other line needs a person:
  *    the branch goes out with the lines, and `--moved <task>:<sum>` says that these have been read, in the files as they were then: after main has moved them it is asked again. A file that is old on main already is the fault
@@ -36,7 +37,7 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { processStart } from "./lib/check-slots.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
-import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
+import { goneLandings, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { affecting, CHECKS, FRONT_SUITE, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
 import { touchesDiff } from "./check-plan.mjs"
@@ -55,7 +56,7 @@ function options() {
   const flag = { type: "boolean", default: false }
   const list = { type: "string", multiple: true, default: [] }
   try {
-    const { values, positionals } = parseArgs({ allowPositionals: true, options: { merge: flag, "whole-front": flag, moved: list, without: list, help: flag } })
+    const { values, positionals } = parseArgs({ allowPositionals: true, options: { merge: flag, "whole-front": flag, "go-on": flag, moved: list, without: list, help: flag } })
     return { ...values, branches: positionals }
   } catch (error) {
     console.error(`together: ${error.message}; node scripts/gate-together.mjs --help`)
@@ -128,8 +129,16 @@ function ordered(entries) {
     if (twice !== undefined) refuse(`${twice.branch} and ${entry.branch}: a branch or a task is given twice`)
   }
   const contains = (upper, lower) => git("merge-base", upper.head, lower.head) === lower.head
+  /** The branch that `entry` was built on: the one that holds all the others below it. */
+  const lowerOf = (entry) => {
+    const below = entries.filter((other) => other !== entry && contains(entry, other))
+    return below.find((one) => below.every((other) => contains(one, other)))
+  }
+  const given = entries.flatMap(({ tasks }) => tasks)
   const open = entries.map((entry) => ({
     ...entry,
+    given,
+    lower: lowerOf(entry),
     after: entries.filter((other) => other !== entry && (contains(entry, other) || other.tasks.some((task) => entry.needs.includes(task)))).map(({ name }) => name),
   }))
   const done = []
@@ -223,16 +232,23 @@ async function requireFreshOnMain(maker, main) {
 const named = (ids, landing) => ids.some((id) => /^[0-9a-f]{7,}$/.test(id) && git("rev-parse", "--short", id) === landing.split(" ")[0])
 
 const SUBJECT = new RegExp(`^(?:\\w+(?:\\([^)]*\\))?: )?((?:${TASK.source}(?:, | and )?)+)`)
+/** Whose commits `entry` holds beside its own, by their `subjects`, and what to do; or null. */
+function othersIn(entry, subjects, head) {
+  const others = [...new Set(subjects.flatMap((subject) => SUBJECT.exec(subject)?.[1].match(new RegExp(TASK, "g")) ?? []))].filter((task) => !entry.tasks.includes(task))
+  if (others.length === 0) return null
+  const states = others.map((task) => `${task} (${plansOf(head, task)[0]?.("status") ?? "no task file"})`)
+  const old = others.filter((task) => entry.given.includes(task))
+  if (old.length > 0) return `it holds commits of ${states.join(", ")} too, and it does not stand on the branch of ${old.join(", ")} that is given, but on another state of it: rebase it onto that branch first`
+  return `it holds commits of ${states.join(", ")} too, and they would land under its name: that task is finished first and given with its own branch, or with this one, ${entry.branch}=${[...entry.tasks, ...others].join(",")}`
+}
+
 /**
  * What `entry` brings between two commits and what is not its own, or null. The gate asks for the touches of all tasks together, so whether a file is
  * inside those of its own task is asked here, before a command adds what it writes.
  */
 function foreign(entry, under, head) {
-  const others = new Set(git("log", "--format=%s", `${under}..${head}`).split("\n").flatMap((subject) => SUBJECT.exec(subject)?.[1].match(new RegExp(TASK, "g")) ?? []).filter((task) => !entry.tasks.includes(task)))
-  if (others.size > 0) {
-    const states = [...others].map((task) => `${task} (${plansOf(head, task)[0]?.("status") ?? "no task file"})`)
-    return `it holds commits of ${states.join(", ")} too, and they would land under its name: that task is finished first and given with its own branch, or with this one, ${entry.branch}=${[...entry.tasks, ...others].join(",")}`
-  }
+  const others = othersIn(entry, git("log", "--format=%s", `${under}..${head}`).split("\n"), head)
+  if (others !== null) return others
   // It asks for the change since main; here that is the change of this branch alone, whose head the worktree has.
   const { code, outside, message } = touchesDiff(entry.tasks, { root, git: (args) => (args[0] === "merge-base" ? under : git(...args.map((arg) => (arg === "main...HEAD" ? `${under}..${head}` : arg)))) })
   return code === 0 ? null : `${message}${outside.length > 0 ? `: ${outside.join(", ")}` : ""}`
@@ -243,8 +259,17 @@ async function layer(entry, layers, values) {
   const main = layers[0].head
   const under = layers.at(-1).head
   git("switch", "-q", "-C", JOINT, entry.tip)
-  const { refused, left } = rebaseOnto(root, under)
-  if (refused !== undefined) return { out: refused }
+  // The old copy of the branch below counts as moved only when its new copy is there: what stands on it was built on that.
+  const lower = layers.some(({ name }) => name === entry.lower?.name) ? entry.lower.tip : undefined
+  const { refused, left } = rebaseOnto(root, under, lower)
+  if (refused !== undefined) {
+    // Very often it is in conflict for what it holds of another task.
+    const base = lower ?? git("merge-base", under, entry.tip)
+    const there = new Set(onMain(root, { base, before: entry.tip, main: under }))
+    const subjects = git("log", "--format=%H %s", `${base}..${entry.tip}`).split("\n").filter((line) => !there.has(line.slice(0, 40))).map((line) => line.slice(41))
+    const others = othersIn(entry, subjects, entry.tip)
+    return { out: others === null ? refused : `${refused}. And ${others}` }
+  }
   if (left.length > 0) say(`${entry.name}: left out, it is there already: ${left.join("; ")}`)
   const gone = goneLandings(root, { main, tasks: entry.tasks }).filter(({ last }) => !named(values.without, last))
   if (gone.length > 0) return { out: `an earlier landing of it is not whole in what would land: ${gone.map(({ last }) => last).join("; ")}. scripts/gate.mjs --merge on the branch alone says what to do` }
@@ -280,6 +305,8 @@ function takeOut(out, entry, why, more = {}) {
   out.push({ ...entry, why, ...more })
   say(`OUT ${entry.name}: ${why}`)
 }
+
+const listOf = (out) => out.map(({ name, branch, why }) => `  OUT  ${name} (${branch}): ${why}`).join("\n")
 
 /** The layers of `entries` on `main`. Who does not fit goes to `out`. The first layers that `before` has just so are kept. */
 async function stack(entries, main, before, out, values) {
@@ -466,12 +493,19 @@ async function together(values) {
   const out = []
   let layers = []
   let landed = []
+  let asked = false
   for (let moves = 0; ; ) {
     const main = git("rev-parse", "main")
     const install = changedPaths(root, installed, main).filter(asksForInstall)
     if (install.length > 0) refuse(`main has another ${install.join(", ")} than this worktree is installed with: git switch -C ${JOINT} main, pnpm install, then again`)
     layers = await stack(entries.filter(({ name }) => !out.some((gone) => gone.name === name)), main, layers, out, values)
+    // A gate can take an hour, and whoever asked for all of them does not want it for a part (T-P6-471). Once it has run, the others go on.
+    if (!asked && out.length > 0 && !values["go-on"]) {
+      const rest = layers.slice(1).map(({ name }) => name).join(", ")
+      refuse(`${out.length} of ${entries.length} branches cannot land, and nothing was run:\n${listOf(out)}\nRepair ${out.length === 1 ? "it" : "them"} and give the same command${rest === "" ? "" : `; or with --go-on it judges the others now, without ${out.length === 1 ? "it" : "them"}: ${rest}`}`)
+    }
     if (layers.length === 1) break
+    asked = true
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
     const code = await gate(...taskFlags(layers), ...(values["whole-front"] ? ["--whole-front"] : []))
     // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
@@ -498,7 +532,7 @@ async function together(values) {
   const stress = stressRecord()
   const redMain = landed.length > 0 && stress?.ok === false && affecting(rowOf("front-stress"), changedPaths(root, stress.tree, treeOf("HEAD"))).length === 0
   await explain(out, values)
-  if (out.length > 0) console.log(`\nWent out, tell their reviewers:\n${out.map(({ name, branch, why }) => `  OUT  ${name} (${branch}): ${why}`).join("\n")}`)
+  if (out.length > 0) console.log(`\nWent out, tell their reviewers:\n${listOf(out)}`)
   if (redMain) say(`RED: the stress part of the front suite, and so is main (PROTOCOL §9.2 rule 5): ${path.join(records, "front-stress.log")}`)
   process.exitCode = out.length > 0 || redMain ? 1 : 0
 }
