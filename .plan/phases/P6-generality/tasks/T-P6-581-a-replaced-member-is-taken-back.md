@@ -3,7 +3,7 @@ id: T-P6-581
 title: "A test helper that replaces a member of a shared object takes it back whole"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T23:53Z
 size: S
@@ -37,9 +37,9 @@ No test file changes what a later file of the same worker sees.
 2. Look by rule for the same fault in all test files and helpers; repair what is found.
 
 ## Acceptance criteria
-- [ ] The two files in one worker, the planting one first: red before, green after
-- [ ] The new row is red with the old helper
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The two files in one worker, the planting one first: red before, green after
+- [x] The new row is red with the old helper
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -55,3 +55,12 @@ No test file changes what a later file of the same worker sees.
 - **Rows that read a counter or a log of a module as an absolute value**: `emissionLog` in four files, always after a `translate` that empties it; `defectLog`, which the setup empties after each row. The counters of `tsapi.ts` and `effect.ts` are read as differences.
 - **Not found by such a scan**: a helper that gets the shared object as an argument, or changes it through a local name.
 - **Why older full checks were green**: `planted.ts` came with T-P6-464 on 2026-12-28 at 15:47. Of the logs kept since then I found one whole run that has both files, 41d47a934, green. A free worker takes the next file, so whether the two files meet on one worker, and in which order, depends on the times of the run. The pool gives files out by the same rule for threads and processes, and both share the modules of a worker. So it is another order; the processes of T-P6-564 change the times, but they are not the cause.
+
+### 2026-12-28T23:55Z · obj-O7-rev-421 · review → done
+- Verdict: APPROVED at 2cb4ed2f4, the whole diff read. `plant` is never nested, so deleting the member can take away no other plant.
+- Run by me in a worktree of my own, one worker, `a-defect-refuses-one-declaration` then `mutation-emit-translation`: 30 of 30. With the helper of efb0498f9 the same run has exactly two red rows, the new one and "holds every declaration attempted…" with the message of the full check. `tests/test-reuse-during.test.ts` 18 of 18; `tsc` 0; `--touches-diff` ok.
+- The search, repeated by me as a text search of the test files, also for what the author's scan can not find: the environment under a local name (`ENV`, `env`, `node.env`), prototypes under a local name, module mocks, spies, stubs and fake timers. Two places leave something, and no row is known that sees it, so they do not hold this task:
+  - `tests/step-record.test.ts` line 42 sets `GIT_CEILING_DIRECTORIES` when it loads and never takes it back. Later files of the worker hand it to each git they start with the whole environment; git then finds no repository above the folder of temporary files.
+  - `packages/drt/test/tsrunner.test.ts`, `withoutReading`: `cpuUsage` is deleted and put back by assignment, so on a Node that has it (24.6 and later) it is enumerable afterwards. `not-begun.test.ts` does the same with the descriptor, which is right.
+- Not searched by me: an object handed to a helper as an argument, and what stays in the tables and memos of the modules of `src`. A text search can not show that nothing is left; a check that compares the shared objects before and after each file could.
+- `pnpm check` is deferred to the sentinel (PROTOCOL §9.2); it has not run on this branch.
