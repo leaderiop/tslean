@@ -26,6 +26,7 @@ touches:
   - "packages/cli/test/missing-lean-import.test.ts"
   - "proof/TsLeanProofs/SimplifyPolicy.lean"
   - "scripts/check-steps/50-lake-tslean.mjs"
+  - "scripts/gen-lean-tokens.mjs"
   - "scripts/lib/tslean-imports.mjs"
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
