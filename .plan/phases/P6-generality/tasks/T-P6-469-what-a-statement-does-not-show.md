@@ -37,6 +37,7 @@ touches:
   - "fixtures/golden/tsir/manifest.json"
   - "spec/components/005-tsir-v0.md"
   - "packages/front/test/**"
+  - "scripts/check-lean-seam.mjs"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -99,3 +100,18 @@ The review of T-P6-465 found a definition of the name `False      »`, equal to 
 - Part C is turned round after the review (12 theorems with a misleading text and an empty `hides`): the whole term is walked, what is shown comes from Lean's printer, and each other part that the shown ones do not fix is listed. `full` has the statement written out. The closed list and what is not covered (universe levels) are in 013 §3.
 - Corpus: 13 of 956 theorems have an entry, 4 before. `stubSignatureHistory_none` was a false alarm; the three of `flatOf` now show the whole predicate.
 - Checked: 34 test files of packages/cli that read an answer of Lean, 1,535 passed; 4 guard files, 39 passed. Open: the hand mutants of the new rule and the quick checks of the gate, after landing 3.
+
+### 2026-12-28T13:40Z — obj-O9 — review → review (head 5a9f1d7ff, on main 5b2dd91c3)
+- The rows for the hand mutants, and a row that the reviewer asked for, found two silent cases, both repaired. A variable that is applied before anything says its type (`∃ f : Fin 3 → Nat, f 1 = …`) is now listed. So is an implicit argument that only the type of a number has in it: in `∃ f : {n : Nat} → Fin (n + 1) → Nat, @f 7 1 = …` the 7 was taken from the term itself when Lean found an instance with `n` still open.
+- Corpus: 18 of 956 theorems have an entry. The five new ones do not say which `ε` or `α` is meant (`body m [] = pure …`).
+- Checked: 35 test files of packages/cli, 1,607 passed on 5027ec8e0; the one commit after it only gives a program of a test a time limit, `proven-limits.test.ts` passes with it. The five quick checks are green (documents, source-readers and source-rows on 5027ec8e0).
+- Hand mutants of `shown.ts` and `introspect.ts`: 32, 25 killed, 7 survived; the reviewer accepted these reasons:
+  1. An open instance is taken as whole: each unknown in it has a part of its own, which is reported or equal to the term's. Argued, not proved.
+  2. `standard` does not compare the other arguments: the type of the instance fixes them. Argued, not proved.
+  3. `absorbed` counts implicit arguments too: one without a piece has no text in it. Argued, not proved.
+  4. The type of a `∀` is not asked: Lean's printer writes it for every binder.
+  5. `grouped` ignores a difference of the types: the same reason.
+  6. The name in the text is not compared: a name printed in full equals the constant's.
+  7. A solved unknown is not compared with the term: no statement is known that solves to something else. Argued, not proved.
+  In all seven the code that stays is the stricter side: it can only add an entry.
+- Open: the rebase onto main for the landing, with the generated files.

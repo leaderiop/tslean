@@ -26,6 +26,8 @@ touches:
   - "tests/test-tree-purity.test.ts"
   - "THIRD_PARTY_NOTICES.md"
   - "spec/changes/CCR-EL-502.md"
+  - "packages/cli/src/lean/visible.ts"
+  - "scripts/check-lean-seam.mjs"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
