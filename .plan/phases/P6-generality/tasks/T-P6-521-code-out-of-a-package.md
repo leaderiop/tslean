@@ -123,7 +123,7 @@ Only the last row is new, and there the rule is: *what the source shows is refus
 | B adds: names one in a text that is written out, or stands in a `const`, and goes to `eval`, `Function`, `node:vm`, a `Worker` with `eval`, or as an argument to a child process; or sends `SIGUSR1` as a written signal to a process | refused, TSL-E248 | refused | refused |
 | loads native code by a call it shows (`dlopen`, `process.binding`, `setEngine`, `loadExtension`, `clientCertEngine`) | refused, as today | refused | condition |
 | starts a worker or a child process (point 12) | condition | condition | condition |
-| `kill` of `process`, or of an object that is not shown to be a child, with a signal that is not shown | condition | refused, as point 12 says | condition |
+| `kill` of `process`, or of an object that is not shown to be a child, with a signal that is not shown | refused (decided, see below) | refused | open, see below |
 | another loader: built code, `node:vm`, `node:module`, `process` handed on, the hooks | condition | refused, as today | condition |
 | calls a function of a package, or has a JavaScript file behind its own declaration (point 9) | condition | condition; refused where the file is found and reaches the state | condition |
 | asks a package for `constructor` or `__proto__`, or calls a value of unknown origin with a text from outside (point 2) | condition | refused | condition |
@@ -150,6 +150,37 @@ Only the last row is new, and there the rule is: *what the source shows is refus
 2. Is a `kill` with an unknown signal rightly under the condition for the kept constants, while it refuses the other state? The debugger is the only danger in both; the difference is only caution. I would leave point 12 as it is.
 3. Native code that the source shows: refused for all state as today, though the condition would cover it. Agreed?
 4. The new half of TSL-E248 refuses a whole project for a word in a text that is run. Is "written out or in a `const`, and going straight to the call" the right border? A list of module names, as in our own `node-modules.ts`, must stay free.
+
+### `kill`, decided by the coordinator, 2026-12-28 (it goes before the design above; the word of the reviewer goes before both)
+- The signal is a literal, or a constant that the checker knows, and not SIGUSR1 by name or number (10 on Linux, 30 on macOS, both count): it opens nothing. No condition, no loss. `kill(pid)` without a signal is SIGTERM and belongs here.
+- It is SIGUSR1 in either form: refused.
+- It is not known (a variable, a parameter, `...args`, `kill` handed on as a value): it counts as today and the constant is lost. It does not go under the printed condition.
+- The condition reaches the verdict as a named assumption, not as a line of text only. What would stand in every report of every program (somebody outside attaches a debugger) is written once, in the documentation and in the fixed part of the report.
+
+Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `"SIGUSR1"` and with 10; `"sigusr1"`, `"10"` and 10.5 throw.
+
+**Our own calls against this rule** (main 6a94b205b). One of five is known; the four others get a parameter. The libraries, our fixtures and the packages of qadi have no `kill` at all.
+
+| place | signal | what the callers pass |
+| --- | --- | --- |
+| `packages/drt/src/left-threads.ts:166` | `"SIGKILL"`, known | |
+| `packages/cli/src/lean/adapter.ts:200` | parameter of `killGroup` | five calls, each `"SIGTERM"` or `"SIGKILL"` written out |
+| `packages/cli/src/lean/helper-watch.ts:76` | parameter of `killGroup` | one call, `"SIGKILL"` |
+| `packages/drt/src/helper-watch.ts:76` | parameter of `killGroup` | one call, `"SIGKILL"` |
+| `packages/cli/src/pipeline/oracle-build.ts:174` | parameter of `handler` | two calls, `"SIGINT"` and `"SIGTERM"` |
+
+`packages/front/src/specs.ts:961` is a sixth one outside of the 260, a parameter too.
+
+**Proposed for these**: a parameter counts as known when every use of its function in the project is a direct call whose argument is known by the same rule. The type alone (`"SIGTERM" | "SIGKILL"`) proves nothing, for a cast gets past it. Such a call by code that nobody read falls under the condition that names that code.
+
+**What else keeps the 25 lost**, if no other form than a child or a worker goes under the condition either. One place is enough:
+
+| place | can the source show it to be harmless? |
+| --- | --- |
+| `(globalThis as unknown as { process … }).process` in a `const` (`adapter.ts:217`, both `helper-watch.ts:49`, `zones.ts:83`), `process as unknown as Host` (`left-threads.ts:37`) | yes, when the uses of such a constant are judged as uses of `process` itself |
+| `process.on(s, handlers[s])`, `removeListener` (`oracle-build.ts:154`, `:177`) | yes, when `handlers` is an object literal of arrow functions |
+| `import * as nodeFs` with a cast (`given-time.ts`) | yes, two names are taken out of it |
+| `host.listeners("exit")` and `listener.call(process, code)` (`left-threads.ts:134`, `:135`) | no: whoever registered the listener gets `process` |
 
 ## What the reviewer will attack (a868d9042a7000864)
 - The name as a path (`"constructor.constructor"`, `"a[constructor]"`), in a list, in an object (`{ path: "constructor" }`), through a `const`, a parameter or a default, in a template or a tag, joined from parts. Where the source cannot show the text, the condition has to carry it.
