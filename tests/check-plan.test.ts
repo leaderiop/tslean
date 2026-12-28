@@ -2153,7 +2153,7 @@ describe("the fixtures that deviate from their origin (T-P6-439)", () => {
     return root
   }
   const wrong = (files: Record<string, string>) => deviationErrors(planWith(files))
-  const PLAIN = { "fixtures/README.md": "| `apps/a.ts` | app | changed against qadi |\n", [DEVIATIONS]: HEAD + ROW }
+  const PLAIN = { "fixtures/README.md": "| `apps/a.ts` | app | changed against qadi |\n", "fixtures/apps/a.ts": "", [DEVIATIONS]: HEAD + ROW }
 
   it("one file holds them; a repository without fixtures has none", () => {
     expect(wrong(PLAIN)).toEqual([])
@@ -2175,8 +2175,14 @@ describe("the fixtures that deviate from their origin (T-P6-439)", () => {
     ["about a folder", "| `apps/**` | gate H-1 | **Deviates from qadi** |\n"],
     ["with two modules", "| `apps/a.ts`, `apps/b.ts` | gate H-1 | **Deviates from qadi** |\n"],
     ["that is indented", ` ${ROW}`],
+    ["without the first pipe", ROW.slice(2)],
   ])("a row %s is refused: the report would pass over it", (_, row) => {
     expect(wrong({ ...PLAIN, [DEVIATIONS]: HEAD + ROW + row })).toEqual([expect.stringMatching(/^fixtures\/DEVIATIONS\.md:8: the verify report passes over this row/)])
+  })
+
+  it.each(["apps/nowhere.ts", "fixtures/apps/a.ts", "./apps/a.ts"])("a row about %s, which is no module, is refused: the report would name it and no theorem would have it", (module) => {
+    const row = ROW.replace("apps/a.ts", module)
+    expect(wrong({ ...PLAIN, [DEVIATIONS]: HEAD + ROW + row })).toEqual([expect.stringMatching(new RegExp(`^fixtures/DEVIATIONS\\.md:8: there is no fixtures/${module}: `))])
   })
 
   it("main exits 1 with the error and still writes both trackers", () => {

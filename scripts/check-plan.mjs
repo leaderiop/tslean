@@ -1216,9 +1216,14 @@ export function deviationErrors(root, { git = gitRunner(root) } = {}) {
       const marked = line.includes("**Deviates from")
       if (file !== DEVIATIONS) {
         if (marked) errors.push(`${file}:${index + 1}: a fixture that deviates has its row in ${DEVIATIONS}, which the verify report reads`)
-      } else if (/^\s*\|/.test(line) && !/^\| Module \||^\|[-| ]+$/.test(line) && !(marked && /^\|\s*`[^`]+\.ts`\s*\|/.test(line))) {
-        errors.push(`${file}:${index + 1}: the verify report passes over this row: its first cell is one module (a path ending in .ts in backticks), and it says **Deviates from**`)
+        continue
       }
+      // Markdown shows a line without the first `|` as a row too; the report reads none.
+      const row = /^\s*\|/.test(line) ? !/^\| Module \||^\|[-| ]+$/.test(line) : marked && line.includes("|")
+      if (!row) continue
+      const module = marked ? /^\|\s*`([^`]+\.ts)`\s*\|/.exec(line)?.[1] : undefined
+      if (module === undefined) errors.push(`${file}:${index + 1}: the verify report passes over this row: it starts with | and one module (a path ending in .ts in backticks), and it says **Deviates from**`)
+      else if (path.posix.normalize(module) !== module || !existsSync(path.join(root, "fixtures", module))) errors.push(`${file}:${index + 1}: there is no fixtures/${module}: the module is named by its path under fixtures/, or no theorem gets the assumption`)
     }
   }
   return errors
