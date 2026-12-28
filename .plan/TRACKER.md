@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 191 |
-| `claimed` | 46 |
+| `todo` | 190 |
+| `claimed` | 47 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -940,7 +940,7 @@ Sizes: S = 446, M = 405, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-464](phases/P6-generality/tasks/T-P6-464-a-defect-refuses-one-declaration.md) | A defect of the translator in one declaration ends the run for the whole program | translate | M |  | T-P6-462, T-P6-459 |  | `claimed` | obj-O5 |
 | [T-P6-465](phases/P6-generality/tasks/T-P6-465-no-code-of-a-library-in-the-process-we-believe.md) | A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe | process | L | ★ | T-P6-429, T-P6-454 |  | `review` | obj-O2 |
 | [T-P6-466](phases/P6-generality/tasks/T-P6-466-a-class-is-state-too.md) | A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2` | front | S | ★ | T-P6-441, T-P6-455, T-P6-457 |  | `done` | obj-O1 |
-| [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `todo` | — |
+| [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `claimed` | obj-O1 |
 | [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `review` | obj-O1 |
 | [T-P6-469](phases/P6-generality/tasks/T-P6-469-what-a-statement-does-not-show.md) | A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show | process | M |  | T-P6-465 |  | `claimed` | obj-O9 |
 | [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `review` | obj-O7 |

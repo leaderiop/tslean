@@ -3,9 +3,9 @@ id: T-P6-467
 title: 'An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object'
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-28T07:23Z
 size: M
 priority: critical-path
 depends_on: [T-P6-455, T-P6-457, T-P6-466]
@@ -76,3 +76,6 @@ export function go(): void { emit(K) } // a refused function
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T07:23Z · obj-O1 · todo → claimed
+- Branch `tsl/O1-library-constant`, begun on the landing branch of T-P6-466 on the coordinator's order. The last rebase follows T-P6-453. Reviewer: a868d9042a7000864. T-P6-468 edits `module-init.ts` too; its author and I agreed on who edits what.
