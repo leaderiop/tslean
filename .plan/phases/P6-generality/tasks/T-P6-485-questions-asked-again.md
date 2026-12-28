@@ -41,3 +41,18 @@ Over 201 fixture projects of the front end, 1,008,128 requests went to the check
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T08:37Z · obj-O3-375 · measured beforehand, on bf76485b2 of T-P6-481
+- **How:** a memo around the client's requests within one extraction (the first answer stands), as an upper bound. Processor time of both processes together, the median of 15 runs in turns (qadi: 4). "Never different" are the kinds that gave no other answer over the 201 fixture projects: `getSignaturesOfType`, `getPropertiesOfType`, `isTupleType`, `isArrayType`, `isTypeAssignableTo`, `getSourceFileNames`, `getResolvedSignature`, `getAliasedSymbol`, `typeToString`, `getConstraintOfTypeParameter`.
+
+| Program | Requests | Asked again | No memo | All kinds | Kinds never different | These and `getSymbolAtLocation` |
+|---|---|---|---|---|---|---|
+| fixture origin | 638 | 171 | 453 ms | −2 % | +1 % | +3 % |
+| fixture panic | 8,606 | 4,167 | 398 ms | −12 % | +1 % | −6 % |
+| fixture expr | 8,049 | 3,254 | 679 ms | −8 % | +3 % | −3 % |
+| qadi's core, one project | 302,613 | 210,507 | 10,878 ms | −36 % | −18 % | −25 % |
+
+- Two runs without a memo differ by up to 7 % on the small programs, so the small numbers there say nothing.
+- The content hash of the program was the same in every way of these four. That is no proof: outcomes and diagnostics were not compared, and 25,020 repeated answers do differ in some byte.
+- **So:** the tests on small programs gain little; a large program of a user gains much. Above the limit of 5 %, so the task goes on, for the kinds with a proof.
+- Not measured yet: a program with injected panics.
