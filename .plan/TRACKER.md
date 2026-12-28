@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 200 |
-| `claimed` | 36 |
+| `claimed` | 34 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 13 |
-| `done` | 771 |
+| `done` | 773 |
 | `dropped` | 24 |
 | **total** | **1059** |
 
@@ -997,8 +997,8 @@ Sizes: S = 478, M = 426, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `claimed` | obj-O1 |
 | [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `claimed` | obj-O1 |
 | [T-P6-523](phases/P6-generality/tasks/T-P6-523-a-chain-of-names-is-followed-once.md) | Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow | front | S |  | T-P6-410 |  | `review` | obj-O7 |
-| [T-P6-524](phases/P6-generality/tasks/T-P6-524-one-file-one-verdict.md) | A real red of one test file makes the daily check call the records of other files wrong | process | S | ★ | — |  | `claimed` | obj-O3-375 |
-| [T-P6-525](phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md) | Two DRT rows about waiting processes are right on a loaded machine too | drt | S |  | — |  | `claimed` | obj-O2 |
+| [T-P6-524](phases/P6-generality/tasks/T-P6-524-one-file-one-verdict.md) | A real red of one test file makes the daily check call the records of other files wrong | process | S | ★ | — |  | `done` | obj-O3-375 |
+| [T-P6-525](phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md) | Two DRT rows about waiting processes are right on a loaded machine too | drt | S |  | — |  | `done` | obj-O2 |
 | [T-P6-526](phases/P6-generality/tasks/T-P6-526-more-test-files-at-a-time.md) | A check takes more than 8 test files at a time while the machine is idle, if that costs no flake and no processor seconds | process | M | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-527](phases/P6-generality/tasks/T-P6-527-the-start-of-the-oracle-is-no-verdict.md) | An oracle that starts slowly is not reported as a program without an end | drt | S | ★ | — |  | `review` | obj-O2 |
 | [T-P6-528](phases/P6-generality/tasks/T-P6-528-the-guard-refuses-a-failure-without-a-name.md) | The guard refuses a test row that takes any failure of the model; the last three files name theirs | translate | S |  | T-P6-518, T-P6-503, T-P6-498, T-P6-350, T-P6-351, T-P6-353 |  | `todo` | — |
