@@ -353,8 +353,8 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       ],
       hypotheses: [],
       theorems: [
-        { name: "TsLeanProofs.Probe.f_ok", module: "TsLeanProofs.Probe", line: 4, axioms: ["propext"], about: ["TsLeanCorpus.Apps.Probe.f"], reaches: [], hides: [], statement: "f = pure true", hypotheses: [{ binder: "h", kind: "premise" as const, constant: null, externals: [], type: "0 < 1" }] },
-        { name: "TsLeanProofs.Probe.g_sorry", module: "TsLeanProofs.Probe", line: 9, axioms: ["sorryAx"], about: ["TsLeanCorpus.Apps.Probe.g"], reaches: [], hides: [], statement: "g = pure true", hypotheses: [] },
+        { name: "TsLeanProofs.Probe.f_ok", module: "TsLeanProofs.Probe", line: 4, axioms: ["propext"], about: ["TsLeanCorpus.Apps.Probe.f"], reaches: [], hides: [], full: null, statement: "f = pure true", hypotheses: [{ binder: "h", kind: "premise" as const, constant: null, externals: [], type: "0 < 1" }] },
+        { name: "TsLeanProofs.Probe.g_sorry", module: "TsLeanProofs.Probe", line: 9, axioms: ["sorryAx"], about: ["TsLeanCorpus.Apps.Probe.g"], reaches: [], hides: [], full: null, statement: "g = pure true", hypotheses: [] },
       ],
     },
   }
@@ -400,7 +400,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
         intro: {
           ...ctx.intro,
           decls: [ctx.intro.decls[0]!, { ...ctx.intro.decls[1]!, deps }, { lean: "TsLeanCorpus.Apps.Probe.k", present: true, deps: [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } }],
-          theorems: [{ name: "TsLeanProofs.Probe.k_ok", module: "TsLeanProofs.Probe", line: 14, axioms: [], about: ["TsLeanCorpus.Apps.Probe.k"], reaches: [], hides: [], statement: "k = 1", hypotheses: [] }],
+          theorems: [{ name: "TsLeanProofs.Probe.k_ok", module: "TsLeanProofs.Probe", line: 14, axioms: [], about: ["TsLeanCorpus.Apps.Probe.k"], reaches: [], hides: [], full: null, statement: "k = 1", hypotheses: [] }],
         },
       }
       const report = assembleReport(world as unknown as Parameters<typeof assembleReport>[0], steps) as { theorems: { about: string[]; boundaries: string[] }[] }

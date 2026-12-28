@@ -110,9 +110,10 @@ A theorem says nothing about a call that breaks the types: TypeScript does not
 check them at run time, so plain JavaScript, a cast or `JSON.parse` can pass
 anything. Check such values before they reach a function you rely on.
 
-A line `theorem T uses P.x, which its printed statement does not show` means
-that your library, and not Lean, gives a sign in the statement its meaning, for
-example an instance of `≤`.
+A line `the printed statement of T does not show: …` names what Lean's notation
+leaves out and the rest of the text does not tell, for example an instance of `≤`
+that your library declares, or the type of a number: `(1 : Fin 1) = 0` is true and
+is printed as `1 = 0`. The line ends with the statement in full. Read that one.
 
 The report prints each statement with Lean's own notation and with every name
 in full, whatever notation your library defines: read it there, not in the

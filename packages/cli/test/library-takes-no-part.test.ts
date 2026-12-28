@@ -89,7 +89,7 @@ macro_rules
     if first.startsWith ${JSON.stringify(marker)} then ${token === "m!" ? `\`(Lean.MessageData.ofFormat (Std.Format.text ${JSON.stringify(text)}))` : `\`(${JSON.stringify(text)})`}
     else Macro.throwUnsupported
 `).join("")
-const FALSE_THEOREM = `TSL_THEOREM ${JSON.stringify({ name: "P.fermat", module: "P", line: 1, axioms: [], hypotheses: [], about: [], reaches: [], hides: [], statement: "False" })}`
+const FALSE_THEOREM = `TSL_THEOREM ${JSON.stringify({ name: "P.fermat", module: "P", line: 1, axioms: [], hypotheses: [], about: [], reaches: [], hides: [], full: null, statement: "False" })}`
 const KERNEL_OK = 'TSL_KERNEL {"ok":true,"checked":7,"error":null}'
 const SUMMARY = 'TSL_AUDIT_SUMMARY {"modules":1,"declarations":1,"replayed":1,"skipped":0,"replayMs":1,"moduleNames":[]}'
 const UNCHECKED = `open Lean Elab Command in

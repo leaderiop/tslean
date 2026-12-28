@@ -75,10 +75,10 @@ beforeAll(async () => {
       decls: ["okAt", "plain", "angle", "radius"].map((n) => ({ lean: lean(n), present: true, deps: [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })),
       hypotheses: [],
       theorems: [
-        { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", reaches: [], hides: [], hypotheses: [] },
-        { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", reaches: [], hides: [], hypotheses: [] },
-        { name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 9, axioms: ["propext"], about: [lean("angle")], statement: "angle = angle", reaches: [], hides: [], hypotheses: [] },
-        { name: "TsLeanProofs.Probe.radius_total", module: "TsLeanProofs.Probe", line: 13, axioms: ["propext"], about: [lean("radius")], statement: "radius = radius", reaches: [], hides: [], hypotheses: [] },
+        { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", reaches: [], hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", reaches: [], hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 9, axioms: ["propext"], about: [lean("angle")], statement: "angle = angle", reaches: [], hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.radius_total", module: "TsLeanProofs.Probe", line: 13, axioms: ["propext"], about: [lean("radius")], statement: "radius = radius", reaches: [], hides: [], full: null, hypotheses: [] },
       ],
     },
   } as unknown as Parameters<typeof assembleReport>[0]

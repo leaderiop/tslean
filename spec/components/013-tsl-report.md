@@ -277,7 +277,8 @@ serialized):
                   "hypotheses": [ { "binder": "hE", "kind": "external", "constant": "…", "externals": ["…"],
                                     "type": "…", "register": "h:…" } ],
                   "assumptions": ["a:realm.1", "c:callers"], "callers": ["v:…#…"],
-                  "hides": [ { "what": "P.leAlways", "in": null } ], "boundaries": ["model-fault"], "statement": "…" } ]
+                  "hides": [ { "what": "the instance P.leAlways of LE Nat", "in": null } ], "full": "…",
+                  "boundaries": ["model-fault"], "statement": "…" } ]
 }
 ```
 
@@ -492,33 +493,57 @@ What a statement *means* is for its reader to judge: a constant or an instance
 of the proof library that it uses has the meaning the library gives it.
 
 **What a statement does not show (T-P6-469).** Lean's notation leaves out
-instances and implicit arguments. With an `LE Nat` of the library that always
-holds, `f n ≤ 5` is a true theorem and says nothing. So `hides` of a theorem
-names what its statement uses and its text does not show, and so for each
-definition of a library that the statement leads to (`in`: that definition, or
-`null` for the statement):
+instances, implicit arguments and types. With an `LE Nat` of the library that
+always holds, `f n ≤ 5` is a true theorem and says nothing; `(1 : Fin 1) = 0`,
+which is true, is printed as `1 = 0`. So `hides` of a theorem lists what its
+statement uses and its text does not show, and so for each definition of a
+library that the statement leads to (`in`: that definition, or `null` for the
+statement).
 
-- a constant of a library other than Lean's, `TsLean` and the generated one, of
-  whatever kind: an instance, the function of a coercion, a definition that is
-  the value of an implicit argument;
-- an instance that Lean does not have, though each part of it is Lean's:
-  `⟨fun _ _ => True⟩`, or a definition of Lean that is no instance (`leOfOrd`).
-  A library can declare that one an instance; it is listed all the same, because
-  only what Lean itself declares counts;
-- an implicit argument that nothing shown fixes: `Claim u` where
-  `Claim {n : Nat} (u : User)`.
+The rule starts from the whole term, and a part is hidden unless it is known to
+be shown:
 
-A term that is too deep for Lean to follow has an entry that says so, and the
-constants in it are followed all the same.
+1. Lean's printer says for each piece of its text which part of the term it
+   stands for. No name is searched in the text.
+2. Every part of the term without a piece of its own is unknown: an instance, an
+   implicit argument, an argument left out because it has a default value, the
+   type of a bound variable, of a number, of `{ a := x }` or of `⟨x, y⟩`.
+3. What the text shows fixes some of them, as when Lean reads a text: in
+   `xs.length = n` the type of `xs` fixes the type of its elements. One that
+   nothing fixes, or that would be fixed to something else than the term has, is
+   listed. So is a constant whose name is not in its piece, for example behind
+   the notation of another one.
 
-Not listed, since the reader sees them or they cannot change what is said: a
-variable of the statement (`[LE α]` stands at its head), a proof, an instance of
-`Decidable`, a type (the values that have it fix it), and a constructor, a field
-read or a `match`, which the text shows in another form. Instances of `TsLean` and
-of the generated library are not listed: they are part of the model, and all
-that is said of the model holds of them. The printed report has a line for each
-theorem that hides something, in gate mode too: `theorem T uses P.leAlways, which
-its printed statement does not show: what it means depends on that`.
+An entry names the part: `the instance X of C`, `n := 0, an argument of @f`,
+`the type T of x`, `the type T of the number 1`, `e, of the type T`, or the name
+of a constant. Where one hidden part decides others, the first is named. Whenever
+`hides` is not empty, `full` has the statement with every argument, every type
+of a variable or a number and no notation; else it is `null`.
+
+Taken as known without a piece of the text, and nothing else:
+
+- an instance that Lean itself finds for its class, or that `TsLean` or the
+  generated library declares; the module that declares it decides, not its name.
+  The search runs in an environment in which no other library has declared an
+  instance, so one of the proof library is listed, whatever its priority and
+  attribute, unless Lean unfolds it to the very instance that it finds itself;
+- the type `Nat` of a number whose type nothing else says, which is how Lean
+  reads such a number;
+- the parameter `ε` of a function of `TsLean` or of the generated library, the
+  type of what the function throws;
+- a proof, and the procedure that decides a proposition (`Decidable`), since
+  neither changes what is said;
+- the type of the half `d._f` into which Lean splits a definition `d` by
+  recursion: `d`, which is read too, fixes it.
+
+Universe levels are not looked at. A term that is too deep for Lean to follow
+has an entry that says so, and the constants in it are followed all the same.
+Instances of `TsLean` and of the generated library are part of the model, and all
+that is said of the model holds of them.
+
+The printed report has a line for each theorem that hides something, in gate mode
+too: `the printed statement of T does not show: the instance P.leAlways of LE Nat.
+What it means depends on that; in full it is: …`.
 
 **Kernel replay.** The built environment is not evidence on its own: a
 declaration added with `set_option debug.skipKernelTC true` (or a raw

@@ -648,6 +648,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       assumptions: [...assumptions].sort(byString),
       callers: [...reach].filter((id) => takesValues.has(id)).sort(byString),
       hides: t.hides,
+      full: t.full,
       boundaries: [...(fault ? ["model-fault"] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
       statement: t.statement,
     }
@@ -884,7 +885,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "hides", "boundaries", "statement"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "hides", "full", "boundaries", "statement"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
@@ -901,6 +902,7 @@ export function validateReport(report: unknown): string[] {
       str(`${at}.hides[${j}].what`, h.what)
       if (h.in !== null) str(`${at}.hides[${j}].in`, h.in)
     })
+    if (Array.isArray(t.hides) && (t.hides.length > 0) !== (typeof t.full === "string")) problems.push(`${at}.full: the statement in full belongs to one that hides something`)
     strArr(`${at}.boundaries`, t.boundaries)
     str(`${at}.statement`, t.statement)
     if (!Array.isArray(t.hypotheses)) problems.push(`${at}.hypotheses: not an array`)
@@ -965,8 +967,10 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (mentioned.length > 0) lines.push(`verify: theorem ${t.name} mentions ${mentioned.map(externalName).join(", ")}, which the model does not define; no assumption about it was found in the statement`)
   }
   // What the text of a statement does not show and a library gave to it, in gate mode too.
-  for (const t of report.theorems as readonly { readonly name: string; readonly hides: readonly { readonly what: string; readonly in: string | null }[] }[]) {
-    if (t.hides.length > 0) lines.push(`verify: theorem ${t.name} uses ${t.hides.map((h) => `${h.what}${h.in === null ? "" : ` (in ${h.in})`}`).join(", ")}, which its printed statement does not show: what it means depends on that`)
+  const line = (text: string): string => text.replace(/\s+/g, " ")
+  for (const t of report.theorems as readonly { readonly name: string; readonly hides: readonly { readonly what: string; readonly in: string | null }[]; readonly full: string | null }[]) {
+    if (t.hides.length === 0) continue
+    lines.push(`verify: the printed statement of ${t.name} does not show: ${t.hides.map((h) => `${line(h.what)}${h.in === null ? "" : ` (in ${h.in})`}`).join("; ")}. What it means depends on that; in full it is: ${line(t.full!)}`)
   }
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
   if (callers !== undefined) lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)`)

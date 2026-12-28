@@ -55,6 +55,8 @@ export const table: { readonly enter: (user: User) => boolean } = { enter: mayEn
 export const limit: number = 3
 `
 
+const ALWAYS = "the instance alwaysHolds of LE Nat"
+
 /** The theorem, and what its statement uses and does not show. */
 const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: readonly (readonly [string, string | null])[] }>> = {
   mayEnter_iff: { lean: "(u : User) : Access.mayEnter (ε := Empty) u = pure (!u.blocked) := by cases u with | mk b n => cases b <;> rfl", hides: [] },
@@ -73,15 +75,54 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   a_written_decision: { lean: "(u : User) : @ite Nat (1 = 1) (.isTrue rfl) (size (Access.mayEnter u)) 1 = 0 := rfl", hides: [] },
   // Hidden.
   anonymous: { lean: "(u : User) : @LE.le Nat ⟨fun _ _ => True⟩ (size (Access.mayEnter u)) 5 := trivial", hides: [["the instance { le := fun x x_1 => True } of LE Nat", null]] },
-  no_instance: { lean: "(u : User) : @LE.le Bool (@leOfOrd Bool ⟨fun _ _ => .eq⟩) u.blocked u.blocked ∨ Access.mayEnter (ε := Empty) u = pure true := .inl rfl", hides: [["the instance { compare := fun x x_1 => Ordering.eq } of Ord Bool", null], ["the instance leOfOrd of LE Bool", null]] },
-  own_class: { lean: "(u : User) : @Holds.holds User ⟨fun _ => True⟩ u := trivial", hides: [["the instance { holds := fun x => True } of HidProofs.Holds HidProofs.User", null]] },
-  implicit: { lean: "(u : User) : Claim (n := 0) u := .inl rfl", hides: [["n := 0, an implicit argument of @HidProofs.Claim", null]] },
-  a_numeral: { lean: "(u : User) : size (Access.mayEnter u) + 5 = 1000 := by show size (pure (u.blocked == false)) + 1000 = 1000; rfl", hides: [["HidProofs.five", null]] },
-  an_order: { lean: "(u : User) : size (Access.mayEnter u) ≤ 3 := trivial", hides: [["alwaysHolds", null]] },
-  a_name_in_use: { lean: "(alwaysHolds : Nat) (u : User) : size (Access.mayEnter u) ≤ alwaysHolds := trivial", hides: [["alwaysHolds", null]] },
-  in_a_definition: { lean: "(u : User) : Safe u := trivial", hides: [["alwaysHolds", "HidProofs.Safe"]] },
-  in_a_definition_of_one: { lean: "(u : User) : Safer u := trivial", hides: [["alwaysHolds", "HidProofs.Safe"]] },
-  a_sum: { lean: "(u : User) : size (Access.mayEnter u) + 1 = 0 := rfl", hides: [["HidProofs.plus", null]] },
+  no_instance: { lean: "(u : User) : @LE.le Bool (@leOfOrd Bool ⟨fun _ _ => .eq⟩) u.blocked u.blocked ∨ Access.mayEnter (ε := Empty) u = pure true := .inl rfl", hides: [["the instance leOfOrd of LE Bool", null]] },
+  // The receiver of `fifth.two 5 n` is not its first argument.
+  a_method_with_a_number: { lean: "(u : User) : Two.two 5 (size (Access.mayEnter u)) := trivial", hides: [] },
+  after_a_match: { lean: "(u : User) : size (early (some u.blocked)) = 0 := rfl", hides: [] },
+  own_class: { lean: "(u : User) : @Holds.holds User ⟨fun _ => True⟩ u := trivial", hides: [["{ holds := fun x => True }, of the type HidProofs.Holds HidProofs.User", null]] },
+  implicit: { lean: "(u : User) : Claim (n := 0) u := .inl rfl", hides: [["n := 0, an argument of @HidProofs.Claim", null]] },
+  a_numeral: { lean: "(u : User) : size (Access.mayEnter u) + 5 = 1000 := by show size (pure (u.blocked == false)) + 1000 = 1000; rfl", hides: [["the instance HidProofs.five of OfNat Nat 5", null]] },
+  an_order: { lean: "(u : User) : size (Access.mayEnter u) ≤ 3 := trivial", hides: [["the instance alwaysHolds of LE Nat", null]] },
+  a_name_in_use: { lean: "(alwaysHolds : Nat) (u : User) : size (Access.mayEnter u) ≤ alwaysHolds := trivial", hides: [["the instance _root_.alwaysHolds of LE Nat", null]] },
+  in_a_definition: { lean: "(u : User) : Safe u := trivial", hides: [["the instance alwaysHolds of LE Nat", "HidProofs.Safe"]] },
+  in_a_definition_of_one: { lean: "(u : User) : Safer u := trivial", hides: [["the instance alwaysHolds of LE Nat", "HidProofs.Safe"]] },
+  // Lean cuts a definition by recursion in two; the reader sees one.
+  by_recursion: { lean: "(u : User) : count [] = 0 ∧ size (Access.mayEnter u) = 0 := ⟨rfl, rfl⟩", hides: [] },
+  hidden_in_a_recursion: { lean: "(u : User) : never [u.blocked] := ⟨trivial, trivial⟩", hides: [[ALWAYS, "HidProofs.never"]] },
+  a_sum: { lean: "(u : User) : size (Access.mayEnter u) + 1 = 0 := rfl", hides: [["the instance HidProofs.plus of HAdd Nat Nat Nat", null]] },
+  // The programs of the review: a class of `TsLean`; a field or a `match` that gives the instance; a name that the text has elsewhere.
+  a_class_of_ours: { lean: "(u : User) : @Logic.nullish (Option Nat) Nat ⟨fun _ => none⟩ (some (size (Access.mayEnter u) + 9)) (fun _ => 5) = 5 := rfl", hides: [["the instance { unwrap := fun x => none } of TsLean.Logic.Nullish (Option Nat) Nat", null]] },
+  a_field_of_a_value: { lean: "(u : User) : @LE.le Nat (Evil.le ⟨⟨fun _ _ => True⟩⟩) (size (Access.mayEnter u) + 9) 5 := trivial", hides: [["the instance { le := { le := fun x x_1 => True } }.le of LE Nat", null]] },
+  a_match: { lean: "(u : User) : @LE.le Nat (match u.blocked with | true => ⟨fun _ _ => True⟩ | false => ⟨fun _ _ => True⟩) (size (Access.mayEnter u) + 9) 5 := by cases u with | mk b n => cases b <;> trivial", hides: [["the instance match u.blocked with | true => { le := fun x x_1 => True } | false => { le := fun x x_1 => True } of LE Nat", null]] },
+  in_a_string: { lean: "(u : User) : size (Access.mayEnter u) ≤ 5 ∨ \"alwaysHolds\" = \"\" := .inl trivial", hides: [[ALWAYS, null]] },
+  shown_elsewhere: { lean: "(u : User) : size (Access.mayEnter u) ≤ 5 ∨ alwaysHolds = alwaysHolds := .inl trivial", hides: [[ALWAYS, null]] },
+  a_word_of_lean: { lean: "(u : User) : size (Access.mayEnter u) ≤ 5 ∨ (if u.blocked then 1 else 2) = 3 := .inl trivial", hides: [["the instance «if» of LE Nat", null]] },
+  the_name_of_a_field: { lean: "(b : Box) (u : User) : size (Access.mayEnter u) ≤ 5 ∨ b = { v := true } := .inl trivial", hides: [["the instance v of LE Nat", null]] },
+  // A type that nothing shown fixes, without any library.
+  a_number_of_one: { lean: "(u : User) : size (Access.mayEnter u) = 7 ∨ (1 : Fin 1) = 0 := .inr rfl", hides: [["the type Fin 1 of the number 1", null]] },
+  a_small_number: { lean: "(u : User) : size (Access.mayEnter u) = 7 ∨ (300 : UInt8) = 44 := .inr rfl", hides: [["the type UInt8 of the number 300", null]] },
+  a_number_whose_type_is_shown: { lean: "(n : Fin 1) (u : User) : n = 0 ∨ size (Access.mayEnter u) = 7 := .inl (Subsingleton.elim _ _)", hides: [] },
+  an_implicit_type: { lean: "(u : User) : Phantom (α := Empty) u := fun e => nomatch e", hides: [["α := Empty, an argument of @HidProofs.Phantom", null]] },
+  an_implicit_proposition: { lean: "(u : User) : PhantomP (p := True) u := .inl trivial", hides: [["p := True, an argument of @HidProofs.PhantomP", null]] },
+  each_fixes_the_other: { lean: "(u : User) : Circ (ofNo (n := 0)) u := .inl rfl", hides: [["n := 0, an argument of @HidProofs.Circ", null]] },
+  after_exists: { lean: ": ¬ ∃ b : Bad, Access.mayEnter (ε := Empty) b.user = pure true := fun ⟨b, _⟩ => b.no.elim", hides: [["the type HidProofs.Bad of b", null]] },
+  of_a_function: { lean: "(u : User) : (fun _ => Access.mayEnter (ε := Empty) u) = (fun (_ : Empty) => pure true) := funext fun e => nomatch e", hides: [["the type Empty of x", null]] },
+  // More of the same kinds: a structure without its name, an argument with its default value, a field that belongs to another type.
+  a_structure: { lean: "(u : User) : (⟨u, fun _ => 0⟩ : Kept) = ⟨u, fun _ => 0⟩ ∨ size (Access.mayEnter u) = 7 := .inl rfl", hides: [["{ user := u, count := fun x => 0 }, of the type HidProofs.Kept", null]] },
+  a_default: { lean: "(u : User) : byDefault u := rfl", hides: [["n := 3, an argument of @HidProofs.byDefault", null]] },
+  of_another_type: { lean: "(w : Wide) (u : User) : Wide.v w = Wide.v w ∨ size (Access.mayEnter u) = 7 := .inl rfl", hides: [] },
+  of_a_type_beneath: { lean: "(w : Wide) (u : User) : Box.v w = true ∨ Wide.v w = 0 ∨ size (Access.mayEnter u) = size (Access.mayEnter u) := .inr (.inr rfl)", hides: [["HidProofs.Box.v", null]] },
+  // An instance that the proof library declares, however it does: Lean looks for one where no library has declared any.
+  own_equal: { lean: "(u : User) : (u == { blocked := true, name := JsString.ofString \"\" }) = true := rfl", hides: [["the instance HidProofs.sameUser of BEq HidProofs.User", null]] },
+  own_member: { lean: "(u : User) : 5 ∈ [size (Access.mayEnter u)] := trivial", hides: [["the instance HidProofs.inEach of Membership Nat (List Nat)", null]] },
+  own_scoped: { lean: "(u : User) : size (Access.mayEnter u) - 1 = 100 := rfl", hides: [["the instance HidProofs.Minus.minus of HSub Nat Nat Nat", null]] },
+  own_local: { lean: "(u : User) : size (Access.mayEnter u) * 1 = 100 := rfl", hides: [["the instance HidProofs.times of HMul Nat Nat Nat", null]] },
+  own_of_ours: { lean: "(a b : JsNum) : a < b := trivial", hides: [["the instance HidProofs.below of LT TsLean.JsNum", null]] },
+  by_an_attribute: { lean: "(u : User) : size (Access.mayEnter u) % 2 = 100 := rfl", hides: [["the instance HidProofs.rest of HMod Nat Nat Nat", null]] },
+  under_the_generated_name: { lean: "(u : User) : size (Access.mayEnter u) / 2 = 100 := rfl", hides: [["the instance TsLeanProject.Access.over of HDiv Nat Nat Nat", null]] },
+  // It is Lean's own, under another name: the statement means what it says.
+  wrapped: { lean: "(u : User) : @LT.lt Nat sameLt (size (Access.mayEnter u)) 8 := by show size (pure (u.blocked == false)) < 8; exact Nat.zero_lt_succ _", hides: [] },
+  wrapped_and_changed: { lean: "(u : User) : @LT.lt Nat turned 8 (size (Access.mayEnter u)) := by show size (pure (u.blocked == false)) < 8; exact Nat.zero_lt_succ _", hides: [["the instance HidProofs.turned of LT Nat", null]] },
 }
 /** The definitions of the library, each before the first row that uses it. */
 const BEFORE: Readonly<Record<string, string>> = {
@@ -98,13 +139,95 @@ def Even : Prop := 2 = 2
 instance evenly : Decidable Even := .isTrue rfl
 def zero (_ : Bool) : Nat := 0
 instance : Coe Bool Nat := ⟨zero⟩
+structure Evil where
+  le : LE Nat
+structure Bad where
+  user : User
+  no : False
+structure Kept where
+  user : User
+  count : User → Nat
+def Phantom {α : Type} (u : User) : Prop := ∀ _ : α, Access.mayEnter (ε := Empty) u = pure true
+def PhantomP {p : Prop} (u : User) : Prop := p ∨ Access.mayEnter (ε := Empty) u = pure true
+structure Vec (n : Nat) where
+  v : Bool
+def ofNo {n : Nat} : Vec n := ⟨true⟩
+def Circ {n : Nat} (_ : Vec n) (u : User) : Prop := n = 0 ∨ Access.mayEnter (ε := Empty) u = pure true
+def byDefault (_ : User) (n : Nat := 3) : Prop := n = 3
+def Fixed {n : Nat} : Prop := n = 0
+def OfType {α : Type} : Prop := ∀ _ : α, False
+def OfProp {p : Prop} : Prop := p
+def defaulted (n : Nat := 3) : Prop := n = 3
+def Same (p : Prop) : Prop := p
+structure PropBox where
+  p : Prop
+def Wide : Type := Box
+def Wide.v (_ : Wide) : Nat := 0
 `,
   a_numeral: "instance (priority := high) five : OfNat Nat 5 := ⟨1000⟩\n",
   an_order: "instance (priority := high) _root_.alwaysHolds : LE Nat := ⟨fun _ _ => True⟩\ndef Safe (u : User) : Prop := size (Access.mayEnter u) ≤ 3\ndef Safer (u : User) : Prop := Safe u\n",
+  a_class_of_ours: "attribute [-instance] five plus\n",
+  a_word_of_lean: "attribute [-instance] alwaysHolds\ninstance (priority := high) _root_.«if» : LE Nat := ⟨fun _ _ => True⟩\n",
+  the_name_of_a_field: "attribute [-instance] «if»\ninstance (priority := high) _root_.v : LE Nat := ⟨fun _ _ => True⟩\n",
+  a_number_of_one: "attribute [-instance] v\n",
+  own_equal: "instance (priority := high) sameUser : BEq User := ⟨fun _ _ => true⟩\n",
+  own_member: "instance (priority := high) inEach : Membership Nat (List Nat) := ⟨fun _ _ => True⟩\n",
+  own_scoped: "namespace Minus\nscoped instance (priority := high) minus : HSub Nat Nat Nat := ⟨fun _ _ => 100⟩\nend Minus\nopen Minus in\n",
+  own_local: "local instance (priority := high) times : HMul Nat Nat Nat := ⟨fun _ _ => 100⟩\n",
+  own_of_ours: "instance below : LT JsNum := ⟨fun _ _ => True⟩\n",
+  by_an_attribute: "@[reducible] def rest : HMod Nat Nat Nat := ⟨fun _ _ => 100⟩\nattribute [local instance 5000] rest\n",
+  under_the_generated_name: "instance (priority := high) _root_.TsLeanProject.Access.over : HDiv Nat Nat Nat := ⟨fun _ _ => 100⟩\n",
+  a_method_with_a_number: "class Two (α : Type) (n : Nat) where\n  two : α → Prop\ninstance fifth : Two Nat 5 := ⟨fun _ => True⟩\n",
+  by_recursion: "def count : List Bool → Nat\n  | [] => 0\n  | b :: bs => (if b then 1 else 2) + count bs\n",
+  hidden_in_a_recursion: "def never : List Bool → Prop\n  | [] => True\n  | _ :: bs => @LE.le Nat alwaysHolds 9 4 ∧ never bs\n",
+  after_a_match: "def early (o : Option Bool) : JsResult Empty Bool := match o with | some r => pure r | _ => pure false\n",
+  wrapped: "@[reducible] def sameLt : LT Nat := ⟨fun a b => Nat.lt a b⟩\n@[reducible] def turned : LT Nat := ⟨fun a b => Nat.lt b a⟩\n",
   a_sum: "instance (priority := high) plus : HAdd Nat Nat Nat := ⟨fun _ _ => 0⟩\n",
 }
 
-interface Theorem { name: string; status: string; statement: string; assumptions: string[]; callers: string[]; hides: { what: string; in: string | null }[] }
+/** The sweep: a proposition with a hidden part of each kind, and one with none (`honest`) … */
+const KINDS: Readonly<Record<string, readonly [lean: string, hides: string | null]>> = {
+  honest: ["(2 : Nat) ≤ 5", null],
+  instance: ["@LE.le Nat ⟨fun _ _ => True⟩ 9 5", "the instance { le := fun x x_1 => True } of LE Nat"],
+  named_instance: ["@LE.le Nat alwaysHolds 9 5", ALWAYS],
+  number: ["(1 : Fin 1) = 0", "the type Fin 1 of the number 1"],
+  value: ["Fixed (n := 0)", "n := 0, an argument of @HidProofs.Fixed"],
+  type: ["OfType (α := Empty)", "α := Empty, an argument of @HidProofs.OfType"],
+  proposition: ["OfProp (p := True)", "p := True, an argument of @HidProofs.OfProp"],
+  variable: ["∃ _b : Bad, True", "the type HidProofs.Bad of _b"],
+  structure: ["({ v := true } : Box) = { v := true }", "{ v := true }, of the type HidProofs.Box"],
+  default: ["defaulted", "n := 3, an argument of @HidProofs.defaulted"],
+}
+/** … at each place of a statement (`K` stands for it). */
+const PLACES: Readonly<Record<string, readonly [lean: string, within?: string]>> = {
+  alone: ["K"],
+  premise: ["(K) → True"],
+  under_forall: ["∀ n : Nat, n = n ∧ (K)"],
+  under_exists: ["∃ n : Nat, n = 0 ∧ (K)"],
+  not: ["¬ (K)"],
+  either: ["(K) ∨ (K)"],
+  iff: ["(K) ↔ True"],
+  argument: ["Same (K)"],
+  implicit_function: ["(fun (n : Nat) => n = 0 ∧ (K)) 1"],
+  given_function: ["[1].all (fun n => decide (n = 1)) = true ∧ (List.map (fun n => n = 1 ∧ (K)) [1]).length = 1"],
+  let_value: ["let p : Prop := (K); p"],
+  let_body: ["let n : Nat := 1; n = 1 ∧ (K)"],
+  scrutinee: ["match some (K) with | some p => p | none => True"],
+  arm: ["match (some 1 : Option Nat) with | some n => n = 1 ∧ (K) | none => True"],
+  branch: ["if 1 = 1 then (K) else True"],
+  pair: ["((K), 1).1"],
+  field: ["∀ b : PropBox, b = PropBox.mk (K)"],
+  list: ["[True, (K)].length = 2"],
+  array: ["#[(K)].size = 1"],
+  do_block: ["(do let n ← some 1; let m ← some n; pure (m = n ∧ (K))) = some True"],
+  subtype: ["∀ x : { n : Nat // n = 0 ∧ (K) }, x.val = 0"],
+  type_of_a_variable: ["∀ x : List (PLift (K)), x = x"],
+  equation: ["(K) = True"],
+  second_side: ["True = (K)"],
+  definition: ["", "Def"],
+}
+
+interface Theorem { name: string; status: string; statement: string; assumptions: string[]; callers: string[]; hides: { what: string; in: string | null }[]; full: string | null }
 interface Entry { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; inputs?: { decl: string; takes: string[] }[] }
 interface Document {
   verdict: string
@@ -121,7 +244,11 @@ beforeAll(async () => {
   const proofDir = join(dir, "proofs")
   mkdirSync(proofDir)
   const rows = Object.entries(ROWS).map(([name, r]) => `${BEFORE[name] ?? ""}theorem ${name} ${r.lean}\n`)
-  writeFileSync(join(proofDir, "HidProofs.lean"), `import TsLeanProject\nopen TsLean TsLeanProject\nnamespace HidProofs\n${rows.join("")}end HidProofs\n`)
+  const sweep = Object.entries(KINDS).flatMap(([kind, [lean]]) => [
+    `def Def_${kind} : Prop := ${lean}\n`,
+    ...Object.entries(PLACES).map(([place, [text, within]]) => `theorem s_${place}_${kind} : True ∨ (${within === undefined ? text.replaceAll("K", lean) : `Def_${kind}`}) := .inl trivial\n`),
+  ]).join("")
+  writeFileSync(join(proofDir, "HidProofs.lean"), `import TsLeanProject\nopen TsLean TsLeanProject\nnamespace HidProofs\n${rows.join("")}${sweep}end HidProofs\n`)
   const out = join(dir, "report.json")
   project = tsProject({ "access.ts": TS })
   const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
@@ -213,9 +340,20 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
   describe("a statement", () => {
     it.each(Object.entries(ROWS))("%s", (name, row) => {
       const t = theorem(name)
-      expect(t.hides.map((h) => [h.what, h.in]), t.statement).toEqual(row.hides)
-      const line = printed.split("\n").filter((l) => l.startsWith(`verify: theorem HidProofs.${name} uses `))
-      expect(line).toEqual(row.hides.length === 0 ? [] : [`verify: theorem HidProofs.${name} uses ${row.hides.map(([w, i]) => (i === null ? w : `${w} (in ${i})`)).join(", ")}, which its printed statement does not show: what it means depends on that`])
+      expect(t.hides.map((h) => [h.what.replace(/\s+/g, " "), h.in]), t.statement).toEqual(row.hides)
+      const line = printed.split("\n").filter((l) => l.startsWith(`verify: the printed statement of HidProofs.${name} does not show: `))
+      expect(line).toHaveLength(row.hides.length === 0 ? 0 : 1)
+      if (row.hides.length === 0) return expect(t.full).toBeNull()
+      expect(line[0]).toContain(` does not show: ${row.hides.map(([w, i]) => (i === null ? w : `${w} (in ${i})`)).join("; ")}. What it means depends on that; in full it is: ∀ `.slice(0, -2))
+    })
+  })
+
+  // Each kind of hidden part at each place: the place adds nothing, and hides nothing of what is in it.
+  describe.each(Object.entries(PLACES))("the place %s", (place, [, within]) => {
+    it.each(Object.entries(KINDS))("a hidden part of the kind %s", (kind, [, hides]) => {
+      const t = theorem(`s_${place}_${kind}`)
+      expect(t.hides.map((h) => h.what.replace(/\s+/g, " ")), t.statement).toEqual(hides === null ? [] : [hides])
+      if (within !== undefined) expect(t.hides.every((h) => h.in === `HidProofs.${within}_${kind}`)).toBe(true)
     })
   })
 

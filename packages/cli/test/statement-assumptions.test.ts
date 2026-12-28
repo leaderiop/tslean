@@ -120,7 +120,7 @@ type Row = {
   /** What the register says could not be followed. */
   readonly inside?: string
   /** What it uses and its printed text does not show (T-P6-469). */
-  readonly hides?: string
+  readonly hides?: readonly string[]
 }
 
 const ROWS: Readonly<Record<string, Row>> = {
@@ -146,13 +146,13 @@ const ROWS: Readonly<Record<string, Row>> = {
   // Other places.
   let_in_the_statement: { lean: ": let t := Total; t → via one = pure true := fun h => use h one", assumes: [[SAFE]] },
   exists_in_the_conclusion: { lean: ": ∃ n : JsNum, Total → via n = pure true := ⟨one, fun h => use h one⟩", assumes: [[SAFE]] },
-  exists_in_a_hypothesis: { lean: "(h : ∃ _n : JsNum, Total) (n : JsNum) : via n = pure true := h.elim fun _ t => use t n", assumes: [[SAFE]] },
+  exists_in_a_hypothesis: { lean: "(h : ∃ _n : JsNum, Total) (n : JsNum) : via n = pure true := h.elim fun _ t => use t n", assumes: [[SAFE]], hides: ["the type TsLean.JsNum of _n"] },
   negation: { lean: ": ¬ (Total ∧ via one ≠ pure true) := fun h => h.2 (use h.1 one)", assumes: [[SAFE]] },
   either_way: { lean: ": Total ↔ PrivateTotal := Iff.rfl", assumes: [[SAFE]], inside: "Iff" },
   under_two_binders: { lean: "(n : JsNum) : ∀ m : JsNum, m = n → ∀ k : Nat, k = 0 → Total → via n = pure true := fun _ _ _ _ h => use h n", assumes: [[SAFE]], premises: ["a", "a"] },
   inductive_in_the_conclusion: { lean: ": Holds := .intro fun h => use h one", assumes: [[SAFE]], inside: "HidProofs.Holds" },
   structure_in_the_conclusion: { lean: ": Both := ⟨rfl, fun h => use h one⟩", assumes: [[SAFE]], inside: "HidProofs.Both" },
-  subtype_in_the_result: { lean: ": ∃ f : Total → { b : Bool // via one = pure b }, f = f := ⟨fun h => ⟨true, use h one⟩, rfl⟩", assumes: [[SAFE]], hides: "HidProofs.Total, HidProofs.one, HidProofs.via" },
+  subtype_in_the_result: { lean: ": ∃ f : Total → { b : Bool // via one = pure b }, f = f := ⟨fun h => ⟨true, use h one⟩, rfl⟩", assumes: [[SAFE]], hides: ["the type HidProofs.Total → { b // HidProofs.via HidProofs.one = pure b } of f"] },
   equal_propositions: { lean: ": Total = Total := rfl", assumes: [[SAFE]] },
   decided_in_a_value: { lean: ": chosen = chosen := rfl", assumes: [[SAFE]] },
   function_given_a_proof: { lean: "(n : JsNum) (f : Total → Nat) : f = f := rfl", assumes: [[SAFE]] },
@@ -161,7 +161,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   recursive_definition: { lean: ": AllOf [] := fun h => use h one", assumes: [[SAFE]] },
   match_on_a_value: { lean: ": pick one := fun h => use h one", assumes: [[SAFE]] },
   coercion: { lean: ": (one : Prop) := fun h => use h one", assumes: [[SAFE]] },
-  method_of_an_instance: { lean: ": Law.law (3 : Nat) := fun h => use h one", assumes: [[SAFE]], hides: "HidProofs.instLawNat" },
+  // Printed as `HidProofs.instLawNat.law 3`.
+  method_of_an_instance: { lean: ": Law.law (3 : Nat) := fun h => use h one", assumes: [[SAFE]] },
   type_of_the_toolchain: { lean: ": Nonempty (Total → { b : Bool // via one = pure b }) := ⟨fun h => ⟨true, use h one⟩⟩", assumes: [[SAFE]] },
   predicate_as_an_input: { lean: "(p : Prop → Prop) (a : p Total) : p Total := a", assumes: [[SAFE], [SAFE]] },
   proof_as_an_argument: { lean: "(f : Total → Nat) (h : Total) : f h = f h := rfl", assumes: [[SAFE], [SAFE]] },
@@ -173,9 +174,9 @@ const ROWS: Readonly<Record<string, Row>> = {
   comparison_in_a_value: { lean: ": (open Classical in if safe one = pure true then 1 else 1) = 1 := by simp", assumes: [[SAFE]] },
   predicate_in_a_value: { lean: ": @Classical.epsilon _ ⟨safe one⟩ (Eq (safe one)) = @Classical.epsilon _ ⟨safe one⟩ (Eq (safe one)) := rfl", assumes: [[SAFE]] },
   let_in_a_value: { lean: ": 1 = (open Classical in let t := (if Total then 1 else 1); t) := by simp", assumes: [[SAFE]] },
-  function_of_a_proof: { lean: ": (fun (_ : Total) => 1) = fun _ => 1 := rfl", assumes: [[SAFE]], hides: "HidProofs.Total" },
-  structure_built_in_place: { lean: "(h : Total) : (World.mk 1 h).size = 1 := rfl", assumes: [[SAFE], [SAFE]] },
-  named_proof_as_an_argument: { lean: ": (⟨1, use⟩ : { _n : Nat // ∀ _ : Total, ∀ n, via n = pure true }).1 = 1 := rfl", assumes: [[SAFE]], hides: "HidProofs.Total, HidProofs.via" },
+  function_of_a_proof: { lean: ": (fun (_ : Total) => 1) = fun _ => 1 := rfl", assumes: [[SAFE]], hides: ["the type HidProofs.Total of x"] },
+  structure_built_in_place: { lean: "(h : Total) : (World.mk 1 h).size = 1 := rfl", assumes: [[SAFE], [SAFE]], hides: ["{ size := 1, total := h }, of the type HidProofs.World"] },
+  named_proof_as_an_argument: { lean: ": (⟨1, use⟩ : { _n : Nat // ∀ _ : Total, ∀ n, via n = pure true }).1 = 1 := rfl", assumes: [[SAFE]], hides: ["⟨1, HidProofs.use⟩, of the type { _n // HidProofs.Total → ∀ (n : TsLean.JsNum), HidProofs.via n = pure true }"] },
   // An implication in other clothes.
   not_or: { lean: "(n : JsNum) : ¬ (via n = pure true) ∨ via n = pure true := (Classical.em (via n = pure true)).symm", assumes: [[SAFE], [SAFE]] },
   or_nothing_else: { lean: "(n : JsNum) : safe n = pure false ∨ n = n := .inr rfl", assumes: [[SAFE]] },
@@ -184,7 +185,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   decided_implication: { lean: ": (open Classical in decide (Total → via one = pure true)) = true := by simpa using fun h => use h one", assumes: [[SAFE]] },
   cond_as_the_claim: { lean: ": cond (secret == 0) (1 = 1) True := by cases h : (secret == 0) <;> trivial", assumes: [["HidProofs.secret"]], inside: "cond" },
   relation_over_a_list: { lean: ": List.Pairwise (fun a _ => a = a) (List.replicate secret 1) := by simp", assumes: [["HidProofs.secret"]], inside: "List.Pairwise" },
-  own_order: { lean: ": (⟨via one⟩ : Ordered) ≤ ⟨pure true⟩ := id", assumes: [[SAFE]], inside: "LE.le", hides: "HidProofs.instLEOrdered" },
+  own_order: { lean: ": (⟨via one⟩ : Ordered) ≤ ⟨pure true⟩ := id", assumes: [[SAFE]], inside: "LE.le", hides: ["the instance HidProofs.instLEOrdered of LE HidProofs.Ordered"] },
   // A name for what the external answers.
   exists_a_function: { lean: ": ∃ f, f = via ∧ ((∀ n, f n = pure true) → 1 = 1) := ⟨_, rfl, fun _ => rfl⟩", assumes: [[SAFE]] },
   exists_an_answer: { lean: "(n : JsNum) : ∃ r, via n = r ∧ (r = pure true → safe n = pure true) := ⟨_, rfl, id⟩", assumes: [[SAFE]] },
@@ -322,8 +323,10 @@ describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () 
     expect(printed.split("\n").filter((l) => l.startsWith(`verify: theorem HidProofs.${name} `))).toEqual([
       ...(assumed.length === 0 ? [] : [`verify: theorem HidProofs.${name} assumes something of ${assumed.map(short).join(", ")}, which the model does not define`]),
       ...(only.length === 0 ? [] : [`verify: theorem HidProofs.${name} mentions ${only.map(short).join(", ")}, which the model does not define; no assumption about it was found in the statement`]),
-      ...(row.hides === undefined ? [] : [`verify: theorem HidProofs.${name} uses ${row.hides}, which its printed statement does not show: what it means depends on that`]),
     ])
+    // What the text leaves out is reported next to it.
+    expect(t.hides.map((h) => h.what.replace(/\s+/g, " "))).toEqual(row.hides ?? [])
+    expect(printed.includes(`verify: the printed statement of HidProofs.${name} does not show: `)).toBe(row.hides !== undefined)
     if (row.inside !== undefined) expect(report.assumptions.find((a) => a.id === registered[0])!.statement).toContain(`${row.inside} (not followed)`)
   })
 })
