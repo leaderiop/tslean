@@ -3,7 +3,7 @@ id: T-P6-465
 title: "A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T03:41Z
 size: L
@@ -82,10 +82,10 @@ The introspection program begins with `import <proof library>`. One `macro_rules
 4. The spec and the report say what `verify` promises against a dishonest library, and what not: building a library runs its code on the machine.
 
 ## Acceptance criteria
-- [ ] With a real `verify` from the command line: the reviewer's program; a forged `TSL_KERNEL`; a notation that shadows a word of our program by accident; an `initialize` that prints; a library that is right and uses heavy syntax, which goes on working
-- [ ] A library whose module has the name of a toolchain module does not take its place in our programs
-- [ ] The list of instruction 3 is in the handoff, each place with its answer
-- [ ] The reports of the corpus, the proofs and the foreign projects do not change, or each change is named with its reason
+- [x] With a real `verify` from the command line: the reviewer's program; a forged `TSL_KERNEL`; a notation that shadows a word of our program by accident; an `initialize` that prints; a library that is right and uses heavy syntax, which goes on working
+- [x] A library whose module has the name of a toolchain module does not take its place in our programs
+- [x] The list of instruction 3 is in the handoff, each place with its answer
+- [x] The reports of the corpus, the proofs and the foreign projects do not change, or each change is named with its reason
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -133,3 +133,18 @@ The introspection program begins with `import <proof library>`. One `macro_rules
 - Not run: `lean-scenarios --check`, the verify features and step 89 on this head, `pnpm check`, Stryker.
 - `lake` with no `lean` beside it: a plain elan installation does not lead there, for both are in one folder and links are followed; a wrapper script of one's own named `lake` does.
 - Next: the rebase after landing 3, the recordings and the digest made again there, then `git range-diff` by the reviewer. A name that holds `»` is T-P6-469.
+
+### 2026-12-28T10:46Z · obj-O2 · review, the reports of the foreign projects
+- Step 89 on the joint branch (8fed1a97d): exit 0; std-semver 27 theorems and tempo 82, all PROVEN.
+- Their two reports were made on 5a22dca22 and on that head and compared field by field. Two things differ, both on purpose: the new entry `b:proof-library-build` in each; and `TempoProofs.daysLater_of_constant` with its first hypothesis, printed `z.off t` where it was `TsLean.JsDate.Zone.off t` (a parent and an instance are always shown). The changes of the corpus report are in the entries above.
+- Two stand-ins of tests had a `lake` without a `lean` (`tests/test-reuse-changes.test.ts`, `packages/translate/test/lean-probe-cache.test.ts`): red in the joint gate, repaired in f2a6590f1 and 73cb79d4e. No record was reused wrongly: an unknown version means none is made.
+- For the next change of `packages/translate/test/support/lean-probe-cache.ts`: its comment on `version` still says `lake env lean --version`; it is `lean --version` of the `lean` beside `lake`. Left, for the file is in the key of every recorded probe.
+
+### 2026-12-28T10:46Z · a091-successor · review, approved, done
+- **Attacked:** a macro that builds a `run_cmd`, a process that the build leaves behind, forged printer options in metadata, a forged matcher, structures registered again, a linked folder, a module named like one of ours, a `lake` wrapper. Findings at 37c416ab2 were repaired up to 0845a557a, or are described: what a build may do while it runs is `b:proof-library-build` and T-P6-472.
+- **Still open:** a name that holds `»` can be shown as another statement (T-P6-469).
+- **00bff9fa1 and d381bdef3** read: the test helper as asked; the places of declarations come from a copy that the filter leaves alone, which Lean's source confirms. The reasons for the four mutants that live are right.
+- **Rebases** onto landing 3, main and the joint branch compared with `git range-diff`: the code is the approved one.
+- **393bc84cf, f2a6590f1 and 73cb79d4e** read: stand-ins of tests and one list, no product code.
+- **Gate:** 25 checks green on 31ca58180, with `record-tsir --check`; `lean-scenarios` kept from 393bc84cf; step 89 at 8fed1a97d. `pnpm check` is deferred to the sentinel (§9.2). Stryker was not run (D-21). `features/ts_lean_verify*`: 166 passed on 9e95f9247; the other features are left to the sentinel.
+- **The reports of std-semver and tempo** compared field by field with the base: `b:proof-library-build` is new in each, and one hypothesis of tempo prints `z.off t`.
