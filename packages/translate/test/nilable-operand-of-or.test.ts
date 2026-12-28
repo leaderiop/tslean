@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -20,21 +21,6 @@ const DIR = "packages/translate/test/fixtures/nilable-operand-of-or"
 const REL = `${DIR}/input.ts`
 
 type Value = string | number | boolean | null | undefined | { readonly k: "a"; readonly n: number }
-
-/** The Lean term of a value, given its Lean type as the emitted signature spells it. */
-function term(value: Value, type: string): string {
-  const option = /^\(Option (.*)\)$/s.exec(type)
-  if (option !== null) return value === null || value === undefined ? "none" : `(some ${term(value, option[1]!)})`
-  const nilable = /^\(TsLean\.Nilable (.*)\)$/s.exec(type)
-  if (nilable !== null) return value === null ? ".null" : value === undefined ? ".undef" : `(.val ${term(value, nilable[1]!)})`
-  if (value === null || value === undefined) throw new Error(`no nil at ${type}`)
-  if (typeof value === "object") return `{ n := ${term(value.n, "")} }`
-  const scalar =
-    typeof value === "boolean" ? String(value)
-    : typeof value === "number" ? (Number.isNaN(value) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int ${value})`)
-    : `(TsLean.JsString.ofUtf16 ${JSON.stringify(value)})`
-  return /\bSum_/.test(type) ? `(.${typeof value} ${scalar})` : scalar
-}
 
 const TEXT: readonly Value[] = ["", "a"]
 const NUMBER: readonly Value[] = [0, NaN, 3]
@@ -90,36 +76,20 @@ async function fixture(): Promise<TsirModule> {
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 
-/** The Lean types of the parameters of `def fn`, in order (each binder is `(name : type)`, its type balanced), and of its value. */
-function signature(text: string, fn: string): { readonly parameters: readonly string[]; readonly result: string } {
-  const line = text.split("\n").find((l) => l.startsWith(`def ${fn} `))!
-  const parameters: string[] = []
-  for (let at = line.indexOf("("); at !== -1 && line[at] === "("; ) {
-    let depth = 0
-    let end = at
-    do {
-      if (line[end] === "(") depth++
-      if (line[end] === ")") depth--
-      end++
-    } while (depth > 0)
-    const binder = line.slice(at + 1, end - 1)
-    parameters.push(binder.slice(binder.indexOf(" : ") + 3))
-    at = line[end + 1] === "(" ? end + 1 : -1
-  }
-  return { parameters, result: / : TsLean\.JsResult ε (.*) :=$/.exec(line)![1]! }
-}
+/** The Lean type of the value of `def fn`. */
+const resultType = (text: string, fn: string): string => / : TsLean\.JsResult ε (.*) :=$/.exec(text.split("\n").find((l) => l.startsWith(`def ${fn} `))!)![1]!
 
 /** `fn(args)` answers `value`, as a `#guard` on the emitted module `text`. */
-function guard(text: string, fn: string, args: readonly Value[], value: Value): string {
-  const { parameters, result } = signature(text, fn)
-  expect(parameters).toHaveLength(args.length)
-  const call = `(${fn} (ε := Empty) ${args.map((a, i) => term(a, parameters[i]!)).join(" ")})`
-  return `#guard (match ${call}.run with | some (.ok v) => decide (v = (${term(value, result)} : ${result})) | _ => false)`
+function guard(mod: TsirModule, text: string, fn: string, args: readonly Value[], value: Value): string {
+  const { params, result } = mod.functions.find((f) => f.name === fn)!
+  expect(params).toHaveLength(args.length)
+  const call = `(${fn} (ε := Empty) ${args.map((a, i) => leanTerm(a, params[i]!.type, mod)).join(" ")})`
+  return `#guard (match ${call}.run with | some (.ok v) => decide (v = (${leanTerm(value, result, mod)} : ${resultType(text, fn)})) | _ => false)`
 }
 
 /** The probe's text: the emitted module, equality on the unions its functions return, then `guards`. */
 function probe(mod: TsirModule, emitted: string, guards: readonly string[]): string {
-  const unions = new Set(Object.keys(ROWS).flatMap((fn) => /[^\s()]*\bSum_[^\s()]*/.exec(signature(emitted, fn).result) ?? []))
+  const unions = new Set(Object.keys(ROWS).flatMap((fn) => /[^\s()]*\bSum_[^\s()]*/.exec(resultType(emitted, fn)) ?? []))
   return [HEADER([mod]), emitted, derivingInstance("DecidableEq", [...unions], emitted), `open ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}`, ...guards, ""].join("\n")
 }
 
@@ -139,7 +109,7 @@ describe("`||`, `&&` and `??` beside an operand that may be null and undefined (
       const values = rows.map((args) => exports[fn]!(...args))
       // `zeroLeft` is the one constant function: its rows are all the falsy values.
       expect({ fn, varies: new Set(values).size > 1 }).toEqual({ fn, varies: fn !== "zeroLeft" })
-      return rows.map((args, i) => guard(emitted, fn, args, values[i]!))
+      return rows.map((args, i) => guard(mod, emitted, fn, args, values[i]!))
     })
     const result = await lean(probe(mod, emitted, guards))
     expect(result.output).not.toContain("error")
@@ -150,7 +120,7 @@ describe("`||`, `&&` and `??` beside an operand that may be null and undefined (
     const mod = await fixture()
     const emitted = moduleText(mod).join("\n")
     // `zeroLeft(0)` is 5 in Node; Lean answered 0.
-    const wrong = guard(emitted, "zeroLeft", [0], 0)
+    const wrong = guard(mod, emitted, "zeroLeft", [0], 0)
     const result = await lean(probe(mod, emitted, [wrong]))
     expect(result.output).toContain("did not evaluate to `true`")
     expectRejected(result, FALSE_GUARD)

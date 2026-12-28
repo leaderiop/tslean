@@ -11,6 +11,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { checkedOperands } from "../src/external-operands.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { numberTerm, optionTerm, stringTerm } from "./support/value-printer.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): an external is one Lean constant applied to encoded operands, and an encoding drops details
  * the member may read (which fraction, the sign of a zero, the key order of an object, what a callback does outside the
@@ -93,7 +94,6 @@ const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Faul
 /** Functions of a number and a text, each with a text whose search matches where the callback reads the number. */
 const REPLACED: readonly (readonly [fn: string, text: string])[] = [["replaced", "abc"], ["replacedAll", "abc"], ["replacedAt", "abc"], ["replacedAllAt", "ab"], ["replacedPadded", "abc"], ["replacedRest", "abc"]]
 const FAULT = { nonIntegral: ".nonIntegral", signOfZero: ".signOfZero" }
-const numberTerm = (x: number): string => (Number.isInteger(x) ? `(TsLean.JsNum.int (${x === 0 ? 0 : x}))` : "TsLean.JsNum.frac")
 const guard = (e: Emitted, fn: string, x: number, arm: string, more = ""): string => {
   const at = fn === "chained" ? `(some ${numberTerm(x)})` : numberTerm(x)
   return `-- ${fn}(${Object.is(x, -0) ? "-0" : x})\n#guard (match (${fn}${errorType(e, fn)} ${at}${more}).run with | ${arm} => true | _ => false)`
@@ -105,7 +105,7 @@ function answering(sig: ExternalSignature): string {
   const result = sig.decl.slice(sig.decl.lastIndexOf(" : TsLean.JsResult ε ") + " : TsLean.JsResult ε ".length).replace(/ \/- type:.* -\/$/, "")
   // A merged record: any type, so no value of it can be written. No run of this file needs one.
   if (/^α\d+$/.test(result)) return sig.decl
-  const value = result === "TsLean.JsString" ? '(TsLean.JsString.ofUtf16 "ok")' : result === "TsLean.JsNum" ? "(.int 1)" : result === "Bool" ? "true" : result.startsWith("(List") ? "[]" : result.startsWith("(Option") ? "none" : "TsLean.JsMap.empty"
+  const value = result === "TsLean.JsString" ? stringTerm("ok") : result === "TsLean.JsNum" ? numberTerm(1) : result === "Bool" ? "true" : result.startsWith("(List") ? "[]" : result.startsWith("(Option") ? optionTerm(undefined) : "TsLean.JsMap.empty"
   return `${sig.decl.replace(/^opaque /, "def ")} := pure ${value}`
 }
 
@@ -172,7 +172,7 @@ describe("an external over an operand whose encoding dropped what the member rea
     for (const [fn, text] of REPLACED) expect(js[fn]!(0.25, text), fn).not.toEqual(js[fn]!(0.75, text))
     expect([0.25, 0.75].map((x) => js.subset!(x, new Set([0.25])))).toEqual([true, false])
     for (const fn of ["sortedMaybe", "mappedMaybe"]) expect(js[fn]!(0.25, true)).not.toEqual(js[fn]!(0.75, true))
-    const text = (value: string): string => ` (TsLean.JsString.ofUtf16 "${value}")`
+    const text = (value: string): string => ` ${stringTerm(value)}`
     const guards = [
       ...GUARDED.flatMap(([fn, a, b, fault, whole]) => [guard(e, fn, a, FAILS(fault)), guard(e, fn, b, FAILS(fault)), guard(e, fn, whole, "some (.ok _)")]),
       ...REPLACED.flatMap(([fn, value]) => [guard(e, fn, 0.25, FAILS("nonIntegral"), text(value)), guard(e, fn, 2, "some (.ok _)", text(value))]),
@@ -183,7 +183,7 @@ describe("an external over an operand whose encoding dropped what the member rea
       guard(e, "subset", 0.25, FAILS("nonIntegral"), " TsLean.JsSet.empty"),
       ...[2, -0].map((x) => guard(e, "subset", x, "some (.ok _)", " (TsLean.JsSet.ofValues [.num (.int 0)])")),
       // The key of a lookup is read by its value, whatever keys the map has.
-      ...["TsLean.JsNum.frac", "(TsLean.JsNum.int 1)"].map((key) => `#guard (match (fromKeys${errorType(e, "fromKeys")} (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.endsWith("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
+      ...[0.5, 1].map(numberTerm).map((key) => `#guard (match (fromKeys${errorType(e, "fromKeys")} (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.endsWith("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
       guard(e, "lookup", 0.25, FAILS("nonIntegral")),
       guard(e, "lookup", 2, "some (.ok _)"),
       ...["fromMap", "fromWritten"].map((fn) => guard(e, fn, 0, "some (.ok _)")),
@@ -213,17 +213,17 @@ describe("an external over an operand whose encoding dropped what the member rea
   it("the library runs a callback on the calls a member makes, in their order", { timeout: 900000 }, async () => {
     const [ok, stop, none] = ["some (.ok _)", "some (.error (.model .unsupported))", "TsLean.failModel .unsupported"]
     const run = (term: string, arm: string): string => `#guard (match (${term} : TsLean.JsResult Empty _).run with | ${arm} => true | _ => false)`
-    const n = (x: number): string => `(TsLean.JsNum.int ${x})`
+    const n = numberTerm
     /** A callback that answers `next` on the arguments listed and leaves the model on any other. */
     const only = (params: number, ...calls: readonly (readonly [args: readonly number[], next: string])[]): string =>
       `(fun ${Array.from({ length: params }, (_, i) => `x${i}`).join(" ")} => ${calls.map(([args, next]) => `if ${args.map((a, i) => `x${i} = ${n(a)}`).join(" ∧ ")} then pure ${next} else `).join("")}${none})`
     const [ten, acc] = [`[${n(10)}, ${n(20)}]`, n(5)]
     const E = "TsLean.External"
-    const [frac, fault] = ["(TsLean.JsNum.frac)", "some (.error (.model .nonIntegral))"]
+    const [frac, fault] = [n(0.5), "some (.error (.model .nonIntegral))"]
     const [never, neverNum] = [`((${none}) : TsLean.JsResult Empty Bool)`, `((${none}) : TsLean.JsResult Empty TsLean.JsNum)`]
     const thrown = (term: string): string => `#guard (match (${term}).run with | ${ok} => true | _ => false)`
     const all = "(fun f x i => f x i)"
-    const text = (value: string): string => `(TsLean.JsString.ofUtf16 "${value}")`
+    const text = stringTerm
     const positions = (every: boolean, s: string, pattern: string, ...at: number[]): string => `#guard decide (${E}.positions ${every} ${text(s)} ${text(pattern)} = [${at.map(n).join(", ")}])`
     const indices = (length: string, given: string, arm: string): string => `#guard (match (${E}.indices ${length} ${given} none : TsLean.JsResult Empty (List (Option Nat))).run with | ${arm} => true | _ => false)`
     const guards = [
@@ -258,7 +258,7 @@ describe("an external over an operand whose encoding dropped what the member rea
       // The values of an object read by index: ToLength of its `length`, and what it has at each index below.
       indices(n(3), "[(1, some 7), (4, some 8)]", "some (.ok [none, some 7, none])"),
       indices(frac, "[]", fault),
-      ...[n(0), "(TsLean.JsNum.int (-1))", ".nan", ".posInf", ".negInf", n(2 ** 32)].map((length) => indices(length, "[(0, some 7)]", "some (.ok [])")),
+      ...[0, -1, NaN, Infinity, -Infinity, 2 ** 32].map(n).map((length) => indices(length, "[(0, some 7)]", "some (.ok [])")),
       // Where `replace` and `replaceAll` find a text, as `indexOf` from the end of the last match does.
       ...SEARCHES.map(([every, s, pattern]) => positions(every, s, pattern, ...placesInNode(every, s, pattern))),
     ]

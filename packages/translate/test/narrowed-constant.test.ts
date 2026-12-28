@@ -1,13 +1,14 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,33 +23,6 @@ const fixture = async (): Promise<TsirModule> => {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
-}
-
-/** The Lean term of the value `v` of a constant, at its type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as readonly unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "option":
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, mod)
-      if (decl?.k === "union") {
-        const tag = (v as Record<string, string>)[decl.tagField]!
-        return `(.${tag} ${term(v, { k: "ref", decl: decl.variants.find((x) => x.tag === tag)!.record } as TsirType, mod)})`
-      }
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.type, mod)}`).join(", ")} }`
-      if (decl?.k === "typeofUnion") return `(.${typeof v} ${term(v, { k: typeof v === "string" ? "str" : typeof v === "boolean" ? "bool" : "num" } as TsirType, mod)})`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
 }
 
 const declarationsOf = (mod: TsirModule): ReadonlyMap<string, DeclarationOutcome> => translate([mod]).declarations
@@ -86,7 +60,7 @@ describe("a constant that reads a narrowed value (T-P6-172)", () => {
     for (const [id, d] of declarations) if (!lied.includes(id.split("#")[1]!)) expect(d, id).toMatchObject({ status: "emitted" })
     // Node reads the value whatever the claim.
     expect([node["liedOneOf"], node["liedKind"], node["liedTagChained"], node["trueTag"], node["trueTagSwitched"]]).toEqual([undefined, 1, "b", "b", 3])
-    const guards = kept.map((n) => `#guard ${n} == ${term(node[n], mod.constants.find((c) => c.name === n)!.type, mod)}`)
+    const guards = kept.map((n) => `#guard ${n} == ${leanTerm(node[n], mod.constants.find((c) => c.name === n)!.type, mod)}`)
     const text = moduleText(mod)
     const unions = [...text.join("\n").matchAll(/^abbrev (Union_\S+)/gm)].map((m) => m[1]!)
     const outcome = await lean([HEADER([mod]), ...text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", unions, text.join("\n")), ...guards].join("\n") + "\n", { name: "NarrowedConstant" })

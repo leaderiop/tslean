@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
-import { fieldValueType } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
@@ -10,6 +9,7 @@ import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -266,38 +266,6 @@ const fixture = async (path: string): Promise<TsirModule> => {
   return program.modules.find((m) => m.path === path) as TsirModule
 }
 
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return Number.isNaN(v) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "tuple":
-      return `(${(v as Args).map((x, i) => term(x, type.elems[i]!, mod)).join(", ")})`
-    case "lit":
-      return term(v, { k: "str" }, mod)
-    case "set":
-      return `(TsLean.JsSet.mk [${[...(v as ReadonlySet<unknown>)].map((x) => `TsLean.JsKey.str ${term(x, type.elem, mod)}`).join(", ")}])`
-    case "map":
-      return `(TsLean.JsMap.mk [${[...(v as ReadonlyMap<string, unknown>)].map(([k, x]) => `(TsLean.JsKey.str ${term(k, type.key, mod)}, ${term(x, type.value, mod)})`).join(", ")}])`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "typeofUnion") return typeof v !== "object" ? `(.${typeof v} ${term(v, { k: typeof v === "boolean" ? "bool" : typeof v === "string" ? "str" : "num" }, mod)})` : `(.record ${term(v, decl.members.find((m) => m.k === "ref")!, mod)})`
-      if (decl?.k === "enum") return term(v, { k: "str" }, mod)
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 /** The outcome of a run, against `expected`: the value, the typed failure of a computation, or the model failure of a false claim. */
 type Expected = { readonly ok: string } | { readonly failed: string } | "model failure"
 const outcomeIs = (run: string, expected: Expected): string => {
@@ -314,11 +282,11 @@ function guard(name: string, args: Args, node: () => unknown, mod: TsirModule, t
   const fn = mod.functions.find((f) => f.name === name)!
   const fails = FAILS.get(name)?.(args) === true
   // A function whose own body fixes its error type has no `ε`.
-  const call = `(${name}${text.includes(`def ${name} {ε : Type}`) ? " (ε := TsLean.TslValue)" : ""} ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")})`
-  if (fn.result.k !== "lib") return `#guard ${outcomeIs(call, fails ? "model failure" : { ok: term(node(), fn.result, mod) })}`
+  const call = `(${name}${text.includes(`def ${name} {ε : Type}`) ? " (ε := TsLean.TslValue)" : ""} ${fn.params.map((p, i) => leanTerm(args[i], p.type, mod)).join(" ")})`
+  if (fn.result.k !== "lib") return `#guard ${outcomeIs(call, fails ? "model failure" : { ok: leanTerm(node(), fn.result, mod) })}`
   const [success, failure] = fn.result.args as readonly [TsirType, TsirType]
   const exit = fails ? undefined : Effect.runSyncExit(node() as Effect.Effect<unknown, unknown>)
-  const expected: Expected = exit === undefined ? "model failure" : exit._tag === "Success" ? { ok: term(exit.value, success, mod) } : { failed: term((exit.cause.reasons[0] as { readonly error?: unknown }).error, failure, mod) }
+  const expected: Expected = exit === undefined ? "model failure" : exit._tag === "Success" ? { ok: leanTerm(exit.value, success, mod) } : { failed: leanTerm((exit.cause.reasons[0] as { readonly error?: unknown }).error, failure, mod) }
   return `#guard (match ${call}.run with | some (.ok computation) => ${outcomeIs(`(computation ${name === "portPassed" ? SERVICES : "()"})`, expected)} | some (.error (.model .unsupported)) => ${fails} | _ => false)`
 }
 

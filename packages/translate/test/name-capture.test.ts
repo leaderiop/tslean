@@ -13,6 +13,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { declarationLines } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -45,37 +46,10 @@ const INPUT = `${DIR}/input.ts`
 const PROBE = `${DIR}/task-probe.ts`
 const MODULE_NAMES = `${DIR}/module-names.ts`
 
-/** A JS value as a Lean term of the model, by the TS type of its slot:
- * `n` number, `o` number | undefined, `b` boolean, `s` string, `l` number
- * array, `h` Holder. */
-type Slot = "n" | "o" | "b" | "s" | "l" | "h"
-
-function num(v: number): string {
-  if (!Number.isInteger(v)) throw new Error(`no exact Lean term for ${v}`)
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-
-function term(v: unknown, slot: Slot): string {
-  switch (slot) {
-    case "n": return num(v as number)
-    case "o": return v === undefined ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
-    case "b": return v ? "true" : "false"
-    case "s": return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "l": return `[${(v as number[]).map(num).join(", ")}]`
-    case "h": {
-      const inner = (v as { inner: { a: number; b: number } }).inner
-      const ns = namespacePrefix(INPUT)
-      return `({ inner := ({ a := ${num(inner.a)}, b := ${num(inner.b)} } : ${ns}.Record_Pair) } : ${ns}.Record_Holder)`
-    }
-  }
-}
-
 interface Row {
   readonly module: string
   readonly fn: string
   readonly args: readonly unknown[]
-  readonly slots: readonly Slot[]
-  readonly result: Slot
   /** Node's documented answer (checked against the fresh run); `"throws"`
    * when the call throws. */
   readonly node: unknown
@@ -83,56 +57,56 @@ interface Row {
   readonly before: string
 }
 
-const r = (fn: string, args: readonly unknown[], slots: string, result: Slot, node: unknown, before: string, module = INPUT): Row =>
-  ({ module, fn, args, slots: [...slots] as Slot[], result, node, before })
+const r = (fn: string, args: readonly unknown[], node: unknown, before: string, module = INPUT): Row =>
+  ({ module, fn, args, node, before })
 
 const ROWS: readonly Row[] = [
-  r("tempClash", [1], "n", "n", 102, "4 (silent): `let add_1 ← add a 1` shadowed `const add_1`", PROBE),
-  r("tempClash", [1], "n", "n", 102, "4 (silent)"),
-  r("andClash", [1], "n", "b", false, "true (silent): `let and_4 ← …` shadowed the local"),
-  r("andClash", [5], "n", "b", true, "true"),
-  r("orClash", [5], "n", "b", false, "true (silent): `let or_70 ← …`"),
-  r("orClash", [-5], "n", "b", true, "true"),
-  r("condClash", [5], "n", "n", 16, "30 (silent): `let cond_13 ← …`"),
-  r("condClash", [-1], "n", "n", 1, "0 (silent)"),
-  r("calleeClash", [1], "n", "n", 16, "22 (silent): `let g_2_8 ← «g#2» a`"),
-  r("narrowClash", [4], "o", "n", 7, "8 (silent): `let x_some_60 ← x.getDM …`"),
-  r("narrowClash", [undefined], "o", "n", 0, "0"),
-  r("nullishClash", [undefined, 2], "on", "n", 9, "6 (silent): `let nullish_65 ← match x …`"),
-  r("nullishClash", [4, 2], "on", "n", 10, "8 (silent)"),
-  r("eqClash", [3, 3], "on", "b", false, "true (silent): `let eq_19 ← match …`"),
-  r("eqClash", [undefined, 3], "on", "b", true, "true"),
-  r("loopState", [3], "n", "n", 1003, "6 (silent): `let (_, loop_46_st) ← Loop.run …`"),
-  r("loopState", [0], "n", "n", 1000, "0 (silent)"),
-  r("loopParam", [3], "n", "n", 21, "no elaboration: the state tuple `loop_42` in the body"),
-  r("loopInit", [4], "n", "n", 54, "no elaboration: the initial state `loop_37_s0`"),
-  r("loopCtl", [3], "n", "n", 3, "no elaboration: the outcome `loop_32_ctl`"),
-  r("loopCtl", [10], "n", "n", 99, "no elaboration"),
-  r("forOfClash", [[1, 2], [3, 200]], "ll", "n", 15, "no elaboration: `loop_24_rest`/`loop_24_xs` in the body"),
-  r("retClash", [2], "n", "n", 10, "10 (a dispatch binder's scope holds no source code)"),
-  r("retClash", [9], "n", "n", 400, "400"),
-  r("tryClash", [1], "n", "n", 1, "no elaboration: `let try_93 ← tryCatch …`"),
-  r("tryClash", [0], "n", "n", 5, "no elaboration"),
-  r("idxClash", [[7], 1], "ln", "n", 17, "no elaboration: `let idx_30 ← atIndex …`"),
-  r("idxClash", [[], 1], "ln", "n", 11, "no elaboration"),
-  r("mapClash", [[1, 2]], "l", "n", 102, "no elaboration: `let mapM_51 ← mapM …`"),
-  r("mergeClash", [{ inner: { a: 1, b: 2 } }, 3], "hn", "n", 1009, "no elaboration: `merge_57`, `let spread_53 := h.inner`"),
-  r("mergeClash", [{ inner: { a: 1, b: 2 } }, 0], "hn", "n", 1002, "no elaboration"),
-  r("strClash", [7], "n", "s", "v7k", "no elaboration: `let str_86 ← toJsString n`"),
-  r("noneLocal", [3], "n", "o", 3, "3"),
-  r("noneLocal", [10], "n", "o", undefined, "some 10 (silent): `return none` returned the local `none`"),
-  r("noneLocal", [-1], "n", "o", undefined, "none"),
-  r("someLocal", [4], "n", "o", 12, "no elaboration: `(some some)`"),
-  r("someLocal", [200], "n", "o", undefined, "no elaboration"),
-  r("pureLocal", [3], "n", "n", 14, "no elaboration: `pure add_…` applied the local"),
-  r("throwJsLocal", [4], "n", "n", 5, "no elaboration: `throwJs (…)` applied the local"),
-  r("throwJsLocal", [-1], "n", "n", "throws", "no elaboration"),
-  r("epsilonLocal", [3], "n", "n", 6, "no elaboration: `(ε := ε)` named the local"),
-  r("useNone", [3], "n", "o", undefined, "some 5 (silent): `return none` named the module constant `none`", MODULE_NAMES),
-  r("useNone", [-2], "n", "o", -2, "no elaboration: `(some a)` named the module function `some`", MODULE_NAMES),
-  r("optOf", [4], "n", "o", 5, "no elaboration", MODULE_NAMES),
-  r("optOf", [0], "n", "o", undefined, "no elaboration", MODULE_NAMES),
-  r("readNone", [], "", "o", 5, "no elaboration", MODULE_NAMES),
+  r("tempClash", [1], 102, "4 (silent): `let add_1 ← add a 1` shadowed `const add_1`", PROBE),
+  r("tempClash", [1], 102, "4 (silent)"),
+  r("andClash", [1], false, "true (silent): `let and_4 ← …` shadowed the local"),
+  r("andClash", [5], true, "true"),
+  r("orClash", [5], false, "true (silent): `let or_70 ← …`"),
+  r("orClash", [-5], true, "true"),
+  r("condClash", [5], 16, "30 (silent): `let cond_13 ← …`"),
+  r("condClash", [-1], 1, "0 (silent)"),
+  r("calleeClash", [1], 16, "22 (silent): `let g_2_8 ← «g#2» a`"),
+  r("narrowClash", [4], 7, "8 (silent): `let x_some_60 ← x.getDM …`"),
+  r("narrowClash", [undefined], 0, "0"),
+  r("nullishClash", [undefined, 2], 9, "6 (silent): `let nullish_65 ← match x …`"),
+  r("nullishClash", [4, 2], 10, "8 (silent)"),
+  r("eqClash", [3, 3], false, "true (silent): `let eq_19 ← match …`"),
+  r("eqClash", [undefined, 3], true, "true"),
+  r("loopState", [3], 1003, "6 (silent): `let (_, loop_46_st) ← Loop.run …`"),
+  r("loopState", [0], 1000, "0 (silent)"),
+  r("loopParam", [3], 21, "no elaboration: the state tuple `loop_42` in the body"),
+  r("loopInit", [4], 54, "no elaboration: the initial state `loop_37_s0`"),
+  r("loopCtl", [3], 3, "no elaboration: the outcome `loop_32_ctl`"),
+  r("loopCtl", [10], 99, "no elaboration"),
+  r("forOfClash", [[1, 2], [3, 200]], 15, "no elaboration: `loop_24_rest`/`loop_24_xs` in the body"),
+  r("retClash", [2], 10, "10 (a dispatch binder's scope holds no source code)"),
+  r("retClash", [9], 400, "400"),
+  r("tryClash", [1], 1, "no elaboration: `let try_93 ← tryCatch …`"),
+  r("tryClash", [0], 5, "no elaboration"),
+  r("idxClash", [[7], 1], 17, "no elaboration: `let idx_30 ← atIndex …`"),
+  r("idxClash", [[], 1], 11, "no elaboration"),
+  r("mapClash", [[1, 2]], 102, "no elaboration: `let mapM_51 ← mapM …`"),
+  r("mergeClash", [{ inner: { a: 1, b: 2 } }, 3], 1009, "no elaboration: `merge_57`, `let spread_53 := h.inner`"),
+  r("mergeClash", [{ inner: { a: 1, b: 2 } }, 0], 1002, "no elaboration"),
+  r("strClash", [7], "v7k", "no elaboration: `let str_86 ← toJsString n`"),
+  r("noneLocal", [3], 3, "3"),
+  r("noneLocal", [10], undefined, "some 10 (silent): `return none` returned the local `none`"),
+  r("noneLocal", [-1], undefined, "none"),
+  r("someLocal", [4], 12, "no elaboration: `(some some)`"),
+  r("someLocal", [200], undefined, "no elaboration"),
+  r("pureLocal", [3], 14, "no elaboration: `pure add_…` applied the local"),
+  r("throwJsLocal", [4], 5, "no elaboration: `throwJs (…)` applied the local"),
+  r("throwJsLocal", [-1], "throws", "no elaboration"),
+  r("epsilonLocal", [3], 6, "no elaboration: `(ε := ε)` named the local"),
+  r("useNone", [3], undefined, "some 5 (silent): `return none` named the module constant `none`", MODULE_NAMES),
+  r("useNone", [-2], -2, "no elaboration: `(some a)` named the module function `some`", MODULE_NAMES),
+  r("optOf", [4], 5, "no elaboration", MODULE_NAMES),
+  r("optOf", [0], undefined, "no elaboration", MODULE_NAMES),
+  r("readNone", [], 5, "no elaboration", MODULE_NAMES),
 ]
 
 async function fixture(): Promise<{ readonly program: TsirProgram; readonly generic: ReadonlySet<string> }> {
@@ -145,19 +119,23 @@ async function fixture(): Promise<{ readonly program: TsirProgram; readonly gene
   return { program, generic }
 }
 
-function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>): string {
+type Outcome = { readonly value: unknown } | { readonly thrown: unknown }
+
+function guardFor(row: Row, node: Outcome, program: TsirProgram, generic: ReadonlySet<string>): string {
+  const mod = program.modules.find((m) => m.path === row.module)!
+  const fn = mod.functions.find((f) => f.name === row.fn)!
   const qualified = `${namespacePrefix(row.module)}.${row.fn}`
-  const call = `(${qualified}${generic.has(`${row.module}#${row.fn}`) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => term(a, row.slots[i]!)).join(" ")})`
-  const expected = node === "throws" ? "| some (.error _) => true" : `| some (.ok v) => decide (v = ${term(node, row.result)})`
-  return `-- ${row.module.split("/").pop()} ${row.fn}(${row.args.map((a) => JSON.stringify(a) ?? "undefined").join(", ")}) — Node: ${JSON.stringify(node) ?? "undefined"}; before T-P2-40: ${row.before}\n#guard (match ${call}.run with ${expected} | _ => false)`
+  const call = `(${qualified}${generic.has(`${row.module}#${row.fn}`) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
+  const guard = "thrown" in node ? throwGuard(call, node.thrown, fn.throws, mod) : resultGuard(call, node.value, fn.result, mod)
+  return `-- ${row.module.split("/").pop()} ${row.fn}(${row.args.map((a) => JSON.stringify(a) ?? "undefined").join(", ")}) — Node: ${JSON.stringify("thrown" in node ? { thrown: node.thrown } : node.value) ?? "undefined"}; before T-P2-40: ${row.before}\n${guard}`
 }
 
-async function nodeAnswer(row: Row): Promise<unknown> {
+async function nodeAnswer(row: Row): Promise<Outcome> {
   const exports = (await import(pathToFileURL(join(REPO, row.module)).href)) as Record<string, unknown>
   try {
-    return (exports[row.fn] as (...xs: unknown[]) => unknown)(...row.args)
-  } catch {
-    return "throws"
+    return { value: (exports[row.fn] as (...xs: unknown[]) => unknown)(...row.args) }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -167,8 +145,8 @@ describe("a source local spelled like an invented name, in the real Lean compile
     const guards: string[] = []
     for (const row of ROWS) {
       const node = await nodeAnswer(row)
-      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
-      guards.push(guardFor(row, node, generic))
+      expect("thrown" in node ? "throws" : node.value, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
+      guards.push(guardFor(row, node, program, generic))
     }
     const modules = program.modules.filter((m) => m.path.startsWith(DIR))
     const emitted = modules.map((m) => moduleText(m).join("\n")).join("\n")

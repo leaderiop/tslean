@@ -39,12 +39,6 @@ const wrong = (sources: ReadonlyMap<string, string>, listed: readonly string[]):
 
 /** The listed test files, without `.test.ts`, and files of `support/`. */
 const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
-  // Null with undefined, NaN with a fraction, or a throw with a failure of the model. Other tasks change these files now.
-  "a difference": `
-    callee-option-unwrap external-lossy-arguments field-added-by-predicate name-capture narrowed-constant
-    narrowed-to-some-variants narrowing-filters nilable-operand-of-or predicate-over-a-present-undefined
-    primitive-or-record-union uncalled-local-function
-  `,
   // One word for each value of a type: a value of another type is an error there. They may still move to the one printer.
   // `null-and-undefined-option` and `flow-conversions` write by hand on purpose: the first compares the words of the two
   // nils, the second a record without the key that Lean does not hold. `mutation-expr-s06` compares the emitted text.

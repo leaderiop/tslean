@@ -2,18 +2,17 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-const codec = valueCodec(typeTable([]))
 
 /** T-FLOW-17 (C01.13, D-02): a call whose callee has an `Option` type (an optional function parameter, a local read
  * from an index, `Map#get`, `find` or a property, a `for…of` binding, a module constant) is applied to the callee
@@ -30,15 +29,6 @@ const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
 
 type Fn = (...args: unknown[]) => unknown
-
-const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
-function term(v: unknown): string {
-  if (v === undefined || v === null) return "none"
-  if (typeof v === "number") return num(v)
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  if (typeof v === "object") return `{ ${Object.entries(v as object).map(([k, f]) => `${k} := ${term(f)}`).join(", ")} }`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
 
 interface Row {
   readonly fn: string
@@ -140,11 +130,6 @@ const ROWS: readonly Row[] = [
   { fn: "holeAbsent", args: [4], lean: "error" },
 ]
 
-/** The entry points whose Lean result is `Option JsNum`. */
-const OPTIONAL_RESULT = new Set(["optPresent", "optAbsent", "optNullPresent", "optNullAbsent", "optOptSome", "optOptNone", "optOptAbsent", "optLocalPresent", "andPresent", "andAbsent"])
-/** Those whose absent value is `null`, by their type. */
-const NULL_RESULT = new Set(["andNull"])
-
 function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly value: unknown } | { readonly value: unknown } {
   try {
     return { value: f(...args) }
@@ -153,23 +138,21 @@ function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly 
   }
 }
 
-function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a) => `(${term(a)})`).join(" ")})`
+function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const outcome = run(f, row.args)
   const shown = JSON.stringify(row.args)
   if (row.lean === "error") {
     // The narrowing is violated: Node throws a TypeError (the callee is not a function), Lean fails as a model failure.
     expect("threw" in outcome && outcome.value instanceof TypeError, `${row.fn}(${shown})`).toBe(true)
-    return `-- ${row.fn}(${shown}) — Node: TypeError (the narrowing is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+    return `-- ${row.fn}(${shown}) — Node: TypeError (the narrowing is violated)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
   }
   if ("threw" in outcome) {
-    // The DRT captures a thrown value with `encodeUntyped`.
-    const json = JSON.stringify(toJson(codec.encodeUntyped(outcome.value)))
-    return `-- ${row.fn}(${shown}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`
+    return `-- ${row.fn}(${shown}) — Node throws ${JSON.stringify(outcome.value)}\n${throwGuard(call, outcome.value, fn.throws, mod)}`
   }
   const v = outcome.value
-  const expected = OPTIONAL_RESULT.has(row.fn) && v === undefined || NULL_RESULT.has(row.fn) && v === null ? "none" : OPTIONAL_RESULT.has(row.fn) || NULL_RESULT.has(row.fn) ? `(some ${term(v)})` : term(v)
-  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(v) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(v) ?? "undefined"}\n${resultGuard(call, v, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly refused: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
@@ -228,7 +211,7 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     const translation = translate([mod])
     const generic = new Set(mod.functions.filter((f) => (translation.declarations.get(f.id as string) as { errorType?: string } | undefined)?.errorType === "generic").map((f) => f.name))
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic, mod))
     // The rows cover every entry point of the fixture that takes numbers and is neither a callee nor a helper.
     const covered = new Set(ROWS.map((r) => r.fn))
     for (const form of FORMS) expect([...covered].some((n) => n.toLowerCase().startsWith(form === "forOf" ? "forof" : form === "constant" ? "viaconstant" : form)), form).toBe(true)

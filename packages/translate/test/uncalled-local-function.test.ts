@@ -9,6 +9,8 @@ import { COUNTER, FN, NUM, REL as BACKWARD_REL, STR, TYPES, assign, at, call, e,
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import type { TermOf } from "./support/value-printer.ts"
+import { ENDS, endGuard, throwGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-169: a local function that nothing calls, or that only throws and whose calls do not name its result type, is
  * emitted at its declared type; one whose type a use fixes keeps its text. Every row runs the fixture function in Node and
@@ -27,46 +29,30 @@ const ROWS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
 }
 const NUMBERS = [[0], [1], [2], [7]]
 
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some, mod)})`
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    // The only function a row passes is the identity.
-    case "fn":
-      return "(fun n => pure n)"
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+/** The one printer; the only function a row passes is the identity. */
+const printerOf = (mod: TsirModule): TermOf => valuePrinter([mod], { given: (_, type) => (type.k === "fn" ? "(fun n => pure n)" : undefined) })
 
-type Observed = { readonly value: unknown } | { readonly thrown: true }
+type Observed = { readonly value: unknown } | { readonly thrown: unknown }
 
 /** What the function does in Node; a function it returns is called with 5. */
 function observe(fn: (...args: readonly unknown[]) => unknown, args: readonly unknown[]): Observed {
   try {
     const value = fn(...args)
     return { value: typeof value === "function" ? (value as (n: number) => unknown)(5) : value }
-  } catch {
-    return { thrown: true }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
 function guardFor(name: string, args: readonly unknown[], node: Observed, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === name)!
-  const applied = [name, ...fn.params.map((p, i) => term(args[i], p.type, mod))].join(" ")
+  const term = printerOf(mod)
+  const applied = [name, ...fn.params.map((p, i) => term(args[i], p.type))].join(" ")
   const call = fn.result.k === "fn" ? `(${applied}) >>= fun g => g (TsLean.JsNum.int 5)` : applied
   const type = fn.result.k === "fn" ? fn.result.result : fn.result
-  // A record result is only ever thrown past: its row never compares a value.
-  const arm = "thrown" in node ? "| some (.error _) => true" : `| some (.ok v) => v == ${term(node.value, type, mod)}`
-  return `#guard (match ((${call} : TsLean.JsResult TsLean.TslValue _)).run with ${arm} | _ => false)`
+  // A record result is only ever thrown past: its row never compares a value. The error type is the one of any thrown value.
+  const typed = `(${call} : TsLean.JsResult TsLean.TslValue _)`
+  return "thrown" in node ? throwGuard(typed, node.thrown, null, mod) : endGuard(typed, ENDS.value(`v == ${term(node.value, type)}`))
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly text: string; readonly names: readonly string[]; readonly js: Record<string, (...args: readonly unknown[]) => unknown> }> {
@@ -99,7 +85,7 @@ describe("a local function no use of which fixes its type (T-P6-169)", () => {
 
   it("control: guards with a wrong outcome are rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod, text } = await fixture()
-    const wrong = [guardFor("uncalled", [7], { value: 8 }, mod), guardFor("throwsMember", [1], { value: 1 }, mod), guardFor("throwsVoid", [1], { thrown: true }, mod)]
+    const wrong = [guardFor("uncalled", [7], { value: 8 }, mod), guardFor("throwsMember", [1], { value: 1 }, mod), guardFor("throwsVoid", [1], { thrown: "x" }, mod)]
     const outcome = await lean(probe(mod, text, wrong), { name: "UncalledLocalFunctionControl" })
     expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
