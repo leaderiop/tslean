@@ -173,3 +173,8 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - Deviations: none.
 - Open: none.
 - Next: the verdict of the review, then the gate of §9.2.
+
+### 2026-12-28T01:05Z · obj-O6 · amend
+- Corrects two numbers of the entry above, which I had written from memory and have now counted in the result files. The new guards had 36 mutants, not 38. 32 are killed, ten of them only after a row was added for each; the other four (not three) changed nothing, and their code is gone: a spread asked twice, a name that is missing asked for in two places, the texts of a template as an argument. They were judged in one pass over the programs of both tests, not one at a time.
+- Of the older mutants, the 29 whose text still exists ran again: 28 killed, N7 (a member of an object literal) after a new row. Seven had their code replaced by the new rule.
+- The golden has a new row for the static name `constructor` of 32 owners, not 31.
