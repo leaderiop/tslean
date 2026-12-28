@@ -146,9 +146,16 @@ export function yieldedShare(from, to) {
     const before = from.low.get(name)
     return before === undefined || ticks <= before.ticks ? [] : [{ weight, share: (ticks - before.ticks) / total }]
   })
-  const contended = idleShare(from, to) + used.reduce((sum, { share }) => sum + share, 0)
-  const weights = RUN_WEIGHT + used.reduce((sum, { weight }) => sum + weight, 0)
-  return used.reduce((sum, { weight, share }) => sum + Math.max(0, share - (contended * weight) / weights), 0)
+  // What a group does not need goes to the others as well as to the run, so the quietest for its weight is served first.
+  used.sort((a, b) => a.share / a.weight - b.share / b.weight)
+  const idle = idleShare(from, to)
+  let left = idle + used.reduce((sum, { share }) => sum + share, 0)
+  let weights = RUN_WEIGHT + used.reduce((sum, { weight }) => sum + weight, 0)
+  for (const { weight, share } of used) {
+    left -= Math.min(share, (left * weight) / weights)
+    weights -= weight
+  }
+  return Math.max(0, left - idle)
 }
 
 /**
