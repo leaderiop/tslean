@@ -18,7 +18,7 @@ touches:
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
-evidence: ["commit 422ae3a1a", "commit 5926bedea", "commit 18477be6c", "commit cf9d6455e"]
+evidence: ["commit eaa50b0a7", "commit 27ad88633", "commit fab41eadd", "commit cf69e6784"]
 ccr: null
 ---
 
