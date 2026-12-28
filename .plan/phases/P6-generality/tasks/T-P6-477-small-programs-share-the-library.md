@@ -184,3 +184,7 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 - Acceptance: both test files without a mutant, in the box → 28 of 28. By the reviewer: sweep-program-reuse and extract-cache → 52 of 52.
 - Review: approved by obj-O1-rev-430 at 3b1f15324, the line of k1 included.
 - Open: k8. `clearSourceFileCache` has no caller any more; it can leave the type `CheckerProcess` when somebody has `tsapi.ts` open.
+
+### 2026-12-28T17:38Z · obj-O3-375 · done → done, the rows for the kept checker landed with T-P6-524 (2d0ac4fe9); why `--without f78d177cf`
+- The gate named f78d177cf as an earlier landing that may not be whole. It is: its one change (`programConfig` in `empty-list-below-an-operator.test.ts`) stands on main as it was made, and this branch does not touch that file.
+- What differs is `kept-checker.ts` and `sweep-program-reuse.test.ts`, changed on purpose here: the call of `clearSourceFileCache` is gone and rows were added (review of a868d9042a7000864).
