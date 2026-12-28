@@ -17,6 +17,7 @@ touches:
   - "packages/drt/src/helper-watch.ts"
   - "packages/drt/src/left-threads.ts"
   - "packages/drt/test/left-threads.test.ts"
+  - "docs/cli.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
