@@ -3,7 +3,7 @@ id: T-P6-410
 title: "The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T18:13Z
 size: L
@@ -87,7 +87,7 @@ Processor time, on main and on the train of O5 alike:
 ## Acceptance criteria
 - [x] Tests, red before, that fail in seconds: one generated program per shape (chain, ring, nesting, long lists of statements, members, branches, literals), growth by counted steps
 - [x] The table above measured again
-- [ ] `node scripts/compare-outputs.mjs`: no program changed; `record-tsir.mjs --check` equal
+- [x] `node scripts/compare-outputs.mjs`: no program changed; `record-tsir.mjs --check` equal
 - [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -169,3 +169,12 @@ Processor time, on main and on the train of O5 alike:
 - Wide tests of the front end: 1,795 of 1,796. The red one, a row of `lower-panic-fixtures`, is red on 56b120b04 without these commits; its repair comes with that join.
 - Tests of the translator, `drt`, `smt` and the five files of PROTOCOL §9.2: 2,184 passed.
 On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one recording again (f66f3196…, a new sentence of T-P6-467 in the note of an assumption), and the quick checks are green.
+
+### 2026-12-28T13:40Z · obj-O6-rev-382 · review → done
+- Verdict: approved at c8681b554, the head over the join of T-P6-467, 468, 464 and 434 (23a828521).
+- Read by the reviewer: the six commits of the task are equal to those approved at 12b2373a4 (range-diff). The recording f66f3196… that was made again differs in the note of one assumption, which is the text of T-P6-467, and in the content hash.
+- Run by the reviewer on the approved code (12b2373a4 and before): 312 random projects of about 9,080 declarations, the old closure against the new one, equal; 676 programs of nine sets and 6,066 rewired programs, equal.
+- Taken from the author's entry above, not repeated: `compare-outputs` with the Lean text (0 of 703 programs changed), step 89 (27 of 27 and 82 of 82 PROVEN), the test files, the quick checks.
+- Open: the red row of `lower-panic-fixtures` comes from T-P6-467, not from this task; its repair (`unionParts` in the row flag-dependent-types) lands with that join. After it the branch moves once more; if anything but hashes changes there, the reviewer reads it again.
+- `pnpm check`: deferred to the sentinel (PROTOCOL §9.2).
+- Next: the gate of T-P6-410, 435, 476 and 484.
