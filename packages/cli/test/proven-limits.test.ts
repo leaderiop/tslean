@@ -79,6 +79,8 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   // The receiver of `fifth.two 5 n` is not its first argument.
   a_method_with_a_number: { lean: "(u : User) : Two.two 5 (size (Access.mayEnter u)) := trivial", hides: [] },
   after_a_match: { lean: "(u : User) : size (early (some u.blocked)) = 0 := rfl", hides: [] },
+  a_character: { lean: "(u : User) (c : Char) : c = 'é' ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [] },
+  a_decimal: { lean: "(u : User) (x : Float) : x = 1.5 ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [] },
   own_class: { lean: "(u : User) : @Holds.holds User ⟨fun _ => True⟩ u := trivial", hides: [["{ holds := fun x => True }, of the type HidProofs.Holds HidProofs.User", null]] },
   implicit: { lean: "(u : User) : Claim (n := 0) u := .inl rfl", hides: [["n := 0, an argument of @HidProofs.Claim", null]] },
   a_numeral: { lean: "(u : User) : size (Access.mayEnter u) + 5 = 1000 := by show size (pure (u.blocked == false)) + 1000 = 1000; rfl", hides: [["the instance HidProofs.five of OfNat Nat 5", null]] },
@@ -192,6 +194,7 @@ const KINDS: Readonly<Record<string, readonly [lean: string, hides: string | nul
   named_instance: ["@LE.le Nat alwaysHolds 9 5", ALWAYS],
   number: ["(1 : Fin 1) = 0", "the type Fin 1 of the number 1"],
   value: ["Fixed (n := 0)", "n := 0, an argument of @HidProofs.Fixed"],
+  raw_number: ["Fixed (n := nat_lit 0)", "n := 0, an argument of @HidProofs.Fixed"],
   type: ["OfType (α := Empty)", "α := Empty, an argument of @HidProofs.OfType"],
   proposition: ["OfProp (p := True)", "p := True, an argument of @HidProofs.OfProp"],
   variable: ["∃ _b : Bad, True", "the type HidProofs.Bad of _b"],

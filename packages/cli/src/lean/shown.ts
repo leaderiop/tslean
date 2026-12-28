@@ -173,7 +173,7 @@ partial def go (e : Expr) (pos : SubExpr.Pos) (nil := false) (expected : Option 
   | .proj s i b =>
     let (b', t) ← go b pos.pushProj
     let real ← inferType b
-    wait t real
+    equal t (← unknown (some (← inferType real)) (.made b) real)
     return (.proj s i b', ← inferType e)
   | .app .. => app e pos nil
   | .const n _ => if (← read).leans n && (← stxAt pos).isNone then return ← unseen e
@@ -241,6 +241,9 @@ where
             type := b.instantiate1 args[i]!
           return (e, t')
     let isMatch := isMatcherCore env (f.constName?.getD .anonymous) && kind == \`\`Parser.Term.match
+    -- \`1.5\` is \`OfScientific.ofScientific 15 true 1\` and \`'a'\` is \`Char.ofNat 97\`: the text has all of it. A raw number elsewhere is
+    -- a part like any other.
+    let isLiteral := (f.isConstOf \`\`OfScientific.ofScientific && kind == scientificLitKind) || (f.isConstOf \`\`Char.ofNat && kind == charLitKind)
     let isRead := kind == \`\`Parser.Term.proj
     -- The field, and where the term has what stands before it.
     let mut field : Option (Name × Nat) := none
@@ -275,7 +278,7 @@ where
             wait ta d
           else equal ta d
           pure a'
-        else if a.isRawNatLit then pure a
+        else if isLiteral && bi.isExplicit then pure a
         else if ← thrown n d f then pure a
         else unknown (some d) (if bi.isInstImplicit then .inst else .implicit n f) a
       f' := mkApp f' a'
