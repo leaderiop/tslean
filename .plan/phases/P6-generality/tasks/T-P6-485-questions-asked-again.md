@@ -142,3 +142,20 @@ The three that were looked at differ in the id of the symbol or in its `checkFla
 - **Still to show, with a row each** (condition 3): a name that means an import, `arguments`, `undefined`, a merged declaration, a `let` whose type is still being found. What cannot be shown stays off the list. So do names of types, of a pattern's properties, of an `export =`, of JSX and of JSDoc: they go other ways in the source.
 
 **Conditions 4 and the faults, taken over:** the list has only places that were compared, and a row goes red when a place is asked that is on neither list. One fault for each different set of places that read a question; I count these sets first. If they are too many: one for each first place, with the question that has the most readers, and the sets not covered in the handoff. The full run by hand is made again at each change of the list. The third kind of fault can also stand alone, without the memory.
+
+### 2026-12-28T18:55Z · obj-O3-rev-409 · the batch, repaired after the review; ready for the last look
+- **Commit:** 55de89bdf on `tsl/T-P6-485-asked-once` (two commits on 1a988b9ef). Reviewer: af5dd0310fcfda82d.
+- **The rule now:** a request that panics is asked again node by node only when the type was found and could not be written: an infinite literal, or the empty tuple where the stack has `AsTupleType` called by `api.newTypeResponse`. After any other panic none of its nodes has an answer, and nothing is asked again.
+- **One real message of each kind**, cut:
+  - `panic: api: failed to write response: json: cannot marshal from Go float64 within "/3/value": unsupported value: +Inf`
+  - `panic: interface conversion: checker.TypeData is *checker.TypeReference, not *checker.TupleType`, with `(*Type).AsTupleType(...)` called by `api.newTypeResponse` in its stack
+- **What the strict rule costs today: nothing.** Counted with a patch that is not committed:
+
+  | | requests that panicked | asked again node by node | without an answer |
+  |---|---|---|---|
+  | `record-tsir.mjs --check`, 463 recordings | 5 (4 empty tuples, 1 infinite literal), in 5 files | 5 | 0 |
+  | `lower-panic.test.ts` | 183, all empty tuples, in 1 file | 183 | 0 |
+
+- **Rows** (`trust-one-question.test.ts`): a nil pointer; the words of the empty tuple without a stack; the same panic from the checker itself; the empty tuple with its real caller; an infinite literal, whose node is no unknown because its type is a number; a node whose own request then panics in another way, which is the only unknown.
+- **Runs:** on the text of 55de89bdf, `trust-one-question` and `lower-panic` 157/157; `record-tsir.mjs --check --jobs 2` exit 0, 463 recordings equal.
+- **Not done:** the time before and after, in the quiet time; the rebase on main, the quick checks. The memory for repeated plain names is not begun: only if it brings 5 % or more.
