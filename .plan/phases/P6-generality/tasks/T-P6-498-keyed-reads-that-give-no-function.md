@@ -29,6 +29,13 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/**"
+  - "packages/front/src/lower/project-code.ts"
+  - "packages/front/test/keyed-reads-of-the-project.test.ts"
+  - "packages/front/test/values-of-a-package.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "tests/builtin-facts-guard.test.ts"
+  - "vitest.config.ts"
+  - ".plan/mutation-scope.json"
 kpis: [TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []

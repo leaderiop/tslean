@@ -26,6 +26,7 @@ touches:
   - "spec/README.md"
   - "fixtures/README.md"
   - "spec/changes/CCR-EL-465.md"
+  - "packages/front/test/long-programs.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
