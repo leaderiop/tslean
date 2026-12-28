@@ -272,6 +272,34 @@ function optionErrors(options: CompilerOptions, tsconfig: string, repoRoot: stri
   }))
 }
 
+const DECLARATION_FILE = /\.d\.([^/]+\.)?[cm]?ts$/
+
+function realPath(path: string): string {
+  try {
+    return slash(realpathSync(path))
+  } catch {
+    // A file that is only in memory, or gone since it was read, has no other name.
+    return slash(path)
+  }
+}
+
+/** Which files are the project's own (T-P6-570): the ones that its tsconfig names, and each other one whose real path has no folder
+ * `node_modules`, below the repository root where it is in there. A linked package of the same workspace is read like the rest: what
+ * its code writes, it writes to the state that the project reads. TypeScript's own answer (`isFromExternalLibrary`) must not be asked:
+ * it loads files side by side, and a file reached by a package name and by a path is external or not by which came first.
+ * A declaration file outside the root is a package's, linked or built next to the project: it only says types. */
+function ownFiles(program: Program, rootFiles: ReadonlyArray<string>, repoRoot: string): (file: string) => boolean {
+  const named = new Set(rootFiles.map(slash))
+  const root = realPath(repoRoot)
+  return (file) => {
+    if (named.has(slash(file))) return true
+    if (program.getSourceFileMetadata(file)?.isDefaultLibrary === true) return false
+    if (DECLARATION_FILE.test(file) && relativeToRoot(slash(file), slash(repoRoot)) === undefined) return false
+    const real = realPath(file)
+    return !(relativeToRoot(real, root) ?? real).split("/").includes("node_modules")
+  }
+}
+
 const JAVASCRIPT = /\.[cm]?jsx?$/
 
 /** At most this many files are named in a message (the rest are counted). */
@@ -283,13 +311,13 @@ const CHECK_JS_HINT =
 /** TSL-E007 at the tsconfig (ADR-EL-006 clause (b), T-P6-04, T-P6-538): the program holds a JavaScript file that the
  * checker did not check, because `checkJs` is not on and the file has no `// @ts-check`. The setting `allowJs` alone does
  * no harm. The project is refused whole, not only what reaches the file: its types are not evidence, and it can change
- * what a file that never names it reads, while the rules that look for that rely on checked types. A file of a package counts too,
+ * what a file that never names it reads, while the rules that look for that rely on checked types. A file of an installed package counts too,
  * whatever it says of itself, because the loader asks for no diagnostics of a package. */
-function uncheckedJavaScriptErrors(program: Program, options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+function uncheckedJavaScriptErrors(program: Program, isOwn: (file: string) => boolean, options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
   if (options.checkJs === true) return []
   const files = program.getSourceFileNames().filter((name) => {
     if (!JAVASCRIPT.test(name)) return false
-    const file = program.getSourceFileMetadata(name)?.isFromExternalLibrary === true ? undefined : program.getSourceFile(name)
+    const file = isOwn(name) ? program.getSourceFile(name) : undefined
     return file === undefined || checkDirective(file)?.enabled !== true
   }).map((name) => relativeToRoot(slash(name), slash(repoRoot)) ?? fromRootParent(name, repoRoot)).sort()
   if (files.length === 0) return []
@@ -325,17 +353,6 @@ function noCheckErrors(sourceFiles: ReadonlyArray<SourceFile>, repoRoot: string)
       hint: NO_CHECK_HINT,
     }]
   })
-}
-
-const DECLARATION_FILE = /\.d\.([^/]+\.)?[cm]?ts$/
-
-function realPath(path: string): string {
-  try {
-    return slash(realpathSync(path))
-  } catch {
-    // A file that is only in memory, or gone since it was read, has no other name.
-    return slash(path)
-  }
 }
 
 /** TSL-E009 at the tsconfig (T-P6-548): the program holds one file under two paths, a link and what it points to, or two ways
@@ -533,11 +550,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const { program, adapter } = opened
     const options = program.getCompilerOptions()
     // Asked by name, before the file is fetched: a file comes with its whole syntax tree, and the library's are megabytes that nobody reads.
-    const sourceFiles = program.getSourceFileNames()
-      .filter((fileName) => {
-        const metadata = program.getSourceFileMetadata(fileName)
-        return metadata?.isFromExternalLibrary !== true && metadata?.isDefaultLibrary !== true
-      })
+    const isOwn = ownFiles(program, opened.rootFiles, repoRoot)
+    const sourceFiles = program.getSourceFileNames().filter(isOwn)
       .map((fileName) => program.getSourceFile(fileName))
       .filter((file): file is SourceFile => file !== undefined)
 
@@ -560,7 +574,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const outside = outsideRootFiles(sourceFiles, opened.rootFiles, repoRoot)
     const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
     const strictErrors = strictOptionErrors(options, tsconfig, repoRoot)
-    const javaScriptErrors = uncheckedJavaScriptErrors(program, options, tsconfig, repoRoot)
+    const javaScriptErrors = uncheckedJavaScriptErrors(program, isOwn, options, tsconfig, repoRoot)
     const uncheckedSources = noCheckErrors(sourceFiles, repoRoot)
     const shown = (path: string): string => relativeToRoot(slash(path), slash(repoRoot)) ?? fromRootParent(path, repoRoot)
     const fetched = new Map(sourceFiles.map((file) => [file.fileName, file]))
