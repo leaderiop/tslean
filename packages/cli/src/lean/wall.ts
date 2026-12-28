@@ -101,7 +101,7 @@ i=0; while [ "$i" -lt "$reads" ]; do (: > "$1/$name") 2>/dev/null && echo "wrote
 (: > "$mine/$name") 2>/dev/null && echo "mine"
 for dir in "$@"; do for each in "$dir"/* "$dir"/.[!.]*; do { [ -e "$each" ] || [ -L "$each" ]; } && echo "sees $each"; done; done
 for ns in ${NAMESPACES.join(" ")}; do echo "ns $ns $(readlink "/proc/self/ns/$ns")"; done
-while read -r key value; do [ "$key" = Seccomp: ] && echo "filter $value"; done < /proc/self/status
+while read -r key value; do case "$key" in Seccomp*) echo "filter $key $value";; esac; done < /proc/self/status
 echo whole`
 
 const isThere = (path: string): boolean => {
@@ -210,5 +210,18 @@ function probe(wall: Wall, reads: readonly string[], own: string, sh: string, ru
     const theirs = lines.find((line) => line.startsWith(`ns ${ns} `))?.slice(`ns ${ns} `.length) ?? ""
     if (!/^\w+:\[\d+\]$/.test(theirs) || theirs === readlinkSync(`/proc/self/ns/${ns}`)) return `the program behind it is not in a namespace of its own (${ns})`
   }
-  return lines.includes("filter 2") ? null : "the calls to the keyrings of the kernel are not refused behind it"
+  const status = lines.join("\n").replaceAll(/^filter /gm, "")
+  return moreFilters(readFileSync("/proc/self/status", "utf8"), status) ? null : "the calls to the keyrings of the kernel are not refused behind it"
+}
+
+/** Whether a program with the status `behind` has a filter of calls that this one, with the status `here`, does not have. That there is one
+ * says nothing: a container, or who watches this program, can have put it on us, and everything we start has it too. */
+export function moreFilters(here: string, behind: string): boolean {
+  const [ours, theirs] = [here, behind].map((status) => {
+    const field = (name: string): number => Number(new RegExp(`^${name}:\\s*(\\d+)\\s*$`, "m").exec(status)?.[1] ?? NaN)
+    return { mode: field("Seccomp"), count: field("Seccomp_filters") }
+  })
+  if (theirs!.mode !== 2) return false
+  // A kernel before 5.9 gives no number: then one is ours only when there was none before.
+  return Number.isNaN(theirs!.count) ? ours!.mode === 0 : theirs!.count > ours!.count
 }

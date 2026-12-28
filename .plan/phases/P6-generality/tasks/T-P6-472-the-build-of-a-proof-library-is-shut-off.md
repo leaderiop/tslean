@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -231,3 +231,10 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - Looked at: a name of the older form (the number decides, as before); a place that one of two runs cannot read (`""` against a hash: refused, the safe side); a number of a process space given out again after its container ended (the mark is then truly that of an ended run); the folder that a removal moves beside the marks (it carries the same name, so a removal cut off elsewhere is also refused).
 - Not run by me: the tests and mutants k10 to k12; the counts are the author's.
 - Accepted as a limit: without `/proc` the number alone decides. The wall is Linux only, so two containers over one folder on such a system stay open.
+
+### 2026-12-28T23:35Z · obj-O1 · done → review
+- The gate found one row red: "is none where `bwrap` does not do what it is asked". **The cause is the probe, not the load and not the join.** It took "the program behind the wall has a filter of calls" for "our filter is there". The gate's tracer (`scripts/lib/test-record-trace.c`) puts a filter of its own on every process, and so do many containers. Without `--seccomp` the probe then said that the wall holds: the wrong side.
+- No run was without the filter by this: a `bwrap` that does what it is asked sets it. The probe is there for the one that does not.
+- Repair: the probe counts. Behind the wall there must be more filters than this program has itself (`Seccomp_filters`, Linux 5.9); where the kernel gives no number, there must have been none before, otherwise there is no wall.
+- Lost: a run under a filter of another on a kernel before 5.9 has no wall, and is refused with the reason.
+- Acceptance: the rows of the wall under an outer filter (`bwrap --dev-bind / / --seccomp 9 -- npx vitest run packages/cli/test/lean-wall.test.ts -t "^the wall|refuses it"`): 1 red of 17 before, with the message of the gate; 18 of 18 after, and 18 of 18 without the outer filter. Two mutants killed. `tsc`: exit 0.

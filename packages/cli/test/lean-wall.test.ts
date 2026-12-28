@@ -6,7 +6,7 @@ import { processToolchain, readLakefile, resolveLake } from "../src/lean/index.t
 import type { NoWall, Wall } from "../src/lean/index.ts"
 import { proofBuild } from "../src/lean/package-copy.ts"
 import { importsOf } from "../src/lean/proof-build.ts"
-import { likelyCause, openWall } from "../src/lean/wall.ts"
+import { likelyCause, moreFilters, openWall } from "../src/lean/wall.ts"
 import type { Walled } from "../src/lean/wall.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { ENV, REPO, exists, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
@@ -154,6 +154,15 @@ describe("the wall", () => {
       } else expect(said, script).toContain(reason)
     }
     expect(readdirSync(reads)).toEqual([])
+  })
+
+  it("a filter that this program had before is not taken for the one of the wall", () => {
+    const status = (mode: number, count?: number): string => `Name:\tsh\nSeccomp:\t${mode}\n${count === undefined ? "" : `Seccomp_filters:\t${count}\n`}Speculation_Store_Bypass:\tvulnerable\n`
+    const cases: readonly (readonly [string, string, boolean])[] = [
+      [status(0, 0), status(2, 1), true], [status(2, 1), status(2, 2), true], [status(0), status(2), true],
+      [status(2, 1), status(2, 1), false], [status(0, 0), status(0, 0), false], [status(2), status(2), false], ["", status(2), false], ["", status(2, 1), false], [status(0, 0), "", false],
+    ]
+    expect(cases.map(([here, behind]) => moreFilters(here, behind))).toEqual(cases.map(([, , wanted]) => wanted))
   })
 
   it("is none where it shows the home of the user", () => {
