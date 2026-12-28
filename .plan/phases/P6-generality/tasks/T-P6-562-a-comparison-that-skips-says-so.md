@@ -103,3 +103,10 @@ Branch `tsl/T-P6-562-a-skip-is-named`, 39667a240.
 - An error of the tool while it writes a result stops the comparison (exit 2). An error of the translator beside its result is "not compared" (exit 2); the row of T-P6-464 that held it to be the outcome is turned around. New and gone programs are named, a new one with what it gave: no answer is exit 2, no end is exit 3.
 - `constants-of-a-type/claims.json` and `spread-of-a-variant/refused.json` are called `tsconfig.*.json` now, so the tool sees them. A row over the whole repository fails on the next configuration by another name; it was red on exactly these two.
 - 94 of 94 tests of the tool. Mutants and the runs over the whole repository follow here.
+
+### 2026-12-28T21:47Z · obj-O9 · review of 39667a240: the code is approved, `done` waits for the runs
+- **The four ways to a false 0 are closed.** Read, each with its row: an error while the tool writes a result or something thrown is exit 2; an error of the translator beside its result is "not compared", exit 2, on one side or both; new and gone programs are named, and a new one without an answer is 2, without an end 3; the two configurations are programs, and a row finds the next one by another name.
+- **What stays 0, and is named:** the same error thrown by the front end, by `translate` or by reading the TSIR back on both sides, and a new program that throws. That is right: the error is the answer there.
+- **Run:** 101 tests in 3 files (the tool, and the tests of the two renamed configurations). By the command, bfd606dc6 against this head for eight programs: 0 changed, exit 0, the two renamed ones named as new, `shared-types` and `no-prototype-deep` compared, the translator run anew for all six on the side before.
+- **Limit of the new row:** a configuration that has a comment before its first brace and only `files` or `include` is not seen. None is there today.
+- **Owed by the author before `done`:** the two runs over the whole repository, the last three mutants, the four quick checks at 39667a240.
