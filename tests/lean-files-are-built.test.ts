@@ -9,7 +9,8 @@ const REPO = path.resolve(import.meta.dirname, "..")
 const read = (file: string): string => readFileSync(path.join(REPO, file), "utf8")
 
 /** The roots that a check-step builds (50, 51, 52, 75, 76, 80), and those that step 89 gives to `ts-lean verify`. The legacy proofs in proof/Proof
- * belong to no library: scripts/run-check.mjs elaborates each with its fixture, and is red for a fixture without a proof. */
+ * belong to no library: scripts/run-check.mjs elaborates each with its fixture, and is red for a fixture without a proof.
+ * lean/EffectLean, which those proofs import, and the files of a report in .plan/ are not looked at either. */
 const ROOTS = ["lean/TsLean.lean", "lean/TsLean/Tests.lean", "lean/TsLean/Examples.lean", "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus/Oracle.lean", "proof/TsLeanProofs.lean",
   ...Object.entries(LIBRARIES).map(([name, { lib }]) => `${PROOF_ROOT}/${name}/${lib}.lean`)]
 const FILES = globSync(["lean/TsLean.lean", "lean/TsLean/**/*.lean", "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus/**/*.lean", "proof/TsLeanProofs.lean", "proof/TsLeanProofs/**/*.lean"], { cwd: REPO }).sort()

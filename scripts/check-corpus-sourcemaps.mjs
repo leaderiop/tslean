@@ -105,6 +105,8 @@ export function checkCorpusSourceMaps() {
     }
   }
   const committed = readdirSync(resolve(CORPUS_DIR, "Apps")).filter((f) => f.endsWith(".sourcemap.json")).map((f) => `${CORPUS_DIR}/Apps/${f}`)
+  // With the goldens and the maps both gone, neither could tell of the other (T-P6-557).
+  if (maps.length === 0) problems.push("no source map was compared")
   for (const f of committed) if (!seenMapFiles.has(f)) problems.push(`orphan source map: ${f}`)
   return { problems, maps }
 }

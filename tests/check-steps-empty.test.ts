@@ -80,6 +80,12 @@ describe("the checkers that read paths of the repository", () => {
     expect(check(tree(adapter), "check-front-hygiene.mjs")).toEqual({ status: 0, text: expect.stringContaining("ok (1 source files") })
   })
 
+  it("check-corpus-sourcemaps.mjs: red when the goldens and the maps are both gone, and on a map without a golden", () => {
+    const gone = { "fixtures/golden/tsir/manifest.json": JSON.stringify({ schemaVersion: "tsir/0", refused: [] }), "lean/TsLeanCorpus/Apps/README": "" }
+    expect(check(tree(gone), "check-corpus-sourcemaps.mjs")).toEqual({ status: 1, text: expect.stringContaining("no source map was compared") })
+    expect(check(tree({ ...gone, "lean/TsLeanCorpus/Apps/A.sourcemap.json": "{}" }), "check-corpus-sourcemaps.mjs")).toEqual({ status: 1, text: expect.stringContaining("orphan source map") })
+  })
+
   it("gen-lean-grids.mjs --check: red on a grid that is stale, one without guards, and one whose generator is gone", () => {
     const area = (guards: string): Record<string, string> => ({ "scripts/grids/one.mjs": `export const generate = () => ({ title: "One", intro: [], guards: ${guards} })\n`, "lean/TsLean/Tests/README": "" })
     const root = tree(area('["#guard true"]'))
