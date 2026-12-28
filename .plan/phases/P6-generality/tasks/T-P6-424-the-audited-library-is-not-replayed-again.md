@@ -3,7 +3,7 @@ id: T-P6-424
 title: "One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited and the theorems are read in one Lean run, with one replay"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T02:56Z
 size: M
@@ -71,3 +71,20 @@ Amended 2026-12-28T06:17Z by obj-O2, after T-P6-465: a library is loaded as data
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T07:31Z · obj-O2 · claimed → review
+- Branch `tsl/T-P6-424-on-465`, head 2c4e89d08, on T-P6-465 (d381bdef3). It lands after that task. The older branch `tsl/T-P6-424-one-replay` (two runs tied by digests) is dropped.
+- Did: `packages/cli/src/lean/verdict.ts` is one Lean program that audits the libraries of a `verify` with one replay and then reads the theorems. `packages/cli/src/pipeline/verify.ts` asks it first; after any finding, crash, time limit or report that is not whole, the separate runs follow as before.
+- CPU seconds (user + system) of the Lean runs on the corpus, two rounds each at load 50, without the names of the source maps:
+
+  | | one run | separate runs |
+  |---|---|---|
+  | with `TsLeanProofs` | 21.2, 27.7 | 33.4, 50.2 |
+  | no proofs | 10.2, 14.8 | 15.2, 21.4 |
+
+- A `verify` that fails in the audit or the introspection costs one Lean run more than before.
+- The corpus report and its digest do not change. Of the ten recorded scenarios, four now have the new run; `project-external-hypothesis`, which is clean, has it alone. In the other six only the hash of a program, times and one line number differ.
+- Tests: `verdict`, `pipeline`, `lean-audit`, `lean-scenarios`: 176 passed at this head. `verify-interrupt`, `axiom-audit`, `library-takes-no-part`: passed before the last rebase. guards, source-readers and static-steps of the gate, spec checks, type check, seam: green.
+- Hand mutants: 17, 16 killed, three of them by a row added for them. One lives: the introspection replays although the audit accepted. It changes no answer, only the time, and no row measures that.
+- Not run: `lean-scenarios --check`, the verify features, step 89, `pnpm check`, Stryker.
+- For the reviewer: is it right to believe the introspection of a process that has just run the audit? Both read the constants of one environment; the filter of `inspect.ts` is applied after the audit, which has to see all that a library says.
