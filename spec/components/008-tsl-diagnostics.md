@@ -74,6 +74,11 @@ ASCII letters and `-` after `//` or `///`, spaces or tabs, and `@`, as the
 TypeScript 7 checker reads it (`@ts-nocheck.` and `@ts-nocheck1` are
 `ts-nocheck`; `@ts-nocheckx` and `@ts-nocheck-foo` are other names).
 Declaration files are out of scope.
+One source file that the program holds under two paths (a symbolic link and its
+target, or two ways through a linked folder) refuses the project with
+`TSL-E009` at the project config, naming both paths, five files at most: Node
+goes by the real path, so there is one module with one state. A linked file or
+package that is reached by one path only is read as it stands.
 `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` are handled per
 construct (ADR-EL-006 clause (e)): with a flag off, a construct whose
 translation rests on a type the flag weakens is lowered from the model or
@@ -133,7 +138,7 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 | `TSL-E006` | loader | A source file of the project nests syntax deeper than the front reads (256 levels below the file): a long call chain, a left-nested sum or string concatenation, deeply parenthesised or nested array, object or function literals, an `else if` ladder, deeply nested generic types. The refusal is of the project, located at the first node past the bound. | `Source nested deeper than 256 levels at index.ts:1:293` | Name intermediate results with `const` bindings, or split a long chain, sum, ladder or literal into steps. |
 | `TSL-E007` | loader | The program holds a JavaScript file that the checker did not check: `checkJs` is not on and the file has no `// @ts-check` (ADR-EL-006 clause (b)). The checker reports no error in it, so its types are not evidence; the project is refused at the project config, and no declaration of it is extracted. | `JavaScript sources are not type-checked: checkJs is off, so the checker reports no error in next.config.js, src/legacy.js, and the types there are not evidence.` | Set `"checkJs": true` in `tsconfig.json`, or write `// @ts-check` at the top of each named file, and fix what the checker reports; or leave the files out of the project. |
 | `TSL-E008` | loader | A project source is not type-checked: it carries a `@ts-nocheck` pragma (a `//` comment among its leading comments, the last `@ts-check`/`@ts-nocheck` there winning), so the checker reports no error in it, even under `strict` and `checkJs`, and its types are not evidence. The project is refused, one diagnostic per such file, located at the pragma; no declaration is extracted. Declaration files are out of scope. | `Source file is not type-checked: src/legacy.ts carries a @ts-nocheck comment, so the checker reports no error in it and its types are not evidence.` | Remove the `@ts-nocheck` comment and fix what the checker reports, or leave the file out of the project. |
-| `TSL-E009` | loader | Reserved. | — | Do not emit. |
+| `TSL-E009` | loader | The program holds one source file under two paths: a symbolic link and what it points to, or two ways through a linked folder. Node goes by the real path and loads it once; the checker reads two files, so a write through one path is not seen through the other. The project is refused at the project config. A hard link is two modules for Node too, and declaration files are out of scope. | `One file under two paths: l.ts and s.ts. Node loads it once, and the checker reads it as two files, so what is written through one path is not seen through the other.` | Import the file by one path only, or leave the link out of the project. |
 | `TSL-E010` | loader | Reserved. | — | Do not emit. |
 
 ## Type mapper block (`TSL-E100`–`TSL-E120`)

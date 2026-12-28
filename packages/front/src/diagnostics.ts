@@ -44,6 +44,11 @@ export const CODES = {
     title: "Source file is not type-checked",
     hint: "Remove the @ts-nocheck comment and fix what the checker reports, or leave the file out of the project.",
   },
+  "TSL-E009": {
+    block: "loader",
+    title: "One file under two paths",
+    hint: "Import the file by one path only, or leave the link out of the project.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

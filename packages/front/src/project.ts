@@ -1,4 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
+import { realpathSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { basename, dirname, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
@@ -32,7 +33,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009"
   readonly typescriptCode?: number
 }
 
@@ -321,6 +322,41 @@ function noCheckErrors(sourceFiles: ReadonlyArray<SourceFile>, repoRoot: string)
   })
 }
 
+const DECLARATION_FILE = /\.d\.([^/]+\.)?[cm]?ts$/
+
+function realPath(path: string): string {
+  try {
+    return slash(realpathSync(path))
+  } catch {
+    // A file that is only in memory, or gone since it was read, has no other name.
+    return slash(path)
+  }
+}
+
+/** TSL-E009 at the tsconfig (T-P6-548): the program holds one file under two paths, a link and what it points to, or two ways
+ * through a linked folder. Node goes by the real path: one module, whose state both paths see, and one of each class
+ * (`instanceof`). The checker reads two, so a write through one path is missed where the other is read. The project is refused
+ * and not read as one module: every declaration would stand under two names, and nothing in the checker's types says that they
+ * are the same. A hard link is two modules for Node as well, and a declaration file has no state. */
+function twoPathErrors(program: Program, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  const names = new Map<string, string[]>()
+  for (const name of program.getSourceFileNames()) {
+    if (DECLARATION_FILE.test(name)) continue
+    const real = realPath(name)
+    names.set(real, [...(names.get(real) ?? []), relativeToRoot(slash(name), slash(repoRoot)) ?? fromRootParent(name, repoRoot)])
+  }
+  const twice = [...names.values()].filter((paths) => paths.length > 1).map((paths) => paths.sort().join(" and ")).sort()
+  if (twice.length === 0) return []
+  const more = twice.length > NAMED_FILES ? `; and ${twice.length - NAMED_FILES} more` : ""
+  return [{
+    code: "TSL-E009",
+    category: "error",
+    message: `One file under two paths: ${twice.slice(0, NAMED_FILES).join("; ")}${more}. Node loads it once, and the checker reads it as two files, so what is written through one path is not seen through the other.`,
+    span: configSpan(tsconfig, repoRoot),
+    hint: "Import the file by one path only, or leave the link out of the project.",
+  }]
+}
+
 interface OutsideFile {
   readonly path: string
   /** `root`: named by the tsconfig `include`/`files`; `import`: reached through an import. */
@@ -506,6 +542,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...optionErrors(options, tsconfig, repoRoot),
         ...javaScriptErrors,
         ...uncheckedSources,
+        ...twoPathErrors(program, tsconfig, repoRoot),
         ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
