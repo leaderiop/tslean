@@ -999,7 +999,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   }
   const s = report.summary as Record<string, number>
   lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}${s.conditional === undefined ? "" : `, ${s.conditional} CONDITIONAL`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
-  if (s.provenUnderKeyedReads! > 0) lines.push(`verify: ${s.proven! - s.provenUnderKeyedReads!} theorems proven, and ${s.provenUnderKeyedReads} proven under the condition of the keyed reads (a:keyed-reads): none of the reads that it lists gives the built-in Function, or no code calls it with a text`)
+  if (s.provenUnderKeyedReads! > 0) lines.push(`verify: ${s.proven! - s.provenUnderKeyedReads!} theorems proven, and ${s.provenUnderKeyedReads} proven under the condition of the keyed reads (a:keyed-reads): none of the reads that it lists gives the built-in Function, or no code calls it with a text, and none gives code of Node that loads or runs code`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.

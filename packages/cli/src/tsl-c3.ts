@@ -37,8 +37,8 @@ export interface C3Declaration {
   readonly underKeyedReads?: boolean
 }
 
-/** `a:keyed-reads.<name>.<n>`: "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text." What rests on it is
- * counted apart, in the report and in TSL-C3 (T-P6-498, EL-COMP-005 §2.1). */
+/** `a:keyed-reads.<name>.<n>`: "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function
+ * or an object of Node that loads or runs code." What rests on it is counted apart, in the report and in TSL-C3 (T-P6-498, EL-COMP-005 §2.1). */
 export const restsOnKeyedReads = (assumptions: readonly string[]): boolean => assumptions.some((id) => id.startsWith("a:keyed-reads."))
 
 export interface TslC3 {

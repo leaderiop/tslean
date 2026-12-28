@@ -318,7 +318,8 @@ package or the host makes is not seen: the realm assumption "no Proxies" (EL-COM
 
 *A stated condition (T-P6-498).* Function runs a text only where somebody calls it. So the state of such a program is refused only where the program
 also calls, in sight, a value that comes out of data. Otherwise each declaration that these reads alone would refuse is extracted under one `external`
-assumption, `a:keyed-reads.<name>.1`: "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text." It lists
+assumption, `a:keyed-reads.<name>.1`: "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and
+none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook`." It lists
 every such read by file and line. A declaration that such a text could not change has no such entry.
 
 *All code of the project (T-P6-498).* These reads, the calls in sight and the code that builds code are looked for in every source file that the

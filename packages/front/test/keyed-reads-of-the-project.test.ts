@@ -169,7 +169,7 @@ process.stdout.write(JSON.stringify(out))`
   it("says what is not looked at", async () => {
     const dir = dirs.get("a read in a file that imports nothing")!
     const note = entriesOf(await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })).get("a.ts#read")
-    expect(note).toContain("None of the keyed reads listed here gives the built-in Function, or no code calls it with a text")
+    expect(note).toContain("None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook`")
     expect(note).toContain("the code of packages, files outside its configuration and code loaded at run time are not looked at")
   })
 
