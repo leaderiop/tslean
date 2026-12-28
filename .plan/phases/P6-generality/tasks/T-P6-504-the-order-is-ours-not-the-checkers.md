@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/member-order.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "packages/translate/test/recorded/**"
