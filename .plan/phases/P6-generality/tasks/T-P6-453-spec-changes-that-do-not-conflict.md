@@ -194,3 +194,8 @@ Directly after today's landing (heads before 14:00, merge about 16:10), before t
 - Open branches: `--take` writes the commits of the branch again before its rebase, `--proof` compares after it. Rows that the branch edited or
   removed are not taken: a person settles them.
 - `scripts/with-main-lock.mjs` ends red when its command moved `main` and a tracker is stale.
+
+### 2026-12-28T06:57Z · obj-O3-rev-409 · done, one commit more on the coordinator's order
+- **Did:** the quick checks run three test files more that hold a rule for the source tree and take seconds. The gate of T-P6-429 was red only in `script-tests`, after its long part: a new source file of the translator stood in no layer. `guards`: `tests/import-layers-*.test.ts` (0.7 s). `source-readers`: `src-memo-order` of the front (2.8 s) and `module-load-order` of the translator (5.2 s).
+- **How they were found:** the records of the tests say which folders a file lists and how long it runs. Left out: `check-builtin-ids` (7.3 s), `gates-on-the-repository` (4.6 s) and `check-dod-table` (2.9 s), whose rules are check-steps and so in `static-steps` already; `every-test-is-a-boolean` (28 s), `run-check` (19 s) and `qadi-snapshot` (14 s), too slow; `funs` and `codec-block` (4 s each), single rows in files about something else.
+- **Measured** with two workers and a low weight at a load of 54: `guards` 49 s for 17 files, `source-readers` 21 s for 12 files, `check-dod-table` still among them, all green. One row in `tests/gate.test.ts`.

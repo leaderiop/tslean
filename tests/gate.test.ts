@@ -96,6 +96,7 @@ describe("the table (T-P6-385)", () => {
     ["718587e1f", "T-P6-367", ["packages/front/src/extract.ts"], "recorded-tsir", "scripts/record-tsir.mjs"],
     ["c66ee8e08", "T-P6-293", ["packages/front/test/a.test.ts"], "source-rows", "tests/suite-record.test.ts"],
     ["49fc35ff4", "T-P6-361", ["packages/front/src/lower/expr/call.ts"], "source-readers", "packages/tsir/test/spread-calls.test.ts"],
+    ["in script-tests", "T-P6-429", ["packages/translate/src/operations.ts"], "guards", "tests/import-layers-translate.test.ts"],
   ])("red %s (%s) is seen before the merge", (_commit, _task, paths, name, word) => {
     const { check, paths: own } = pick(paths).find((entry) => entry.check.name === name)!
     const commands = typeof check.run === "function" ? check.run({ paths: own, tasks: ["T-X-1"] }) : check.run

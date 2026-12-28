@@ -117,12 +117,12 @@ export const CHECKS = [
   },
   {
     name: "guards", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: () => [vitest(...globSync(["tests/*guard*.test.ts", "packages/*/test/*guard*.test.ts"]).sort())],
-    why: "They read the source of every package (red 62bd1a1b7: tests/declaration-lens-guard).",
+    run: () => [vitest(...globSync(["tests/*guard*.test.ts", "tests/import-layers-*.test.ts", "packages/*/test/*guard*.test.ts"]).sort())],
+    why: "They read the source of every package (red 62bd1a1b7: tests/declaration-lens-guard), or of one by a rule for each new file (red in the gate of T-P6-429: tests/import-layers-translate).",
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "packages/front/test/memo-in-tests.test.ts")],
+    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "packages/front/test/memo-in-tests.test.ts", "packages/front/test/src-memo-order.test.ts", "packages/translate/test/module-load-order.test.ts")],
     why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity).",
   },
   {
