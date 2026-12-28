@@ -28,6 +28,7 @@ touches:
   - "packages/translate/src/expr/spread-update.ts"
   - "packages/translate/test/recorded/**"
   - "packages/translate/test/support/runs-as-node.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -80,3 +81,6 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 ### 2026-12-28T01:34Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the helper that runs functions as Node, which can now say where the model must fail.
 - `depends_on`: T-P6-426 is out. It was there for the order of the work alone: the branch stands on T-P6-413 without it, and no source file is changed by both.
+
+### 2026-12-28T02:30Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the panic sweep, whose list has the new read of the checker.
