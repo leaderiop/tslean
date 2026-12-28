@@ -3,7 +3,7 @@ id: T-P6-486
 title: "The calls without a limit in the 27 test files that no open branch changes"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T09:52Z
 size: M
@@ -54,3 +54,14 @@ T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`), the 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T10:03Z · obj-O7-rev-421 · claimed → review (first slice)
+- **Tree:** `tsl/T-P6-486-no-call-left`, code 4ec297f90.
+- Did: the 27 files of the list that no open branch changes, 74 calls. The list goes from 187 calls in 71 files to 113 in 44.
+- `outputOf` in `tests/support/run-command.mjs`: the stdout of a command that has to succeed. Any other exit code throws, with the command and what it wrote; `execFileSync` did the same. `input` may be bytes now.
+- Six calls keep `spawnSync` or `execFileSync` with `timeout` and SIGKILL: their rows need the process id, or bytes as output. `chmod` and `mkdir` are functions of `node:fs`.
+- **A limit inside a `catch`:** looked at in each file. The two `running` of `packages/drt/test/helper-ends.test.ts` and `packages/translate/test/oracle-process.test.ts` took a failed `ps` for "not running", as did `childrenOf` and the `read` of `mutation-runner.test.ts`; a killed command throws there now. The one in `packages/cli/test/helper-ends.test.ts` is open: other branches change that file.
+- Stricter than before: two rows of `compile-cache.test.ts` and one `cp` of `compare-outputs.test.ts` want exit code 0, and one row of `load-flakes.test.ts` wants 1.
+- Tests: all changed files that start no Stryker are green, also `mutation-gate` and the 25 rows of `mutation-incremental` that start none (with `TSL_CHECK_PROFILE=local`). Two rows of `run-check-known-failures` were red on the way, because they read the old field; repaired. Two mutants of `outputOf` killed.
+- **Not run:** `mutation-ledger`, `mutation-runner`, `mutation-timeouts` and four rows of `mutation-incremental`. They start Stryker, which D-21 defers. Their types were compared with main: no new error. The rest of their change was read only.
+- Open: the two key scripts, which come before the tests that expect a reused result, and 44 files that open branches change.
