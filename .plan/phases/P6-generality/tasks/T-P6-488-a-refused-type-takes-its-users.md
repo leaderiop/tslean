@@ -13,10 +13,17 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/context.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/src/tsir-scope.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/changes/CCR-EL-503.md"
   - "packages/front/test/refused-type-takes-its-users.test.ts"
   - "packages/front/test/fixtures/refused-type-takes-its-users/**"
 kpis: [TSL-C3]
 adrs: []
+ccr: CCR-EL-503
 evidence: []
 ---
 
