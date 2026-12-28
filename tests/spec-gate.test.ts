@@ -11,11 +11,11 @@
  *
  * Runs the real CLI against a temp proof over the service-port golden.
  */
-import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { runCommand } from "./support/run-command.mjs"
 
 const CLI = ["--experimental-strip-types", "src/cli.ts"]
 const FIXTURE = "fixtures/apps/service-port.ts"
@@ -33,16 +33,9 @@ const checkWith = (proofText: string): { code: number; report?: CheckReport; std
   const proofPath = path.join(dir, "Probe.lean")
   fs.writeFileSync(proofPath, proofText)
   try {
-    const stdout = execFileSync("node", [...CLI, "check", FIXTURE, "--proof", proofPath], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-    return { code: 0, report: JSON.parse(stdout) as CheckReport, stderr: "" }
-  } catch (e) {
-    const err = e as { status?: number; stdout?: string; stderr?: string }
-    const stdout = err.stdout ?? ""
-    const report = stdout.trim().startsWith("{") ? (JSON.parse(stdout) as CheckReport) : undefined
-    return { code: err.status ?? 1, report, stderr: err.stderr ?? "" }
+    const { code, stdout, stderr } = runCommand("node", [...CLI, "check", FIXTURE, "--proof", proofPath])
+    const report = code === 0 || stdout.trim().startsWith("{") ? (JSON.parse(stdout) as CheckReport) : undefined
+    return { code, report, stderr }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

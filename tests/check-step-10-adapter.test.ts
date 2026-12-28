@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -7,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { loadPlan, main as checkPlanMain, STATUS_ORDER, validatePlan } from "../scripts/check-plan.mjs"
 import { run } from "../scripts/check-steps/10-plan-lint.mjs"
 import { defaultGit, defaultRunNode } from "../scripts/lib/plan-lint-spawn.mjs"
+import { runCommand } from "./support/run-command.mjs"
 
 /**
  * T-TRK-14. The REAL process adapter of check-step 10 (scripts/lib/plan-lint-spawn.mjs) and the REAL step wrapper
@@ -51,13 +51,13 @@ function scratchRepo(name: string, from?: string): string {
   } else {
     cpSync(from, root, { recursive: true, verbatimSymlinks: true, filter: (src) => path.basename(src) !== ".git" })
   }
-  const git = (args: string[]) => spawnSync("git", args, { cwd: root, env: childEnv(), encoding: "utf8" })
+  const git = (args: string[]) => runCommand("git", args, { cwd: root, env: childEnv() })
   for (const args of [
     ["init", "--quiet", "--initial-branch=main"],
     ["-c", "user.name=t-trk-14", "-c", "user.email=t-trk-14@invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "--allow-empty", "-m", "scratch"],
   ]) {
     const result = git(args)
-    if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed in ${root}: ${result.stderr}`)
+    if (result.code !== 0) throw new Error(`git ${args.join(" ")} failed in ${root}: ${result.stderr}`)
   }
   return root
 }
@@ -93,10 +93,9 @@ afterAll(() => {
 
 /** Runs the real step in a child node whose cwd is `cwd`, with `root` passed to run(); the default env is the child's. */
 const stepIn = (cwd: string, root: string) =>
-  spawnSync(process.execPath, ["--input-type=module", "-e", `import { run } from ${JSON.stringify(STEP_URL)}; process.exitCode = run({ root: process.env.T_TRK_14_ROOT })`], {
+  runCommand(process.execPath, ["--input-type=module", "-e", `import { run } from ${JSON.stringify(STEP_URL)}; process.exitCode = run({ root: process.env.T_TRK_14_ROOT })`], {
     cwd,
     env: childEnv({ T_TRK_14_ROOT: root }),
-    encoding: "utf8",
   })
 
 describe("defaultRunNode (the real adapter)", () => {
@@ -126,8 +125,8 @@ describe("defaultRunNode (the real adapter)", () => {
   it("lets the child's stderr reach the caller", () => {
     const marker = "t-trk-14-stderr-marker"
     const driver = `import { defaultRunNode } from ${JSON.stringify(ADAPTER_URL)}; process.exitCode = defaultRunNode(["-e", ${JSON.stringify(`process.stderr.write(${JSON.stringify(marker)})`)}], process.cwd())`
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", driver], { cwd: good, env: childEnv(), encoding: "utf8" })
-    expect(result.status).toBe(0)
+    const result = runCommand(process.execPath, ["--input-type=module", "-e", driver], { cwd: good, env: childEnv() })
+    expect(result.code).toBe(0)
     expect(result.stderr).toContain(marker)
   })
 
@@ -175,9 +174,9 @@ describe("the real step 10 wrapper", () => {
 
   it("uses the root it is given, not the process cwd or a fixed path", () => {
     const cwdGoodRootBroken = stepIn(good, broken)
-    expect(cwdGoodRootBroken.status, cwdGoodRootBroken.stderr).not.toBe(0)
+    expect(cwdGoodRootBroken.code, cwdGoodRootBroken.stderr).not.toBe(0)
     const cwdBrokenRootGood = stepIn(broken, good)
-    expect(cwdBrokenRootGood.status, cwdBrokenRootGood.stderr).toBe(0)
+    expect(cwdBrokenRootGood.code, cwdBrokenRootGood.stderr).toBe(0)
     expect(cwdBrokenRootGood.stdout).toContain("plan-lint: trackers must be fresh (branch main)")
   })
 })

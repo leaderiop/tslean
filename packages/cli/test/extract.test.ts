@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** Does `path` exist (a file or a directory)? */
 function exists(path: string): boolean {
@@ -18,17 +18,7 @@ const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
 
 function runCli(args: string[], cwd: string): { code: number; stdout: string; stderr: string } {
-  try {
-    const stdout = execFileSync(NODE, ["--experimental-strip-types", CLI, ...args], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    })
-    return { code: 0, stdout, stderr: "" }
-  } catch (error) {
-    const e = error as { status?: number; stdout?: string; stderr?: string }
-    return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
-  }
+  return runCommand(NODE, ["--experimental-strip-types", CLI, ...args], { cwd })
 }
 
 function makeProject(files: Record<string, string>): string {

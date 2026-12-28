@@ -5,21 +5,17 @@
  * so {word}, not {string} (which requires quotes).
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { defineSteps } from "@effect-cucumber/vitest"
 import { lookupBalance, transfer } from "../../fixtures/apps/ledger-service.ts"
 import { World, patch, readState } from "./SharedWorld.ts"
+import { runCommand } from "../../tests/support/run-command.mjs"
 
 const LEDGER_FIXTURE = "fixtures/apps/ledger-service.ts"
 const TRANSFER_PROOF = "proof/Proof/TransferSafety.lean"
 
 const checkTransfer = (): { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> } => {
-  const run = spawnSync(
-    "node",
-    ["--experimental-strip-types", "src/cli.ts", "check", LEDGER_FIXTURE, "--proof", TRANSFER_PROOF],
-    { encoding: "utf8" },
-  )
+  const run = runCommand("node", ["--experimental-strip-types", "src/cli.ts", "check", LEDGER_FIXTURE, "--proof", TRANSFER_PROOF])
   return JSON.parse(run.stdout) as { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
 }
 

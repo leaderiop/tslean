@@ -9,12 +9,12 @@
  * report) — the scenario is a live witness of DoD 8, not a stub.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { defineSteps } from "@effect-cucumber/vitest"
 import { Effect, Exit } from "effect"
 import { authorize } from "../../fixtures/apps/authorization-service.ts"
 import { patch, readState, World } from "./SharedWorld.ts"
+import { runCommand } from "../../tests/support/run-command.mjs"
 
 /** Role → permissions the pilot scenarios exercise (BDD-S10 Examples rows). */
 const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
@@ -73,12 +73,8 @@ export const authorizationSteps = defineSteps<World>(({ Given, When, Then }) => 
   })
 
   When("the implication {string} is checked", function*(implication: string) {
-    const run = spawnSync(
-      "node",
-      ["--experimental-strip-types", "src/cli.ts", "check", "fixtures/apps/authorization-service.ts", "--proof", "proof/Proof/AuthorizationSafety.lean"],
-      { encoding: "utf8" },
-    )
-    assert.equal(run.status, 0, `proof gate failed: ${run.stderr.slice(0, 400)}`)
+    const run = runCommand("node", ["--experimental-strip-types", "src/cli.ts", "check", "fixtures/apps/authorization-service.ts", "--proof", "proof/Proof/AuthorizationSafety.lean"])
+    assert.equal(run.code, 0, `proof gate failed: ${run.stderr.slice(0, 400)}`)
     const report = JSON.parse(run.stdout) as { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
     yield* patch({ authReport: { implication, gate: report.gate, invariants: report.invariants } })
   })

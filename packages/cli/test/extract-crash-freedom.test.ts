@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { decodeGoldens } from "@ts-lean/tsir"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-28: `ts-lean extract` never ends in an uncaught exception on strict-clean TypeScript. Every committed
  * generality library (each `fixtures/generality/<lib>/tsconfig.ts-lean.json`, D-13 §3) and the two instance-id
@@ -32,13 +32,7 @@ const scratch = mkdtempSync(join(tmpdir(), "tsl-crash-freedom-"))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 function extract(tsconfig: string, out: string): { code: number; stdout: string; stderr: string } {
-  const r = spawnSync(process.execPath, ["--experimental-strip-types", CLI, "extract", "--project", tsconfig, "--out", out, "--json"], {
-    cwd: REPO,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  })
-  if (r.error !== undefined) throw r.error
-  return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr }
+  return runCommand(process.execPath, ["--experimental-strip-types", CLI, "extract", "--project", tsconfig, "--out", out, "--json"], { cwd: REPO })
 }
 
 describe("ts-lean extract crash freedom (T-P6-28)", () => {

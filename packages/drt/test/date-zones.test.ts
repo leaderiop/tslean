@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -12,6 +11,7 @@ import { ZONES, tableText } from "../src/zones.ts"
 // @ts-expect-error -- a plain ES module of the grid generators, with no declaration file
 import { readSnapshot } from "../../../scripts/grids/date-zones.mjs"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 const recorded = recordings(import.meta.url)
 
@@ -77,6 +77,9 @@ interface RunOptions {
   readonly functions?: readonly DrtFunction[]
 }
 
+/** The run ended with another exit code than 0; the message is its stderr. */
+class Refused extends Error {}
+
 /** One DRT run in `zone`, in a child Node whose `TZ` and {@link ZONE_ENV} are the zone's (unless `env` overrides them). */
 function runInZone(zone: SnapshotZone, options: RunOptions = {}): DrtReport {
   const dir = mkdtempSync(join(tmpdir(), "tsl-date-zone-run-"))
@@ -89,13 +92,9 @@ function runInZone(zone: SnapshotZone, options: RunOptions = {}): DrtReport {
     if (value === null) delete env[key]
     else env[key] = value
   }
-  const out = execFileSync(process.execPath, ["--no-warnings", join(REPO, FIXTURE, "run-zone.ts"), input], {
-    cwd: join(REPO, FIXTURE),
-    env,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  })
-  return JSON.parse(out) as DrtReport
+  const run = runCommand(process.execPath, ["--no-warnings", join(REPO, FIXTURE, "run-zone.ts"), input], { cwd: join(REPO, FIXTURE), env, limitMs: 600_000 })
+  if (run.code !== 0) throw new Refused(run.stderr)
+  return JSON.parse(run.stdout) as DrtReport
 }
 
 /** The stderr of a child run that fails (its `runDrt` throws). */
@@ -103,7 +102,8 @@ function refusalOf(run: () => unknown): string {
   try {
     run()
   } catch (failure) {
-    return String((failure as { stderr?: unknown }).stderr ?? failure)
+    if (failure instanceof Refused) return failure.message
+    throw failure
   }
   throw new Error("the run was not refused")
 }
@@ -211,7 +211,7 @@ describe("realm.8 runs one zone per process; the canaries are the inputs realm.7
 
   it("TZ reassigned mid-run: one process answers two offset functions (realm.8 excludes it; reported, not enforced)", () => {
     const script = `const a = new Date(0).getHours(); process.env.TZ = "America/New_York"; const b = new Date(0).getHours(); process.stdout.write(JSON.stringify([a, b]))`
-    const out = JSON.parse(execFileSync(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" }, encoding: "utf8" })) as number[]
+    const out = JSON.parse(runCommand(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" } }).stdout) as number[]
     expect(out).toEqual([0, 19])
   })
 
@@ -221,6 +221,6 @@ describe("realm.8 runs one zone per process; the canaries are the inputs realm.7
     expect(() => moved.getHours()).toThrow(TypeError)
     // a cross-realm Date: not `instanceof Date`, its members are the other realm's %Date.prototype%'s
     const script = `const vm = require("node:vm"); const d = vm.runInNewContext("new Date(0)"); process.stdout.write(JSON.stringify([d instanceof Date, Object.getPrototypeOf(d) === Date.prototype, Date.prototype.getHours.call(d)]))`
-    expect(JSON.parse(execFileSync(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" }, encoding: "utf8" }))).toEqual([false, false, 0])
+    expect(JSON.parse(runCommand(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" } }).stdout)).toEqual([false, false, 0])
   })
 })

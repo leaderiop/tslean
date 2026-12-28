@@ -9,12 +9,12 @@
  * this repository for TsLean, so the build is real Lean.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
 import { World } from "./SharedWorld.ts"
+import { runCommand } from "../../tests/support/run-command.mjs"
 
 const REPO_ROOT = decodeURIComponent(new URL("../..", import.meta.url).pathname.replace(/\/$/, ""))
 
@@ -160,15 +160,16 @@ function runVerify(withProofs: boolean): void {
   const workspace = path.join(dir, "out", "workspace")
   const proofs = withProofs ? ["--proofs", proofLibrary ?? "", "--proof-dir", path.join(dir, "proofs")] : []
   try {
-    const r = spawnSync(
+    const r = runCommand(
       process.execPath,
       ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), "verify", "--gate", "--project", path.join(dir, "project", "tsconfig.json"), "--workspace", workspace, "--report", report, ...proofs],
-      { encoding: "utf8", cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024 },
+      // Below the 900 s that the feature gives a scenario.
+      { cwd: REPO_ROOT, limitMs: 800_000 },
     )
     lastRun = {
-      status: r.status ?? 1,
-      stdout: r.stdout ?? "",
-      stderr: r.stderr ?? "",
+      status: r.code,
+      stdout: r.stdout,
+      stderr: r.stderr,
       report: existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as Report) : null,
       wroteTsir: existsSync(path.join(workspace, "tsir")),
       lean: existsSync(path.join(workspace, INDEX_LEAN)) ? readFileSync(path.join(workspace, INDEX_LEAN), "utf8") : null,

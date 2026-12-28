@@ -12,11 +12,11 @@
  * so the stem-based CONTRACT_INDEX still resolves — the mutation is the
  * only variable.
  */
-import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { runCommand } from "./support/run-command.mjs"
 
 const CLI = ["--experimental-strip-types", "src/cli.ts"]
 
@@ -33,13 +33,8 @@ interface ContractReport {
 }
 
 const contractOn = (fixture: string): { code: number; report?: ContractReport } => {
-  try {
-    const stdout = execFileSync("node", [...CLI, "contract", fixture], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
-    return { code: 0, report: JSON.parse(stdout) as ContractReport }
-  } catch (e) {
-    const err = e as { status?: number; stdout?: string }
-    return { code: err.status ?? 1, report: err.stdout ? (JSON.parse(err.stdout) as ContractReport) : undefined }
-  }
+  const { code, stdout } = runCommand("node", [...CLI, "contract", fixture])
+  return { code, report: code === 0 || stdout !== "" ? (JSON.parse(stdout) as ContractReport) : undefined }
 }
 
 const mutatedCopy = (mutation: (t: string) => string): string => {
@@ -110,7 +105,8 @@ describe("T-TRK-08 check: lean runs under the repository's pinned toolchain what
   it("starts lean with the repository root as cwd, on an absolute scratch path, and leaves nothing at the root", () => {
     withStubLean("exit 0", (home, log) => {
       const rootBefore = new Set(fs.readdirSync("."))
-      execFileSync("node", checkArgs, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: home, TMPDIR: "/tmp" } })
+      const run = runCommand("node", checkArgs, { env: { ...process.env, HOME: home, TMPDIR: "/tmp" } })
+      expect(run.code, run.stderr).toBe(0)
       const [cwd, file] = fs.readFileSync(log, "utf8").trim().split("|")
       expect(fs.realpathSync(cwd!)).toBe(fs.realpathSync(process.cwd()))
       expect(fs.existsSync(path.join(cwd!, "lean-toolchain"))).toBe(true)
@@ -123,12 +119,7 @@ describe("T-TRK-08 check: lean runs under the repository's pinned toolchain what
 
   it("a failing check's diagnostics name Check.lean, never the temp directory", () => {
     withStubLean('echo "$1:3:1: error: boom" >&2\nexit 1', (home) => {
-      let stdout = ""
-      try {
-        execFileSync("node", checkArgs, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: home, TMPDIR: "/tmp" } })
-      } catch (e) {
-        stdout = (e as { stdout?: string }).stdout ?? ""
-      }
+      const { stdout } = runCommand("node", checkArgs, { env: { ...process.env, HOME: home, TMPDIR: "/tmp" } })
       const report = JSON.parse(stdout) as { gate: string; diagnostics: string[] }
       expect(report.gate).toBe("block")
       expect(report.diagnostics).toContain("Check.lean:3:1: error: boom")

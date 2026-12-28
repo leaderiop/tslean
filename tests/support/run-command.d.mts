@@ -1,0 +1,15 @@
+export declare const LIMIT_MS: number
+
+export declare class CommandFailure extends Error {}
+
+export interface CommandOptions {
+  readonly cwd?: string | undefined
+  readonly env?: Readonly<Record<string, string | undefined>>
+  readonly input?: string
+  /** After this time the command and all that it started are killed; `LIMIT_MS` when it is not given. */
+  readonly limitMs?: number
+  readonly maxBuffer?: number
+}
+
+/** Runs `command` and answers how it ended by itself; it throws a `CommandFailure` when it did not. */
+export declare function runCommand(command: string, args?: readonly string[], options?: CommandOptions): { readonly code: number; readonly stdout: string; readonly stderr: string }

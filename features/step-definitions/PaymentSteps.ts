@@ -5,24 +5,20 @@
  * unquoted multi-word text, so they register as literal patterns.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { defineSteps } from "@effect-cucumber/vitest"
 import * as Effect from "effect/Effect"
 import { processPayment, withStoredReceipt } from "../../fixtures/apps/payment-service.ts"
 import { ORIGINAL_PROCESS_PAYMENT, PAYMENT_FIXTURE, withMutatedFixture } from "./PaymentFixture.ts"
 import { World, patch, readState } from "./SharedWorld.ts"
+import { runCommand } from "../../tests/support/run-command.mjs"
 
 export { withMutatedFixture }
 
 const PAYMENT_PROOF = "proof/Proof/PaymentIdempotency.lean"
 
 const checkPayment = (fixture: string = PAYMENT_FIXTURE): { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> } => {
-  const run = spawnSync(
-    "node",
-    ["--experimental-strip-types", "src/cli.ts", "check", fixture, "--proof", PAYMENT_PROOF],
-    { encoding: "utf8" },
-  )
+  const run = runCommand("node", ["--experimental-strip-types", "src/cli.ts", "check", fixture, "--proof", PAYMENT_PROOF])
   return JSON.parse(run.stdout) as { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
 }
 
@@ -185,8 +181,8 @@ export const paymentSteps = defineSteps<World>(({ Given, When, Then }) => {
           `const r2 = Effect.runSync(processPayment(r1.state, id))`,
           `console.log(JSON.stringify({ chargesForId: r2.state.charges.filter((c) => c.paymentId === id).length }))`,
         ].join("\n")
-        const witnessRun = spawnSync("node", ["--experimental-strip-types", "-e", witnessScript], { encoding: "utf8" })
-        assert.equal(witnessRun.status, 0, `witness script failed: ${witnessRun.stderr.slice(0, 400)}`)
+        const witnessRun = runCommand("node", ["--experimental-strip-types", "-e", witnessScript])
+        assert.equal(witnessRun.code, 0, `witness script failed: ${witnessRun.stderr.slice(0, 400)}`)
         const witness = JSON.parse(witnessRun.stdout) as { chargesForId: number }
         return { afterGate: after.gate, chargesForId: witness.chargesForId }
       },
