@@ -89,11 +89,16 @@ function release(instance: Instance, api: Z3Api | undefined): void {
   }, IDLE_MS)
 }
 
+/** Z3 refused something and goes on. Any other error of a call is the end of its program (out of memory: `exit(101)`). */
+class Refused extends Error {}
+
 /** One script in a context that is deleted when it is answered (T-P6-470).
  *
  * These are the calls that `Context` and `Solver` of z3-solver's high-level API make, in their order. That API never deletes a context
  * (≈ 8 MB for a small script, for as long as the instance lives), and it cannot be deleted under it: its objects give their parts back
- * whenever the engine collects them, and by then there would be no context. */
+ * whenever the engine collects them, and by then there would be no context.
+ *
+ * When the program has ended, nothing is given back: a call would abort the instance, hide the cause, and no later check would get an answer. */
 async function checkInOwnContext(z3: Z3Api["Z3"], script: string): Promise<CheckResult> {
   const config = z3.mk_config()
   const context = z3.mk_context_rc(config)
@@ -101,9 +106,10 @@ async function checkInOwnContext(z3: Z3Api["Z3"], script: string): Promise<Check
   z3.del_config(config)
   const checked = <T>(value: T): T => {
     const code = z3.get_error_code(context)
-    if (code !== Z3_error_code.Z3_OK) throw new Error(z3.get_error_msg(context, code))
+    if (code !== Z3_error_code.Z3_OK) throw new Refused(z3.get_error_msg(context, code))
     return value
   }
+  let runs = true
   try {
     const solver = z3.mk_solver(context)
     z3.solver_inc_ref(context, solver)
@@ -117,11 +123,14 @@ async function checkInOwnContext(z3: Z3Api["Z3"], script: string): Promise<Check
       const text = checked(z3.model_to_string(context, model))
       z3.model_dec_ref(context, model)
       return { status: "sat", model: text }
+    } catch (error) {
+      runs = error instanceof Refused
+      throw error
     } finally {
-      z3.solver_dec_ref(context, solver)
+      if (runs) z3.solver_dec_ref(context, solver)
     }
   } finally {
-    z3.del_context(context)
+    if (runs) z3.del_context(context)
   }
 }
 
@@ -155,6 +164,10 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
     // script that already sets it (the solve.ts driver) wins — last set-option
     // is the one Z3 honors.
     return await checkInOwnContext(api.Z3, `(set-option :timeout ${timeoutMs})\n${script}`)
+  } catch (error) {
+    // The next check starts a fresh instance.
+    if (!(error instanceof Refused)) retire(instance)
+    throw error
   } finally {
     done()
     release(instance, api)

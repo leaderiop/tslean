@@ -34,6 +34,15 @@ describe("the memory of the solver does not grow with the number of checks (T-P6
     expect(said.peak).toBeLessThan(600)
   }, 120_000)
 
+  it("a check that ends the program of Z3 is an error with its cause, and the next checks are answered", () => {
+    expect(inOwnProcess(`
+      const big = "(set-option :memory_max_size 20)(declare-fun f (Int) Int)" + Array.from({ length: 60000 }, (_, i) => \`(declare-const q\${i} Int)(assert (> (f q\${i}) (+ q\${i} \${i})))\`).join("")
+      const all = [runCheck(big, 20000), runCheck("(declare-const z Int)(assert (= z 41))"), runCheck("(assert false)")]
+      const said = await Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(() => r([]), 60_000))])
+      const next = said.length === 0 ? "none" : (await runCheck("(assert true)")).status
+      console.log(JSON.stringify([...said.map((one) => one.value?.status ?? one.reason.message), next]))`)).toEqual([expect.stringContaining("exit(101)"), "sat", "unsat", "sat"])
+  }, 120_000)
+
   it("an instance that is ended is held by nothing", () => {
     expect(inOwnProcess(`
       const ended = []

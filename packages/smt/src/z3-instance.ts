@@ -28,7 +28,10 @@ interface PthreadExports {
 let compiled: Promise<WebAssembly.Module> | undefined
 const z3Program = (): Promise<WebAssembly.Module> => {
   const file = join(dirname(createRequire(import.meta.url).resolve("z3-solver")), "z3-built.wasm")
-  return (compiled ??= WebAssembly.compile(new Uint8Array(readFileSync(file))))
+  return (compiled ??= WebAssembly.compile(new Uint8Array(readFileSync(file))).catch((error: unknown) => {
+    compiled = undefined // not kept: the next instance tries again
+    throw error
+  }))
 }
 
 export async function startZ3(): Promise<Z3Instance> {
