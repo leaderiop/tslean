@@ -3,7 +3,7 @@ id: T-P6-451
 title: 'A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null`'
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2026-12-27T23:41Z
 size: S
@@ -53,10 +53,10 @@ Run on bee13f23a: accepted, `true` in Lean and `false` in Node. So is the mirror
 3. Generated rows: the two programs for a field named as each name our paths use, against a neutral name; one verdict.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/names-in-paths.test.ts packages/tsir/test/flows.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, the rows of `l` red before
-- [ ] Hand-applied mutants are killed
-- [ ] `node scripts/compare-outputs.mjs --base <base>`: each lost program is wrong today, by name
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/front/test/names-in-paths.test.ts packages/tsir/test/flows.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, the rows of `l` red before: exit 0, 3 files, 1,267 passed; with the old line 8 rows of `names-in-paths` fail
+- [x] Hand-applied mutants are killed: 7 of 7 by the author, the old line again by the reviewer
+- [x] `node scripts/compare-outputs.mjs --base e335574f8`: `unsound-programs` alone changed, by the new file `t451.ts`; its 1,897 earlier outcomes are the same, so no program is lost
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -86,3 +86,16 @@ Run on bee13f23a: accepted, `true` in Lean and `false` in Node. So is the mirror
 - Two entries of the search that stood on reading are run by the reviewer. `startsWith(`${name}__`)` in `module-init.ts`: 85 programs with a sibling `go__x` or `go__num`, the reader refused in all. An instance beside a written name (`f` at `number` and `f__num`, a class `C__num`): the generic is refused (TSL-E122), and no call reaches the wrong one.
 - The reviewer made no mutants and did not run the 7 mutants or the suites again. The code is that of f060e9670; only this file changed after it.
 - Next: a gate of its own.
+
+### 2026-12-28T00:32Z · a4acaf9379d5cf3d7 · review → done
+- **Verdict**: approved, no findings. The three commits were taken onto main without the merge commit; the patch of f060e9670 is the same (`git patch-id`).
+- **Generated functions**, 4,598, Node against Lean: false on main 412, on this head 0. 1,194 pairs of route and question: each name is accepted or refused exactly like `f` (main: 228 were not). 56 functions named `l` or `a.l` that were right on main by chance are refused now, as the same ones named `f` always were.
+- **The entries of the search that stood on reading**, each now run; none broke:
+  - `f__` in `module-init.ts`: 85 programs with a sibling `go__x` or `go__num`, the reader refused in all.
+  - An instance beside a written name (`f` at `number` and `f__num`, a class `C__num`, a recursive type): 9 programs, 8 with the generic refused (TSL-E122), the recursive type with TSL-E108.
+  - The prefixes and marks of ids and the texts of Lean, in string literals: 57 texts (`a) ++ (b`, `let x ← y`, `ε`, `v:a.ts#f`, `p'`, …) in 18 forms; 855 functions compared with Node, none differs, and each text is accepted or refused as the neutral one.
+  - The same as names of parameters, locals and fields: 67 names (`ε`, `v`, `some`, `TsLean`, `present`, …) in 13 forms; 736 functions compared, none differs. One name has another verdict than the neutral one: `String`, where my program calls the global that it shadows.
+  - Not compared: 124 accepted functions of these two sets, for which the Lean oracle has no answer (`external`).
+- **Mutant**: the old line again, 8 of 117 rows of `names-in-paths.test.ts` fail.
+- **Before the gate, on the rebased head**: `record-tsir.mjs --check` → 430 recordings fresh.
+- **Not run in the review**: the author's mutants again; `pnpm check` (deferred to the sentinel, §9.2).
