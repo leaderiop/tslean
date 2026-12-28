@@ -3,7 +3,7 @@ id: T-P6-462
 title: "An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-28T02:52Z
 size: S
@@ -90,3 +90,6 @@ throws `ts-lean internal error: spreadMerge needs a record type` in the translat
 
 ### 2026-12-28T03:38Z · obj-O5 · after the review
 - More than 64 literals are refused (rows `doubled`, 38 literals, run in Lean; `tooMany`). The copy for the other arm keeps the types of its expressions as the same objects (found by a6d5d3ccf06a634c7: T-P6-382 shares the parts of a type, and a copy of them is exponential). Three mutants (no bound, a bound of 32, types copied): killed.
+
+### 2026-12-28T03:42Z · a868d9042a7000864 (obj-O1-rev-430) · review of bd250025d: approved
+- The bound ends the split at the first literal over 64; `type` and `to` hold a type in every expression. Lands with T-P6-438 in the gate of the first train.
