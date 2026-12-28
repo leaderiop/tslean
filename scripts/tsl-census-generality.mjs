@@ -40,7 +40,9 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
+import { ProjectRefused, leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
+import { withoutDefects } from "../packages/translate/src/index.ts"
 import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
 import { WorkerStopped, requireEnded } from "./lib/worker-result.mjs"
 
@@ -98,6 +100,22 @@ function typeInputOf(repoRoot, project) {
   return { compilerOptions: config.compilerOptions ?? {}, tscErrors: tscErrorCount(`${tsc.stdout ?? ""}${tsc.stderr ?? ""}`, tsc.status, project) }
 }
 
+/** What the translator makes of each declaration of the TSIR in `dir`; nothing where it refuses the project (TSL-E510/E511). Any other error,
+ * one of the translator itself in a single declaration included (T-P6-464), is no result to count and ends the census. */
+export function translationsOf(name, dir) {
+  try {
+    const golden = readTsirGoldens(dir)
+    const translation = withoutDefects(leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: LEAN_ROOT }).translation)
+    return [...translation.declarations.values()].map((d) =>
+      d.status === "emitted" ? { id: d.id, kind: d.kind, status: "emitted" } : { id: d.id, kind: d.kind, status: "refused", code: d.code, detail: d.detail },
+    )
+  } catch (error) {
+    if (!(error instanceof ProjectRefused)) throw error
+    console.log(`  ${name}: translation failed: ${error.message.split("\n")[0]}`)
+    return []
+  }
+}
+
 /** Measure one library (I/O: the CLI child process and the in-process translator). */
 async function measureLibrary(repoRoot, name, scratch) {
   const project = `${CORPUS_DIR}/${name}/${GATE_TSCONFIG}`
@@ -132,27 +150,9 @@ async function measureLibrary(repoRoot, name, scratch) {
   // T-P6-33: the end-to-end stages, for a scored library only (controls are never counted).
   const verify = GENERALITY_GROUPS.scored.includes(name) ? verifyLibrary(repoRoot, name, project, scratch) : null
   console.log(`  ${name}: ${stdout.slice(jsonEnd + 1).trim()}`)
-  const { readTsirGoldens, leanCorpusTranslation } = await import(`file://${path.join(repoRoot, "packages/cli/src/corpus.ts")}`)
-  const { withoutDefects } = await import(`file://${path.join(repoRoot, "packages/translate/src/index.ts")}`)
   // T-P6-59: the located realm reliances of this extraction (its own manifest, not verify's).
   const { realmReliances } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
-  let translation = null
-  try {
-    const golden = readTsirGoldens(outDir)
-    const { translation: t } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: LEAN_ROOT })
-    // An error of the translator itself is no result to count: it can depend on the machine (T-P6-464).
-    withoutDefects(t)
-    translation = [...t.declarations.values()].map((d) =>
-      d.status === "emitted" ? { id: d.id, kind: d.kind, status: "emitted" } : { id: d.id, kind: d.kind, status: "refused", code: d.code, detail: d.detail },
-    )
-    if (t.projectRefusals.length > 0) {
-      console.log(`  ${name}: the translator refused the project: ${t.projectRefusals.map((r) => `${r.code} ${r.module}`).join(", ")}`)
-    }
-  } catch (error) {
-    // A project-level translator refusal (TSL-E510/E511) throws ProjectRefused: nothing translated.
-    console.log(`  ${name}: translation failed: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`)
-    translation = []
-  }
+  const translation = translationsOf(name, outDir)
   return {
     name,
     project,

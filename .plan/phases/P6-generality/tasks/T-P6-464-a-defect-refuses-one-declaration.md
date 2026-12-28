@@ -124,8 +124,9 @@ An internal error while one function or constant is emitted refuses that declara
   - [x] `packages/translate/test/support/no-defects.ts` is the setup of every test file: a test that meets the code and does not ask for it by `defectsOf` or `defectMet` fails. Nine rows of five files expected the throw and ask for it now.
   - [ ] The front end's overflows: the owner of that slice has not asked yet. The result for it: a fresh pass makes an overflow as harmless as any other error, where everything the pass filled hangs on the pass.
   - [x] compare-outputs against fe51a21c0: 0 of 653 programs changed.
-  - [x] Mutants: 26 by hand (`scripts/hand-mutants.mjs`), 26 killed. One survived the first round and three had no answer; each has a test now.
+  - [x] Mutants: 29 by hand (`scripts/hand-mutants.mjs`), 29 killed. One survived the first round and three had no answer; each has a test now.
   - [ ] `pnpm check`: at the landing.
 - **Checks:** the 213 test files that build a program by hand, 3010 passed. Steps 53, 60, 70, 74, 79 exit 0. The five spec checks pass. After these runs only the wording of the overflow's refusal changed; its tests and steps 60 and 70 ran again.
-- **Known limits:** point 5 of the instructions. A codec, a type or the oracle that throws ends the run as before. The guard in `tsl-census-generality.mjs` has no test of its own; it calls the tested `withoutDefects`.
+- **Known limits:** point 5 of the instructions. A codec, a type or the oracle that throws ends the run as before.
 - **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
+- **Added after the first head sent to the review:** the guard in `scripts/tsl-census-generality.mjs` did nothing: it threw inside a `try` that took any error for "nothing translated". `translationsOf` takes only the refusal of a whole project for that now, and any other error ends the census. The test runs it on a program with an error of the translator, a sound one, a missing one and a refused one.

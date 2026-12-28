@@ -24,6 +24,7 @@ const root = mkdtempSync(join(tmpdir(), "tsl-defect-"))
 const project = join(root, "project")
 const TSCONFIG = join(project, "tsconfig.json")
 const TSIR = join(root, "extracted/tsir")
+const REFUSED_TSIR = join(root, "refused/tsir")
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const BROKEN = "v:m.ts#broken"
@@ -36,9 +37,18 @@ beforeAll(async () => {
   mkdirSync(project)
   writeFileSync(TSCONFIG, JSON.stringify({ compilerOptions: { strict: true, target: "es2022", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["m.ts"] }))
   writeFileSync(join(project, "m.ts"), "export const broken = (n: number): number => n + 1\nexport const user = (n: number): number => broken(n)\nexport const other = (n: number): number => n * 2\n")
-  const target = projectTarget(REPO, TSCONFIG, { workspace: join(root, "extracted"), namespace: "TsLeanProject", proofs: null })
-  if ("problem" in target) throw new Error(target.problem)
-  expect((await target.extract()).status).toBe("pass")
+  const extract = async (tsconfig: string, workspace: string): Promise<void> => {
+    const target = projectTarget(REPO, tsconfig, { workspace: join(root, workspace), namespace: "TsLeanProject", proofs: null })
+    if ("problem" in target) throw new Error(target.problem)
+    expect((await target.extract()).status).toBe("pass")
+  }
+  await extract(TSCONFIG, "extracted")
+  const refused = join(root, "two-modules")
+  mkdirSync(refused)
+  writeFileSync(join(refused, "tsconfig.json"), readFileSync(TSCONFIG, "utf8").replace("m.ts", "*.ts"))
+  // Two modules of one Lean name.
+  for (const file of ["a-b.ts", "a_b.ts"]) writeFileSync(join(refused, file), "export const one = (): number => 1\n")
+  await extract(join(refused, "tsconfig.json"), "refused")
 }, 60_000)
 
 /** What a command does when the translator throws in the declaration `id`: its exit code and the lines on each stream. */
@@ -120,6 +130,15 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
       await expect((async () => run())()).rejects.toThrow(`TSL-E599 ${id}: a defect of ts-lean, not of the program: planted`)
       return 0
     })
+  })
+
+  it("the census of the libraries ends for one, and counts nothing translated only where the project is refused", async () => {
+    const { translationsOf } = (await import(pathToFileURL(join(REPO, "scripts/tsl-census-generality.mjs")).href)) as { translationsOf: (name: string, dir: string) => readonly { readonly id: string; readonly status: string }[] }
+    const count = (dir: string) => (): Promise<number> => Promise.resolve(translationsOf("lib", dir).filter((d) => d.status === "emitted").length)
+    await expect(met(BROKEN, count(TSIR))).rejects.toThrow(`TSL-E599 ${BROKEN}: a defect of ts-lean, not of the program: planted`)
+    expect(await met(NONE, count(TSIR))).toEqual({ code: 3, out: [], err: [] })
+    await expect(met(NONE, count(join(root, "nothing-here")))).rejects.toThrow("ENOENT")
+    expect(await met(NONE, count(REFUSED_TSIR))).toEqual({ code: 0, out: [expect.stringMatching(/^ {2}lib: translation failed: Lean layout refused: /)], err: [] })
   })
 
   it("analyze ends with 4, the defect said once though two translations have it", async () => {
