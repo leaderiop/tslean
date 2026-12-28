@@ -7,6 +7,7 @@
     "tree": "f4204e90c62c3c41e26e40f80660d3c27b68396b",
     "snapshot": "git-archive"
   },
+  "project": "each file is a project of its own: the file and what it imports. Code outside it is not looked at, so a declaration can be extracted here and be refused when the sources are opened as one project, or the reverse",
   "modules": [
     {
       "source": "Admission.ts",

@@ -111,6 +111,9 @@ function runCensus(qadiRoot: string, out: string) {
     ["Twice.ts", 1, 0],
   ])
   expect(census.summary.panicTotal, run.stdout).toBe(0)
+  // Whoever reads the count sees what it is a count of (T-P6-512), in the file and in what is printed.
+  expect(census.project).toMatch(/^each file is a project of its own: .*Code outside it is not looked at/)
+  expect(run.stdout.split("\n").map((line) => line.trim())).toContain(census.project)
   return census
 }
 

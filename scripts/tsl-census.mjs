@@ -158,11 +158,16 @@ function removeRun(run) {
   fs.rmSync(run.dir, { recursive: true, force: true })
 }
 
+/** What the numbers of the front census are about (T-P6-512): the file has it, and so does the line that is printed. */
+const PROJECT_OF_A_FILE =
+  "each file is a project of its own: the file and what it imports. Code outside it is not looked at, so a declaration can be extracted here and be refused when the sources are opened as one project, or the reverse"
+
 /**
- * One ephemeral per-file project in the run's overlay. Opening the WHOLE core
- * as one project breaks the tsgo RPC session ("context canceled" → name
- * mismatch) at this scale, while a single file plus its import closure opens
- * clean. The worker lowers only its assigned file either way (onlyModule).
+ * One ephemeral per-file project in the run's overlay: a file plus its import
+ * closure, of which the worker lowers only the file (onlyModule). It was made so
+ * because the WHOLE core as one project broke the tsgo RPC session ("context
+ * canceled" → name mismatch, 2026-09-28). On 2026-12-29 it opened and lowered
+ * whole in one process; the two counts differ (T-P6-512).
  *
  * The config extends qadi's own tsconfig.base.json — the same options
  * tsconfig.src.json inherits — because tsconfig.src's `composite: true`
@@ -489,6 +494,7 @@ async function frontCensus() {
     censusVersion: CENSUS_VERSION,
     corpus: "qadi",
     qadi: qadiProvenance,
+    project: PROJECT_OF_A_FILE,
     typescriptVersion,
     modules,
     summary: {
@@ -523,6 +529,7 @@ async function frontCensus() {
 
   const counted = declaredTotal + refusedTotal === 0 && panicTotal > 0
   console.log(`tsl-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (qadi @ ${qadiSha ?? "unknown sha"})`)
+  console.log(`  ${PROJECT_OF_A_FILE}`)
   console.log(`  refused: ${refusedTotal}, type-only/reexport: ${typeOnlyTotal}, checker advisories (counted separately, EV-20): ${advisoryTotal}`)
   console.log(`  new-pipeline extraction time: ${totalMs} ms for ${totalLoc} LOC (${totalLoc === 0 ? 0 : Math.round(totalMs / (totalLoc / 1000))} ms/kLOC)`)
   if (panicTotal > 0) {
