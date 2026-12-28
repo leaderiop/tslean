@@ -63,6 +63,12 @@ function runTsirDeterminism() {
       }
       passCount += 1
     }
+    // Two runs that both write nothing are equal too (T-P6-557).
+    if (passCount === 0) {
+      console.error("tsir-determinism: the extraction wrote no files, so nothing was compared")
+      process.exitCode = 4
+      return
+    }
     console.log(`tsir-determinism: ${passCount} files passed two-process byte comparison`)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
@@ -350,10 +356,6 @@ function checkQadi(firstDirectory, secondDirectory) {
 }
 
 const args = process.argv.slice(2)
-if (args.length === 1 && args[0] === "--tsir") {
-  console.log("determinism: --tsir not yet implemented (T-P0-11)")
-  process.exit(0)
-}
 
 // `--qadi` runs only the qadi census comparison (T-TRK-29: tests/qadi-snapshot.test.ts drives it on a stand-in).
 const qadiOnly = args.length === 1 && args[0] === "--qadi"
@@ -375,6 +377,7 @@ try {
       .filter((file) => file.endsWith(".ts"))
       .sort()
       .map((file) => path.join("fixtures/apps", file))
+    if (fixtures.length === 0) throw new Error("fixtures/apps holds no program, so nothing was compared")
 
     const lines = new Map()
     const errors = new Map()

@@ -43,5 +43,12 @@ export function lintProgram(
   scan: (modulePath: string) => AssumptionOccurrence[],
 ): AssumptionOccurrence[]
 
+/** The scan of a module by its path, from the sources that were read again; throws for a module that is not among them. */
+export function scanOf(
+  sources: ReadonlyMap<string, { readonly text: string }>,
+  repoRoot: string,
+  seen?: { occurrences: number },
+): (modulePath: string) => AssumptionOccurrence[]
+
 /** Extract the fixtures corpus, lint it, print a summary; 0 clean, 1 on violations. */
 export function main(): Promise<number>

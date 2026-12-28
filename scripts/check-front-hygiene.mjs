@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -235,10 +235,13 @@ export function checkFrontHygiene(root = process.cwd()) {
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const failures = checkFrontHygiene()
+  const front = readdirSync("packages/front/src", { recursive: true }).filter((name) => SOURCE_FILE.test(name)).length
+  // Most rules are about these two paths; without them nothing could break one (T-P6-557).
+  if (front === 0 || !existsSync(ADAPTER_FILE)) failures.push(`${front === 0 ? "packages/front/src holds no source file" : `${ADAPTER_FILE} is not there`}, so nothing was checked`)
   if (failures.length > 0) {
     console.error(["front hygiene violations:", ...failures.map((failure) => `  ${failure}`)].join("\n"))
     process.exitCode = 1
   } else {
-    console.log("front hygiene: ok")
+    console.log(`front hygiene: ok (${front} source files of packages/front)`)
   }
 }

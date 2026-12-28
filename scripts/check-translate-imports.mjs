@@ -83,9 +83,15 @@ function main(argv) {
   const files = rootIndex >= 0
     ? walk(root)
     : execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter((f) => f !== "")
+  const read = files.filter((f) => SOURCE.test(f) && covered(f)).length
+  // The rule is about two paths. When one of them is not there any more, nothing can break it (T-P6-557).
+  if (read === 0 || !existsSync(path.join(root, `${ENTRY}.ts`))) {
+    console.error(`check-translate-imports: ${read === 0 ? "no source file to look at" : `${ENTRY}.ts is not there, and the rule is about it`}, so nothing was checked`)
+    return 1
+  }
   const violations = findViolations(root, files)
   if (violations.length === 0) {
-    console.log(`check-translate-imports: ok (${files.filter((f) => SOURCE.test(f) && covered(f)).length} source files outside packages/translate)`)
+    console.log(`check-translate-imports: ok (${read} source files outside packages/translate)`)
     return 0
   }
   for (const v of violations) console.error(`check-translate-imports: ${v}`)

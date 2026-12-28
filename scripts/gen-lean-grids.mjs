@@ -140,6 +140,14 @@ async function main() {
     writeFileSync(outFile, content)
     console.log(`gen-lean-grids: wrote ${outFile} (${generated.guards.length} guards)`)
   }
+  // A grid whose generator is gone would stay as it was for ever (T-P6-557).
+  if (requested.size === 0) {
+    const known = new Set(modules.map(({ slug }) => `Grid${pascalCase(slug)}.lean`))
+    for (const name of readdirSync(OUT_DIR).filter((file) => /^Grid.*\.lean$/.test(file) && !known.has(file)).sort()) {
+      console.error(`gen-lean-grids: ${path.join(OUT_DIR, name)} has no generator in ${GRIDS_DIR}`)
+      dirty += 1
+    }
+  }
   return check && dirty > 0 ? 1 : 0
 }
 

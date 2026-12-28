@@ -127,6 +127,18 @@ export function lintProgram(program, scan) {
   return violations
 }
 
+/** The scan of the module at a path, from the sources of the second reading (absolute name to tree). A module of the TSIR that it cannot find would
+ * count as one without a trust point, so it throws (T-P6-557). `seen.occurrences` counts what the scans found. */
+export function scanOf(sources, repoRoot, seen = { occurrences: 0 }) {
+  return (modulePath) => {
+    const source = sources.get(resolve(repoRoot, modulePath))
+    if (source === undefined) throw new Error(`check-assumptions: ${modulePath} is in the TSIR and not among the sources that are read again, so nothing looked at it`)
+    const found = scanSourceFile(source, modulePath)
+    seen.occurrences += found.length
+    return found
+  }
+}
+
 /** The assumption kinds that cover one occurrence at its line: its own kind, and for a `JSON.parse` call also `any`.
  * Since T-P5-09 `JSON.parse` is the catalogue form `JSON.parse` (EL-COMP-011 §12), a modelled parse and no unmodelled
  * external: its trust point is the `any` result the library declares, which the front end records at the call
@@ -163,12 +175,8 @@ export async function main() {
       if (sf !== undefined) sources.set(name, sf)
     }
 
-    const violations = lintProgram(program, (modulePath) => {
-      const abs = resolve(repoRoot, modulePath)
-      const sf = sources.get(abs)
-      if (sf === undefined) return []
-      return scanSourceFile(sf, modulePath)
-    })
+    const seen = { occurrences: 0 }
+    const violations = lintProgram(program, scanOf(sources, repoRoot, seen))
 
     if (violations.length > 0) {
       console.error(`check-assumptions: ${violations.length} undeclared assumption(s):`)
@@ -177,8 +185,13 @@ export async function main() {
       }
       return 1
     }
+    // The fixtures hold casts on purpose. A scan that finds none of them does not see what it is there for.
+    if (seen.occurrences === 0) {
+      console.error(`check-assumptions: the scan of ${program.modules.length} modules found no cast, \`!\`, \`any\` or JSON.parse at all, so nothing was compared`)
+      return 1
+    }
     const count = program.modules.reduce((n, m) => n + m.assumptions.length, 0)
-    console.log(`check-assumptions: ${program.modules.length} modules, ${count} assumptions, 0 undeclared`)
+    console.log(`check-assumptions: ${program.modules.length} modules, ${count} assumptions, ${seen.occurrences} occurrences found by the scan, 0 undeclared`)
     return 0
   } finally {
     api.close()
