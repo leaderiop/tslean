@@ -65,6 +65,17 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
     expect(made.landed()).toEqual([`${A}: 1`, `${A}: done`, `${B}: 1`, `${B}: done`, `${B}: made again on top of ${A}: made/list`, `${C}: 1`, `${C}: done`, trackers(A, B, C)])
   })
 
+  it("a line that a person has read is read again when the rest of the file is another one, though the line and its place are the same", () => {
+    const one: Branch = { task: A, commits: [{ "in/b": "1" }] }
+    const made = joint([one])
+    const read = /--moved (\S+:[0-9a-f]+)/.exec(land(made, one).out)![1]!
+    made.commit(made.primary, { "in/z": "1", "made/list": "z 1\nsum 1\n" })
+    const { status, out } = made.together("--merge", "--moved", read, ...all(one))
+    expect(out).toMatch(/made\/list, line 1:\n +\+b 1/)
+    expect(out).not.toContain("MERGED")
+    expect(status).toBe(1)
+  })
+
   it("a command that fails once takes no branch out", () => {
     const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
     const made = joint([quiet])

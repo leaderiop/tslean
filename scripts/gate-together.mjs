@@ -348,6 +348,9 @@ async function blame(question, layers) {
   return { at: suspects[bad], below: suspects.slice(0, bad), why: `${check} is red with it and green without it` }
 }
 
+/** What was red in the gate and green alone, with the tree: once is a flake, twice would go on for ever. */
+const flakes = new Set()
+
 /** Takes the branches at fault out. A second red check that one of them can explain waits for the next round. */
 async function judgeRed(layers, out) {
   const checks = redChecks()
@@ -363,6 +366,9 @@ async function judgeRed(layers, out) {
     const question = { check, front: first ? "first" : "whole", ...asked }
     const found = await blame(question, layers)
     if (found === null) {
+      const seen = `${check} ${treeOf(layers.at(-1).head)}`
+      if (flakes.has(seen)) refuse(`${check} is red in the gate and green alone, twice, on the same tree: look at it by hand. The log of the red run: ${log}`)
+      flakes.add(seen)
       say(`${check} was red once and is green on the same tree: nobody goes out for it. The log of the red run: ${log}`)
       continue
     }
