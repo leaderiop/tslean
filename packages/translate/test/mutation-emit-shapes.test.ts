@@ -55,14 +55,16 @@ describe("a record's canonical shape", () => {
     expect(shape.lines).toEqual([`structure ${shape.name} where`, "  B : Bool", "  a : TsLean.JsNum", "  b : TsLean.JsString", "  deriving Repr, BEq"])
     expect(shape.deps).toEqual([])
   })
-  it("a chain of records longer than the stack is deep has a shape at every link, a ring of them at none", () => {
+  it("a chain of records longer than the stack is deep has a shape at every link, and so has a ring of them", () => {
     const N = 20_000
     const links = (last: TsirType): RecordDecl[] => Array.from({ length: N }, (_, i) => record(`R${i}`, [["next", i === N - 1 ? last : ref(`R${i + 1}`)]]))
     const shaped = (types: readonly RecordDecl[]): number => {
       const shapes = programShapes(declsOf(types), namesOf(types))
       return types.filter((r) => shapeOfRecord(r, shapes.decls, shapes.names) !== undefined).length
     }
-    expect([shaped(links(NUM)), shaped(links(ref("R0")))]).toEqual([N, 0])
+    expect([shaped(links(NUM)), shaped(links(ref("R0")))]).toEqual([N, N])
+    // One that leads to a recursive record, each link told apart from the others by the one after it.
+    expect(shaped([...links(option(ref("Loop"))), record("Loop", [["next", option(ref("Loop"))], ["n", NUM]])])).toBe(N + 1)
   })
   it("one shape for two declarations of the same fields in another order", () => {
     const a = record("A", [["x", NUM], ["y", STR]])

@@ -478,7 +478,11 @@ function shapeAll(asked: ShapedDecl, shapes: ProgramShapes): void {
         if (decls.has(id)) answer(id, undefined)
       }
     } else if (isCycle || refs.some((id) => recursive.has(id))) {
-      for (const id of group) recursive.add(id)
+      for (const id of group) {
+        recursive.add(id)
+        // No container derives what it holds does not, so nothing that leads to a cycle does. Said here, a long one is not walked for it.
+        if (decls.has(id)) derivablesOf(shapes.decls).set(id, false)
+      }
     } else {
       const decl = decls.get(group[0]!)
       if (decl !== undefined) answer(decl.id, canonicalOf(formOf(decl, shapes, withShapes(shapes)), shapes))
