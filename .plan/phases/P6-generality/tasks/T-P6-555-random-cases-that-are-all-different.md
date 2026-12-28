@@ -3,7 +3,7 @@ id: T-P6-555
 title: "A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat"
 phase: P6
 lane: process
-status: in-progress
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T19:25Z
 size: S
@@ -80,8 +80,8 @@ A test tries as many different cases as it claims.
 5. Name the tasks whose evidence rested on the old numbers.
 
 ## Acceptance criteria
-- [ ] The guard is red on the old line.
-- [ ] `object-names.test.ts` tries 6,000 different cases or says how many.
+- [x] The guard is red on the old line.
+- [x] `object-names.test.ts` tries 6,000 different cases or says how many.
 
 ## Handoff notes
 
@@ -94,3 +94,12 @@ Branch `tsl/O7-random-numbers`, 16d9b7a3e, on 93b9a729a.
 - **A divergence found before is not lost.** No row with a fixed case is removed; what goes are the lines of the old generators. No product code changes here, and main passes the old cases. One check is written in another way: `object-names` said "the same ways", and with 6,000 different cases that is false in 66. It now holds that no way is missing and that the ways too many are in exactly 66 cases, which is T-P6-556. Not excluded: a fault of tomorrow that only an old random case would have met.
 - **Guard:** it refuses the old line, a multiplication without an addition, moved bits, the step of mulberry32, and `Math.random()` as a case, in `tests`, `scripts`, `features`, `spec/scripts` and the tests of the packages. It first missed the generator of `reported-value`, which has no addition; its 300 cases were and are all different.
 - **Run:** 730 tests in the 18 files without Lean and 92 in the three with Lean, on the commits before the last one; then `random-numbers` and `reported-value`, 43 tests, after it.
+
+### 2026-12-28T21:34Z · obj-O9 · review: approved at 16d9b7a3e
+- **The weakened check, `object-names`: a way too many can only add.** Read in the code that asks `endsOf`: `Reach.constant` and `answer` ask whether there is a way to the outside, `#enter` adds an edge for each way, and `local` answers nothing, `own` or `late`. In `foreign-writes.ts` each step from nothing to `own` to `late` only adds reads, answers and shared constants. The one thing that can be wrong besides is the text of the reason, since the first way gives it.
+- **Tried with six seeds, 36,000 cases:** no way missing, none given twice. The ways too many turn nothing into `late` (507 starts) or `own` (51), and `own` into `late` (332); in 254 the answer stays `late`. So T-P6-556 is about assumptions too many, as it says. No accepted program was looked for.
+- **The check still finds a fault:** two mutants of `endsOf` and `Names` that lose ways are red by "no way is missing", one that gives more ways is red by the count (448, not 66).
+- **Period:** the old circle of 10,466 values found again from the seeds 1, 7, 42 and 540, after 689 to 6,738 steps.
+- **No case with a fixed value goes:** read in the whole difference; only generators go, and no file below a `src` changes. The old forms of mulberry32 are the same arithmetic as the shared one.
+- **Run:** 408 tests in 14 of the changed or dependent files; `gen-lean-grids.mjs --check` up to date. Not run here: `array-sort`, `array-to-sorted`, `oracle`, `oracle-native`, the build of Lean, `check-plan`, `report-wide`. The author's four quick checks on this head were still running.
+- **Not needed for the landing:** the guard does not know a multiplier of fewer than five digits (`seed * 9301 + 49297`); no file has one today.
