@@ -88,11 +88,11 @@ Rows from the log of an earlier check, counts from one probe of 24 s. Scaled to 
 - [ ] Two full checks of one commit on a quiet computer: the second takes less than 60 s (from T-P6-493; 102 s there)
 - [ ] The same line in the same file, before and after this task, on a quiet computer: wall time and processor seconds of both are in the handoff, and both are lower
 - [ ] The repeats of the study are gone, with the same rows, the same faults and the same checks; scale-sweep says when a row measured again
-- [ ] A lazy import that the run does not load is no input: the four rows above, and `prove` is green for every file that lost an input
-- [ ] The limit that held at 9 of 32 processors is named with its measurement
+- [x] A lazy import that the run does not load is no input: the four rows above, and `prove` is green for every file that lost an input
+- [x] The limit that held at 9 of 32 processors is named with its measurement
 - [ ] For each of the five longest files: what it did more than once, and what became of it
 - [ ] The number of files that the change concerns, before and after T-P6-371, and the imports that bring in the others
-- [ ] For 71, 81, 88 and 89: the input that ends the reuse, and whether the step needs it
+- [x] For 71, 81, 88 and 89: the input that ends the reuse, and whether the step needs it
 - [ ] The number of tests is not smaller than before, and no declared input is a guess
 
 ## Out of scope
@@ -102,3 +102,20 @@ Rows from the log of an earlier check, counts from one probe of 24 s. Scaled to 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T15:58Z · obj-O3-rev-409 · the lazy import, the floor, and the number of files; for review by obj-O3-375
+
+**The lazy import.** `staticImports` follows an `import("x")` only to a file that the run opened; `readLog` gives these as `opened`. That a file is asked about is no sign: Vite looks up the target of each `import()` it translates, loaded or not. In a run of `verdict.test.ts`, `packages/front/src/index.ts` was asked about and never opened, so with "is on the list" nothing would have been gained. Without `opened` every import is followed, as before.
+- Rows: the rule alone; and, with real runs, an import that did not happen, one that only one test of a file makes, one in a child process, one whose target is not there and comes later, and a change of the file that decides. With the old rule the second is red.
+- `measure` over the 42 files without a declared list that can reach something by an `import()`: green. **12 files lost an input,** 111 to 115 paths each: `library-takes-no-part`, `verdict`, `drt`, `drt-tag-of-an-encoded-variant`, `drt-nothing-compared`, `cast-assumption-report`, `counted-assumption-owner`, `function-input-register`, `schema-domain-report`, `string-or-date-union` of `packages/cli`, `assumption-lint` of `packages/front`, `tests/id-grammar-callers`. None of them has `lower/expr/call.ts` on its list any more.
+- `prove`: 34 of 34 the same with everything else spoiled, the 12 among them. The other 8 have no key here, because the Lean build of the worktree was older than its sources; they load the front end and lost no input, so they were not run again.
+
+**The floor.** The one row of `library-takes-no-part` that starts from TypeScript is `library-takes-no-part-cli.test.ts`; 20 tests before and after. Of the five longest files, `library-takes-no-part` and `verdict` do not run any more after such a change.
+
+**The limit at 9 of 32 processors** is the number of files, 8 at a time: 4,266 s over 8 is 534 s, and the phase took 572 s. Not the memory (at most 23.6 of 40 GiB) and not the longest file (413 s). `scripts/lib/room-for-more.mjs`: a run always has its number and takes more, up to twice as many, while the share that the queue wants idle stays idle, its own memory holds all of them at their recorded peaks, and the machine keeps what a suite needs to start. **Not measured yet**: neither the time, nor whether more files beside each other cost more processor seconds.
+
+**Steps 71, 81, 88 and 89:** each declares the sources of the front end, and each extracts with it, so the input is a true one. 71 and 88 compare what the extraction gives: nothing to win by the declaration. 81 and 89 use the emitted Lean; whether they can count by that text is a question for after T-P6-520.
+
+**Found beside it:** `tests/memory-scope.test.ts` read the output of a run at `exit`, when its last lines can still be in the pipe. Red once under load, with the right exit code; it waits for `close` now.
+
+**Open:** the two timed checks; point 3 after T-P6-371; the join with T-P6-479, where `measure` has to hand on `opened: log.opened`.
