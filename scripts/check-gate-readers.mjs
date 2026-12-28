@@ -90,9 +90,12 @@ export function listers(files, records, { choose = pick, ignore = LISTS_ELSEWHER
   })
 }
 
+/** The reason of `readLog` in test-record.mjs for a log that breaks off: what such a record lists are the imports of the test, not what it read. */
+export const BROKEN_LOG = "the log of the run is not whole"
+
 /**
  * Of the changed test files: `missing`, those that could have a record of this tree and have none, and `excused`, `[test, reason]`, those whose reads nobody
- * can list: no run measures it, or it is green only without the tracer, and its record names nothing but the test itself.
+ * can list: no run measures it, or it is green only without the tracer, and its record names nothing but the test itself, or the log of its run broke off.
  * `files` are the test files that run here, `never` gives the reason for one that no run measures.
  */
 export function unmeasured(changed, files, records, never = new Map()) {
@@ -103,7 +106,7 @@ export function unmeasured(changed, files, records, never = new Map()) {
     if (!files.includes(test)) excused.push([test, "no run of this check profile has it"])
     else if (never.has(test)) excused.push([test, never.get(test)])
     else if (record?.fits !== true) missing.push(test)
-    else if ((record.none ?? null) !== null && record.looks.every((file) => file === test)) excused.push([test, record.none])
+    else if ((record.none ?? null) !== null && (record.none === BROKEN_LOG || record.looks.every((file) => file === test))) excused.push([test, record.none])
   }
   return { missing, excused }
 }

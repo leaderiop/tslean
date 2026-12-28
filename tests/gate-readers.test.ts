@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
-import { testFiles } from "../scripts/lib/test-record.mjs"
-import { chosenFor, leftOut, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
+import { readLog, testFiles } from "../scripts/lib/test-record.mjs"
+import { BROKEN_LOG, chosenFor, leftOut, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
@@ -162,6 +162,10 @@ describe("the guard over the records (T-P6-480)", () => {
       ["tests/c.test.ts", { none: null, looks: ["tests/c.test.ts"] }], // of another tree
       ["tests/f.test.ts", { fits: true, none: "asks git about this repository", looks: ["tests/f.test.ts", "docs/cli.md"] }], // it runs always, and has its list
     ])
+    // The imports are on its list, what it read is not.
+    const broken = "packages/smt/test/g.test.ts"
+    records.set(broken, { fits: true, none: readLog(Buffer.from("r\0000\0/x\0"), { root: ROOT }).none!, looks: [broken, "packages/smt/src/solve.ts"] })
+    expect(unmeasured([broken], [broken], records)).toEqual({ missing: [], excused: [[broken, BROKEN_LOG]] })
     const never = new Map([["tests/e.test.ts", "it is in the list of known failures"]])
     expect(unmeasured([...files, "tests/heavy.test.ts"], files, records, never)).toEqual({
       missing: ["tests/c.test.ts", "tests/d.test.ts"],

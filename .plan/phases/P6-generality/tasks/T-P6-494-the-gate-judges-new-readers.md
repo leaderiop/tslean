@@ -85,10 +85,15 @@ The third gap (ab8aa09ce4c03d8c2, 2026-12-28): a test that lists the test files 
 - **The readers.** `gate-readers` is `last`: it runs after every other check, when all are green. It gets the changed test files and judges each by a record of this tree. One without a record (a package suite makes one, a plain `vitest` of a check does not) is run there, in the queue. One whose reads nobody can list is named with the reason: known failures, a profile that leaves it out, green only without the tracer.
 - **A test that asks git has no key but a list of what it read,** so it is judged like the others.
 - **The records of declared tests** (T-P6-493) now count as records of this tree here: `keysOf` in place of `keyMaker`.
-- **The lists.** New check `test-lists`, 9 rows of 7 files, about 10 s, for a changed test file. `listers` compares it with the records: a test that looked at half of the test files of a folder and that no check starts is red.
+- **The lists.** New check `test-lists`, 11 rows of 7 files, about 10 s, for a changed test file. `listers` compares it with the records: a test that looked at half of the test files of a folder and that no check starts is red.
 - **The seven files.** Rows: `run-check`, `check-plan`, `gate-readers`, `stryker-lean-skip`. Reason in `LISTS_ELSEWHERE`: `front-hygiene`. Nothing to do: `load-flakes` (git compared the worktree for it; its declared list has no test files) and `lean-toolchain` (its newest record looks at fewer than 60 test files). Found beside them: `gate-table`, `recorded-tsir-shares`, `feature-runners` (rows), `ownership-integration` and the four `recorded-tsir-fresh` (reasons).
 - **Step 89** starts for `packages/front/src/` and `packages/translate/src/`. It is not marked `compiles`, as T-P6-499 left it.
 - **Planted, on branches that do not land** (`tsl/plant-494`, `tsl/plant-494-b`), with the real check: a new test that lists `tests/`, asked through `gate.mjs --only`: red by name. A new test that reads a golden and `docs/cli.md`: red, with the test, both files and the row. With its row added the first is green. A new test that reads `stryker.config.gate.mjs` and names it is not red, rightly: `script-tests` starts it.
 - **Not shown:** a whole gate that is red for a planted test. That the check runs last, and not after a red one, is shown on the fake table (`tests/gate.test.ts`).
 - **Time:** 14 s on a busy machine, as before. One that has to measure waits in the queue too.
 - Ran: the files `tests/gate*`, `long-run-options`, `vitest-projects`, `blocking-calls-guard`: 290 of 290 in 12 files; steps 60 and 11. No mutant. `pnpm check` is left to the sentinel.
+
+### 2026-12-28T15:27Z · obj-O1-rev-262 · after the review of a1633c41cdf09db76
+- `tests/recorded-tsir-shares.test.ts` has a second row over the test files, on the names and the text of `recorded-tsir-fresh-*`: it is in `TEST_LISTERS` now.
+- A record whose log broke off lists the imports of the test and not its reads: named with that reason, no longer green without a word.
+- **Limits of the guard over the lists.** It sees that a file is started, not that all of its rows over the test files are. And a test that looks at fewer than half of the test files of every folder is not seen.

@@ -130,7 +130,7 @@ export const TEST_LISTERS = new Map([
   ["tests/gate-readers.test.ts", ["each named reader is a test file", "each test file is run by a check of the gate"]],
   ["tests/gate-table.test.ts", ["each named test file and check-step is there"]],
   ["tests/stryker-lean-skip.test.ts", ["on the repository: a probe-only translate file is kept"]],
-  ["tests/recorded-tsir-shares.test.ts", ["each recording is one that is asked for"]],
+  ["tests/recorded-tsir-shares.test.ts", ["each share has its file, and no file has another share", "each recording is one that is asked for"]],
   ["tests/feature-runners.test.ts", ["each scenario of a feature that has a runner runs in exactly one file"]],
 ])
 
