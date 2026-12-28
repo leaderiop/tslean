@@ -3,7 +3,7 @@ id: T-P6-434
 title: 'One corpus function per question to an `unknown` value, so that Node and Lean are compared on each'
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T21:31Z
 size: M
@@ -89,3 +89,12 @@ The review of T-P6-412 put 28 defects into the model of `unknown`. 7 of them wer
 - Tests: the 55 files that read the goldens or the reports → 3,042 passed. `gen-tsir-goldens --check`, `translate --check`, `tsc` → exit 0. Quick checks of the gate on this tree: documents, static-steps, guards, source-readers, source-rows green; plan-state was red for the one path that this commit adds to `touches`.
 - Next: the base is 188b60e06. The landing makes the corpus report and the digest again, since T-P6-429 adds `stops` to each row.
 - Flakes: none
+
+### 2026-12-28T11:53Z · obj-O7-rev-421 · review → done
+- **review: approved.** The code was read at 1ee819df8. On main after the second train (07c4f96ed) the first four commits are equal to those compared at c09711aad, and outside the reports and the digest the change is the approved one. The fifth commit adds nine paths to the list of shared files in the mutation report.
+- Tree: 4b0cf7051431ea355b17e73c9ede02dd168161b2; base 5b2dd91c3.
+- **The corpus report, compared by content** on the base before the train (c09711aad against 09ec6441d): 956 theorems, none changed or gone; 63 declarations and 20 assumptions new, all of the new module. 27 assumptions show other content under the same id: that is renumbering alone, since the 20 new ones come in between.
+- **All 717 results of the mutation report are older than a shared input,** and the report says so (`olderThanShared`). They were not run again after the train; the author ran the check of the report.
+- Not run by the reviewer: any test. The author on this head: 56 test files, 3,122 passed; the goldens and the translation identical; five quick checks of the gate green. `pnpm check`: deferred to the sentinel (PROTOCOL §9.2).
+- Regenerated artifacts: none by the reviewer
+- Next: the gate after the one of T-P6-292, T-P6-459 and T-P6-486.
