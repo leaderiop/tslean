@@ -2,11 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { Worker } from "node:worker_threads"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
+import { whenEnded } from "../src/left-threads.ts"
 import { openDifferentialProbe } from "../src/probe.ts"
 import { generateCases, mergeReports, openCaseProbe, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
@@ -51,6 +53,9 @@ describe.runIf(typeof (Worker.prototype as unknown as { cpuUsage?: unknown }).cp
     oracle = { command: execPath, args: [join(dir, "oracle.mjs")], cwd: dir }
   })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  // A row leaves a parked thread behind that was told to stop. The next one starts nothing of the same module beside it, and would wait for its end only as
+  // long as its short patience. So its end is waited for here, with a time of its own.
+  beforeEach(async () => expect(await whenEnded(pathToFileURL(join(dir, "m.ts")).href, 60_000)).toBeNull(), 70_000)
 
   const fnOf = (name: string, mutatesCaptures: boolean): DrtFunction => ({
     key: `v:m.ts#${name}`, module: "m.ts", name, kind: "function", exported: true, params: [], result: NUM, throws: null, refused: null,

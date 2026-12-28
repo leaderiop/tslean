@@ -38,6 +38,8 @@ ${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(
     *leaves*) sleep 0.6; exit 3 ;;
     *uses200*) spin 200; echo "$ok" ;;
     *dozes*) sleep 0.6; exit 3 ;;
+    *uses300*) spin 300; echo "$ok" ;;
+    *uses1000*) spin 1000; echo "$ok" ;;
     *uses60*) spin 60; echo "$ok" ;;
     *uses140*) spin 140; echo "$ok"; : > "$0.done" ;;
     *fails200*) spin 200; : > "$0.done"; exit 3 ;;
@@ -220,8 +222,8 @@ describe.concurrent("the example of a divergence without an end (T-P6-408)", () 
 describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-COMP-009 §8.5)", () => {
   // The short limit is 100 ms, far from both the 60 and the 140 ms that a case takes, and from the unit of the system's account (10 ms).
   const FULL = 1000
-  const cut = (): CaseBudget => {
-    const budget = new CaseBudget(FULL, true)
+  const cut = (full = FULL): CaseBudget => {
+    const budget = new CaseBudget(full, true)
     for (let i = 0; i < 3; i += 1) budget.missed()
     return budget
   }
@@ -345,10 +347,11 @@ export function f(ms: number): number { if (ms > 0) writeFileSync(${JSON.stringi
     }
   }, 60000)
 
+  // Only here the start of the oracle counts for the case, and a busy machine makes it dear: five times the time of the other rows, so a limit of 500 ms.
   it("an oracle that cannot be asked before the case is asked for the case alone", async () => {
-    const oracle = new OracleProcess(oracleOf([["{\"fn\":\"v:tsl-drt-sync#start@0\",\"args\":[]}", "dies"]]), FULL)
+    const oracle = new OracleProcess(oracleOf([["{\"fn\":\"v:tsl-drt-sync#start@0\",\"args\":[]}", "dies"]]), 5 * FULL)
     try {
-      expect((await oracle.ask(["uses60 a", "uses200 b", "uses60 c"], cut())).map((a) => a.k)).toEqual(["ok", "timeout", "ok"])
+      expect((await oracle.ask(["uses300 a", "uses1000 b", "uses300 c"], cut(5 * FULL))).map((a) => a.k)).toEqual(["ok", "timeout", "ok"])
     } finally {
       oracle.close()
     }
