@@ -401,6 +401,7 @@ Cases:
 - T-P6-459 — `analyze` leaves out the comparison with Lean and says so only in its report file, and `verify --project` never says that nothing was compared with Node
 - T-P6-527 — An oracle that starts slowly is not reported as a program without an end
 - T-P6-555 — A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat
+- T-P6-556 — The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring; none is ever missing
 
 Found on the way (one line each: the program, what happens, what should happen):
 - Beside each assumption and each premise of a theorem the report should say that nobody checked whether it can hold, and that a theorem with a false one says nothing: `(h : safe 1 = false)` is listed as an assumption and the theorem is PROVEN, with no such word (row `false_in_itself` of T-P6-454). A possible second step, not promised: find a false one by itself, for example with a witness of the DRT.
