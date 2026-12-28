@@ -25,7 +25,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/expr/own-parameters.ts` (T-P6-303, new code), `adapters/node-resolve.ts` (T-P6-467, new code), `compiler-options.ts`
  * (T-P6-542, new code), `lower/node-exports.ts` and `lower/node-modules.ts` (T-P6-522, new code),
  * `project-references.ts` (T-P6-545, new code), `node-file.ts` and `imported-files.ts` (T-P6-546, new code),
- * `script-files.ts` (T-P6-563, new code). */
+ * `script-files.ts` (T-P6-563, new code), `types/member-order.ts` (T-P6-504, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "adapters/node-resolve.ts",
@@ -154,6 +154,7 @@ const FRONT_REST = front([
   "types/collect.ts",
   "types/context.ts",
   "types/map-type.ts",
+  "types/member-order.ts",
   "types/naming.ts",
   "types/structural.ts",
   "write.ts",

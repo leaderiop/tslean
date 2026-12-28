@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, describe, expect, it } from "vitest"
 import type { TsirTypeDecl } from "@ts-lean/tsir"
@@ -17,10 +18,9 @@ afterAll(() => {
 afterEach(() => startCheckersWith(undefined))
 
 async function extracted(files: Readonly<Record<string, string>>): ReturnType<typeof extractProgram> {
-  // Under the repository, so that `effect` is found.
-  mkdirSync(join(REPO, ".tmp"), { recursive: true })
-  const dir = mkdtempSync(join(REPO, ".tmp/type-order-"))
+  const dir = mkdtempSync(join(tmpdir(), "type-order-"))
   dirs.push(dir)
+  symlinkSync(join(REPO, "node_modules"), join(dir, "node_modules"))
   const all = { "package.json": `{"type":"module"}`, "tsconfig.json": programConfig({ compilerOptions: { target: "es2024", strict: true, exactOptionalPropertyTypes: true, module: "nodenext", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }, include: ["src"] }), ...files }
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true })
