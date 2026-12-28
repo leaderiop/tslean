@@ -35,6 +35,7 @@ touches:
   - "packages/tsir/src/goldens.ts"
   - "packages/front/src/foreign-writes.ts"
   - "fixtures/golden/tsir/manifest.json"
+  - "packages/translate/test/recorded/**"
   - "spec/components/005-tsir-v0.md"
   - "packages/front/test/reads-across-foreign-code.test.ts"
   - "packages/front/test/fixtures/reads-across-foreign-code/input.ts"
