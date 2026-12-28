@@ -3,7 +3,7 @@ date: 2026-12-27
 task: T-P6-401
 ---
 
-CCR-EL-444 — T-P6-401 (soundness; TSL-S2; EL-COMP-007 revision 1.56 §6): a type predicate that says that an optional key is absent or has a value, of a value whose own type admits a present `undefined`, or whose type leaves the key out, was believed by a spread, which gave the earlier key in Lean and the value's own in Node. A read of which keys the value has is refused `TSL-E305` there; every other use of the narrowed value stays.
+CCR-EL-444 — T-P6-401 (soundness; TSL-S2; EL-COMP-007 revision 1.60 §6): a type predicate that says that an optional key is absent or has a value, of a value whose own type admits a present `undefined`, or whose type leaves the key out, was believed by a spread, which gave the earlier key in Lean and the value's own in Node. A read of which keys the value has is refused `TSL-E305` there; every other use of the narrowed value stays.
 
 ## spec/components/007-ownership-tier1.md
 
