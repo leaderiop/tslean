@@ -22,6 +22,8 @@ touches:
   - "packages/front/test/changed-built-in.test.ts"
   - "packages/front/test/support/changed-built-in-programs.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
+  - "packages/translate/test/unsound-programs.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/**"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
   - "docs/getting-started.md"
