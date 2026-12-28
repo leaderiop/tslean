@@ -113,4 +113,5 @@ The checker gives the operand of a spread no contextual type. The rule of T-P6-3
 - **Recordings:** three were made new. Three stale ones (`module-state-doubt`, `derived-field-names`, `container-of-a-claimed-record`) belong to the train: the first two are the same made with the sources of d98cd7f18, the third was not made with them.
 - **Checks:** 63 files nearest to the change, 3914 tests passed. Mutants: 24, all killed. Steps 60 and 70 and the five spec checks: exit 0.
 - **Found:** `[...(s ?? [])]` where `s` is a `Set`, a `Map` or a text stays refused (`TSL-E512`), a line at O5.
-- **Open:** the censuses of steps 71 and 88 on the final head, `pnpm check`.
+- **The qadi census** (step 71): this task moves nothing. Two codes differ from the committed file, `OPAQUE_KIND_BY_BRAND` and `opaqueKindOf`, and T-P6-386 of the train moves both and says why.
+- **Open:** step 88 on the final head, `pnpm check`.
