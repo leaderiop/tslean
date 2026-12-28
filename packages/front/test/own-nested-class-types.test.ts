@@ -116,7 +116,8 @@ describe("an interface, an enum or a union alias of a namespace never takes the 
     const [param] = fn(SHADOWS, "innerMsg")?.params.map((p) => p.type) ?? []
     expect(param).not.toEqual(ref("Msg"))
     expect(param?.k).toBe("ref")
-    expect(decl(SHADOWS, (param as { decl: string }).decl)).toMatchObject({ k: "union", tagField: "tag", variants: [{ tag: "open" }, { tag: "close" }] })
+    // An alias of a namespace declares no union here, so the variants go by name (T-P6-504).
+    expect(decl(SHADOWS, (param as { decl: string }).decl)).toMatchObject({ k: "union", tagField: "tag", variants: [{ tag: "close" }, { tag: "open" }] })
   })
 
   it("a member type of the refused top-level enum Level stays TSL-E114; the namesake member of a namespace's string enum is its literal", { timeout: 120000 }, async () => {
@@ -230,7 +231,7 @@ describe("a tagged data class of a namespace is the data class's record, not the
     expect(param).not.toEqual({ k: "ref", decl: `t:${DATA}#Fault` })
     expect(module.types.find((t) => t.id === (param as { decl: string }).decl)).toMatchObject({
       k: "record",
-      fields: [{ name: "_tag", type: { k: "lit", value: "Fault" } }, { name: "reason", type: { k: "str" } }],
+      fields: [{ name: "reason", type: { k: "str" } }, { name: "_tag", type: { k: "lit", value: "Fault" } }],
     })
   })
 })

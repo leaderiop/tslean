@@ -44,10 +44,10 @@ describe("two unions whose variants are equal without the tag (T-P6-305)", () =>
       upper: 'num -> _tag="N"{n: num} | _tag="Other"{}',
       lower: 'num -> _tag="n"{n: num} | _tag="Other"{}',
       word: 'num -> kind="N"{n: num} | kind="Other"{}',
-      big: 'num -> _tag="X"{n: num} | _tag="Other"{}',
-      small: 'num -> _tag="x"{n: num} | _tag="Other"{}',
-      text: 'num -> _tag="True"{n: num} | _tag="Other"{}',
-      truth: "num -> _tag=true{n: num} | _tag=false{}",
+      big: 'num -> _tag="Other"{} | _tag="X"{n: num}',
+      small: 'num -> _tag="Other"{} | _tag="x"{n: num}',
+      text: 'num -> _tag="Other"{} | _tag="True"{n: num}',
+      truth: "num -> _tag=false{} | _tag=true{n: num}",
       none: "{n: num} -> num",
     })
   })

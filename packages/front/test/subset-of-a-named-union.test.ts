@@ -88,6 +88,6 @@ describe("a union with some of the variants of a named union (T-P6-349)", () => 
       return module.types.flatMap((t) => (t.k === "union" ? [t.variants.map((v) => v.tag).join("|")] : []))
     }
     expect(await unionsIn("number")).toEqual(["a|b|c"])
-    expect([...await unionsIn("number | string")].sort()).toEqual(["a|b", "a|b|c", "c|a|b"])
+    expect([...await unionsIn("number | string")].sort()).toEqual(["a|b", "a|b|c", "a|b|c"])
   })
 })

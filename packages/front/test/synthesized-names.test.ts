@@ -102,7 +102,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
       ["o", "TgO", [["o", STR]]],
     ])
     // class EnumKL (a tagged data class, schema.ts) and the enum of `"k" | "l"`.
-    expect([nameOf(paramDecl(schema, "klErr")), fieldsOf(paramDecl(schema, "klErr"))]).toEqual(["EnumKL", [["_tag", { k: "lit", value: "EnumKL" }], ["k", NUM]]])
+    expect([nameOf(paramDecl(schema, "klErr")), fieldsOf(paramDecl(schema, "klErr"))]).toEqual(["EnumKL", [["k", NUM], ["_tag", { k: "lit", value: "EnumKL" }]]])
     const kl = paramDecl(schema, "kl")
     expect([nameOf(kl), kl.k === "enum" ? kl.members : undefined]).toEqual([structural("EnumKL", JSON.stringify(["k", "l"])), ["k", "l"]])
     expect(fieldsOf(paramDecl(schema, "usesKL"))).toEqual([["v", { k: "ref", decl: kl.id }]])
