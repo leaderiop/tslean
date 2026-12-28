@@ -163,3 +163,4 @@ An internal error while one function or constant is emitted refuses that declara
 ### 2026-12-28T12:55Z · obj-O6-rev-382 · done → done (landing)
 
 - Done: lands together with T-P6-467; its landing entry has the checks and the changed programs.
+- Second gate, on 0bd574d90: `gate-readers` red. `a-defect-is-loud`, `a-defect-refuses-one-declaration` and `unknown-questions` (T-P6-434) read the goldens; they stand in `DATA_READERS` now. The first gate could not see it: the tests had no record yet of what they read.
