@@ -21,6 +21,7 @@ touches:
   - "spec/changes/CCR-EL-503.md"
   - "packages/front/test/refused-type-takes-its-users.test.ts"
   - "packages/front/test/fixtures/refused-type-takes-its-users/**"
+  - "packages/front/test/fixtures/refused-type-takes-its-users-two-modules/**"
 kpis: [TSL-C3]
 adrs: []
 ccr: CCR-EL-503
@@ -100,3 +101,10 @@ So the code of the refusal does not matter. In all six the refused type is an in
 - Recorded programs: 437, none names a missing type, so none loses a declaration; none of their 456 TSL-E217 messages is about a type, so no wording changes. Read from the recordings, `record-tsir --check` not run.
 - Deviations: 1. a refused instantiation has no outcome row of its own but a recorded cause: a row would count it as a declaration in the census and the reports, where an accepted instantiation has none. 2. a type without a row (an instantiation, an anonymous record) that goes with another one goes without a message; each declaration of the source that goes has one.
 - Not run: qadi, the whole suites, `record-tsir --check`. They wait for landing 3.
+
+### 2026-12-28T09:20Z · obj-O1-rev-262 · every run over a whole project judges the types of all modules
+- Head c7c668f92, two commits on 10eefad43. The coordinator confirmed both deviations and asked that only a census worker leaves the types of other modules out.
+- `missingTypes`, `scopeViolations` and `assertWellScoped` are told what was lowered: `"project"` (the default) judges every type, `"one module"` only its own. The extraction says `"one module"` only when it was given `onlyModule`. The closure after the late refusals says it too: no type leaves there, and the check at the end judges all again.
+- Three new rows on two modules. The one on the real extraction is red when the check at the end always asks for one module.
+- Again, each exit 0: the new test (14 rows, the recordings under the stricter check too), the ten and the 63 programs, `tsc`.
+- Order of landing: after the second train, before T-P6-350, 351 and 353.
