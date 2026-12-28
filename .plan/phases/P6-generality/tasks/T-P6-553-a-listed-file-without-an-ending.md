@@ -3,7 +3,7 @@ id: T-P6-553
 title: "A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T20:08Z
 size: S
@@ -68,3 +68,10 @@ It needs the file itself. `"files": ["b"]` with a `b.ts` or `b.js` on disk loads
 - **The review** (obj-O1-rev-262) found that a folder called `b.ts` beside the file `b` still let the server stop. c18d712ca asks for a file at each name; the row is red without it.
 - **Open:** T-P6-545 (5eb3e7c1c) changes the same places in `project.ts`, `tsapi.ts` and spec 008, and opens a project that has references a second time without them. When it is on main: rebase, put the question before both openings, use its `parseConfig` if it fits, and try a project with references that lists such a file, and a referenced project that does.
 - The recordings were not made for this branch; they are due after the rebase, with the tests of the loader. Then the head goes to the reviewer.
+
+### 2026-12-28T21:41Z · obj-O9 · rebased, ready for review: head b9b50ff61
+- Branch `tsl/T-P6-553`, four commits on 51c8ed2cf (`tsl/O1-script-files`: T-P6-545, 548, 546, 563): e37849758 is T-P6-552, the other three are this task.
+- **What the rebase changed.** The question stands before both openings. My `rootFilesOf` is gone: `parseConfig` of T-P6-545 now works in every session, not only in one with a file in memory. The row of `TSL-E003` in spec 008 says both things.
+- **With references** (new row): a project that lists such a file itself is refused by its name. A referenced project that lists one does no harm, since TypeScript does not read the list of a referenced project: the program is opened, without an error.
+- **Run at b9b50ff61:** 915 tests in 17 files (loader, references, links, script files, the kept checker, the census of the libraries); `source-readers`, `source-rows`, `check-gate-readers`, tsc of the packages green; `record-tsir --all`: no recording changes. No whole suite, no `compare-outputs`.
+- **Hand mutants of the new places:** 3, all killed: the question asked only without references, `checkJs` left out, JavaScript always allowed.
