@@ -266,8 +266,8 @@ that is given only such values. An exported variable of a `namespace` has no kno
 under another name (`Object.assign(N, { i: c })`). A name that is only stored under (`seen[k] = 1`) reads nothing. What is read under one that
 nobody knows can be a writing member wherever it is handed on, and every place hands it on but those known to keep it: the operand of an
 operator that makes a number, a text or a truth value (`v + 1`, `!v`, `v === w`; not `instanceof`, where a class says what happens), a
-condition, a template without a function before it, a statement that drops it, and where only a member of it is read. `||`, `&&`, `??` and
-their assignments give the value itself.
+condition, a template without a function before it, a statement that drops it, and where only a member of it is read that does
+not give the value back (`valueOf` does). `||`, `&&`, `??` and their assignments give the value itself.
 *Refused though right*: the rule does not follow the object, so a method is refused where a number is read out of a table under such a name
 (`table[c]`) and an instance is handed on elsewhere in its reach.
 *Open* (T-P6-461): two unknown names in a row (`h[a][b](code)`) lead from any object to the Function constructor, and that is not counted.

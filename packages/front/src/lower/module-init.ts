@@ -193,6 +193,8 @@ const WRITERS_NAMED: ReadonlyMap<string, readonly WriteKind[]> = (() => {
 const LITERALS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral])
 
 /** The names of the members that give a function its `this`. */
+/** A member with one of these names gives back what it is read out of. */
+const GIVES_ITSELF: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, facts }) => ref.placement === "instance" && facts.result.k === "operand" && facts.result.operand === "receiver").map((row) => row.ref.member))
 const CHOOSERS_NAMED: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.facts.choosesThisAt !== null && row.ref.placement !== "constructor").map((row) => row.ref.member))
 
 const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
@@ -1233,7 +1235,14 @@ class ModuleInitAnalysis {
     out.prototypes = true
     if (this.mayBeCallable(base)) this.buildsAnything(out, access, "global")
     // One that writes any object says more than one that chooses a `this`.
-    else if (handedOn(access)) out.writes.add("any")
+    else if (handedOn(access, (outer) => this.givesItself(outer))) out.writes.add("any")
+  }
+
+  /** `v.valueOf()` is `v` again. */
+  private givesItself(access: Node): boolean {
+    const view = access as unknown as { readonly name?: Node; readonly argumentExpression?: Node }
+    const names = view.argumentExpression === undefined ? [textOf(view.name) ?? ""] : this.stringKeys(view.argumentExpression)
+    return names === undefined || names.some((name) => GIVES_ITSELF.has(name))
   }
 
   /** The names a key can be, by what the source writes and never by its type, which a cast or a caller can claim: a literal, a `const` that
