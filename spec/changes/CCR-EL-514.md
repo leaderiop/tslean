@@ -7,7 +7,7 @@ CCR-EL-514 — T-P6-522 (TSL-S2): a module of Node that runs a text, loads a fil
 
 ## spec/components/005-tsir-v0.md
 
-CCR-EL-514 — T-P6-522: §2.1 names the modules and exports that count, by a decision for each export, and which uses of `process` and seven other modules do not count, and why a debugger refuses the whole program.
+CCR-EL-514 — T-P6-522: §2.1 names the modules and exports that count, by a decision for each export, and which uses of a module of Node do not count, and why a debugger refuses the whole program.
 
 ## spec/components/008-tsl-diagnostics.md
 

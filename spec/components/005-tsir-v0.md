@@ -351,14 +351,15 @@ hole, and so does any other scheme (`data:`, `https:`). What counts are, among o
 `kill`, `dlopen` and the bindings of `process`, `setEngine` of `node:crypto` and `loadExtension` of `node:sqlite`. It counts where a file of the program,
 extracted or not, imports or re-exports the value, or where code that the model does not run reads the member. A type does not count.
 
-`process`, `node:test`, `node:crypto`, `node:v8`, `node:async_hooks`, `node:https`, `node:http2` and `node:tls` have such members beside others that programs
-need, so their whole object is followed, by the declaration that a name stands for, through imports and re-exports. The uses that do not count are listed:
-a question about the object (`typeof`, a comparison), and a member of the list, written out at the object (`process.env`, `const { pid } = process`). `process.on(…)` and
-the other functions that return `process` do not count as a statement whose listener does not read `this`. Every other use counts: the object handed on, stored, returned,
-re-exported, copied, taken by `import p = require(…)`, or read under a key that the source does not show. A `process` that no file declares is the one of Node.
-A function that takes options for a connection (`https.request`, `tls.connect`) can load native code by `clientCertEngine` or `privateKeyEngine`: it does not count
-where it is called with options that are written out as an object literal without these names, and counts in every other use.
-Writing a member of any module of Node counts, but for `process.exitCode` and `process.title`: `fs.readFileSync = …` changes what `require` reads.
+The whole object of each module of Node is followed, for some have such members beside others that programs need, and the loader itself reads the public
+object of others: after `fs.readFileSync = …` a plain `import()` gives other code. What an import gives goes by its specifier, for `declare module "*"` and `paths` speak
+to the checker only. A `process` that no file declares is the one of Node. The uses that do not count are listed: a question about the object (`typeof`, a comparison),
+and a member of the list, written out at the object (`process.env`, `fs.promises.readFile`, `const { pid } = process`). `process.on(…)` and the other functions that return
+`process` do not count as a statement whose listener does not read `this`. Every other use counts: the object handed on, stored, returned, re-exported, copied, taken
+by `import p = require(…)`, or read under a key that the source does not show; and a member that is written, but for `process.exitCode` and `process.title`.
+A function that takes options for a connection (`https.request`, `tls.connect`) can load native code by `clientCertEngine` or `privateKeyEngine`. It does not count where
+it is called with an object literal, a function or a text that is written out, and counts in every other use; so do these two names wherever a file writes them as a value or
+a key, and `addContext` and `setSecureContext` of a server. Known limit: such a name that the source does not show, put into the options of an agent (`Object.assign(agent.options, JSON.parse(t))`).
 So do `require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other modules.
 
 A constant that no module exports is not kept here. A worker and a child process have modules of their own, but both can attach a debugger to the thread that

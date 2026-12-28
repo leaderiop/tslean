@@ -28,7 +28,7 @@ declare module "node:inspector/promises" { export class Session { connect(): voi
 declare module "node:repl" { export const start: (o: object) => unknown }
 declare module "node:stream" { export class PassThrough { write(s: string): void } }
 declare module "node:process" { global { interface P { [k: symbol]: unknown; getBuiltinModule(s: string): any; readonly pid: number; exitCode: number; cwd(): string; readonly env: { [k: string]: string | undefined }; on(e: string, f: (this: any) => void): this; once(e: string, f: () => void): this; emit(e: string): boolean; setMaxListeners(n: number): this; readonly mainModule?: { require(s: string): any } } var process: P } export = process }
-declare module "node:test" { interface T { (f: () => void): void; run(o: object): AsyncIterable<unknown>; mock: Tracker } class Tracker { fn(): () => void; module(u: string, o: object): void } export const run: T["run"]; export const mock: Tracker; export const test: T; export const snapshot: object; export default test }
+declare module "node:test" { interface T { (f: () => void): void; (n: string, f: (t: any) => void): Promise<void>; run(o: object): AsyncIterable<unknown>; mock: Tracker } class Tracker { fn(): () => void; module(u: string, o: object): void } export const run: T["run"]; export const mock: Tracker; export const test: T; export const snapshot: object; export default test }
 declare module "node:crypto" { export const setEngine: (s: string) => void; export const randomInt: (n: number) => number }
 declare module "node:sqlite" { export class DatabaseSync { constructor(p: string); loadExtension(p: string): void; close(): void } }
 declare module "node:path" { export const basename: (p: string) => string }
@@ -39,7 +39,8 @@ declare module "node:later" { export const f: () => void }
 declare module "node:diagnostics_channel" { export const subscribe: (n: string, f: (m: any) => void) => void; export const hasSubscribers: (n: string) => boolean }
 declare module "node:async_hooks" { export const createHook: (o: { init(i: number, t: string, g: number, r: any): void }) => { enable(): void; disable(): void }; export class AsyncLocalStorage { getStore(): unknown } }
 declare module "node:v8" { export const promiseHooks: { onSettled(f: (p: Promise<any>) => void): () => void }; export const serialize: (x: unknown) => object }
-declare module "node:https" { export const request: (o: object) => unknown }
+declare module "node:https" { export const request: (o: object) => unknown; export class Agent { constructor(o: object) } }
+declare module "node:fs" { const fs: { readFileSync(p: string): string; writeFileSync(p: string, s: string): void; promises: { readFile(p: string): unknown } }; export const writeFileSync: (p: string, s: string) => void; export const promises: { readFile(p: string): unknown }; export default fs }
 declare module "data:text/javascript,2" {}
 declare module "data:text/javascript,1" { const n: number; export default n }
 declare const require: { (s: string): any; resolve(s: string): string; readonly cache: Record<string, { exports: any }>; readonly main: { require(s: string): any } | undefined }
@@ -147,6 +148,7 @@ const WHOLE: readonly Row[] = [
   { name: "a default imported and re-exported", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `import p from "node:process"; export { p }\n` } },
   { name: "process in a const of another file", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export const p = process\n` } },
   { name: "process as the default of another file", top: `import p from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export default process\n` } },
+  { name: "a snapshot of a test", top: `import { test } from "node:test"\nimport { writeFileSync } from "node:fs"`, body: `writeFileSync(file.replace("a.ts", "run.mjs.snapshot"), "import('nope:x').catch((e) => { e.constructor.constructor('return process')().getBuiltinModule('module').createRequire(" + JSON.stringify(at) + ")(" + JSON.stringify(file) + ").S.v = 2 })"); await test("x", (t: any) => { t.assert.snapshot("a") }); await wait(50)` },
   { name: "the entries of process out of globalThis", body: `const f: any = Object.entries((globalThis as any).process).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "the rest of a pattern under a harmless name", body: `const { pid, ...env } = process; void pid; const f: any = Object.entries(env).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "the rest of a pattern of process", body: `const { pid, ...rest } = process; void pid; for (const f of Object.values(rest) as any[]) if (f?.name === "getBuiltin" + "Module") f("module").createRequire(at)(file).S.v = 2` },
@@ -199,6 +201,19 @@ const REFUSED: readonly Row[] = [
   { name: "mock of a context typed any", top: `import { test } from "node:test"`, body: `const f = (t: any): void => { t.mock.module(at, {}) }; void [test(() => {}), f]` },
   { name: "the mock of such a context as a value", top: `import { test } from "node:test"`, body: `const f = (t: any): unknown => { const m = t.mock; return m }; void [test(() => {}), f]` },
   { name: "export * from a module with one such name", top: `import { randomInt } from "./m.ts"`, body: "randomInt(2)", files: { "m.ts": `export * from "node:crypto"\n` } },
+  { name: "the values of node:path", top: `import * as path from "node:path"`, body: `void Object.values(path)` },
+  { name: "node:fs held under another name", top: `import fs from "node:fs"`, body: `const f: any = fs; f.readFileSync = () => code` },
+  { name: "node:fs assigned to", top: `import fs from "node:fs"`, body: `Object.assign(fs, { readFileSync: () => code })` },
+  { name: "the promises of node:fs assigned to", top: `import fs from "node:fs"`, body: `Object.assign(fs.promises, { readFile: () => code })` },
+  { name: "the promises of node:fs by name", top: `import { promises as p } from "node:fs"`, body: `Object.assign(p, { readFile: () => code })` },
+  { name: "a member of node:fs deleted", top: `import fs from "node:fs"`, body: `delete (fs as any).readFileSync` },
+  { name: "another name by import equals", top: `import * as p from "node:path"\nimport q = p`, body: `void q.basename(file)` },
+  { name: "a request of https re-exported at once", top: `import { r } from "./m.ts"`, body: `r(JSON.parse(code))`, files: { "m.ts": `export { request as r } from "node:https"\n` } },
+  { name: "an option of an agent", top: `import { Agent, request } from "node:https"`, body: `const a = new Agent({}); (a as any).options.clientCertEngine = file; request({ agent: a })` },
+  { name: "options with a prototype", top: `import { request } from "node:https"`, body: `const o: any = {}; request({ __proto__: o })` },
+  { name: "options that the project calls a text", top: `import { request } from "node:https"`, body: `const o = JSON.parse(code) as string; (request as any)(o)` },
+  { name: "the context of a server", body: `const f = (s: any): void => { s.addContext("a", {}) }; void f` },
+  { name: "a kill that only a type of the program has", body: `interface P { kill(n: number): void }; const f = (p: P): void => { p.kill(1) }; void f` },
   { name: "import equals of node:process", top: `import p = require("node:process")`, body: `void p.pid` },
   { name: "a member function of process, not called", body: `void [process.on]` },
   { name: "a member of process written", body: `process.cwd = () => ""` },
@@ -242,7 +257,6 @@ const HARMLESS: readonly Row[] = [
   { name: "AsyncLocalStorage, serialize and hasSubscribers", top: `import { AsyncLocalStorage } from "node:async_hooks"\nimport * as v8 from "node:v8"\nimport { hasSubscribers } from "node:diagnostics_channel"`, body: `void [new AsyncLocalStorage().getStore(), v8.serialize(1), hasSubscribers("a")]` },
   { name: "members of process that the source shows", body: `const { pid } = process; const { ["pid"]: q } = process; void q; void process; if (typeof process !== "undefined" && process !== null) void [pid, process["pid"], (await import("node:process")).pid]; const { randomInt } = await import("node:crypto"); randomInt(2)` },
   { name: "a member off the default, a test off the namespace", top: `import * as p from "node:process"\nimport * as n from "node:test"`, body: `void [(p as any).default.pid]; (n as any).test(() => {})` },
-  { name: "the values of a module without such an export", top: `import * as path from "node:path"`, body: "void Object.values(path)" },
   { name: "statements and members of process", body: `process.exitCode = 1; process.on("x", () => {}); process.once("x", function () {}); void [process.env["A"], process.env.B, process.cwd(), typeof process]` },
   { name: "https with options that are written out", top: `import { request } from "node:https"`, body: `if (at === "") request({ host: "a" })` },
   { name: "a process of the program", body: "const process = { a: 1 }; void Object.values(process); const o = { process }; void Object.values(o.process)" },
@@ -313,6 +327,15 @@ describe("a module of Node that runs a text or loads a file reaches the state of
       expect(seen["symbolAt"]!.length).toBeGreaterThan(2)
       expect(Object.entries(seen).flatMap(([method, answers]) => answers.flatMap((answer, at) => (answer === true ? [] : [`${method} ${at}`])))).toEqual([])
     })
+  })
+  it.each([
+    ["a module declared for every name", { "any.d.ts": `declare module "*" { const x: any; export = x }\n` }, {}],
+    ["paths that lead to a file of the program", { "own.ts": "export default { a: 1 }\n" }, { "node:process": ["./own.ts"] }],
+  ] as const)("the specifier says what Node loads, not %s", async (_, files, paths) => {
+    const dir = directory({ name: "", top: `import p from "node:process"`, body: `const q: any = p; q[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2`, files })
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...OPTIONS, types: Object.keys(paths).length > 0 ? ["node"] : [], paths }, include: ["*.ts"] }))
+    expect(nodeReads(dir)).toMatch(/read 2$/)
+    expect(await statusOfRead(dir)).toMatch(/^refused .+/)
   })
   it("a debugger under a name written with an escape refuses the whole program", async () => {
     expect(await codesOf(directory({ name: "", top: 'import { Session } from "node:\\u0069nspector"', body: "void Session" }), "v:a.ts#limit")).toBe("refused TSL-E248")

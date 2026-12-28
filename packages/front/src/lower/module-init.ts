@@ -9,7 +9,7 @@ import { builtinRefOfOrigin, builtinRow, catalogueRows } from "@ts-lean/tsir/bui
 import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
-import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, isWatched, mayNameDebugger, memberOfNode, type Taken } from "./node-modules.ts"
+import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { handedOn, isWrapper, same } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 
@@ -2035,19 +2035,25 @@ class ModuleInitAnalysis {
   private importsLoaderByName(unit: Unit): boolean {
     const view = unit.statement as unknown as ImportOrExport
     if (view.isTypeOnly === true) return false
-    if (unit.statement.kind === SyntaxKind.ImportEqualsDeclaration) return view.moduleReference?.kind === SyntaxKind.ExternalModuleReference && this.handsOutLoader(view.moduleReference.expression!, "namespace", true)
+    if (unit.statement.kind === SyntaxKind.ImportEqualsDeclaration && view.moduleReference?.kind !== SyntaxKind.ExternalModuleReference) {
+      // `import q = p`: another name of the value.
+      let root = view.moduleReference as (Node & { readonly left?: Node }) | undefined
+      while (root?.kind === SyntaxKind.QualifiedName) root = root.left
+      return root !== undefined && this.nodeValue(root) !== undefined
+    }
+    if (unit.statement.kind === SyntaxKind.ImportEqualsDeclaration) return this.handsOutLoader(view.moduleReference!.expression!, "namespace", true)
     if (unit.statement.kind === SyntaxKind.ExportDeclaration && view.moduleSpecifier === undefined) {
       // `export { p }` of a name that this file imports or declares.
       return (view.exportClause?.elements ?? []).some((element) => {
         const { isTypeOnly, propertyName, name } = element as unknown as { readonly isTypeOnly?: boolean; readonly propertyName?: Node; readonly name: Node }
         const held = isTypeOnly === true ? undefined : this.nodeValue(propertyName ?? name)
-        return held !== undefined && isWatched(held.module) && (held.member === undefined || memberOfNode(held.module, held.member) === "options")
+        return held !== undefined && (held.member === undefined || memberOfNode(held.module, held.member) === "options")
       })
     }
     if (view.moduleSpecifier === undefined) return false
     if (unit.statement.kind === SyntaxKind.ExportDeclaration) {
       const clause = view.exportClause
-      return this.handsOutLoader(view.moduleSpecifier, clause === undefined ? "all" : clause.elements === undefined ? "namespace" : this.loadersNamed(view.moduleSpecifier, clause.elements), true)
+      return this.handsOutLoader(view.moduleSpecifier, clause === undefined ? "all" : clause.elements === undefined ? "namespace" : this.loadersNamed(view.moduleSpecifier, clause.elements, true), true)
     }
     if (unit.statement.kind !== SyntaxKind.ImportDeclaration) return false
     const clause = view.importClause
@@ -2081,32 +2087,35 @@ class ModuleInitAnalysis {
   }
 
   /** The names among these that hand out a loader. One that is only a type does not; the checker is asked for a name that would count. */
-  private loadersNamed(specifier: Node, elements: readonly Node[]): readonly string[] {
+  private loadersNamed(specifier: Node, elements: readonly Node[], onward = false): readonly string[] {
     return elements.flatMap((element) => {
       const { isTypeOnly, propertyName, name } = element as unknown as { readonly isTypeOnly?: boolean; readonly propertyName?: Node; readonly name: Node }
       const taken = textOf(propertyName ?? name) ?? ""
-      if (isTypeOnly === true || !this.handsOutLoader(specifier, [taken])) return []
+      if (isTypeOnly === true || !this.handsOutLoader(specifier, [taken], onward)) return []
       const declarations = this.declarationsAt(name)
       const isType = declarations.length > 0 && declarations.every(({ kind }) => kind === SyntaxKind.InterfaceDeclaration || kind === SyntaxKind.TypeAliasDeclaration)
       return isType ? [] : [taken]
     })
   }
 
-  /** What of Node the name holds, by the declaration it stands for, through every import and re-export of the program: a module whole
-   * (`member` undefined), or one export. The global `process`, and one that nobody declared, are the module `node:process`. */
+  /** What of Node the name holds: a module whole (`member` undefined), or one export. The specifier of the import says what Node loads, and
+   * no type does: a `declare module "*"` and the `paths` of the project speak to the checker only. An import from a file of the program is
+   * none, for that file counts where it hands such a value on. The global `process`, and one that nobody declared, are `node:process`. */
   private nodeValue(identifier: Node): { readonly module: string; readonly member?: string } | undefined {
     const symbol = certain(() => (identifier.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? this.adapter.shorthandValueSymbol(identifier.parent) : this.adapter.symbolAt(identifier)))
     if (symbol === undefined) return textOf(identifier) === "process" ? { module: "node:process" } : undefined
-    for (const declaration of certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol)))) {
-      const home = moduleOfNode(declaration)
-      const name = textOf((declaration as unknown as { readonly name?: Node }).name)
-      // `declare var process`, by the types of Node or by hand: the name is the one of the running program.
-      if (home === undefined && name === "process" && !this.programFile(declaration)) return { module: "node:process" }
-      if (home === undefined || !isOfNode(textOf(home) ?? "")) continue
-      const module = textOf(home)!
-      return isNodeTest(module) || isWholeExport(declaration, home) ? { module } : { module, ...(name === undefined ? {} : { member: name }) }
+    // The name in `export { p }` stands for the import of the same file, and the checker gives the export.
+    const own = identifier.parent?.kind === SyntaxKind.ExportSpecifier ? importNamed(identifier.getSourceFile(), textOf(identifier)) : certain(() => this.adapter.declarationsOf(symbol))
+    for (const declaration of own) {
+      const taken = importedBy(declaration)
+      if (taken !== undefined && isOfNode(taken.specifier)) {
+        if (taken.name === undefined || taken.name === "default" || isNodeTest(taken.specifier)) return { module: taken.specifier }
+        const inside = moduleInside(taken.specifier, taken.name)
+        return inside === undefined ? { module: taken.specifier, member: taken.name } : { module: inside }
+      }
     }
-    return undefined
+    const isProcess = (declaration: Node): boolean => textOf((declaration as unknown as { readonly name?: Node }).name) === "process" && !this.programFile(declaration)
+    return certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol))).some(isProcess) ? { module: "node:process" } : undefined
   }
 
   private nodeCounts(identifier: Node): boolean {
@@ -2116,21 +2125,24 @@ class ModuleInitAnalysis {
     return memberOfNode(held.module, held.member) === "options" && this.optionsCount(identifier)
   }
 
-  /** What the code does with the whole object of a module of Node counts (T-P6-522). For a module that is followed the uses that do NOT are
+  /** What the code does with the whole object of a module of Node counts (T-P6-522). The uses that do NOT are
    * listed: a member of the list, written out at the object itself; a question about the object; and no other. So what hands the object on
-   * counts, however it does so. Of the other modules only a member that is not in the list counts, and one that is written. */
+   * counts, however it does so. */
   private wholeCounts(module: string, value: Node): boolean {
+    if (!isOfNode(module)) return false
     const members = this.membersShown(value)
-    if (members === undefined) return isWatched(module)
+    if (members === undefined) return true
     const read = outerOf(value).parent!
     const isRead = read.kind === SyntaxKind.PropertyAccessExpression || read.kind === SyntaxKind.ElementAccessExpression
     return members.some((member) => {
-      if (isRead && storedInto(read) && !(memberOfNode(module, member) === "free" && WRITABLE.has(member))) return isOfNode(module)
+      if (isRead && (storedInto(read) || outerOf(read).parent?.kind === SyntaxKind.DeleteExpression) && !WRITABLE.has(member)) return true
+      const inside = moduleInside(module, member)
+      if (inside !== undefined) return !isRead || this.wholeCounts(inside, read)
       switch (memberOfNode(module, member)) {
         case "free":
           return false
         case "whole":
-          return isRead ? this.wholeCounts(module, read) : isWatched(module)
+          return !isRead || this.wholeCounts(module, read)
         case "options":
           return !isRead || this.optionsCount(read)
         case "returns": {
@@ -2140,7 +2152,7 @@ class ModuleInitAnalysis {
           return !isRead || call?.kind !== SyntaxKind.CallExpression || !same(call.expression, callee) || this.wholeCounts(module, call) || (call.arguments ?? []).some((argument) => this.mayReadThis(argument))
         }
         case "counts":
-          return isOfNode(module)
+          return true
       }
     })
   }
@@ -2154,17 +2166,33 @@ class ModuleInitAnalysis {
     return !(parent.arguments ?? []).every((argument) => this.namesNoEngine(strip(argument)))
   }
 
+  /** The argument is no object with an option of native code. A type does not show it: the project can call an object a text. */
   private namesNoEngine(argument: Node): boolean {
-    if (argument.kind === SyntaxKind.ObjectLiteralExpression) {
-      return children(argument).every((property) => {
-        const name = (property as unknown as { readonly name?: Node }).name
-        return name !== undefined && name.kind !== SyntaxKind.ComputedPropertyName && !ENGINE_OPTIONS.has(textOf(name) ?? "")
-      })
+    switch (argument.kind) {
+      case SyntaxKind.ObjectLiteralExpression:
+        return children(argument).every((property) => {
+          const name = (property as unknown as { readonly name?: Node }).name
+          return name !== undefined && name.kind !== SyntaxKind.ComputedPropertyName && textOf(name) !== "__proto__"
+        })
+      case SyntaxKind.ArrowFunction:
+      case SyntaxKind.FunctionExpression:
+      case SyntaxKind.NumericLiteral:
+      case SyntaxKind.TemplateExpression:
+        return true
+      default:
+        return this.stringKeys(argument, true) !== undefined
     }
-    if (argument.kind === SyntaxKind.SpreadElement) return false
-    if (argument.kind === SyntaxKind.ArrowFunction || argument.kind === SyntaxKind.FunctionExpression) return true
-    const type = certain(() => this.adapter.typesAt([argument]))[0]
-    return type !== undefined && this.isPrimitive(type)
+  }
+
+  /** The unit writes the name of an option that loads native code: the options can go anywhere (`agent.options`). */
+  private namesEngine(unit: Unit): Node | undefined {
+    const queue: Node[] = [unit.node]
+    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+      if (ENGINE_OPTIONS.has(textOf(node) ?? "")) return node
+      if (node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode)) continue
+      pushAll(queue, children(node))
+    }
+    return undefined
   }
 
   /** The function that is handed over reads its `this`, or nobody sees that it does not. */
@@ -2216,6 +2244,8 @@ class ModuleInitAnalysis {
     if (member === "process") return !this.declaredByProgram(member, access) && this.wholeCounts("node:process", access)
     // `mock.module` of a context whose type says nothing or is one of the program: `(t: any) => t.mock.module(…)`.
     if (member === "mock" && this.usesNodeTest() && this.membersShown(access) === undefined && !this.declaredByProgram(member, access)) return true
+    // `t.assert.snapshot(…)` runs the file of snapshots.
+    if (member === "snapshot" && this.usesNodeTest() && !this.declaredByProgram(member, access)) return true
     if (member === "module" && this.usesNodeTest() && writtenMember(ownerOf(access)) === "mock" && !this.declaredByProgram(member, access)) return true
     const ofTest = LOADING_MEMBERS_OF_TEST.has(member)
     if (!ofTest && !LOADING_MEMBERS_NOT_OF_PROGRAM.has(member)) return false
@@ -2223,9 +2253,10 @@ class ModuleInitAnalysis {
     return ofTest ? declarations.some((declaration) => isNodeTest(textOf(moduleOfNode(declaration)))) : !this.declaredByProgram(member, access)
   }
 
+  /** The program has the member as a value. A type of the program that names it says nothing about the object. */
   private declaredByProgram(member: string, access: Node): boolean {
     const declarations = this.declarationsOfMember(member, access)
-    return declarations.length > 0 && declarations.every((declaration) => this.programFile(declaration))
+    return declarations.length > 0 && declarations.every((declaration) => declaration.kind !== SyntaxKind.PropertySignature && declaration.kind !== SyntaxKind.MethodSignature && this.programFile(declaration))
   }
 
   /** The declarations of the member `member` that `access` reads or takes; none where the type does not show it. */
@@ -2836,8 +2867,9 @@ class ModuleInitAnalysis {
     }
     // The import counts wherever it stands: code that it runs needs no name of the state, and a session of the inspector reads the scopes of every module.
     for (const unit of this.unitByKey.values()) {
-      if (!this.importsLoader(unit)) continue
-      builds.push({ unit, at: unit.statement })
+      const at = this.importsLoader(unit) ? unit.statement : mayNameEngine((unit.file as unknown as { readonly text?: string }).text ?? "") ? this.namesEngine(unit) : undefined
+      if (at === undefined) continue
+      builds.push({ unit, at })
       for (const file of this.unitsByFile.keys()) scopes.add(file)
     }
     const everything = builds[0]
@@ -3247,13 +3279,28 @@ function moduleOfNode(declaration: Node): Node | undefined {
   return at === undefined ? undefined : (at as unknown as { readonly name: Node }).name
 }
 
-/** The declaration is all that the module exports: the module itself, or the value of its `export =` or `export default`, whatever name the
- * program has for it (`process` of `node:process`). */
-function isWholeExport(declaration: Node, home: Node): boolean {
-  if (same(declaration, home.parent) || declaration.kind === SyntaxKind.ExportAssignment) return true
-  const name = textOf((declaration as unknown as { readonly name?: Node }).name)
-  const body = (home.parent as unknown as { readonly body?: Node }).body
-  return name !== undefined && body !== undefined && children(body).some((statement) => statement.kind === SyntaxKind.ExportAssignment && textOf((statement as unknown as { readonly expression: Node }).expression) === name)
+/** The declarations in the imports of the file that give it the name. */
+function importNamed(file: Node, name: string | undefined): readonly Node[] {
+  return children(file).flatMap((statement) => {
+    if (statement.kind !== SyntaxKind.ImportDeclaration && statement.kind !== SyntaxKind.ImportEqualsDeclaration) return []
+    const clause = (statement as unknown as ImportOrExport).importClause
+    const bindings = clause?.namedBindings
+    const named = (node: Node | undefined): boolean => textOf((node as unknown as { readonly name?: Node } | undefined)?.name) === name
+    return [statement, clause, bindings, ...(bindings?.elements ?? [])].filter((node): node is Node => node !== undefined && named(node))
+  })
+}
+
+/** What an import takes: the specifier, and the name it has there; no name for the module whole. */
+function importedBy(declaration: Node): { readonly specifier: string; readonly name?: string } | undefined {
+  let at: Node | undefined = declaration
+  while (at !== undefined && at.kind !== SyntaxKind.ImportDeclaration && at.kind !== SyntaxKind.ImportEqualsDeclaration) at = at.parent
+  if (at === undefined) return undefined
+  const { moduleSpecifier, moduleReference } = at as unknown as ImportOrExport
+  const specifier = textOf(moduleSpecifier ?? moduleReference?.expression)
+  if (specifier === undefined) return undefined
+  if (declaration.kind !== SyntaxKind.ImportSpecifier) return { specifier }
+  const { propertyName, name } = declaration as unknown as { readonly propertyName?: Node; readonly name: Node }
+  return { specifier, name: textOf(propertyName ?? name)! }
 }
 
 /** The code of the function reads its own `this`; an arrow function in it has the same one. */
