@@ -164,3 +164,16 @@ Lines at d4be1de2d (2026-12-28), found by matching brackets in the text, not by 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T08:20Z · obj-O7-rev-421 · claimed → claimed (first slice, for review)
+- Did: `tests/support/run-command.mjs` (with `.d.mts`): `runCommand` always has a kill limit (100 s when none is given) and answers `{ code, stdout, stderr }`; a command that did not end by itself throws a `CommandFailure` without `status` or `code`. All that the command had started is ended: it is found by a variable that children inherit (`TSL_TEST_COMMAND`, read in `/proc/<pid>/environ`) and by descent, stopped, then killed. `tests/blocking-calls-guard.test.ts` parses the tests of the root and of the packages, their helpers and the step definitions, and refuses a call of `spawnSync`, `execFileSync` or `execSync` without `timeout`, also under another name or handed on. Its list `LEFT` has 180 calls in 73 files and may only get shorter. The calls that start Node or the CLI use the helper in 14 files that no open branch holds.
+- Acceptance: 18 test files green (the two new ones, `vitest-projects`, `test-tree-purity`, the 10 converted test files, 4 features of 44 rows, `tsc -p packages`). A row that does not end: red after the limit, with the name of the command.
+- Tree: 28b20e48e; base a9ec5f59f
+- Baseline-only: no
+- Probes: 15 hand mutants; 12 killed (one of them, no limit at all, held the test run until my own limit ended it: the fault this task is about). Three survived: a check that did nothing is gone, and two rows are stricter and see theirs now. A planted bare call, and a list that is too long, are refused.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: none
+- Deviations: `depends_on` T-P6-464 is dropped; `packages/cli/test/analyze.test.ts` is on the list. Once its own repair has landed, the guard asks to take that file out.
+- Open: the git calls, the small system programs, and the files that open branches hold (all in `LEFT`). What ends the tree works on Linux only (`/proc`); elsewhere the first process alone is killed. A program that emptied its environment is found by its parent only, so one whose parent had ended too would stay.
+- Next: whoever changes a file of the list converts its calls and lowers its number.
