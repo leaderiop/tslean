@@ -747,6 +747,15 @@ describe("the literal pools of a module (T-P6-382)", () => {
     for (const value of fc.sample(arbitraryFor(root, codec), { seed: SEED, numRuns: 20 })) expect(codec.encodeAt(value, root).ok).toBe(true)
   })
 
+  it("whether a string may name a key is asked without a stack as deep as a chain of 40,000 records (T-P6-448)", () => {
+    const n = 40_000
+    const decls = Array.from({ length: n }, (_, i) => ({
+      k: "record", id: `t:c.ts#C${i}`, name: `C${i}`, exact: true,
+      fields: [{ name: "n", type: i === n - 1 ? numTy : { k: "option", some: { k: "ref", decl: `t:c.ts#C${i + 1}` }, none: "undef" }, optional: true }],
+    })) as unknown as TsirTypeDecl[]
+    expect(() => argumentsArbitrary([{ k: "ref", decl: "t:c.ts#C0" as TypeId }], valueCodec(typeTable(decls)))).not.toThrow()
+  })
+
   it("a chain of records that each require the next: the smallest value is the whole chain (T-P6-484)", () => {
     const n = 500
     const decls = Array.from({ length: n }, (_, i) => ({ k: "record", id: `t:c.ts#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === n - 1 ? numTy : { k: "ref", decl: `t:c.ts#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
