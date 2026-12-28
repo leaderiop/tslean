@@ -3,9 +3,9 @@ id: T-P6-488
 title: "A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-rev-262
+claimed_at: 2026-12-28T09:07Z
 size: S
 priority: critical-path
 depends_on: []
@@ -80,3 +80,6 @@ So the code of the refusal does not matter. In all six the refused type is an in
 - [ ] What changes in the recorded programs is listed
 
 ## Handoff notes
+
+### 2026-12-28T09:07Z · obj-O1-rev-262 · todo → claimed
+- Branch `tsl/T-P6-488-named-with-it`, worktree `../tsl-T-P6-488`, on `tsl/train-second-final` (10eefad43), which changes `mentionedType` in lower/module.ts and structural.ts. Reviewer: a868d9042a7000864.
