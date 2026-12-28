@@ -68,3 +68,11 @@ First figures, not of one state and not to be published: `.reports/tsl/census/qa
 - Deviations: none
 - Open: T-P6-498, on which this depends, is not done on main, so this can not be done before it. Whoever makes `qadi.json` again keeps the line `project`.
 - Next: review.
+
+### 2026-12-28T23:23Z · obj-O9 · review → review
+- Did: the review of ab8aa09ce4c03d8c2 on 7e1260899, all three points taken. New head 5e21fcd5f, tree 95d6b72c1f7834a126b5143b7f76e8f20f48ffea.
+- The sentence gave one reason for both differences. There are two: code outside the small project is not looked at (the 5), and what a file imports is opened but not extracted, so what needs an imported declaration is refused (the 7: without `onlyModule` the reviewer got all of them extracted in the same small projects). The script, `qadi.json` and the row say both.
+- The five are no fault of the rule. The whole refuses them at the initializers of `hydrationDroppedTotal` (HydrationMetrics.ts:247), `TraceSchema` (Decision.ts:75) and `decodeSinkRecord` (SinkCodec.ts:520), and the two functions follow with TSL-E217. The first stands in the file of its constant, and yet the small project accepts it: a function of a package is trusted not to write, but it may run a function of the program, and those that write are in other files (the comment at the top of `module-init.ts`; read by the reviewer, not tried with a program).
+- The proposal of the entry before is replaced: `qadi.json` and check step 71 stay as they are. The core as a whole has its file already, `.reports/tsl/census/qadi-e2e.json` (`tsl-census.mjs --translate`), which is old (74 of 991) and which no step compares. Make it again, have a step compare it, and publish from there. What a user of qadi gets is its number `e2e`, extracted, translated and checked in Lean; 115 is the first of the three only. With qadi's own `packages/core/tsconfig.src.json` the reviewer got the same 995 rows as here. The place for it is the line on that file under O9 in `.plan/OBJECTIVES.md`.
+- Acceptance on 5e21fcd5f: `tests/tsl-census-readonly.test.ts` 4 of 4, check step 71 fresh, `guards` of the gate green.
+- Next: the reviewer reads the difference. `done` waits for T-P6-498.
