@@ -80,13 +80,23 @@ So the code of the refusal does not matter. In all six the refused type is an in
 4. A check over every program that is emitted, that each type it names is in it.
 
 ## Acceptance criteria
-- [ ] No program of the sweep names a type that is not in it, and `g` stays emitted in each
-- [ ] Lean builds the module of the smallest program
-- [ ] The message for each type refused with another names that one and its cause
-- [ ] The check of instruction 4 runs over the recorded programs, and is red for the smallest program on the code before
-- [ ] What changes in the recorded programs is listed
+- [x] No program of the sweep names a type that is not in it, and `g` stays emitted in each
+- [x] Lean builds the module of the smallest program
+- [x] The message for each type refused with another names that one and its cause
+- [x] The check of instruction 4 runs over the recorded programs, and is red for the smallest program on the code before
+- [x] What changes in the recorded programs is listed
 
 ## Handoff notes
 
 ### 2026-12-28T09:07Z · obj-O1-rev-262 · todo → claimed
 - Branch `tsl/T-P6-488-named-with-it`, worktree `../tsl-T-P6-488`, on `tsl/train-second-final` (10eefad43), which changes `mentionedType` in lower/module.ts and structural.ts. Reviewer: a868d9042a7000864.
+
+### 2026-12-28T09:18Z · obj-O1-rev-262 · built, open: rebase, qadi, suites, review
+- Commit 97de40109 on `tsl/T-P6-488-named-with-it`, one commit on 10eefad43. When the second train has its last head: `git rebase --onto <head> 10eefad43 tsl/T-P6-488-named-with-it`.
+- The rule: each type that a type, a function, a constant or a called external names, and that its own module does not declare, is lost, with or without an outcome row (`missingTypes`, tsir-scope.ts; `closeOverRefusedDependencies`). The mapper keeps why it refused a type others may refer to (`noteRefusedType`, `retractType`).
+- The check is part of `scopeViolations`, so each extraction ends with it and fails on a miss. With the old closure it names nine types of the new fixture.
+- Commands, each exit 0: the sweep of ten, all right, `g` in each; 63 programs (9 forms that hold the open type x 7 refusals, two modules), none with a missing type; the new test, 12 rows; 14 of the 50 test files of packages/front that mention TSL-E217 or T-P6-102; `tsc -p packages/tsconfig.json`; `spec-changes.mjs --check`.
+- Lean on the smallest program: before `Unknown identifier TsLeanCorpus.A.Record_A__num`, exit 1; after exit 0.
+- Recorded programs: 437, none names a missing type, so none loses a declaration; none of their 456 TSL-E217 messages is about a type, so no wording changes. Read from the recordings, `record-tsir --check` not run.
+- Deviations: 1. a refused instantiation has no outcome row of its own but a recorded cause: a row would count it as a declaration in the census and the reports, where an accepted instantiation has none. 2. a type without a row (an instantiation, an anonymous record) that goes with another one goes without a message; each declaration of the source that goes has one.
+- Not run: qadi, the whole suites, `record-tsir --check`. They wait for landing 3.
