@@ -3,7 +3,7 @@ id: T-P6-540
 title: "The wait for a stopped thread counts the processor time of that thread, not of the whole process"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T18:14Z
 size: S
@@ -48,3 +48,16 @@ ccr: null
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T18:24Z · obj-O2 · claimed → review
+- Did: branch `tsl/T-P6-540-own-time`, c3be54511, on main d1dc0b3f6. `leftEnded` reads the processor time of each stopped worker: on Linux from `/proc/self/task/<thread>/stat` (the worker writes its thread number into the shared ledger before the module is loaded), else from `Worker.cpuUsage()`, else of the process with a limit of 10 s in place of 1.
+- Acceptance: left-threads 24 passed; tsrunner, starved-worker, worker-isolation, clock-reads, helper-ends → 231 passed; the rows of T-P6-292 in packages/cli/test/drt.test.ts → 9 passed; tsc 0
+- Tree: 90916fcdcb3e539f07c06af8a9c609c81d458960
+- Baseline-only: no
+- Probes: the new row (a healthy worker whose stop comes 2.5 s late, beside a busy thread, without `process.execve`) on the code before: the process ended by SIGKILL in place of exit 0. By hand: a `JSON.parse` loop whose thread number is not known does not answer `cpuUsage()` and is given up after 10 s of the process (33 s on the wall at low weight and a loaded machine)
+- Regenerated artifacts: none run
+- Flakes: none
+- Evidence: the commit above; full check deferred (§9.2)
+- Deviations: none
+- Open: where there is no `/proc`, a `JSON.parse` loop now costs up to 10 s of processor time at the end of a run, before 1 s. The other row with a busy thread, for a worker that does go on, was green before as well: it only holds that such a worker is still given up
+- Next: the cause of the red row in the full check of 7dba3c899 is confirmed when its message shows `[0, false]`
