@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { allFields, unaliased, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { landings, partsOf } from "../src/callback-arguments.ts"
 import { slotTypes } from "../src/ownership/exact.ts"
+import { words } from "../../../tests/support/random.ts"
 
 /** The slots of a type are found by name (T-P6-535). A search through all of them for each field of a value cost the square of its fields: a literal of 50,000
  * fields took 52 s instead of 9. What is found stays what the search found, in its order. */
@@ -34,22 +35,14 @@ function searchedParts(expr: Extract<TsirExpr, { readonly k: "object" }>, to: Ts
   return slots.length === 0 ? undefined : expr.fields.flatMap((of) => slots.filter((slot) => slot.name === of.name).map((slot) => ({ value: of.value, to: slot.type })))
 }
 
-/** Numbers that are the same in each run (mulberry32). */
-function random(seed: number): (below: number) => number {
-  let state = seed
-  return (below) => {
-    state = (state + 0x6d2b79f5) | 0
-    let t = Math.imul(state ^ (state >>> 15), 1 | state)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) % below
-  }
-}
 /** Names that a plain object already has are among them. */
 const NAMES = ["a", "b", "c", "d", "constructor", "__proto__", "toString"]
 
 describe("the slots of a type, found by name", () => {
   it("are those of the search through all of them, in its order: 4,000 generated types and literals", () => {
-    const next = random(535)
+    const word = words(535)
+    const next = (n: number): number => word() % n
+    const cases = new Set<string>()
     const some = <A>(most: number, make: (i: number) => A): A[] => Array.from({ length: next(most + 1) }, (_, i) => make(i))
     const name = (): string => NAMES[next(NAMES.length)]!
     const seen = { none: 0, nothing: 0, several: 0, landing: 0 }
@@ -64,6 +57,7 @@ describe("the slots of a type, found by name", () => {
       ])
       const at = [...["t:u", "t:m", "t:r0", "t:gone"].map(ref), NUM]
       const expr = literal(some(6, (i) => ({ name: name(), value: value(i) }))) as Extract<TsirExpr, { readonly k: "object" }>
+      cases.add(JSON.stringify([[...decls], expr]))
       for (const to of at) {
         const expected = searchedParts(expr, to, resolving(decls))
         const found = partsOf(expr, to, resolving(decls))
@@ -92,6 +86,7 @@ describe("the slots of a type, found by name", () => {
       }
     }
     for (const [kind, times] of Object.entries(seen)) expect(times, kind).toBeGreaterThan(500)
+    expect(cases.size).toBe(4_000)
   })
 
   it("of a union whose members share a name are all of them, each at its own type", () => {
