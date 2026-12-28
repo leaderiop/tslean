@@ -139,7 +139,7 @@ function manifestOf(packages: readonly Package[]): string {
 /** What to say when a build of the copies failed for something that is not there, or `null`. Lean and Lake only say that it is missing. */
 export const notCopied = (messages: readonly string[]): string | null =>
   messages.some((text) => /no such file or directory|unknown module prefix|unknown target|bad import|does not exist/i.test(text))
-    ? "something that the build needs was not there. It has only the root file and the folder of each library (A.lean and A/ for the library A): put a file that Lean reads during the build (include_str) into that folder. Of a lakefile it has the name, the libraries with their srcDir and the required packages: a module that belongs to no [[lean_lib]] is not there, and other keys have no effect"
+    ? "something that the build needs was not there. It has only the root file and the folder of each library (A.lean and A/ for the library A): put a file that Lean reads during the build (include_str) into that folder, itself and not as a link, which is not followed. Of a lakefile it has the name, the libraries with their srcDir and the required packages: a module that belongs to no [[lean_lib]] is not there, and other keys have no effect"
     : null
 
 /** The folder of the workspace that {@link copyPackages} makes in `to`. */

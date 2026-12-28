@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -90,19 +90,19 @@ A change that breaks a lemma of the library is found by the replay (tried with t
 The way is settled below, in the design of 2026-12-28.
 
 ## Acceptance criteria
-- [ ] The program above, against a copy of the library in a folder of the test, never the real one: behind the wall the copy is not changed; the same with the second run under `--trust-proof-build`, ended or killed. The third run refuses the theorem each time
+- [x] The program above, against a copy of the library in a folder of the test, never the real one: behind the wall the copy is not changed; the same with the second run under `--trust-proof-build`, ended or killed. The third run refuses the theorem each time — `npx vitest run packages/cli/test/kept-library.test.ts`: exit 0, the row "is believed by no later run", three ways, on copies of the library
 - [x] The study: for each way, what it stops, on which systems it is there, and its cost for a build — in the handoff log, 2026-12-28T06:23Z
-- [ ] Rows with a real `verify` for both programs of *Why*, red before the change
-- [ ] Three rows, each shown to do its harm without the wall first, with harmless marks in a folder of the test: a library that changes the toolchain, `node_modules` or our program; one that leaves a process behind; one that asks `systemd --user` to start something
-- [ ] A package cannot change the compiled files of another one: a row with two packages
-- [ ] Without a wall `verify` refuses the proofs of others before it builds anything, and says why and what to do
-- [ ] With `--trust-proof-build` a theorem is proven under a named assumption with the packages listed, in the report, in the text and beside the verdict; it has another claim level than PROVEN, and no gate or release check of ours accepts such a report
-- [ ] From T-P6-515: no run believes a compiled file of the repository that the code of a proof library changed, also after a killed run; and an honest run beside it neither fails nor loses the library for it
-- [ ] A combined report (`tsl-claims/1`) of a run that trusted the code does not pass, also when its theorems are about no declaration
-- [ ] Our CI installs `bwrap` and checks that the wall holds there; if it cannot hold, the coordinator hears of it first
-- [ ] What the reviewer asked for at 6eee65411: no way out through a link, only the library's own modules, no Lake outside the wall in a folder that others could write, the keyrings of the kernel, a probe that also looks outside `/tmp` and tries to write into a folder that is only read
-- [ ] The report, EL-COMP-013 and the docs say what applied in this run and what is still open
-- [ ] The time of `verify --project` and of a large library, with and without the wall
+- [x] Rows with a real `verify` for both programs of *Why*, red before the change — the same row, and "what a library does while it is built" in lean-wall.test.ts. Each does its harm in the leg without the wall; with v1, v2 and v3 below they are red
+- [x] Three rows, each shown to do its harm without the wall first, with harmless marks in a folder of the test: a library that changes the toolchain, `node_modules` or our program; one that leaves a process behind; one that asks `systemd --user` to start something — `npx vitest run packages/cli/test/lean-wall.test.ts`: exit 0, the row "what a library does while it is built": the same library first behind the wall, then trusted, where it changes the three files, asks `systemd --user` and leaves the process
+- [x] A package cannot change the compiled files of another one: a row with two packages — `npx vitest run packages/cli/test/lean-wall.test.ts`: exit 0, the row "the library of one package does not change that of another"
+- [x] Without a wall `verify` refuses the proofs of others before it builds anything, and says why and what to do — `npx vitest run packages/cli/test/kept-library.test.ts`: exit 0 (a `bwrap` that fails: exit 1, "Nothing was built", no folder for the proofs)
+- [x] With `--trust-proof-build` a theorem is proven under a named assumption with the packages listed, in the report, in the text and beside the verdict; it has another claim level than PROVEN, and no gate or release check of ours accepts such a report — `npx vitest run packages/cli/test/kept-library.test.ts`: exit 0 and `npx vitest run packages/cli/test/lean-wall.test.ts`: exit 0; `--gate` refuses the flag; `scripts/check-report-claims.mjs`, step 89 and the combined report ask for PROVEN
+- [x] From T-P6-515: no run believes a compiled file of the repository that the code of a proof library changed, also after a killed run; and an honest run beside it neither fails nor loses the library for it — `npx vitest run packages/cli/test/kept-library.test.ts`: exit 0. An honest run beside one that trusts does not begin, or ends with exit 2 and claims nothing; beside an honest one nothing is compared, so neither fails
+- [x] A combined report (`tsl-claims/1`) of a run that trusted the code does not pass, also when its theorems are about no declaration — `npx vitest run packages/cli/test/claims.test.ts`: exit 0, 180 tests
+- [x] Our CI installs `bwrap` and checks that the wall holds there; if it cannot hold, the coordinator hears of it first — tried on GitHub, run 52370195031: on `ubuntu-24.04` there is no wall and `verify` refused; on Ubuntu 26.04.1 it holds, so the job names `ubuntu-26.04` and the step "the wall holds" is red with the reason where it does not
+- [x] What the reviewer asked for at 6eee65411: no way out through a link, only the library's own modules, no Lake outside the wall in a folder that others could write, the keyrings of the kernel, a probe that also looks outside `/tmp` and tries to write into a folder that is only read — `npx vitest run packages/cli/test/lean-wall.test.ts`: exit 0; links, modules, settings that Lake reads otherwise, keyrings and the probe have a row each
+- [x] The report, EL-COMP-013 and the docs say what applied in this run and what is still open — `b:proof-library-build` or `a:proof-build` in the report; EL-COMP-013 §1.2, §1.3, §3, §4; `docs/cli.md`; `docs/getting-started.md` with the three systems it was tried on
+- [x] The time of `verify --project` and of a large library, with and without the wall — in the entry of 2026-12-28T21:48Z
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -166,3 +166,40 @@ This replaces the decision of 06:24Z that a theorem stays PROVEN without a wall.
 ### 2026-12-28T19:37Z · obj-O1 · what comes over from T-P6-515
 By the coordinator's decision of 2026-12-28T19:20Z the lists of the repository's compiled files leave T-P6-515: a list compared at the end takes the honest build of another run for a change, and then removed the library while that run used it. The three-run program and its rows are here now, with a mark in the place of the lists: only a run that trusts the code removes the library.
 Files that the design needs and that were not named are added to `touches`.
+
+### 2026-12-28T21:48Z · obj-O1 · claimed → review
+- Did: `lean/wall.ts` (the wall and its probe), `lean/proof-build.ts` (package by package, in `<workspace>/tsl-proofs`), `lean/kept-library.ts` (the mark of a run that trusts), `pipeline/verify.ts`, `pipeline/drt-corpus.ts`, `commands/verify.ts`, `claims.ts` (level CONDITIONAL, `a:proof-build`), the CI job, spec and docs.
+- Base: f3dce1400, which is T-P6-515 on a trial merge of the gates with T-P6-448 and T-P6-473. It does not land; the same change moves onto main after T-P6-515.
+- The rule: code of others runs only where it can write nothing but the compiled files of its own package. Where that cannot be had nothing is built, or, with the flag, what follows is said to rest on it, and what it could have changed is removed.
+- New since the design of 18:52Z: a run that had begun before one that trusts looks again when it has read the library, and claims nothing if one came between; two that trust do not go on together. The six cases that a868d9042a7000864 held against the lists of T-P6-515 were the reason: with a mark that is looked at only at the start, a run that had begun believed what the other changed.
+- Acceptance: on this base 34 files, 1771 of 1773; the two reds are rows of T-P6-448 whose stand-in for Lean offered no wall. They offer one now; `kept-library` and `pipeline`: 89 of 89; the three rows that came after: 3 of 3. `tsc` and `check-lean-seam`: exit 0. The corpus report differs by the one line `CONDITIONAL`.
+- Probes: 43 mutants, all killed (w2 not decided in the first run, because the row before it waited for the process; killed alone on its own row, where the call did not end within its limit). Those that open the wall ran only beside rows that give it folders of the test; the row that writes to a fixed name in `/tmp` ran under none. `--new-session` has no row.
+- Time, a first run each time on a new copy of the library, user and system time of all processes from the control group (`before` is T-P6-515). `TempoProofs` is the large library:
+
+```
+small before | wall 29.869 user+sys of all processes 23.0 + 7.4 | load 81.23 | verify: verdict pass
+small walled | wall 30.292 user+sys of all processes 23.1 + 7.9 | load 89.69 | verify: verdict pass
+small trusted | wall 24.627 user+sys of all processes 22.7 + 3.0 | load 83.43 | verify: verdict pass
+small before | wall 23.138 user+sys of all processes 22.1 + 2.7 | load 74.53 | verify: verdict pass
+small walled | wall 21.902 user+sys of all processes 21.1 + 2.8 | load 67.68 | verify: verdict pass
+small trusted | wall 21.884 user+sys of all processes 21.3 + 2.7 | load 66.27 | verify: verdict pass
+small before | wall 22.706 user+sys of all processes 22.2 + 2.7 | load 64.06 | verify: verdict pass
+small walled | wall 23.216 user+sys of all processes 21.9 + 2.8 | load 65.24 | verify: verdict pass
+small trusted | wall 23.120 user+sys of all processes 22.2 + 2.7 | load 69.58 | verify: verdict pass
+tempo before | wall 61.242 user+sys of all processes 92.8 + 17.5 | load 73.66 | verify: verdict pass
+tempo walled | wall 62.520 user+sys of all processes 93.1 + 17.0 | load 67.32 | verify: verdict pass
+tempo trusted | wall 60.532 user+sys of all processes 90.4 + 22.6 | load 57.72 | verify: verdict pass
+tempo before | wall 80.708 user+sys of all processes 96.1 + 74.1 | load 74.82 | verify: verdict pass
+tempo walled | wall 57.319 user+sys of all processes 89.5 + 17.2 | load 63.87 | verify: verdict pass
+tempo trusted | wall 55.002 user+sys of all processes 87.8 + 17.2 | load 61.70 | verify: verdict pass
+tempo before | wall 55.278 user+sys of all processes 88.0 + 16.6 | load 61.17 | verify: verdict pass
+tempo walled | wall 50.619 user+sys of all processes 84.3 + 16.8 | load 51.74 | verify: verdict pass
+tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 | verify: verdict pass
+```
+
+- Programs lost, with `--project`: a proof that reads a file beside `P.lean` and `P/`, and one whose folder has links. Without a wall (macOS, Windows, many containers, Ubuntu 24.04 as it comes): every proof library of others, unless `--trust-proof-build` is given.
+- Open: the libraries of one package can change each other; a compiled file that is no valid Lean data (T-P6-474); after a trusted run, a process that the code left running; a second run builds everything again (T-P6-517); macOS (T-P6-550).
+- Regenerated artifacts: `.reports/tsl/verify/report.json` and the digest of the corpus report, again after the move onto main
+- Flakes: none
+- Deviations: none
+- Next: a23725fad9c9aea9e reviews it as a whole.
