@@ -18,14 +18,19 @@
  *
  * A pattern is a path. `*` stands for a part of one name, and a `/` at the end for everything in that folder.
  * A PATH THAT NO ROW KNOWS ASKS FOR EVERY CHECK. So a file that decides how everything runs has no row, on purpose: the lockfile, a
- * `package.json`, a `tsconfig`, `vitest.config.ts` (but see `CONFIG_ROWS`), `lakefile.toml`, `lean-toolchain`. And the corpus: 85 test
- * files and most check-steps read `fixtures/apps/`.
+ * `package.json`, a `tsconfig`, `vitest.config.ts` (but see `CONFIG_ROWS`), `lakefile.toml`, `lean-toolchain`, `patches/`. And the corpus: 98 test
+ * files and most check-steps read `fixtures/apps/`. The other data files have `DATA_READERS`.
  *
  * `main` turned red by a merge that this table let pass: a row is missing. Add it, and the change to tests/gate.test.ts.
  */
 import { existsSync, globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { checkProfile, excludedTests } from "./check-profile.mjs"
+
+/** The TSIR of the corpus programs. */
+const GOLDENS = "fixtures/golden/tsir/"
+/** The goldens of the first extractor, beside those in tsir/. */
+const FIRST_GOLDENS = ["elir.json", "map.json", "lean"].map((kind) => `fixtures/golden/*.${kind}`)
 
 export const ALWAYS = Symbol("every change")
 /** Everything but the documents of the plan. */
@@ -35,6 +40,53 @@ export const isPlan = (file) => /^\.(?:plan|tasks)\//.test(file) || file === "sp
 
 /** `vitest.config.ts` when only rows of its list of test files changed (`waitsForStress` in scripts/lib/stress-lane.mjs): 121 of 184 merges. */
 export const CONFIG_ROWS = "vitest.config.ts, rows only"
+
+const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${folder}/${name}.test.ts`)
+
+/**
+ * THE TEST FILES THAT READ A DATA FILE (T-P6-480), from the records of what each of them reads; the check-steps that do are rows of `CHECKS`.
+ * `scripts/check-gate-readers.mjs` compares this with the records after every full check, and is red when a reader is missing here.
+ */
+export const DATA_READERS = [
+  [GOLDENS, [
+    "features/ts_lean_drt.steps.test.ts",
+    ...named("packages/cli/test", "analyze-lean-replay drt drt-gate drt-nothing-compared effect-gate-corpus effect-oracle-drt golden-reader helper-ends lean-toolchain module-isolation pipeline schema-domain-report verify"),
+    ...named("packages/drt/test", "arbitrary"),
+    ...named("packages/front/test", "effect-adapter-golden externals-from-lowered-calls externals-params externals-register port-operation-contract"),
+    ...named("packages/smt/test", "names"),
+    ...named("packages/translate/test", "effect-data-channel effect-oracle eq-audit lean-names name-capture oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks"),
+    ...named("packages/tsir/test", "builtins-ref flows form-migration rest-migration version"),
+    ...named("tests", "drt-mutation-fresh drt-mutation-key drt-mutation-survivors id-grammar-callers pipe-12-lean-scripts"),
+  ]],
+  ...FIRST_GOLDENS.map((pattern) => [pattern, named("features", "authorization.steps idempotent_payment.steps transfer_invariants.steps")]),
+  ["fixtures/corpus/", named("tests", "pipe-11-lean-run")],
+  ["fixtures/ownership/", named("packages/front/test", "lib-anonymous-param ownership-corpus")],
+  ["fixtures/test262/", named("tests", "pipe-11-lean-run")],
+  // The foreign projects as they are; their census and their proofs are checks of their own.
+  ["fixtures/generality/tempo*/", named("packages/front/test", "overloaded-functions")],
+  ["fixtures/generality/std-semver*/", named("tests", "generality-proofs-step")],
+  [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
+  ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared module-isolation schema-domain-report verify")]),
+  ["spec/scripts/", named("tests", "check-dod-table pipe-11-lean-run")],
+  ["stryker.config*", named("tests", "run-check run-check-known-failures")],
+  ["stryker.config.skip.json", named("tests", "stryker-lean-skip")],
+  ["stryker.config.vitest.mjs", named("tests", "stryker-lean-skip")],
+]
+/** The same for files whose readers start no Lean: these checks wait for no build of it. */
+export const DOCUMENT_READERS = [
+  ["fixtures/DEVIATIONS.md", named("tests", "id-grammar-callers")],
+  ["Contracts/", named("tests", "contract-command")],
+  [".github/", named("tests", "nightly-workflow")],
+  [".reports/tsl/census/generality/", named("tests", "census-generality")],
+  [".reports/tsl/mutation-cost/", named("tests", "test-time-budget")],
+  ["spec/README.md", named("tests", "check-step-10-adapter check-step-10-plan-lint")],
+  ["spec/process/", named("tests", "check-dod-table")],
+  ["spec/subset/", named("tests", "run-check-known-failures")],
+]
+const readersOf = (table) => ({ paths }) => {
+  const files = runnable([...new Set(table.filter(([pattern]) => paths.some((file) => matchesAny([pattern], file))).flatMap(([, tests]) => tests))])
+  return files.length === 0 ? [] : [queued(vitest(...files))]
+}
 
 const vitest = (...args) => ["npx", "vitest", "run", ...args]
 const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...names]
@@ -122,7 +174,7 @@ export const CHECKS = [
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "packages/front/test/memo-in-tests.test.ts", "packages/front/test/src-memo-order.test.ts", "packages/translate/test/module-load-order.test.ts")],
+    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "tests/gates-on-the-repository.test.ts", "packages/front/test/memo-in-tests.test.ts")],
     why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity).",
   },
   {
@@ -151,12 +203,12 @@ export const CHECKS = [
     why: "The recorded TSIR the tests of the translator read is what the front end gives now. Stale: `--all`, and the handoff says what changed (red 718587e1f). It also stands for the suite of packages/translate when only packages/front changed.",
   },
   {
-    name: "outcomes", seconds: 175, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs"], reads: [...SOURCES],
+    name: "outcomes", seconds: 175, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", GOLDENS], reads: [...SOURCES],
     run: [steps("71-census-freshness", "71-tsir-determinism", "72-tsir-goldens", "73-assumptions")],
     why: "What the front end extracts, refuses and assumes, on the corpus and the qadi census.",
   },
   {
-    name: "emission", seconds: 32, builds: true, when: [FRONT, TSIR, TRANSLATE, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", "lean/TsLean/Examples/", "packages/translate/test/fixtures/loops/", "scripts/gen-loop-examples.mjs", "scripts/check-determinism*", "scripts/check-lean-determinism*", "scripts/lib/worker-result.mjs"], reads: [CLI],
+    name: "emission", seconds: 32, builds: true, when: [FRONT, TSIR, TRANSLATE, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", "lean/TsLean/Examples/", "packages/translate/test/fixtures/loops/", "scripts/gen-loop-examples.mjs", "scripts/check-determinism*", "scripts/check-lean-determinism*", "scripts/lib/worker-result.mjs", GOLDENS], reads: [CLI],
     run: [steps("53-loop-examples", "78-lean-determinism")],
     why: "The translator emits the loop examples as committed, the ones the library proves something about, and the corpus twice the same.",
   },
@@ -170,7 +222,7 @@ export const CHECKS = [
     why: "The first extractor gives the same twice. It reads src/ and the corpus, and a change of those asks for everything.",
   },
   {
-    name: "digest", seconds: 55, builds: true, when: [...ON_THE_CORPUS, "proof/", "fixtures/DEVIATIONS.md", "packages/cli/test/golden/"], reads: [...SOURCES, ".reports/tsl/", "fixtures/", "scripts/lib/"],
+    name: "digest", seconds: 55, builds: true, when: [...ON_THE_CORPUS, GOLDENS, "proof/", "fixtures/DEVIATIONS.md", "packages/cli/test/golden/"], reads: [...SOURCES, ".reports/tsl/", "fixtures/", "scripts/lib/"],
     run: [queued(vitest("packages/cli/test/verify.test.ts", "-t", "exits 0, writes a schema-valid report"))], within: "cli-suite",
     why: `The report counts every declaration of the Lean libraries, so a new lemma moves its digest (red 49d5dcb4b). Regenerate it with its §8 generator and say what moved. ${THROUGH_THE_CORPUS}`,
   },
@@ -180,15 +232,28 @@ export const CHECKS = [
     why: "Two tests of packages/cli pin what the front end and the translator make of a source together (red 05ec8e284).",
   },
   ...[
-    ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
+    ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, GOLDENS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs"], `The committed census of the foreign projects is what the pipeline gives now. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/"], `The proofs about the foreign projects hold for what the pipeline emits now. ${LEFT_TO_THE_SENTINEL}`],
-    ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
+    ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, GOLDENS, ...FIRST_GOLDENS, "fixtures/corpus/", "fixtures/ownership/", "fixtures/test262/", "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
     name: "foreign-extracts", seconds: 30, when: ["fixtures/generality/"], reads: SOURCES, run: [queued(vitest("packages/cli/test/extract-crash-freedom.test.ts"))],
     why: "It extracts the foreign projects.",
+  },
+  {
+    name: "data-readers", seconds: 300, builds: true, when: DATA_READERS.map(([pattern]) => pattern), reads: CODE, run: readersOf(DATA_READERS),
+    why: "The test files that read a changed golden or other data file. One that a suite of this gate runs too is not run twice: the second takes the record.",
+  },
+  {
+    name: "document-readers", seconds: 20, when: DOCUMENT_READERS.map(([pattern]) => pattern), reads: CODE, run: readersOf(DOCUMENT_READERS),
+    why: "The same for documents and lists: their readers start no Lean, so nothing waits for its build.",
+  },
+  {
+    name: "gate-readers", seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs"], reads: CODE,
+    run: [["node", "scripts/check-gate-readers.mjs", "--any"]],
+    why: "Every recorded reader of a data file is one that this table chooses. The full check asks it again after its tests, with a record of each.",
   },
   {
     name: "support-readers", seconds: 60, builds: true, when: ["packages/*/test/support/", "packages/drt/test/unknown-lean.ts"], reads: CODE,
@@ -266,7 +331,7 @@ export function leftToTheSentinel(paths, jobs) {
 }
 
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
-export const ALWAYS_IS_ENOUGH = [".harness/", ".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS]
+export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS, ".agents/", ".harness/", "AI-VISION.md", "PRD.md", "THIRD_PARTY_NOTICES.md", "VISION.md", "LICENSE"]
 
 /**
  * What a command of the repository writes, and the check that makes it again and compares: `null` when no check of the table does. Two changes of such

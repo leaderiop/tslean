@@ -503,7 +503,7 @@ async function main([source, ...rest]) {
     console.log(text.slice(text.indexOf("/**") + 4, text.indexOf("\n */")).replace(/^ \* ?/gm, ""))
     return 0
   }
-  if (source === undefined || rest.length > 0) {
+  if (source === undefined || rest.length > 0 || (source !== "-" && source.startsWith("-"))) {
     console.error("usage: node scripts/hand-mutants.mjs <list.json>   (- for standard input; --help says what the list holds)")
     return 2
   }

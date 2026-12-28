@@ -115,7 +115,7 @@ describe("the table (T-P6-385)", () => {
 
   it("a row about a fixture that deviates asks for the checks of the report, a row of the README for nothing more (T-P6-439)", () => {
     const names = (file: string) => pick([file]).filter(({ check }) => check.when !== ALWAYS).map(({ check }) => check.name)
-    expect(names("fixtures/DEVIATIONS.md")).toEqual(["lean-build", "digest", "report-claims"])
+    expect(names("fixtures/DEVIATIONS.md")).toEqual(["lean-build", "digest", "report-claims", "document-readers"])
     expect(names("fixtures/README.md")).toEqual([])
   })
 

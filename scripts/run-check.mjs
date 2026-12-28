@@ -68,6 +68,8 @@
  *        node scripts/run-check.mjs --tests-only [file|folder/...]   (PARTIAL: the vitest phase of the full check, with its records,
  *                                                                      of these test files; the daily run is never one of them)
  *        node scripts/run-check.mjs --step <name>...  (PARTIAL: the named check-step modules only)
+ *        node scripts/run-check.mjs --list           (the steps of the full check in their order; runs nothing)
+ * Another argument ends it at once with exit 2: a mistyped option must not start the full check.
  *
  * A PARTIAL run that succeeds exits 3, not 0, and prints a PARTIAL RUN banner: a green partial
  * run must never be read as `pnpm check` passing. TSL_PARTIAL_OK=1 turns that exit into 0 (agents' acceptance
@@ -707,6 +709,42 @@ async function vitestRun(runTmp, extraArgs, list) {
 // Main
 // ---------------------------------------------------------------------------
 
+/** What is wrong with the arguments, or null. `--vitest-only` hands all that follows it to vitest, which knows its own options. */
+function argumentProblem([mode, ...rest]) {
+  if (mode === undefined || mode === "--vitest-only") return null
+  if (mode === "--list") return rest.length === 0 ? null : `--list takes no argument, got ${rest[0]}`
+  if (mode === "--step" || mode === "--tests-only") {
+    const option = rest.find((name) => name.startsWith("-"))
+    return option === undefined ? null : `${mode} takes names, not the option ${option}`
+  }
+  if (mode === "--ratchet-report") return rest[0] !== undefined && (rest.length === 1 || (rest.length === 3 && rest[1] === "--errors")) ? null : "--ratchet-report takes <vitest.json> [--errors <file>]"
+  return `unknown argument ${mode}`
+}
+const badArgument = argumentProblem(process.argv.slice(2))
+if (badArgument !== null) {
+  console.error(`run-check: ${badArgument}; nothing was run\nusage: node scripts/run-check.mjs [--list | --step <name>... | --tests-only [file|folder/...] | --vitest-only [vitest argument...] | --ratchet-report <vitest.json> [--errors <file>]]`)
+  process.exit(2)
+}
+
+if (process.argv[2] === "--list") {
+  const modules = await discoverCheckSteps()
+  const nameOf = (step) => step.file.replace(/\.mjs$/, "")
+  const early = (kind) => EARLY_STEPS.filter((step) => step.kind === kind)
+  const names = [
+    ...modules.filter(({ number }) => number >= 10 && number <= 19).map(nameOf),
+    ...STATIC_PRE.map((file) => `static:${path.basename(file, ".mjs")}`),
+    ...early("contract").map((step) => `contract:${step.fixture.replace(/\.ts$/, "")}`),
+    ...[...early("check"), ...discoverTail()].map(checkName),
+    ...early("script").map((step) => `script:${path.basename(step.file).replace(/\.(mjs|ts)$/, "")}`),
+    "lake-build:EffectLean",
+    ...modules.filter(({ number }) => number < 10 || number > 19).map(nameOf),
+    "vitest",
+    "gate-readers",
+  ]
+  console.log(names.join("\n"))
+  process.exit(0)
+}
+
 const ratchetOnly = process.argv.indexOf("--ratchet-report")
 if (ratchetOnly !== -1) {
   // Judge a saved vitest JSON report against tests/known-failures.json and exit (used by the ratchet test).
@@ -833,5 +871,7 @@ await enterHeavyPhase(runTmp, originalTmp, slotDir, "full")
 await mustPass("lake-build:EffectLean", () => lakeBuild(["EffectLean"]))
 for (const step of heavySteps) await runCheckStep(step)
 await mustPass("vitest", () => runTests(runTmp))
+// The tests have just written what they read: does the gate before a merge choose each reader of a data file? (T-P6-480)
+await mustPass("gate-readers", () => run("node", ["scripts/check-gate-readers.mjs"]))
 
 finish(0)
