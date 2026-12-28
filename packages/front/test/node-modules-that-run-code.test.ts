@@ -245,6 +245,7 @@ const REFUSED: readonly Row[] = [
   { name: "an export that nobody decided, off a namespace", top: `import * as path from "node:path"`, body: "(path as any).laterName()" },
   { name: "such an export out of a pattern", top: `import * as path from "node:path"`, body: "const { laterName } = path as any; laterName()" },
   { name: "such an export of a module inside a module, out of a pattern", top: `import * as path from "node:path"`, body: "const { posix } = path as any; (posix as any).laterName()" },
+  { name: "a module by its default that another file exports", top: `import { q } from "./m.ts"`, body: "(q as any).laterName()", files: { "m.ts": `import q from "node:fs"; export { q }\n` } },
   { name: "a module whole that another file exports under another name", top: `import { q } from "./m.ts"`, body: "(q as any).laterName()", files: { "m.ts": `import * as p from "node:path"; export { p as q }\n` } },
   { name: "a module that nobody decided", top: `import { f } from "node:later"`, body: "f()" },
   { name: "import() of code in the specifier", body: `await import("data:text/javascript,2")` },
