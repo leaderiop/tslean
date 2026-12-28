@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/verify/report.json"
   - "spec/components/009-discriminated-unions.md"
   - "spec/components/015-jscollections-semantics.md"
