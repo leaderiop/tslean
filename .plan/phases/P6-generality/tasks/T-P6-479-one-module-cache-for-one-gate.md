@@ -92,3 +92,9 @@ A cache kept BETWEEN runs is decided against (OBJECTIVES, O3): it answered from 
 - **One doubt, refuted by a try on a7757afaa:** the target of an `import("x")` inside a shared module is on the list of a run that does not load it, with the shared modules and without; after its removal none of three files was reused, and only the one that loads it was red. The probe is not committed.
 - **Run by me:** that probe only. The counts are the author's; the eleven files ran on 8f8f47848 with these commits and not again after the move onto main.
 - **Open, not a condition:** the second new row (an entry that breaks off) was not seen red with a planted fault; the processor seconds of a gate before and after; the cause of the one red of 13:44.
+
+### 2026-12-28T23:35Z · obj-O3-375 · an entry that breaks off, seen red
+- The first of the two rows cuts the entry of a module now before its last statement: what is left is whole JavaScript with another result (7 and not 8). Vitest does not take it, since the mark that ends each entry is missing, and translates the module again.
+- **Seen red:** with the mark put back behind the cut code vitest takes the entry as it is, and the row fails with "expected 7 to be 8".
+- **No hash on reading is needed.** The mark is the last part of the text, written at once with the code, beside the entry's place and renamed after that. An entry that is changed later, its mark kept, ends the check by `intact`, which has a hash of each entry ("a wrong entry makes the check red").
+- `scripts/check-gate-readers.mjs --any` on 0f9c4d8eb: ok, nothing owed.

@@ -169,18 +169,20 @@ describe.runIf(linux)("shared modules", () => {
     expect(ahead).toEqual([clock, clock])
   })
   it.each<[string, (text: string) => string, object]>([
-    ["in its code is none: the module is translated again", (text) => text.slice(0, text.indexOf("const")), { runs: 1, record: { none: null } }],
-    ["behind its code is an error and not green", (text) => text.slice(0, -40), { record: { red: expect.any(String) } }],
+    // What is left is whole JavaScript with another result, so only the missing mark at its end tells it.
+    ["before the last statement is none: the module is translated again", (text) => text.slice(0, text.lastIndexOf("leaf += 1")), { runs: 1, record: { none: null } }],
+    ["in the mark behind its code is an error and not green", (text) => text.slice(0, -40), { record: { red: expect.any(String) } }],
   ])("an entry that breaks off %s", async (_, cut, end) => {
+    put(LEAF_SOURCE, 'import { deep } from "./deep.ts"\nexport let leaf = deep\nleaf += 1\n')
     const between = () => {
       const folder = path.join(root, ".tmp", left().find((name) => name.includes("-modules-"))!, "entries")
+      const entries = readdirSync(folder).map((name) => path.join(folder, name)).filter((file) => readFileSync(file, "utf8").includes("leaf += 1"))
+      expect(entries).toHaveLength(1)
       chmodSync(folder, 0o700)
-      const whole = readdirSync(folder).filter((name) => /const (?:leaf|deep) =/.test(readFileSync(path.join(folder, name), "utf8")))
-      expect(whole).toHaveLength(2)
-      for (const name of whole) writeFileSync(path.join(folder, name), cut(readFileSync(path.join(folder, name), "utf8")))
+      writeFileSync(entries[0]!, cut(readFileSync(entries[0]!, "utf8")))
       chmodSync(folder, 0o500)
     }
-    expect(await measured("", "  expect(leaf).toBe(7)", between)).toMatchObject(end)
+    expect(await measured("", "  expect(leaf).toBe(8)", between)).toMatchObject(end)
   })
   it("a red run is made again when a source changed, and only then", async () => {
     expect(await measured("", "  expect(leaf).toBe(8)")).toMatchObject({ runs: 1, record: { red: expect.stringContaining("expected 7 to be 8") } })
