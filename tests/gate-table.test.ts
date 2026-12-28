@@ -1,0 +1,236 @@
+import { spawnSync } from "node:child_process"
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+import { REGENERATED } from "../scripts/check-plan.mjs"
+import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+
+/** The table of the gate before a merge (T-P6-385). It asks this repository which files there are; the runner is tested in the other files of the gate. */
+
+const ROOT = path.resolve(import.meta.dirname, "..")
+const names = (...paths: string[]): string[] => pick(paths).map(({ check }) => check.name)
+const FIRST = ["documents", "plan-state", "static-steps", "guards", "source-readers", "source-rows"]
+
+describe("the table (T-P6-385)", () => {
+  it("every change runs the quick checks, and a change of the plan, of the evidence or of a row of the test lists nothing more", () => {
+    expect(names()).toEqual(FIRST)
+    expect(names(".harness/02-spec-writing/README.md", ".plan/TRACKER.md", ".tasks/decisions/D-1.md", "docs/a.md", ".reports/tsl/x.json", "fixtures/README.md", CONFIG_ROWS)).toEqual(FIRST)
+  })
+
+  it("a path no rule knows asks for every check, also beside a known one", () => {
+    // Those of `within` are run by the check that contains them.
+    const all = CHECKS.filter(({ within }) => within === undefined).map(({ name }) => name)
+    for (const file of ["vitest.config.ts", "pnpm-lock.yaml", "package.json", "packages/front/package.json", "packages/front/tsconfig.json", "lean-toolchain", "lakefile.toml", "src/cli.ts", "packages/new/src/index.ts", "fixtures/new/a.ts", "fixtures/apps/a.ts", "a file"]) {
+      expect(unknownPaths(["spec/README.md", file]), file).toEqual([file])
+      expect(names("spec/README.md", file), file).toEqual(all)
+    }
+  })
+
+  it("a name in the table is a name of the repository, no name is used twice, and `within` names a check", () => {
+    const all = CHECKS.map(({ name }) => name)
+    expect(new Set(all).size).toBe(all.length)
+    for (const { name, when, reads, within, why } of CHECKS) {
+      expect(why, name).not.toBe("")
+      if (within !== undefined) expect(all, name).toContain(within)
+      for (const pattern of [...(when === ALWAYS ? [] : when), ...(Array.isArray(reads) ? reads : []), ...ALWAYS_IS_ENOUGH.filter((entry) => entry !== CONFIG_ROWS)] as string[]) {
+        expect(existsSync(path.join(ROOT, pattern.split("*")[0]!.replace(/[^/]*$/, (tail) => (pattern.includes("*") ? "" : tail)))), `${name}: ${pattern}`).toBe(true)
+      }
+    }
+  })
+
+  it("each named test file and check-step is there, and each check-step but 68 has a row", () => {
+    const named = new Set<string>()
+    for (const { name, run } of CHECKS) {
+      for (const command of typeof run === "function" ? run({ paths: [], tasks: ["T-X-1"] }) : run) {
+        for (const word of command) {
+          if (/^(?:packages|tests|spec|scripts)\/.*\.(?:ts|mjs)$/.test(word)) expect(existsSync(path.join(ROOT, word)), `${name}: ${word}`).toBe(true)
+          if (/^\d\d-/.test(word)) named.add(`${word}.mjs`)
+        }
+      }
+    }
+    const steps = spawnSync("ls", [path.join(ROOT, "scripts/check-steps")], { encoding: "utf8" }).stdout.split("\n").filter((file) => /^\d\d-.*\.mjs$/.test(file))
+    // 68 runs in no gate (D-21); 89-unsound-programs is a test file of the translator's suite; 87 is a demo of the mutation runs.
+    expect(steps.filter((file) => !named.has(file))).toEqual(["68-test-time-budget.mjs", "87-mutation-demo-copy.mjs", "89-unsound-programs.mjs"])
+  })
+
+  it("a change of an input a check-step declares asks for that step, or for the comparison of the committed corpus it reads", async () => {
+    const declared = ["51-lake-tslean-tests", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "89-generality-proofs", "90-report-claims"]
+    for (const step of declared) {
+      const { inputs } = (await import(path.join(ROOT, "scripts/check-steps", `${step}.mjs`))) as { inputs: { files: string[] } }
+      const files = spawnSync("git", ["ls-files", "-z", "--", ...inputs.files.filter((file) => !file.includes("node_modules")).map((file) => `:(glob)${file}`), ...inputs.files.map((file) => `:(glob)${file}/**`)], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.split("\0").filter(Boolean)
+      expect(files.length, step).toBeGreaterThan(5)
+      const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))
+      expect(rows.length, step).toBe(1)
+      const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
+      // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs.
+      if (step.startsWith("88") || step.startsWith("89")) {
+        expect(left.filter((file) => !/^(?:packages\/\w+\/src|lean)\//.test(file)), step).toEqual([])
+        expect(rows[0]!.why, step).toContain("sentinel")
+        continue
+      }
+      if (step.startsWith("51")) expect(left, step).toEqual([])
+      for (const file of left) {
+        expect(file, step).toMatch(/^packages\/(?:front|translate)\/src\//)
+        const run = pick([file]).flatMap(({ check }) => (Array.isArray(check.run) ? check.run.flat() : []))
+        expect(run, file).toContain("74-corpus-lean")
+        if (file.startsWith("packages/front/")) expect(run, file).toContain("72-tsir-goldens")
+      }
+    }
+  })
+
+  /** The checks of the sentinel that were red since 2026-12-24 for a reason of the code: a merge that brought it, what it changed, the check that sees it. */
+  it.each([
+    ["bd2c6d424", "T-P6-135", ["packages/drt/test/tsrunner.test.ts"], "static-steps", "82-lean-seam"],
+    ["62bd1a1b7", "T-P6-164", ["packages/translate/src/convert.ts"], "guards", "tests/declaration-lens-guard.test.ts"],
+    ["49d5dcb4b", "T-P6-209", ["lean/TsLean/String.lean"], "digest", "packages/cli/test/verify.test.ts"],
+    ["4284993a1", "T-P6-154", ["packages/front/test/a.test.ts"], "static-steps", "65-mutation"],
+    ["05ec8e284", "T-P6-234", ["packages/translate/src/convert.ts"], "cli-pins", "packages/cli/test/scale-bound.test.ts"],
+    ["ffeb83b91", "T-P6-309", ["packages/translate/test/unsound-programs.test.ts"], "source-rows", "tests/suite-record.test.ts"],
+    ["464e4f6f1", "T-P6-258", ["packages/front/test/a.test.ts"], "source-readers", "tests/vitest-projects.test.ts"],
+    ["f493a8ad4", "T-P6-363", ["scripts/record-tsir.mjs"], "source-rows", "packages/front/test/receiver-mutation.test.ts"],
+    ["38d7bd4b3", "T-P6-296", ["packages/translate/src/convert.ts"], "plan-state", "tests/unsound-programs-open-tasks.test.ts"],
+    ["38d7bd4b3", "T-P6-363", ["packages/translate/test/a.ts"], "source-readers", "tests/test-tree-purity.test.ts"],
+    ["718587e1f", "T-P6-367", ["packages/front/src/extract.ts"], "recorded-tsir", "scripts/record-tsir.mjs"],
+    ["c66ee8e08", "T-P6-293", ["packages/front/test/a.test.ts"], "source-rows", "tests/suite-record.test.ts"],
+    ["49fc35ff4", "T-P6-361", ["packages/front/src/lower/expr/call.ts"], "source-readers", "packages/tsir/test/spread-calls.test.ts"],
+    ["in script-tests", "T-P6-429", ["packages/translate/src/operations.ts"], "guards", "tests/import-layers-translate.test.ts"],
+    ["planted by a reviewer", "T-P6-453", ["packages/front/src/extract.ts"], "source-readers", "packages/front/test/src-memo-order.test.ts"],
+    ["planted by a reviewer", "T-P6-453", ["packages/translate/src/operations.ts"], "source-readers", "packages/translate/test/module-load-order.test.ts"],
+  ])("red %s (%s) is seen before the merge", (_commit, _task, paths, name, word) => {
+    const { check, paths: own } = pick(paths).find((entry) => entry.check.name === name)!
+    const commands = typeof check.run === "function" ? check.run({ paths: own, tasks: ["T-X-1"] }) : check.run
+    expect(commands.flat()).toContain(word)
+  })
+
+  it("a document of fixtures/analyze-claims asks for what reads it, not for every check (T-P6-411)", () => {
+    const file = "fixtures/analyze-claims/drt-ran-nothing.json"
+    expect(unknownPaths([file])).toEqual([])
+    const names = pick([file]).filter(({ check }) => check.when !== ALWAYS).map(({ check }) => check.name)
+    expect(names).toEqual(expect.arrayContaining(["cli-suite", "features", "report-claims"]))
+    expect(names).not.toContain("front-suite")
+  })
+
+  it("a row about a fixture that deviates asks for the checks of the report, a row of the README for nothing more (T-P6-439)", () => {
+    const names = (file: string) => pick([file]).filter(({ check }) => check.when !== ALWAYS).map(({ check }) => check.name)
+    expect(names("fixtures/DEVIATIONS.md")).toEqual(["lean-build", "digest", "report-claims", "data-readers"])
+    expect(names("fixtures/README.md")).toEqual([])
+  })
+
+  it("a pattern is the whole path: no other folder, no deeper one, no other character for a dot", () => {
+    for (const file of ["old/packages/front/src/a.ts", "stryker.config.d/a.mjs", "tests-old/gate.test.ts", "fixtures/READMEXmd", "packages/front/srcs/a.ts"]) expect(unknownPaths([file]), file).toEqual([file])
+  })
+
+  it("a contained check does not run beside the one that contains it, and a check that starts Lean brings the build", () => {
+    expect(names("packages/tsir/src/a.ts")).toEqual(expect.arrayContaining(["digest", "cli-pins", "lean-build"]))
+    const withCli = names("packages/tsir/src/a.ts", "packages/cli/src/a.ts")
+    expect(withCli).toContain("cli-suite")
+    expect(withCli).not.toContain("digest")
+    expect(withCli).not.toContain("cli-pins")
+    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "gate-readers", "smt-suite"])
+  })
+
+  it("a check whose step builds what lean-build leaves out is marked: two such never build at once (T-P6-499)", () => {
+    const built = (command: readonly string[]): string[] => command.filter((step) => step.startsWith("lake-build:") || /^\d\d-lake-/.test(step))
+    const { run } = CHECKS.find(({ name }) => name === "lean-build")!
+    const before = built((run as string[][]).flat())
+    expect(before.length).toBeGreaterThan(4)
+    const compiling = CHECKS.filter((check) => check.name !== "lean-build" && Array.isArray(check.run) && built(check.run.flat()).some((step) => !before.includes(step))).map(({ name }) => name)
+    expect(compiling).toEqual(["library", "first-proofs"])
+    expect(CHECKS.filter((check) => "compiles" in check).map(({ name }) => name)).toEqual([...compiling, "changed-steps"])
+  })
+
+  const commandsOf = (name: string, ...files: string[]): string[][] => {
+    const { check, paths, everything } = pick(files).find(({ check: { name: own } }) => own === name)!
+    return typeof check.run === "function" ? check.run({ paths, tasks: ["T-X-1"], everything }) : check.run
+  }
+
+  it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "lean-build", "gate-readers", "cli-suite"])
+    const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
+    expect(suites.length).toBe(6)
+    for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])
+  })
+
+  it("what the merge waits for goes first in the queue, and the stress part, which it does not wait for, does not (T-P6-433)", () => {
+    const flags = (commands: readonly (readonly string[])[]) =>
+      commands.filter((command) => command.includes("scripts/heavy.mjs")).map((command) => command.slice(2, command.indexOf("--")).join(" "))
+    const all = CHECKS.flatMap(({ run }) => (typeof run === "function" ? [] : flags(run)))
+    expect(all.length).toBeGreaterThan(5)
+    expect(new Set(all)).toEqual(new Set(["--kind suite --train"]))
+    expect(flags(commandsOf("support-readers", "packages/translate/test/support/recorded-program.ts"))).toEqual(["--kind suite --train"])
+    expect(flags(FRONT_SUITE.first)).toEqual(["--kind suite --train --part first"])
+    expect(flags(FRONT_SUITE.stress)).toEqual(["--kind suite --part stress"])
+  })
+
+  it("each generated file names a check of the table, or none, and the checks it names cover the class of PROTOCOL §8 (T-P6-437)", () => {
+    const all = CHECKS.map(({ name }) => name)
+    for (const [file, name] of GENERATED) if (name !== null) expect(all, String(file)).toContain(name)
+    const artifacts = REGENERATED.map(({ glob }) => glob.replace("**", "x")).filter((file) => !file.endsWith("/TRACKER.md"))
+    expect(artifacts.length).toBeGreaterThanOrEqual(5)
+    expect(unjudged(artifacts, all)).toEqual([])
+    expect(unjudged([...artifacts, "packages/front/src/a.ts", "fixtures/README.md"], [])).toEqual(artifacts)
+    expect(unjudged([".reports/tsl/verify/report.json", ".reports/tsl/drt/pr.json"], all)).toHaveLength(2)
+    // `digest` runs inside the suite that contains it.
+    expect(unjudged(["packages/cli/test/golden/corpus.report.digest.json"], ["cli-suite"])).toEqual([])
+  })
+
+  it("a changed support file runs the tests of other packages that use it, also through another support file", () => {
+    const run = commandsOf("support-readers", "packages/translate/test/support/recorded-program.ts").flat()
+    expect(run).toEqual(expect.arrayContaining(["packages/cli/test/clock-reads.test.ts", "packages/cli/test/analyze.test.ts"]))
+    expect(run.filter((file) => /^(?:tests|packages\/translate)\//.test(file))).toEqual([])
+    expect(commandsOf("support-readers", "packages/drt/test/unknown-lean.ts").flat()).toContain("packages/translate/test/unknown-inspection.test.ts")
+    expect(names("lean/TsLean/Tests/Value.lean")).toContain("tsir-suite")
+    expect(names("lean/TsLean/Tests/Map.lean")).not.toContain("tsir-suite")
+  })
+
+  it("a changed script runs the tests that reach it: by its name, through an import, through a script that names it", () => {
+    const of = (...files: string[]): string[] => testsNaming(files)
+    expect(of("scripts/check-report-claims.mjs")).toEqual(expect.arrayContaining(["packages/cli/test/report.test.ts", "packages/cli/test/claims.test.ts"]))
+    expect(of("scripts/lib/check-slots.mjs")).toEqual(expect.arrayContaining(["tests/check-slots.test.ts", "tests/heavy-queue.test.ts", "tests/gate.test.ts"]))
+    // It is named there in a comment only.
+    expect(of("packages/cli/test/report.test.ts")).not.toContain("packages/cli/test/report-wide.test.ts")
+    // run-check.mjs names the reporter; no test does.
+    expect(of("scripts/lib/vitest-error-reporter.mjs")).toContain("tests/run-check.test.ts")
+    // The census imports a module that imports the pin.
+    expect(of("scripts/qadi-pin.mjs")).toContain("tests/census-generality-fresh.test.ts")
+    expect(of("tests/fixtures/mutation-policy/a/input.json")).toContain("tests/mutation-gate.test.ts")
+    // Nobody names it; written in two halves, or this file would.
+    expect(of(`scripts/${"nob"}ody.mjs`)).toEqual(["tests/check-dod-table.test.ts", "tests/check-step-10-adapter.test.ts", "tests/longest-first-order.test.ts", "tests/pipe-11-lean-run.test.ts"])
+    const run = commandsOf("script-tests", "scripts/check-plan.mjs", "tests/mutation-runner.test.ts", "tests/check-slots.test.ts")[0]!
+    expect(run.slice(0, 3)).toEqual(["node", "scripts/run-check.mjs", "--tests-only"])
+    expect(run).toEqual(expect.arrayContaining(["tests/check-plan.test.ts", "tests/check-slots.test.ts"]))
+    expect(run).not.toContain("tests/mutation-runner.test.ts")
+    // Without the files of the known failures, run-check.mjs finds these missing and is red.
+    const known = JSON.parse(readFileSync(path.join(ROOT, "tests/known-failures.json"), "utf8")) as { id: string }[]
+    expect(run).toEqual(expect.arrayContaining(known.map(({ id }) => id.split(" > ")[0])))
+    expect(commandsOf("script-tests", "scripts/check-plan.mjs", "pnpm-lock.yaml")[0]!.at(-1)).toBe("tests/")
+    // What the row runs is what the change edits, also when everything runs.
+    expect(commandsOf("changed-steps", "scripts/check-steps/87-mutation-demo-copy.mjs", "pnpm-lock.yaml").flat()).toContain("87-mutation-demo-copy")
+  })
+
+  it("a change of what starts Lean for every package runs the suites that go through it (290 test files read it)", () => {
+    expect(names("packages/cli/src/lean/source-scan.ts")).toEqual(expect.arrayContaining(["library", "cli-suite", "translate-suite", "drt-suite"]))
+    expect(names("packages/cli/src/report.ts")).not.toContain("translate-suite")
+  })
+
+  it("says which tests of other packages it leaves to the sentinel, and only when it leaves some", () => {
+    const left = (...paths: string[]): string[] => leftToTheSentinel(paths, pick(paths).map(({ check }) => check))
+    expect(left("packages/translate/src/a.ts")).toEqual([expect.stringMatching(/the tests of packages\/cli, packages\/drt, features\/ that use packages\/translate\/src,[^]*sentinel/)])
+    expect(left("packages/front/src/a.ts", "packages/cli/src/a.ts")).toEqual([expect.stringContaining("the tests of features/ that use packages/cli/src, packages/front/src,")])
+    expect(left("packages/front/test/a.test.ts", "scripts/gate.mjs", "lean/TsLean/Num.lean")).toEqual([])
+    expect(left("packages/translate/src/a.ts", "pnpm-lock.yaml")).toEqual([])
+  })
+
+  it("what makes a result old: a path of the row, a path nobody knows, but not a document of the plan", () => {
+    const old = (name: string, file: string): boolean => affecting(CHECKS.find((check) => check.name === name)!, [file]).length === 1
+    expect(old("outcomes", "packages/front/src/a.ts")).toBe(true)
+    expect(old("outcomes", "packages/smt/src/a.ts")).toBe(true) // of `reads` alone
+    expect(old("outcomes", "packages/front/test/a.test.ts")).toBe(false)
+    expect(old("outcomes", "pnpm-lock.yaml")).toBe(true)
+    expect(old("guards", ".plan/TRACKER.md")).toBe(false)
+    expect(old("guards", "docs/a.md")).toBe(true)
+    expect(old("plan-state", ".plan/TRACKER.md")).toBe(true)
+  })
+})
+
+// --- the runner, on fake checks --------------------------------------------

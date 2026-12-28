@@ -28,7 +28,7 @@ const NO_DATA = /^(?:packages\/[^/]+\/(?:src|test)|scripts|lean|proof|tests|feat
 export const NAMES_ONLY = new Map([
   ["tests/check-plan.test.ts", "git compares the whole worktree for it"],
   ["tests/load-flakes.test.ts", "git compares the whole worktree for it"],
-  ["tests/gate.test.ts", "it asks whether the paths of the table are there"],
+  ["tests/gate-table.test.ts", "it asks whether the paths of the table are there"],
   ["tests/step-record.test.ts", "it makes a hash of what the check-steps declare, and compares it with itself"],
 ])
 

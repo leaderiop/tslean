@@ -23,7 +23,7 @@
  * `package.json`, a `tsconfig`, `vitest.config.ts` (but see `CONFIG_ROWS`), `lakefile.toml`, `lean-toolchain`, `patches/`. And the corpus: 98 test
  * files and most check-steps read `fixtures/apps/`. The other data files have `DATA_READERS`.
  *
- * `main` turned red by a merge that this table let pass: a row is missing. Add it, and the change to tests/gate.test.ts.
+ * `main` turned red by a merge that this table let pass: a row is missing. Add it, and the change to tests/gate-table.test.ts.
  */
 import { existsSync, globSync, readFileSync } from "node:fs"
 import path from "node:path"
