@@ -93,3 +93,16 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 - Finding F2 of the review: `const d: (() => number) | undefined = () => Date.now()` was extracted, as a function, and is refused now, `TSL-E214`, with its reader (`TSL-E217`). It is loud, and accepted as a loss: such a constant is an optional value in Lean, and a constant has no place for the clock, which is a parameter of a function. No program of the repository has the form, so `compare-outputs` does not show it.
 - Finding F1, a function written in the constant that throws, is repaired in T-P6-351 (3a83c8f1e).
 
+
+### 2026-12-28T03:50Z · obj-O6 · review → review
+- Two losses are repaired, on `tsl/O6-optional-constant`, now at 46c78ad3b.
+- 5a72dec2f, another constant that reads the optional constant (`const e: F = d`, `[d]`, `{ f: d }`, `d!`): its initialiser has no place for a step that can fail. A constant that holds a function by its definition is read as `Option.get d rfl`, which Lean checks. The reviewer approved it in code.
+- 46c78ad3b, an optional constant on a cycle of functions: it was `TSL-E500`, and equals Node on the base. The entry above of 01:16Z says that such a constant stays a constant; that is no longer so. An arrow or a function expression declared at `F | undefined` is a function of the module, as on the base, and each read of it has the function's type (`lowerIdentifier`). A read that TypeScript types as only `undefined` or `null` is `TSL-E116`; on the base Lean rejected the module there.
+- That also takes back the loss of finding F2: a constant that reads the clock is extracted when it is called.
+- New with it: a function of the module under a cast or `!` writes no assumption marker (`assume-cast.ts`), so `const e = five as Wide` is accepted where it was `TSL-E502`, and the conversion at the place decides. A wider parameter is `TSL-E512`. The assumption stays in the TSIR.
+- Acceptance: `packages/translate/test/optional-constant-of-an-arrow.test.ts` → 7 passed; 44 functions at three arguments, Node against Lean. 16 test files on constants, casts and guards → 170 passed, 2 failed, both in `name-capture.test.ts`, which asks for recordings of `unsound-programs` and `false-theorems` that this old base lacks. It also found a bare `rfl` in the output, which a function of that name would have taken; it is `_root_.rfl` now, with a row. Static steps 12, 60, 70, 82, 83, 84 → ok.
+- Outputs: `compare-outputs: 1 of 668 programs changed (outcome 1, TSIR 0, Lean 1); 0 new, 0 gone; 1 without an end on both sides; 3a83c8f1e → worktree`, run on 5a72dec2f; the one is the fixture. Not run on 46c78ad3b.
+- Probes: 7 mutants of 46c78ad3b, run by hand over 84 small programs in Lean: 6 killed. The survivor leaves out the question whether the name is a function's, and no program I tried tells the two apart: the translator asks the declared type of a constant.
+- Regenerated artifacts: one recording. Flakes: none. Evidence: this entry.
+- Open: after the rebase onto the final head of the second train, once: `compare-outputs`, `record-tsir --check`, the affected files.
+- Next: a review of `git diff 5a72dec2f 46c78ad3b`.
