@@ -104,3 +104,7 @@ Tried with a library of one module, Lean 4.34.0, Linux 7.2 (Fedora 44). Its buil
 - Packages are fetched in a step of its own before the build, behind its own wall, with the network open. If that grows, it becomes a task.
 - The reading of the compiled files is T-P6-474.
 - It is built on the landed T-P6-465. T-P6-467 comes first.
+
+### 2026-12-28T09:28Z · obj-O1 · two more decisions of the coordinator
+- A second user for root in a container is not built: it is no real wall and would only look like one. The spec and the docs name the limit; `auto` says "built without isolation", `required` refuses with the reason and what to do.
+- A `lakefile.lean` and the fetching of packages are T-P6-491. Until it lands, a run with such a package, or with one that is not there yet, claims no isolation, and `required` builds nothing.
