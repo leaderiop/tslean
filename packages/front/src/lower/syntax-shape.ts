@@ -145,7 +145,8 @@ const STORES_IT_TOO: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarEqualsT
 export function takesAFunction(access: Node): boolean {
   if (!isAssignmentTarget(access)) return false
   const store = outermost(access).parent as unknown as Node & { readonly operatorToken: Node; readonly right: Node }
-  if (store.kind !== SyntaxKind.BinaryExpression) return true
+  // In a pattern the right side is only the default: `[o.m = 0] = [f]` stores `f`.
+  if (store.kind !== SyntaxKind.BinaryExpression || isAssignmentTarget(store)) return true
   if (KEEPS_ITS_OPERANDS.has(store.operatorToken.kind)) return false
   const value = strip(store.right)
   return !(value.kind === SyntaxKind.BinaryExpression ? KEEPS_ITS_OPERANDS.has((value as unknown as { readonly operatorToken: Node }).operatorToken.kind) : NO_FUNCTIONS.has(value.kind))
