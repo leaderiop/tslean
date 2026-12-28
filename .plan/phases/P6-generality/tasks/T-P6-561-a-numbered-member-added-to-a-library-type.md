@@ -3,7 +3,7 @@ id: T-P6-561
 title: "A member with a number for a name, added to a library type, is read as if it were there"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T20:01Z
 size: S
@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/expr/index-read.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/library-added-element.test.ts"
   - "spec/changes/CCR-EL-561.md"
   - "spec/components/008-tsl-diagnostics.md"
@@ -54,3 +55,14 @@ Both are extracted under `noUncheckedIndexedAccess`.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T20:45Z · obj-O9 · ready for review at c4f066090
+- Branch `tsl/T-P6-561`, two commits on `tsl/T-P6-544` (acc30e90d).
+- **What changed.** `refuseAddedElement` (`member-sources.ts`) asks who declares the member of the key: an element access whose key is a number, its text, a constant or a type of literals, and each place of an array pattern (`stmt.ts`). A member that only the program or a package declares is refused `TSL-E214` by the key and the file. An element read of a number or a boolean is refused too: only an added index signature types it, and the translator refused it before (`TSL-E500`).
+- **Rows** in `library-added-element.test.ts`, 20 refused reads: on the code before, 18 are extracted (`declare global`, an interface that the library's extends, and a package were seen up to the first of the three). `s[0]` of a string was typed `"a"` after `interface String { 0: "a" }`.
+- **Named members** are refused already (T-P6-206): `s.first`, `s["first"]`, `m.size2`, `Math.TAU`, `Number.BIG` and others, tried by hand.
+- **Found by the recordings:** the first version also refused `x[0]` after a predicate that claims `ReadonlySet<string> & { readonly 0: string }`. That adds nothing to the library, and the translator refuses the claim. It is judged as before, with a row.
+- **Hand mutants:** 9, all killed at the end; four lived first, which removed one needless guard and gave three rows.
+- **Run:** 1,607 tests with the panic sweep; `record-tsir --all`: no recording changes; tsc, `source-readers`, `source-rows`, `check-gate-readers` green. No whole suite, and no separate count over the projects: the recordings stand for it.
+- **Not touched:** a write to such an element (`xs[5] = 1`), which claims nothing about what is read.
+

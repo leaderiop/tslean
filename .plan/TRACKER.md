@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 207 |
 | `claimed` | 34 |
-| `in-progress` | 5 |
+| `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 19 |
+| `review` | 20 |
 | `done` | 786 |
 | `dropped` | 26 |
 | **total** | **1092** |
@@ -1034,7 +1034,7 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-558](phases/P6-generality/tasks/T-P6-558-nothing-ran-is-not-green.md) | A gate that ran nothing says so, with an exit code that is not green | process | S |  | T-P6-551 |  | `review` | obj-O2 |
 | [T-P6-559](phases/P6-generality/tasks/T-P6-559-exit-listeners-are-not-handed-process.md) | Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt | drt | S |  | T-P6-540 |  | `todo` | — |
 | [T-P6-560](phases/P6-generality/tasks/T-P6-560-a-type-that-lies-hands-a-constant-on.md) | A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type | front | M | ★ | T-P6-522 |  | `claimed` | obj-O1 |
-| [T-P6-561](phases/P6-generality/tasks/T-P6-561-a-numbered-member-added-to-a-library-type.md) | A member with a number for a name, added to a library type, is read as if it were there | front | S |  | T-P6-544 |  | `in-progress` | obj-O9 |
+| [T-P6-561](phases/P6-generality/tasks/T-P6-561-a-numbered-member-added-to-a-library-type.md) | A member with a number for a name, added to a library type, is read as if it were there | front | S |  | T-P6-544 |  | `review` | obj-O9 |
 | [T-P6-562](phases/P6-generality/tasks/T-P6-562-a-comparison-that-skips-says-so.md) | compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed | process | S | ★ | — |  | `in-progress` | obj-O7 |
 | [T-P6-563](phases/P6-generality/tasks/T-P6-563-a-script-file-has-no-globals-for-node.md) | What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there | front | S | ★ | T-P6-546 |  | `claimed` | obj-O1-a091 |
 | [T-P6-564](phases/P6-generality/tasks/T-P6-564-test-workers-are-processes.md) | All test workers of a check are threads of one process and wait for its memory lock: the spawning files get processes | process | S | ★ | — |  | `claimed` | obj-O3-375 |
