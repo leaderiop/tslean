@@ -245,6 +245,19 @@ function checkDirective(file: SourceFile): { readonly enabled: boolean; readonly
   return directive
 }
 
+/** TSL-E002 at the tsconfig (T-P6-541): `noCheck` switches the checker off for every file, as `@ts-nocheck` does for one
+ * (TSL-E008), so no type of the project is evidence. */
+function noCheckOptionErrors(options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  if (options.noCheck !== true) return []
+  return [{
+    code: "TSL-E002",
+    category: "error",
+    message: "Required compiler option disabled: noCheck is on, so the checker reports no type error in any file and its types are not evidence.",
+    span: configSpan(tsconfig, repoRoot),
+    hint: 'Remove "noCheck": true from tsconfig.json, and from what it extends, and fix what the checker reports.',
+  }]
+}
+
 const JAVASCRIPT = /\.[cm]?jsx?$/
 
 /** At most this many files are named in a message (the rest are counted). */
@@ -438,6 +451,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       errors: [
         ...outsideError,
         ...strictErrors,
+        ...noCheckOptionErrors(options, tsconfig, repoRoot),
         ...javaScriptErrors,
         ...uncheckedSources,
         ...partitioned.errors.map((diagnostic) => errorFromTypeScript(diagnostic, program, repoRoot, tsconfig)),

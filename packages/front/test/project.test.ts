@@ -25,7 +25,8 @@ function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
 
-function temporaryProject(source: string, compilerOptions: Readonly<Record<string, unknown>>): {
+/** `extended`: the options of the files that the tsconfig extends, each by the one before it. */
+function temporaryProject(source: string, compilerOptions: Readonly<Record<string, unknown>>, extended: ReadonlyArray<Readonly<Record<string, unknown>>> = []): {
   readonly repoRoot: string
   readonly tsconfig: string
 } {
@@ -33,10 +34,12 @@ function temporaryProject(source: string, compilerOptions: Readonly<Record<strin
   tempDirectories.push(repoRoot)
   mkdirSync(`${repoRoot}/src`)
   writeFileSync(`${repoRoot}/src/input.ts`, source, "utf8")
+  const above = (i: number) => (i < extended.length ? { extends: `./base${i}.json` } : {})
+  extended.forEach((options, i) => writeFileSync(`${repoRoot}/base${i}.json`, programConfig({ ...above(i + 1), compilerOptions: options })))
   const tsconfig = `${repoRoot}/tsconfig.json`
   writeFileSync(
     tsconfig,
-    `${programConfig({ compilerOptions, files: ["src/input.ts"] })}\n`,
+    `${programConfig({ ...above(0), compilerOptions, files: ["src/input.ts"] })}\n`,
     "utf8",
   )
   return { repoRoot, tsconfig }
@@ -198,6 +201,31 @@ describe("TypeScript project loader", () => {
     expect(errors).toEqual([
       expect.objectContaining({ code: "TSL-E002", message: "Required compiler option missing: strict must be enabled." }),
     ])
+  })
+
+  // T-P6-541: the checker is off for every file, so `const n: number = "x" as string` was extracted as a number.
+  it.each([
+    ["in the tsconfig", { noCheck: true }, []],
+    ["through extends", {}, [{ noCheck: true }]],
+    ["through two extends", {}, [{}, { noCheck: true }]],
+  ])("refuses noCheck %s with TSL-E002", (_title, own, files) => {
+    const project = temporaryProject('export const n: number = "x" as string\n', { strict: true, noEmit: true, types: [], ...own }, files)
+    expect(withProject(project, ({ errors }) => errors)).toEqual([{
+      code: "TSL-E002",
+      category: "error",
+      message: "Required compiler option disabled: noCheck is on, so the checker reports no type error in any file and its types are not evidence.",
+      span: { file: "tsconfig.json", start: 0, end: 0, line: 1, column: 1 },
+      hint: 'Remove "noCheck": true from tsconfig.json, and from what it extends, and fix what the checker reports.',
+    }])
+  })
+
+  it("admits noCheck that is off, also over an extended one that is on, and names it after the strict family", () => {
+    const base = [{ noCheck: true }]
+    const codes = (source: string, options: Readonly<Record<string, unknown>>, files: ReadonlyArray<Readonly<Record<string, unknown>>> = []) =>
+      withProject(temporaryProject(source, { strict: true, noEmit: true, types: [], ...options }, files), ({ errors }) => errors.map(({ code, message }) => `${code} ${/noCheck|noImplicitAny|TS\d+/.exec(message)?.[0]}`))
+    expect(codes("export const n = 1\n", { noCheck: false })).toEqual([])
+    expect(codes('export const n: number = "x" as string\n', { noCheck: false }, base)).toEqual(["TSL-E001 TS2322"])
+    expect(codes("export const n = 1\n", { noImplicitAny: false }, base)).toEqual(["TSL-E002 noImplicitAny", "TSL-E002 noCheck"])
   })
 
   // The P6 judge-panel probe (.tmp/p6dec/sncexp): before T-P6-26 this project extracted ("1 declarations,
