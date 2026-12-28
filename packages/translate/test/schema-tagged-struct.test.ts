@@ -60,7 +60,7 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     // Narrowing residues (`tuVal`'s fall-through) are their own subset
     // unions; the FULL tag set is the alias's union only.
     const full = unions.filter((u) => u.k === "union" && u.variants.length === 4)
-    expect(full.map((u) => [u.id, u.k === "union" ? u.variants.map((v) => v.tag) : []])).toEqual([[`t:${INPUT}#TU`, ["\uD800", "B", "\uFEFFc", "a\"b,c"]]])
+    expect(full.map((u) => [u.id, u.k === "union" ? u.variants.map((v) => v.tag) : []])).toEqual([[`t:${INPUT}#TU`, ["\uD800", "a\"b,c", "B", "\uFEFFc"]]])
     for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade", "wuOf", "wuVal", "nuOf", "nuVal", "suOf", "suVal", "cuOf", "cuVal"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     const index = indexProgram([mod])
     const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))

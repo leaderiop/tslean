@@ -199,7 +199,7 @@ files. It is not used.
 
 | What | Order |
 | --- | --- |
-| the variants of a union that an alias of the module declares | as the alias writes them; the members that one type of the alias brings (`Exclude<U, A>`, another alias) by name |
+| the variants of a union that an alias of the module declares | as the alias writes them; the members that one type of the alias brings (`Exclude<U, A>`, another alias, `typeof S.Type` of a schema) by name |
 | the variants of any other union (at a parameter, a field, an inferred result, in an alias of a namespace) | by name |
 | the fields of an interface or a class that extends others | its own first, then those of its bases, in the order `extends` names them |
 | the fields of an interface that several declarations of one file give | in the order of the declarations; in two files, by name |

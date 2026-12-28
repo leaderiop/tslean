@@ -162,7 +162,7 @@ describe("emissions that did not elaborate are emitted or refused, located (T-P2
     const mod = moduleOf(TAGGED)
     const plain = `t:${TAGGED}#Plain`
     const boom = `t:${TAGGED}#BoomsBoom`
-    const rebuilt = /tsAs_Boom e\)\.getDM[^\n]*\n\s*return \(\{ _tag := \(TsLean\.JsString\.ofUtf16 "Boom"\), n := e_Boom_\d+\.n \} : [^)]*Record_Plain\)\.n/
+    const rebuilt = /tsAs_Boom e\)\.getDM[^\n]*\n\s*return \(\{ n := e_Boom_\d+\.n, _tag := \(TsLean\.JsString\.ofUtf16 "Boom"\) \} : [^)]*Record_Plain\)\.n/
     expect(boomNText(mod, (d) => d)).toMatch(rebuilt)
     const fieldsOf = (id: string, f: (fields: Extract<TsirTypeDecl, { k: "record" }>["fields"]) => Extract<TsirTypeDecl, { k: "record" }>["fields"]) => (d: TsirTypeDecl): TsirTypeDecl =>
       d.id === id && d.k === "record" ? { ...d, fields: f(d.fields) } : d
