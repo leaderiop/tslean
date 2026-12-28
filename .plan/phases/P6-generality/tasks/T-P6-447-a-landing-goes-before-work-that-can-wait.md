@@ -27,6 +27,8 @@ touches:
   - "tests/gate.test.ts"
   - "tests/suite-record.test.ts"
   - "tests/run-check-known-failures.test.ts"
+  - "tests/vitest-projects.test.ts"
+  - "tests/test-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
