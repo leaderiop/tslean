@@ -3,7 +3,7 @@ id: T-P6-448
 title: "A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T23:43Z
 size: M
@@ -116,3 +116,37 @@ Branch `tsl/T-P6-448-large-types`, on T-P6-435. `lean` 4.34.0 alone, nice 19, on
 - Targeted tests: `translate` 3 files, `drt` 4, `smt` 11, `cli/analyze`, the import layers; `typecheck:packages` and the front hygiene. No whole suite and no full check (PROTOCOL §9.2).
 - Open: a query that does use a record of 14 levels or more can take Z3 longer than its own time limit (a comparison of two fields of 14 levels, written by hand, was stopped after 60 s). `spell` above. Neither is in this task.
 - `touches` lacks these files too, for the amendment: `packages/smt/src/encode.ts` (T-P6-435 has it), `packages/smt/test/{encode,replay-inputs,string-bound}.test.ts` and `spec/`.
+
+### 2026-12-28T02:11Z · obj-O7 · the limit of the entries before this one was wrong; handoff, head 46f04ea26, for a868d9042a7000864
+Branch `tsl/T-P6-448-large-types`, on T-P6-435 (7fdb9105d), T-P6-410 and `tsl/train-second` at 246e88e77. It is rebased once more on the final head of that train.
+
+**What was wrong.** 1,179,645 parts came from functions that take the type and also return it. A function that only takes it builds 1,572,863, so eb9270cb4 would have refused programs that build. Measured again on the text that the translator emits, Lean 4.34.0, parts of the largest type that builds / the smallest that does not:
+
+| Where the type stands | Pairs | Functions |
+| --- | --- | --- |
+| a parameter | 1,572,863 / 2,097,151 | 131,072 / 262,144 |
+| a list as a parameter | 1,179,647 / 1,572,863 | 131,072 / 262,144 |
+| a field of a record | 589,823 / 1,048,575 | 262,144 / 262,144: it builds as the second field and fails as the first |
+| parameter and result | 589,823 / 1,048,575 | 65,536 / 131,072 |
+
+Pairs with a function in them, functions of pairs, and options of functions build at 15 levels in the four places; the front end refused the deeper ones that were tried (`TSL-E118`, its bound on nesting).
+
+**What it does now.**
+- Over 2,097,150 parts a declaration is refused before Lean is asked. No chain of that size or more built in any place.
+- Below it Lean decides. When a build of `verify --project` or of the oracle of `analyze` fails with a limit that Lean counts (heartbeats, `maxRecDepth`), the declaration at that place is refused (`TSL-E500`, with Lean's message), what uses it is refused with it, and the project is translated and built again (`gave-up.ts`, `runSteps`). Any other error, the kernel's `deep recursion detected` and a time limit in seconds stay failures. The corpus is never retried. A build that passes takes the same way as before.
+- A proof that names a refused declaration says so, with code and reason, for every refusal. The verdict is `fail`, as before, and no theorem of that proof file is reported.
+
+**Seen with real Lean** (`packages/cli/test/gave-up.test.ts`): 17 levels of functions taken and returned. The function and its caller in another module are refused; a type that only it uses, and the two other functions, keep their answers; two theorems about those are PROVEN; theorems about the refused two fail with the reason. `analyze` on the same program replays both other functions in Lean, which agrees. `large-types.test.ts` has one type below and one above for six pairs of kind and place.
+
+**`compare-outputs` and `shared-types`.** It cannot compare that program: `spell` in `scripts/lib/output-worker.mjs` writes a shared type once for each path, 2^30 times. By hand, limit off against on: 37 of its 93 declarations are refused, all in `deep.ts`. `pairedWith` has about 10^8 parts, the others about 2 · 10^9:
+- types: `SumT`, `SumN`, `Sum`, `Holder`, `HoldK`, `HoldP`, `RecordA`, `RecordByNameNRecT`, `RecordManyValue`, one instance of `Box`;
+- functions: `apply`, `both`, `box`, `built`, `claimed`, `claimedHolder`, `claimedSame`, `copied`, `counted`, `first`, `flat`, `generic`, `guarded`, `held`, `kept`, `last`, `lastIndex`, `listed`, `mapped`, `pairedWith`, `pick`, `sum`, `swap`, `updated`, `widened`, one instance each of `keep` and `same`.
+
+Proof for two of them that Lean did not end before: `swap` alone gave no output in 564 s, `pick` alone none in 498 s, with 9.8 GB resident at the last look. A SIGTERM ended both; it was not from my time limit of 600 s, and I do not know who sent it.
+
+**The queries of `analyze`, old encoder against new**: 668 projects, 16,958 functions, unrolling 3. 11,961 have the same scripts; 4,997 differ only by record declarations that are left out. Those were solved with both: every answer is the same (kind, depth, exactness, reason).
+
+**Checks.** Passed: `large-types`, `gave-up` (both), `shared-types`, `pipeline`, `module-isolation`, `oracle-build`, `verify`, `drt`, `cross-module-ref`, `translation`, the import layers, 4 files of `smt` and 2 of `drt`; typecheck, both import checks, front hygiene. Of 17 more mutants 16 are killed; `oracle-forever` survives and is equivalent, for a refused declaration is not emitted and so not named again. Two of them survived at first: one was too weak and has a sharper form, one has a row now.
+Not run: `compare-outputs` and `record-tsir --check` on this head (once, on the final head of the train), whole suites, a full check.
+
+**Open.** A failed declaration costs up to a minute on a busy machine, then a second build. The `touches` of this task lack the files that other tasks hold; the list grows by `packages/cli/src/corpus.ts`, `packages/cli/src/pipeline/{drt-corpus,locate,oracle-build,steps,target,verify}.ts`, `packages/cli/test/{gave-up,module-isolation,oracle-build,pipeline}.test.ts`, `packages/translate/src/{gave-up,index}.ts`, `packages/translate/test/gave-up.test.ts` and `vitest.config.ts`.

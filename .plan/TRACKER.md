@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 47 |
+| `claimed` | 45 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 6 |
+| `review` | 8 |
 | `done` | 701 |
 | `dropped` | 21 |
 | **total** | **980** |
@@ -908,7 +908,7 @@ Sizes: S = 435, M = 395, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-432](phases/P6-generality/tasks/T-P6-432-a-dictionary-with-a-prototype-of-its-own.md) | `d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so | front | M | ★ | T-P6-421, T-P6-440 |  | `claimed` | obj-O9 |
 | [T-P6-433](phases/P6-generality/tasks/T-P6-433-the-idle-processor-decides-how-many-suites-run.md) | Six suites waited while 58 % of the processor was idle, because one suite only may run beside a full check: the idle processor and the memory decide, up to the number of runs the idle rule can carry | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-434](phases/P6-generality/tasks/T-P6-434-one-function-per-question-to-an-unknown.md) | One corpus function per question to an `unknown` value, so that Node and Lean are compared on each | drt | M | ★ | T-P6-412, T-P6-421 |  | `claimed` | obj-O9 |
-| [T-P6-435](phases/P6-generality/tasks/T-P6-435-no-run-ends-in-a-stack-overflow.md) | Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before | translate | M |  | T-P6-410 |  | `claimed` | obj-O7 |
+| [T-P6-435](phases/P6-generality/tasks/T-P6-435-no-run-ends-in-a-stack-overflow.md) | Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before | translate | M |  | T-P6-410 |  | `review` | obj-O7 |
 | [T-P6-436](phases/P6-generality/tasks/T-P6-436-the-tracer-does-not-read-a-path-again.md) | 95 % of the calls the tracer looks at say what its log already holds, and it resolves their paths again each time: it skips a call it has recorded, as long as no name has changed since | process | M |  | T-P6-420 |  | `todo` | — |
 | [T-P6-437](phases/P6-generality/tasks/T-P6-437-the-gate-follows-main.md) | gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges | process | S |  | T-P6-418, T-P6-433 |  | `done` | obj-O3-375 |
 | [T-P6-438](phases/P6-generality/tasks/T-P6-438-intersection-narrows-a-field.md) | An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }` | front | M |  | T-P6-413 |  | `claimed` | obj-O5 |
@@ -921,7 +921,7 @@ Sizes: S = 435, M = 395, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `claimed` | obj-O5 |
 | [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-447](phases/P6-generality/tasks/T-P6-447-a-landing-goes-before-work-that-can-wait.md) | Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
-| [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `claimed` | obj-O7 |
+| [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `review` | obj-O7 |
 | [T-P6-449](phases/P6-generality/tasks/T-P6-449-mutating-member-taken-by-a-pattern.md) | A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })` | front | S | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-450](phases/P6-generality/tasks/T-P6-450-tuples-as-structures.md) | A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end | translate | L |  | T-P6-382, T-P6-412, T-P6-413, T-P6-426, T-P6-448 |  | `todo` | — |
 | [T-P6-451](phases/P6-generality/tasks/T-P6-451-a-field-name-read-as-ours.md) | A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null` | front | S | ★ | — |  | `done` | obj-O1-rev-430 |

@@ -3,7 +3,7 @@ id: T-P6-435
 title: "Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T21:55Z
 size: M
@@ -75,10 +75,10 @@ Not measured yet: a ring of types where each has a function-typed member. `decla
 4. Look for the depth at which the TypeScript checker and Lean give up on these shapes. What they cannot take is a diagnostic at the declaration.
 
 ## Acceptance criteria
-- [ ] Tests, red before: each shape at a size that overflows today, in seconds; the last constant below the budget keeps its value, the first one past it is refused at its name, and the other declarations are emitted
+- [x] Tests, red before: each shape at a size that overflows today, in seconds; the last constant below the budget keeps its value, the first one past it is refused at its name, and the other declarations are emitted
 - [ ] The largest constant that is accepted elaborates in Lean
 - [ ] `node scripts/compare-outputs.mjs`: no program changed; `record-tsir.mjs --check` equal
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -94,3 +94,12 @@ Not measured yet: a ring of types where each has a function-typed member. `decla
 ### 2026-12-27T23:55Z · obj-O7 · amended
 - `touches` gains `packages/smt/src/encode.ts` and its test: `stringBound` took every path through a shared type, so `analyze` did not end on `shared-types/deep.ts` (on the coordinator's order). What `drt`, `verify` and `defaultOf` do on such a type is T-P6-448.
 - It also gains the files of the evaluator that nobody else holds and the two workers of the tests. Those named in the entry before this one are still held by others.
+
+### 2026-12-28T02:11Z · obj-O7 · claimed → review, head 7fdb9105d
+Branch `tsl/T-P6-435-flat-walks`, four commits on T-P6-410 (cae98a7d3), which is on `tsl/train-second` at 246e88e77. It is rebased once more on the final head of that train. No reviewer is named yet.
+- The evaluation of a constant, the walk over function literals, the marks of a ring of types and `stringBound` keep what waits in a list. The budget alone refuses a constant.
+- A record read at two types is judged at each of them: the first form of the walk remembered it by its value only.
+- Mutants, on the base before the rebase: 13, of them 10 killed, one by its time limit. The survivors: `smt-span` changes only the speed; `within-always` is a condition of main that moved; `isof-memo-by-value-only` cannot be reached, for a `false` ends the walk. One more, the memo without the type, is killed by a new row.
+- On this head: 212 tests in `long-programs`, `constant-depth`, `mutation-convert`, `no-prototype` and `string-bound`, and 618 in the users of `foreign-writes.ts` and the constants. Typecheck, builtin ids, both import checks, front hygiene.
+- Only on the old base 032ccb662: `record-tsir --check`, 441 recordings equal, and `compare-outputs`, 0 of 660 programs changed and one without an end on both sides. Both are run once more on the final head, so their criterion is open. Whole suites and a full check were not run.
+- Found and not repaired here: two rings of 1,000 types still overflow the walks over pairs of types (`ownership/exact.ts`, `callback-arguments.ts#landings`, `wider-record.ts#widerRecordFlow`), and `external-reads.ts#sourcesOf` recurses. `functionOf` in `own-parameters.ts` is quadratic (1,000 aliases take 27 s), and so is `functionUses` for literals that call the one before (1,000 take 5 s).
