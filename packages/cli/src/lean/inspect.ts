@@ -114,11 +114,9 @@ def withToolchainExtensions (here env : Environment) : IO Environment := do
     env := ext.toEnvExtension.modifyState (asyncMode := .sync) env fun own => { own with state }
   return env
 
-/-- \`env\` with three things only of what the modules of a library say of their
+/-- \`env\` with two things only of what the modules of a library say of their
 constants:
 
-- where a declaration is (\`declRangeExt\`): it is reported as a line and says
-  nothing of what the declaration is;
 - which type is a structure: what else there is to know of it comes from the
   kernel's constants (\`structureOf?\`);
 - which constant Lean made as a \`casesOn\` with fewer cases: the introspection
@@ -126,13 +124,16 @@ constants:
   out of what a function reaches (\`sharedAux\`).
 
 Whatever else they say, for the printer, for the unfolding of a type or for a
-tactic, is as if it had not been said. -/
+tactic, is as if it had not been said. Lean keeps a second copy of the entries,
+for the level \`server\`, which this leaves alone. It is asked for three things
+that say nothing of what a declaration is: its place in the source (reported as
+a line), its documentation, and the notes of linters. -/
 def onlyBorneOut (here env : Environment) : IO Environment :=
   let toolchain := env.header.moduleNames.map (here.getModuleIdx? · |>.isSome)
   let ofToolchain (i : Nat) : Bool := toolchain[i]?.getD false
   withEntries env fun name entries =>
     if name == \`Lean.structureExt then structures env entries
-    else if name == \`Lean.declRangeExt || name == \`Lean.sparseCasesOnExt then entries
+    else if name == \`Lean.sparseCasesOnExt then entries
     else entries.mapIdx fun i own => if ofToolchain i then own else #[]
 
 /-- What Lean itself makes of the patterns of the matcher \`name\`, when the
