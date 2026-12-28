@@ -1,0 +1,32 @@
+/** T-P6-498: what the look for calls in sight asks the checker. All calls but the last one are harmless; the last one gives a value of the
+ * package a function with a `toString` of its own, so the state is refused. Swept with a checker panic at each question, it stays refused. */
+import { last, map } from "tsl-shapes"
+
+export const K: { readonly x: number } = { x: 1 }
+export const readK = (): number => K.x
+
+interface Gateway { readonly charge: (id: string) => number }
+interface Other { readonly charge: (id: string) => number; readonly other: number }
+
+// The read that goes on.
+export function kept(d: { readonly [key: string]: object }, at: string): readonly unknown[] {
+  return [d[at]]
+}
+
+// A member that the project declares, of a parameter of two types, by a name and by a pattern.
+export function given(g: Gateway | Other, id: string): number {
+  let charge: Gateway["charge"]
+  ;({ charge } = g)
+  return g.charge(id) + charge(id)
+}
+
+// A number or a function of the language is no text.
+export function harmless(n: number | undefined): void {
+  last()(n)
+  map(n, (value) => value)
+}
+
+interface Texts { (): number; readonly toString: () => string }
+export function run(text: number | Texts): unknown {
+  return last()(text)
+}

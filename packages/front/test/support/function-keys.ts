@@ -411,31 +411,35 @@ const BIG = "(box.d as { [k: string]: bigint })[at]"
 const PRICE: Readonly<Record<string, string>> = {
   "an object, by its kind": `const d = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: unknown }; const v = d[at]; if (typeof v === "object") console.log(v)`,
   "a member taken by a pattern": `const d = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: { n: number } }; const { n } = d["a".slice(0)]!; console.log(n + 1)`,
-  "a text with a brand": `const f = (box.d as { [k: string]: string })[at]; const g = (t: "a" | "b" | (string & {})): string => String(f) + (t as "a" | "b").slice(0); const o: { run(s: string): string } = { run: g }; o.run(code)`,
-  "a dictionary out of JSON": `const d = JSON.parse('{"a":1}') as D; d[at]?.(code)`,
   "a number of a dictionary": `const xs: any[] = ["s"]; const ns: number[] = xs; const t: { [k: string]: number } = { a: 1 }; const g: { f(x: O): number } = { f: () => 1 }; console.log(ns, t[at], g.f({ code: {} }))`,
   "its own literals, walked": `const o = { a: { b: 1 } }; for (const k of Object.keys(o)) for (const j of Object.keys(o)) console.log((o as unknown as { [k: string]: F })[k], (o as unknown as { [k: string]: O })[j], code)`,
-  "a dictionary of functions": `const d: D = { a: (s) => () => console.log(s) }; d[at]!(code)()`,
   "a member of Math": `const m = at as "abs"; console.log(Math[m](1), code)`,
   "a text of a list": `const xs: string[] = [code]; const pick = (i: number): string => xs[i]!; const f = (s: string): void => console.log(s); f(pick(0))`,
   "a test of a let": `let v = (box.d as { [k: string]: string })[at]; console.log(typeof v === "string" ? [v] : [], code)`,
   "made a text by a call": `console.log(String((box.d as { [k: string]: string })[at]), code)`,
-  "a call without a text": `const f = (box.d as { [k: string]: (n: number) => void })[at]; f?.(1)`,
   "a text key in a literal": `const t = { [at]: ${G} }; console.log(t, code)`,
-  "a function that is caught": `const kept = [${G}]; try { throw (s: string): string => s } catch (e) { (e as (s: string) => string)(code) }`,
   "a function by its name": `const kept = [${G}]; function go(s: string): string { return s }; go(code)`,
   "a member of what only this file stores": `const kept = [(box.d as { [k: string]: (xs: Iterable<string>) => string })[at]]; const cache: { [k: string]: Intl.ListFormat } = {}; cache[at] = new Intl.ListFormat("en"); cache[at]!.format([code])`,
   "a member of Intl": `const kept = [${G}]; const l = new Intl.ListFormat("en") as unknown as { format(xs: string[]): string }; l.format([code])`,
   "any in another type": `const kept = [(box.d as { [k: string]: bigint })[at]]; const xs: any[] = ["s"]; const ns: number[] = xs; const g: { f(x: O): number } = { f: () => 1 }; console.log(ns, g.f({ code: {} }))`,
-  "a member that was always any": `const kept = [${BIG}]; const o: { v: any } = { v: (s: string) => s.length }; const p: { v: (s: string) => number } = o; p.v(code)`,
   "the other member of an object": `const o = { i: { n: ${BIG}, m: (): number => 1 } }; const p = o as { i: { n: bigint; m: () => number | string } }; void p; const g: { f(s: string): number | string } = { f: (s) => s.length }; g.f(code)`,
   "what Intl makes out of an object": `const kept = [(box.d as { [k: string]: (xs: Iterable<string>) => string })[at]]; const own: { o: object } = { o: {} }; const l = new Intl.ListFormat("en", own.o); l.format([code])`,
-  "a dictionary as a parameter": `const get = (d: D): F | undefined => d[at]; get({ a: (s) => () => void s })?.(code)`,
-  "a list that the library makes": `const kept = [${BIG}]; const all: any[] = []; const fs: ((s: string) => number)[] = new Array(1); fs[0] = (s) => s.length; fs[0]!(code)`,
   "a list of any that the library makes of it": `const kept = [${BIG}]; const all: any[] = Object.values(kept as object); const g: { f(s: string): number } = { f: (s) => s.length }; g.f(code)`,
   "a parameter that a function does not have": `const kept = [${BIG}]; const all: any[] = kept; const a: { m(): void } = { m: () => undefined }; const b: { m(g: (s: string) => number): void } = a; const g: { f(s: string): number } = { f: (s) => s.length }; g.f(code)`,
   "the other part of a union": `const o: { v: bigint | string } = { v: ${BIG}! }; const p = o as unknown as { v: bigint | ((s: string) => number) }; void p; const g: { f(s: string): number } = { f: (s) => s.length }; g.f(code)`,
   "an object as a text with a brand": `const o = { n: ${BIG} }; const t = o as unknown as string & {}; void t; const g: { f(s: string): string } = { f: (s) => s }; g.f(code)`,
+}
+
+/** The same, but something out of data is called in sight, as T-P6-497 has it: refused, though nothing here is Function. */
+const STILL_REFUSED: Readonly<Record<string, string>> = {
+  "a text with a brand": `const f = (box.d as { [k: string]: string })[at]; const g = (t: "a" | "b" | (string & {})): string => String(f) + (t as "a" | "b").slice(0); const o: { run(s: string): string } = { run: g }; o.run(code)`,
+  "a dictionary out of JSON": `const d = JSON.parse('{"a":1}') as D; d[at]?.(code)`,
+  "a dictionary of functions": `const d: D = { a: (s) => () => console.log(s) }; d[at]!(code)()`,
+  "a call without a text": `const f = (box.d as { [k: string]: (n: number) => void })[at]; f?.(1)`,
+  "a function that is caught": `const kept = [${G}]; try { throw (s: string): string => s } catch (e) { (e as (s: string) => string)(code) }`,
+  "a member that was always any": `const kept = [${BIG}]; const o: { v: any } = { v: (s: string) => s.length }; const p: { v: (s: string) => number } = o; p.v(code)`,
+  "a dictionary as a parameter": `const get = (d: D): F | undefined => d[at]; get({ a: (s) => () => void s })?.(code)`,
+  "a list that the library makes": `const kept = [${BIG}]; const all: any[] = []; const fs: ((s: string) => number)[] = new Array(1); fs[0] = (s) => s.length; fs[0]!(code)`,
 }
 
 /** Such a read ends in a text, a test or an operator. */
@@ -534,6 +538,7 @@ export const PROGRAMS: readonly Program[] = [
   ...rows(HARMLESS, program, "no Function", 1, "extracted"),
   ...rows(BESIDE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function called", 1, "extracted"),
   ...rows(PRICE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, under the condition", 1, "conditional"),
+  ...rows(STILL_REFUSED, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, refused", 1, "refused"),
   ...rows(SEEN_CALLED, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
   ...rows(GAPS, program, "false under the condition", 2, "conditional"),
   { name: "no Function, under the condition: a table of tables", text: program(TABLES), node: 1, status: "conditional" },

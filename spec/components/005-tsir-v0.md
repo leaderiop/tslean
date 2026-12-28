@@ -331,10 +331,21 @@ packages, files outside the configuration, and code loaded at run time.
 The look for calls in sight (`packages/front/src/lower/visible-calls.ts`) is a refusal and never a reason for a claim: it catches the visible cases and
 proves nothing about the others. What stands where something is called must be shown by the source to be a function: the callee of a call, `new`, a
 tag, a decorator, the class after `extends`, what `call`, `apply` and `Reflect` run, the callback of a member of the library, and what the language
-calls by a name (`toJSON`, `next`, `exec`, …) or a symbol. Shown are a function or a class by its name, a function in place, a global, a value of a
-package, a variable or a parameter that the program gives only such values, and a member `o.m` where all that the program puts under the name `m`
-is shown, and `m` is the name of a method of the library or the program, or `o` is a global, an import or a parameter. A value stored under a
+calls by a name (`toJSON`, `next`, `exec`, …) or a symbol. Shown are a function by its name, a class that extends nothing or something shown, a function
+in place, a global, an import, a variable or a parameter that the program gives only such values, and a member `o.m` where all that the program
+puts under the name `m` is shown, and `m` is the name of a method of the library or the program, or `o` is a global or an import, or `o` is a parameter or
+what `yield*` gives and every declaration of the member stands in the code of the project. A value stored under a
 key nobody knows, or put under the name of a method by `Object.fromEntries`, gets past it: `o[k] = d[c]; o.replace(text)`. The entry carries that case.
+
+*Packages (T-P6-498).* A package is what an import resolves to where every declaration of it stands in an installed package: no name of the
+project, no module it declares itself, and nothing typed `any`. What a function of a package does with a value it is given is EL-COMP-007 §9's to
+say, so `Effect.map(e, f)` calls nothing in sight; `setTimeout` and its kind do, which `node:timers` hands on. What a package gives back is never
+shown: the result of a call, a member of one, what `yield*` gives, a parameter of a function in place that it is given, a class that extends one. A
+call of such a value is no call in sight only where nothing it is given can become the text of a program: a number, a truth value, `undefined`, `null`,
+a function with the `toString` of the language, an object in place without `toString`, `valueOf`, `__proto__`, a spread and a computed name, and a text in place
+of ASCII letters, digits and `_ . / : @ -` without `--`. A text given to a package that has `constructor` or `__proto__` as a step of a path refuses.
+The entry names the packages whose functions the project calls, and says that they are assumed not to call a value they are given with a text and not to hand back Function or
+another function that builds code.
 
 *Refused though right*: a program that hands on `d[k]`, and calls a value out of data, has its state refused where all that comes out is a text or a number too, and where the
 source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a

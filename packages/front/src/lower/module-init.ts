@@ -3,7 +3,7 @@ import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { builtinAt } from "../builtin-at.ts"
-import { isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
+import { declarationPackage, isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { builtinRefOfOrigin, builtinRow, catalogueRows } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
@@ -13,7 +13,7 @@ import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { projectCode } from "./project-code.ts"
-import { VisibleCalls } from "./visible-calls.ts"
+import { MAKES_THE_TEXT, VisibleCalls } from "./visible-calls.ts"
 import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
 /**
@@ -296,6 +296,8 @@ function relPath(repoRoot: string, fileName: string): string {
 export interface KeyedReads {
   /** Every one of them. */
   readonly places: readonly SourceSpan[]
+  /** The packages whose functions the program calls: what is assumed of them is EL-COMP-007 §9. */
+  readonly packages: readonly string[]
   /** The declarations that only these reads would refuse: a claim about one holds where none of them gives Function to a call. */
   readonly decls: ReadonlySet<string>
 }
@@ -2612,8 +2614,8 @@ class ModuleInitAnalysis {
     return [...this.unitsByFile.values()].flat()
   }
 
-  /** A place that visibly calls a value out of data. It refuses, and that there is none proves nothing (`visible-calls.ts`). */
-  private visibleCall(): Node | undefined {
+  /** The places that visibly call a value out of data. One refuses, and that there is none proves nothing (`visible-calls.ts`). */
+  private visibleCalls(): VisibleCalls {
     return new VisibleCalls([...this.files.values()], {
       // `{ v }` names the member and the variable; the variable counts.
       declarationsAt: (name) => {
@@ -2624,7 +2626,46 @@ class ModuleInitAnalysis {
       isSymbolOfTheLibrary: (key) => this.isSymbolOfTheLibrary(key),
       isGlobal: (name) => this.isGlobal(name),
       inProgram: (declaration) => this.programFile(declaration),
-    }).find()
+      packageOf: (name) => this.packageOf(name),
+      isMemberOfProject: (owner, name) => {
+        const type = certain(() => this.adapter.typeAt(owner))
+        const members = type === undefined ? [] : certain(() => this.adapter.unionParts(type)).flatMap((part) => certain(() => this.adapter.propertyNamed(part, name)) ?? [])
+        const declarations = members.map((member) => certain(() => this.adapter.declarationsOf(member)))
+        return declarations.length > 0 && declarations.every((of) => of.length > 0 && of.every((declaration) => this.programFile(declaration)))
+      },
+      isAny: (at) => {
+        const facts = this.factsOf(certain(() => this.adapter.typeAt(at)))
+        return facts === undefined || facts.has("any") || facts.has("error")
+      },
+      isNoText: (at) => this.isNoText(certain(() => this.adapter.typeAt(at))),
+    })
+  }
+
+  private factsOf(type: TypeRef | undefined): ReadonlySet<TypeFact> | undefined {
+    return type === undefined ? undefined : this.adapter.typeFacts(type)
+  }
+
+  /** The installed package that declares what `name` is an import of; `undefined`: the project declares it, in part too (`declare module`). */
+  private packageOf(name: Node): string | undefined {
+    const symbol = certain(() => this.adapter.symbolAt(name))
+    if (symbol === undefined || !this.adapter.symbolFacts(symbol).has("alias")) return undefined
+    const paths = this.adapter.declarationPaths(certain(() => this.adapter.canonicalSymbol(symbol)))
+    const packages = paths.map((path) => declarationPackage(this.adapter, path))
+    const first = packages[0]
+    return packages.some((from) => from === undefined) ? undefined : (first?.manifest?.name ?? first?.installedAs)
+  }
+
+  private isNoText(type: TypeRef | undefined): boolean {
+    const facts = this.factsOf(type)
+    if (type === undefined || facts === undefined) return false
+    if (facts.has("union")) return certain(() => this.adapter.unionParts(type)).every((part) => this.isNoText(part))
+    if (facts.has("stringLike")) return false
+    if ((["numberLike", "booleanLike", "bigintLike", "undefined", "null", "void"] as const).some((fact) => facts.has(fact))) return true
+    // The text of a function is its source, where it has the `toString` of the language.
+    return this.adapter.callSignatures(type).length > 0 && [...MAKES_THE_TEXT].every((name) => {
+      const member = certain(() => this.adapter.propertyNamed(type, name))
+      return member === undefined || this.adapter.declarationPaths(member).every(isEsLibraryPath)
+    })
   }
 
   /** `constructing`: the code is that of a construction, where a method of the class itself is known: the construction of a class
@@ -2899,13 +2940,14 @@ class ModuleInitAnalysis {
     const reads = this.readsThatGoOn()
     const first = reads[0]
     if (first === undefined) return { refusals: this.refused(present, tainted, handed, scopes, undefined), reads: undefined }
-    const call = this.visibleCall()
+    const calls = this.visibleCalls()
+    const call = calls.find()
     const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, call })
     if (call !== undefined) return { refusals: withReads, reads: undefined }
     // What only the reads refuse is accepted under the condition that none of them gives Function to a call (T-P6-498).
     const refusals = this.refused(present, tainted, handed, scopes, undefined)
     const anyway = new Set(refusals.map(({ decl }) => decl))
-    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
+    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
   }
 
   private placeOf(at: Node): SourceSpan {

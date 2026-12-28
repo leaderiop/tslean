@@ -21,6 +21,19 @@ export interface CallFacts {
   readonly isSymbolOfTheLibrary: (key: Node) => boolean
   readonly isGlobal: (name: Node) => boolean
   readonly inProgram: (declaration: Node) => boolean
+  /** The installed package that declares what the name is an import of. */
+  readonly packageOf: (name: Node) => string | undefined
+  /** Every declaration of the member `name` of the value `owner` stands in the code of the project. */
+  readonly isMemberOfProject: (owner: Node, name: string) => boolean
+  readonly isAny: (at: Node) => boolean
+  /** By its type the value becomes no text that somebody could choose: a number, a truth value, none, a function. */
+  readonly isNoText: (at: Node) => boolean
+}
+
+/** A place that is run, and what it is given; `undefined`: the source does not show that. */
+interface Run {
+  readonly called: Node
+  readonly args: readonly Node[] | undefined
 }
 
 /** Methods of the library that the catalogue has no row for: of `Intl`, of a promise and of an iterator. */
@@ -28,11 +41,13 @@ const OTHER_METHODS = ["format", "formatToParts", "formatRange", "formatRangeToP
 /** Members that hold a value that the program gave: no methods. */
 const DATA = ["cause", "errors", "lastIndex", "message", "name", "prototype", "raw", "stack", "constructor"]
 const METHODS: ReadonlySet<string> = new Set([...catalogueOwners().flatMap(({ members }) => members), ...OTHER_METHODS].filter((name) => !DATA.includes(name)))
-/** At which places a member of the library is given a function that it calls. */
+/** At which places a function of the library is given one that it calls; a package hands these on too (`node:timers`). */
+const TAKES_A_CALLBACK: ReadonlyMap<string, readonly number[]> = new Map([["setTimeout", [0]], ["setInterval", [0]], ["setImmediate", [0]], ["queueMicrotask", [0]], ["Promise", [0]], ["FinalizationRegistry", [0]]])
+/** The same with the members of the library. A member of a package is none of them (`Effect.map(effect, f)`). */
 const CALLBACKS: ReadonlyMap<string, readonly number[]> = (() => {
   const at = new Map<string, readonly number[]>([
     ["then", [0, 1]], ["catch", [0]], ["finally", [0]], ["replace", [1]], ["replaceAll", [1]], ["stringify", [1]], ["parse", [1]], ["from", [1]], ["sort", [0]], ["toSorted", [0]], ["groupBy", [1]],
-    ["setTimeout", [0]], ["setInterval", [0]], ["setImmediate", [0]], ["queueMicrotask", [0]], ["Promise", [0]], ["FinalizationRegistry", [0]],
+    ...TAKES_A_CALLBACK,
   ])
   for (const { ref, facts } of catalogueRows()) if (facts.callbacks.length > 0) at.set(ref.member, [...new Set([...(at.get(ref.member) ?? []), ...facts.callbacks.map(({ arg }) => arg)])])
   return at
@@ -45,6 +60,15 @@ const DEFINES: ReadonlySet<string> = new Set(["defineProperty", "set", "__define
 /** Objects of the library that are no function, so no key reads Function out of them. */
 const PLAIN_LIBRARY: ReadonlySet<string> = new Set(["Math", "JSON"])
 
+/** Members through which a value that no key hides leads to Function. */
+const LEADS_ON: ReadonlySet<string> = new Set(["constructor", "__proto__"])
+/** A text that names one of them, as a step of a path too: a package that gets it can read Function. */
+const ASKS_FOR_FUNCTION = /(?:^|[^\w$])(?:constructor|__proto__)(?:$|[^\w$])/
+/** Texts of these characters alone are no program that writes: no call, no assignment, no second word. `--` is one. */
+const A_NAME = /^(?!.*--)[A-Za-z0-9_./:@-]*$/
+/** Members that say which text an object becomes. */
+export const MAKES_THE_TEXT: ReadonlySet<string> = new Set(["toString", "valueOf", "__proto__"])
+
 interface Named { readonly name?: Node; readonly propertyName?: Node; readonly initializer?: Node; readonly dotDotDotToken?: Node }
 interface CallView { readonly expression?: Node; readonly tag?: Node; readonly arguments?: readonly Node[] }
 
@@ -56,6 +80,9 @@ export class VisibleCalls {
   private readonly texts = new Map<string, Node[]>()
   private readonly nodes: Node[] = []
   private readonly verdicts = new Map<Node, boolean>()
+  private readonly made = new Map<Node, boolean>()
+  /** The packages whose functions the program calls. */
+  readonly packages = new Set<string>()
 
   constructor(files: readonly SourceFile[], facts: CallFacts) {
     this.files = files
@@ -79,7 +106,7 @@ export class VisibleCalls {
       }
       for (const node of this.nodes) {
         at = node
-        if (this.runs(node).some((called) => !this.traced(called))) return node
+        if (this.runs(node).some((run) => !this.traced(run.called) && !this.takesNoText(run))) return node
       }
       return undefined
     } catch (error) {
@@ -144,42 +171,131 @@ export class VisibleCalls {
 
   // --- what a node runs ----------------------------------------------------
 
-  private runs(node: Node): readonly Node[] {
+  private runs(node: Node): readonly Run[] {
+    const unknown = (called: Node): Run => ({ called, args: undefined })
     const view = node as unknown as CallView & Named
     switch (node.kind) {
       case SyntaxKind.Decorator:
-        return [view.expression!]
+        return [unknown(view.expression!)]
       case SyntaxKind.HeritageClause: {
         const clause = node as unknown as { readonly token: SyntaxKind; readonly types: readonly { readonly expression: Node }[] }
-        return clause.token === SyntaxKind.ExtendsKeyword && node.parent?.kind !== SyntaxKind.InterfaceDeclaration ? clause.types.map(({ expression }) => expression) : []
+        return clause.token === SyntaxKind.ExtendsKeyword && node.parent?.kind !== SyntaxKind.InterfaceDeclaration ? clause.types.map(({ expression }) => ({ called: expression, args: [] })) : []
       }
       case SyntaxKind.PropertyAssignment:
       case SyntaxKind.PropertyDeclaration: {
         const key = view.name?.kind === SyntaxKind.ComputedPropertyName ? (view.name as unknown as { readonly expression: Node }).expression : undefined
-        return key !== undefined && view.initializer !== undefined && !isAssignmentTarget(node.parent!) && this.facts.isSymbolOfTheLibrary(strip(key)) ? [view.initializer] : []
+        return key !== undefined && view.initializer !== undefined && !isAssignmentTarget(node.parent!) && this.facts.isSymbolOfTheLibrary(strip(key)) ? [unknown(view.initializer)] : []
       }
       case SyntaxKind.ElementAccessExpression: {
         const stored = isAssignmentTarget(node) && this.facts.isSymbolOfTheLibrary(strip((node as unknown as { readonly argumentExpression: Node }).argumentExpression)) ? storedBy(node) ?? node : undefined
-        return stored === undefined ? [] : [stored]
+        return stored === undefined ? [] : [unknown(stored)]
       }
       case SyntaxKind.TaggedTemplateExpression:
-        return [view.tag!]
+        return [unknown(view.tag!)]
       case SyntaxKind.CallExpression:
       case SyntaxKind.NewExpression: {
         const callee = strip(view.expression!)
-        // What `super(…)` runs stands after `extends`.
-        if (callee.kind === SyntaxKind.SuperKeyword || callee.kind === SyntaxKind.ImportKeyword) return []
-        const member = memberOf(callee)
         const args = view.arguments ?? []
+        if (callee.kind === SyntaxKind.ImportKeyword) return []
+        if (callee.kind === SyntaxKind.SuperKeyword) return baseOf(classAround(node)).map((called) => ({ called, args }))
+        const member = memberOf(callee)
+        const from = this.packageBehind(callee)
+        const ofPackage = this.nameOfPackage(callee) || this.madeByPackage(callee)
+        if (from !== undefined) this.packages.add(from)
+        if (ofPackage && args.some((arg) => ASKS_FOR_FUNCTION.test(textIn(arg) ?? ""))) return [unknown(node)]
         // `find(f)` of the program itself is no member of the library.
         const library = member ?? (callee.kind === SyntaxKind.Identifier && this.facts.isGlobal(callee) ? textOf(callee) : undefined)
-        const given = (CALLBACKS.get(library ?? "") ?? []).flatMap((at) => (args[at] === undefined ? [] : [args[at]]))
+        // What a package does with a function that it is given is EL-COMP-007 §9's to say.
+        const given = ((ofPackage ? TAKES_A_CALLBACK : CALLBACKS).get(library ?? "") ?? []).flatMap((at) => (args[at] === undefined ? [] : [args[at]]))
         const first = member !== undefined && RUNS_ITS_FIRST.has(member) && args[0] !== undefined && textOf(ownerOf(callee)) === "Reflect" ? [args[0]] : []
-        return [member !== undefined && RUNS_ITS_RECEIVER.has(member) && first.length === 0 ? ownerOf(callee) : callee, ...first, ...given]
+        return [{ called: member !== undefined && RUNS_ITS_RECEIVER.has(member) && first.length === 0 ? ownerOf(callee) : callee, args }, ...[...first, ...given].map(unknown)]
       }
       default:
         return []
     }
+  }
+
+  // --- values of a package -------------------------------------------------
+
+  /** The package whose name `at` is, or a member of one, or what a call of these gives. */
+  private packageBehind(at: Node): string | undefined {
+    let from = strip(at)
+    while (from.kind === SyntaxKind.PropertyAccessExpression || from.kind === SyntaxKind.CallExpression) from = ownerOf(from)
+    return from.kind === SyntaxKind.Identifier ? this.facts.packageOf(from) : undefined
+  }
+
+  /** What is called comes out of a package, and nothing that it is given can become the text of a program. A package can hand Function out
+   * (`_.get(C, "constructor")`), so such a value is never shown; but what it makes of a number or of an object in place is no code that anybody wrote. */
+  private takesNoText({ called, args }: Run): boolean {
+    return args !== undefined && this.madeByPackage(called) && args.every((arg) => this.isNoText(arg))
+  }
+
+  /** A package made the value, or keeps it and gives it back: the result of a call, a member of one, what `yield*` gives, a parameter of a
+   * function that it is given, a class that extends such a value. */
+  private madeByPackage(value: Node): boolean {
+    const at = strip(value)
+    const known = this.made.get(at)
+    if (known !== undefined) return known
+    this.made.set(at, false)
+    const verdict = this.isMadeByPackage(at) && !this.facts.isAny(at)
+    this.made.set(at, verdict)
+    return verdict
+  }
+
+  private isMadeByPackage(at: Node): boolean {
+    const view = at as unknown as CallView & Named
+    switch (at.kind) {
+      case SyntaxKind.PropertyAccessExpression: {
+        const name = textOf(view.name) ?? ""
+        return !LEADS_ON.has(name) && this.madeByPackage(view.expression!) && (this.put.get(name) ?? []).every((stored) => stored !== undefined && this.traced(stored))
+      }
+      case SyntaxKind.CallExpression:
+      case SyntaxKind.NewExpression: {
+        const callee = strip(view.expression!)
+        if (memberOf(callee) === "bind" && !(view.arguments ?? []).every((arg) => this.isNoText(arg))) return false
+        return this.madeByPackage(callee) || this.nameOfPackage(callee)
+      }
+      case SyntaxKind.YieldExpression:
+        return isGivenByYield(at)
+      case SyntaxKind.Identifier: {
+        const declarations = this.facts.declarationsAt(at)
+        return declarations.length > 0 && declarations.every((declaration) => this.declaresValueOfPackage(declaration))
+      }
+      default:
+        return false
+    }
+  }
+
+  /** `Effect.map`: the import itself, or a member of it, not what a call gives. */
+  private nameOfPackage(callee: Node): boolean {
+    let from = callee
+    while (from.kind === SyntaxKind.PropertyAccessExpression) from = ownerOf(from)
+    return from.kind === SyntaxKind.Identifier && this.facts.packageOf(from) !== undefined && !this.facts.isAny(callee)
+  }
+
+  private declaresValueOfPackage(declaration: Node): boolean {
+    if (!this.facts.inProgram(declaration)) return false
+    const { initializer } = declaration as unknown as Named
+    if (declaration.kind === SyntaxKind.VariableDeclaration) return initializer !== undefined && declaration.parent?.kind === SyntaxKind.VariableDeclarationList && bindingKind(declaration.parent) === "const" && this.madeByPackage(initializer)
+    if (declaration.kind === SyntaxKind.ClassDeclaration) return baseOf(declaration).some((base) => this.madeByPackage(base))
+    if (declaration.kind !== SyntaxKind.Parameter) return false
+    // Of a function in place that a call of the package is given.
+    const taken = outermost(declaration.parent!)
+    const call = taken.parent as unknown as (Node & CallView) | undefined
+    return call?.kind === SyntaxKind.CallExpression && (call.arguments ?? []).some((arg) => same(arg, taken)) && (this.nameOfPackage(strip(call.expression!)) || this.madeByPackage(call.expression!))
+  }
+
+  /** Neither a text that can be a program nor what makes one of itself. An object in place is "[object Object]", which is none. */
+  private isNoText(arg: Node): boolean {
+    const at = strip(arg)
+    const text = textIn(at)
+    if (text !== undefined) return A_NAME.test(text)
+    if (at.kind === SyntaxKind.SpreadElement) return false
+    if (isFunctionLike(at)) return true
+    if (at.kind === SyntaxKind.ObjectLiteralExpression) {
+      return (at as unknown as { readonly properties: readonly (Node & Named)[] }).properties.every(({ kind, name }) => kind !== SyntaxKind.SpreadAssignment && name !== undefined && name.kind !== SyntaxKind.ComputedPropertyName && !MAKES_THE_TEXT.has(textOf(name) ?? ""))
+    }
+    return this.facts.isNoText(at)
   }
 
   // --- traced --------------------------------------------------------------
@@ -201,6 +317,7 @@ export class VisibleCalls {
     const view = at as unknown as { readonly whenTrue: Node; readonly whenFalse: Node; readonly left: Node; readonly right: Node; readonly operatorToken: Node; readonly expression: Node }
     switch (at.kind) {
       case SyntaxKind.ClassExpression:
+        return baseOf(at).every((base) => this.traced(base))
       // A call of one of these throws.
       case SyntaxKind.StringLiteral:
       case SyntaxKind.NoSubstitutionTemplateLiteral:
@@ -249,11 +366,12 @@ export class VisibleCalls {
   }
 
   /** The member `name` of `owner`: all that the program puts under that name is traced, and the name is that of a method, of the library or
-   * of the program, or `owner` is no data of the program. */
+   * of the program, or `owner` is the library or a package, or it is what a caller or `yield*` gives and the project declares the member. */
   private memberTraced(name: string, owner: Node | undefined): boolean {
     const values = this.put.get(name) ?? []
     if (!values.every((value) => value !== undefined && this.traced(value))) return false
-    return METHODS.has(name) || values.some((value) => this.isFunction(value!)) || this.isMethodName(name) || (owner !== undefined && this.isNoData(strip(owner)))
+    return METHODS.has(name) || values.some((value) => this.isFunction(value!)) || this.isMethodName(name)
+      || (owner !== undefined && (this.isNoData(strip(owner)) || (this.isGiven(strip(owner)) && this.isDeclared(owner, name))))
   }
 
   /** A function in place, or one by its name. */
@@ -267,12 +385,23 @@ export class VisibleCalls {
     return (this.texts.get(name) ?? []).some((at) => at.parent?.kind === SyntaxKind.MethodDeclaration && same((at.parent as unknown as Named).name, at))
   }
 
-  /** The library, a package, a namespace, or what a caller gives: a parameter. */
+  private isDeclared(owner: Node, name: string): boolean {
+    return !LEADS_ON.has(name) && this.facts.isMemberOfProject(owner, name)
+  }
+
+  /** What a caller gives, a parameter, or what `yield*` does, or a member of one. A package can be who gives it, so it can hold a function of its own. */
+  private isGiven(owner: Node): boolean {
+    if (owner.kind === SyntaxKind.PropertyAccessExpression) return this.isGiven(strip((owner as unknown as { readonly expression: Node }).expression))
+    return owner.kind === SyntaxKind.Identifier && this.facts.declarationsAt(owner).every((declaration) => declaration.kind === SyntaxKind.Parameter
+      || (declaration.kind === SyntaxKind.VariableDeclaration && bindingKind(declaration.parent!) === "const" && isGivenByYield((declaration as unknown as Named).initializer)))
+  }
+
+  /** The library, a package, a namespace. */
   private isNoData(owner: Node): boolean {
     if (owner.kind === SyntaxKind.PropertyAccessExpression) return this.isNoData(strip((owner as unknown as { readonly expression: Node }).expression))
     if (owner.kind !== SyntaxKind.Identifier) return false
     if (this.facts.isGlobal(owner)) return true
-    return this.facts.declarationsAt(owner).every((declaration) => declaration.kind === SyntaxKind.Parameter || declaration.kind === SyntaxKind.SourceFile || declaration.kind === SyntaxKind.ModuleDeclaration || !this.facts.inProgram(declaration))
+    return this.facts.declarationsAt(owner).every((declaration) => declaration.kind === SyntaxKind.SourceFile || declaration.kind === SyntaxKind.ModuleDeclaration || !this.facts.inProgram(declaration))
   }
 
   private nameTraced(name: Node): boolean {
@@ -287,10 +416,12 @@ export class VisibleCalls {
     const { name, initializer, dotDotDotToken } = declaration as unknown as Named
     switch (declaration.kind) {
       case SyntaxKind.FunctionDeclaration:
-      case SyntaxKind.ClassDeclaration:
       case SyntaxKind.FunctionExpression:
-      case SyntaxKind.ClassExpression:
         return true
+      case SyntaxKind.ClassDeclaration:
+      case SyntaxKind.ClassExpression:
+        // `new E(text)` runs what `E` extends.
+        return baseOf(declaration).every((base) => this.traced(base))
       case SyntaxKind.VariableDeclaration: {
         const list = declaration.parent!
         if (list.kind !== SyntaxKind.VariableDeclarationList || list.parent?.kind !== SyntaxKind.VariableStatement && list.parent?.kind !== SyntaxKind.ForStatement) return false
@@ -303,7 +434,7 @@ export class VisibleCalls {
         const holder = pattern.parent!
         const from = holder.kind === SyntaxKind.Parameter ? (holder as unknown as Named).name : (holder as unknown as Named).initializer
         const given = holder.kind === SyntaxKind.Parameter
-        return names !== undefined && names.length > 0 && names.every((member) => given ? (this.put.get(member) ?? []).every((value) => value !== undefined && this.traced(value)) : this.memberTraced(member, from))
+        return names !== undefined && names.length > 0 && names.every((member) => given ? this.isDeclared(pattern, member) && (this.put.get(member) ?? []).every((value) => value !== undefined && this.traced(value)) : this.memberTraced(member, from))
           && (initializer === undefined || this.traced(initializer)) && this.givenLaterTraced(name, declaration)
       }
       case SyntaxKind.Parameter:
@@ -382,6 +513,23 @@ function storedBy(target: Node): Node | undefined {
   const store = at.parent as unknown as Node & { readonly left?: Node; readonly right?: Node }
   return store.kind === SyntaxKind.BinaryExpression && same(store.left, at) && !isAssignmentTarget(store) ? store.right : undefined
 }
+
+/** `yield* e`: a value of whoever runs the generator. */
+const isGivenByYield = (value: Node | undefined): boolean => value !== undefined && strip(value).kind === SyntaxKind.YieldExpression && (strip(value) as unknown as { readonly asteriskToken?: Node }).asteriskToken !== undefined
+/** The value of a text written in place. */
+const textIn = (at: Node): string | undefined => {
+  const text = strip(at)
+  return text.kind === SyntaxKind.StringLiteral || text.kind === SyntaxKind.NoSubstitutionTemplateLiteral ? textOf(text) : undefined
+}
+const classAround = (at: Node): Node | undefined => {
+  let around = at.parent
+  while (around !== undefined && around.kind !== SyntaxKind.ClassDeclaration && around.kind !== SyntaxKind.ClassExpression) around = around.parent
+  return around
+}
+/** What the class extends. */
+const baseOf = (of: Node | undefined): readonly Node[] =>
+  ((of as unknown as { readonly heritageClauses?: readonly { readonly token: SyntaxKind; readonly types: readonly { readonly expression: Node }[] }[] } | undefined)?.heritageClauses ?? [])
+    .flatMap(({ token, types }) => (token === SyntaxKind.ExtendsKeyword ? types.map(({ expression }) => expression) : []))
 
 const memberOf = (callee: Node): string | undefined => {
   const view = callee as unknown as { readonly name?: Node; readonly argumentExpression?: Node }
