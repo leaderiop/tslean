@@ -51,10 +51,14 @@ On main of 2026-12-28, in a throwaway worktree:
 
 With that the sources of all packages type-check, and 50 of the 53 goldens are identical; the other three differ only in order (T-P6-504).
 
-**The goldens show too little.** The front suite on the trial fails widely. Its first run is no measure (7,601 of 14,216 tests), because the test helper `packages/front/test/support/kept-checker.ts` still used the old `updateSnapshot`. A run without that helper is in the handoff log below as soon as it has ended.
+**The goldens show too little.** The front suite on the trial, each file isolated: 418 of 14,216 tests fail, in 29 of 306 files. (Two runs before that failed far more widely and measured only our test helpers.) The trial is kept as `refs/tsl/old/ts712-trial` (f2e688f50).
+
+- **285 of the 418 are in five files that inject faults by patching `Checker.prototype` or `API.prototype`** (`call-flows`, `sibling-declarators`, `tsapi`, `scale-sweep`, `project`). In 7.1.2 a method is a getter that builds the function and stores it on the object it is read from. Whoever reads `Checker.prototype.x` binds it to the prototype, and after that it fails for every checker of the process: `Cannot read properties of undefined (reading 'api')`. Some also assign to what is read-only now. A shared worker carries the damage into other files, so the suite cannot run on 7.1.2 as it is.
+- **The other 133 were not explained one by one.** `library-container-names` has 71, and those looked at are refused TSL-E241 where 7.0.2 extracts. `numeric-literal-range` (9) and `merged-enum-refused-part` (6) are about literals that are fractions or infinite.
+- **One error is the checker's own:** `getTargetOfType returned no type for TypeObject …`, 157 times in the whole run, in our query `baseTypes`. Which tests it reaches was not looked at.
 
 ## Instructions
-1. The changes above; `kept-checker.ts` needs a new form, because a snapshot is now updated from another one.
+1. The changes above; `kept-checker.ts` needs a new form, because a snapshot is now updated from another one. The five files that patch a prototype need another way to inject a fault, for example a seam in `tsapi.ts`. That can be done before the move.
 2. Go through what the front suite then shows. A query that throws where 7.0.2 answered comes first: the front end contains it and refuses the declaration.
 3. The comments that name 7.0.2 in `tsapi.ts`: which are still true? One says that a panic is fixed in 7.1.2 (T-P6-326).
 4. Empty `scripts/ts-canary-known.txt`.
@@ -69,3 +73,6 @@ With that the sources of all packages type-check, and 50 of the 53 goldens are i
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T12:31Z · obj-O1-rev-401 · plan amendment
+- The result of the front suite on the trial stands under "What the trial needed".
