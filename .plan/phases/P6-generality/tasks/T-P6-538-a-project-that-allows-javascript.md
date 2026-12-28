@@ -3,7 +3,7 @@ id: T-P6-538
 title: "A project with `allowJs` is refused for the JavaScript files it holds, not for the setting"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T18:01Z
 size: S
@@ -51,10 +51,10 @@ What can do harm is a JavaScript file that nobody checked, not the setting.
 - Editing `tsconfig.json` files of projects.
 
 ## Acceptance criteria
-- [ ] A project with `allowJs` and no JavaScript file gives the same outcome as with `allowJs` off, a row
-- [ ] No declaration is extracted from, or beside, a JavaScript file that nobody checked: rows for the forms of instruction 2, and the message names the files
-- [ ] nextjs-newsroom before and after, in the handoff (../qadi is only read)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A project with `allowJs` and no JavaScript file gives the same outcome as with `allowJs` off, a row
+- [x] No declaration is extracted from, or beside, a JavaScript file that nobody checked: rows for the forms of instruction 2, and the message names the files
+- [x] nextjs-newsroom before and after, in the handoff (../qadi is only read)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -70,3 +70,13 @@ What can do harm is a JavaScript file that nobody checked, not the setting.
 - **Run:** the six affected front files, 170 of 170; the quick checks `source-readers`, `source-rows`, `guards`, `static-steps`; four checks of `spec/scripts`. Hand mutants: nine, all killed, one (the order of the names) only after a row was added.
 - **Not run:** the other front tests, the census of the libraries (luxon holds unchecked files, so it should stay refused with the same code) and compare-outputs.
 - **To look at:** ADR-EL-006 clause (b) is text that the owner approved (H-14). The sentence is changed and the old one stands beside it; the coordinator is asked whether his order is enough for that.
+
+### 2026-12-28T19:00Z · obj-O1-rev-262 · review → done
+- Review: obj-O6 (a7fb9eca0ca867727) read and approved the code and the text.
+- Tree: d68c4d6a15c73647d9b6c2ede66706fa866cd0fd, head f9603fe16 on main 30fe76b2e. Moved from 8f533114d on ef60779d7; `git range-diff` shows the eight commits of the stack (T-P6-538, 541, 542) as "=".
+- Acceptance before the move, one run for the three tasks, `packages/` as in the final head apart from what main brought: `npx vitest run packages/front` on e400e06f2 → exit 0, 314 files, 15,549 tests; census of the libraries and its `--check` → exit 0, no recorded file changed; compare-outputs against ef60779d7 → 2 of 703 programs changed, only the text of `TSL-E007`, TSIR 0, Lean 0.
+- Acceptance on the final head: tsc of the packages → exit 0; the changed test files, the front tests that main brought and four guard tests → 15 files, 798 tests, exit 0; the quick checks `source-readers`, `source-rows`, `guards`, `static-steps` → green. **Not repeated there:** the whole front suite, the census, compare-outputs. `pnpm check`: deferred to the sentinel (PROTOCOL §9.2).
+- Flakes: none in these runs
+- Deviations: ADR-EL-006 clause (b), text approved in H-14, was replaced. Decided by the leader on 2026-12-28 under the owner's standing delegation, reported to the owner. If the owner objects, the task is taken back with one revert.
+- Open, found on the way: (1) `noCheck` switches the checker off: T-P6-541; (2) `scripts/lib/census-generality.mjs:545` decides by `checkJs` alone, which errs on the strict side; (3) `files: ["b"]` without an ending makes the TypeScript server panic, and the user sees "Unexpected EOF". (2) and (3) have no task.
+- Next: the gate, as one branch.
