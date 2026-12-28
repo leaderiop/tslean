@@ -63,3 +63,7 @@ Turborepo shares its local cache between worktrees without setup. On the code of
 - The stop rule asks for 40 % saved, no wrong skip, and more than our own results per file. The first row saves 8 %. The second stays below 40 % too and skips wrongly: in 33 of the 100 landings it leaves out test files that read a changed file, 1,455 times in all. The tests of every package read files of other packages.
 - Nx would decide by the same packages, so it was not looked at.
 - Limits: a calculation, not a run of the tool, so the time of a change that affects everything was not measured. A landing is all commits with one task number. The records are of different days; about 230 of today's 1,064 test files have none. A file that was split since is not matched to its parts. New files in a folder that a test lists are not counted.
+
+### 2026-12-28T21:48Z · obj-O3-375 · correction
+- The third row of the table is wrong: our results per test file ask for 48 % of the test time in the mean and 39 % in the median, so they save 52 %, not 29 %. The first calculation counted each change of `vitest.config.ts` as a change for every test. The real key leaves out the lines that name another test file, and nearly all changes of that file are such lines. This row was counted again with the rules of the key and the records of 974 test files (18,223 s).
+- The two rows about Turborepo stay as they are: it takes a file as a whole. The decision stays too: the distance to our own results is larger than the table says.
