@@ -1028,8 +1028,9 @@ export interface ImportTarget {
   readonly pos: number
   readonly end: number
   readonly target?: string
-  /** The checker read a file, and does not say which: a plain `require` of a module that exports one value of its own. */
-  readonly unnamed?: boolean
+  /** The checker read a file, and does not say which: a plain `require`, outside `const x = require(…)`. `declared`: its value has the
+   * type that a declaration file gives. */
+  readonly unnamed?: { readonly declared: boolean }
   /** What loads it: `import … from` and `export … from`, `import()`, `require`, or nothing, because only types are asked for. */
   readonly form: "static" | "dynamic" | "require" | "type"
 }
@@ -1139,14 +1140,15 @@ function openedProject(project: Project): OpenedProject {
       const symbols = imports.length === 0 ? [] : project.checker.getSymbolAtLocation(imports)
       return imports.map((node, index): ImportTarget => {
         const form = formOf(node)
-        // The checker gives a plain `require("./a.ts")` no symbol. Its type is the module, unless that exports one value of its own.
+        // The checker gives a plain `require("./a.cjs")` no symbol. Its type does not name the file either: a.cjs can hand on another module.
         const call = form === "require" && symbols[index] === undefined && node.parent.kind === SyntaxKind.CallExpression ? node.parent : undefined
-        const declared = call === undefined ? undefined : project.checker.getTypeAtLocation(call)?.getSymbol()?.declarations.filter(({ kind }) => kind === SyntaxKind.SourceFile)
-        const declarations = symbols[index]?.declarations ?? declared ?? []
+        const typed = call === undefined ? [] : (project.checker.getTypeAtLocation(call)?.getSymbol()?.declarations ?? [])
+        const unnamed = call === undefined ? undefined : { declared: typed.length > 0 && typed.every(({ path }) => /\.d\.(?:[^/]+\.)?[cm]?ts$/.test(path)) }
+        const declarations = symbols[index]?.declarations ?? []
         // An augmentation of the module declares it too, from another file.
         const module = declarations.find((declaration) => declaration.kind === SyntaxKind.SourceFile)
         const target = module !== undefined ? nameOf(module.path) : declarations.map((declaration) => declaration.path).join(", ")
-        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), ...(call !== undefined && target === "" ? { unnamed: true } : {}), form }
+        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), ...(unnamed === undefined ? {} : { unnamed }), form }
       })
     },
   }

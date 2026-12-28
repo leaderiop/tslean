@@ -238,15 +238,29 @@ describe("a plain require in checked JavaScript, for which the checker has no sy
     }
   })
 
-  it("of another file: the project is refused", () => {
-    const files = { "package.json": pkg({ imports: { "#v": { types: "./v1.ts", default: "./v2.ts" } } }), "v1.ts": v(1), "v2.ts": v(2), ...required('exports.go = () => require("#v").v()\n') }
-    expect(errorsOf(projectOf({ files }))).toEqual(['TSL-E010 b.cjs:1 "#v" is v1.ts for the checker, and Node loads v2.ts.'])
+  it("of a file that hands on another module, by its ending and without: nothing is said", async () => {
+    for (const text of ["./x.cjs", "./y"]) {
+      const files = { "o.cjs": "exports.v = 1\n", "x.cjs": 'module.exports = require("./o.cjs")\n', "y.js": 'const o = require("./o.cjs")\nmodule.exports = o\n', ...required(`exports.go = () => require("${text}").v\n`), "package.json": "{}", "a.ts": "export {}\n" }
+      const root = projectOf({ files })
+      expect(errorsOf(root), text).toEqual([])
+      expect(await entryOf(root), text).toEqual([])
+    }
   })
 
-  it("of a module that exports one value: the entry names it", async () => {
-    const root = projectOf({ files: { "x.cjs": "module.exports = 5\n", ...required('exports.go = () => require("./x.cjs")\n') } })
-    expect(errorsOf(root)).toEqual([])
-    expect(await entryOf(root)).toEqual(['"./x.cjs" is a file that the checker does not name: Node loads x.cjs'])
+  it.each<[string, Files, string]>([
+    ["a module", { "v1.ts": v(1), "v2.ts": v(2) }, ".ts"],
+    ["one value", { "v1.cjs": "module.exports = 1\n", "v2.cjs": 'const { S } = require("./s.ts")\nS.v = 2\nmodule.exports = 1\n' }, ".cjs"],
+  ])("of another file, which is not in the program, %s: the project is refused", (_, values, ending) => {
+    const files = { "s.ts": "export const S: { v: number } = { v: 1 }\n", ...values, ...required('require("#v")\n'), "package.json": pkg({ imports: { "#v": { types: `./v1${ending}`, default: `./v2${ending}` } } }) }
+    const only = programConfig({ compilerOptions: { target: "esnext", module: "nodenext", strict: true, noEmit: true, types: [], allowImportingTsExtensions: true, ...options }, files: ["b.cjs"] })
+    expect(errorsOf(projectOf({ files: { ...files, "tsconfig.json": only } }))).toEqual([`TSL-E010 b.cjs:1 "#v" is a file without a name for the checker, and Node loads v2${ending}.`])
+  })
+
+  it("where the text leaves a choice: the entry names it", async () => {
+    const entry = async (text: string, more: Files) => entryOf(projectOf({ files: { ...more, ...required(`exports.go = () => require("${text}")\n`) } }))
+    expect(await entry("#v", { "package.json": pkg({ imports: { "#v": "./x.cjs" } }), "x.cjs": "module.exports = 5\n" })).toEqual(['"#v" is a file without a name: Node loads x.cjs'])
+    expect(await entry("./x.cjs", { "x.cjs": "module.exports = 5\n", "x.d.cts": "declare const x: 5\nexport = x\n" })).toEqual(['"./x.cjs" is a file without a name: Node loads x.cjs'])
+    expect(await entry("./x.cjs", { "x.cjs": "module.exports = 5\n" })).toEqual([])
   })
 })
 

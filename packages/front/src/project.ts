@@ -558,6 +558,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         inRoot: (path) => relativeToRoot(slash(path), slash(repoRoot)) ?? relativeToRoot(slash(path), realPath(repoRoot)),
         // ModuleKind.CommonJS
         toCommonJs: (options as { readonly module?: number }).module === 1,
+        mapped: options.paths !== undefined || options.moduleSuffixes !== undefined,
       },
       (file) => program.getSourceFileMetadata(file)?.packageJsonType,
     )

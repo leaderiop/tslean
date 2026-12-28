@@ -71,8 +71,11 @@ require`; not an import that only asks for types).
   `v.ts`), which has to be what the compiler makes of it, in the same words
   whether `dist` is built or not; the file is another one when Node is started
   with `--conditions`; the name begins with `#/`, which Node knows since 24.14
-  and 25.4 only; or the checker does not say which file it read, for a plain
-  `require` in JavaScript of a module that exports one value (`module.exports = 5`).
+  and 25.4 only; or it is a plain `require` in JavaScript, outside `const x =
+  require(…)`, for which the checker does not say which file it read, and its
+  text alone does not say it (`#v`, a package, a declaration file beside the
+  JavaScript). Where Node's file is not in the program, and no declaration file,
+  package or build explains that, such a `require` is refused as another file.
 - **The same**: nothing is said. `./v.js`, `./v` and `.` count as the source that
   stands there.
 

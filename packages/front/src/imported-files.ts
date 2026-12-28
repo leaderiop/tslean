@@ -40,6 +40,8 @@ interface ProgramFiles {
   readonly inRoot: (path: string) => string | undefined
   /** The compiler makes `require` of every import (`module: commonjs`). */
   readonly toCommonJs: boolean
+  /** An option gives a text another file than the one it names (`paths`, `moduleSuffixes`). */
+  readonly mapped: boolean
 }
 
 const JAVASCRIPT = /\.([cm]?)jsx?$/
@@ -56,6 +58,12 @@ const sourcesOf = (output: string): ReadonlyArray<string> => {
 /** What a text without an ending can mean, in the order of the compiler. */
 const withEndings = (path: string): ReadonlyArray<string> => [".ts", ".tsx", ".d.ts", "/index.ts", "/index.tsx", "/index.d.ts"].map((ending) => path + ending)
 
+const declarationsBeside = (path: string): ReadonlyArray<string> => (JAVASCRIPT.test(path) ? [path.replace(JAVASCRIPT, ".d.$1ts")] : [])
+
+/** What the compiler takes for a text before the JavaScript file `path`: the source or the declarations beside it, and for a text without
+ * an ending what `withEndings` names. */
+const checkedFirst = (path: string, named: string): ReadonlyArray<string> => [...sourcesOf(path), ...declarationsBeside(path), ...(path === named ? [] : withEndings(named))]
+
 /** The file that the checker read for an import. It gives no name for a file without import and export, which is no module for it: such
  * a file is known as one of these files of the program. */
 interface Read {
@@ -69,7 +77,7 @@ interface Read {
 /** What a message calls a file that the checker does not name. */
 const NO_NAME = "a file without import and export"
 export const nameOfTarget = ({ target, unnamed }: ImportTarget, shown: (path: string) => string): string =>
-  target !== undefined ? shown(target) : unnamed === true ? "a file that the checker does not name" : NO_NAME
+  target !== undefined ? shown(target) : unnamed !== undefined ? "a file without a name" : NO_NAME
 
 /** The folder with the package.json that `path` belongs to. */
 function packageOf(path: string): string {
@@ -88,7 +96,7 @@ function kindsOf(file: string, form: ImportTarget["form"], toCommonJs: boolean, 
   return typeOf(file) === "module" ? ["import"] : ["import", "require"]
 }
 
-export function importFindings({ importsOf, own, running, isScript, realPath: readRealPath, inRoot, toCommonJs }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
+export function importFindings({ importsOf, own, running, isScript, realPath: readRealPath, inRoot, toCommonJs, mapped }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
   const nodeFile = filesOfNode()
   const realPaths = new Map<string, string>()
   const realPath = (path: string): string => {
@@ -151,15 +159,35 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
     return open(output !== undefined && read.builds(output) ? built(output) : "Node finds no file")
   }
 
+  /** The same for a file that the checker does not name. Nothing is said only where the text leaves it one file to read. */
+  const judgeUnnamed = (file: string, text: string, declared: boolean, found: NodeFile): Omit<ImportFinding, "file" | "at"> | undefined => {
+    if (found.is === "builtin") return mapped ? { differs: false, says: "Node loads its own module" } : undefined
+    if (found.is === "unknown") return { differs: false, says: found.why }
+    const named = /^\.{1,2}\//.test(text) && !mapped ? join(dirname(file), text) : undefined
+    if (found.is !== "file") {
+      const source = found.wanted === undefined ? undefined : sourcesOf(found.wanted).find(existsSync)
+      return named !== undefined && named === found.wanted && source !== undefined && inProgram.has(realPath(source)) ? undefined : { differs: false, says: "Node finds no file" }
+    }
+    const says = `Node loads ${shown(found.path)}${found.query}`
+    if (inProgram.has(found.path)) {
+      const plain = named !== undefined && [named, `${named}.js`].some((path) => realPath(path) === found.path && !checkedFirst(path, named).some(existsSync))
+      return plain && found.query === "" ? undefined : { differs: false, says }
+    }
+    // What a declaration file or a package gives is not in the program for the checker either.
+    if (declared || found.path.includes("/node_modules/") || declarationsBeside(found.path).some(existsSync)) return { differs: false, says }
+    const source = sourcesOf(found.path).find(existsSync)
+    const builds = source === undefined ? running.some((other) => isBuild(realPath(other), found.path)) : inProgram.has(realPath(source))
+    return builds ? { differs: false, says: `${says}, which has to be what the compiler makes of it` } : { differs: true, says }
+  }
+
   const findings: ImportFinding[] = []
   for (const file of own) {
     for (const at of importsOf(file)) {
       if (at.form === "type") continue
       const { target, text, unnamed } = at
-      if (unnamed === true) {
-        const { answer } = nodeFile(file, text, "require")
-        const says = answer.is === "file" ? `Node loads ${shown(answer.path)}${answer.query}` : answer.is === "builtin" ? "Node loads its own module" : answer.is === "unknown" ? answer.why : "Node finds no file"
-        findings.push({ file, at, differs: false, says })
+      if (unnamed !== undefined) {
+        const wrong = judgeUnnamed(file, text, unnamed.declared, nodeFile(file, text, "require").answer)
+        if (wrong !== undefined) findings.push({ file, at, ...wrong })
         continue
       }
       const read = readOf(target)
