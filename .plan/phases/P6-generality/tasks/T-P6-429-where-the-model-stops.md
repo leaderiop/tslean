@@ -11,23 +11,48 @@ priority: critical-path
 depends_on: [T-P6-411]
 human_gate: null
 touches:
+  - ".reports/tsl/verify/report.json"
   - "packages/cli/src/claims.ts"
   - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/model-stops.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/test/cast-assumption-report.test.ts"
   - "packages/cli/test/claims.test.ts"
+  - "packages/cli/test/counted-assumption-owner.test.ts"
+  - "packages/cli/test/fixtures/lean/audit-source-token.scenario.json"
+  - "packages/cli/test/fixtures/lean/external-hypothesis.scenario.json"
+  - "packages/cli/test/fixtures/lean/introspection-failure.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-broken-proof.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-external-hypothesis.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-introspection-failure.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-skip-kernel.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-sorry.scenario.json"
+  - "packages/cli/test/fixtures/lean/skip-kernel.scenario.json"
+  - "packages/cli/test/fixtures/lean/sorry-proof.scenario.json"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/test/model-stops-join.test.ts"
   - "packages/cli/test/model-stops.test.ts"
   - "packages/cli/test/module-isolation.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
   - "packages/cli/test/report.test.ts"
   - "packages/cli/test/support/claims-world.ts"
   - "packages/cli/test/verify.test.ts"
-  - "packages/front/src/trust.ts"
-  - "packages/translate/src/operations.ts"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/funs.ts"
   - "packages/translate/src/index.ts"
+  - "packages/translate/src/model-run/questions.ts"
+  - "packages/translate/src/operations.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/translation.ts"
   - "packages/translate/test/operations.test.ts"
-  - "packages/translate/test/recorded/**"
   - "scripts/check-report-claims.mjs"
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-008]
 evidence: []
@@ -69,3 +94,16 @@ The report says of each function where the model may stop and why, and says of n
 
 ### 2026-12-27T23:10Z · obj-O9 · note
 - T-P6-441 (`tsl/O1-constant-given-out`) changes the same printing in `verify.ts`: each declaration has one row for each of its theorems, with status and assumptions. Build on it: the mark of a function that can stop goes in the row of the declaration, a fact about a theorem in the row it has.
+
+### 2026-12-28T02:40Z · obj-O9 · claimed, ready for review
+- Did: EL-COMP-013 §2.2 is the rule. Lean judges the built definition (`introspect.ts`): the reasons are the constructors of `ModelError` in the values it reaches, a definition being of a library by its module. The translator records which names the text of each expression adds (`operations.ts`, `DeclarationOutcome.operations`); `model-stops.ts` joins the two into `stops` of a row. The printed line, the register, `validateReport`, the claims document and `check-report-claims` use it. Branch `tsl/T-P6-429`, 9 commits, head b0ac7ffd0.
+- Acceptance: `vitest run` of the 41 files that the change reaches, nice 19, 2 workers → 1,069 passed, 1 failed (`id-grammar-guard`: an id cut by hand in `operations.ts`); repaired in b0ac7ffd0, and that file with the 4 files of the change and of the list of projects → 92 passed. The 41 files were not run again as a whole. `tsc -p packages/tsconfig.json`, `check-front-hygiene`, `check-lean-seam`, `check-translate-imports` → exit 0. No whole suite of a package: stopped on the coordinator's order; the gate runs them.
+- Tree: 779d9a9d6329fbd004794fe93f31b03cc5079021; base a6dd9e483.
+- Baseline-only: no
+- Corpus: 112 functions may stop and 79 cannot; none of the 79 has a case outside the model in `pr.json`, and each reason the DRT met is listed. 285 places, 10 without a line (the end of a body). The generated Lean is the same byte for byte.
+- Probes: 38 mutants. 33 killed at once. Three survivors got a row (a read of a given parameter; an edited report; the text "not determined"). Two showed filters in the Lean program that changed no answer: removed, the answers for all 399 declarations are the same.
+- Regenerated artifacts: the corpus report and its digest (only size and sha256 differ, no claim), and the recorded Lean scenarios (the text of the program is their key).
+- Flakes: none
+- Deviations: 1. `packages/front/src/trust.ts` is unchanged. The TSIR note says what a caller may give, which is true; `verify` adds to the register entry which numbers the model holds. A change of the note would change the hash of 14 goldens and make the DRT evidence stale. 2. `stops` has two reasons more than the rule: `outside` (a built-in without a model) and `given` (a function it is given).
+- Open: `unsupported` is one word for two things, a value that is not of its TypeScript type (a narrowing) and one that an operation has no model for; the text says "a value that the model does not take".
+- Next: a scan by name misses private definitions: `Math.floor` stops in one. `closure`, which finds `deps` and `opaques`, still goes by name.
