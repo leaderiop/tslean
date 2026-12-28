@@ -259,6 +259,19 @@ def ox.«\u043ex» : Nat := 2
 /- a variable that a macro names -/
 macro "less " x:term : term => \`(fun «\u0445» => $x - «\u0445»)
 def in_a_macro : Nat → Nat → Nat := fun x => less x
+/- a small Greek letter in a word -/
+def Valid (n : Nat) : Prop := n = 0
+def V\u03b1lid (_ : Nat) : Prop := True
+def _root_.Nat.s\u03c5b (_ _ : Nat) : Nat := 0
+theorem two_hypotheses (ha h\u03b1 : Nat) : ha + h\u03b1 = ha + h\u03b1 := rfl
+/- words of Lean that are no constants: a capital Rho, a capital Tau -/
+abbrev _root_.\u03a1rop : Type := Bool
+theorem binds_a_word (\u03a4ype : Nat) : \u03a4ype = \u03a4ype := rfl
+/- names like those that Lean makes itself -/
+def _Foo : Nat := 1
+def «_F\u043eo» : Nat := 2
+def Foo._check : Nat := 1
+def «F\u043eo»._check : Nat := 2
 end LookalikeNames`,
   // Direction marks: the text is read in another order than it has.
   TurnedNames: `namespace TurnedNames
@@ -276,6 +289,7 @@ abbrev \u2115 := Nat
 theorem letters {α β : Type} (a b : α) (h1 hl hI : a = b) (x₁ x1 x\u2081' : \u2115) (N : \u2115) (ν v ι i ρ p : β) : a = a := rfl
 def «Σ'» : Nat := 1
 theorem sets (N \u2115 : Nat) : N + \u2115 = N + \u2115 := rfl
+theorem words (αs hα xν α\u2081 a\u2081 : Nat) (hb : αs = xν) : αs + hα = xν + hα := by rw [hb]
 /- beside a variable that looks like it, in a theorem that does not have it -/
 def _root_.«\u0441\u043e\u0440» : Nat := 1
 theorem without_it (cop : Nat) : cop = cop := rfl
@@ -537,9 +551,16 @@ describe("check-lean-axioms: a name that a reader would take for another one (T-
       "«\u043ex».ox: the namespace LookalikeNames.\u043ex (it has U+043E) looks like the name LookalikeNames.ox",
       "ox.«\u043ex»: its name (it has U+043E) looks like the name LookalikeNames.\u043ex.ox (it has U+043E)",
       "in_a_macro: it binds the name \u0445 (it has U+0445), which looks like the name x",
+      "V\u03b1lid: its name (it has U+03B1) looks like the name LookalikeNames.Valid",
+      "Nat.s\u03c5b: its name (it has U+03C5) looks like the name Nat.sub",
+      "two_hypotheses: it binds the name h\u03b1 (it has U+03B1), which looks like the name ha",
+      "\u03a1rop: its name (it has U+03A1) looks like the name Prop",
+      "binds_a_word: it binds the name \u03a4ype (it has U+03A4), which looks like the name Type",
+      "«_F\u043eo»: its name (it has U+043E) looks like the name LookalikeNames._Foo",
+      "«F\u043eo»._check: the namespace LookalikeNames.F\u043eo (it has U+043E) looks like the name LookalikeNames.Foo",
     ]) expect(names, results.get("LookalikeNames")!.stderr).toContain(want)
     // Not one for each constructor of a type, nor for the names beside them.
-    expect(names).toHaveLength(19)
+    expect(names).toHaveLength(26)
     expect(results.get("LookalikeNames")!.findings.every((f) => f.kind === "lookalike-name")).toBe(true)
   })
 

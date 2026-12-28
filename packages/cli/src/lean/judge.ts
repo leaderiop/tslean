@@ -1,6 +1,6 @@
 /** The door of the Lean toolchain module for who judges a library Lean has built: the audit, the scan of the sources, and the
  * introspection. Each takes the toolchain to ask, so none of them is loaded to start Lean. */
-export { auditLibrary, formatAuditFinding } from "./audit.ts"
+export { auditLibrary, formatAuditFinding, withFindings } from "./audit.ts"
 export type { LeanAudit, LeanAuditFinding } from "./audit.ts"
 export { changedFiles, workspaceMarks } from "./compiled.ts"
 export type { FileMarks } from "./compiled.ts"
@@ -21,4 +21,4 @@ export type {
   IntrospectedTheorem,
 } from "./introspect.ts"
 export { auditAndIntrospect, auditedLibraries, verdictProgram } from "./verdict.ts"
-export type { Verdict } from "./verdict.ts"
+export type { Together, Verdict } from "./verdict.ts"

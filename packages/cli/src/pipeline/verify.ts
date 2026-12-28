@@ -4,9 +4,9 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { COMPILED_BEFORE_ID, judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout, compiledPackages } from "../lean/index.ts"
-import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, workspaceMarks } from "../lean/judge.ts"
+import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, withFindings, workspaceMarks } from "../lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
-import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
+import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Together } from "../lean/judge.ts"
 import { byString, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
@@ -59,6 +59,8 @@ interface Built {
   readonly introspection: Introspection | IntrospectionFailure
   /** The audits, all clean, when they came with the introspection. */
   readonly audits: readonly LeanAudit[] | null
+  /** What one run on all libraries found of their names together. */
+  readonly lookalikes: Together["lookalikes"]
 }
 
 /** `3` for 3000 ms, `0.5` for 500 ms: a bound as a message spells it. */
@@ -128,17 +130,17 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     const maps = translated.maps.filter((m) => wanted === null || wanted.has(translated.leanModules.get(m.module)!))
     return { corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot }
   }
-  /** The audits and the introspection in one run (T-P6-424), or `null`: then each is asked for alone. */
-  const verdict = async (translated: TranslatedLean): Promise<Verdict | null> => {
+  /** The audits and the introspection in one run (T-P6-424); without a verdict each is asked for alone. */
+  const together = async (translated: TranslatedLean): Promise<Together> => {
     const request = { ...asked(translated, null), proofs: target.proofs }
     const libs = auditedLibraries(request)
-    if (target.audits.length !== libs.length || target.audits.some((a, i) => a.cwd !== target.workspace || a.lib !== libs[i])) return null
-    let read: Verdict | null
+    if (target.audits.length !== libs.length || target.audits.some((a, i) => a.cwd !== target.workspace || a.lib !== libs[i])) return { verdict: null, lookalikes: [] }
+    let read: Together
     try {
       read = auditAndIntrospect(tc, target.workspace, request)
     } catch (error) {
       if (!(error instanceof LeanToolchainError)) throw error
-      read = null
+      read = { verdict: null, lookalikes: [] }
     }
     await yieldForSignal(signal)
     return read
@@ -209,38 +211,39 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       }
       // Theorem introspection (needs the build): computed before the audit so
       // the audit's failures can be located through the theorems.
-      const whole = await verdict(translated)
+      const { verdict: whole, lookalikes } = await together(translated)
       introspection = whole?.introspection ?? await introspected(translated, { proofs: target.proofs })
-      return step<Built>("build", "pass", detail, [], { introspection, audits: whole?.audits ?? null })
+      return step<Built>("build", "pass", detail, [], { introspection, audits: whole?.audits ?? null, lookalikes })
     },
     // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
     async audit(_translated, built) {
       const intro = "failure" in built.introspection ? null : built.introspection
       const failures: ReportFailure[] = []
       if (built.audits !== null) pushAll(audits, built.audits)
+      const alone: { readonly cwd: string; readonly audit: LeanAudit }[] = []
       for (const a of built.audits === null ? target.audits : []) {
-        let audit: LeanAudit
         try {
-          audit = auditLibrary(tc, a.cwd, a.lib)
+          alone.push({ cwd: a.cwd, audit: auditLibrary(tc, a.cwd, a.lib) })
         } catch (error) {
           if (!(error instanceof LeanToolchainError)) throw error
           failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
-          await yieldForSignal(signal)
-          continue
         }
         await yieldForSignal(signal)
+      }
+      for (const [i, audit] of withFindings(alone.map((x) => x.audit), built.lookalikes).entries()) {
+        const { cwd } = alone[i]!
         audits.push(audit)
         for (const f of audit.findings) {
           if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {
             const lean = { file: toPosix(f.file), line: f.line, column: 1 }
-            const at = locateLean(index, a.cwd, lean, layout)
+            const at = locateLean(index, cwd, lean, layout)
             failures.push({ message: f.detail, lean, theorem: at.theorem, ts: at.ts })
           } else if (f.kind === "uses-axiom") {
             const t = intro?.theorems.find((x) => x.name === f.decl)
             failures.push({ message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: tsOf(t?.about ?? []) })
           } else if (f.kind === "toolchain-name" && f.file !== undefined && f.line !== undefined) {
             const lean = { file: toPosix(f.file), line: f.line, column: 1 }
-            const at = locateLean(index, a.cwd, lean, layout)
+            const at = locateLean(index, cwd, lean, layout)
             failures.push({ message: `${f.decl}: ${f.detail}`, lean, theorem: at.theorem, ts: at.ts })
           } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
         }

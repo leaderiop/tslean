@@ -426,7 +426,7 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
     for b in (← boundNames consts[n]!).toList do
       for part in ← unreadable (← getEnv) known b do
         finding "unreadable-name" n (declModule n) s!"it binds the name {part.quote}, {why}"
-  TslLookalike.lookalikes env names untrusted (fun n => boundNames consts[n]!) (fun n => consts[n]!.getUsedConstantsAsSet.toArray)
+  TslLookalike.lookalikes (← getEnv) env names untrusted (fun n => boundNames consts[n]!) (fun n => consts[n]!.getUsedConstantsAsSet.toArray)
     fun n why => finding "lookalike-name" n (declModule n) why
   -- Environment extensions that let code other than the kernel definitions run.
   for m in untrustedMods do

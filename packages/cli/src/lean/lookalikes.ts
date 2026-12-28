@@ -19,12 +19,15 @@ def load : Std.HashMap Char (List Char) := (table.splitOn ",").foldl (init := {}
   | [c, as] => m.insert (Char.ofNat (number c)) ((as.splitOn " ").filter (· != "") |>.map fun a => Char.ofNat (number a))
   | _ => m
 
-/-- Characters that a reader of Lean tells from each other and from all others: those of a keyboard, the small Greek letters but
-omicron, and the letters for sets of numbers. \`α\` beside \`a\`, or \`h1\` beside \`hl\`, is ordinary Lean. -/
-def plain (c : Char) : Bool :=
-  c.val < 128 || (0x3b1 ≤ c.val && c.val ≤ 0x3c9 && c.val != 0x3bf) || "ℂℍℕℙℚℝℤ".any (· == c)
+def isLetter (c : Char) : Bool := c.isAlpha || (128 ≤ c.val && !isSubScriptAlnum c)
 
-def isPlain (text : String) : Bool := text.utf8ByteSize == text.length || text.all plain
+/-- Characters that a reader of Lean tells from each other and from all others: those of a keyboard, the letters for sets of
+numbers, and a small Greek letter but omicron that is the one letter of its part. \`α₁\` beside \`a₁\`, or \`h1\` beside \`hl\`, is
+ordinary Lean; \`Vαlid\` beside \`Valid\` is not. -/
+def plain (oneLetter : Bool) (c : Char) : Bool :=
+  c.val < 128 || (oneLetter && 0x3b1 ≤ c.val && c.val ≤ 0x3c9 && c.val != 0x3bf) || "ℂℍℕℙℚℝℤ".any (· == c)
+
+def isAscii (text : String) : Bool := text.utf8ByteSize == text.length
 
 structure Look where
   /-- What the text looks like. -/
@@ -35,19 +38,21 @@ structure Look where
 /-- Would a reader take one for the other? Two that differ in plain characters alone are told apart. -/
 def Look.like (a b : Look) : Bool := a.shape == b.shape && a.odd != b.odd
 
+/-- \`text\`: one part of a name. -/
 def look (t : Std.HashMap Char (List Char)) (text : String) : Look :=
+  let oneLetter := !isAscii text && (text.toList.filter isLetter).length ≤ 1
   text.foldl (init := {}) fun l c =>
-    { shape := (t.getD c [c]).foldl String.push l.shape, odd := if plain c then l.odd else (l.shape.length, c) :: l.odd }
+    { shape := (t.getD c [c]).foldl String.push l.shape, odd := if plain oneLetter c then l.odd else (l.shape.length, c) :: l.odd }
 
 /-- A name as a statement prints it, without the marks that Lean sets around an unusual part. -/
 def printed (n : Name) : String := ((privateToUserName? n).getD n).toString (escape := false)
 
-/-- The characters of a text that are not plain, for a message. -/
+/-- The characters of a text that are not on a keyboard, for a message. -/
 def spelled (text : String) : String :=
   let code (c : Char) :=
     let digits := (String.ofList (Nat.toDigits 16 c.toNat)).toUpper
     "U+" ++ "".pushn '0' (4 - digits.length) ++ digits
-  match text.toList.filter (!plain ·) with
+  match text.toList.filter (128 ≤ ·.val) with
   | [] => ""
   | odd => " (it has " ++ String.intercalate ", " (odd.eraseDups.map code) ++ ")"
 
@@ -67,9 +72,13 @@ def withPrefixes (n : Name) : List Name := match n with
   | .anonymous => []
   | .str p _ | .num p _ => withPrefixes p ++ [n]
 
+/-- The words of Lean that are no constants: \`Prop\`, \`Type\`, \`fun\`. -/
+def words (parser : Environment) : List String :=
+  (Parser.getTokenTable parser).values.toList.filter fun w => isIdFirst (w.toList.headD ' ')
+
 /-- The names of the libraries (\`names\`), and those that their declarations bind, that a reader would take for another name: of the
-libraries or of Lean, and for a bound name of another one or a constant in the same declaration. \`report\` gets the declaration and why. -/
-def lookalikes (env : Environment) (names : Array Name) (isOurs : Name → Bool) (binds : Name → CoreM NameSet) (uses : Name → Array Name)
+libraries or a word of Lean's (which \`parser\` has), and for a bound name of another one or a constant in the same declaration. \`report\` gets the declaration and why. -/
+def lookalikes (parser env : Environment) (names : Array Name) (isOurs : Name → Bool) (binds : Name → CoreM NameSet) (uses : Name → Array Name)
     (report : Name → String → IO Unit) : CoreM Unit := do
   let t := load
   let known ← IO.mkRef ({} : Std.HashMap String Look)
@@ -93,7 +102,6 @@ def lookalikes (env : Environment) (names : Array Name) (isOurs : Name → Bool)
   let mut ours := #[]
   let mut taken : NameSet := {}
   for n in names do
-    if n.isInternalDetail then continue
     for p in withPrefixes n do
       if taken.contains p then continue
       taken := taken.insert p
@@ -108,9 +116,9 @@ def lookalikes (env : Environment) (names : Array Name) (isOurs : Name → Bool)
   for e in ours.toList ++ bound.toList.flatMap (·.2) do
     if !e.look.odd.isEmpty then roots := roots.insert (root e.look.shape)
   for n in env.constants.map₁.toArray.map (·.1) do
-    if isOurs n || n.isInternalDetail then continue
+    if isOurs n then continue
     let text := printed n
-    if isPlain text then
+    if isAscii text then
       if roots.isEmpty then continue
       if !roots.contains (← see (root text)).shape then continue
     for p in withPrefixes n do
@@ -118,6 +126,9 @@ def lookalikes (env : Environment) (names : Array Name) (isOurs : Name → Bool)
       lean := lean.insert p
       let e ← entry p none
       all := all.insert e.look.shape ((all.getD e.look.shape #[]).push e)
+  for w in words parser do
+    let l ← see w
+    all := all.insert l.shape ((all.getD l.shape #[]).push { name := .anonymous, decl := none, text := w, look := l })
   let why := "and a printed statement does not tell them apart"
   let mut said : NameSet := {}
   for e in ours do
@@ -127,7 +138,9 @@ def lookalikes (env : Environment) (names : Array Name) (isOurs : Name → Bool)
     if said.contains e.name.getPrefix then
       said := said.insert e.name
       continue
-    if let some other := (all.getD e.look.shape #[]).find? fun o => o.look.like e.look && (o.decl.isNone || !e.look.odd.isEmpty) then
+    let near := (all.getD e.look.shape #[]).filter fun o => o.look.like e.look && (o.decl.isNone || !e.look.odd.isEmpty)
+    -- The one that a reader takes it for: with characters of a keyboard, if there is one.
+    if let some other := near.find? (isAscii ·.text) <|> near[0]? then
       said := said.insert e.name
       report (e.decl.getD e.name) s!"{if e.decl == some e.name then "its name" else s!"the namespace {e.text}"}{spelled e.text} looks like the name {other.text}{spelled other.text}, {why}"
   for (n, bs) in bound do

@@ -4,6 +4,7 @@ import { INSPECT_LEAN } from "./inspect.ts"
 import { introspectionLean, parseIntrospection } from "./introspect.ts"
 import type { Introspection, IntrospectionRequest } from "./introspect.ts"
 import { AUDIT_LEAN, KERNEL_AUDIT_LEAN, parseAudits } from "./kernel-audit.ts"
+import type { AuditFinding } from "./kernel-audit.ts"
 import type { LeanToolchain } from "./toolchain.ts"
 
 /** The audit of the libraries of one `verify` and the introspection, in one Lean program (T-P6-424): one environment, and one
@@ -40,17 +41,26 @@ export interface Verdict {
   readonly introspection: Introspection
 }
 
-/** Audit the BUILT libraries of `workspace` and read their theorems in one run. `null` unless every library is clean and the report
+/** What one run says of the libraries together. */
+export interface Together {
+  readonly verdict: Verdict | null
+  /** Pairs of names that look alike (T-P6-473), when the run found something. The two can stand in modules that no library imports
+   * together, so an audit of each alone may not see them; every other finding is about one declaration or module. */
+  readonly lookalikes: readonly AuditFinding[]
+}
+
+/** Audit the BUILT libraries of `workspace` and read their theorems in one run. `verdict` is `null` unless every library is clean and the report
  * is whole: then `auditLibrary` and `introspect` have to be asked one by one, and they say which library is to blame, and for what.
  * Throws `LeanToolchainError` when Lean did not run to its end. */
-export function auditAndIntrospect(tc: LeanToolchain, workspace: string, request: Omit<IntrospectionRequest, "imports">): Verdict | null {
+export function auditAndIntrospect(tc: LeanToolchain, workspace: string, request: Omit<IntrospectionRequest, "imports">): Together {
   const run = tc.inspect(workspace, { name: "verdict", file: "Verdict.lean", text: verdictProgram(request) })
-  if (run.exit !== 0 || run.report === null) return null
+  const nothing: Together = { verdict: null, lookalikes: [] }
+  if (run.exit !== 0 || run.report === null) return nothing
   const ofAudit = (line: string): boolean => /^TSL_AUDIT(?:_SUMMARY)? /.test(line)
   const { findings, summaries } = parseAudits(run.report.filter(ofAudit))
-  if (findings.length > 0) return null
+  if (findings.length > 0) return { ...nothing, lookalikes: findings.filter((f) => f.kind === "lookalike-name") }
   const introspection = parseIntrospection(run.report.filter((line) => !ofAudit(line)))
-  if (!introspection.kernel.ok) return null
+  if (!introspection.kernel.ok) return nothing
   const audits = cleanAudits(workspace, auditedLibraries(request), summaries)
-  return audits === null ? null : { audits, introspection }
+  return audits === null ? nothing : { ...nothing, verdict: { audits, introspection } }
 }

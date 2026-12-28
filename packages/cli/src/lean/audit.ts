@@ -159,3 +159,17 @@ export function cleanAudits(workspace: string, libraries: readonly string[], sum
   }
   return audits
 }
+
+/** `audits`, one of each library alone, with the findings of a run on all of them (`verdict.ts`) that none of them has: each at the
+ * first library that imports the module, else at the last. */
+export function withFindings(audits: readonly LeanAudit[], together: readonly AuditFinding[]): readonly LeanAudit[] {
+  const known = new Set(audits.flatMap((a) => a.findings.flatMap((f) => (f.kind === "lookalike-name" ? [f.decl] : []))))
+  const added = new Map<number, AuditFinding[]>()
+  for (const f of together) {
+    if (known.has(f.decl)) continue
+    const at = audits.findIndex((a) => f.module !== null && a.summary?.moduleNames.includes(f.module))
+    const place = at < 0 ? audits.length - 1 : at
+    added.set(place, [...(added.get(place) ?? []), f])
+  }
+  return audits.map((a, i) => (added.has(i) ? { ...a, clean: false, findings: [...a.findings, ...added.get(i)!] } : a))
+}

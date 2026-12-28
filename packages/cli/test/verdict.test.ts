@@ -148,6 +148,15 @@ describe("the audits and the introspection come from one run only when it is who
     expect(evidence.steps[3]!.status).toBe("fail")
   })
 
+  it("two names that look alike, found only by the run on both libraries: the audit fails, and the library with the name is to blame (T-P6-473)", async () => {
+    const pair = (decl: string, module: string): string => `TSL_AUDIT ${JSON.stringify({ kind: "lookalike-name", decl, module, detail: "its name looks like the name X" })}`
+    const { evidence, calls } = await verify(() => answer([pair("Prf.a", "Prf"), AXIOM, pair("Gen.b", "Gen")]))
+    expect(calls).toEqual(SEPARATE)
+    expect(evidence.audits.map((a) => [a.clean, a.findings.map((f) => ("decl" in f ? f.decl : f.kind))])).toEqual([[false, ["Gen.b"]], [false, ["Prf.a"]]])
+    expect(evidence.steps[3]!.status).toBe("fail")
+    expect(evidence.steps[3]!.failures.map((f) => f.message)).toEqual(["Gen.b (module Gen): its name looks like the name X", "Prf.a (module Prf): its name looks like the name X"])
+  })
+
   it("another line in the report is an error of ours", async () => {
     await expect(verify((whole) => answer([...whole, "TSL_AUDITED {}"]))).rejects.toThrow("none of its own")
   })
@@ -174,6 +183,9 @@ const SOURCES: Record<string, string> = {
   GenClean: gen("GenClean"),
   PrfClean: proof("GenClean", "PrfClean"),
   GenSame: `${gen("GenSame")}def shared : Nat := 1\n`,
+  // A name of one library beside a name of the other, in modules that no library imports together (T-P6-473).
+  GenPair: gen("GenPair", "def pair : Nat := 1\n"),
+  PrfPair: "def «p\u0430ir» : Nat := 2\ntheorem PrfPair.t : «p\u0430ir» = 2 := rfl\n",
   PrfSame: "def shared : Nat := 2\ntheorem PrfSame.t : shared = 2 := rfl\n",
 }
 for (const [what, [text, header]] of Object.entries(PLANTED)) {
@@ -217,7 +229,7 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
   ]))("$what in $where: it is found and blamed there, and the other keeps its verdict", async ({ libs, kind, clean }) => {
     const [genLib, prfLib] = libs
     const module = clean[0]! ? prfLib : genLib
-    expect(auditAndIntrospect(lean, dir, { root: genLib, proofs: prfLib, corpusNames: [] })).toBeNull()
+    expect(auditAndIntrospect(lean, dir, { root: genLib, proofs: prfLib, corpusNames: [] }).verdict).toBeNull()
     const { evidence, calls } = await verify(genLib, prfLib)
     expect(calls).toEqual([`verdict ${genLib}+${prfLib}`, "introspection", `audit ${genLib}`, `audit ${prfLib}`])
     expect(evidence.audits.map((a) => a.clean)).toEqual(clean)
@@ -235,6 +247,14 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     const run = lean.inspect(dir, { name: "verdict", file: "Verdict.lean", text: verdictProgram({ root: "GenClean", proofs, corpusNames: [] }) })
     expect(run.exit).toBe(0)
     expect([...new Set(run.report!.map((line) => line.split(" ")[0]!))]).toEqual(lines)
+  })
+
+  it("two names that look alike, one in each library and in modules that nothing imports together: each audit alone is clean, and the step fails (T-P6-473)", async () => {
+    expect(["GenPair", "PrfPair"].map((lib) => auditLibrary(lean, dir, lib).clean)).toEqual([true, true])
+    const { evidence } = await verify("GenPair", "PrfPair")
+    expect(evidence.audits.map((a) => a.clean)).toEqual([true, false])
+    expect(evidence.steps[3]!.status).toBe("fail")
+    expect(evidence.steps[3]!.failures.map((f) => f.message)).toEqual(["«p\u0430ir» (module PrfPair): its name (it has U+0430) looks like the name pair, and a printed statement does not tell them apart"])
   })
 
   it("the same name in both libraries: each is audited alone and is clean, and the introspection cannot load them together", async () => {
