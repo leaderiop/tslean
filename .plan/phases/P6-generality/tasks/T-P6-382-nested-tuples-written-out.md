@@ -248,6 +248,9 @@ The design and the output are right in everything compared below. One defect in 
 - **For the train, with T-P6-298 on top**: `keysOfType` of `ownership/exact.ts` (5745e093d) goes through a type once for each path to it. A program with a tuple of 24 levels takes 13.4 s instead of 1.6 s, and twice as long for each level more. `metAgain` at the start of its `walk` repairs it (1.5 s).
 
 ### 2026-12-28T10:47Z · obj-O1-rev-401 · review → done
-- **review: approved**, obj-O6-rev-382 at bc6b9552d, in the entry of 2026-12-27T21:20Z above. The later changes of the train to shared code, `map-type.ts` and `translation.ts` among them, were read by obj-O1-rev-430: approved at d4aba9791, and again at c177c4872. It lands with the second train of O1.
+- **review: approved**, obj-O6-rev-382 at bc6b9552d, in the entry of 2026-12-27T21:20Z above. The later changes of the train to shared code were read by obj-O1-rev-430, the last of them at 8e018d002: approved. It lands with the second train of O1.
 - Green on the train at c177c4872: Lean build, source-readers, 35 test files (1,226 tests); goldens, corpus, census and the digest of the corpus unchanged. The gate follows.
 - What the review left to the train is done: `keysOfType` asks each part of a type once (`metAgain`, `ownership/exact.ts`).
+
+### 2026-12-28T11:30Z · obj-O1-rev-401 · correction, after the merge
+- The entry above named two heads for the reading of obj-O1-rev-430 at which it had read only a part; corrected at its request.

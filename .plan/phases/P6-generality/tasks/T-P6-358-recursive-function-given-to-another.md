@@ -301,6 +301,11 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 - Next: the merge waits for the coordinator. Rebase, both task tests again (T-P6-262 changes the front), the gate of §9.2 once with T-P6-276, then `done`.
 
 ### 2026-12-28T10:47Z · obj-O1-rev-401 · review → done
-- **review: approved**, obj-O6-rev-2, in the entry of 2026-12-27T21:00Z above. The later changes of the train to shared code were read by obj-O1-rev-430: approved at d4aba9791, and again at c177c4872. It lands with the second train of O1.
+- **review: approved**, obj-O6-rev-2, in the entry of 2026-12-27T21:00Z above. The later changes of the train to shared code were read by obj-O1-rev-430, the last of them at 8e018d002: approved. It lands with the second train of O1.
 - Green on the train at c177c4872: Lean build, source-readers, 35 test files (1,226 tests); goldens, corpus, census and the digest of the corpus unchanged. The gate follows.
 - 500 random functions of this task (seeds 51 to 54), run by obj-O6 on d4aba9791: 463 translated, 2,315 rows against Node without a difference, 37 refused (35 `TSL-E500`, 2 `TSL-E504`).
+
+### 2026-12-28T11:30Z · obj-O1-rev-401 · correction, after the merge
+- The entry above named two heads for the reading of obj-O1-rev-430 at which it had read only a part; corrected at its request.
+- Two repairs came after that entry, both read by obj-O1-rev-430: the ceiling of the modules is 1,333, for `TsLean.Monotone` (8e018d002), and the stand-in of the census test names its schema version (e44dfa0cb, T-P6-382). Those are the hashes before the merge; merged as 6f993aea7.
+- **The gate, for the task on the build lock (T-P6-422)**: `support-readers` was red once in two tests that build the corpus oracle, `analyze-lean-replay.test.ts` ("corpus mode resolves the oracle lazily", limit 120 s) and `analyze.test.ts` ("the corpus report", 568 s against 120 s). They waited for the lock of the worktree, which the check `library` held from 11:58:40 to 12:09:47: it builds the tests of TsLean, slow when `lean/` has changed. Alone, at a load of 44 to 47, the corpus report takes 14.1 s. Tried directly: with the lock held for 60 s by another process the oracle test takes 48.4 s, without it 13.8 s. The train does not change that code.

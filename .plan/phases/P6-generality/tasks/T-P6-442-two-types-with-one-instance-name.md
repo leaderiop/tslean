@@ -59,7 +59,7 @@ export const i2 = (): boolean => "a" in (un(d()) as object)
 - [x] Generated pairs of types that differ in the TSIR differ in their name, and one type has one name; each difference left out is a named row with its reason
 - [x] Hand-applied mutants are killed: 8 of 9, one equivalent
 - [x] `node scripts/compare-outputs.mjs --base f0447b98b --package translate`: `1 of 643 programs changed (outcome 1, TSIR 0, Lean 1); 1 new, 0 gone`, `unsound-programs` with the new file
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2), not run
 
 ## Out of scope
 - What a generic body does with a dictionary (T-P6-412).
@@ -115,3 +115,7 @@ export const i2 = (): boolean => "a" in (un(d()) as object)
 - **Run**: `packages/front/test/lower-panic.test.ts` alone, 145 passed.
 - **The argument confirmed by obj-O1**, the author of the change (a596cfcbf3abba6f2), for the top-level generic of the entry. It also ran 21 programs with a generic that is not collected (in a namespace, a function, a block; called at once, passed, returned, a member, a method): each is refused by an earlier rule (`TSL-E242`, `E232`, `E111`, `E213`, `E305`, `E214`, `E243`), none lowers as an ordinary function. That is a list of shapes, no proof.
 - **A second list with the old name**: `stryker.config.skip.json` (the tests that a mutation run leaves out) named the kill with `#2`; check-step 65 was red in the next gate run. Repaired; the step is green. No mutation run was made (D-21).
+
+### 2026-12-28T11:30Z · obj-O1-rev-401 · one more row, merged with the second train of O1 (6f993aea7)
+- Two instances whose type arguments are each written once (T-P6-382), one with dictionaries and one with Maps, are two instances: `shared.ts` in the fixture `instance-names`.
+- Merged with `--without 47263abef`: the gate found the earlier landing of this task changed. Compared file by file, 72 files: 61 are the same on main and on the train; in the others the train takes away one line, the one-line `tsconfig.json` of `instance-names`, which now lists `shared.ts` too. All else was changed by later commits on main.
