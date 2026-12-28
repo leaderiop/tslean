@@ -204,3 +204,9 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - Flakes: none
 - Deviations: none
 - Next: a23725fad9c9aea9e reviews it as a whole.
+
+### 2026-12-28T22:12Z · obj-O1 · two points of the review by a23725fad9c9aea9e, and the move onto main
+- **No mark, no build.** Where the mark of a trusted run could not be written, the run went on, removed nothing at its end, and the next run believed what the code had changed: `.lake` can be read-only and `.lake/build` not, and the owner can change a mode. Now such a run is refused with the reason. Row "is refused where it cannot be written", red before. Lost: `--trust-proof-build` with a `--root` where the user cannot write.
+- **A pipe held `verify`.** A pipe named `X.olean` in the library's own build folder was read outside the wall, for ever. Only regular files are read now; a generated module without one is a finding, as before. Row "a pipe that a library puts beside its compiled files", which did not end within 90 s before.
+- The same row has the case that he missed: a library that copies the generated library into its own folder behind the wall gets no claim (`misplacedModules`).
+- Base: T-P6-515 at 0e3b90277 on main 4739af8a8. The report of the corpus is made again there.

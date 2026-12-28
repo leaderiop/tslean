@@ -233,7 +233,7 @@ of the user. A theorem that passes is CONDITIONAL (§3) and rests on
 refuses the flag, the combined report of such a run does not pass, and
 every check of this repository asks for PROVEN. Nothing that such a run leaves is
 believed by another one: a mark lies in `.lake/ts-lean-trusted` of the repository
-while it goes on, no other run begins to use the compiled files there until then,
+while it goes on (where it cannot be written, nothing is built), no other run begins to use the compiled files there until then,
 and at its end all of them are removed. After a killed run the next command does
 that first. A run that had begun before it looks again when it has read them, and
 claims nothing if such a run came between; two such runs do not go on together. Where the wall holds, the flag has no effect.

@@ -90,8 +90,8 @@ export function settleKeptLibrary(root: string): KeptLibrary | { readonly proble
 }
 
 /** Marks the compiled files of `root`, before code of others is built without a wall. What it returns removes them, once
- * every process of the build has ended and all has been read. A `problem` when another such run is there already: the code
- * of the one would change what the other reads. */
+ * every process of the build has ended and all has been read. A `problem` when the mark cannot be written, or when another
+ * such run is there already: the code of the one would change what the other reads. */
 export function giveUpKeptLibrary(root: string): (() => void) | { readonly problem: string } {
   const name = `${MARKS}/${process.pid}-${randomBytes(8).toString("hex")}`
   try {
@@ -107,9 +107,9 @@ export function giveUpKeptLibrary(root: string): (() => void) | { readonly probl
       }
     }
   } catch (error) {
-    // Where this run cannot write, the code it builds cannot either.
+    // Without the mark the next run would believe what the code changes: it can write in a folder below, or give itself the right to.
     if (!["EACCES", "EPERM", "EROFS"].includes(codeOf(error))) throw error
-    return () => undefined
+    return { problem: `the mark of a run with --trust-proof-build cannot be written in ${root}/.lake (${codeOf(error)}), and without it a later run would believe compiled files that the code of the proofs changed. Give --root a copy of the repository where you can write` }
   }
   // Both marks are there before either run looks, so two that come together cannot miss each other.
   const other = marks(root).find((each) => !name.endsWith(`/${each.name}`) && alive(each.pid))

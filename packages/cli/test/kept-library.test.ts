@@ -92,6 +92,17 @@ describe("the mark of a run that trusts the code of others", () => {
     expect(settled(root).disturbed()).toBeNull()
   })
 
+  it("is refused where it cannot be written: the code could write beside it, or give itself the right to", () => {
+    const root = library()
+    chmodSync(join(root, ".lake"), 0o555)
+    try {
+      expect(giveUpKeptLibrary(root)).toEqual({ problem: expect.stringContaining(`cannot be written in ${root}/.lake (EACCES)`) })
+      writeFileSync(join(root, ".lake/build/lib/A.olean"), "changed")
+    } finally {
+      chmodSync(join(root, ".lake"), 0o755)
+    }
+  })
+
   it("two of them do not go on together", () => {
     const root = library()
     const giveUp = given(root)

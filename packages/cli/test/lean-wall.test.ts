@@ -333,6 +333,24 @@ describe("a real verify", { timeout: 900_000 }, () => {
     }
   })
 
+  it("a pipe that a library puts beside its compiled files holds no run, and a compiled file of a generated module there gives no claim", async () => {
+    const built = ".lake/build/lib/lean"
+    /** A run whose library does `script` in its own build folder; the workspace is at `at`. */
+    const after = async (script: (at: string) => string): Promise<{ readonly code: number; readonly stdout: string; readonly made: string }> => {
+      const { args, dir } = project("")
+      const at = join(realpathSync(dir), "out/workspace")
+      put(dir, { "P.lean": readFileSync(join(dir, "P.lean"), "utf8") + shell(`mkdir -p '${at}/tsl-proofs/${built}' && ${script(at)}`) })
+      return { ...await verifyInProcess(args, processToolchain(resolveLake())), made: join(at, "tsl-proofs", built) }
+    }
+    const piped = await after((at) => `mkfifo '${at}/tsl-proofs/${built}/Pipe.olean'`)
+    expect(readdirSync(piped.made)).toContain("Pipe.olean")
+    expect(piped.code, piped.stdout).toBe(0)
+    const twice = await after((at) => `cp -r '${at}/${built}/.' '${at}/tsl-proofs/${built}'`)
+    expect(readdirSync(twice.made)).toContain("TsLeanProject.olean")
+    expect(twice.code, twice.stdout).toBe(1)
+    expect(twice.stdout).toContain("the compiled file of the module TsLeanProject.Index is in ")
+  })
+
   it("the library of one package does not change that of another, nor the generated one: a theorem about `D.n` is about the source of `D`", async () => {
     const base = folder()
     const pin = readFileSync(join(REPO, "lean-toolchain"), "utf8")

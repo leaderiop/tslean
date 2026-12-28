@@ -37,7 +37,8 @@ const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false
 const moduleOf = (parts: readonly string[], ending: RegExp): string => parts.join(".").replace(ending, "")
 
 /** The compiled modules, the sources and the settings of the package at `workspace` and of all that it requires. A folder that
- * is a link is not entered; {@link changedFiles} names a module whose compiled file was not found. */
+ * is a link is not entered, and what is no regular file is not read; {@link changedFiles} names a module whose compiled file was not
+ * found. */
 export function workspaceMarks(workspace: string): FileMarks {
   const marks = new Map<string, FileMark>()
   const add = (path: string, kind: FileMark["kind"], module: string | null): void => {
@@ -47,7 +48,8 @@ export function workspaceMarks(workspace: string): FileMarks {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const parts = [...inside, entry.name]
       if (entry.isDirectory()) visit(join(dir, entry.name), parts)
-      else if (COMPILED.test(entry.name)) add(join(dir, entry.name), "compiled", moduleOf(parts, COMPILED))
+      // Never opened if it is no file: the code of a library can put a pipe there, and to read it would take for ever.
+      else if (entry.isFile() && COMPILED.test(entry.name)) add(join(dir, entry.name), "compiled", moduleOf(parts, COMPILED))
     }
   }
   for (const name of auditPackages(workspace).packages) {
