@@ -83,7 +83,9 @@ the translator meets an error of its own in a function or a constant, it refuses
 that declaration with `TSL-E599`, prints `ts-lean internal error: TSL-E599
 <declaration>: <what happened>` on standard error, and goes on. The command then
 exits **4**, also where a refusal would let it pass: `verify` fails its translation step and
-writes its report, `drt` compares nothing. This is a defect of ts-lean, so please report
+writes its report, `drt` compares nothing. More than 20 such declarations, or an error
+outside of any declaration, end the translation: the command prints `ts-lean internal
+error: <what happened>` and exits **4** too. This is a defect of ts-lean, so please report
 it. Where the message says that the stack ran out, a larger stack (`node
 --stack-size=<KB>`) can help.
 

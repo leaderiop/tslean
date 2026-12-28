@@ -6,7 +6,7 @@ import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, r
 import type { GoldenManifest } from "../corpus.ts"
 import { prepareWorkspace, checkWorkspace, readLakefile } from "../lean/index.ts"
 import type { WorkspaceProblem } from "../lean/index.ts"
-import { defectLine } from "./defects.ts"
+import { TranslatorFailure, defectLine } from "./defects.ts"
 import { extractTypeValid } from "./extract.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
@@ -88,6 +88,9 @@ function otherToolchain(root: string, lakeRoot: string): WorkspaceProblem | null
   return theirs === null || ours === theirs ? null : { problem: `${lakeRoot}/lean-toolchain names ${JSON.stringify(theirs)}, and ${root} is pinned to ${JSON.stringify(ours)}: a proof library is checked by the pinned Lean` }
 }
 
+/** Why there is no translation: an error of ts-lean says so itself, any other is one of the TSIR read. */
+const noTranslation = (error: unknown): string => (error instanceof TranslatorFailure ? error.message : `TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
+
 /** The declarations that ts-lean could not translate for an error of its own (`TSL-E599`), as failures of the step: a run that met one does
  * not pass, where any other refusal lets it (T-P6-464). */
 const defectFailures = (translation: Translation, sourceRoot: string): ReportFailure[] =>
@@ -150,7 +153,7 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
         const { count, refusedT } = translatedCounts(maps)
         return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; committed Lean corpus ${failures.length === 0 ? "identical" : "STALE"}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
       } catch (error) {
-        return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
+        return step("translate", "fail", noTranslation(error), [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
       }
     },
     prepare: () => otherToolchain(root, lakeRoot),
@@ -236,7 +239,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
         return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; ${Object.keys(files).length} files written under ${leanRoot}${removed.length === 0 ? "" : `, ${removed.length} no longer generated removed`}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
       } catch (error) {
         if (error instanceof ProjectRefused) return step("translate", "fail", `${error.what}: ${error.diagnostics.length} module(s)`, refusalFailures(error, layout.sourceRoot))
-        return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
+        return step("translate", "fail", noTranslation(error))
       }
     },
     prepare: () => prepareWorkspace(workspace, { repository: root, packageName, root: leanRoot, proofs: proofs === null || proofDir === null ? null : { lib: proofs.lib, dir: proofDir }, oracle: null }),

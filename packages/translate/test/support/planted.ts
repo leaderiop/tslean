@@ -71,6 +71,20 @@ export function plant(plants: ReadonlyMap<string, Plant>, count: ReadonlySet<str
   }
 }
 
+/** Makes the first translation throw outside every emission, when the emissions of a module are kept. */
+export function plantOutside(error: () => unknown): { readonly stop: () => void } {
+  const own = Map.prototype.set
+  const stop = (): void => void (Map.prototype.set = own)
+  Map.prototype.set = function (key, value) {
+    if (typeof value === "object" && value !== null && "constants" in value && "functions" in value && "order" in value) {
+      stop()
+      throw error()
+    }
+    return own.call(this, key, value) as Map<unknown, unknown>
+  }
+  return { stop }
+}
+
 /** What `run` gives with the plants of {@link plant}. */
 export function planting<T>(plants: ReadonlyMap<string, Plant>, run: () => T, count?: ReadonlySet<string>): { readonly result: T; readonly operations: ReadonlyMap<string, number> } {
   const { operations, stop } = plant(plants, count)

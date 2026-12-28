@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { defectLog } from "../../translate/test/support/no-defects.ts"
-import { plant } from "../../translate/test/support/planted.ts"
+import { MOST_DEFECTS } from "../../translate/src/defects.ts"
+import { plant, plantOutside } from "../../translate/test/support/planted.ts"
 import { run as runAnalyzeCommand } from "../src/commands/analyze.ts"
 import type { runAnalyze } from "../src/commands/analyze.ts"
 import { runDrtCommand } from "../src/commands/drt.ts"
@@ -13,7 +14,7 @@ import { runVerify } from "../src/commands/verify.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
-import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { buildProgramOracle, processProgramOracle, processProgramOracleAsync } from "../src/pipeline/oracle-build.ts"
 import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
 import { REPO } from "./support/verify-run.ts"
 
@@ -24,6 +25,8 @@ const root = mkdtempSync(join(tmpdir(), "tsl-defect-"))
 const project = join(root, "project")
 const TSCONFIG = join(project, "tsconfig.json")
 const TSIR = join(root, "extracted/tsir")
+/** More functions than the limit, each with a counterexample. */
+const MANY = join(root, "many-functions/tsconfig.json")
 const REFUSED_TSIR = join(root, "refused/tsir")
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -43,6 +46,10 @@ beforeAll(async () => {
     expect((await target.extract()).status).toBe("pass")
   }
   await extract(TSCONFIG, "extracted")
+  mkdirSync(join(MANY, ".."))
+  writeFileSync(MANY, readFileSync(TSCONFIG, "utf8"))
+  writeFileSync(join(MANY, "../m.ts"), Array.from({ length: MOST_DEFECTS + 1 }, (_, i) => `export const f${String(i).padStart(2, "0")} = (xs: readonly number[], i: number): number => xs[i]! + ${i}\n`).join(""))
+  await extract(MANY, "many")
   const refused = join(root, "two-modules")
   mkdirSync(refused)
   writeFileSync(join(refused, "tsconfig.json"), readFileSync(TSCONFIG, "utf8").replace("m.ts", "*.ts"))
@@ -51,13 +58,15 @@ beforeAll(async () => {
   await extract(join(refused, "tsconfig.json"), "refused")
 }, 60_000)
 
-/** What a command does when the translator throws in the declaration `id`: its exit code and the lines on each stream. */
-async function met(id: string, run: () => Promise<number>): Promise<{ readonly code: number; readonly out: readonly string[]; readonly err: readonly string[] }> {
+/** What a command does when the translator throws in the declaration `id`, in several, or outside of any (`null`): its exit code and the
+ * lines on each stream. */
+async function met(id: string | readonly string[] | null, run: () => Promise<number>): Promise<{ readonly code: number; readonly out: readonly string[]; readonly err: readonly string[] }> {
   const out: string[] = []
   const err: string[] = []
   const keep = (lines: string[]) => (...parts: unknown[]): void => void lines.push(parts.map(String).join(" "))
   const spies = [vi.spyOn(console, "log").mockImplementation(keep(out)), vi.spyOn(console, "error").mockImplementation(keep(err))]
-  const { stop } = plant(new Map([[id, { at: "named", error: () => new Error("planted") }]]))
+  const error = (): Error => new TypeError("planted")
+  const { stop } = id === null ? plantOutside(error) : plant(new Map([id].flat().map((d) => [d, { at: "named", error: id === d ? () => new Error("planted") : error }])))
   try {
     return { code: await run(), out, err }
   } finally {
@@ -66,6 +75,8 @@ async function met(id: string, run: () => Promise<number>): Promise<{ readonly c
     defectLog.splice(0)
   }
 }
+
+const written = (path: string): boolean => statSync(path, { throwIfNoEntry: false }) !== undefined
 
 /** A toolchain whose build fails without a word: what `verify` says is then of the other steps. */
 const toolchain: LeanToolchain = { id: "recorded:none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), elaborate: () => ({ exit: 1, diagnostics: [], lines: [] }), version: () => "" }
@@ -139,6 +150,62 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
     expect(await met(NONE, count(TSIR))).toEqual({ code: 3, out: [], err: [] })
     await expect(met(NONE, count(join(root, "nothing-here")))).rejects.toThrow("ENOENT")
     expect(await met(NONE, count(REFUSED_TSIR))).toEqual({ code: 0, out: [expect.stringMatching(/^ {2}lib: translation failed: Lean layout refused: /)], err: [] })
+  })
+
+  describe.each([
+    ["more declarations than one program may have", (ids: readonly string[]) => ids, (ids: readonly string[]) => `ts-lean internal error: more than ${MOST_DEFECTS} declarations met an error of ts-lean, the last ${ids[MOST_DEFECTS]}: a defect of ts-lean, not of the program: TypeError: planted`],
+    ["no declaration", () => null, () => "ts-lean internal error: TypeError: planted"],
+  ] as const)("an error in %s ends the translation: said once, and the command ends with 4", (_, where, says) => {
+    const ids = Array.from({ length: MOST_DEFECTS + 1 }, (_, i) => `v:m.ts#f${String(i).padStart(2, "0")}`)
+    const inCorpus = (): readonly string[] => readTsirGoldens(join(REPO, "fixtures/golden/tsir")).modules.flatMap((m) => m.functions.map((f) => f.id as string)).filter((d) => d.startsWith("v:apps/"))
+
+    it("translate", async () => {
+      expect(await met(where(ids), () => runTranslate(["--tsir", join(root, "many/tsir"), "--out", join(root, "many-lean"), "--namespace", "TsLeanProject"]))).toEqual({ code: 4, err: [says(ids)], out: [] })
+      expect(written(join(root, "many-lean"))).toBe(false)
+    })
+
+    it("verify, whose report does not lay it on the TSIR", { timeout: 60_000 }, async () => {
+      for (const more of [[], ["--gate"]]) {
+        const report = join(root, "ended.json")
+        const run = (): Promise<number> => runVerify([...more, "--root", REPO, "--project", MANY, "--workspace", join(root, "many-ws"), "--report", report], { toolchain: () => toolchain })
+        expect(await met(where(ids), run)).toMatchObject({ code: 4, err: [says(ids)] })
+        expect(JSON.parse(readFileSync(report, "utf8"))).toMatchObject({ verdict: "fail", steps: [{ step: "extract", status: "pass" }, { step: "translate", status: "fail", detail: says(ids) }, { status: "skipped" }, { status: "skipped" }, { status: "skipped" }] })
+      }
+    })
+
+    it("verify of the corpus", async () => {
+      const target = corpusTarget(REPO, { lakeRoot: REPO, proofs: "TsLeanProofs" })
+      let step: ReturnType<typeof target.translate> | undefined
+      await met(where(inCorpus()), async () => ((step = target.translate(null)), 0))
+      expect(step).toMatchObject({ status: "fail", detail: expect.stringMatching(/^ts-lean internal error: .*TypeError: planted$/) })
+    })
+
+    it("drt", async () => {
+      const { code, out, err } = await met(where(inCorpus()), () => runDrtCommand(["--root", REPO, "--no-build", "--out", join(root, "drt"), "--only", "v:none"]))
+      expect({ code, out, err }).toEqual({ code: 4, out: [], err: [expect.stringMatching(/^ts-lean internal error: .*TypeError: planted$/)] })
+    })
+
+    it("analyze, which has a counterexample to replay and writes no report", { timeout: 60_000 }, async () => {
+      const report = join(root, "analyzed.json")
+      expect(await met(where(ids), () => runAnalyzeCommand(["--root", REPO, "--project", MANY, "--out", report]))).toEqual({ code: 4, err: [says(ids)], out: [] })
+      expect(written(report)).toBe(false)
+    })
+
+    it("the oracle of a program", async () => {
+      const { modules } = readTsirGoldens(join(root, "many/tsir"))
+      const program = { modules, repository: REPO }
+      for (const ask of [processProgramOracle, processProgramOracleAsync])
+        await met(where(ids), async () => {
+          await expect((async () => ask(program, join(root, "many-oracle")))()).rejects.toThrow(says(ids))
+          return 0
+        })
+    })
+  })
+
+  it("analyze --bench ends for an error in the translation of its own functions", { timeout: 60_000 }, async () => {
+    const report = join(root, "bench.json")
+    expect(await met(null, () => runAnalyzeCommand(["--bench", "--root", REPO, "--project", TSCONFIG, "--out", report]))).toEqual({ code: 4, err: ["ts-lean internal error: TypeError: planted"], out: [] })
+    expect(written(report)).toBe(false)
   })
 
   it("analyze ends with 4, the defect said once though two translations have it", async () => {

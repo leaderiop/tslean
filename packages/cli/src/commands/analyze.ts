@@ -14,7 +14,7 @@ import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirLines, translatorFailureLines, type ReplayedInLean } from "../lean-comparison.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
-import { DEFECT_HELP, failingOnDefects } from "../pipeline/defects.ts"
+import { DEFECT_HELP, TranslatorFailure, failingOnDefects } from "../pipeline/defects.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import type { CliExtractResult } from "../pipeline/extract.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
@@ -726,6 +726,7 @@ async function analyzeModule(
       // would shrink the TSL-C6 denominator (T-PS-21).
       if (parts.length === 0) parts = [unanswered(judgeSpec([]))]
     } catch (error) {
+      if (error instanceof TranslatorFailure) throw error
       // No answer at all: the evidence is one unknown query, judged like any other (the row names no query).
       evidence = [{ query: "spec", tier: "unknown", reason: error instanceof Error ? error.message : String(error) }]
       parts = [unanswered(judgeSpec(evidence))]
@@ -1000,6 +1001,7 @@ async function analyzeRun(
               ...(entry.evidence === undefined ? (reason === undefined ? {} : { reason }) : (({ depth: _depth, ...facts }) => facts)(replayedRow(entry.evidence, fn, tsir))),
             }
           } catch (error) {
+            if (error instanceof TranslatorFailure) throw error
             const unknown = judgeSpec([{ query: "spec", tier: "unknown", reason: error instanceof Error ? error.message : String(error) }])
             label = unanswered(unknown)
           }
@@ -1150,6 +1152,7 @@ async function analyzeAndWrite(argv: readonly string[], analyze: typeof runAnaly
   try {
     result = await analyze(args)
   } catch (error) {
+    if (error instanceof TranslatorFailure) throw error
     if (error instanceof ProjectRefused) {
       for (const d of error.diagnostics) console.log(formatDiagnostic(d))
       console.error(`analyze: project refused: ${error.diagnostics.length} error diagnostic(s); no report written`)

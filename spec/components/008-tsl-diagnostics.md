@@ -506,12 +506,18 @@ translated again from its modules with the declaration refused, so nothing that
 the error left half done is read (`packages/translate/src/translation.ts`).
 
 - **Limit.** Each such declaration costs a part of a translation. More than 20
-  of them in one program end the run.
+  of them in one program end the translation.
+- **No declaration.** An error outside the emission of a function or a constant ends
+  the translation too, since nothing says whose it is.
 - **Loud.** Every command that reads a translation says each such declaration on
   standard error (`ts-lean internal error: TSL-E599 <id>: <detail>`) and ends
   with exit code 4, also where a refusal lets it pass. The translation step of
   `verify` fails, in its report too. `drt` compares nothing. `analyze` writes its
-  report. What generates a committed file writes nothing.
+  report. What generates a committed file writes nothing. An error that ends the
+  translation is said the same way (`ts-lean internal error: <error>`), with exit
+  code 4 as well: `verify` names it in its report, as an error of ts-lean and not
+  of the TSIR, and `analyze` writes no report and does not take it for a missing
+  oracle.
 - **Stack.** How deep a declaration can be before the stack runs out depends on
   the machine and on what called ts-lean. The detail then says that it was the stack
   and no gap in the coverage. No committed file and no kept result holds the code.
