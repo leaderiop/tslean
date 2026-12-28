@@ -3,7 +3,7 @@ id: T-P6-507
 title: "The 35 calls without a limit in the 15 listed test files that no open branch changes"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T12:12Z
 size: S
@@ -51,11 +51,11 @@ Points 2 and 4 to 7 of the instructions of T-P6-495. A row that needs the raw re
 `scripts/with-main-lock.mjs`, found by a red row of one of the fifteen files: it listens for signals after it has started its command. A signal in between ends the script alone, and the command goes on without the lock. It has to listen first.
 
 ## Acceptance criteria
-- [ ] A signal right after the start of the command ends the command too, and releases the lock over `main`
-- [ ] The fifteen files are no longer in `LEFT`, and no number of the others is raised
-- [ ] A command that has to succeed throws for any other exit code, and when it is killed
-- [ ] In these files no command that was killed at its limit passes for an answer inside a `catch`
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A signal right after the start of the command ends the command too, and releases the lock over `main`
+- [x] The fifteen files are no longer in `LEFT`, and no number of the others is raised
+- [x] A command that has to succeed throws for any other exit code, and when it is killed
+- [x] In these files no command that was killed at its limit passes for an answer inside a `catch`
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -70,3 +70,12 @@ Points 2 and 4 to 7 of the instructions of T-P6-495. A row that needs the raw re
 - Not run: `pnpm check` (the gate and the sentinel, PROTOCOL §9.2); the 24 converted files a second time after the rebase.
 - Regenerated artifacts: none
 - Open: the other 25 files, and `ps`: T-P6-495.
+
+### 2026-12-28T12:45Z · obj-O3-rev-409 · review → done
+- Verdict: APPROVED, code bfd0fb4e7 and 24b8310d7; the whole diff read.
+- Run by me on cde2e8091: `blocking-calls-guard`, `with-main-lock` and `worker-result` 77 passed; with the old `with-main-lock.mjs` the new row is red (ended by SIGTERM, not with 143).
+- `compiles` in `reuse-repository.ts`: only a compiler that is not there skips the rows; one that hangs, or cannot be started for another reason, throws.
+- The 800 s of `verify-run.ts`, accepted: a command that hangs ends its row late, but red, and what it started is ended too.
+- The limits hold on a full machine: in a full check at a load of about 30 (T-P6-493, 2026-12-28) seven of the converted files that keep the 100 s (the drt steps, `computed-key-of-a-class`, `pipe-11`, `pipe-12`, `record-tsir`, `recorded-tsir-faults`, `with-main-lock`) took 4 to 83 s each, whole; `analyze-lean-replay` took 338 s with 33 rows, and its three rows that build Lean have 400 s.
+- Not run by me: the other converted files after the rebase. The gate runs them.
+- `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).
