@@ -3,7 +3,7 @@ id: T-P6-465
 title: "A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T03:41Z
 size: L
@@ -79,3 +79,31 @@ The introspection program begins with `import <proof library>`. One `macro_rules
 
 ### 2026-12-28T03:41Z — obj-O2 — claim
 - Base: T-P6-429 on T-P6-454. It lands right after them; T-P6-424 is rebased on it. T-P6-427 waits. Reviewer: a23725fad9c9aea9e.
+
+### 2026-12-28T04:56Z · obj-O2 · claimed → review
+- Branch `tsl/T-P6-465-on-383`, head 37c416ab2, on T-P6-429 (a9098a243). Reviewer: a23725fad9c9aea9e.
+- Did: `LeanToolchain.inspect` (`packages/cli/src/lean/{inspect,toolchain}.ts`): the audit and the introspection run with the toolchain's own `lean` by its full path, import the toolchain alone, load the libraries with `loadExts := false`, and report to a file of their own. `packages/cli/src/lean/compiled.ts`: the generated library is built first, marked, and compared after everything is read. The register entry `b:proof-library-build` names what is not covered.
+- Attacks, each a row with a real build in `packages/cli/test/library-takes-no-part.test.ts`. "Before" is a5ce6bddd:
+  - a macro for `m!`: all steps pass, `P.fermat : False` listed. Now `P.t` with its statement. One row runs the command line on a project.
+  - a program named `lean` in `.lake/build/bin`: before, its lines were believed (`P.fermat : False`, 7 replayed). A library module named `Lean`: before, the introspection broke. Now both pass with the true answer; a proof library that imports its own `Lean` is refused.
+  - `initialize` that prints: before, `P.fermat : False` listed. Now not run, and the audit names it.
+  - an unexpander and a notation: before, `False` and `1 ≠ 1` were shown. Now `P.Harmless` and `P.Same 1 1`.
+  - a notation `work`: before, a right library failed. A statement with the text `TSL_KERNEL {`: before, `verify` threw. Now both pass.
+  - code that writes `G.lean` and `G.olean` while the proofs are built, and puts the same bytes back: the audit fails and names both files.
+  - a library with its own syntax, macros, simp set, classes, matches and private names passes.
+- The list of instruction 3 (can the imported library change it?):
+  - Introspection, kernel audit of `verify`, `scripts/check-lean-axioms.mjs`: could; repaired here.
+  - The version check (`lake env lean --version`, also in the check records): could, by a program named `lean`; it asks the `lean` beside `lake` now.
+  - `gaveUpIn` (T-P6-448, not on this base): it reads what `lake build` prints. With one build for both libraries a proof library could print a line at a place of a generated file. The generated library has a build of its own now; T-P6-448 must read that build only.
+  - The located failures of a build that fails: the proof library can print a false place. The step fails either way and nothing is claimed.
+  - The DRT oracle: imports `TsLean`, the generated modules and what they import. No proof library and no Lean file of a project is among them. Not changed.
+  - `scripts/gen-lean-tokens.mjs`, `scripts/test262-subset.mjs`: import `TsLean` of this repository. The build steps of the check use the exit code of `lake`. Not changed.
+  - The corpus report and the foreign proofs come from `verify`.
+- The path of `lean`: the `lean` in the folder of `lake`, asked `--print-prefix` outside the project with `ELAN_TOOLCHAIN` set to the pin. A pin that is no release of `leanprover/lean4` is refused (elan takes a folder for one), and so is a proof workspace with another pin. `LEAN_PATH`, `LEAN_SRC_PATH` and `LEAN_SYSROOT` are not handed on. `LD_PRELOAD` and `ELAN_HOME` are the environment of who calls `verify`: a library cannot set them, and they are not touched.
+- Outputs: the corpus answers of the introspection are equal byte for byte. The report has one new entry, `b:proof-library-build`, and the digest follows. The recorded scenarios: the call is `inspect`, their report lines are the old ones; `project-introspection-failure` has a new library, for the old one broke our program by a name and no longer can.
+- Deviations: `lake` with no `lean` beside it is an error now. What a statement does not show (a library's `LE Nat`) is T-P6-469; the spec says it is not covered.
+- Next: T-P6-424 is rebased on this. All records of checks end once, for `packages/cli/src/lean` is an input of their key.
+- Tests, on this branch: 998 passed in 19 files (attacks, verify, claims, scenarios, toolchain, audit, pipeline, drt, oracle build, interrupts, the check records); `tests/vitest-projects.test.ts` had one timeout at load 134 and passed alone. The verify features: 166 passed. On the older base a5ce6bddd, 46 files with 1025 tests: 102 red, all stand-ins for `lake` with no `lean` beside them or a workspace with no `lean-toolchain`, repaired since and green above; the other files were not run again after the rebase.
+- `node scripts/lean-scenarios.mjs --check`: 12 equal. Step 89 (foreign proofs): exit 0, tempo 82 PROVEN. `check-report-claims`, type check, seam gate, spec checks: ok. Not run: `pnpm check`, mutants.
+- Cost: the audit and introspection of the corpus take as long as before (one run each, 32 s and 33 s, on a loaded machine); marking the files 0.13 s, twice; one more start of `lake`.
+- Open: after landing 3 (T-P6-415, four doors of the Lean module) this needs a rebase.
