@@ -3,9 +3,9 @@ id: T-P6-559
 title: "Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-28T21:22Z
 size: S
 priority: normal
 depends_on: [T-P6-540]
