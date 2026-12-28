@@ -3,7 +3,7 @@ id: T-P6-506
 title: "The word that each command of a test gets is in no key of a recorded result"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T12:12Z
 size: S
@@ -35,8 +35,8 @@ Two runs that differ only in `TSL_TEST_COMMAND` have the same key, for a check s
 2. The change ends every record once, as T-P6-493 does. Both land in one gate or directly one after the other (the coordinator's order).
 
 ## Acceptance criteria
-- [ ] Two runs that differ only in `TSL_TEST_COMMAND` have the same key in both scripts, and a test that is run under a record still ends what a killed command had started
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Two runs that differ only in `TSL_TEST_COMMAND` have the same key in both scripts, and a test that is run under a record still ends what a killed command had started
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -50,3 +50,10 @@ Two runs that differ only in `TSL_TEST_COMMAND` have the same key, for a check s
 - This ends every record once. It lands in the gate of T-P6-493 or directly beside it (the coordinator's order).
 - Regenerated artifacts: none
 - Since the review of d54b4d569 only the task's id in the title of the new rows is another one. Open: none here; the comment above `runEnvironment` is with T-P6-495.
+
+### 2026-12-28T12:13Z · obj-O3-rev-409 · review → done
+- Verdict: APPROVED, code 1d2ab2c77. Both scripts are byte-equal to d54b4d569, which I read; in the test file only the task's id in a title differs.
+- Run by me on that code: `tests/run-command.test.ts` 20 passed. Two mutants in `record-key.mjs` (the variable back in the key; the variable in `SESSION_ENV`) are each red in one row. Not repeated by me: the mutant of `step-record.mjs` and the 530 tests of the ten files.
+- That a run still ends what a killed command had started: the row holds that `runEnvironment` keeps the variable; the ending itself is held by the older rows of the same file.
+- The exception, accepted: a test that reads this variable would not say so in its key. Its value is a new random word for each command, and today only the helper names it.
+- `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).
