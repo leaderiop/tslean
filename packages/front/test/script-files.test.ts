@@ -68,6 +68,12 @@ describe("a name of a file without import and export, used in another file", () 
     expect(inNode(root)).toBe(node)
   })
 
+  it("an assignment", () => {
+    const root = projectOf({ "g.ts": "let G: number = 1\n", "a.ts": "const set = (): void => { G = 2 }\nexport const f = (): number => { set(); return 1 }\n" })
+    expect(errorsOf(root)).toEqual([used("G")])
+    expect(inNode(root)).toBe("ReferenceError")
+  })
+
   it("a value of Node's own is another number", () => {
     const root = projectOf({ "g.ts": "const performance: { readonly timeOrigin: number } = { timeOrigin: 1 }\n", "a.ts": f("performance.timeOrigin") })
     expect(errorsOf(root)).toEqual([used("performance")])
