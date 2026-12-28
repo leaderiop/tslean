@@ -133,6 +133,16 @@ const TAKEN: Readonly<Record<string, string>> = {
   "a writer on the left of ||=": 'const w = ["pu", "sh"].join(""); const a = [] as unknown as { [key: string]: (x: number) => void }; const g = (a[w] ||= () => undefined); [1].forEach(g, KS)',
   "a writer by a const": 'const w = "push"; (KS as unknown as { [key: string]: (x: number) => void })[w]!(1)',
   "a writer by a pattern with a literal in brackets": 'const { ["push"]: g } = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach(g!, KS)',
+  "a writer by a key, or another": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach(o[w] ?? (() => {}), KS)',
+  "a writer by a key, or another by ||": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach(o[w] || (() => {}), KS)',
+  "a writer by a key, after a test": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach((w.length > 1 && o[w]) as (x: number) => void, KS)',
+  "a writer by a key, on one side of a conditional": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach(w.length > 1 ? o[w]! : () => {}, KS)',
+  "a writer by a key, after a comma": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach((void 0, o[w]!), KS)',
+  "a writer by a key, two operators deep": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach((o["zz"] ?? (w.length > 1 ? o[w] : undefined)) ?? (() => {}), KS)',
+  "a writer by a key, stored": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; let g: ((x: number) => void) | undefined; g = o[w]; [1].forEach(g!, KS)',
+  "a writer by a key, stored by ??=": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; let g: ((x: number) => void) | undefined; g ??= o[w]; [1].forEach(g!, KS)',
+  "a writer by a key, stored by ||=": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; let g: ((x: number) => void) | undefined; g ||= o[w]; [1].forEach(g!, KS)',
+  "a writer by a key, stored by &&=": 'const w = ["pu", "sh"].join(""); const o = KS as unknown as { [key: string]: (x: number) => void }; let g: ((x: number) => void) | undefined = () => {}; g &&= o[w]; [1].forEach(g!, KS)',
 }
 /** Each place an expression can stand whose value goes on: `V` is `push`, read by a key, and the program calls it on `KS`. */
 const PLACES: Readonly<Record<string, string>> = {
@@ -184,6 +194,10 @@ const PLACES_LATER: Readonly<Record<string, string>> = {
 }
 /** Tested, and given to no one. */
 const ASKED: Readonly<Record<string, string>> = {
+  "a member by a key, or zero, which is added": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; let n = 0; n += o[w] ?? 0; void n',
+  "a member by a key, or zero, in a sum": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; const n = 1 + (o[w] ?? 0); void n',
+  "a member by a key on one side, in a product": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; const n = 2 * (w.length > 1 ? o[w]! : 0); void n',
+  "a member by a key, before a comma": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; const n = (o[w], 1); void n',
   "a member by a key": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: (x: number) => void } = {}; if (o[w]) void 0',
   "a member in a template": 'const w = ["pu", "sh"].join(""); const o: { [key: string]: number } = {}; const a = [KS]; void a; void `${o[w]}`',
   "a member that is made where it is missing": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: { v?: number } | undefined } = {}; void (o[w] ??= {}).v',
@@ -251,6 +265,8 @@ export const evil = (f: (this: any, ...xs: any[]) => any): void => { const q: an
 
 /** A key that names no way to the class. */
 const HARMLESS: Readonly<Record<string, string>> = {
+  // The writes of the program are of `make` and `q`: nothing here is written (T-P6-468).
+  "a table of the code itself": "const table: Record<string, number> = { a: 1 }; void table[c]",
   "a literal": 'void (h as unknown as Record<string, number>)["v"]',
   "a literal without a tag": "void (h as unknown as Record<string, number>)[`v`]",
   "a const": 'const i = "v"; void (h as unknown as Record<string, number>)[i]',
@@ -320,7 +336,6 @@ const NAMESPACES: Readonly<Record<string, string>> = {
 /** Refused though right: Node gives the same before and after. The rule does not follow what the key reads, so it takes a number out of a
  * table for the class of an instance that another function is handed. Not wanted, only accepted (T-P6-455). */
 const REFUSED_THOUGH_RIGHT: Readonly<Record<string, string>> = {
-  "a table of the code itself": "const table: Record<string, number> = { a: 1 }; void table[c]",
   "a list and a parameter": "const at = (xs: readonly number[], i: number): number | undefined => xs[i]; void at([1], 0)",
 }
 

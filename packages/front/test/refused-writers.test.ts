@@ -27,7 +27,7 @@ describe("the entry of a constant and the functions of the program that are not 
     ["a value of type `any`", "`byAny` (@/input.ts:7)"],
     ["a pattern", "`byPattern` (@/input.ts:8)"],
     ["a built-in that writes", "`byBuiltIn` (@/input.ts:9)"],
-    ["a getter", "`ByGetter.now` and `ByGetter.constructor` (@/input.ts:10)"],
+    ["a getter", "`ByGetter.now` (@/input.ts:10)"],
     ["a variable of another module", "`hook` (@/other.ts:1)"],
     ["a pattern of the top level", "code without a name (@/other.ts:2)"],
     ["a function without a name", "code without a name (@/other.ts:3)"],

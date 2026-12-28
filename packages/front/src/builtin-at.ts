@@ -5,7 +5,7 @@ import { SyntaxKind, certain } from "./tsapi.ts"
 import type { CheckerAdapter, Node, Program, SymbolRef } from "./tsapi.ts"
 
 /** The built-in of the ES library that the callee `node` names, in whatever way it is written: a global (`String`, `Map`), `a.b`,
- * `a?.b`, `a["b"]`, the parentheses and the casts around it skipped (T-P6-321). `undefined`: it is not known to be one. The name may
+ * `a?.b`, `a["b"]`, `a[k]` where the caller says the `key` that `k` is, the parentheses and the casts around it skipped (T-P6-321). `undefined`: it is not known to be one. The name may
  * be the program's, a package's or the host's, a key the code computes, a member of `any`, or a local that holds a built-in. A
  * reader has to take `undefined` for a function that can do anything. The checker says what the type of the receiver declares;
  * whether the value comes from elsewhere is the reader's to ask.
@@ -13,10 +13,10 @@ import type { CheckerAdapter, Node, Program, SymbolRef } from "./tsapi.ts"
  * Not for a member that code takes as a value (`const { assign } = Object`): there `undefined` means the opposite. Of a callee nobody
  * knows, anything has to be expected; of a taken member nobody knows (`const { x } = o`), the program's own is the usual case, and
  * to count it as a write would doubt constants that hold. The scan of `module-init.ts` judges a taken member by its name. */
-export function builtinAt(adapter: CheckerAdapter, program: Program, node: Node): BuiltinRef | undefined {
+export function builtinAt(adapter: CheckerAdapter, program: Program, node: Node, key?: string): BuiltinRef | undefined {
   const at = unwrapped(node)
   if (at.kind === SyntaxKind.Identifier) return globalAt(adapter, at)
-  const member = memberAt(adapter, at)
+  const member = memberAt(adapter, at, key)
   if (member === undefined || !ofLibrary(adapter, member)) return undefined
   const origin = resolveOrigin(adapter, program, at, at.kind === SyntaxKind.PropertyAccessExpression ? undefined : member)
   const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
@@ -40,15 +40,16 @@ function globalAt(adapter: CheckerAdapter, name: Node): BuiltinRef | undefined {
   return [called, constructed].find(isListed)
 }
 
-function memberAt(adapter: CheckerAdapter, access: Node): SymbolRef | undefined {
+function memberAt(adapter: CheckerAdapter, access: Node, known: string | undefined): SymbolRef | undefined {
   if (access.kind === SyntaxKind.PropertyAccessExpression) return certain(() => adapter.symbolAt((access as unknown as { readonly name: Node }).name))
   if (access.kind !== SyntaxKind.ElementAccessExpression) return undefined
   const view = access as unknown as { readonly expression: Node; readonly argumentExpression: Node }
-  const key = unwrapped(view.argumentExpression)
-  if (key.kind !== SyntaxKind.StringLiteral && key.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return undefined
+  const written = unwrapped(view.argumentExpression)
+  const key = written.kind === SyntaxKind.StringLiteral || written.kind === SyntaxKind.NoSubstitutionTemplateLiteral ? (written as unknown as { readonly text: string }).text : known
+  if (key === undefined) return undefined
   const type = certain(() => adapter.typeAt(view.expression))
   const present = type === undefined ? undefined : certain(() => adapter.nonNullable(type))
-  return present === undefined ? undefined : certain(() => adapter.propertyNamed(present, (key as unknown as { readonly text: string }).text))
+  return present === undefined ? undefined : certain(() => adapter.propertyNamed(present, key))
 }
 
 /** Every declaration is the library's: a member of a union can be the library's on one side and the program's on the other. */

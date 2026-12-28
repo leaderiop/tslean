@@ -288,7 +288,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
         }
       },
     }) as CheckerAdapter
-    const refusals = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered: which, outcomes: facts.outcomes }, facts.present)
+    const refusals = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered: which, absent: new Set(), outcomes: facts.outcomes }, facts.present)
     return { refusals: refusals.map((r) => `${r.decl}:${r.code}`).sort(), faulted }
   }
 

@@ -86,7 +86,7 @@ interface Unit {
 /** What a write can change (T-P6-321): `any` object; a value of one built-in container (`Array`, `RegExp`, …: a member the ES
  * library declares writes only its receiver's own contents); `instance`, the object a method of a class runs on (`this.n = 1`);
  * or one module-level binding, by the key of its unit (`current = next` changes what the name holds, no object). */
-type WriteKind = "any" | "instance" | `container:${string}` | `binding:${string}`
+type WriteKind = "any" | "instance" | `member:${string}` | `container:${string}` | `binding:${string}`
 
 /** Which declarations code built at run time can name: `global` code (the Function constructor, an indirect `eval`, a module
  * imported by a computed name) sees what the modules export; a direct `eval` also sees the `scope` it stands in. */
@@ -165,6 +165,19 @@ export const CONTAINER_READS: ReadonlySet<string> = new Set(
 
 /** The receivers whose static members write their first argument. */
 export const STATIC_OWNERS: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.ref.placement === "static" && row.facts.writes?.operand === "arg0").map((row) => row.ref.owner))
+
+/** What a write of an element, `xs[i] = v`, is called as a {@link WriteKind}. */
+const AN_ELEMENT = "an element"
+
+/** The members that the language reads of an object, whatever the source names (T-P6-468): to convert, print, await, iterate or construct
+ * it, to call it, and in a property descriptor. `__proto__` changes every inherited member. */
+const USED_BY_THE_LANGUAGE: ReadonlySet<string> = new Set([
+  "__proto__", "prototype", "constructor",
+  "toString", "toLocaleString", "valueOf", "toJSON", "then",
+  "next", "return", "throw", "done", "value", "length", "index", "lastIndex", "exec", "flags", "raw",
+  "get", "set", "has", "keys", "size", "add", "enumerable", "configurable", "writable",
+  "name", "message", "stack", "cause", "call", "apply", "bind",
+])
 
 /** The members that give the prototype of an object. (`constructor` builds code: `buildsCode`.) */
 const PROTOTYPE_READS: ReadonlySet<string> = new Set(["__proto__", "getPrototypeOf"])
@@ -346,6 +359,8 @@ export interface ModuleInitInputs {
   /** The outcomes when the unmodelled code was fixed (after lowering, the
    * thrown-type and ownership refusals). */
   readonly outcomes: readonly OutcomeView[]
+  /** The names that a record type of the program can leave out. */
+  readonly absent: ReadonlySet<string>
 }
 
 /** The refusals the rule above makes: the tainted declarations (`TSL-E244`)
@@ -388,12 +403,14 @@ class ModuleInitAnalysis {
   private readonly summaries = new Map<string, Summary>()
   private readonly outcomesAt = new Map<string, OutcomeView[]>()
   private readonly lowered: ReadonlySet<string>
+  private readonly absent: ReadonlySet<string>
 
   constructor(inputs: ModuleInitInputs) {
     this.adapter = inputs.adapter
     this.program = inputs.program
     this.repoRoot = inputs.repoRoot
     this.lowered = inputs.lowered
+    this.absent = inputs.absent
     const sorted = inputs.sourceFiles.filter((f) => !f.isDeclarationFile).sort((a, b) => a.fileName.localeCompare(b.fileName))
     for (const file of sorted) {
       this.files.set(file.fileName.toLowerCase(), file)
@@ -601,7 +618,7 @@ class ModuleInitAnalysis {
         break
       }
       case SyntaxKind.DeleteExpression:
-        out.writes.add("any")
+        out.writes.add(this.writeOfMember(strip((node as unknown as { readonly expression: Node }).expression)))
         break
       case SyntaxKind.ClassDeclaration:
       case SyntaxKind.ClassExpression:
@@ -653,7 +670,7 @@ class ModuleInitAnalysis {
       case SyntaxKind.PropertyAccessExpression:
       case SyntaxKind.ElementAccessExpression: {
         const base = strip((bare as unknown as { readonly expression: Node }).expression)
-        if (!this.isFreshBase(base, inConstructor)) out.writes.add(base.kind === SyntaxKind.ThisKeyword && this.thisIsMadeHere(base) ? "instance" : "any")
+        if (!this.isFreshBase(base, inConstructor)) out.writes.add(base.kind === SyntaxKind.ThisKeyword && this.thisIsMadeHere(base) ? "instance" : this.writeOfMember(bare))
         return
       }
       case SyntaxKind.ObjectLiteralExpression:
@@ -679,6 +696,17 @@ class ModuleInitAnalysis {
       default:
         out.writes.add("any")
     }
+  }
+
+  /** The write of a member of an object that can be any: `d[k]!.n = 0` changes a member called `n`, whatever the key leads to (T-P6-468). A
+   * number, or a boolean, names an element, which no class has whose members {@link readMembersOf} knows. */
+  private writeOfMember(target: Node): WriteKind {
+    const { name, argumentExpression } = target as unknown as { readonly name?: Node; readonly argumentExpression?: Node }
+    if (name !== undefined) return `member:${textOf(name) ?? ""}`
+    const key = argumentExpression === undefined ? undefined : strip(argumentExpression)
+    if (key === undefined) return "any"
+    if (key.kind === SyntaxKind.StringLiteral || key.kind === SyntaxKind.NoSubstitutionTemplateLiteral) return `member:${textOf(key) ?? ""}`
+    return this.isNumber(key) ? `member:${AN_ELEMENT}` : "any"
   }
 
   /** `this` is an object of a class that `new` allocated, or the class itself: no base constructor gives `this` another object. */
@@ -742,7 +770,15 @@ class ModuleInitAnalysis {
 
   /** What the catalogue says of the built-in the callee is known to be; of any other callee nobody has said it. */
   private choosesThisAt(callee: Node): BuiltinFacts["choosesThisAt"] {
-    const ref = builtinAt(this.adapter, this.program, callee)
+    const key = callee.kind === SyntaxKind.ElementAccessExpression ? (callee as unknown as { readonly argumentExpression: Node }).argumentExpression : undefined
+    const [name, ...others] = (key === undefined ? undefined : this.stringKeys(key, true)) ?? []
+    const at = this.choosesThisByName(callee, name)
+    // One of two names (`xs[c ? "at" : "indexOf"]`): what both do, or nobody has said it.
+    return others.every((other) => this.choosesThisByName(callee, other) === at) ? at : "unlisted"
+  }
+
+  private choosesThisByName(callee: Node, name: string | undefined): BuiltinFacts["choosesThisAt"] {
+    const ref = builtinAt(this.adapter, this.program, callee, name)
     const row = ref === undefined ? (this.rootMember(callee) ?? this.takenBuiltin(callee)) : builtinRow(ref)
     return row === undefined ? "unlisted" : row.facts.choosesThisAt
   }
@@ -1236,8 +1272,8 @@ class ModuleInitAnalysis {
 
   /** The names a key can be, by what the source writes and never by its type, which a cast or a caller can claim: a literal, a `const` that
    * holds one or runs over a list of them, a conditional of such. A number that the program computes and a symbol of `Symbol` name no member that this analysis asks for, and are
-   * left out. `undefined`: any name. */
-  private stringKeys(key: Node): readonly string[] | undefined {
+   * left out; `every`: they are not, a key that can be one has no known names. `undefined`: any name. */
+  private stringKeys(key: Node, every = false): readonly string[] | undefined {
     const names: string[] = []
     // Each expression once: constants of constants would take a time exponential in their number.
     const seen = new Set<Node>()
@@ -1253,7 +1289,7 @@ class ModuleInitAnalysis {
       } else {
         const values = this.constValues(at)
         if (values !== undefined) for (const value of values) queue.push(strip(value))
-        else if (!this.isNumber(at) && !this.isSymbolOfTheLibrary(at)) return undefined
+        else if (every || (!this.isNumber(at) && !this.isSymbolOfTheLibrary(at))) return undefined
       }
     }
     return names
@@ -2224,11 +2260,47 @@ class ModuleInitAnalysis {
     return held
   }
 
+  /** Whether a member called `name` decides something of `unit`, on it, on its prototype or on an instance. Of anything but a class of the
+   * top level, any does. The model calls the members that a class and those it extends declare, so another name changes nothing of it,
+   * but one that the language itself reads, whatever the source says (`USED_BY_THE_LANGUAGE`), and one that an instance is read under
+   * at a type that can leave it out (`absent`). */
+  private readsMember(unit: Unit, name: string): boolean {
+    if (unit.statement.kind !== SyntaxKind.ClassDeclaration || USED_BY_THE_LANGUAGE.has(name) || this.absent.has(name)) return true
+    const declared = this.membersOf(unit)
+    return declared === undefined || declared.has(name)
+  }
+
+  private readonly memberNames = new Map<string, ReadonlySet<string> | undefined>()
+
+  /** The names that a class declares; `undefined`: also others. Those of a base in the program are the base's, which is judged itself. */
+  private membersOf(unit: Unit): ReadonlySet<string> | undefined {
+    if (!this.memberNames.has(unit.key)) this.memberNames.set(unit.key, this.readMembersOf(unit.statement))
+    return this.memberNames.get(unit.key)
+  }
+
+  private readMembersOf(declaration: Node): ReadonlySet<string> | undefined {
+    const base = heritageOf(declaration)[0]
+    if (base !== undefined && this.classDeclarationOf(strip((children(base)[0] as unknown as { readonly expression: Node }).expression)) === undefined) return undefined
+    const names = new Set<string>()
+    for (const member of (declaration as unknown as { readonly members: readonly Node[] }).members) {
+      if (member.kind === SyntaxKind.Constructor) continue
+      const name = textOf((member as unknown as { readonly name?: Node }).name)
+      // A computed name. `static 0() {}`, `static true() {}`: a key that is a number or a boolean can be this name.
+      if (name === undefined || String(Number(name)) === name || name === "true" || name === "false") return undefined
+      names.add(name)
+    }
+    return names
+  }
+
   /** Whether one of the writes can change what `unit` holds. */
   private changes(writes: ReadonlySet<WriteKind>, unit: Unit): boolean {
     const held = this.held(unit)
     for (const write of writes) {
       if (write === "any" || write === `binding:${unit.key}`) return true
+      if (write.startsWith("member:")) {
+        if (this.readsMember(unit, write.slice("member:".length))) return true
+        continue
+      }
       // No instance of a class, and no container that is not written in it, is in a literal of data.
       if (!write.startsWith("binding:") && (held === undefined || (held !== "frozen" && held.has(write.slice("container:".length))))) return true
     }

@@ -201,8 +201,10 @@ So `const O = Object`, `[Object]`, `f(Object)`, `{ ...rest } = Object` and `Obje
 
 *What a write can change* (T-P6-321, CCR-EL-440). Each write of the reach is one of
 
-- *any object*: a store through a property or an element of an object that is not one of the exceptions above, `delete`, `Object.assign`
-  and the other static members that write their argument, a writing member that is not called where it is read (`xs.push` as a value) or
+- *one member of any object* (T-P6-468): a store under a known name through a property or an element of an object that is not one of the
+  exceptions above, by `=`, `+=`, `++`, a pattern or a loop, and `delete` of one. Known is an identifier after a dot, a text written there, and
+  a number that the code computes;
+- *any object*: the same under any other name, `Object.assign` and the other static members that write their argument, a writing member that is not called where it is read (`xs.push` as a value) or
   whose receiver is of an unknown or a union type, `Object` or `Reflect` as a value;
 - *the values of one built-in container*: a call of a member that the ES library declares and that writes its receiver (`Array`, `Map`,
   `Set`, `Date`, `RegExp`, `DataView` and so on; not one of `Object` or `Function`). A member the program itself declares is no write by its name (ADR-EL-005: `cart.add(1)`): its body is
@@ -219,7 +221,8 @@ unmodelled code then counts as any object, unless one of these holds: the call g
 callee is the program's and is read where it stands; or the callee is known to be a built-in, and its row of the catalogue (`choosesThisAt`)
 says that this call does not. A built-in is known where the checker resolves the callee to a member or a global that only the ES library
 declares, and a row lists it, or where it is a member of a root, or a local name whose one value is such a member: a `const` that is one or that
-a pattern on the root declares without a default, and a `let` whose only write is such a pattern (T-P6-457). Another alias, another name taken by a pattern, a computed key, a receiver of type `any` or of a type of the program is not known.
+a pattern on the root declares without a default, and a `let` whose only write is such a pattern (T-P6-457). A key names the member where every value it can have is a text that the source writes (*A name is known*, below): `const AT = "at"; xs[AT](0)`. Of
+two names (`xs[c ? "at" : "indexOf"]`) both have to say the same (T-P6-468). Another alias, another name taken by a pattern, any other computed key, a receiver of type `any` or of a type of the program is not known.
 A tag of a template is a callee. `super(…)`, and `new` of a class of the program without a constructor, call the base. A member with the name of one that chooses `this`, read as a value and not
 called there, counts too: the library can be who calls it (`m.forEach(Array.from)`).
 
@@ -228,6 +231,19 @@ of primitives, object literals of data properties, lists, regular expressions, o
 lists and expressions only where the literal has them, and an object literal under `Object.freeze` whose values are all primitive or
 frozen holds nothing that a write can change. Such a constant is changed by a write of any object, and by one of a container it holds.
 Any other state is changed by every write but the assignment of another name.
+
+A write of one member changes a class only where something reads that name of it (T-P6-468): `d[k]!.n = 0` can write `Money.n`, whatever `k` is,
+and never `Money.zero`. For a class declared at the top level the names read are
+- those that the class declares. A setter is one of them, so one that writes another member counts. A base in the program is a class of its own
+  and is judged by its names: when it is refused, so is what reads it through the class. Every name is read where a base is not a class of the
+  program, or a member has a name that is computed, a number or a boolean;
+- those that the language reads of an object, whatever the source says: `__proto__`, `prototype` and `constructor`, the members that convert,
+  await, iterate and call, those of a property descriptor and those of an error (`USED_BY_THE_LANGUAGE` in `module-init.ts`);
+- those that a record type of the lowered program can leave out. An instance used at `{ n?: number }` is read under `n`, which its class does
+  not declare, and the model says that it is absent; in JavaScript a `C.prototype.n` is found.
+
+A loop over the names of an instance, `"n" in c` and a class as a value are not extracted, and `Object.keys`, a spread and `JSON.stringify` take
+own members only. Of any other state a write of one member is a write of any object.
 
 *State handed on.* State can also leave the code of a reach, and be written by code that does not reach it. It leaves
 

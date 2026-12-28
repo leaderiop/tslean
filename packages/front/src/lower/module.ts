@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { forEachNode, idModule, idName, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { fieldValueType, findNode, forEachNode, idModule, idName, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -586,8 +586,13 @@ function moduleInitInputs(program: TsirProgram, project: LoadedProject, outcomes
   // by its members' rows: with its own row too, the body of each extracted member would be code the model does not run. A
   // statement left without a row (a class refused whole, an enum) is such code.
   const ofCode = outcomes.filter((outcome) => outcome.status !== "refused" || !outcome.decl.startsWith("t:"))
-  return { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode }
+  return { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode, absent: namesThatCanBeAbsent(program) }
 }
+
+/** The names a record type of the program can leave out. An instance used at such a type is read under a name that its class does not
+ * declare: `const p: { n?: number } = new C()` finds a `C.prototype.n` (T-P6-468). */
+const namesThatCanBeAbsent = (program: TsirProgram): ReadonlySet<string> =>
+  new Set(program.modules.flatMap((m) => m.types).flatMap((t) => (t.k === "record" ? t.fields.filter((f) => fieldValueType(f).k === "option").map((f) => f.name) : [])))
 
 /** The code of the project that `program` does not hold and that can write an object it is handed (T-P6-441), once the outcomes are final. */
 export const writersNotVerified = (program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): UnverifiedWriters =>

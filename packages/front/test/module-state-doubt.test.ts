@@ -44,7 +44,7 @@ const outcome = (e: Extraction, name: string): string => e.outcomes.filter((o) =
 /** What makes the function that has it code the model does not run. */
 const CLASS = `export class C { readonly a: number = 1; m(): number { return 1 } static one(): number { return 1 } }
 export const read = (): number => { const c = new C(); return c.a }
-export const w = (o: any): void => { o.x = 2 }
+export const w = (o: any): void => { o.m = () => 2 }
 `
 const REFUSED = "const q: any = 1; void q;"
 
@@ -343,11 +343,11 @@ export function set(): number { ${REFUSED} return T[0]!\`a\` }
 export function go(b: any): void { ${REFUSED} b.x = 5 }` }, ["T", "read"]],
   ["a class given on by its static method", { "a.ts": `export class C { readonly a: number = 1; m(): number { return 1 } static go(f: (o: unknown) => void): void { ${REFUSED} f(this) } }
 export const read = (): number => { const c = new C(); return c.a }
-export const w = (o: any): void => { o.x = 2 }
+export const w = (o: any): void => { o.m = () => 2 }
 export const go = (f: (o: unknown) => void): void => { ${REFUSED} C.go(f) }` }, ["C.m", "read"]],
   ["a class given on by an arrow function of its static method", { "a.ts": `export class C { readonly a: number = 1; m(): number { return 1 } static go(f: (o: unknown) => void): void { ${REFUSED} const g = (): void => { f(this) }; g() } }
 export const read = (): number => { const c = new C(); return c.a }
-export const w = (o: any): void => { o.x = 2 }
+export const w = (o: any): void => { o.m = () => 2 }
 export const go = (f: (o: unknown) => void): void => { ${REFUSED} C.go(f) }` }, ["C.m", "read"]],
   ["a class given on", { "a.ts": `${CLASS}export const go = (f: (o: unknown) => void): void => { ${REFUSED} f(C) }` }, ["C.m", "read"]],
   ["a class kept in a local, given on", { "a.ts": `${CLASS}export const go = (f: (o: unknown) => void): void => { ${REFUSED} const K = C; f(K) }` }, ["C.m", "read"]],
@@ -840,6 +840,7 @@ export function go(o: { readonly sort: number }): void { ${REFUSED} void (len(A)
 export const S = Object.seal({ n: 1 })
 export const readS = (): number => S.n
 export function go(): number { ${REFUSED} cur = 2; return S.n }` }, ["S", "readS"]],
+  ["a class given on, where the program writes no member of it", { "a.ts": `${CLASS.replace("o.m = () => 2", "o.x = 2")}export const go = (f: (o: unknown) => void): void => { ${REFUSED} f(C) }` }, ["C.m", "read"]],
   ["a subclass given on", { "a.ts": `${CLASS}export const go = (f: (o: unknown) => void): void => { ${REFUSED} class D extends C {} f(new D()) }` }, ["C.m", "read"]],
   ["a sealed object whose field is given on, where code asks for a prototype", { "a.ts": `${WRITER}export const S = Object.seal({ n: 1 })
 export const readS = (): number => S.n
