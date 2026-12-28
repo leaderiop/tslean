@@ -491,6 +491,7 @@ export const SPAWNING_TESTS = [
   "tests/mutation-timeouts.test.ts",
   "tests/fetch-nightly-report.test.ts",
   "tests/lean-canary.test.ts",
+  "tests/ts-canary.test.ts",
   "tests/nightly-workflow.test.ts",
   "tests/pipe-11-drt-build.test.ts",
   "tests/pipe-11-lean-run.test.ts",
