@@ -328,6 +328,16 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     ])
   })
 
+  it("Lean gives the same answer when it is asked again: a finding, and the one run of clean libraries (T-P6-569)", () => {
+    const asked: LeanProgram[] = []
+    const asking: LeanToolchain = { ...lean, inspect: (ws, p) => (asked.push(p), lean.inspect(ws, p)) }
+    expect(auditLibrary(asking, dir, "PrfBadAxiom").clean).toBe(false)
+    expect(auditAndIntrospect(asking, dir, { root: "GenClean", proofs: "PrfClean", corpusNames: [] })).not.toBeNull()
+    expect(asked.map(kindOf)).toEqual(["audit PrfBadAxiom", "verdict GenClean+PrfClean"])
+    const timeless = (run: LeanInspection): LeanInspection => ({ ...run, report: run.report!.map((line) => line.replace(/"replayMs":\d+/, '"replayMs":0')) })
+    for (const program of asked) expect(timeless(real.inspect(dir, program))).toEqual(timeless(lean.inspect(dir, program)))
+  })
+
   it("the same name in both libraries: each is audited alone and is clean, and the introspection cannot load them together", async () => {
     const { evidence, calls } = await verify("GenSame", "PrfSame")
     expect(calls).toEqual(["verdict GenSame+PrfSame", "introspection", "audit GenSame", "audit PrfSame"])
