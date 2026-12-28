@@ -182,6 +182,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/checker-string-fidelity.test.ts",
   "packages/translate/test/class-heritage.test.ts",
   "packages/translate/test/class-member-kinds.test.ts",
+  "packages/translate/test/generic-held-through-a-union.test.ts",
   "packages/translate/test/generic-type-declarations.test.ts",
   "packages/translate/test/collection-constructors.test.ts",
   "packages/translate/test/collection-constructors-annotated.test.ts",
