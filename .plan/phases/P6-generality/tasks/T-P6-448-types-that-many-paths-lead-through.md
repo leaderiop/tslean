@@ -166,3 +166,21 @@ It was a failed build and never a refusal, before and now; but it did not name t
 When the system ends `ts-lean` itself with the whole scope, as it did here, nothing can be printed; `systemd-run -p OOMPolicy=continue` keeps the rest alive.
 
 **Checks.** `pipeline`, `module-isolation`, `oracle-build`: 130 passed; `import-layers-translate`; typecheck, builtin ids, import checks, front hygiene. 4 new mutants, all killed. The commit after them changes comments and one line of the change history of EL-COMP-008 only. Not run: whole suites, `compare-outputs`, `record-tsir --check`.
+
+### 2026-12-28T03:04Z · obj-O7 · the two findings of the review repaired, head d726c7ab7, approved by a868d9042a7000864
+**1. The limit of a type's size refused programs that build.** With an unused local list or local function, 2,359,297 parts build and 2,621,441 fail; the limit was 2,097,150. Since what Lean gives up on is left out by name, our limit only has to guard the memory, so it stands where that begins: 8,388,606 parts, 21 levels of pairs. The message says so, and claims nothing of what Lean can build. Measured on Lean 4.34.0, one function with a chain of pairs as its parameter; a module of ours takes about 1.6 GB without it:
+
+| Levels | Parts | Memory at the most | Time to Lean's error |
+| --- | --- | --- | --- |
+| 21 | 4,194,303 | 1.90 GB | 28 s |
+| 22 | 8,388,607 | 1.90 GB | 23 s |
+| 23 | 16,777,215 | 2.16 GB | 43 s |
+| 24 | 33,554,431 | 2.69 GB | 91 s |
+| 25 | 67,108,863 | 3.74 GB | 173 s |
+| 26 | 134,217,727 | 5.84 GB | 317 s |
+
+Eight functions of 22 levels take 1.91 GB and 175 s: the time adds up, the memory does not. Function types take 1.72 GB and 15 to 22 s at any size.
+
+**2. `gaveUpIn` went by a folder name.** It takes the path as Lean names it, and only a file that this run wrote. `leanModuleOf` and `lakeFailures` had the same fault. A row with a real build has a proof in `MyProofs/TsLeanProject/Input.lean`.
+
+**Checks.** On the head: `large-types`, `shared-types`, `gave-up` of the translator, 46 passed; typecheck, builtin ids, imports, front hygiene. On the same code before the commit: `gave-up` of the cli with real builds, `module-isolation`, `pipeline`, `oracle-build`, 61 passed. 3 new mutants, all killed. Open: the rebase on the final head of the train, `record-tsir --check`, `compare-outputs`.

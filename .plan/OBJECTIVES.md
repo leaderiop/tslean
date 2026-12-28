@@ -258,6 +258,7 @@ Cases:
 - T-P6-435 — Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before
 - T-P6-448 — A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it
 - T-P6-450 — A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end
+- T-P6-463 — `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug
 
 Found on the way (one line each: the program, what happens, what should happen):
 
@@ -271,7 +272,6 @@ Found on the way (one line each: the program, what happens, what should happen):
 - Types of one generic nested in each other (`interface B<T> { readonly v: T }`, `type A0 = B<A1>`, …) ask the checker again at each level: `repeatedExpansion` and `contain` (`types/structural.ts`, `tsapi.ts`). 50 levels take 2.9 s to extract, 100 take 9.8 s, 200 take 23.5 s, and 400 did not end in 30 s (one measurement each, busy machine). The cost should grow with the length.
 
 - The walks that are left, for one later slice: a chain of more than about 500 types between two families of types ends the run in a stack overflow (500 pass, 700 do not), in `ownership/exact.ts`, `callback-arguments.ts#landings`, `wider-record.ts#widerRecordFlow`, `external-reads.ts#sourcesOf` and `type-relations.ts#claimsTag` / `claimsRecordTag` (the last two found by the review of T-P6-435), and two walks are quadratic: `functionOf` in `own-parameters.ts` (1,000 aliases 27 s) and `functionUses` for literals that call the one before (1,000 take 5 s). A large generated schema can reach the overflow, and it ends the run for the whole program. Before the design: ask ae7abec53ee039d37 whether a throw in the translator can become the refusal of one declaration, so that front end and translator get the same net.
-- `analyze` on a record of 8 levels: the solver prints its model with `let`, `reify` cannot read it, and the report says "encoder bug" with the whole model. The result stays `unconfirmed`, so nothing is false, but a counterexample is lost and the text blames the wrong part. `let` should be read in every model (found by the review of T-P6-448).
 
 ## O8 — Built-ins, calls and callbacks
 

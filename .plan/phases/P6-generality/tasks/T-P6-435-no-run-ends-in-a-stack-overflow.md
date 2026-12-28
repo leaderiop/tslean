@@ -76,7 +76,7 @@ Not measured yet: a ring of types where each has a function-typed member. `decla
 
 ## Acceptance criteria
 - [x] Tests, red before: each shape at a size that overflows today, in seconds; the last constant below the budget keeps its value, the first one past it is refused at its name, and the other declarations are emitted
-- [ ] The largest constant that is accepted elaborates in Lean
+- [x] The largest constant that is accepted elaborates in Lean
 - [ ] `node scripts/compare-outputs.mjs`: no program changed; `record-tsir.mjs --check` equal
 - [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -103,3 +103,9 @@ Branch `tsl/T-P6-435-flat-walks`, four commits on T-P6-410 (cae98a7d3), which is
 - On this head: 212 tests in `long-programs`, `constant-depth`, `mutation-convert`, `no-prototype` and `string-bound`, and 618 in the users of `foreign-writes.ts` and the constants. Typecheck, builtin ids, both import checks, front hygiene.
 - Only on the old base 032ccb662: `record-tsir --check`, 441 recordings equal, and `compare-outputs`, 0 of 660 programs changed and one without an end on both sides. Both are run once more on the final head, so their criterion is open. Whole suites and a full check were not run.
 - Found and not repaired here: two rings of 1,000 types still overflow the walks over pairs of types (`ownership/exact.ts`, `callback-arguments.ts#landings`, `wider-record.ts#widerRecordFlow`), and `external-reads.ts#sourcesOf` recurses. `functionOf` in `own-parameters.ts` is quadratic (1,000 aliases take 27 s), and so is `functionUses` for literals that call the one before (1,000 take 5 s).
+
+### 2026-12-28T03:04Z · obj-O7 · approved at 7fdb9105d by ab8aa09ce4c03d8c2, no source change asked
+- The review compared the old walks with the new ones: 95,000 types for `restMarks`, 1.5 million checks of values, 9,150 bodies for `stringBound`, 305 random programs. No difference.
+- Its programs noticed one of three faults put into `foreign-writes.ts`. The tests of this repository notice each: without `#got(at)` in `#answersFrom`, without it in `#answersOfDecl`, and without the second turn of a loop (`reads-across-foreign-code`: 1, 1 and 7 of 492 rows red). No row was added.
+- One more walk that still overflows, found by the review: `type-relations.ts#claimsTag` / `claimsRecordTag`, at 700 records read as 700 others; 500 pass. All that are left stand in one line under O7.
+- Open: `record-tsir --check` and `compare-outputs` on the final head.
