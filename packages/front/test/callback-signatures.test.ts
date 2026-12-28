@@ -1,9 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { walkStmts, type TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-303: a function that is given more arguments than its type shows. `[5, 5].map(g)` gives `g: (a: number) => number` the index too,
  * and Lean proved that the two elements are equal. What the program does not show is stated; what it does show is passed on
@@ -19,8 +20,8 @@ const HAND_OFF = "; "
 
 describe("a function that is given more arguments than its type shows (T-P6-303)", () => {
   let program: TsirProgram
-  beforeAll(async () => {
-    program = (await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })).program
+  beforeEach(async () => {
+    program = (await extractCached(`${DIR}/tsconfig.json`, REPO)).program
   })
   /** The entries of one declaration that speak of further arguments. */
   const entries = (name: string): readonly string[] =>

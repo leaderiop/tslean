@@ -27,6 +27,7 @@
   },
   "endToEnd": {
     "packages/translate/test/convert-parity-end-to-end.test.ts": "calls the front end's missingOnWidening on the rows of the conversion catalogue: both must agree on which conversions read an absent field, and no TSIR document holds that answer",
+    "packages/translate/test/hidden-arguments-end-to-end.test.ts": "writes some hundred programs of its own, a sample of a product, and compares Node with what the front end and the translator make of each: the programs are no files of the tree that a recording could stand for",
     "packages/translate/test/lambda-builders-parity-end-to-end.test.ts": "calls the front end's admittedLocalBuilders on the bodies of the lambda-builders fixture: it must admit exactly the calls the translator rebinds, and no TSIR document holds that answer",
     "packages/translate/test/opaque-entries-parity-end-to-end.test.ts": "reads the front end's library registry on the rows of the opaque built-ins: the status the lowering goes by must be the one the catalogue and the translator are held to, and no TSIR document holds it",
     "packages/translate/test/oracle-parity-end-to-end.test.ts": "calls the front end's holdsUnknown on every corpus entry the oracle refuses: it must find an unknown value in each, and no TSIR document holds that answer"

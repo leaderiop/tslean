@@ -34,7 +34,8 @@ touches:
   - "packages/translate/test/fixtures/predicate-over-a-present-undefined/**"
   - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
   - "packages/translate/test/fixtures/unsound-programs/outside/callers.ts"
-  - "packages/translate/test/hidden-arguments.test.ts"
+  - "packages/translate/test/hidden-arguments-end-to-end.test.ts"
+  - "tests/translate-front-free.json"
   - "packages/translate/test/predicate-over-a-present-undefined.test.ts"
   - "packages/translate/test/recorded/**"
   - "packages/translate/test/support/hidden-arguments.ts"
@@ -152,3 +153,6 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 
 ### 2026-12-27T21:32Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the panic sweep, whose list has one more read of the refused overloads.
+
+### 2026-12-28T01:13Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: `hidden-arguments.test.ts` is `hidden-arguments-end-to-end.test.ts`, and the list of the translator tests that start the front end names it with the reason. The guard `translate-front-free-guard.test.ts` was red without it; seen by a7fb9eca0ca867727.
