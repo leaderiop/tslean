@@ -439,7 +439,8 @@ A recursive type has its shape whether or not the program declares an equal one,
 does not depend on a module it does not import. The order of the imports decides nothing either.
 
 A cycle has no limit of length, but the time to compare its members grows with the square of their number:
-about 2.5 s for one ring of 1,600 records.
+about 2.5 s for one ring of 1,600 records. A type that repeats a part inside a cycle is written out
+there, so its text doubles with each level of pairs: 3.7 MB for 16 levels.
 
 Two types of one Lean type are one value only if the functions inside them are called alike (a rest
 parameter against a list, T-P6-255). The two are compared side by side to the end, also around a cycle.

@@ -4,7 +4,7 @@ import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { canonicalShape } from "../src/shapes.ts"
+import { canonicalShape, typeText } from "../src/shapes.ts"
 import type { Shape } from "../src/shapes.ts"
 import { moduleOf } from "./support/translate-one.ts"
 
@@ -30,6 +30,13 @@ const STR: TsirType = { k: "str" }
 const ref = (id: string): TsirType => ({ k: "ref", decl: id }) as TsirType
 const record = (id: string, fields: readonly { name: string; type: TsirType; optional: boolean }[]): Decl => ({ k: "record", id, name: id.split("#")[1], fields, exact: true }) as unknown as Decl
 
+/** Pairs of pairs, `levels` deep, of one part: written out each time, or one object that is there many times. */
+function pairs(part: TsirType, levels: number, isShared: boolean): TsirType {
+  if (levels === 0) return structuredClone(part)
+  const first = pairs(part, levels - 1, isShared)
+  return { k: "tuple", elems: [first, isShared ? first : pairs(part, levels - 1, isShared)], readonly: true } as TsirType
+}
+
 /** Any few declarations: records, unions of both kinds and aliases, whose types name each other. */
 function anyGroup(module: string, count: number, draw: Draw): Decl[] {
   const pick = <T>(of: readonly T[]): T => of[draw(of.length)]!
@@ -38,14 +45,15 @@ function anyGroup(module: string, count: number, draw: Draw): Decl[] {
   const records = kinds.flatMap((kind, i) => (kind === "record" ? [id(i)] : []))
   const any = (): TsirType => ref(id(draw(count)))
   const type = (depth = 0): TsirType => {
-    const n = draw(11)
+    const n = draw(12)
     if (n < 2) return NUM
     if (n === 2) return STR
     if (n < 7 || depth > 1) return any()
     if (n === 7) return { k: "array", elem: type(depth + 1), readonly: draw(2) === 0 }
     if (n === 8) return { k: "option", some: any(), none: pick(["null", "undef"] as const) } as TsirType
     if (n === 9) return { k: "tuple", elems: [type(depth + 1), type(depth + 1)], readonly: true } as TsirType
-    return { k: "option", some: any(), none: "both" } as TsirType
+    if (n === 10) return { k: "option", some: any(), none: "both" } as TsirType
+    return pairs(pick([any(), { k: "option", some: any(), none: "undef" } as TsirType]), 3 + draw(3), draw(2) === 0)
   }
   return kinds.map((kind, i): Decl => {
     const named = { id: id(i), name: `T${i}` }
@@ -96,7 +104,7 @@ function unrolling(decls: ReadonlyMap<string, Decl>): (id: string, depth: number
       }
       case "array": return `[${ofType(type.elem, depth, open)}]`
       case "option": return `${type.none === "both" ? "nilable" : "option"}(${ofType(type.some, depth, open)})`
-      case "tuple": return `(${type.elems.map((t) => ofType(t, depth, open)).join()})`
+      case "tuple": return createHash("sha256").update(type.elems.map((t) => ofType(t, depth, open)).join()).digest("hex")
       default: return type.k
     }
   }
@@ -131,9 +139,15 @@ const namesOf = (decls: readonly Decl[]): LeanNames => {
   const paths = [...new Set(decls.map((d) => d.id.slice(2).split("#")[0]!))]
   return leanNames(indexProgram(paths.map((path): TsirModule => moduleOf(path, { types: decls.filter((d) => d.id.startsWith(`t:${path}#`)) }))), DEFAULT_LEAN_ROOT)
 }
-const shapesOf = (decls: readonly Decl[]): ReadonlyMap<string, Shape | undefined> => {
+/** `typesFirst`: the types of the fields and aliases are asked before any declaration is. */
+const shapesOf = (decls: readonly Decl[], typesFirst = false): ReadonlyMap<string, Shape | undefined> => {
   const table = new Map(decls.map((d) => [d.id as string, d]))
   const names = namesOf(decls)
+  if (typesFirst) for (const type of decls.flatMap((d) => (d.k === "record" ? d.fields.map((f) => f.type) : d.k === "alias" ? [d.target] : []))) {
+    try {
+      typeText(type, { program: table, names })
+    } catch {} // An alias of nothing but itself has no text.
+  }
   return new Map(decls.flatMap((d) => (d.k === "alias" || d.k === "enum" ? [] : [[d.id as string, canonicalShape(d, table, names)] as const])))
 }
 
@@ -176,8 +190,9 @@ describe("the shapes of random groups of types that hold each other", () => {
       }
       // Another order, and a module beside them.
       const shuffled = [...anyGroup("z.ts", 3, draw), ...decls.map((d) => [draw(1000), d] as const).sort(([a], [b]) => a - b).map(([, d]) => d)]
-      const again = shapesOf(shuffled)
-      for (const [id, shape] of shapes) expect([again.get(id)?.name, again.get(id)?.lines], `${id} in another order, ${program()}`).toEqual([shape?.name, shape?.lines])
+      for (const [how, again] of [["in another order", shapesOf(shuffled)], ["after the types", shapesOf(decls, true)]] as const) {
+        for (const [id, shape] of shapes) expect([again.get(id)?.name, again.get(id)?.lines], `${id} ${how}, ${program()}`).toEqual([shape?.name, shape?.lines])
+      }
     }
     // The draw makes both answers often.
     expect(seen.one).toBeGreaterThan(500)
