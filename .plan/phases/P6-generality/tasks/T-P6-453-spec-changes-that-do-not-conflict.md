@@ -162,14 +162,16 @@ Directly after today's landing (heads before 14:00, merge about 16:10), before t
   2. `git rebase main`, as always;
   3. `node scripts/spec-changes.mjs --proof refs/tsl/before-take/<branch>`: it has to say "nothing is missing".
 - The past conflicts (`git merge-file` on both sides in the new form): 211 of the 212 are gone. The one left is `tsl/train-303-358-382`, which carried an edited copy of a fixture row. 3 of the other 156 are gone too.
-- All 71 open branches that touch these files, in a clone, with the move made on e3a78a830. In the old form 57 of them stop at header rows, in the new form none. 18 go through whole, and the proof finds nothing missing. 51 stop at real text, generated files or lists; their proof has not run, since it needs the finished rebase. 2 are refused, both earlier states of tasks that have landed (T-P6-398, T-P6-408), and the message says so. **To be made again on the day of the landing.**
+- All 70 open branches that touch these files, in a clone, with the move made on e3a78a830. In the old form 57 of them stop at header rows, in the new form none. 17 go through whole, and the proof finds nothing missing. 51 stop at real text, generated files or lists; their proof has not run, since it needs the finished rebase. 2 are refused, both earlier states of tasks that have landed (T-P6-398, T-P6-408), and the message says so. **To be made again on the day of the landing.**
 - Found by that trial and repaired, a row each: a date row that a rebase had moved between the history rows; a stacked branch whose predecessor cites other revision numbers on `main` was refused.
-- Acceptance: `tests/spec-changes.test.ts` 47 passed. Before the last commit, with `tests/gate.test.ts`, both files of `gate-together`, `tests/with-main-lock.test.ts` and `tests/test-tree-purity.test.ts`: 268 passed. The 14 test files that read `spec/` ran on the moved tree of c9be51a34: 512 of 513, and the red one (a write by a relative path) is repaired and green.
+- Acceptance: `tests/spec-changes.test.ts` 50 passed, after the review; `tests/check-plan.test.ts` and `tests/gate.test.ts` 367 passed. Before the review, the first with `tests/gate.test.ts`, both files of `gate-together`, `tests/with-main-lock.test.ts` and `tests/test-tree-purity.test.ts`: 268 passed. The 14 test files that read `spec/` ran on the moved tree of c9be51a34: 512 of 513, and the red one (a write by a relative path) is repaired and green.
 - The checks of registries, links, CCRs and the merge-gate table: exit 0.
-- Probes: 22 hand mutants, 21 killed. The survivor turns off `lostIn`, a second look at each commit that only speaks when another part is wrong.
+- Probes: 28 hand mutants, 27 killed. The survivor turns off `lostIn`, a second look at each commit that only speaks when another part is wrong.
 - Regenerated artifacts: unchanged.
 - Flakes: none seen.
 - Deviations: 1. a record without a document and a history row in a header are refused by `spec-changes.mjs --check`, which `run-check.mjs` runs, and not by `check-ccr`. 2. The fixtures are T-P6-456.
+- After the first look of ab8aa09ce4c03d8c2: `--proof` refuses a line that the branch took out and the rebase brought back, unless `main` added copies of it; the 17 whole branches stay green. A task whose change was taken back lands again only with a record of its own (`CCR-EL-NNN.2.md`): `--check` refuses the branch without it, and PROTOCOL §9.2 rule 5 says so. A history row that an old rebase left twice is written once.
+- Known limit, also said in the script: the proof compares which lines a document has, not their place, so a line that moved, or is there once where it was twice, is not seen.
 - Open: a revision number that is cited in prose stays as it is; nobody gives those numbers any more.
 
 ## Decisions and design as built (2026-12-28)
