@@ -33,6 +33,19 @@ touches:
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
   - "spec/changes/CCR-EL-494.md"
+  - "fixtures/golden/tsir/apps__class-service-port.tsir.json"
+  - "fixtures/golden/tsir/apps__signature-history.tsir.json"
+  - "packages/tsir/test/spread-calls.test.ts"
+  - "tests/builtin-facts-guard.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "vitest.config.ts"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - ".reports/tsl/census/generality/**"
+  - ".reports/tsl/census/qadi-e2e.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-C3, TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
