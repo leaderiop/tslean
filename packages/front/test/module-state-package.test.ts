@@ -58,7 +58,7 @@ globalThis.N = { on, emit }`
 function write(files: Readonly<Record<string, string>>): string {
   const dir = mkdtempSync(join(tmpdir(), "tsl-state-package-"))
   scratch.push(dir)
-  const options = { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: ["node"] }
+  const options = { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: ["node"] }
   for (const [name, text] of Object.entries({ "tsconfig.json": JSON.stringify({ compilerOptions: options, include: ["src"] }), "package.json": '{ "type": "module" }', ...PACKAGE, ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), `${text}\n`)
@@ -108,6 +108,17 @@ const FALSE: readonly (readonly [title: string, source: string, files?: Readonly
   ["the same, and a store of the constructor", from("Ret") + K + `class D extends Ret { constructor(${O}) { super(o); (this as unknown as { x: number }).x = 2 } }\n` + go("new D(K)")],
   ["the same, two classes up", from("Ret") + K + `class D extends Ret { x = 2 }\nclass E extends D {}\n` + go("new E(K)")],
   ["the same, by another name", from("Ret") + K + `class D extends Ret { x = 2 }\nconst E = D\n` + go("new E(K)")],
+  ["the same, under a class expression", from("Ret") + K + `const E = class extends Ret { x = 2 }\nclass D extends E {}\n` + go("new D(K)")],
+  ["the same, under another name of the base", from("Ret") + K + `class A extends Ret { x = 2 }\nconst E = A\nclass D extends E {}\n` + go("new D(K)")],
+  ["the same, where the class is handed on", from("Ret") + K + `class D extends Ret { x = 2 }\nconst make = (C: new (${O}) => object): void => { ${REFUSED} new C(K) }\n` + go("make(D)")],
+  ["the same, by Reflect", from("Ret") + K + `class D extends Ret { x = 2 }\n` + go("Reflect.construct(D, [K])")],
+  ["the same, by the class itself", from("Ret") + K + `class D extends Ret { x = 2; static make(${O}): object { ${REFUSED} return new this(o) } }\n` + go("D.make(K)")],
+  ["the same, through a parameter", from("Ret") + K + `class D extends Ret { x = 2 }\n` + go("[K].map((o) => new D(o))")],
+  ["the same, from another module", `import { D } from "./d.ts"\n` + K + go("new D(K)"), { "src/d.ts": from("Ret") + "export class D extends Ret { x = 2 }" }],
+  ["the same, by the other module's name", `import * as M from "./d.ts"\n` + K + go("new M.D(K)"), { "src/d.ts": from("Ret") + "export class D extends Ret { x = 2 }" }],
+  ["the same, by a new name of the import", `import { D as E } from "./d.ts"\n` + K + go("new E(K)"), { "src/d.ts": from("Ret") + "export class D extends Ret { x = 2 }" }],
+  ["the same, as the default of a module", `import E from "./d.ts"\n` + K + go("new E(K)"), { "src/d.ts": from("Ret") + "export default class D extends Ret { x = 2 }" }],
+  ["the same, in a list of classes", from("Ret") + K + `class D extends Ret { x = 2 }\n` + go("for (const C of [D]) new C(K)")],
   ["Node's emitter", `import { EventEmitter } from "node:events"\n` + K + `const b = new EventEmitter()\nexport function reg(): void { ${REFUSED} b.on("e", (${O}) => { o.x = 2 }) }\n` + go(`b.emit("e", K)`)],
   ["a timer", K + `const w = (${O}): void => { o.x = 2 }\n` + go("setTimeout(w, 0, K)")],
   ["a promise", K + `const later = (): Promise<{ x: number }> => { ${REFUSED} return Promise.resolve(K) }\n` + go("void later().then((o) => { o.x = 2 })")],
@@ -133,6 +144,9 @@ const TRUE: readonly (readonly [title: string, source: string])[] = [
   ["numbers handed to a function under declare", K + `declare function emit(n: number): void\n` + go("emit(K.x)")],
   ["a package base that gets a number", from("Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\nclass D extends Num { x = 2 }\n` + go("new D(sum(K))")],
   ["a package base that gets it, under a class that stores nothing", from("Ret") + K + `class D extends Ret { get y(): number { return 1 } }\n` + go("new D(K)")],
+  ["a number under a cast of the function", from("on, count") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `export const poke = (${O}): void => { ${REFUSED} o.x = 2 }\n` + go("(count as (n: number) => void)(sum(K))")],
+  ["a constructor that gives the package base a number", from("Ret, Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `class D extends Num { x = 2; constructor(${O}) { super(o.x) } }\n` + go("for (const C of [D]) new C(K)")],
+  ["a class below one with a package base, both given numbers", from("Num") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `class A extends Num { x = 2 }\nclass D extends A { static y = 1; static z(): number { return this.y } }\n` + go("new D(sum(K)); D.z(); (new A(1) as object) instanceof A; const o = { D: 1 }; o.D")],
   ["a package function that is only tested", from("emit") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\nexport const poke = (${O}): void => { ${REFUSED} o.x = 2 }\n` + go("if (typeof emit === \"function\") sum(K)")],
 ]
 

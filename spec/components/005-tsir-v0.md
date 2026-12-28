@@ -341,7 +341,10 @@ back to code that asks for it: `on((o) => { o.x = 2 })`, then `emit(K)`. It does
 that is an argument of a function, a class, a method or a tag that a package declares is handed to code nobody knows, and so is anything the
 code names where it names such a function and does not call it (`[K].forEach(emit)`, a base class). The constant is refused where a write of
 the code the model does not run can change it. The same holds of a declaration under `declare`, whose code is no code of the program: a function, a class, a
-global, a namespace. A base class of a package that gets an object can return it, and the fields and the stores of the constructors are then writes of it.
+global, a namespace. A base class of a package can return
+the object it is given (`constructor(o) { return o }`), and the fields and the stores on `this` of the class below it are then writes of that object. So `this` of
+such a class counts as a new object only where the base is given nothing but values the code makes for it: its own constructor calls `super` so, or every use of its
+name builds it so, is the base of a class that does, or builds nothing.
 
 A package function is known only when its code was read: a list in the front end has the function, what it calls, and the SHA-256 of its file for each
 version. It has `Record.keys` of Effect, which is `Object.keys(self)`, and `Record.size`, the length of that. Another version or another file is unknown again, and the message
