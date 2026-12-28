@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-P6-547]
+depends_on: [T-P6-545]
 human_gate: null
 touches:
   - "packages/front/src/project.ts"
@@ -24,7 +24,7 @@ ccr: null
 
 # T-P6-548 — One file has one state
 
-> **Filed 2026-12-28T18:38Z under PROTOCOL §16** by obj-O6, a slice of O1, on the coordinator's order. Found in the review of T-P6-542; seen on main at 4efecc34c. Built by a23725fad9c9aea9e in the order T-P6-547, T-P6-548, T-P6-549; reviewed by obj-O6.
+> **Filed 2026-12-28T18:38Z under PROTOCOL §16** by obj-O6, a slice of O1, on the coordinator's order. Found in the review of T-P6-542; seen on main at 4efecc34c. Built by a23725fad9c9aea9e in the order T-P6-545, T-P6-548, T-P6-546; reviewed by obj-O6.
 
 ## Goal
 What a program writes to a file through one path is seen by whoever reads it through another.

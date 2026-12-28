@@ -3,7 +3,7 @@ id: T-P6-547
 title: "A source that comes in through a project reference is checked by nobody, and a wrong type in it is extracted as evidence"
 phase: P6
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -74,3 +74,6 @@ It makes no difference whether `include` of the outer project names the file too
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T18:38Z · obj-O6 · todo → dropped
+- The same case as T-P6-545, which obj-O1-rev-262 filed at the same minute. T-P6-545 has the text of both now.

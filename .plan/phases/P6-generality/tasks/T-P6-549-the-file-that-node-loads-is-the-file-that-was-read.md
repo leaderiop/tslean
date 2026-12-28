@@ -3,7 +3,7 @@ id: T-P6-549
 title: "An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so"
 phase: P6
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -63,3 +63,6 @@ For each import between files of the project, compare the file that the checker 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T18:38Z · obj-O6 · todo → dropped
+- The same case as T-P6-546, which obj-O1-rev-262 filed at the same minute. T-P6-546 has the text of both now.
