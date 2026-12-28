@@ -3,7 +3,7 @@ id: T-P6-464
 title: "A defect of the translator in one declaration ends the run for the whole program"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-28T04:52Z
 size: M
@@ -93,13 +93,13 @@ An internal error while one function or constant is emitted refuses that declara
 5. Not covered, each ends the run as today: the types (`emitTypes`, `collectShapes`), the codecs, the oracle, the passes before the emission (`atKnownVoids`, `atHeldTypes`, `indexProgram`), the layout, the link and the assembly.
 
 ## Acceptance criteria
-- [ ] A sweep: each emission of the corpus throws once, at several depths; what is left is the text of the program in which that declaration is refused by hand
-- [ ] The same sweep with a `RangeError`, or the run ends for it
-- [ ] `translate`, `verify`, `verify --gate`, `drt` and `report` on a program with the code: the text on standard error, the exit code, the report
-- [ ] A test helper that meets the code fails; a test that asks for it by name does not
+- [x] A sweep: each emission of the corpus throws once, at several depths; what is left is the text of the program in which that declaration is refused by hand
+- [x] The same sweep with a `RangeError`, or the run ends for it
+- [x] `translate`, `verify`, `verify --gate`, `drt` and `report` on a program with the code: the text on standard error, the exit code, the report
+- [x] A test helper that meets the code fails; a test that asks for it by name does not
 - [ ] The front end's overflows have the result of point 4 (asked for by the owner of that slice)
-- [ ] compare-outputs: no program changes
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] compare-outputs: no program changes
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -107,3 +107,25 @@ An internal error while one function or constant is emitted refuses that declara
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T05:40Z · obj-O5 · handoff (review)
+- **Tree:** branch `tsl/O5-a-defect-refuses-one-declaration`, worktree `../tsl-O5-intersection-narrows-a-field`, code 5e0f387a8, tree 0dfd95115e95ee601899c070f4d383497233a954, on T-P6-462 at fe51a21c0. Spec: CCR-EL-491, EL-COMP-008 1.137, `spec/README.md` 1.457 (to renumber at the landing).
+- **Rule** (`translate` in `packages/translate/src/translation.ts`): an error that is no refusal, met while a function or a constant is emitted, ends the pass. The program is translated again from its modules, and the declaration is refused `TSL-E599` at once. Every table hangs on the index of one pass, so nothing the error left half done is read, and no place has to roll anything back. The few tables that hang on a node of the program (`flowsOf`, `constLocals`, `siteOf`, the spelling of a union) are filled in one step, when their answer is complete.
+- **A stack overflow** is treated alike. Its refusal says that it was the stack, that this is not a missing feature and that another machine may translate the declaration. What is kept takes no translation with the code: the committed corpus and loop examples, the source maps, both censuses, the store of compare-outputs (`withoutDefects`, and the worker's own throw).
+- **Many of them:** each costs a part of a translation. Measured on the corpus ten times over (520 modules, 1980 functions and constants, 6.2 s): 20 errors spread over it took 39 s. The 21st ends the run and says so. I did not go on in the same pass to collect more: a later throw could be one that the first caused, and would refuse a sound declaration.
+- **Loud** (`packages/cli/src/pipeline/defects.ts`): `translate`, `verify`, `drt` and `analyze` say each on standard error and end with exit code 4, whatever else they found. The translation step of `verify` fails at the declaration, in the report too, so `report` and the gate fail with it. `drt` compares nothing.
+- **Two places took an error for an answer** and would have hidden a stack overflow:
+  - `leanKey` caught everything and answered "no Lean type", so two equal types counted as different. It catches nothing now.
+  - The reference run of a constant ran a `finally` after any error, and what that threw took its place.
+- **Acceptance:**
+  - [x] The sweep. An emission reads and fills tables from its first step to its last; the nth of those operations throws, after it is done, at the first, the last and two places between. Compared is the whole result with that of the program read anew, in which the declaration is refused `TSL-E500` as soon as it has its names. All of the corpus and the 417 recordings that hold a program (17 are of a project the front end refused), up to 12 declarations of each recording, all of the corpus: 14336 throws, none with a difference.
+  - [x] The same with a `RangeError` (the odd shards). The permanent test does both on three modules of the corpus and what they import, at five places of each emission, with a real overflow.
+  - [x] `packages/cli/test/a-defect-is-loud.test.ts`: the four commands, `verify` with and without `--gate`, the oracle of a program, three scripts. `report` is not run there: it fails on a `verify` report whose verdict is `fail` (`report.test.ts`).
+  - [x] `packages/translate/test/support/no-defects.ts` is the setup of every test file: a test that meets the code and does not ask for it by `defectsOf` or `defectMet` fails. Nine rows of five files expected the throw and ask for it now.
+  - [ ] The front end's overflows: the owner of that slice has not asked yet. The result for it: a fresh pass makes an overflow as harmless as any other error, where everything the pass filled hangs on the pass.
+  - [x] compare-outputs against fe51a21c0: 0 of 653 programs changed.
+  - [x] Mutants: 26 by hand (`scripts/hand-mutants.mjs`), 26 killed. One survived the first round and three had no answer; each has a test now.
+  - [ ] `pnpm check`: at the landing.
+- **Checks:** the 213 test files that build a program by hand, 3010 passed. Steps 53, 60, 70, 74, 79 exit 0. The five spec checks pass. After these runs only the wording of the overflow's refusal changed; its tests and steps 60 and 70 ran again.
+- **Known limits:** point 5 of the instructions. A codec, a type or the oracle that throws ends the run as before. The guard in `tsl-census-generality.mjs` has no test of its own; it calls the tested `withoutDefects`.
+- **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
