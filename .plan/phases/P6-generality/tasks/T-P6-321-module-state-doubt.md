@@ -12,6 +12,14 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/builtin-at.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/test/chosen-this.test.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "packages/front/test/module-state-chosen-this.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "packages/front/test/module-state-doubt.test.ts"
   - "packages/front/test/fixtures/module-state-doubt/**"
   - "fixtures/README.md"
@@ -144,3 +152,24 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - Deviations: none.
 - Open: none.
 - Next: the second look of the review; then the gate of §9.2.
+
+### 2026-12-28T01:05Z · obj-O6 · review → review
+- Did: F4 of the review (a4acaf9379d5cf3d7), a `thisArg` in a call that is not written `a.b(…)`, is repaired by turning the rule round, not by nine cases. EL-COMP-005 §2.1 says it (revision 1.49, CCR-EL-440).
+  - A call that gives an object and at least one more argument can run a function of the program on that object, unless its callee is known: code of the program that is read where it stands, or a built-in whose catalogue row says that it chooses no `this`, or which argument it is. A member taken off its object, an alias, a tag, `new` of an unknown class, `super(…)` and a class without a constructor under an unknown base fall on the safe side by themselves.
+  - `packages/front/src/builtin-at.ts` resolves the callee, in one place. The fact is `choosesThisAt` of the catalogue, beside `onlyCalls` of T-P6-440.
+  - A member with the name of one that chooses, read as a value and not called there, counts too: `m.forEach(Array.from)` lets the library make the call.
+  - An argument that is a literal is not asked of the checker, which panics on `1e999`; the panic made the whole function one that can write anything.
+- Acceptance, on this source, outside the queue with 2 workers:
+  - 66 test files (the 59 of the last entry, the new tests, the guards) → 2,843 passed, 1 failed: `tests/mutation-scope.test.ts`, whose written list lacked `builtin-at.ts`. The list was repaired while the files ran; that file alone, on 43ec8f913 → 4 passed.
+  - `packages/front/test/module-state-chosen-this.test.ts` is generated: every built-in that takes a callback or a `thisArg`, times 19 ways to write the call (4 more for a static member). A catalogue row with neither list fails the test until somebody looks at it.
+  - Static steps 10, 11, 12, 13, 60, 70, 82, 83, 84 → ok, before the rebase onto main; not run after it.
+- Tree: 2a618e976ce8c6a2e08e095c3fb47a3226b0027d, head 43ec8f913, on main 70691abba. The branch was carried over as one commit; what it was before is tsl/O6-slice-3-before-joint.
+- Outputs: `compare-outputs: 19 of 651 programs changed (outcome 11, TSIR 19, Lean 3); 4 new, 0 gone; 70691abba → worktree`. LOST 0, WON 44, the same 44. `record-tsir --check`: 432 fresh. The generality census: `--check` exits 0. These three ran on 13d938ffc; 43ec8f913 adds only the two lists of the mutation scope.
+- Baseline-only: no full run (§9.2).
+- Probes: 38 mutants of the new guards, by hand, one at a time. 35 are killed, three of them by a row that was added for it. The other three (a spread asked twice, a key that has no name asked twice, the texts of a template as an argument) changed nothing, and their code is gone.
+- Regenerated artifacts: `catalogue.golden.json`, by the new fact only, and by a row for the static name `constructor` of 31 owners, which differs now from an unlisted member.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: none.
+- Open: none.
+- Next: the verdict of the review, then the gate of §9.2.
