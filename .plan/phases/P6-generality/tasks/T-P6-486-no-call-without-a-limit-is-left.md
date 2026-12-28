@@ -1,0 +1,49 @@
+---
+id: T-P6-486
+title: "194 calls in 75 test files still start a command without a limit"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-483]
+human_gate: null
+touches:
+  - "scripts/lib/record-key.mjs"
+  - "scripts/lib/step-record.mjs"
+  - "tests/**"
+  - "packages/*/test/**"
+  - "features/step-definitions/**"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-486 — The list of the guard is empty
+
+> **Filed 2026-12-28T08:26Z under PROTOCOL §16** by obj-O7-rev-421, on the coordinator's order, a slice of O3: what T-P6-483 left. **Assigned to obj-O7-rev-421.**
+
+## Goal
+The list `LEFT` in `tests/blocking-calls-guard.test.ts` is empty: no test starts a command that can hold the run for good.
+
+## Why
+T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`), the guard, and the calls of 14 files. 194 calls in 75 files are left. This task owns them; other tasks do not convert them on the way.
+
+## Instructions
+1. First the variable. `runCommand` gives each command `TSL_TEST_COMMAND` with a new value. `scripts/lib/step-record.mjs` puts every `TSL_` variable into its key (but for `SCHEDULING`), and `scripts/lib/record-key.mjs` nearly every variable (but for `SESSION_ENV`). Both leave this one out, with a row each: two runs that differ only in it have the same key. Look at `scripts/lib/test-record.mjs` too, which reads `SESSION_ENV`: what it leaves out of the key it also takes away from the run, and the variable has to reach the children, or the helper no longer finds what a killed command had started.
+2. Then the calls that start Node or the CLI, then git, then the small system programs (`chmod` and `mkdir` can be the functions of `node:fs`).
+3. Files that open branches hold come after those have landed.
+4. A converted row still refuses what it refused before: `execFileSync` threw for every exit code but 0, `runCommand` answers it. The review of T-P6-483 found three rows that had read only the output.
+5. A limit is longer than what the command takes on a full machine, and shorter than the limit of its row where there is one.
+6. The number of a converted file is lowered in `LEFT` in the same commit. No number is raised.
+
+## Acceptance criteria
+- [ ] Two runs that differ only in `TSL_TEST_COMMAND` have the same key in both scripts, and a test that is run under a record still ends what a killed command had started
+- [ ] `LEFT` is empty, and is gone from the guard
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
