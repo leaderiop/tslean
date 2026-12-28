@@ -197,6 +197,8 @@ const REFUSED: readonly Row[] = [
   { name: "the promises of node:fs re-exported", top: `import { promises } from "./m.ts"`, body: `Object.assign(promises, { readFile: () => code })`, files: { "m.ts": `export { promises } from "node:fs"\n` } },
   { name: "mock.module changes what a module is", top: `import { mock } from "node:test"`, body: `mock.module(at, {})` },
   { name: "mock of test", top: `import { test } from "node:test"`, body: `test.mock.module(at, {})` },
+  { name: "a member of the mock of test written", top: `import { test } from "node:test"`, body: "test.mock.fn = (() => 1) as any" },
+  { name: "a member of the mock of test deleted", top: `import { test } from "node:test"`, body: "delete (test.mock as any).fn" },
   { name: "run out of a pattern", top: `import { test } from "node:test"`, body: `const { run } = test; run({})` },
   { name: "a worker", top: `import { Worker } from "node:worker_threads"`, body: "new Worker(code, { eval: true })" },
   { name: "a namespace that has Worker", top: `import * as w from "node:worker_threads"`, body: "new w.Worker(code, { eval: true })" },
