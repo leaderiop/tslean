@@ -10,33 +10,35 @@ interface RunsCode {
 }
 
 const RUNS_CODE: ReadonlyMap<string, RunsCode> = new Map<string, RunsCode>([
+  ["child_process", { free: [], why: "the child opens the debugger of its parent by a signal, attaches and stops it" }],
+  ["cluster", { free: ["isMaster", "isPrimary", "isWorker", "worker"], why: "as `child_process`" }],
   ["crypto", { runs: ["setEngine"], why: "`setEngine` loads native code" }],
   ["ffi", { free: [], why: "it calls native code and writes any address" }],
   ["inspector", { free: ["close", "console", "url", "waitForDebugger"], why: "`Runtime.evaluate` of a session runs a text; `open` lets another process do so" }],
   ["inspector/promises", { free: ["close", "console", "url", "waitForDebugger"], why: "as `inspector`" }],
   ["module", { free: ["SourceMap", "builtinModules", "constants", "enableCompileCache", "findPackageJSON", "findSourceMap", "flushCompileCache", "getCompileCacheDir", "getSourceMapsSupport", "isBuiltin", "setSourceMapsSupport", "stripTypeScriptTypes", "syncBuiltinESMExports"], why: "`createRequire` and `_load` hand out a loaded module; `register` and `registerHooks` change what a module loaded later is" }],
-  ["process", { runs: ["_linkedBinding", "binding", "dlopen", "getBuiltinModule", "mainModule"], why: "`getBuiltinModule` hands out each of these modules, `mainModule` loads files, `dlopen` and the bindings are native code" }],
+  ["process", { runs: ["_debugProcess", "_linkedBinding", "binding", "dlopen", "getBuiltinModule", "kill", "mainModule"], why: "`kill` and `_debugProcess` open the debugger, `getBuiltinModule` hands out each of these modules, `mainModule` loads files, `dlopen` and the bindings are native code" }],
   ["repl", { free: ["builtinModules"], why: "it runs what it reads" }],
   ["sqlite", { runs: ["loadExtension"], why: "`loadExtension` loads native code" }],
   ["test", { runs: ["run"], why: "`run` with no isolation loads files in this process, and `mock.module` changes what a module loaded later is" }],
   ["vm", { free: ["constants", "isContext", "measureMemory"], why: "it runs a text" }],
+  ["worker_threads", { free: ["BroadcastChannel", "MessageChannel", "MessagePort", "SHARE_ENV", "getEnvironmentData", "isInternalThread", "isMainThread", "isMarkedAsUntransferable", "markAsUncloneable", "markAsUntransferable", "locks", "moveMessagePortToContext", "parentPort", "postMessageToThread", "receiveMessageOnPort", "resourceLimits", "setEnvironmentData", "threadId", "threadName", "workerData"], why: "a `Worker` runs a text or a file and attaches the debugger to the main thread" }],
 ])
 
 /** Those that change more than state: a debugger replaces the locals of a running function, a constant that is a number and, on Node 22,
  * the code of a function; native code can write any address. A program that takes one is refused whole. */
 const DEBUGS: ReadonlySet<string> = new Set(["ffi", "inspector", "inspector/promises", "repl"])
 
-/** Those that do not. A worker, a child process and a worker of a cluster have modules of their own: only what the program hands them is
- * shared, and that is a use of the value. `wasi` gives its code only what the program imports into it. `timers` refuses a text. What
+/** Those that do not. `wasi` gives its code only what the program imports into it. `timers` refuses a text. What
  * `v8.deserialize` gives is a copy, and `v8.queryObjects` gives a count or texts. `fs` can write a source file, and a program is taken to
  * be the files that were read. */
 const NO_CODE: ReadonlySet<string> = new Set([
   ..."_http_agent _http_client _http_common _http_incoming _http_outgoing _http_server _tls_common _tls_wrap".split(" "),
   ..."_stream_duplex _stream_passthrough _stream_readable _stream_transform _stream_wrap _stream_writable".split(" "),
-  ..."assert assert/strict async_hooks buffer child_process cluster console constants dgram diagnostics_channel dns dns/promises domain".split(" "),
+  ..."assert assert/strict async_hooks buffer console constants dgram diagnostics_channel dns dns/promises domain".split(" "),
   ..."events fs fs/promises http http2 https net os path path/posix path/win32 perf_hooks punycode querystring readline readline/promises".split(" "),
   ..."sea stream stream/consumers stream/promises stream/web string_decoder sys test/reporters timers timers/promises tls trace_events tty".split(" "),
-  ..."url util util/types v8 wasi worker_threads zlib".split(" "),
+  ..."url util util/types v8 wasi zlib".split(" "),
 ])
 /** Node has these under `node:` only: without it the name is one of a package. */
 const PREFIX_ONLY: ReadonlySet<string> = new Set(["ffi", "sea", "sqlite", "test", "test/reporters"])
@@ -67,9 +69,9 @@ export const isDebugger = (specifier: string): boolean => (specifier.startsWith(
 export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi/.test(text)
 
 /** Members that say enough by their name, whatever the object is. */
-export const LOADING_MEMBERS: ReadonlySet<string> = new Set(["_linkedBinding", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "setEngine"])
-/** `process.binding` and `module.require`: a program has members with these names too, so one that it declares itself does not count. */
-export const LOADING_MEMBERS_NOT_OF_PROGRAM: ReadonlySet<string> = new Set(["binding", "require"])
+export const LOADING_MEMBERS: ReadonlySet<string> = new Set(["_debugProcess", "_linkedBinding", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "setEngine"])
+/** `process.binding`, `process.kill` and `module.require`: a program has members with these names too, so one that it declares itself does not count. */
+export const LOADING_MEMBERS_NOT_OF_PROGRAM: ReadonlySet<string> = new Set(["binding", "kill", "require"])
 /** `run` and `mock.module` of `node:test`: many a library has such names, so only those that `node:test` declares count. */
 export const LOADING_MEMBERS_OF_TEST: ReadonlySet<string> = new Set(["module", "run"])
 /** What `require` and `module` of a CommonJS file hand out that is no module and loads none. */

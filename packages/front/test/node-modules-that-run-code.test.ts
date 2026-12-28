@@ -30,8 +30,11 @@ declare module "node:test" { interface T { (f: () => void): void; run(o: object)
 declare module "node:crypto" { export const setEngine: (s: string) => void; export const randomInt: (n: number) => number }
 declare module "node:sqlite" { export class DatabaseSync { constructor(p: string); loadExtension(p: string): void; close(): void } }
 declare module "node:path" { export const basename: (p: string) => string }
-declare module "node:worker_threads" { export const threadId: number }
+declare module "node:worker_threads" { export const threadId: number; export class Worker { constructor(f: string, o?: object); on(e: string, f: () => void): this } }
+declare module "node:child_process" { export const spawn: (f: string, a: string[]) => unknown }
+declare module "node:cluster" { export const isPrimary: boolean; const c: { fork(): unknown }; export default c }
 declare module "node:later" { export const f: () => void }
+declare module "data:text/javascript,2" {}
 declare module "data:text/javascript,1" { const n: number; export default n }
 declare const process: { getBuiltinModule(s: string): any; readonly pid: number; readonly mainModule?: { require(s: string): any } }
 declare const require: { (s: string): any; resolve(s: string): string; readonly cache: Record<string, { exports: any }>; readonly main: { require(s: string): any } | undefined }
@@ -61,7 +64,7 @@ void [wait]
 const directory = (row: Row): string => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-node-modules-"))
   scratch.push(dir)
-  const options = { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: ["node"] }
+  const options = { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "Preserve", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: ["node"] }
   const files = { "tsconfig.json": programConfig({ compilerOptions: options, include: ["*.ts"] }), "package.json": '{ "type": "module" }', "node_modules/@types/node/package.json": '{ "name": "@types/node", "version": "24.0.0", "types": "index.d.ts" }', "node_modules/@types/node/index.d.ts": TYPES, "a.ts": source(row), ...row.files }
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
@@ -121,6 +124,12 @@ const REFUSED: readonly Row[] = [
   { name: "mock.module changes what a module is", top: `import { mock } from "node:test"`, body: `mock.module(at, {})` },
   { name: "mock of test", top: `import { test } from "node:test"`, body: `test.mock.module(at, {})` },
   { name: "run out of a pattern", top: `import { test } from "node:test"`, body: `const { run } = test; run({})` },
+  { name: "a worker", top: `import { Worker } from "node:worker_threads"`, body: "new Worker(code, { eval: true })" },
+  { name: "a namespace that has Worker", top: `import * as w from "node:worker_threads"`, body: "new w.Worker(code, { eval: true })" },
+  { name: "a child process", top: `import { spawn } from "node:child_process"`, body: `spawn("node", ["-e", code])` },
+  { name: "a cluster", top: `import cluster from "node:cluster"`, body: "cluster.fork()" },
+  { name: "process.kill opens the debugger", body: `(process as any).kill(process.pid, "SIGUSR1")` },
+  { name: "process._debugProcess", body: `(process as any)._debugProcess(process.pid)` },
   { name: "process.dlopen", body: `(process as any).dlopen({}, file)` },
   { name: "process.binding", body: `(process as any).binding("contextify")` },
   { name: "process.mainModule", body: `process.mainModule!.require(file).S.v = 2` },
@@ -129,6 +138,8 @@ const REFUSED: readonly Row[] = [
   { name: "a module that nobody decided", top: `import { f } from "node:later"`, body: "f()" },
   { name: "import() of one that nobody decided", body: `(await import("node:later")).f()` },
   { name: "a data: URL is code", top: `import n from "data:text/javascript,1"`, body: "void n" },
+  { name: "a data: URL without a name", top: `import "data:text/javascript,2"`, body: "" },
+  { name: "import = require", files: { "b.ts": `import vm = require("vm")\nexport const go = (c: string): unknown => vm.runInThisContext(c)\n` }, body: "" },
   { name: "require of vm", body: `require("vm").runInThisContext(code)` },
   { name: "require as a value", body: `const r = require; r(file).S.v = 2` },
   { name: "require.cache", body: `require.cache[file]!.exports.S.v = 2` },
@@ -152,10 +163,10 @@ const HARMLESS: readonly Row[] = [
   { name: "a database", top: `import { DatabaseSync } from "node:sqlite"`, body: `new DatabaseSync(":memory:").close()` },
   { name: "a type of the inspector", top: `import type { Session } from "node:inspector"`, body: "void (null as Session | null)" },
   { name: "a text with the word inspector", body: `void "node:inspector"` },
-  { name: "node:path and a worker", top: `import { basename } from "node:path"\nimport * as w from "node:worker_threads"`, body: "void [basename(at), w.threadId]" },
+  { name: "node:path, and what a worker asks of itself", top: `import { basename } from "node:path"\nimport { threadId } from "node:worker_threads"\nimport { isPrimary } from "node:cluster"`, body: "void [basename(at), threadId, isPrimary]" },
   { name: "the question whether the file was started", body: "if (require.main === module) void 0" },
   { name: "require.resolve and module.id", body: "void [require.resolve(at), module.id]" },
-  { name: "run, require, module and binding of the program", body: "const o = { run: () => 1, require: () => 2, module: 3, binding: 4 }; void [o.run(), o.require(), o.module, o.binding]" },
+  { name: "run, require, module and binding of the program", body: "const o = { run: () => 1, require: () => 2, module: 3, binding: 4, kill: () => 5 }; void [o.run(), o.require(), o.module, o.binding, o.kill()]" },
   { name: "a file of the program with the name of a module", top: `import { runInThisContext } from "./vm.ts"`, body: "void runInThisContext(code)", files: { "vm.ts": `export const runInThisContext = (s: string): string => s\n` } },
 ]
 
