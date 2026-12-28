@@ -76,7 +76,7 @@ export const DATA_READERS = [
   [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
   ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-build")]),
   [".reports/tsl/verify/", named("packages/cli/test", "model-stops")],
-  ["spec/scripts/", named("tests", "check-dod-table pipe-11-lean-run")],
+  ["spec/scripts/", named("tests", "check-dod-table pipe-11-lean-run random-numbers")],
   ["stryker.config*", named("tests", "gate-readers long-run-options run-check run-check-known-failures step-lanes stryker-lean-skip")],
   ["stryker.config.skip.json", named("tests", "stryker-lean-skip")],
   ["stryker.config.vitest.mjs", named("tests", "stryker-lean-skip")],
@@ -143,6 +143,7 @@ export const TEST_LISTERS = new Map([
   ["tests/recorded-tsir-shares.test.ts", ["each share has its file, and no file has another share", "each recording is one that is asked for"]],
   ["tests/feature-runners.test.ts", ["each scenario of a feature that has a runner runs in exactly one file"]],
   ["tests/affected-tests.test.ts", ["names the test of each script T-P6-532 changed", "a test that reaches a script only through another one", "a script that no test names, but some reach", "a script that no test names is said to have none"]],
+  ["tests/random-numbers.test.ts", ["each draws from", "makes no case, and each file that may write it does"]],
 ])
 
 const readersOf = (table) => ({ paths }) => {
