@@ -125,6 +125,13 @@ describe("TypeScript project loader", () => {
       expect(opened({ b: SOURCE, "src/b": SOURCE }, { files: ["src/input.ts", "src/b"] })).toBe("TSL-E003 tsconfig.json: src/b")
     })
 
+    it("is refused in a project with references, and does no harm in the list of a referenced one, which TypeScript does not read", () => {
+      const library = { "lib/": "", "lib/tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, composite: true, types: [], module: "esnext", moduleResolution: "bundler" }, files: ["x.ts", "b"] }), "lib/x.ts": "export const x = 1\n", "lib/b": SOURCE }
+      const references = [{ path: "./lib" }]
+      expect(opened({ ...library, b: SOURCE }, { files: ["src/input.ts", "b"], references })).toBe("TSL-E003 tsconfig.json: b")
+      expect(opened({ ...library, "a.ts": 'import { x } from "./lib/x"\nexport const a: number = x\n' }, { files: ["a.ts"], references })).toEqual({ files: ["a.ts", "lib/x.ts"], errors: [] })
+    })
+
     it("stands for the file with an ending beside it", () => {
       for (const ending of [".ts", ".tsx"]) expect(opened({ b: SOURCE, [`b${ending}`]: SOURCE }, undefined, { jsx: "preserve" })).toEqual({ files: [`b${ending}`, "src/input.ts"], errors: [] })
       expect(opened({ b: SOURCE, "b.d.ts": "export declare const b: number\n" })).toEqual({ files: ["b.d.ts", "src/input.ts"], errors: [] })

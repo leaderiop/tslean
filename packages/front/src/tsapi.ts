@@ -1156,9 +1156,8 @@ function openedProject(project: Project): OpenedProject {
 
 /** Run one synchronous unit of checker work and release tsgo on every exit path. With `inMemory` the checker sees one file more than there is. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
 export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemory?: readonly [path: string, text: string]): A {
-  // Only a project with references needs the second, which no test replaces.
-  const withFile = inMemory === undefined ? undefined : startChecker(cwd, (at) => new API({ cwd: at, fs: overlay(inMemory) }))
-  const api = withFile ?? startChecker(cwd)
+  // Only a project with references has a file in memory, and no test replaces the start of its checker.
+  const api = inMemory === undefined ? startChecker(cwd) : startChecker(cwd, (at): CheckerProcess => new API({ cwd: at, fs: overlay(inMemory) }))
   try {
     return use({
       openProject(tsconfig) {
