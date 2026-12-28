@@ -16,6 +16,7 @@ touches:
   - "packages/front/src/lower/syntax-shape.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/test/changed-built-in-table.test.ts"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
   - "docs/getting-started.md"
