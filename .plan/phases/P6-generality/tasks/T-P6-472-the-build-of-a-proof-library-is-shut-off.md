@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -249,3 +249,8 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - The joint gate found four more files red in `packages/cli/test`: reliance-id-collision, counted-assumption-owner, function-input-register and cast-assumption-report, each with "Cannot read properties of undefined (reading 'packages')".
 - Cause: `assembleReport` reads the new field `proofBuild`. These tests build its context by hand behind `as unknown as`, so `tsc` did not say that the field is missing. Product code always fills it: the one caller gets it from `evidenceContext`, which takes it from the pipeline, and there it starts as `null`.
 - Repair, tests only: the four contexts give `proofBase` and `proofBuild: null`. Before: cast-assumption-report red with this message. After: the four files, 50 of 50.
+
+### 2026-12-28T23:52Z · obj-O1-a091 · review → done
+- **Read 43622a6af:** tests only, and right. The one caller in the product gets both fields from `evidenceContext`.
+- **Three more files build the context by hand and do not name the fields:** `string-or-date-union` and `tests/id-grammar-callers` leave both out, `module-isolation` takes them from `evidenceContext`. The first two have no theorem, so `assembleReport` never reads `proofBuild.packages` there. Run on this head: `module-isolation`, `string-or-date-union`, `schema-domain-report` 48 of 48, `id-grammar-callers` 6 of 6.
+- The 50 rows of the four files are the author's run.
