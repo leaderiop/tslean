@@ -11,8 +11,8 @@
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 19 |
-| `done` | 781 |
+| `review` | 15 |
+| `done` | 785 |
 | `dropped` | 26 |
 | **total** | **1080** |
 
@@ -996,7 +996,7 @@ Sizes: S = 490, M = 435, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `claimed` | obj-O1 |
 | [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `review` | obj-O1 |
-| [T-P6-523](phases/P6-generality/tasks/T-P6-523-a-chain-of-names-is-followed-once.md) | Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow | front | S |  | T-P6-410 |  | `review` | obj-O7 |
+| [T-P6-523](phases/P6-generality/tasks/T-P6-523-a-chain-of-names-is-followed-once.md) | Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow | front | S |  | T-P6-410 |  | `done` | obj-O7 |
 | [T-P6-524](phases/P6-generality/tasks/T-P6-524-one-file-one-verdict.md) | A real red of one test file makes the daily check call the records of other files wrong | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-525](phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md) | Two DRT rows about waiting processes are right on a loaded machine too | drt | S |  | — |  | `done` | obj-O2 |
 | [T-P6-526](phases/P6-generality/tasks/T-P6-526-more-test-files-at-a-time.md) | A check takes more than 8 test files at a time while the machine is idle, if that costs no flake and no processor seconds | process | M | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
@@ -1011,11 +1011,11 @@ Sizes: S = 490, M = 435, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-535](phases/P6-generality/tasks/T-P6-535-slots-by-name.md) | An object literal costs the square of its fields: the search for functions that are given more looks through all slots for each field | front | S | ★ | T-P6-303 |  | `done` | obj-O3-375 |
 | [T-P6-536](phases/P6-generality/tasks/T-P6-536-names-against-the-order.md) | A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements | front | S |  | T-P6-523 |  | `review` | obj-O7 |
 | [T-P6-537](phases/P6-generality/tasks/T-P6-537-a-declaration-for-all-files-that-fills-in-nothing.md) | A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package | front | S |  | T-P6-498 |  | `todo` | — |
-| [T-P6-538](phases/P6-generality/tasks/T-P6-538-a-project-that-allows-javascript.md) | A project with `allowJs` is refused for the JavaScript files it holds, not for the setting | front | S |  | T-P6-04, T-P6-37 |  | `review` | obj-O1-rev-262 |
+| [T-P6-538](phases/P6-generality/tasks/T-P6-538-a-project-that-allows-javascript.md) | A project with `allowJs` is refused for the JavaScript files it holds, not for the setting | front | S |  | T-P6-04, T-P6-37 |  | `done` | obj-O1-rev-262 |
 | [T-P6-539](phases/P6-generality/tasks/T-P6-539-a-file-of-the-program-that-require-loads.md) | `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2 | front | S | ★ | T-P6-522 |  | `claimed` | obj-O1 |
 | [T-P6-540](phases/P6-generality/tasks/T-P6-540-the-wait-for-a-stopped-thread-counts-that-thread.md) | The wait for a stopped thread counts the processor time of that thread, not of the whole process | drt | S |  | — |  | `review` | obj-O2 |
-| [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `review` | obj-O1-rev-262 |
-| [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `review` | obj-O1-rev-262 |
+| [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `done` | obj-O1-rev-262 |
+| [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `done` | obj-O1-rev-262 |
 | [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `claimed` | obj-O1 |
 | [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `review` | obj-O9 |
 | [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `review` | obj-O1-a091 |

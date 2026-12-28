@@ -9,6 +9,9 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.500 | 2026-12-28 | [CCR-EL-531](changes/CCR-EL-531.md) | T-P6-542 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
+| 1.499 | 2026-12-28 | [CCR-EL-530](changes/CCR-EL-530.md) | T-P6-541 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
+| 1.498 | 2026-12-28 | [CCR-EL-528](changes/CCR-EL-528.md) | T-P6-538 | components/008-tsl-diagnostics, subset/002-supported-subset-v1, decisions/006-type-valid-input-only | |
 | 1.497 | 2026-12-28 | [CCR-EL-496](changes/CCR-EL-496.md) | T-P6-469 | components/005-tsir-v0, components/013-tsl-report | |
 | 1.496 | 2026-12-28 | [CCR-EL-510](changes/CCR-EL-510.md) | T-P6-513 | components/013-tsl-report | |
 | 1.495 | 2026-12-28 | [CCR-EL-500](changes/CCR-EL-500.md) | T-P6-476 | components/009-drt-encoding | |
