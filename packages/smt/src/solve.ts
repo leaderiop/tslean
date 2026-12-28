@@ -101,7 +101,8 @@ async function runTier(query: PlanQuery, tier: Tier, timeoutMs: number): Promise
   const outcome = await checkWithTimeout(tierScript(query, tier), timeoutMs)
   if (outcome.kind === "timeout") return { kind: "unknown", reason: `timeout after ${timeoutMs}ms` }
   if (outcome.kind === "error") return { kind: "unknown", reason: `solver error: ${outcome.message}` }
-  const { status, model } = outcome.result
+  const { status, model, reason } = outcome.result
+  if (status === "unknown" && reason !== undefined) return { kind: "unknown", reason: `solver returned unknown: ${reason}` }
   if (status === "unknown") return { kind: "unknown", reason: `solver returned unknown (timeout ${timeoutMs}ms or undecided)` }
   if (status === "unsat") return { kind: "unsat" }
   return { kind: "sat", model: model ?? "" }

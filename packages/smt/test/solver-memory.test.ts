@@ -34,13 +34,49 @@ describe("the memory of the solver does not grow with the number of checks (T-P6
     expect(said.peak).toBeLessThan(600)
   }, 120_000)
 
-  it("a check that ends the program of Z3 is an error with its cause, and the next checks are answered", () => {
-    expect(inOwnProcess(`
-      const big = "(set-option :memory_max_size 20)(declare-fun f (Int) Int)" + Array.from({ length: 60000 }, (_, i) => \`(declare-const q\${i} Int)(assert (> (f q\${i}) (+ q\${i} \${i})))\`).join("")
-      const all = [runCheck(big, 20000), runCheck("(declare-const z Int)(assert (= z 41))"), runCheck("(assert false)")]
-      const said = await Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(() => r([]), 60_000))])
+  /** The answers of `first` and of two checks that wait behind it, how many instances those took, and the answer of one more. */
+  const answers = (first: string): unknown => inOwnProcess(`
+      const start = WebAssembly.instantiate
+      let instances = 0
+      WebAssembly.instantiate = (...given) => { instances++; return start(...given) }
+      const all = [runCheck(${first}, 60_000), runCheck("(declare-const z Int)(assert (= z 41))"), runCheck("(assert false)")]
+      const said = await Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(() => r([]), 100_000))])
+      const took = instances
       const next = said.length === 0 ? "none" : (await runCheck("(assert true)")).status
-      console.log(JSON.stringify([...said.map((one) => one.value?.status ?? one.reason.message), next]))`)).toEqual([expect.stringContaining("exit(101)"), "sat", "unsat", "sat"])
+      console.log(JSON.stringify({ said: [...said.map((one) => one.reason?.message ?? [one.value.status, one.value.reason].join(" ").trim()), next], instances: took }))`)
+
+  it.each([
+    ["is given up", ""],
+    ["ends the program where Z3 does not look in time", "(set-option :memory_high_watermark_mb 0)(set-option :memory_max_size 200)"],
+  ])("a search that fills the memory %s: that is unknown, and the next checks are answered (T-P6-475)", (_, limits) => {
+    const bits = `[...Array(24).keys()].map((i) => \`(declare-const x\${i} (_ BitVec 128))(declare-const y\${i} (_ BitVec 128))\`).join("") + [...Array(24).keys()].map((i) => \`(assert (= (bvmul x\${i} y\${i}) (bvmul y\${i} x\${(i + 1) % 24})))(assert (bvugt (bvurem x\${i} y\${i}) (bvudiv y\${(i + 3) % 24} x\${i})))\`).join("")`
+    expect(answers(`"(set-option :timeout 60000)${limits}" + ${bits}`)).toEqual({ said: ["unknown out of memory", "sat", "unsat", "sat"], instances: expect.any(Number) })
+  }, 180_000)
+
+  it("a script that fills it while it is read ends the program: that is unknown too, and the checks that wait go to a fresh one (T-P6-475)", () => {
+    const big = "\"(set-option :memory_max_size 20)(declare-fun f (Int) Int)\" + Array.from({ length: 60000 }, (_, i) => `(declare-const q${i} Int)(assert (> (f q${i}) (+ q${i} ${i})))`).join(\"\")"
+    expect(answers(big)).toEqual({ said: ["unknown out of memory", "sat", "unsat", "sat"], instances: 2 })
+  }, 120_000)
+
+  it("a thread of the program that ends in an error ends its check, and not the process (T-P6-475)", () => {
+    // As the full 2 GiB do, which take a quarter of a minute to fill.
+    expect(inOwnProcess(`
+      const threads = []
+      const node = process.getBuiltinModule("node:worker_threads")
+      node.Worker = class extends node.Worker { constructor(...given) { super(...given); threads.push(this) } }
+      const hard = runCheck("(declare-const x (_ BitVec 32))(declare-const y (_ BitVec 32))(assert (bvugt x #x00000001))(assert (bvugt y #x00000001))(assert (= (bvmul ((_ zero_extend 32) x) ((_ zero_extend 32) y)) #x000000e8d6ca6163))", 60_000)
+      while (threads.length === 0) await new Promise((r) => setTimeout(r, 20))
+      threads[0].emit("error", new Error("Cannot enlarge memory arrays"))
+      const { status, reason } = await hard
+      console.log(JSON.stringify([status, reason, (await runCheck("(assert true)")).status]))`)).toEqual(["unknown", "out of memory", "sat"])
+  }, 120_000)
+
+  it("a program that could not be compiled is compiled again by the next check", () => {
+    expect(inOwnProcess(`
+      const compile = WebAssembly.compile
+      WebAssembly.compile = () => { WebAssembly.compile = compile; return Promise.reject(new Error("no memory for it")) }
+      const first = await runCheck("(assert true)").catch((e) => e.message)
+      console.log(JSON.stringify([first, (await runCheck("(assert true)")).status]))`)).toEqual(["no memory for it", "sat"])
   }, 120_000)
 
   it("an instance that is ended is held by nothing", () => {

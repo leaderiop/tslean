@@ -6,6 +6,8 @@ import type { Z3Instance } from "./z3-instance.ts"
 export interface CheckResult {
   readonly status: "sat" | "unsat" | "unknown"
   readonly model: string | undefined
+  /** Why it is `unknown`, where that is known: the memory was full. */
+  readonly reason?: string
 }
 
 type Z3Api = Z3Instance["api"]
@@ -27,6 +29,13 @@ const RETIRE_BYTES = 512 * 1024 * 1024
 /** Belt over the byte count: at most this many checks per instance. */
 const RETIRE_USES = 48
 
+/** What a check may take of the 2 GiB, in megabytes (T-P6-475). At the first limit Z3 gives up by itself and goes on. It looks there only now
+ * and then, and a table that grows doubles: with 1024 one search went from there over the 2 GiB. The second limit is looked at when
+ * memory is taken, also while a script is read, and what it leaves of the program is not used again. */
+const SOFT_MEGABYTES = "512"
+const HARD_MEGABYTES = "1024"
+const OUT_OF_MEMORY = "out of memory"
+
 interface Instance {
   readonly z3: Promise<Z3Instance>
   /** The tail of this instance's check queue: checks run one at a time,
@@ -36,6 +45,8 @@ interface Instance {
   uses: number
   retired: boolean
   terminated: boolean
+  /** Its program has ended, so it answers no check any more, also none that waits for its turn. */
+  dead: boolean
 }
 
 let current: Instance | undefined
@@ -59,7 +70,7 @@ function acquire(): Instance {
     idleTimer = undefined
   }
   if (current === undefined) {
-    const instance: Instance = { z3: startZ3(), queue: Promise.resolve(), inFlight: 0, uses: 0, retired: false, terminated: false }
+    const instance: Instance = { z3: startZ3(), queue: Promise.resolve(), inFlight: 0, uses: 0, retired: false, terminated: false, dead: false }
     // A failed initialization is not kept: the next call starts again.
     instance.z3.catch(() => {
       if (current === instance) current = undefined
@@ -89,8 +100,13 @@ function release(instance: Instance, api: Z3Api | undefined): void {
   }, IDLE_MS)
 }
 
-/** Z3 refused something and goes on. Any other error of a call is the end of its program (out of memory: `exit(101)`). */
+/** Z3 refused something and goes on. Any other error of a call is the end of its program. */
 class Refused extends Error {}
+/** The memory was full, and the program has ended. */
+class OutOfMemory extends Error {}
+
+/** How the program ends when its memory is full: at {@link HARD_MEGABYTES} while it reads a script (`exit(101)`), or, where Z3 did not look, at the 2 GiB. */
+const FULL = /\bexit\(101\)|Cannot enlarge memory|Memory allocation failed/
 
 /** One script in a context that is deleted when it is answered (T-P6-470).
  *
@@ -99,13 +115,14 @@ class Refused extends Error {}
  * whenever the engine collects them, and by then there would be no context.
  *
  * When the program has ended, nothing is given back: a call would abort the instance, hide the cause, and no later check would get an answer. */
-async function checkInOwnContext(z3: Z3Api["Z3"], script: string): Promise<CheckResult> {
+async function checkInOwnContext({ api: { Z3: z3 }, died }: Z3Instance, script: string): Promise<CheckResult> {
   const config = z3.mk_config()
   const context = z3.mk_context_rc(config)
   z3.set_ast_print_mode(context, Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT)
   z3.del_config(config)
   const checked = <T>(value: T): T => {
     const code = z3.get_error_code(context)
+    if (code === Z3_error_code.Z3_MEMOUT_FAIL) throw new OutOfMemory(OUT_OF_MEMORY)
     if (code !== Z3_error_code.Z3_OK) throw new Refused(z3.get_error_msg(context, code))
     return value
   }
@@ -115,9 +132,9 @@ async function checkInOwnContext(z3: Z3Api["Z3"], script: string): Promise<Check
     z3.solver_inc_ref(context, solver)
     try {
       checked(z3.solver_from_string(context, solver, script))
-      const answer = checked(await z3.solver_check_assumptions(context, solver, []))
+      const answer = checked(await Promise.race([z3.solver_check_assumptions(context, solver, []), died]))
       if (answer === Z3_lbool.Z3_L_FALSE) return { status: "unsat", model: undefined }
-      if (answer === Z3_lbool.Z3_L_UNDEF) return { status: "unknown", model: undefined }
+      if (answer === Z3_lbool.Z3_L_UNDEF) return { status: "unknown", model: undefined, ...(/\bmemout\b|max\. memory/.test(z3.solver_get_reason_unknown(context, solver)) ? { reason: OUT_OF_MEMORY } : {}) }
       const model = checked(z3.solver_get_model(context, solver))
       z3.model_inc_ref(context, model)
       const text = checked(z3.model_to_string(context, model))
@@ -145,6 +162,7 @@ async function checkInOwnContext(z3: Z3Api["Z3"], script: string): Promise<Check
 export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckResult> {
   const instance = acquire()
   let api: Z3Api | undefined
+  let dead = false
   // One check at a time per instance, start to finish (reviewer amendment,
   // omp-reviewer-2): a `set-option` in a script sets a Z3 GLOBAL parameter
   // (measured: `:pp.decimal` changed the next check's model text, `:rlimit`
@@ -158,18 +176,28 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
   })
   try {
     await previous
-    api = (await instance.z3).api
-    api.Z3.global_param_reset_all()
-    // The parameter is now applied: Z3's :timeout is milliseconds, and a
-    // script that already sets it (the solve.ts driver) wins — last set-option
-    // is the one Z3 honors.
-    return await checkInOwnContext(api.Z3, `(set-option :timeout ${timeoutMs})\n${script}`)
+    dead = instance.dead
+    if (!dead) {
+      const z3 = await instance.z3
+      api = z3.api
+      api.Z3.global_param_reset_all()
+      api.Z3.global_param_set("memory_high_watermark_mb", SOFT_MEGABYTES)
+      api.Z3.global_param_set("memory_max_size", HARD_MEGABYTES)
+      // The parameter is now applied: Z3's :timeout is milliseconds, and a
+      // script that already sets it (the solve.ts driver) wins — last set-option
+      // is the one Z3 honors.
+      return await checkInOwnContext(z3, `(set-option :timeout ${timeoutMs})\n${script}`)
+    }
   } catch (error) {
-    // The next check starts a fresh instance.
-    if (!(error instanceof Refused)) retire(instance)
+    if (error instanceof Refused) throw error
+    // The next check starts a fresh instance, and those that wait here go there.
+    instance.dead = true
+    retire(instance)
+    if (error instanceof OutOfMemory || FULL.test(String((error as Error).message))) return { status: "unknown", model: undefined, reason: OUT_OF_MEMORY }
     throw error
   } finally {
     done()
     release(instance, api)
   }
+  return runCheck(script, timeoutMs)
 }

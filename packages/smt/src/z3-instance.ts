@@ -14,6 +14,9 @@ type Z3Api = Awaited<ReturnType<typeof init>>
 
 export interface Z3Instance {
   readonly api: Z3Api
+  /** Rejects when a thread of the program ends in an error, as a full memory does. By itself that error would end the process of Node, and the
+   * check that waits for the thread would get no answer. */
+  readonly died: Promise<never>
   /** Ends the threads, and lets go of the memory. No check may be on its way. */
   end(): Promise<void>
 }
@@ -22,6 +25,31 @@ export interface Z3Instance {
 interface PthreadExports {
   readonly pthread_self: () => number
   readonly _emscripten_thread_init: (self: number, isMain: number, isRuntime: number, canBlock: number, stackSize: number, profiling: number) => void
+}
+
+/** The threads of the program as Emscripten keeps them: a worker has its `onerror` when its program is loaded, and that one throws. */
+interface Emscripten {
+  readonly PThread: { loadWasmModuleToWorker(worker: PthreadWorker): Promise<unknown> }
+}
+interface PthreadWorker {
+  onerror: (error: Error) => void
+}
+
+function deathOf({ PThread }: Emscripten): Promise<never> {
+  let die: (error: Error) => void = () => undefined
+  const died = new Promise<never>((_, reject) => {
+    die = reject
+  })
+  // It may die when no check waits for it.
+  died.catch(() => undefined)
+  // The program starts without a thread; each is loaded here.
+  const load = PThread.loadWasmModuleToWorker
+  PThread.loadWasmModuleToWorker = (worker) => {
+    const loaded = load(worker)
+    worker.onerror = die
+    return loaded
+  }
+  return died
 }
 
 /** Compiled once for all instances of the process. */
@@ -50,8 +78,10 @@ export async function startZ3(): Promise<Z3Instance> {
       },
     }).then(resolve, reject)
   })
+  const died = deathOf(api.em as Emscripten)
   return {
     api,
+    died,
     async end(): Promise<void> {
       await killThreads(api.em)
       if (started === undefined) return
