@@ -1499,13 +1499,13 @@ class ModuleInitAnalysis {
       if (!(name === "eval" && inertEvalCall(identifier))) this.buildsAnything(out, identifier, name === "eval" ? "scope" : "global")
       return
     }
-    // `const r = require`, `require.cache`, `module.children`: a loaded module comes out of each. A call of `require` is an import.
+    // `const r = require`, its `cache`, `children` of `module`: a loaded module comes out of each. A call of `require` is an import.
     const harmless = name === undefined ? undefined : HARMLESS_OF_COMMONJS.get(name)
     if (harmless !== undefined && !typeofOperand(identifier) && this.isGlobal(identifier)) {
       const user = identifier.parent
       const called = name === "require" && user?.kind === SyntaxKind.CallExpression && same((user as unknown as { readonly expression: Node }).expression, identifier)
-      // `require.main === module` asks whether the file was started, and hands out neither.
-      const compared = comparedOnly(name === "require" && user !== undefined && writtenMember(user) === "main" ? user : name === "module" ? identifier : undefined)
+      // `main` of `require`, compared with `module`: it asks whether the file was started, and hands out neither.
+      const compared = comparedOnly(name === "require" ? user : identifier)
       if (!called && !compared && !harmless.has(user === undefined ? "" : writtenMember(user) ?? "")) this.buildsAnything(out, identifier, "everywhere")
     }
     const symbol = certain(() => this.adapter.symbolAt(identifier))
@@ -2008,33 +2008,37 @@ class ModuleInitAnalysis {
     this.symbolReference(symbol, out)
   }
 
-  /** `taken` out of the module that `specifier` names runs a text or loads a file (`node-modules.ts`). */
+  /** `taken` out of the module that `specifier` names runs a text or loads a file (`node-modules.ts`). A name of Node loads the module of
+   * Node, also where the project maps it to a file of its own. */
   private handsOutLoader(specifier: Node, taken: Taken): boolean {
+    const name = textOf(specifier) ?? ""
+    if (handsOutLoader(name, taken)) return true
+    if (!name.startsWith("#")) return false
+    // `#vm`, declared by hand: the package file says what it loads, and nobody reads that here.
     const symbol = certain(() => this.adapter.symbolAt(specifier))
-    const declaration = symbol === undefined ? undefined : certain(() => this.adapter.declarationsOf(symbol))[0]
-    return (declaration === undefined || !this.programFile(declaration)) && handsOutLoader(this.nodeModuleOf(specifier), taken)
-  }
-
-  /** The name that Node loads the module by. */
-  private nodeModuleOf(specifier: Node): string {
-    const symbol = certain(() => this.adapter.symbolAt(specifier))
-    const declaration = symbol === undefined ? undefined : certain(() => this.adapter.declarationsOf(symbol))[0]
-    const written = textOf(specifier) ?? ""
-    // `#vm`, which the package file maps to a module of Node: the type has the name of that one.
-    const named = written.startsWith("#") && declaration?.kind === SyntaxKind.ModuleDeclaration ? textOf((declaration as unknown as { readonly name: Node }).name) : undefined
-    return named ?? written
+    return symbol !== undefined && certain(() => this.adapter.declarationsOf(symbol)).some(({ kind }) => kind === SyntaxKind.ModuleDeclaration)
   }
 
   /** The unit is an import or an export of a value that runs a text or loads a file. It counts by itself: another file can call what it
    * hands on, and that code names nothing of Node. */
   private importsLoader(unit: Unit): boolean {
+    try {
+      return this.importsLoaderByName(unit)
+    } catch (error) {
+      // The checker failed on a name or on the module: it may be one.
+      if (!(error instanceof CheckerPanicError)) throw error
+      return true
+    }
+  }
+
+  private importsLoaderByName(unit: Unit): boolean {
     const view = unit.statement as unknown as ImportOrExport
     if (view.isTypeOnly === true) return false
     if (unit.statement.kind === SyntaxKind.ImportEqualsDeclaration) return view.moduleReference?.kind === SyntaxKind.ExternalModuleReference && this.handsOutLoader(view.moduleReference.expression!, "namespace")
     if (view.moduleSpecifier === undefined) return false
     if (unit.statement.kind === SyntaxKind.ExportDeclaration) {
       const clause = view.exportClause
-      return this.handsOutLoader(view.moduleSpecifier, clause === undefined ? "all" : clause.elements === undefined ? "namespace" : this.valuesNamed(clause.elements))
+      return this.handsOutLoader(view.moduleSpecifier, clause === undefined ? "all" : clause.elements === undefined ? "namespace" : this.loadersNamed(view.moduleSpecifier, clause.elements))
     }
     if (unit.statement.kind !== SyntaxKind.ImportDeclaration) return false
     const clause = view.importClause
@@ -2043,7 +2047,7 @@ class ModuleInitAnalysis {
     if (clause.isTypeOnly === true || clause.phaseModifier === SyntaxKind.TypeKeyword) return false
     const bindings = clause.namedBindings
     if (bindings !== undefined && bindings.elements === undefined && this.handsOutLoader(view.moduleSpecifier, "namespace")) return true
-    const names = [...(clause.name === undefined ? [] : ["default"]), ...this.valuesNamed(bindings?.elements ?? [])]
+    const names = [...(clause.name === undefined ? [] : ["default"]), ...this.loadersNamed(view.moduleSpecifier, bindings?.elements ?? [])]
     return names.length > 0 && this.handsOutLoader(view.moduleSpecifier, names)
   }
 
@@ -2052,7 +2056,7 @@ class ModuleInitAnalysis {
   private takesDebugger(unit: Unit): Node | undefined {
     if (this.importsLoader(unit)) {
       const { moduleSpecifier, moduleReference } = unit.statement as unknown as ImportOrExport
-      return isDebugger(this.nodeModuleOf((moduleSpecifier ?? moduleReference?.expression)!)) ? unit.statement : undefined
+      return isDebugger(textOf((moduleSpecifier ?? moduleReference?.expression)!) ?? "") ? unit.statement : undefined
     }
     const queue: Node[] = [unit.node]
     for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
@@ -2067,14 +2071,15 @@ class ModuleInitAnalysis {
     return undefined
   }
 
-  /** The names these specifiers take out of the module, without those that are types. */
-  private valuesNamed(elements: readonly Node[]): readonly string[] {
+  /** The names among these that hand out a loader. One that is only a type does not; the checker is asked for a name that would count. */
+  private loadersNamed(specifier: Node, elements: readonly Node[]): readonly string[] {
     return elements.flatMap((element) => {
       const { isTypeOnly, propertyName, name } = element as unknown as { readonly isTypeOnly?: boolean; readonly propertyName?: Node; readonly name: Node }
-      if (isTypeOnly === true) return []
+      const taken = textOf(propertyName ?? name) ?? ""
+      if (isTypeOnly === true || !this.handsOutLoader(specifier, [taken])) return []
       const declarations = this.declarationsAt(name)
       const isType = declarations.length > 0 && declarations.every(({ kind }) => kind === SyntaxKind.InterfaceDeclaration || kind === SyntaxKind.TypeAliasDeclaration)
-      return isType ? [] : [textOf(propertyName ?? name) ?? ""]
+      return isType ? [] : [taken]
     })
   }
 

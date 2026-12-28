@@ -6,23 +6,35 @@
 interface RunsCode {
   readonly free?: readonly string[]
   readonly runs?: readonly string[]
-  readonly why: string
 }
 
 const RUNS_CODE: ReadonlyMap<string, RunsCode> = new Map<string, RunsCode>([
-  ["child_process", { free: [], why: "the child opens the debugger of its parent by a signal, attaches and stops it" }],
-  ["cluster", { free: ["isMaster", "isPrimary", "isWorker", "worker"], why: "as `child_process`" }],
-  ["crypto", { runs: ["setEngine"], why: "`setEngine` loads native code" }],
-  ["ffi", { free: [], why: "it calls native code and writes any address" }],
-  ["inspector", { free: ["close", "console", "url", "waitForDebugger"], why: "`Runtime.evaluate` of a session runs a text; `open` lets another process do so" }],
-  ["inspector/promises", { free: ["close", "console", "url", "waitForDebugger"], why: "as `inspector`" }],
-  ["module", { free: ["SourceMap", "builtinModules", "constants", "enableCompileCache", "findPackageJSON", "findSourceMap", "flushCompileCache", "getCompileCacheDir", "getSourceMapsSupport", "isBuiltin", "setSourceMapsSupport", "stripTypeScriptTypes", "syncBuiltinESMExports"], why: "`createRequire` and `_load` hand out a loaded module; `register` and `registerHooks` change what a module loaded later is" }],
-  ["process", { runs: ["_debugProcess", "_linkedBinding", "binding", "dlopen", "getBuiltinModule", "kill", "mainModule"], why: "`kill` and `_debugProcess` open the debugger, `getBuiltinModule` hands out each of these modules, `mainModule` loads files, `dlopen` and the bindings are native code" }],
-  ["repl", { free: ["builtinModules"], why: "it runs what it reads" }],
-  ["sqlite", { runs: ["loadExtension"], why: "`loadExtension` loads native code" }],
-  ["test", { runs: ["run"], why: "`run` with no isolation loads files in this process, and `mock.module` changes what a module loaded later is" }],
-  ["vm", { free: ["constants", "isContext", "measureMemory"], why: "it runs a text" }],
-  ["worker_threads", { free: ["BroadcastChannel", "MessageChannel", "MessagePort", "SHARE_ENV", "getEnvironmentData", "isInternalThread", "isMainThread", "isMarkedAsUntransferable", "markAsUncloneable", "markAsUntransferable", "locks", "moveMessagePortToContext", "parentPort", "postMessageToThread", "receiveMessageOnPort", "resourceLimits", "setEnvironmentData", "threadId", "threadName", "workerData"], why: "a `Worker` runs a text or a file and attaches the debugger to the main thread" }],
+  // The child opens the debugger of its parent by a signal, attaches and stops it.
+  ["child_process", { free: [] }],
+  // As `child_process`.
+  ["cluster", { free: ["isMaster", "isPrimary", "isWorker", "worker"] }],
+  // `setEngine` loads native code.
+  ["crypto", { runs: ["setEngine"] }],
+  // It calls native code and writes any address.
+  ["ffi", { free: [] }],
+  // A session runs a text; `open` lets another process do so.
+  ["inspector", { free: ["close", "console", "url", "waitForDebugger"] }],
+  // As `inspector`.
+  ["inspector/promises", { free: ["close", "console", "url", "waitForDebugger"] }],
+  // `_load` and a `require` made here hand out a loaded module; `register` and `registerHooks` change what a module loaded later is.
+  ["module", { free: ["SourceMap", "builtinModules", "constants", "enableCompileCache", "findPackageJSON", "findSourceMap", "flushCompileCache", "getCompileCacheDir", "getSourceMapsSupport", "isBuiltin", "setSourceMapsSupport", "stripTypeScriptTypes", "syncBuiltinESMExports"] }],
+  // `kill` and `_debugProcess` open the debugger, `getBuiltinModule` hands out each of these modules, `mainModule` loads files, `dlopen` and the bindings are native code.
+  ["process", { runs: ["_debugProcess", "_linkedBinding", "binding", "dlopen", "getBuiltinModule", "kill", "mainModule"] }],
+  // It runs what it reads.
+  ["repl", { free: ["builtinModules"] }],
+  // `loadExtension` loads native code.
+  ["sqlite", { runs: ["loadExtension"] }],
+  // `run` with no isolation loads files in this process, and `mock.module` changes what a module loaded later is.
+  ["test", { runs: ["run"] }],
+  // It runs a text.
+  ["vm", { free: ["constants", "isContext", "measureMemory"] }],
+  // A `Worker` runs a text or a file and attaches the debugger to the main thread.
+  ["worker_threads", { free: ["BroadcastChannel", "MessageChannel", "MessagePort", "SHARE_ENV", "getEnvironmentData", "isInternalThread", "isMainThread", "isMarkedAsUntransferable", "markAsUncloneable", "markAsUntransferable", "locks", "moveMessagePortToContext", "parentPort", "postMessageToThread", "receiveMessageOnPort", "resourceLimits", "setEnvironmentData", "threadId", "threadName", "workerData"] }],
 ])
 
 /** Those that change more than state: a debugger replaces the locals of a running function, a constant that is a number and, on Node 22,
@@ -60,7 +72,7 @@ export function handsOutLoader(specifier: string, taken: Taken): boolean {
   if (row === undefined) return true
   if (taken === "all") return true
   if (taken === "namespace") return row.runs === undefined
-  return taken.some((member) => (row.runs !== undefined ? row.runs.includes(member) : member === "default" || !row.free!.includes(member)))
+  return taken.some((member) => row.runs?.includes(member) ?? !row.free!.includes(member))
 }
 
 /** The module `specifier` is a debugger, or can do what one does. */
@@ -70,7 +82,7 @@ export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi/.t
 
 /** Members that say enough by their name, whatever the object is. */
 export const LOADING_MEMBERS: ReadonlySet<string> = new Set(["_debugProcess", "_linkedBinding", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "setEngine"])
-/** `process.binding`, `process.kill` and `module.require`: a program has members with these names too, so one that it declares itself does not count. */
+/** `binding` and `kill` of `process`, `require` of `module`: a program has members with these names too, so one that it declares itself does not count. */
 export const LOADING_MEMBERS_NOT_OF_PROGRAM: ReadonlySet<string> = new Set(["binding", "kill", "require"])
 /** `run` and `mock.module` of `node:test`: many a library has such names, so only those that `node:test` declares count. */
 export const LOADING_MEMBERS_OF_TEST: ReadonlySet<string> = new Set(["module", "run"])
@@ -80,6 +92,5 @@ export const HARMLESS_OF_COMMONJS: ReadonlyMap<string, ReadonlySet<string>> = ne
   ["module", new Set(["exports", "filename", "id", "isPreloading", "loaded", "path", "paths"])],
 ])
 
-/** What a module of Node with a row says of itself, for the tests. */
-export const nodeModuleRows = (): readonly { readonly name: string; readonly why: string }[] => [...RUNS_CODE].map(([name, { why }]) => ({ name, why }))
+/** Whether the module stands in the list, for the test that looks for a new one. */
 export const decidedNodeModule = (name: string): boolean => RUNS_CODE.has(name) || NO_CODE.has(name)

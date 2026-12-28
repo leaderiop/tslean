@@ -5,7 +5,7 @@ import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
-import { decidedNodeModule, handsOutLoader } from "../src/lower/node-modules.ts"
+import { decidedNodeModule, handsOutLoader, isDebugger } from "../src/lower/node-modules.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-522: some modules of Node run a text or load a file in the process (`node:vm`, `createRequire` of `node:module`). Such code reaches
@@ -41,7 +41,9 @@ declare const require: { (s: string): any; resolve(s: string): string; readonly 
 declare const module: { exports: object; readonly id: string; require(s: string): any; readonly children: { exports: any }[] }
 interface ImportMeta { readonly url: string }`
 
-/** `text` is what `evil` runs, with `at` the URL of this module, `file` its path and `code` a text that writes `S`. */
+const OPTIONS = { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "Preserve", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: ["node"] }
+
+/** `body` is what `evil` runs, with `at` the URL of this module, `file` its path and `code` a text that writes `S`. */
 interface Row {
   readonly name: string
   readonly top?: string
@@ -64,8 +66,7 @@ void [wait]
 const directory = (row: Row): string => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-node-modules-"))
   scratch.push(dir)
-  const options = { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "Preserve", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: ["node"] }
-  const files = { "tsconfig.json": programConfig({ compilerOptions: options, include: ["*.ts"] }), "package.json": '{ "type": "module" }', "node_modules/@types/node/package.json": '{ "name": "@types/node", "version": "24.0.0", "types": "index.d.ts" }', "node_modules/@types/node/index.d.ts": TYPES, "a.ts": source(row), ...row.files }
+  const files = { "tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*.ts"] }), "package.json": '{ "type": "module" }', "node_modules/@types/node/package.json": '{ "name": "@types/node", "version": "24.0.0", "types": "index.d.ts" }', "node_modules/@types/node/index.d.ts": TYPES, "a.ts": source(row), ...row.files }
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), text)
@@ -96,6 +97,8 @@ const FALSE: readonly Row[] = [
   { name: "export * from", top: `import { runInThisContext } from "./b.ts"`, body: "runInThisContext(code)", files: { "b.ts": `export * from "node:vm"\n` } },
   { name: "export * from a module with one such name", top: `import { getBuiltinModule } from "./b.ts"`, body: `getBuiltinModule("vm").runInThisContext(code)`, files: { "b.ts": `export * from "node:process"\n` } },
   { name: "export * as", top: `import { vm } from "./b.ts"`, body: "vm.runInThisContext(code)", files: { "b.ts": `export * as vm from "node:vm"\n` } },
+  { name: "a name of the package file", top: `import { go } from "#vm"`, body: "go(code)", files: { "package.json": '{ "type": "module", "imports": { "#vm": "./vm.mjs" } }', "vm.mjs": `export { runInThisContext as go } from "node:vm"\n`, "vm.d.ts": `declare module "#vm" { export const go: (code: string) => unknown }\n` } },
+  { name: "vm where paths maps it to a file of the program", top: `import { runInThisContext } from "vm"`, body: "runInThisContext(code)", files: { "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, paths: { vm: ["./own.ts"] } }, include: ["*.ts"] }), "own.ts": `export const runInThisContext = (s: string): string => s\n` } },
   { name: "import()", body: `(await import("node:vm")).runInThisContext(code)` },
   { name: "import() of a name in a const", body: `const n = "node:vm"; const m: any = await import(n); m.runInThisContext(code)` },
   { name: "createRequire", top: `import { createRequire } from "node:module"`, body: "createRequire(at)(file).S.v = 2" },
@@ -159,12 +162,15 @@ const HARMLESS: readonly Row[] = [
   { name: "the harmless name of node:module", top: `import { isBuiltin } from "node:module"`, body: "void isBuiltin(at)" },
   { name: "the rest of process", top: `import p, { pid } from "node:process"`, body: "void [process.pid, p.pid, pid]" },
   { name: "tests with a mock function", top: `import test, { mock } from "node:test"`, body: "test(() => {}); mock.fn()()" },
+  { name: "randomInt out of the whole module", top: `import * as c from "node:crypto"`, body: "void c.randomInt(3)" },
   { name: "randomInt", top: `import { randomInt } from "node:crypto"`, body: "void randomInt(3)" },
   { name: "a database", top: `import { DatabaseSync } from "node:sqlite"`, body: `new DatabaseSync(":memory:").close()` },
   { name: "a type of the inspector", top: `import type { Session } from "node:inspector"`, body: "void (null as Session | null)" },
   { name: "a text with the word inspector", body: `void "node:inspector"` },
   { name: "node:path, and what a worker asks of itself", top: `import { basename } from "node:path"\nimport { threadId } from "node:worker_threads"\nimport { isPrimary } from "node:cluster"`, body: "void [basename(at), threadId, isPrimary]" },
   { name: "the question whether the file was started", body: "if (require.main === module) void 0" },
+  { name: "require of a harmless module, and the question whether there is one", body: `if (typeof require === "function" && typeof module === "object") void require("node:path")` },
+  { name: "names of the program that a CommonJS file has too", body: "const module = { children: [at] }; const require = (s: string): string => s; const own = require; void [module.children, own]" },
   { name: "require.resolve and module.id", body: "void [require.resolve(at), module.id]" },
   { name: "run, require, module and binding of the program", body: "const o = { run: () => 1, require: () => 2, module: 3, binding: 4, kill: () => 5 }; void [o.run(), o.require(), o.module, o.binding, o.kill()]" },
   { name: "a file of the program with the name of a module", top: `import { runInThisContext } from "./vm.ts"`, body: "void runInThisContext(code)", files: { "vm.ts": `export const runInThisContext = (s: string): string => s\n` } },
@@ -180,6 +186,13 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     const dir = directory(row)
     expect(nodeReads(dir)).toMatch(/read 2$/)
     expect([await codesOf(dir, "v:a.ts#read"), await codesOf(dir, "v:a.ts#limit"), await codesOf(dir, "v:a.ts#S")]).toEqual(["refused TSL-E248", "refused TSL-E248", "refused TSL-E248"])
+  })
+  it.each([
+    ["require", { name: "", body: `require("inspector")` }],
+    ["getBuiltinModule by its own name", { name: "", top: `import { getBuiltinModule } from "node:process"`, body: `getBuiltinModule("node:repl")` }],
+    ["a name in a const", { name: "", body: `const n = "node:inspector"; await import(n)` }],
+  ] as const)("a debugger asked for by %s refuses the whole program", async (_, row) => {
+    expect(await codesOf(directory(row), "v:a.ts#limit")).toBe("refused TSL-E248")
   })
   it("other code that runs a text leaves what holds no state", async () => {
     expect(await codesOf(directory(FALSE[0]!), "v:a.ts#limit")).toBe("extracted")
@@ -202,6 +215,7 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     ["an import in another file", { name: "", top: `import { go } from "./b.ts"`, body: "go(hidden)", files: { "b.ts": `export { runInThisContext as go } from "node:vm"\n` } }],
     ["a member", { name: "", body: `process.getBuiltinModule("vm").runInThisContext(hidden)` }],
     ["a member taken", { name: "", body: `const { getBuiltinModule: g } = process; g("vm").runInThisContext(hidden)` }],
+    ["a member beside built code", { name: "", body: `void Function(""); process.getBuiltinModule("vm").runInThisContext(hidden)` }],
     ["import()", { name: "", body: `(await import("node:vm")).runInThisContext(hidden)` }],
   ] as const)("a constant that no module exports is reached too: %s", async (_, row) => {
     const dir = directory({ ...row, body: `const hidden = ${JSON.stringify(HIDDEN)}; ${row.body}` })
@@ -216,5 +230,6 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     expect(builtinModules.map((name) => name.replace(/^node:/, "")).filter((name) => !decidedNodeModule(name))).toEqual([])
     expect([handsOutLoader("node:later", ["f"]), handsOutLoader("later", ["f"]), handsOutLoader("test", ["run"]), handsOutLoader("node:test", ["run"])]).toEqual([true, false, false, true])
     expect([handsOutLoader("node:vm", ["laterName"]), handsOutLoader("node:process", ["laterName"]), handsOutLoader("https://a.b/c.js", [])]).toEqual([true, false, true])
+    expect(["inspector", "node:inspector/promises", "repl", "node:ffi", "ffi", "node:vm"].map(isDebugger)).toEqual([true, true, true, true, false, false])
   })
 })

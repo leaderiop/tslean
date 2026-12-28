@@ -350,7 +350,8 @@ where code that the model does not run reads the member; so do `require` used as
 modules. A type does not count, nor does a name that only answers a question (`isContext`, `isBuiltin`). The front end has a list with a decision
 for each module of Node 22.22.0 and 26.13.0; a `node:` module that is not in it is refused, and so is any other scheme (`data:`, `https:`).
 A constant that no module exports is not kept here. A worker and a child process have modules of their own, but both can attach a debugger to the thread that
-started them: the child opens it by a signal. Whether the file they run is one of the project is not asked.
+started them: the child opens it by a signal. Known limit: a worker whose file is one of the
+project is code that was read, and counts all the same.
 
 *A debugger* changes more than state. A session of `node:inspector` replaces a local or a parameter of a function that is running and a constant that is a
 number, and on Node 22.22.0 the code of a function. So a program that takes `node:inspector`, `node:inspector/promises`, `node:repl` or
