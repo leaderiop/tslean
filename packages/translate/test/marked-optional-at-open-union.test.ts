@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { REPO } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
 const recorded = recordings(import.meta.url)
@@ -21,7 +22,7 @@ describe("an optional field at records with no tag (T-P6-298)", () => {
     expect(ran).toHaveLength(RUN.length)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 
   it("a function that would lose a key has no translation", async () => {

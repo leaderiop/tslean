@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode, type Externals } from "./support/runs-as-node.ts"
 
 const recorded = recordings(import.meta.url)
@@ -32,6 +33,6 @@ describe("a function that is given more arguments than its type shows (T-P6-303)
     expect(ran).toHaveLength(CALLED.length + HANDED.length)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 })
