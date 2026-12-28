@@ -29,6 +29,10 @@ touches:
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
