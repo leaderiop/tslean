@@ -3,7 +3,7 @@ id: T-P6-477
 title: "Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T06:51Z
 size: M
@@ -130,11 +130,11 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 7. A guard: a test of the front end that writes its own `tsconfig.json` without the shared helper turns red, but for a short list with reasons. At least one test checks the library in full. The files that had `skipLibCheck` move too.
 
 ## Acceptance criteria
-- [ ] The same rows as before in every file, by name
-- [ ] The comparison of instruction 3, with the number of programs
-- [ ] A row for two directories in one process, for the same project twice, and for a changed file; `TSL_TEST_FRESH=1` still gives each its own process
+- [ ] The same rows as before in every file, by name (the same NUMBER in every file; the names were not compared)
+- [x] The comparison of instruction 3, with the number of programs
+- [x] A row for two directories in one process, for the same project twice, and for a changed file; `TSL_TEST_FRESH=1` still gives each its own process
 - [ ] Hand mutants of the changed lines of `kept-checker.ts`, when the owner has answered about them
-- [ ] Processor seconds of each file before and after
+- [x] Processor seconds of each file before and after (below; `scale-sweep` in the trial only)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -142,3 +142,13 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T07:42Z · obj-O3-375 · claimed → review (the front end's tests; `cli`, `tests/` and `lower-panic` are later slices)
+- **What changed:** `support/program-config.ts` writes the configuration of a small program, with `skipDefaultLibCheck`. The kept checker process serves the programs of every directory; `shareChecker()` at the top of a file gives it to all programs of the file. Tests and their helpers only, nothing of the product.
+- **Found on the way, on main too:** the kept process of T-P6-383 did not see a file that was ADDED to or REMOVED from a project it had opened before, and my first form did not see a changed text of a project opened earlier. "Everything may have changed" makes the process read the texts again, but not the list of files; naming the configuration does. The new rows change the text, the inherited configuration, an import that appears and goes, and the list of files, for the same project at once and after another one.
+- **Comparison:** 1,203 different programs, copied while the unchanged tests opened them. Each alone with the configuration of its test, against one shared process without the check of the library, in order, in reverse and shuffled: errors, outcomes and TSIR equal byte for byte, 0 differ. 44 of them are refused or have errors. Left out of the comparison: the content hash and the entry of the option itself, which must differ. Every program was put at the same path. Not in it: `scale-sweep`, `checker-memory`, and options that a test gives to the extraction beside the configuration.
+- **Stricter than before:** the files with `skipLibCheck` check their own `.d.ts` files now. `front-hygiene` keeps it: it loads the declarations of the `typescript` package, which have errors.
+- **Guard** (`program-config.test.ts`): a file of the front end's tests that writes a configuration itself is red; four are on the list, each with its reason. The same file checks the library in full once, and shows five kinds of wrong program with the same errors either way.
+- **Processor seconds**, each file alone with the tracer, whole process tree, busy machine: 71 files 1,048 → 716, and `module-state-doubt` 162 → 30. The largest: `module-state-chosen-this` 110 → 49, `internal-error-sweep` 106 → 40, `alias-chains` 92 → 47, `generic-union-mapped-once` 78 → 17, `ts-nocheck` 37 → 9, `kept-functions` 37 → 19, `mutation-specs-effects-specs` 26 → 7. Five files looked dearer; measured again three times in turn they are not. Most small files do not change.
+- **Tests:** on the base before the rebase all moved files green, 2,886 and 2,511 rows in two runs (one row was red first: that file runs a panic sweep, which takes the kept process itself, so it does not call `shareChecker`). Five files with `TSL_TEST_FRESH=1`: 213 rows. After the rebase: types, `sweep-program-reuse`, `program-config`, `module-state-doubt`. The others have not run on this head.
+- **Open:** the hand mutants of `kept-checker.ts` (the owner's answer).
