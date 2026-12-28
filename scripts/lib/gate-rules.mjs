@@ -52,11 +52,11 @@ const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${fold
 export const DATA_READERS = [
   [GOLDENS, [
     "features/ts_lean_drt.steps.test.ts",
-    ...named("packages/cli/test", "analyze-lean-replay drt drt-gate drt-nothing-compared effect-gate-corpus effect-oracle-drt golden-reader helper-ends lean-toolchain module-isolation pipeline schema-domain-report verify"),
+    ...named("packages/cli/test", "a-defect-is-loud analyze-lean-replay drt drt-gate drt-nothing-compared effect-gate-corpus effect-oracle-drt golden-reader helper-ends lean-toolchain module-isolation pipeline schema-domain-report verify"),
     ...named("packages/drt/test", "arbitrary"),
     ...named("packages/front/test", "effect-adapter-golden externals-from-lowered-calls externals-params externals-register port-operation-contract"),
     ...named("packages/smt/test", "names"),
-    ...named("packages/translate/test", "effect-data-channel effect-oracle eq-audit lean-names name-capture operations oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks"),
+    ...named("packages/translate/test", "a-defect-refuses-one-declaration effect-data-channel effect-oracle eq-audit lean-names name-capture operations oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks unknown-questions"),
     ...named("packages/tsir/test", "builtins-ref flows form-migration rest-migration version"),
     ...named("tests", "drt-mutation-fresh drt-mutation-key drt-mutation-survivors id-grammar-callers pipe-12-lean-scripts"),
   ]],
