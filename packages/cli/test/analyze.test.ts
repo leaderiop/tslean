@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -87,17 +87,13 @@ function makeTempDir(): string {
   return dir
 }
 
+/** The limit of a row cannot stop a command that hangs: this call waits in the way of its clock. So the call has a limit itself. */
+const HANGS = 100_000
+
 function runCli(args: string[]): { code: number; stdout: string; stderr: string } {
-  try {
-    const stdout = execFileSync(NODE, ["--experimental-strip-types", CLI, ...args], {
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    })
-    return { code: 0, stdout, stderr: "" }
-  } catch (error) {
-    const e = error as { status?: number; stdout?: string; stderr?: string }
-    return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
-  }
+  const run = spawnSync(NODE, ["--experimental-strip-types", CLI, ...args], { encoding: "utf8", timeout: HANGS, killSignal: "SIGKILL" })
+  if (run.error !== undefined) throw run.error
+  return run.status === 0 ? { code: 0, stdout: run.stdout, stderr: "" } : { code: run.status ?? 1, stdout: run.stdout, stderr: run.stderr }
 }
 
 const TSCONFIG = JSON.stringify({
@@ -121,6 +117,12 @@ function makeProject(): string {
   return dir
 }
 
+/**
+ * For rows that would pass a shorter limit on a full machine without a fault of the code. On 32 processors, alone in their file, they
+ * take 7 to 19 s at a load of 55 to 70; "analyzes a project" takes 8 s there and took 46 s at a load of 75 to 90 (2026-12-28).
+ */
+const LOADED = 120_000
+
 describe("ts-lean analyze CLI", () => {
   it("prints help with exit 0", () => {
     const r = runCli(["analyze", "--help"])
@@ -129,7 +131,7 @@ describe("ts-lean analyze CLI", () => {
     expect(r.stdout).toContain("--bench")
   })
 
-  it("analyzes a project and writes a schema-valid report", { timeout: 30000 }, () => {
+  it("analyzes a project and writes a schema-valid report", { timeout: LOADED }, () => {
     const dir = makeProject()
     const out = join(dir, "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
@@ -213,7 +215,7 @@ describe("ts-lean analyze CLI", () => {
   // T-M0-21: each CLI test spawns a process that loads the front end and
   // type-checks a project: measured 2.6 s (nested --out) and 1.5 s (depth) at
   // load ~95. Explicit budgets; the global 5 s limit is unchanged.
-  it("writes the report into a nested --out directory", { timeout: 30000 }, () => {
+  it("writes the report into a nested --out directory", { timeout: LOADED }, () => {
     const dir = makeProject()
     const out = join(dir, "nested", "smt", "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
@@ -230,7 +232,7 @@ describe("ts-lean analyze CLI", () => {
   })
 
   // Four in-process Z3 solves + replays: comfortably over vitest's 5 s default.
-  it("runs the seeded-bug bench and records the median", { timeout: 60000 }, () => {
+  it("runs the seeded-bug bench and records the median", { timeout: LOADED }, () => {
     const dir = makeProject()
     const out = join(dir, "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out, "--bench"])
@@ -289,7 +291,7 @@ describe("ts-lean analyze CLI", () => {
     }
   })
 
-  it("respects the depth flag", { timeout: 30000 }, () => {
+  it("respects the depth flag", { timeout: LOADED }, () => {
     const dir = makeProject()
     const out = join(dir, "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out, "--depth", "1"])
@@ -595,7 +597,7 @@ describe("summarizeQueries", () => {
 // name and the real result, and the report stays a pure function of the
 // corpus (times moved to the timings file).
 describe("counterexample inputs in the report (T-PS-20)", () => {
-  it("writes byte-identical reports on two consecutive runs", { timeout: 90000 }, () => {
+  it("writes byte-identical reports on two consecutive runs", { timeout: LOADED }, () => {
     const dir = makeTempDir()
     writeFileSync(join(dir, "tsconfig.json"), TSCONFIG)
     writeFileSync(
