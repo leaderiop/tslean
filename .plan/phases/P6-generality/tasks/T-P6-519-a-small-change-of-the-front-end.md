@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-493]
 human_gate: null
 touches:
+  - "scripts/lib/declared-inputs.mjs"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/room-for-more.mjs"
@@ -28,6 +29,7 @@ touches:
   - "packages/front/test/lower-panic-classes.test.ts"
   - "packages/front/test/lower-panic-fixtures.test.ts"
   - "packages/translate/test/unsound-programs.test.ts"
+  - "tests/declared-inputs.test.ts"
   - "tests/memory-scope.test.ts"
   - "tests/room-for-more.test.ts"
   - "tests/step-lanes.test.ts"
