@@ -78,3 +78,8 @@ Nobody is refused the lock for what another waiter does, and who has to judge an
 - **20 runs under load**, two at once, `CPUWeight=5` and nice 19, load 45 to 76: 27 rows each, all green. A first series of 20 at load 50 to 145 had one red run, the row of the stress part, which was then repaired; it is in the second series.
 - **Hand mutants:** 13, all killed, 2 of them by rows added for them. Among them two, four and one lane in `gate.mjs`: the rows that no longer measure a time still see a wrong limit.
 - **Not changed:** the lock takes a merge that was begun and changed no file (`MERGE_HEAD`) for a clean checkout, as before.
+
+### 2026-12-28T04:05Z · obj-O7-rev-421 · review → review, the condition of the second look
+- **Two copies that two commits lost** stood under the last of them, so the first loss was never named. Now a text stands under every commit that brought its number to a level from which it did not come back; the same for lines that are there again. With one copy nothing changes.
+- **Rows:** the row on two copies expects both commits; two are new: a copy that was lost, put back and lost again stands under the last loss only, and two copies that two commits brought back stand under both. `tests/gate.test.ts` whole: 127 passed.
+- **Left:** the rebase over T-P6-453, then the gate.

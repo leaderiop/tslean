@@ -106,8 +106,8 @@ function linesOf(root, tree, file) {
 
 /**
  * What a person has to look at before `--without`, for each of `paths`: the texts of which the landing made more and what would land has fewer, and
- * those of which it made fewer and what would land has more. Each stands under the last commit of main at which its number fell, or rose: a line that
- * was moved first and lost later is the matter of the later commit. Numbers say nothing about blank lines and about places, so a line of the landing
+ * those of which it made fewer and what would land has more. Each stands under every commit that brought its number to a level from which it did not come
+ * back: a line that was moved first and lost later is the matter of the later commit, and two copies that two commits lost are the matter of both. Numbers say nothing about blank lines and about places, so a line of the landing
  * that a diff still takes out is said to be there. It judges nothing: a wrong resolution of a conflict is a commit like any other.
  */
 function changedSince(root, { commits, main, files }, paths) {
@@ -121,8 +121,8 @@ function changedSince(root, { commits, main, files }, paths) {
   return paths.flatMap((file) => {
     const [before, after, now] = [start, last, files].map((tree) => linesOf(root, tree, file))
     const later = git(root, "log", "--first-parent", "--reverse", "--no-show-signature", "--format=%H", `${last}..${main}`, "--", file).split("\n").filter(Boolean)
-    const states = [after, ...later.map((commit) => linesOf(root, commit, file))]
-    const tip = states.at(-1)
+    const states = [after, ...later.map((commit) => linesOf(root, commit, file)), now]
+    const makers = [...later, undefined]
     const found = new Map()
     const listed = new Set()
     /** `sign` 1: the landing made more of the text, and there are fewer now; -1: the other way round. */
@@ -131,10 +131,12 @@ function changedSince(root, { commits, main, files }, paths) {
         const fewer = (one, other) => sign * (one.of(text) - other.of(text)) < 0
         if (text === "" || !fewer(before, after) || !fewer(now, after)) continue
         listed.add(text)
-        const at = states.findLastIndex((state, index) => index > 0 && fewer(state, states[index - 1]))
+        const numbers = states.map((state) => sign * state.of(text))
+        const levels = Array.from({ length: numbers[0] - numbers.at(-1) }, (_, index) => numbers[0] - 1 - index)
+        const at = levels.map((level) => numbers.findLastIndex((number, index) => index > 0 && number <= level && numbers[index - 1] > level))
         const shown = `| ${text.slice(0, SHOWN_CHARACTERS)}${sign === 1 && now.of(text) > 0 ? ` [${now.of(text)} of ${after.of(text)} are there]` : sign === -1 && after.of(text) > 0 ? ` [${now.of(text)} times, ${after.of(text)} after the landing]` : ""}`
-        for (const commit of [...(fewer(tip, after) ? [later[at - 1]] : []), ...(fewer(now, tip) ? [undefined] : [])]) {
-          const key = `${file}: ${what} since ${name(commit)}`
+        for (const index of new Set(at)) {
+          const key = `${file}: ${what} since ${name(makers[index - 1])}`
           found.set(key, [...(found.get(key) ?? []), shown])
         }
       }
