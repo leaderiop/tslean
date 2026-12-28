@@ -2,6 +2,7 @@
   {"tsconfig":"packages/front/test/fixtures/module-statements/tsconfig.json","onlyModule":"packages/front/test/fixtures/module-statements/victim.ts"},
   {"recording":"fd194753b46dac685be77ebefe6731dda187a5377ef454f182278d5cfd066272"},
   {"tsconfig":"packages/front/test/fixtures/module-statements-any-code/tsconfig.json"},
+  {"tsconfig":"packages/front/test/fixtures/module-statements-proxy/tsconfig.json"},
   {"tsconfig":"packages/front/test/fixtures/module-statements/codegen/ctor/tsconfig.json"},
   {"tsconfig":"packages/front/test/fixtures/module-statements/codegen/dynkey/tsconfig.json"},
   {"tsconfig":"packages/front/test/fixtures/module-statements/codegen/global/tsconfig.json"},
