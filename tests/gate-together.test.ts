@@ -67,12 +67,13 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
   const top: Branch = { ...c, on: B, commits: [{ "a/one": "4" }, { "a/one": "5" }] }
   const plan = (made: Joint): string => made.commit(made.primary, { ".plan/OBJECTIVES.md": "a line more" })
 
-  it("three that stand on each other, given in the wrong order, land when main has gained a plan commit", () => {
+  it.each([[[top, low, middle]], [[top, middle, low]]])("three that stand on each other, given in the wrong order, land when main has gained a plan commit: %#", (given) => {
     const made = joint([low, middle, top])
     plan(made)
-    const { status, out } = land(made, top, low, middle)
-    expect(out).toContain(`order: ${A}, ${B} (after ${A}), ${C} (after ${A}, ${B})`)
+    const { status, out } = land(made, ...given)
+    expect(out).toMatch(new RegExp(`order: ${A}, ${B} \\(after ${A}\\), ${C} \\(after (${A}, ${B}|${B}, ${A})\\)`))
     expect(out).not.toContain("OUT")
+    expect(out, "each brings only its own").not.toContain("left out")
     expect(status).toBe(0)
     expect(made.landed().slice(1)).toEqual([`${A}: 1`, `${A}: 2`, `${A}: done`, `${B}: 1`, `${B}: done`, `${C}: 1`, `${C}: 2`, `${C}: done`, trackers(A, B, C)])
     expect(readFileSync(path.join(made.primary, "a/one"), "utf8")).toBe("5")
@@ -104,6 +105,17 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(status).toBe(3)
     expect(git(made.primary, "rev-parse", "main")).toBe(before)
     expect(made.ran()).toEqual([])
+  })
+
+  it("a branch in conflict is not told of the commits below it that main has already", () => {
+    const made = joint([low, middle])
+    plan(made) // so that main has copies of them
+    git(made.primary, "cherry-pick", `main..${branchOf(A)}`)
+    made.commit(made.primary, { "a/one": "0" })
+    const { status, out } = land(made, middle)
+    expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*conflict in a/one`))
+    expect(out).not.toContain("it holds commits of")
+    expect(status).toBe(3)
   })
 
   it("a branch that stands on another state of one that is given is not taken for one that stands on it", () => {

@@ -3,7 +3,7 @@ id: T-P6-471
 title: "One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T05:16Z
 size: S
@@ -44,11 +44,19 @@ T-P6-454, T-P6-429 on it and T-P6-439 on that were given on 2026-12-28. Main had
 3. It holds as well when main moves while the branches are judged, and they are stacked again.
 
 ## Acceptance criteria
-- [ ] Rows: a stack of three with a plan commit on main, given in the wrong order; main moves during the judgement; a branch that stands on one that is not given; a real conflict; the option
-- [ ] Hand mutants of the changed lines are killed
-- [ ] The three real branches stack without a conflict
-- [ ] `tests/check-plan.test.ts` before and after the text of PROTOCOL
+- [x] Rows: a stack of three with a plan commit on main, given in the wrong order; main moves during the judgement; a branch that stands on one that is not given; a real conflict; the option
+- [x] Hand mutants of the changed lines are killed
+- [x] The three real branches stack without a conflict
+- [x] `tests/check-plan.test.ts` before and after the text of PROTOCOL
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T05:36Z · obj-O3-375 · claimed → review
+- **Did:** `rebaseOnto(root, main, lower)`: with the old tip of the branch below, only the commits after it move, and the merge that proves the result begins there. `gate-together.mjs` gives it for a branch that stands on another of the list. It is never guessed from what main holds: a commit that main took back could then be left out unseen. The proof is the one of T-P6-437 (each commit has its counterpart with the same author, date, message and change, and the files are those of the merge), not a call of `git range-diff`.
+- A branch that goes out before anything has run stops the command: every one with its reason, exit code 3, nothing run, nothing landed. `--go-on` judges the others. Once checks have run, a branch that goes out does not stop the others, as before.
+- A branch in conflict that holds commits of another task is told so. So is one that stands on another state of a branch that is given.
+- **The real case:** T-P6-454, 429 and 439 on main adc74f046: without the old tip 429 and 439 are in conflict, with it all three stack, and `git range-diff` shows all 12 commits of the two as equal.
+- **Tests:** 7 new rows in `gate-together.test.ts`. Rows of the old default, in both files, now say `--go-on`, with the same expectations; the row about lines that a person reads expects the stop. Hand mutants: 11, all killed, 3 of them only after rows were added; a twelfth changed nothing, and that change of the code was taken back.
+- **Known limit, from reading:** `scripts/gate.mjs` alone still sees a conflict when a branch stands on one that has landed after a rebase and both changed the same lines. A person rebases it then.

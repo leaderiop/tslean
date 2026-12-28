@@ -117,7 +117,7 @@ export function rebaseOnto(root, main, lower) {
   const unready = notReady(root)
   if (unready !== null) return { refused: unready }
   const before = git(root, "rev-parse", "HEAD")
-  const merges = git(root, "rev-list", "--merges", `${lower ?? main}..${before}`).split("\n").filter(Boolean)
+  const merges = git(root, "rev-list", "--merges", `${main}..${before}`).split("\n").filter(Boolean)
   if (merges.length > 0) return { refused: `the branch has a merge commit, and a rebase would drop what it holds of its own: ${describe(root, merges[0])}` }
   const merged = run(root, "merge-tree", "--write-tree", "--name-only", ...(lower === undefined ? [] : [`--merge-base=${lower}`]), main, before)
   const [tree, ...rest] = merged.stdout.split("\n")
