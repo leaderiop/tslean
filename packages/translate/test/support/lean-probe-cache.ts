@@ -138,8 +138,57 @@ const refuseUnsteady = (text: string, where: string): void => {
 /** What a term of type `String` could still do beside having a value, were it named: functions of the toolchain that print, wait or look at an address behind a
  * pure type, and code that the compiler runs in the place of a definition. */
 const HIDES_EFFECT = /\b(?:dbg\w*|timeit|allocprof\w*|\w*[pP]tr(?:Addr|Eq)\w*|isExclusive\w*|csimp)\b|\[[^\]]*\bimplemented_by\b|\bunsafe\s+(?:def|abbrev|opaque|instance|inductive|structure)\b/
-/** What a text could change about the commands of {@link printsText}: what `#eval`, `def` or a term means, and how a value is run. An action has no use in it. */
-const CHANGES_MEANING = /\b(?:macro|macro_rules|syntax|declare_syntax_cat|notation3?|infix[lr]?|prefix|postfix|unsafe|IO|BaseIO|EIO|MonadEvalT?)\b/
+/** What could make the commands of {@link printsText} mean something else: a syntax of the text's own. */
+const OWN_SYNTAX = /\b(?:macro|macro_rules|syntax|declare_syntax_cat|notation3?|infix[lr]?|prefix|postfix)\b/
+/** An action, or a way to run one. A text whose values are printed has no use for it, in a string neither: `s!"{…}"` holds code. */
+const NAMES_ACTION = /\b(?:unsafe|IO|BaseIO|EIO|MonadEvalT?)\b/
+
+/** The text without what is inside a string, a quoted name (`«notation»`) or a comment, read from the start as Lean reads it. No command begins in there. */
+export function codeOf(text: string): string {
+  const word = /[\p{L}\p{N}_!?']/u
+  let out = ""
+  let at = 0
+  const skipTo = (end: number, what: string): void => {
+    if (end < 0) throw new Unknown(`the probe has ${what} without an end`)
+    out += " "
+    at = end
+  }
+  while (at < text.length) {
+    const rest = (n: number): string => text.slice(at, at + n)
+    const begins = at === 0 || !word.test(text[at - 1]!)
+    const raw = text[at] === "r" && begins ? /^r(#*)"/.exec(text.slice(at, at + 40)) : null
+    if (rest(2) === "--") skipTo(text.indexOf("\n", at) < 0 ? text.length : text.indexOf("\n", at), "a comment")
+    else if (rest(2) === "/-") {
+      const mark = /\/-|-\//g
+      let depth = 0
+      let end = -1
+      mark.lastIndex = at
+      for (let m = mark.exec(text); m !== null; m = mark.exec(text)) {
+        depth += m[0] === "/-" ? 1 : -1
+        if (depth === 0) {
+          end = mark.lastIndex
+          break
+        }
+      }
+      skipTo(end, "a comment")
+    } else if (raw !== null) {
+      const close = `"${raw[1]}`
+      const end = text.indexOf(close, at + raw[0].length)
+      skipTo(end < 0 ? end : end + close.length, "a string")
+    } else if (text[at] === '"') {
+      let end = at + 1
+      while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1
+      skipTo(end < text.length ? end + 1 : -1, "a string")
+    } else if (text[at] === "«") skipTo(text.indexOf("»", at) + 1 || -1, "a quoted name")
+    else if (text[at] === "'" && begins) {
+      // A character, which may be a quotation mark; else a mark alone.
+      const character = /^'(?:\\(?:x..|u....|[^xu])|[^\\'])'/su.exec(text.slice(at, at + 10))
+      if (character === null) out += text[at++]
+      else skipTo(at + character[0].length, "a character")
+    } else out += text[at++]
+  }
+  return out
+}
 
 /** The commands that print the value of each term, one line of output for a term, in their order. They are written here and not by the caller, so what is run is
  * known: each term is a definition of type `String`, which Lean checks, and the one action is to print it. A term is one line. */
@@ -155,8 +204,10 @@ function refuseUnsteadyPrints(terms: readonly string[], text: string, modules: R
   if (terms.length === 0) return
   for (const term of terms) refuseUnsteady(term, "a term to print")
   for (const code of [text, ...terms]) {
-    const changed = CHANGES_MEANING.exec(code)
-    if (changed !== null) throw new Unknown(`the probe prints values and can change what is run (${changed[0]})`)
+    const action = NAMES_ACTION.exec(code)
+    if (action !== null) throw new Unknown(`the probe prints values and names an action (${action[0]})`)
+    const syntax = OWN_SYNTAX.exec(codeOf(code))
+    if (syntax !== null) throw new Unknown(`the probe prints values and has a syntax of its own (${syntax[0]})`)
   }
   for (const [where, code] of [["the probe", text], ...terms.map((term) => ["a term to print", term] as const), ...modules] as const) {
     const hidden = HIDES_EFFECT.exec(code)

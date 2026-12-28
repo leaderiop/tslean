@@ -272,6 +272,12 @@ describe("values that a run prints", () => {
     "a macro for the command that prints": 'macro "x" : term => `(1)',
     "a notation in the place of a name": 'notation "f" => 1',
     "a syntax of its own": 'syntax "x" : term',
+    "a notation between two strings": 'def s := "a "notation" b" => 1',
+    "a notation after a raw string": String.raw`def s := r"\" notation "f" => 1`,
+    "a notation after a character": `def c := '"' notation "f" => 1`,
+    "a notation after a nested comment": '/- /- -/ " -/ notation "f" => 1 -- "',
+    "a string without an end": 'def s := "a',
+    "an action inside a string": 'def s := s!"{IO.monoMsNow}"',
     "an action that reads the clock": "def now := IO.monoMsNow",
     "an action that reads a file": 'def file := IO.FS.readFile "x"',
     "another way to run an action": "instance : MonadEval M N := x",
@@ -293,8 +299,10 @@ describe("values that a run prints", () => {
     expect(keyOf()).toMatch(/^[0-9a-f]{64}$/)
     expect(probeKey(request({ prints: ["f"] }), {})).toEqual({ uncached: expect.stringMatching(/Lib\.Deep can hide an effect/) })
   })
-  it("keep the key where such a word is only said", () => {
-    for (const text of ["-- an unsafe integer fails", "failModel .unsafeNumber", "-- no `implemented_by` here", "def prefixOf := 1"]) expect(probeKey(request({ text: `${TEXT}${text}\n`, prints: ["f"] }), {}), text).toHaveProperty("key")
+  it("keep the key where such a word is part of another, or only said in a library file", () => {
+    for (const text of ["failModel .unsafeNumber", "-- no `implemented_by` here", "def prefixOf := 1", "structure S where\n  «notation» : Nat", 'def names := ["notation", "a \\" macro"]', "-- a macro, don't", "def f' := 'a' -- syntax"]) expect(probeKey(request({ text: `${TEXT}${text}\n`, prints: ["f"] }), {}), text).toHaveProperty("key")
+    appendFileSync(join(ws, "src/Lib/Deep.lean"), "/-- An unsafe integer fails, by a macro of `IO`; no `implemented_by`. -/\ndef two := 2\n")
+    expect(probeKey(request({ prints: ["f"] }), {})).toHaveProperty("key")
   })
 })
 
