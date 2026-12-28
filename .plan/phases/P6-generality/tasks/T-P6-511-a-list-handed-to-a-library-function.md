@@ -14,7 +14,7 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/test/module-state-package.test.ts"
   - "docs/getting-started.md"
-  - "spec/components/007-external-contracts.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/changes/**"
 kpis: [TSL-S1]
 adrs: []
