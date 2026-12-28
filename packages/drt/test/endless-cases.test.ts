@@ -347,7 +347,8 @@ export function f(ms: number): number { if (ms > 0) writeFileSync(${JSON.stringi
     }
   }, 60000)
 
-  // Only here the start of the oracle counts for the case, and a busy machine makes it dear: five times the time of the other rows, so a limit of 500 ms.
+  // Only here the start of the oracle counts for the case. It begins as a copy of this process, and giving the copy up costs about 50 ms when this one has
+  // 2.5 GB: so five times the time of the other rows, a limit of 500 ms.
   it("an oracle that cannot be asked before the case is asked for the case alone", async () => {
     const oracle = new OracleProcess(oracleOf([["{\"fn\":\"v:tsl-drt-sync#start@0\",\"args\":[]}", "dies"]]), 5 * FULL)
     try {

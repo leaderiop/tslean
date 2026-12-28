@@ -55,7 +55,7 @@ describe.runIf(typeof (Worker.prototype as unknown as { cpuUsage?: unknown }).cp
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
   // A row leaves a parked thread behind that was told to stop. The next one starts nothing of the same module beside it, and would wait for its end only as
   // long as its short patience. So its end is waited for here, with a time of its own.
-  beforeEach(async () => expect(await whenEnded(pathToFileURL(join(dir, "m.ts")).href, 60_000)).toBeNull(), 70_000)
+  beforeEach(async () => expect(await whenEnded(pathToFileURL(join(dir, "m.ts")).href, 60_000), "a thread that an earlier row left at m.ts has not ended 60 s after it was told to stop").toBeNull(), 70_000)
 
   const fnOf = (name: string, mutatesCaptures: boolean): DrtFunction => ({
     key: `v:m.ts#${name}`, module: "m.ts", name, kind: "function", exported: true, params: [], result: NUM, throws: null, refused: null,
