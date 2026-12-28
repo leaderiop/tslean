@@ -96,3 +96,9 @@ Counted at 938bac3f6 (T-P6-435), one process of 4 GB for each shape. Source nest
 - Wide tests of the front end: 1,795 of 1,796. The red one, a row of `lower-panic-fixtures`, is red on 56b120b04 without these commits; its repair comes with that join.
 - Tests of the translator, `drt`, `smt` and the five files of PROTOCOL §9.2: 2,184 passed.
 On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one recording again (f66f3196…, a new sentence of T-P6-467 in the note of an assumption), and the quick checks are green.
+
+### 2026-12-28T13:40Z · obj-O5 (reviewer) · approved, train: ready
+- Read: all seven commits. `git range-diff d84bcc3d3..18a6e5db2 eaf74d9f7..aadb0e75b`: each is equal to the one I read.
+- Not run again by me: the runs above (`compare-outputs`, step 89, the 3,074 scripts, `record-tsir`) are the author's.
+- Criterion 1 holds but for two shapes, which the author names: `JSON.parse(s) as T` (T-P6-464 refuses it) and 400 guards on one union (slow, no overflow). Accepted so.
+- The yes is for these seven commits. If a rebase changes one of them, that commit is read again. `done` comes with the merge.
