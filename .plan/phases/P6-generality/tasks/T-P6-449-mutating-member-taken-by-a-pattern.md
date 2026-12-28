@@ -3,7 +3,7 @@ id: T-P6-449
 title: 'A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })`'
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T23:01Z
 size: S
@@ -51,10 +51,10 @@ The scan of the module state looks for the name of a member at a property access
 2. Rows, each with what it is (refused, covered by an entry, or right): the five places above; with a default, a rename, a computed key, a rest; `const o = Object; o.assign`; `Reflect.set`, `Reflect.defineProperty`, `Object.defineProperty`, `defineProperties`, `setPrototypeOf`; `Array.prototype.push.call` and `apply`; `bind`; the member handed over as an argument, stored, returned; the member read by its name through `Reflect.get` and `getOwnPropertyDescriptor`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/members-handed-on.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before
-- [ ] Each row above has its verdict in the test
-- [ ] Hand-applied mutants are killed
-- [ ] `node scripts/compare-outputs.mjs --base <base>`: each difference explained
+- [x] `npx vitest run packages/front/test/members-handed-on.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before
+- [x] Each row above has its verdict in the test
+- [x] Hand-applied mutants are killed
+- [x] `node scripts/compare-outputs.mjs --base <base>`: each difference explained
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -66,3 +66,14 @@ The scan of the module state looks for the name of a member at a property access
 ### 2026-12-28T00:14Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - The reviewer ran 26 forms in three shapes: during the load, in an exported function, and handed to a refused function. 15 of them were false in each. Two more causes were found on the way, both in the goal now.
 - `touches`: the forms are in a support file, which the test of T-P6-441 reads too.
+
+### 2026-12-28T00:46Z · obj-O1 · implementation, ready for review
+- **Branch** `tsl/O1-members-handed-on` on main after landing 2 (47263abef). T-P6-441 stands on it and lands with it.
+- **Rule**: a member of a built-in counts as used by whoever can come to hold it. (1) One function judges the member that a pattern takes, for a declaration, a parameter, a `catch`, an assignment, the head of a `for…of`, at any depth, with a string or computed key. (2) A member read by its name (`Reflect.get`, `getOwnPropertyDescriptor`) counts as the member. (3) A member read under a key that can be any string (`a[k]`) counts as one that writes wherever its value can be handed on; the old rule asked only whether it is called on the spot. It does not where the value goes into an operator, a test or a template, or where a member of it is read. (4) `Reflect` used as a value is any code. (5) A shorthand uses its value: `{ eval }`, `{ Function }`, `{ globalThis }` and `{ Reflect }` were taken for names of properties. (6) `call`, `apply` and `bind` write what they are given, also when the function comes out of a fresh container (`const fs = [p]; fs[0].call(L, 2)`), which the scan excused. Types decide nothing in (3): `a[k]` declared a number may be `push`.
+- **False results** on the base: the theorem of *Why*; 15 of the reviewer's 26 forms, each while the module loads, in an exported function, and through a refused function that it calls; the 14 rows of (3) and (6), found here, for example `const p = a[k]!; [2].forEach(p, L)`, where Node reads 2 or more and the front end keeps 1; the four shorthands of (5), found here. With the scan of the base 43 of the first 63 tests fail; the five added after that were not run on it. One theorem was proved in Lean; for the others the evidence is that the read stays extracted at the old value and Node gives another. `t449.ts` holds five of them in `unsound-programs`.
+- **Verdicts by row** (`members-handed-on.test.ts`). Refused before and now: a declared pattern, a parameter, `catch`, the rename and the default there; `const o = Object; o.assign`; `Reflect.set`, `Reflect.defineProperty`, `Object.defineProperty`, `defineProperties`, `setPrototypeOf`; `push.call`, `push.apply`, `bind`; the member as an argument, stored, returned. Refused only now: the assignment, with every variant of it, `for…of` with one; a computed key in a declared pattern; the member read by its name; any string handed on; `Reflect` and the shorthands. Right, and kept: a rest (`{ ...o } = Object` copies no member of `Object`, none is enumerable), keys and values taken by a pattern, an own object with a field `assign`, numeric keys, `instanceof Object`, `typeof Reflect`, `[Object]`.
+- **Not refused**: a third shape, where only code outside the program hands the constant to an exported writer. The entry of the constant names the writer (T-P6-441), and that branch holds the 26 rows of "refused or named".
+- **Lost programs**: none of 648. `compare-outputs --base 47263abef`: 1 of 648 programs changed, `unsound-programs`, which has the new file `t449.ts`; 1 new (the fixture). No declaration of any other program changes its outcome, TSIR or Lean text. A rule about `Object` as a value was written and taken out: the rules above cover it, and it would have refused `[Object]`.
+- **Mutants** (`hand-mutants.mjs`): 30 distinct ones, all killed on the code they still apply to. Four survived the first full run: two got a row (a spread before the key; `Reflect.get` of a list under any string), two were dead branches and are removed (names of members, `call` by an element access). The first six ran before the last three commits, on lines those did not change.
+- **Evidence**: `members-handed-on` 68 passed; `unsound-programs` 20 passed; `module-init-names` 3 passed; `record-tsir --check` 430 fine; `pnpm typecheck:packages` 0. All on da98e1988, the same tree before the rebase over landing 2, which changes no source of a package. The list of requests of `name-capture` lacks 15 programs on main; that is not from here and is left.
+- `pnpm check` is deferred (§9.2).

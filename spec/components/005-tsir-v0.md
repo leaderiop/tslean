@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.49 |
+> | Revision | 1.50 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.50 (2026-12-28): CCR-EL-476 — T-P6-449 (soundness; TSL-S2): in §2.1 a pattern that takes a member uses it as a value, in an assignment too. `({ assign: p } = Object); p(K, { x: 2 })` changed `K`, and the read of `K` stayed proven at the value of its initializer; so did a member read under any string, `a[k]`, that is stored and called with another `this`, and one read by its name (`Reflect.get`, a descriptor). |
 > | Change History | 1.49 (2026-12-28): CCR-EL-440 — T-P6-321 (TSL-C3, TSL-S2; ADR-EL-001, ADR-EL-005) says in §2.1 what each write can change, so that state is refused `TSL-E244` only where a write can change it: a member of a built-in container changes values of that container, the assignment of a name that name, `this.n = 1` an instance. A member is judged by its declaration, not by its name. New: state that such code hands on, to a function it is given, to a place other code reads or to a client, is refused where some such code writes (it was missed); a class is handed on by its own object only. No change of the format |
 > | Change History | 1.48 (2026-12-27): CCR-EL-474 — T-P6-442 (soundness; TSL-S2) says in §2 what the key of an instance is: two lists of type arguments have one key only if they are one list. `Record<string, V>` and `Map<string, V>` had one, so two calls of a generic shared the body of one of them. No change of the format |
 > | Change History | 1.47 (2026-12-27): CCR-EL-435 — T-P6-262 (TSL-S2; ADR-EL-001) corrects in §4 what a `void` is: any value, not `undefined`, so `void \| undefined` is `void`. No change of the format |
@@ -209,14 +210,22 @@ reach every declaration of the program: a use of the global `eval` or
 `Function` or `constructor` (a function's `constructor` is the Function
 constructor; reading only its `name` or comparing it is not a use), the global
 object (`globalThis`, `window`, `self`, `global`) used other than through a
-static member name, and a computed string key of a callable, `any` or `unknown`
-value. The reach *writes* when its code holds
+static member name, a computed string key of a callable, `any` or `unknown`
+value, a pattern that takes `constructor` or a computed string key, `Reflect`
+used as a value (`{ Reflect }`, like `{ eval }`, does so), and `Reflect.get`, `getOwnPropertyDescriptor` or
+`getOwnPropertyDescriptors` used as a value or with a key that can be any
+string on such a value. The reach *writes* when its code holds
 an assignment, `++`/`--` or compound assignment whose target is not a local
 binding, a `delete`, a call (or a use as a value) of a built-in member that
 mutates an operand (EL-COMP-007 §4a's table, by member name, also through a
-string-literal-typed computed key), or a call of a member read through any
-other computed string key, except a write one level into an object the same
-code allocated and bound to a local `const` (for `Reflect.set`, its receiver argument too), or into `this` in a constructor
+string-literal-typed computed key; a pattern uses each member it names as a
+value, in a declaration, an assignment `({ assign: p } = Object)`, a parameter,
+a `for…of` head and a `catch`, and so do `Reflect.get(o, "m")` and
+`getOwnPropertyDescriptor(o, "m")`), or a member read through any other computed string key, unless
+its value only goes into an operator, a test or a template, or a member of it
+other than `call`, `apply` and `bind` is read (`const p = a[k]; xs.forEach(p, K)`
+calls it later on another object); except a write one level into an object the same
+code allocated and bound to a local `const` (for `Reflect.set`, its receiver argument too; never for `call`, `apply` and `bind`, which write what they are given), or into `this` in a constructor
 whose class has no base or a base that allocates. An object the code allocates
 is a literal, the result of a built-in member that returns a new container, or
 a `new` of a built-in constructor other than `Proxy` and `Object` (which return
