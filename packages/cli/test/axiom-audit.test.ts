@@ -218,6 +218,50 @@ go liftCoreM do
     let n := Name.mkSimple n
     (nm "Lean.add" "Decl") (.defnDecl { name := n, levelParams := [], type := .sort 0, value := mkConst \`\`True, hints := .abbrev, safety := .safe })
     (nm "Lean.add" "Decl") (.thmDecl { name := p, levelParams := [], type := mkConst n, value := mkConst \`\`True.intro })`,
+  // Names that a reader would take for another one (T-P6-473). The unusual letters stand as codes.
+  LookalikeNames: `namespace LookalikeNames
+/- of Lean, as the review found it: a Greek capital Nu -/
+end LookalikeNames
+def \u039Dat : Type := Empty
+namespace LookalikeNames
+theorem of_the_empty_type (x : \u039Dat) : 1 = 2 := nomatch x
+/- a namespace: Lean's List has no such name -/
+def _root_.«L\u0456st».own : Nat := 1
+/- two of the library -/
+def scope : Nat := 1
+def «s\u0441ope» : Nat := 2
+/- accents: one character, or a letter and a mark -/
+def «caf\u00e9» : Nat := 1
+def «cafe\u0301» : Nat := 2
+/- without width -/
+def «sco\u200Bpe» : Nat := 3
+inductive «Tw\u043e» where | a | b
+inductive Two where | a | b
+/- bound names -/
+theorem two_variables (x «\u0445» : Nat) : «\u0445» = x → x = «\u0445» := fun h => h.symm
+def _root_.«\u0441ount» : Nat := 1
+theorem beside_a_constant (count : Nat) : count = «\u0441ount» → True := fun _ => trivial
+theorem like_a_type («\u039Dat» : Type) (x : «\u039Dat») : x = x := rfl
+theorem nothing_to_see («\u200B» : Nat) : «\u200B» = «\u200B» := rfl
+def in_a_value : Nat → Nat → Nat := fun x «\u0445» => x - «\u0445»
+end LookalikeNames`,
+  // Direction marks: the text is read in another order than it has.
+  TurnedNames: `namespace TurnedNames
+def «a\u202Eb» : Nat := 1
+theorem bound («a\u2067b» : Nat) : «a\u2067b» = «a\u2067b» := rfl
+end TurnedNames`,
+  // A project whose names are Greek, Cyrillic, Chinese or Arabic, and a mathematician's.
+  NamesOfTheWorld: `namespace NamesOfTheWorld
+def «\u0441\u0443\u043c\u043c\u0430» («\u0430» «\u0431» : Nat) : Nat := «\u0430» + «\u0431»
+def «\u0441\u043e\u0440» : Nat := 1
+inductive «\u039A\u03B1\u03C4\u03AC\u03C3\u03C4\u03B1\u03C3\u03B7» where | «\u0391\u03BD\u03BF\u03B9\u03C7\u03C4\u03CC» | «\u039A\u03BB\u03B5\u03B9\u03C3\u03C4\u03CC»
+def «\u5408\u8A08» («\u6570» : Nat) : Nat := «\u6570»
+def «\u0645\u062C\u0645\u0648\u0639» : Nat := 0
+abbrev \u2115 := Nat
+theorem letters {α β : Type} (a b : α) (h1 hl hI : a = b) (x₁ x1 x\u2081' : \u2115) (N : \u2115) (ν v ι i ρ p : β) : a = a := rfl
+def «Σ'» : Nat := 1
+def «family \u{1F468}\u200D\u{1F469}» : Nat := 1
+end NamesOfTheWorld`,
   HonestNames: `namespace HonestNames
 structure «a field and » where
   «the field» : Nat
@@ -443,6 +487,45 @@ describe("check-lean-axioms: a name that a printed statement does not show as it
 
   it("a name in «», a keyword, Greek letters, indices, a private name and what Lean makes itself are read back", () => {
     const r = results.get("HonestNames")!
+    expect(r.findings, r.stderr).toEqual([])
+    expect(r.clean).toBe(true)
+  })
+})
+
+describe("check-lean-axioms: a name that a reader would take for another one (T-P6-473)", () => {
+  const found = (lib: string, kind: string): string[] => results.get(lib)!.findings.flatMap((f) => ("decl" in f && f.kind === kind ? [`${f.decl}: ${f.detail}`] : []))
+
+  it("a constant, a namespace, a variable: each is refused once, with the name that it looks like and its codes", () => {
+    const names = found("LookalikeNames", "lookalike-name").map((f) => f.replace("LookalikeNames.", "").replace(", and a printed statement does not tell them apart", ""))
+    for (const want of [
+      "\u039Dat: its name (it has U+039D) looks like the name Nat",
+      "«L\u0456st».own: the namespace L\u0456st (it has U+0456) looks like the name List",
+      "«s\u0441ope»: its name (it has U+0441) looks like the name LookalikeNames.scope",
+      "caf\u00e9: its name (it has U+00E9) looks like the name LookalikeNames.cafe\u0301 (it has U+0301)",
+      "«cafe\u0301»: its name (it has U+0301) looks like the name LookalikeNames.caf\u00e9 (it has U+00E9)",
+      // What is not seen is shown as its code.
+      String.raw`«sco\u{200b}pe»: its name (it has U+200B) looks like the name LookalikeNames.scope`,
+      "«Tw\u043e»: its name (it has U+043E) looks like the name LookalikeNames.Two",
+      "two_variables: it binds the name \u0445 (it has U+0445), which looks like the name x",
+      "beside_a_constant: it binds the name count, which looks like the name \u0441ount (it has U+0441)",
+      "like_a_type: it binds the name \u039Dat (it has U+039D), which looks like the name Nat",
+      "nothing_to_see: it binds a name that is not seen (it has U+200B)",
+      "in_a_value: it binds the name \u0445 (it has U+0445), which looks like the name x",
+    ]) expect(names, results.get("LookalikeNames")!.stderr).toContain(want)
+    // Not one for each constructor of a type, nor for the names beside them.
+    expect(names).toHaveLength(12)
+    expect(results.get("LookalikeNames")!.findings.every((f) => f.kind === "lookalike-name")).toBe(true)
+  })
+
+  it("a mark that changes the direction of the text is refused in any name, and shown as its code", () => {
+    expect(found("TurnedNames", "unreadable-name")).toEqual([
+      String.raw`TurnedNames.«a\u{202e}b»: its name has the part "a\u{202e}b", which a printed statement does not show as it is`,
+      String.raw`TurnedNames.bound: it binds the name "a\u{2067}b", which a printed statement does not show as it is`,
+    ])
+  })
+
+  it("names in another script than Latin, small Greek letters, indices and the letters for sets of numbers are as good as any", () => {
+    const r = results.get("NamesOfTheWorld")!
     expect(r.findings, r.stderr).toEqual([])
     expect(r.clean).toBe(true)
   })

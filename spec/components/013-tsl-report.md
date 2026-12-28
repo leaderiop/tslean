@@ -245,8 +245,22 @@ each other without case:
    of each name bound in its type or its definition. A number stands only in a
    name that Lean makes. A name with a control character reads back and is
    refused all the same: with a line break it writes a line of its own into the
-   printed report. A name that reads back and looks like another one
-   (`Νat` with a Greek letter) is not refused and not marked yet (T-P6-473).
+   printed report. So is one with a mark that changes the direction of the text.
+   A name that a reader would take for another one is refused as well
+   (`lookalike-name`, T-P6-473): `Νat` with a Greek capital Nu is a plain
+   identifier for Lean, and as `def Νat : Type := Empty` it made
+   `∀ (x : Νat), …` true for every claim. Two names look alike when they are
+   equal after each character is replaced by what it looks like, by Unicode's
+   table of confusable characters (UTS #39, version 18.0.0), and characters that
+   are not seen are dropped. The other name is a constant or a namespace of the
+   library, of what it imports or of Lean, and for a bound name one of Lean's, a
+   constant used in the same declaration or another name bound there. The finding
+   has both names and the code of each unusual character. Names that look like no
+   other are accepted in every script. Told apart, and so never a finding between
+   each other: the characters of a keyboard (`hl`, `h1`), the small Greek letters
+   but omicron (`α`, `a`) and `ℂℍℕℙℚℝℤ`. Not covered: names that differ in the
+   order of accents on one letter, right-to-left letters beside others without a
+   mark of direction, and how a Hangul syllable is composed.
 5. **theorems** — as on the corpus (§3). Without a proof library there is
    no theorem and nothing is claimed; the step still requires every
    translated declaration in the built environment.
@@ -556,6 +570,11 @@ Taken as known without a piece of the text, and nothing else:
   neither changes what is said;
 - the type of the half `d._f` into which Lean splits a definition `d` by
   recursion: `d`, which is read too, fixes it.
+
+In what the report prints of a statement, a character that is not seen or that
+changes the direction of the text stands as its code, `\u{202e}` (T-P6-473): a
+string literal can hold any. Letters that look like others are not marked in a
+string literal.
 
 Universe levels are not looked at. A term that is too deep for Lean to follow
 has an entry that says so, and the constants in it are followed all the same.

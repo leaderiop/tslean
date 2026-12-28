@@ -54,6 +54,7 @@ export function formatAuditFinding(finding: LeanAuditFinding): string {
     case "redeclare":
     case "reserved":
     case "unreadable-name":
+    case "lookalike-name":
       return `${named(finding)}: ${finding.detail}`
     case "toolchain-name":
       return `${finding.file === undefined ? "" : `${finding.file}:${finding.line}: `}${named(finding)}: ${finding.detail}`

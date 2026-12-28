@@ -1,0 +1,144 @@
+/** A name that a reader would take for another one (EL-COMP-013 §1.3; T-P6-473): `Νat` with a Greek capital Nu, or `«а»` with a
+ * Cyrillic letter. Two names are compared by what they look like (Unicode's table, `lookalikes-table.ts`), and only a pair that
+ * looks the same is a finding: a library with names in another script than Latin is as good as any. */
+import { LOOKALIKES } from "./lookalikes-table.ts"
+
+/** Lean of the audit. Needs `import Lean`. */
+export const LOOKALIKES_LEAN = `
+namespace TslLookalike
+open Lean
+
+/-- What each character looks like (\`lookalikes-table.ts\`). -/
+def table : String := "${LOOKALIKES}"
+
+def number (s : String) : Nat :=
+  s.foldl (init := 0) fun n c => n * 36 + (if c.isDigit then c.toNat - 48 else c.toNat - 87)
+
+def load : Std.HashMap Char (List Char) := (table.splitOn ",").foldl (init := {}) fun m entry =>
+  match entry.splitOn "=" with
+  | [c, as] => m.insert (Char.ofNat (number c)) ((as.splitOn " ").filter (· != "") |>.map fun a => Char.ofNat (number a))
+  | _ => m
+
+/-- Characters that a reader of Lean tells from each other and from all others: those of a keyboard, the small Greek letters but
+omicron, and the letters for sets of numbers. \`α\` beside \`a\`, or \`h1\` beside \`hl\`, is ordinary Lean. -/
+def plain (c : Char) : Bool :=
+  c.val < 128 || (0x3b1 ≤ c.val && c.val ≤ 0x3c9 && c.val != 0x3bf) || "ℂℍℕℙℚℝℤ".any (· == c)
+
+def isPlain (text : String) : Bool := text.utf8ByteSize == text.length || text.all plain
+
+structure Look where
+  /-- What the text looks like. -/
+  shape : String := ""
+  /-- Its characters that are not plain, each with its place in the shape. -/
+  odd : List (Nat × Char) := []
+
+/-- Would a reader take one for the other? Two that differ in plain characters alone are told apart. -/
+def Look.like (a b : Look) : Bool := a.shape == b.shape && a.odd != b.odd
+
+def look (t : Std.HashMap Char (List Char)) (text : String) : Look :=
+  text.foldl (init := {}) fun l c =>
+    { shape := (t.getD c [c]).foldl String.push l.shape, odd := if plain c then l.odd else (l.shape.length, c) :: l.odd }
+
+/-- A name as a statement prints it, without the marks that Lean sets around an unusual part. -/
+def printed (n : Name) : String := ((privateToUserName? n).getD n).toString (escape := false)
+
+/-- The characters of a text that are not plain, for a message. -/
+def spelled (text : String) : String :=
+  let code (c : Char) :=
+    let digits := (String.ofList (Nat.toDigits 16 c.toNat)).toUpper
+    "U+" ++ "".pushn '0' (4 - digits.length) ++ digits
+  match text.toList.filter (!plain ·) with
+  | [] => ""
+  | odd => " (it has " ++ String.intercalate ", " (odd.eraseDups.map code) ++ ")"
+
+/-- The part before the first point. -/
+def root (text : String) : String := String.ofList (text.toList.takeWhile (· != '.'))
+
+/-- A name of a constant or a namespace, or one that a declaration binds. \`decl\`: a declaration of the libraries that has it. -/
+structure Entry where
+  name : Name
+  decl : Option Name
+  text : String
+  look : Look
+  /-- It has a part of which nothing is seen. -/
+  blank : Bool := false
+
+def withPrefixes (n : Name) : List Name := match n with
+  | .anonymous => []
+  | .str p _ | .num p _ => withPrefixes p ++ [n]
+
+/-- The names of the libraries (\`names\`), and those that their declarations bind, that a reader would take for another name: of the
+libraries or of Lean, and for a bound name of another one or a constant in the same declaration. \`report\` gets the declaration and why. -/
+def lookalikes (env : Environment) (names : Array Name) (isOurs : Name → Bool) (binds : Name → CoreM NameSet) (uses : Name → Array Name)
+    (report : Name → String → IO Unit) : CoreM Unit := do
+  let t := load
+  let known ← IO.mkRef ({} : Std.HashMap String Look)
+  let see (text : String) : CoreM Look := do
+    if let some l := (← known.get)[text]? then return l
+    let l := look t text
+    known.modify (·.insert text l)
+    return l
+  let entry (n : Name) (decl : Option Name) : CoreM Entry := do
+    let text := printed n
+    -- Part by part: most parts come many times.
+    let mut l : Look := {}
+    let mut blank := false
+    for part in text.splitOn "." do
+      let p ← see part
+      if p.shape.isEmpty && !part.isEmpty then blank := true
+      let from_ := if l.shape == "" then 0 else l.shape.length + 1
+      l := { shape := if l.shape == "" then p.shape else l.shape ++ "." ++ p.shape, odd := p.odd.map (fun (i, c) => (i + from_, c)) ++ l.odd }
+    return { name := n, decl, text, look := l, blank }
+  -- With the namespaces: \`Νat.f\` looks like a name of \`Nat\`, though \`Nat\` has no \`f\`.
+  let mut ours := #[]
+  let mut taken : NameSet := {}
+  for n in names do
+    if n.isInternalDetail then continue
+    for p in withPrefixes n do
+      if taken.contains p then continue
+      taken := taken.insert p
+      ours := ours.push (← entry p (some n))
+  let bound ← names.mapM fun n => return (n, ← ((← binds n).toList.map fun b => b.eraseMacroScopes.toString (escape := false)).eraseDups.mapM fun text => do
+    return ({ name := .anonymous, decl := some n, text, look := ← see text } : Entry))
+  let mut all : Std.HashMap String (Array Entry) := {}
+  for e in ours do all := all.insert e.look.shape ((all.getD e.look.shape #[]).push e)
+  -- Of Lean's names, those with such a character themselves, and those that begin like one of ours that has one.
+  let mut lean : NameSet := {}
+  let mut roots : Std.HashSet String := {}
+  for e in ours.toList ++ bound.toList.flatMap (·.2) do
+    if !e.look.odd.isEmpty then roots := roots.insert (root e.look.shape)
+  for n in env.constants.map₁.toArray.map (·.1) do
+    if isOurs n || n.isInternalDetail then continue
+    let text := printed n
+    if isPlain text then
+      if roots.isEmpty then continue
+      if !roots.contains (← see (root text)).shape then continue
+    for p in withPrefixes n do
+      if lean.contains p then continue
+      lean := lean.insert p
+      let e ← entry p none
+      all := all.insert e.look.shape ((all.getD e.look.shape #[]).push e)
+  let why := "and a printed statement does not tell them apart"
+  let mut said : NameSet := {}
+  for e in ours do
+    if e.blank then
+      report (e.decl.getD e.name) s!"its name has a part that is not seen{spelled e.text}"
+    -- What is said of a type holds of its constructors.
+    if said.contains e.name.getPrefix then
+      said := said.insert e.name
+      continue
+    if let some other := (all.getD e.look.shape #[]).find? fun o => o.look.like e.look && (o.decl.isNone || !e.look.odd.isEmpty) then
+      said := said.insert e.name
+      report (e.decl.getD e.name) s!"{if e.decl == some e.name then "its name" else s!"the namespace {e.text}"}{spelled e.text} looks like the name {other.text}{spelled other.text}, {why}"
+  for (n, bs) in bound do
+    for b in bs do
+      if b.look.shape.isEmpty then
+        if b.text != "" then report n s!"it binds a name that is not seen{spelled b.text}"
+        continue
+      let near := bs.find? (fun o => o.look.like b.look && !b.look.odd.isEmpty)
+      let far := (all.getD b.look.shape #[]).find? fun o => o.look.like b.look && (o.decl.isNone || (uses n).contains o.name)
+      if let some other := near <|> far then
+        report n s!"it binds the name {b.text}{spelled b.text}, which looks like the name {other.text}{spelled other.text}, {why}"
+
+end TslLookalike
+`

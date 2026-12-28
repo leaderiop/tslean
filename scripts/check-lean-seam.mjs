@@ -63,7 +63,7 @@ const MODULE_DOOR = `${MODULE_DIR}/index.ts`
 export const DOORS = new Map([
   ["index.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "helper-watch.ts", "inspect.ts", "lakefile.ts", "toolchain.ts", "version.ts", "workspace.ts"]],
   ["start.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts"]],
-  ["judge.ts", ["audit.ts", "compiled.ts", "inspect.ts", "introspect.ts", "kernel-audit.ts", "lakefile.ts", "shown.ts", "source-scan.ts", "verdict.ts"]],
+  ["judge.ts", ["audit.ts", "compiled.ts", "inspect.ts", "introspect.ts", "kernel-audit.ts", "lakefile.ts", "lookalikes-table.ts", "lookalikes.ts", "shown.ts", "source-scan.ts", "verdict.ts", "visible.ts"]],
   ["recording.ts", ["recorded.ts", "scenario.ts"]],
 ])
 const WATCHDOG = `${MODULE_DIR}/helper-watch.ts`

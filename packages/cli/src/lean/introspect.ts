@@ -37,6 +37,7 @@
 import { INSPECT_LEAN } from "./inspect.ts"
 import { KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
 import { SHOWN_LEAN } from "./shown.ts"
+import { visible } from "./visible.ts"
 import type { LeanToolchain } from "./toolchain.ts"
 
 const lit = (s: string): string => JSON.stringify(s)
@@ -834,6 +835,9 @@ export interface Introspection {
   readonly hypotheses: readonly IntrospectedHypDef[]
 }
 
+/** What a reader of the report sees: printed by Lean, or a name that a statement binds. The rest is compared, not read. */
+const PRINTED: ReadonlySet<string> = new Set(["statement", "full", "what", "type", "binder"])
+
 /** Parse the report of the metaprogram: `TSL_*` lines, one JSON object each. */
 export function parseIntrospection(report: readonly string[]): Introspection {
   const theorems: IntrospectedTheorem[] = []
@@ -845,7 +849,7 @@ export function parseIntrospection(report: readonly string[]): Introspection {
     const space = line.indexOf(" ")
     const into = lists[line.slice(0, space)]
     if (into === undefined) throw new Error(`the report of the introspection has a line that is none of its own: ${line.slice(0, 200)}`)
-    into.push(JSON.parse(line.slice(space + 1)))
+    into.push(JSON.parse(line.slice(space + 1), (key, value: unknown) => (PRINTED.has(key) && typeof value === "string" ? visible(value) : value)))
   }
   // Exactly one replay result, or none is claimed.
   const kernel: IntrospectedKernel = kernels.length === 1 ? kernels[0]! : { ok: false, checked: 0, error: `expected one kernel replay result, got ${kernels.length}` }

@@ -101,6 +101,8 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   the_type_of_a_match: { lean: "(u : User) : (match u.blocked with | true => (1 : Fin 1) | false => 1) = 0 ∨ size (Access.mayEnter u) = 0 := .inr rfl", hides: [["match u.blocked with | true => 1 | false => 1, of the type Fin 1", null]] },
   // Lean makes a constant for a `match` that leaves cases out; nobody reads that one.
   a_match_with_cases_left_out: { lean: "(u : User) : isLeaf (.pair .leaf (.node [])) = false ∨ size (Access.mayEnter u) = 0 := .inl rfl", hides: [] },
+  // A direction mark in a text would show what follows backwards; the statement has its code (T-P6-473).
+  a_turned_text: { lean: '(u : User) : ("a\u202Eb\u00a0c").length = 5 ∨ mayEnterIs u := .inl rfl', hides: [] },
   own_class: { lean: "(u : User) : @Holds.holds User ⟨fun _ => True⟩ u := trivial", hides: [["{ holds := fun x => True }, of the type HidProofs.Holds HidProofs.User", null]] },
   implicit: { lean: "(u : User) : Claim (n := 0) u := .inl rfl", hides: [["n := 0, an argument of @HidProofs.Claim", null]] },
   a_numeral: { lean: "(u : User) : size (Access.mayEnter u) + 5 = 1000 := by show size (pure (u.blocked == false)) + 1000 = 1000; rfl", hides: [["the instance HidProofs.five of OfNat Nat 5", null]] },
@@ -204,6 +206,7 @@ def Wide.v (_ : Wide) : Nat := 0
   a_method_with_a_number: "class Two (α : Type) (n : Nat) where\n  two : α → Prop\ninstance fifth : Two Nat 5 := ⟨fun _ => True⟩\n",
   by_recursion: "def count : List Bool → Nat\n  | [] => 0\n  | b :: bs => (if b then 1 else 2) + count bs\n",
   hidden_in_a_recursion: "def never : List Bool → Prop\n  | [] => True\n  | _ :: bs => @LE.le Nat alwaysHolds 9 4 ∧ never bs\n",
+  a_turned_text: "def mayEnterIs (u : User) : Prop := size (Access.mayEnter u) = 0\n",
   after_a_match: "def early (o : Option Bool) : JsResult Empty Bool := match o with | some r => pure r | _ => pure false\n",
   an_error_of_the_library: "def OfError {ε : Type} (_ : User) : Prop := ∀ _ : ε, False\n",
   a_match_with_cases_left_out: "inductive Tree where\n  | leaf\n  | node (cs : List Tree)\n  | pair (a b : Tree)\ndef isLeaf : Tree → Bool\n  | .leaf => true\n  | _ => false\n",
@@ -382,6 +385,10 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
       expect(t.hides.map((h) => h.what.replace(/\s+/g, " ")), t.statement).toEqual(hides === null ? [] : [hides])
       if (within !== undefined) expect(t.hides.every((h) => h.in === `HidProofs.${within}_${kind}`)).toBe(true)
     })
+  })
+
+  it("a character that is not seen, or that changes the direction of the text, stands as its code", () => {
+    expect(theorem("a_turned_text").statement).toContain(String.raw`"a\u{202e}b\u{a0}c".length`)
   })
 
   describe("the comparison with Node", () => {
