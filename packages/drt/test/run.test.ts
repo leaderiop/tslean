@@ -13,19 +13,6 @@ import type { CallLedger, DrtCase, DrtFunction, DrtOptions, DrtReport, FunctionR
  * sections that do (the mutating proxy, the T-P4-12 sentinel strings,
  * determinism) moved to packages/cli/test/drt-gate.test.ts (T-PIPE-05). */
 
-/** What the next `fc.check` (the shrinking) fails with, when a row sets it; otherwise fast-check is the real one. */
-const shrinking = vi.hoisted((): { failure: Error | null } => ({ failure: null }))
-vi.mock("fast-check", async (original) => {
-  const real = await original<typeof import("fast-check")>()
-  const check = async (...args: Parameters<typeof real.check>): Promise<unknown> => {
-    const failure = shrinking.failure
-    shrinking.failure = null
-    if (failure !== null) throw failure
-    return real.check(...args)
-  }
-  return { ...real, check }
-})
-
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
 const SEED = 0x5eed4051
 /** Deliberately unsorted: the report must sort `modules` by path (T-CLAIM-04). */
@@ -182,8 +169,8 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
   })
   afterAll(() => rmSync(fixtureDir, { recursive: true, force: true }))
 
-  const run = (functions: DrtFunction[], cases = 40, timeoutMs = 2000) =>
-    runDrt({ functions, codec, oracle, modules: MODULES, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 40 })
+  const run = (functions: DrtFunction[], cases = 40, timeoutMs = 2000, drt = runDrt) =>
+    drt({ functions, codec, oracle, modules: MODULES, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 40 })
 
   it("the granted equivalences agree: -0, fraction magnitudes, lone surrogates, thrown records", async () => {
     const report = await run([
@@ -412,15 +399,34 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   it("a divergence whose input is too deep to shrink stands without a smaller one, and the run goes on (T-P6-484)", async () => {
     // Shrinking needs more stack than drawing: a chain of 1,000 can be drawn, and fast-check overflows on it here and not
     // there, as the engine has compiled its functions or not. So the failure is given, and not provoked.
-    const functions = [fn("negZero", [NUM], { k: "bool" }), fn("quarter", [NUM], NUM)]
-    shrinking.failure = new RangeError("Maximum call stack size exceeded")
-    const report = await run(functions, 5)
-    expect(shrinking.failure).toBeNull()
-    expect(report.divergences.map((d) => [d.key, d.status, d.minimal])).toEqual([["v:fx.ts#negZero", "confirmed", null]])
-    expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:fx.ts#negZero", 5], ["v:fx.ts#quarter", 5]])
-    // Any other failure ends the run, as before.
-    shrinking.failure = new RangeError("Invalid array length")
-    await expect(run(functions, 5)).rejects.toThrow("Invalid array length")
+    // Only this row has the other fast-check, in modules of its own: a file that ran before in the same worker may have loaded the real one.
+    let failure: Error | null = null
+    vi.resetModules()
+    vi.doMock("fast-check", async (original) => {
+      const real = await original<typeof import("fast-check")>()
+      const check = async (...args: Parameters<typeof real.check>): Promise<unknown> => {
+        const now = failure
+        failure = null
+        if (now !== null) throw now
+        return real.check(...args)
+      }
+      return { ...real, check }
+    })
+    try {
+      const { runDrt: drt } = await import("../src/run.ts")
+      const functions = [fn("negZero", [NUM], { k: "bool" }), fn("quarter", [NUM], NUM)]
+      failure = new RangeError("Maximum call stack size exceeded")
+      const report = await run(functions, 5, 2000, drt)
+      expect(failure).toBeNull()
+      expect(report.divergences.map((d) => [d.key, d.status, d.minimal])).toEqual([["v:fx.ts#negZero", "confirmed", null]])
+      expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:fx.ts#negZero", 5], ["v:fx.ts#quarter", 5]])
+      // Any other failure ends the run, as before.
+      failure = new RangeError("Invalid array length")
+      await expect(run(functions, 5, 2000, drt)).rejects.toThrow("Invalid array length")
+    } finally {
+      vi.doUnmock("fast-check")
+      vi.resetModules()
+    }
   }, 120000)
 
   it("a sample too deep for the codec is no case and no defect of the generator (T-P6-484)", () => {
