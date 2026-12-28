@@ -13,7 +13,7 @@ import { asksHolder, withoutDeadFunctions } from "./dead-functions.ts"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
 import { declarationScope, errorTypeOf, writtenBackOf } from "./scope.ts"
 import type { ErrorType } from "./scope.ts"
-import { refuse } from "./refusal.ts"
+import { TranslatorRefusal, refuse } from "./refusal.ts"
 import { backwardModeOf, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { checkConstant } from "./model-run.ts"
@@ -93,13 +93,15 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const asked = asksHolder(used, program) ? probe(used) : NONE
   return emitted({ ...own, source: asked.size === 0 ? used : withoutDeadFunctions(used, program, asked) })
 
-  /** The operands the text of `fn` does not have. A function that is refused is refused by its real emission, which takes its names. */
+  /** The operands the text of `fn` does not have. A function that is refused is refused by its real emission, which takes its names;
+   * an error of the translator is no refusal, and is the function's (T-P6-464). */
   function probe(fn: TsirFunction): ReadonlySet<TsirExpr> {
     let names = 0
     try {
       return emitted({ ...own, source: fn, fresh: (base) => `${base}_probe${++names}`, invented: new Set() }).unread
-    } catch {
-      return NONE
+    } catch (error) {
+      if (error instanceof TranslatorRefusal) return NONE
+      throw error
     }
   }
 
