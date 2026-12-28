@@ -1,17 +1,30 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { FORM_REFUSALS, exportNameOf, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { OUTSIDE_PIN_EXEMPT, captureNode, classifyCase, makeCase, mergeReports, outsideDrift, placeFaults, runDrt, signatureOf } from "../src/run.ts"
+import { OUTSIDE_PIN_EXEMPT, captureNode, caseOf, classifyCase, functionSeed, generateCases, makeCase, mergeReports, outsideDrift, placeFaults, runDrt, signatureOf } from "../src/run.ts"
 import type { CallLedger, DrtCase, DrtFunction, DrtOptions, DrtReport, FunctionReport } from "../src/run.ts"
 
 /* T-P4-05: Node-side observations against a hand-written fake oracle, and
  * `captureNode`. Nothing here needs the corpus or the real `tsl-oracle`; the
  * sections that do (the mutating proxy, the T-P4-12 sentinel strings,
  * determinism) moved to packages/cli/test/drt-gate.test.ts (T-PIPE-05). */
+
+/** What the next `fc.check` (the shrinking) fails with, when a row sets it; otherwise fast-check is the real one. */
+const shrinking = vi.hoisted((): { failure: Error | null } => ({ failure: null }))
+vi.mock("fast-check", async (original) => {
+  const real = await original<typeof import("fast-check")>()
+  const check = async (...args: Parameters<typeof real.check>): Promise<unknown> => {
+    const failure = shrinking.failure
+    shrinking.failure = null
+    if (failure !== null) throw failure
+    return real.check(...args)
+  }
+  return { ...real, check }
+})
 
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
 const SEED = 0x5eed4051
@@ -336,15 +349,59 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)
 
-  it("a parameter whose values fast-check cannot draw takes only its own function out of the run (T-P6-484)", async () => {
-    const chain = Array.from({ length: 10_000 }, (_, i) => ({ k: "record", id: `t:fx#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === 9_999 ? NUM : { k: "ref", decl: `t:fx#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
-    const report = await runDrt({
-      functions: [fn("echo", [{ k: "ref", decl: "t:fx#C0" as TypeId }], NUM), fn("quarter", [NUM], NUM)],
-      codec: valueCodec(typeTable([...decls, ...chain])), oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test",
-    })
-    expect(report.notRun).toEqual([{ key: "v:fx.ts#echo", exported: true, reason: "no generator: no value could be drawn, a parameter's type is too deep (Maximum call stack size exceeded)" }])
-    expect(report.totals.compared).toBe(1)
+  /** The first of 10,000 records, each held by the one before: a value of it is too deep for the stack of fast-check. */
+  const chain = Array.from({ length: 10_000 }, (_, i) => ({ k: "record", id: `t:fx#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === 9_999 ? NUM : { k: "ref", decl: `t:fx#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
+  const C0: TsirType = { k: "ref", decl: "t:fx#C0" as TypeId }
+  const chained = valueCodec(typeTable([...decls, ...chain]))
+  it.each<[string, TsirType, number, boolean]>([
+    ["the chain itself: every value is too deep", C0, 1, false],
+    ["an optional chain: the first value is none", { k: "option", some: C0, none: "undef" }, 3, true],
+    ["a list of chains: the first value is empty", { k: "array", elem: C0, readonly: true }, 2, true],
+  ])("a value that fast-check cannot draw takes only its own function out of the run, with the reason (T-P6-484): %s", async (_, type, seed, firstPasses) => {
+    const left = fn("echo", [type], NUM)
+    if (firstPasses) expect(generateCases(left, functionSeed(seed, left.key), 1, chained, undefined)).toHaveLength(1)
+    // One refused beforehand on each side of it: the report lists the three by their keys, not by when they were met.
+    const opts: DrtOptions = {
+      functions: [fn("wrongType", [NUM], NUM, { refused: "no form" }), left, fn("quarter", [NUM], NUM), fn("bump", [NUM], NUM, { refused: "no form" })],
+      codec: chained, oracle, modules: MODULES, seed, casesPerFunction: 20, timeoutMs: 2000, profile: "test",
+    }
+    const report = await runDrt(opts)
+    expect(report.notRun).toEqual([
+      { key: "v:fx.ts#bump", exported: true, reason: "no oracle: no form" },
+      { key: "v:fx.ts#echo", exported: true, reason: "no generator: no value could be drawn, a parameter's type is too deep (Maximum call stack size exceeded)" },
+      { key: "v:fx.ts#wrongType", exported: true, reason: "no oracle: no form" },
+    ])
+    expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:fx.ts#quarter", 20]])
+    expect([report.verdict, report.totals.exported, report.totals.compared, report.totals.harness]).toEqual(["pass", 4, 1, 0])
+    // The shards of `--jobs` make the same report.
+    const shards = await Promise.all([0, 1].map((index) => runDrt({ ...opts, shard: { index, count: 2 } })))
+    expect(mergeReports(shards)).toEqual(report)
   }, 120000)
+
+  it("a divergence whose input is too deep to shrink stands without a smaller one, and the run goes on (T-P6-484)", async () => {
+    // Shrinking needs more stack than drawing: a chain of 1,000 can be drawn, and fast-check overflows on it here and not
+    // there, as the engine has compiled its functions or not. So the failure is given, and not provoked.
+    const functions = [fn("negZero", [NUM], { k: "bool" }), fn("quarter", [NUM], NUM)]
+    shrinking.failure = new RangeError("Maximum call stack size exceeded")
+    const report = await run(functions, 5)
+    expect(shrinking.failure).toBeNull()
+    expect(report.divergences.map((d) => [d.key, d.status, d.minimal])).toEqual([["v:fx.ts#negZero", "confirmed", null]])
+    expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:fx.ts#negZero", 5], ["v:fx.ts#quarter", 5]])
+    // Any other failure ends the run, as before.
+    shrinking.failure = new RangeError("Invalid array length")
+    await expect(run(functions, 5)).rejects.toThrow("Invalid array length")
+  }, 120000)
+
+  it("a sample too deep for the codec is no case and no defect of the generator (T-P6-484)", () => {
+    const LINK = "t:fx#Link" as TypeId
+    const link = { k: "record", id: LINK, name: "Link", exact: true, fields: [{ name: "n", type: { k: "option", some: { k: "ref", decl: LINK }, none: "undef" }, optional: false }] } as unknown as TsirTypeDecl
+    const linked = valueCodec(typeTable([...decls, link]))
+    const echo = fn("echo", [{ k: "ref", decl: LINK }], NUM)
+    let value: unknown = { n: undefined }
+    for (let i = 0; i < 200_000; i += 1) value = { n: value }
+    expect(() => caseOf(echo, [value], 0, linked)).toThrow(new RangeError("Maximum call stack size exceeded"))
+    expect(caseOf(echo, [{ n: "x" }], 0, linked).illTypedReason).toContain("does not encode at its type")
+  })
 
   it("the report is tsl-drt-report/2: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {
     const report = await run([fn("quarter", [NUM], NUM)], 5)

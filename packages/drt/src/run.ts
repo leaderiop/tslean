@@ -349,9 +349,15 @@ export function sampleArbitrary(fn: DrtFunction, codec: ValueCodec, literals: Li
   return isEffectFunction(fn) ? effectCaseArbitrary(fn.effect, args, codec, literals) : args
 }
 
-/** A case from a raw sample of {@link sampleArbitrary}. */
+/** What an exhausted stack says. */
+const STACK_LIMIT = "Maximum call stack size exceeded"
+
+/** A case from a raw sample of {@link sampleArbitrary}. A sample too deep to encode is a `RangeError`, as one too deep to draw
+ * is: the codec gives the engine's text as its reason, and that is no defect of the generator (T-P6-484). */
 export function caseOf(fn: DrtFunction, raw: unknown, index: number, codec: ValueCodec): DrtCase {
-  return isEffectFunction(fn) ? makeEffectCase(fn, raw as EffectSample, index, codec) : makeCase(fn, raw as unknown[], index, codec)
+  const c = isEffectFunction(fn) ? makeEffectCase(fn, raw as EffectSample, index, codec) : makeCase(fn, raw as unknown[], index, codec)
+  if (c.illTypedReason?.endsWith(STACK_LIMIT) === true) throw new RangeError(STACK_LIMIT)
+  return c
 }
 
 /** The case's input as a report records it: the arguments, and for an Effect case one more value, the sampled replies
@@ -1238,10 +1244,25 @@ const noAnswer = (v: Verdict): string | null => (v.bucket === "divergence" && v.
 /** Functions in flight per lane. */
 const WINDOW = 4
 
-async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolateModules: ReadonlySet<string>): Promise<FunctionRun> {
+/** What a failure to draw says when a value was too deep for the stack; `null` for any other failure. fast-check descends into
+ * a value as deep as the value is, and the depth of a list, of an optional or of a union differs from one draw to the next: a
+ * run can meet it at any of its cases, and while it shrinks one (T-P6-484). */
+const tooDeep = (failure: unknown): string | null =>
+  failure instanceof RangeError && failure.message === STACK_LIMIT ? `no value could be drawn, a parameter's type is too deep (${failure.message})` : null
+
+/** Run one function's cases; a text is why the run leaves the function out: a value of its cases could not be drawn. Nothing
+ * was asked of a worker or of the oracle by then. */
+async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolateModules: ReadonlySet<string>): Promise<FunctionRun | string> {
   const seed = functionSeed(opts.seed, fn.key)
   const n = casesFor(fn, opts.casesPerFunction)
-  const cases = generateCases(fn, seed, n, opts.codec, opts.literals?.get(fn.module))
+  let cases: DrtCase[]
+  try {
+    cases = generateCases(fn, seed, n, opts.codec, opts.literals?.get(fn.module))
+  } catch (failure) {
+    const why = tooDeep(failure)
+    if (why === null) throw failure
+    return `no generator: ${why}`
+  }
   const worker = laneWorker(lane, fn, opts, isolateModules)
   const outside = new Map<string, number>()
   const divergent = new Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>()
@@ -1495,7 +1516,13 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
     const arb = fc.limitShrink(sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
     const details = await fc.check(
       fc.asyncProperty(arb, async (raw) => {
-        const c = caseOf(fn, raw, first.index, opts.codec)
+        let c: DrtCase
+        try {
+          c = caseOf(fn, raw, first.index, opts.codec)
+        } catch (failure) {
+          if (tooDeep(failure) === null) throw failure
+          return true // No step: the input cannot be made a case.
+        }
         const r = await shrinker.runCase(fn, c)
         if (sameKind(r)) {
           last.v = r
@@ -1504,8 +1531,12 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
         return true
       }),
       { seed, path: String(first.index), numRuns: first.index + 1 },
-    )
-    if (!details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
+    ).catch((failure: unknown) => {
+      // The divergence recurred: it stands without a smaller input when a step of the shrinking is too deep to draw.
+      if (tooDeep(failure) === null) throw failure
+      return null
+    })
+    if (details === null || !details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
     const minimalCase = caseOf(fn, details.counterexample[0], first.index, opts.codec)
     // The reported minimum is re-run once more on fresh processes.
     const finalRun = openCaseProbe(env(full), "per-call")
@@ -1585,15 +1616,13 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     else if (fn.refused !== null) notRun.push({ key: fn.key, exported: true, reason: `no oracle: ${fn.refused}` })
     else {
       try {
-        // One value is drawn too: fast-check overflows on a value some 3,000 records deep, and in the run nothing would catch that (T-P6-484).
-        if (hasInputs(fn)) fc.sample(sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), { seed: functionSeed(opts.seed, fn.key), numRuns: 1 })
+        if (hasInputs(fn)) sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module))
         runnable.push(fn)
       } catch (failure) {
         // A parameter type without a form (T-VAL-06): the codec's refusal text, which the
         // translator's oracle entry carries for the same type; the generator's own
         // refusals (a raw position, no finite value) keep their wording.
-        const why = failure instanceof Error ? failure.message : String(failure)
-        const reason = failure instanceof TslValueError ? `no oracle: ${failure.reason}` : `no generator: ${/^Maximum call stack/.test(why) ? `no value could be drawn, a parameter's type is too deep (${why})` : why}`
+        const reason = failure instanceof TslValueError ? `no oracle: ${failure.reason}` : `no generator: ${tooDeep(failure) ?? (failure instanceof Error ? failure.message : String(failure))}`
         notRun.push({ key: fn.key, exported: true, reason })
       }
     }
@@ -1628,8 +1657,13 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
         while (next < mine.length) {
           const fn = mine[next++]!
           const r = await runFunction(fn, lane, opts, isolateModules)
-          runs.set(fn.key, r)
-          log(`${fn.key}: ${r.report.cases} cases, ok ${r.report.ok}, throw ${r.report.throw}, outside ${r.report.outOfModel}, divergences ${r.report.divergences}, harness ${r.report.harness}`)
+          if (typeof r === "string") {
+            notRun.push({ key: fn.key, exported: true, reason: r })
+            log(`${fn.key}: not run, ${r}`)
+          } else {
+            runs.set(fn.key, r)
+            log(`${fn.key}: ${r.report.cases} cases, ok ${r.report.ok}, throw ${r.report.throw}, outside ${r.report.outOfModel}, divergences ${r.report.divergences}, harness ${r.report.harness}`)
+          }
           const left = remaining.get(fn.module)! - 1
           remaining.set(fn.module, left)
           if (left === 0) {
@@ -1661,11 +1695,14 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
       for (const w of lane.workers.values()) w.close()
     }
   }
-  const functions = runnable.map((f) => runs.get(f.key)!.report)
+  // A function left out while it drew its cases stands among the not-run ones, in the order of the keys, whichever lane met it.
+  notRun.sort(byKey)
+  const ran = runnable.filter((f) => runs.has(f.key))
+  const functions = ran.map((f) => runs.get(f.key)!.report)
   const unsolicited = lanes.reduce((n, lane) => n + lane.oracle.unsolicited, 0)
   const divergenceRecords: DivergenceRecord[] = []
   const faultWarnings: string[] = [...pendingWarnings]
-  for (const fn of runnable) {
+  for (const fn of ran) {
     const run = runs.get(fn.key)!
     // A runner fault is an observation beside the case verdicts, which it never changes (A1 invariant):
     // the function's faults, first one first, become one `fault` divergence (or a warning, FAULT_SEVERITY).
@@ -1685,12 +1722,12 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     }
   }
   // Records with no run of their own follow the runs' (the order `mergeReports` restores).
-  const harness = runnable.flatMap((f) => runs.get(f.key)!.harness)
+  const harness = ran.flatMap((f) => runs.get(f.key)!.harness)
   if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` })
   // Every domain of a declaration this run read: a run one from its cases, a not-run one with none checked. A shard
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))
-  const inputDomains = [...runnable.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
+  const inputDomains = [...ran.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
   return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains), zone)
 }
 
