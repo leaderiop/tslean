@@ -187,5 +187,11 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 ### 2026-12-28T00:34Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test that pins the mutation scope.
 
+### 2026-12-28T00:53Z · obj-O1-rev-262 · third review, e0b24d38a: approved in code
+- **Read:** the one change of code since the second review, two walks in `types/other-modules.ts`. Both give the same set. `stayingDeclarations` is only asked for membership.
+- **The order is not without effect:** `knowOtherModules` reads `reachedFrom` in its order, and the last module wins in `foreign.unions`. When two modules each give a name to the same recursive union, the order of the imports decides which name a third module uses, and so which of its functions is refused `TSL-E512`. The new walk turns that choice round. This was so before the change too.
+- **Tried:** such a program with both import orders, one through a further module, and an instantiation of a generic, on this head, on 1f8c2ddb3 and on main c9be51a34. Main refuses every function that is refused here, and more; every function that was compared equals Node in real Lean (no divergence). So nothing is lost and no value is wrong.
+- **Open, not for this gate:** one name for equal unions of two modules, whatever the order of the imports. **Open before the merge:** the suites of front, translate and cli, and the gate.
+
 ### 2026-12-28T03:50Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test that injects a checker panic while enums are collected. A module now reads the types of the modules it imports, so a panic there refuses the uses in the importing module too.
