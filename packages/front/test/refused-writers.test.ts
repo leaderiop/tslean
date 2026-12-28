@@ -69,7 +69,7 @@ describe("the entry of a constant and the functions of the program that are not 
     const { program } = await extractionOf()
     const at = (names: readonly string[], file: string, line = 1) => ({ names, file, line })
     const inProgram = (name: string, writers: readonly ReturnType<typeof at>[], whole = true): string =>
-      /In the program, (.*?)\. One write/.exec([...foreignWriteAssumptions(program, EFFECT_APPLICATIONS, (decl) => (/^K2?$/.test(decl.name) ? "it is" : undefined), () => ({ writers, whole, handedTo: new Map() })).values()].flat().find((a) => a.id === `a:unwritten.${name}.1`)!.note)![1]!
+      /In the program, (.*?)\. One write/.exec([...foreignWriteAssumptions(program, EFFECT_APPLICATIONS, (decl) => (/^K2?$/.test(decl.name) ? "it is" : undefined), () => ({ writers, whole })).values()].flat().find((a) => a.id === `a:unwritten.${name}.1`)!.note)![1]!
     const SAYS = "the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: "
     expect(inProgram("K", [at(["far"], "a.ts"), at(["near"], `${DIR}/input.ts`, 9)])).toBe(`${SAYS}\`near\` (${DIR}/input.ts:9), \`far\` (a.ts:1)`)
     expect(inProgram("K", [])).toBe("no code that is not verified writes what it is given")

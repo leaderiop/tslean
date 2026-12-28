@@ -124,7 +124,7 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
   const shared = analysis.sharedConstants()
   const classes = analysis.sharedClasses()
   const assigned = new Map(classes.flatMap((c) => (c.assigned && c.built !== undefined ? [[c.built.id, c]] : [])))
-  const unverified = shared.size === 0 && !classes.some((c) => c.called) ? { writers: [], whole: true, handedTo: new Map() } : notVerified()
+  const unverified = shared.size === 0 && !classes.some((c) => c.called) ? { writers: [], whole: true } : notVerified()
   // The first entry of a constant or a class names every writer, so that no other has to.
   let namesAll: string | undefined
   const out = new Map<string, readonly Assumption[]>()
@@ -171,7 +171,7 @@ function writersNote({ writers, whole }: UnverifiedWriters, module: string, name
 
 /** The functions of packages that a constant or a class is handed to by its name, each with what is known or assumed of it (T-P6-467). */
 function handedNote({ handedTo }: UnverifiedWriters, module: string, name: string): string {
-  const to = handedTo.get(`${module}:${name}`)
+  const to = handedTo?.get(`${module}:${name}`)
   return to === undefined ? "" : ` It is handed to ${to.join("; and to ")}.`
 }
 

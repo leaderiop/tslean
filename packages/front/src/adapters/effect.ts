@@ -172,7 +172,7 @@ export function readFunctionAt(adapter: CheckerAdapter, symbol: SymbolRef): Read
   if (read === undefined) return { what: `${label})`, differs: `it was read in ${[...row.sha256.keys()].join(" and ")}` }
   let installed: string
   try {
-    installed = createHash("sha256").update(readFileSync(`${manifest.root}/${row.file}`)).digest("hex")
+    installed = createHash("sha256").update(readFileSync(`${manifest.root}/${row.file}`, "utf8")).digest("hex")
   } catch {
     return { what: `${label})`, differs: "the file cannot be read" }
   }

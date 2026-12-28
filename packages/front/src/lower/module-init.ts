@@ -367,7 +367,7 @@ export interface UnverifiedWriters {
   readonly writers: readonly UnverifiedWriter[]
   readonly whole: boolean
   /** The functions of packages each constant or class is handed to where such code names it, by `file:name`, in words. */
-  readonly handedTo: ReadonlyMap<string, readonly string[]>
+  readonly handedTo?: ReadonlyMap<string, readonly string[]>
 }
 
 /** Every piece of code of the program that the model does not carry, that writes something (the `writes` of the rule above), and that
@@ -708,7 +708,8 @@ class ModuleInitAnalysis {
     if (expression.kind !== SyntaxKind.Identifier) return undefined
     const own = this.classDeclarationOf(expression)
     if (own !== undefined || !this.isClass(expression)) return own
-    return this.classAt(strip((this.declarationsAt(expression)[0] as unknown as { readonly initializer: Node }).initializer))
+    const value = this.declarationsAt(expression).map((d) => (d.kind === SyntaxKind.VariableDeclaration ? (d as unknown as { readonly initializer?: Node }).initializer : undefined)).find((init) => init !== undefined)
+    return value === undefined ? undefined : this.classAt(strip(value))
   }
 
   /** A base of a package that is given an object can return it (`constructor(o) { return o }`): it is `this` then, and gets the fields
@@ -2726,8 +2727,9 @@ function valuesOf(template: Node): readonly Node[] {
   return children(template).filter((part) => part.kind === SyntaxKind.TemplateSpan).map((part) => (part as unknown as { readonly expression: Node }).expression)
 }
 
-/** Under `declare`: the code of it is not in the program, whatever file says that it exists. */
+/** Under `declare`, or in a declaration file: the code of it is not in the program, whatever says that it exists. */
 function isAmbient(declaration: Node): boolean {
+  if ((declaration.getSourceFile() as SourceFile).isDeclarationFile) return true
   for (let at: Node | undefined = declaration; at !== undefined; at = at.parent) if (hasModifier(at, SyntaxKind.DeclareKeyword)) return true
   return false
 }

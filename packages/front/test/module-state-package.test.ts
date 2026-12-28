@@ -81,8 +81,14 @@ const go = (body: string): string => `export function go(): void { ${REFUSED} ${
 const from = (names: string): string => `import { ${names} } from "p"
 `
 
+/** JavaScript of the program itself, which only its declaration file shows. */
+const FAR = {
+  "src/far.d.ts": `export class Far { static on(f: (${O}) => void): void; static emit(${O}): void; constructor(${O}) }`,
+  "src/far.js": "const fs = []\nexport class Far { static on(f) { fs.push(f) } static emit(o) { for (const f of fs) f(o) } constructor(o) { Far.emit(o) } }",
+}
+
 /** `K` is refused and so is its reader; in Node, `reg()` and `go()` write it. */
-const FALSE: readonly (readonly [title: string, source: string])[] = [
+const FALSE: readonly (readonly [title: string, source: string, files?: Readonly<Record<string, string>>])[] = [
   ["a function the package holds", from("on, emit") + K + REG + go("emit(K)")],
   ["one registered at the top level", from("on, emit") + K + `on((o) => { o.x = 2 })\n` + go("emit(K)")],
   ["a package function that gives an answer", from("on, emitted") + K + REG + go("emitted(K)")],
@@ -113,6 +119,8 @@ const FALSE: readonly (readonly [title: string, source: string])[] = [
   ["a static method under declare", K + `declare class Shown { static on(f: (${O}) => void): void; static emit(${O}): void }\nexport function reg(): void { ${REFUSED} Shown.on((o) => { o.x = 2 }) }\n` + go("Shown.emit(K)")],
   ["a constructor under declare", K + `declare class Shown { static on(f: (${O}) => void): void; constructor(${O}) }\nexport function reg(): void { ${REFUSED} Shown.on((o) => { o.x = 2 }) }\n` + go("new Shown(K)")],
   ["a base under declare that returns its argument", K + `declare class Gives { constructor(${O}) }\nclass D extends Gives { x = 2 }\n` + go("new D(K)")],
+  ["a static method of a class whose code is JavaScript", `import { Far } from "./far.js"\n` + K + `export function reg(): void { ${REFUSED} Far.on((o) => { o.x = 2 }) }\n` + go("Far.emit(K)"), FAR],
+  ["a constructor whose code is JavaScript", `import { Far } from "./far.js"\n` + K + `export function reg(): void { ${REFUSED} Far.on((o) => { o.x = 2 }) }\n` + go("new Far(K)"), FAR],
   ["an object inside a frozen one", from("on, emit") + `const K = Object.freeze({ n: { x: 1 } })\nexport const read = (): number => K.n.x\n` + REG + go("emit(K.n)")],
 ]
 
@@ -141,8 +149,8 @@ console.log(JSON.stringify([before, m.read()]))`)
 }
 
 describe("a constant handed to code nobody shows (T-P6-467)", () => {
-  it.each(FALSE)("is refused: %s", async (_title, source) => {
-    const dir = write({ "src/a.ts": source })
+  it.each(FALSE)("is refused: %s", async (_title, source, files) => {
+    const dir = write({ "src/a.ts": source, ...((files ?? {}) as Readonly<Record<string, string>>) })
     const e = await extract(dir)
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
     expect(inNode(dir)).toEqual([1, 2])
