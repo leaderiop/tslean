@@ -192,7 +192,8 @@ describe("openReplayTarget: the real module through drt's probe", () => {
   const mod = { path: "index.ts", types: [], functions: [], constants: [], externals: [], assumptions: [] } as unknown as TsirModule
   const request = (modulePath: string, name: string, args: readonly unknown[], params: readonly TsirType[] = args.map(() => NUM)): ReplayRequest => ({ module: mod, fn: fn(name, params), modulePath, args })
 
-  /** A fake oracle: `inc` is n + 1, `wrong` is n + 2, `fails` is outside the model, `garbled` is not JSON. */
+  /** A fake oracle: `inc` is n + 1, `wrong` is n + 2, `fails` is outside the model, `garbled` is not JSON. Any other id, as that of the
+   * request behind each case, which has no arguments, is unknown. */
   const oracleScript = (): { command: string; args: string[]; cwd: string } => {
     const path = moduleFile(
       [
@@ -200,7 +201,7 @@ describe("openReplayTarget: the real module through drt's probe", () => {
         'process.stdin.setEncoding("utf8")',
         'process.stdin.on("data", (c) => { buf += c; let nl; while ((nl = buf.indexOf("\\n")) >= 0) { const r = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1); answer(r) } })',
         'function answer(r) {',
-        '  const name = r.fn.slice(r.fn.indexOf("#") + 1); const n = Number(r.args[0].int)',
+        '  const name = r.fn.slice(r.fn.indexOf("#") + 1); const n = Number(r.args[0]?.int)',
         '  const out = name === "inc" ? { ok: { int: String(n + 1) } } : name === "wrong" ? { ok: { int: String(n + 2) } } : name === "fails" ? { fail: "unsupported" } : name === "garbled" ? null : { error: "unknown " + r.fn }',
         '  process.stdout.write((out === null ? "not json" : JSON.stringify(out)) + "\\n")',
         '}',
