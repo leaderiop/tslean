@@ -3,7 +3,7 @@ id: T-P6-513
 title: 'A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2`'
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T14:06Z
 size: M
@@ -90,3 +90,29 @@ On main at 87e5b9e52, with the real command: `export function double(n: number):
 - Owed before `done`: the second run on tempo and on qadi, before and after.
 - Open: T-P6-515. The second run builds the generated library and the proofs again; TsLean in `--root` stays built.
 - Next: T-P6-472 on top of this.
+
+### 2026-12-28T15:31Z · obj-O1-rev-430 · review → done
+- Did: independent review of 9da55b087 on main 9e79aae90: sources, spec, docs and tests read. Against 12a43972c, which was read before, sources, spec and docs differ only by `compiledBefore ??=` and the comment on the order.
+- Acceptance: the test runs and the mutants are the author's (21 files, 1367 tests, exit 0, on the staged tree of this head; 31 of 31 mutants killed on f09735aa0, not run again on this head). `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 94f4098bb42c107605a0c476501ebc207e04ea66
+- Baseline-only: no
+- Probes, by the reviewer, `verify --lake-root` on 9da55b087:
+  - A new project without a manifest: verdict pass, 1 PROVEN, no `b:compiled-before`. The same project failed on 02ac577a6.
+  - The same project again: verdict pass, the theorem rests on `b:compiled-before`, the terminal says NOT CHECKED AGAINST THE SOURCES.
+  - A project that holds a compiled file of a generated module with another content, below no declared library, and a theorem that is true only of that file: the build fails, 0 theorems, verdict fail.
+  - On 54cd030e7: a declared library with the name of a generated module and another content is refused by Lake, in the first and in the second run.
+- The time that was owed, measured by the author, two runs in one workspace, before = 9e79aae90, after = 9da55b087. Wall time in s, in brackets user + system processor time; one measurement each, load 50 to 66:
+
+| | first run | second run |
+|---|---|---|
+| tempo before | 76.9 (86.6 + 65.7) | 37.6 (30.0 + 4.7) |
+| tempo after | 61.6 (83.8 + 44.7) | 62.4 (84.6 + 55.5) |
+| qadi core before | 52.3 (83.7 + 40.3) | 35.0 (29.5 + 5.9) |
+| qadi core after | 68.1 (87.0 + 44.0) | 77.7 (86.6 + 46.5) |
+
+  A second run costs about what a first one costs: 1.7 and 2.2 times the wall time of before, about 4 times the processor time. This is the price of the rule, since what an earlier run left is what nobody checked. T-P6-517 brings it back. The reports of the second runs are the same before and after (the author's comparison). qadi core was measured without a proof library.
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: the reviewer ran no test file and no mutant, and did not repeat the measurement.
+- Open: T-P6-515 (at `--lake-root` a false result is still possible, and named), T-P6-472, T-P6-517.
+- Next: the gate, by the author.
