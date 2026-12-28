@@ -9,7 +9,7 @@ import path from "node:path"
 import { isPlan } from "./gate-rules.mjs"
 
 function run(root, ...args) {
-  return spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })
+  return spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })
 }
 function git(root, ...args) {
   const result = run(root, ...args)
@@ -86,65 +86,67 @@ export function goneLandings(root, { main, tasks }) {
 const SHOWN_LINES = 5
 const SHOWN_CHARACTERS = 140
 
-/** `git blame` of `file`, a commit for each line: `{ commit, line, text }`, `line` its number in that commit. Null when git finds no text to look at. */
-function blame(root, file, ...args) {
-  const { status, stdout } = run(root, "blame", "--line-porcelain", ...args, "--", file)
-  if (status !== 0) return null
-  return stdout.split(/^(?=[0-9a-f]{40} \d+ \d+)/m).filter(Boolean).map((entry) => {
-    const [commit, line] = entry.split(" ", 2)
-    return { commit, line: Number(line), text: entry.slice(entry.indexOf("\n\t") + 2).replace(/\n$/, "") }
-  })
-}
-
-/** The lines that `git diff` of two trees or commits takes out of `file`: number and text. */
+/** The numbers of the lines that `git diff` of two trees or commits takes out of `file`, those of its version in `from`. */
 function takenOut(root, file, from, to) {
-  const lines = []
-  let at = 0
-  for (const line of git(root, "diff", ...DIFF, from, to, "--", file).split("\n")) {
-    const hunk = /^@@ -(\d+)/.exec(line)
-    if (hunk !== null) at = Number(hunk[1])
-    else if (at > 0 && line.startsWith("-")) lines.push({ line: at++, text: line.slice(1) })
+  const lines = new Set()
+  for (const [, at, count = "1"] of git(root, "diff", ...DIFF, from, to, "--", file).matchAll(/^@@ -(\d+)(?:,(\d+))? /gm)) {
+    for (let line = Number(at); line < Number(at) + Number(count); line++) lines.add(line)
   }
   return lines
 }
 
+/** The lines of `file` in a tree or a commit, none when it is not there, and how often each text stands in it. The end of a line does not count. */
+function linesOf(root, tree, file) {
+  const { status, stdout } = run(root, "show", `${tree}:${file}`)
+  const lines = status !== 0 || stdout === "" ? [] : stdout.replace(/\n$/, "").split("\n").map((line) => line.trimEnd())
+  const counts = new Map()
+  for (const line of lines) counts.set(line, (counts.get(line) ?? 0) + 1)
+  return { lines, of: (text) => counts.get(text) ?? 0 }
+}
+
 /**
- * What a person has to look at before `--without`: for each of `paths`, the lines of the landing that would not land, and the lines it removed that
- * would be there again, each under the commit that changed it later. It judges nothing: a wrong resolution of a conflict is a commit like any other.
+ * What a person has to look at before `--without`, for each of `paths`: the texts of which the landing made more and what would land has fewer, and
+ * those of which it made fewer and what would land has more. Each stands under the last commit of main at which its number fell, or rose: a line that
+ * was moved first and lost later is the matter of the later commit. Numbers say nothing about blank lines and about places, so a line of the landing
+ * that a diff still takes out is said to be there. It judges nothing: a wrong resolution of a conflict is a commit like any other.
  */
 function changedSince(root, { commits, main, files }, paths) {
   const last = commits.at(-1)
-  const tip = git(root, "rev-parse", main)
-  const later = git(root, "rev-list", "--first-parent", "--reverse", `${last}..${tip}`).split("\n").filter(Boolean)
-  const names = new Map([[undefined, "this branch"], ...later.map((commit) => [commit, null])])
+  const start = `${commits[0]}^`
+  const names = new Map([[undefined, "this branch"]])
   const name = (commit) => {
-    if (names.get(commit) === null) names.set(commit, describe(root, commit))
+    if (!names.has(commit)) names.set(commit, describe(root, commit))
     return names.get(commit)
   }
   return paths.flatMap((file) => {
+    const [before, after, now] = [start, last, files].map((tree) => linesOf(root, tree, file))
+    const later = git(root, "log", "--first-parent", "--reverse", "--no-show-signature", "--format=%H", `${last}..${main}`, "--", file).split("\n").filter(Boolean)
+    const states = [after, ...later.map((commit) => linesOf(root, commit, file))]
+    const tip = states.at(-1)
     const found = new Map()
-    const note = (what, commit, text) => {
-      if (text.trim() === "") return
-      const key = `${what} ${name(commit)}`
-      found.set(key, [...(found.get(key) ?? []), text.trim().slice(0, SHOWN_CHARACTERS)])
+    const listed = new Set()
+    /** `sign` 1: the landing made more of the text, and there are fewer now; -1: the other way round. */
+    const look = (what, sign, texts) => {
+      for (const text of new Set(texts)) {
+        const fewer = (one, other) => sign * (one.of(text) - other.of(text)) < 0
+        if (text === "" || !fewer(before, after) || !fewer(now, after)) continue
+        listed.add(text)
+        const at = states.findLastIndex((state, index) => index > 0 && fewer(state, states[index - 1]))
+        const shown = `| ${text.slice(0, SHOWN_CHARACTERS)}${sign === 1 && now.of(text) > 0 ? ` [${now.of(text)} of ${after.of(text)} are there]` : sign === -1 && after.of(text) > 0 ? ` [${now.of(text)} times, ${after.of(text)} after the landing]` : ""}`
+        for (const commit of [...(fewer(tip, after) ? [later[at - 1]] : []), ...(fewer(now, tip) ? [undefined] : [])]) {
+          const key = `${file}: ${what} since ${name(commit)}`
+          found.set(key, [...(found.get(key) ?? []), shown])
+        }
+      }
     }
-    const landed = blame(root, file, last) ?? []
-    // In reverse, a line has the last commit in which it is still there.
-    const until = later.length === 0 ? null : blame(root, file, "--reverse", "--first-parent", `${last}..${main}`)
-    const byBranch = new Set(takenOut(root, file, main, files).map(({ line }) => line))
-    landed.forEach(({ commit, text }, index) => {
-      if (!commits.includes(commit)) return
-      const end = until?.[index] ?? { commit: tip, line: index + 1 }
-      if (end.commit !== tip) note("missing since", later[later.indexOf(end.commit) + 1], text)
-      else if (byBranch.has(end.line)) note("missing since", undefined, text)
-    })
-    const there = new Set(landed.map(({ text }) => text))
-    const gone = new Set(commits.flatMap((commit) => takenOut(root, file, `${commit}^`, commit)).map(({ text }) => text).filter((text) => !there.has(text)))
-    const back = takenOut(root, file, files, last).map(({ text }) => text).filter((text) => gone.has(text))
-    const now = back.length === 0 ? [] : (blame(root, file, "--first-parent", tip) ?? [])
-    for (const text of back) note("there again since", now.find((line) => line.text === text)?.commit, text)
-    if (found.size === 0) return [`${file}: changed since by ${later.filter((commit) => git(root, "diff-tree", "-r", "--name-only", "--no-commit-id", commit, "--", file) !== "").map(name).join("; ") || "this branch"}`]
-    return [...found].flatMap(([key, texts]) => [`${file}: ${key}`, ...texts.slice(0, SHOWN_LINES).map((text) => `  | ${text}`), ...(texts.length > SHOWN_LINES ? [`  and ${texts.length - SHOWN_LINES} more`] : [])])
+    look("missing", 1, after.lines)
+    look("there again", -1, before.lines)
+    // Lines the landing brought that a diff takes out, and lines it took out that a diff brings, but for those in the list.
+    const [brought, lost] = [takenOut(root, file, last, start), takenOut(root, file, last, files)]
+    const takenAway = new Set([...takenOut(root, file, start, last)].map((line) => before.lines[line - 1]))
+    const other = [...lost].some((line) => brought.has(line) && !listed.has(after.lines[line - 1])) || [...takenOut(root, file, files, last)].some((line) => takenAway.has(now.lines[line - 1]) && !listed.has(now.lines[line - 1]))
+    if (found.size === 0) return [`${file}: this list cannot name what differs (a rename, the mode, blank lines or the place of a line); changed since by ${[...later, ...(run(root, "diff", "--quiet", main, files, "--", file).status === 0 ? [] : [undefined])].map(name).join("; ")}`]
+    return [...found].flatMap(([key, texts]) => [key, ...texts.slice(0, SHOWN_LINES).map((text) => `  ${text}`), ...(texts.length > SHOWN_LINES ? [`  and ${texts.length - SHOWN_LINES} more`] : [])]).concat(other ? [`${file}: and changes this list cannot name: blank lines, or lines at another place`] : [])
   })
 }
 

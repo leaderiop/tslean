@@ -1,6 +1,6 @@
 /** The world of the tests of the gate: repositories of their own, with a table of fake checks (T-P6-385, T-P6-443). */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach } from "vitest"
@@ -26,7 +26,8 @@ export const put = (dir: string, file: string, text: string): void => {
 
 /**
  * Each fake check notes its name in `ran.txt` beside the repositories, and is red while the file `red-<name>` is there. Only the rows that
- * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor. For the
+ * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
+ * `after-<name>` keeps it until each file named there has its text (`after`): checks that have to overlap wait for each other, and never for a time. For the
  * shared gate (T-P6-443) the content decides: a check is red where the file `<name>/bad` is, or `<name>/half` beside `shared/half`.
  */
 const FAKE = `
@@ -39,6 +40,9 @@ appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
 console.log("output of " + name)
 if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
 while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((done) => setTimeout(done, 50))
+const waits = process.env.GATE_NOTES + "/after-" + name
+const met = ([file, text]) => existsSync(file) && readFileSync(file, "utf8").includes(text)
+for (const end = Date.now() + 90_000; existsSync(waits) && !JSON.parse(readFileSync(waits, "utf8")).every(met) && Date.now() < end; ) await new Promise((done) => setTimeout(done, 50))
 if (slow || !["a", "b", "lean-build"].includes(name)) await new Promise((done) => setTimeout(done, Number(ms)))
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
 const together = existsSync(name + "/half") && existsSync("shared/half") // two changes, each of them right alone
@@ -121,6 +125,10 @@ export interface World {
   readonly work: string
   readonly gate: (...args: string[]) => { status: number | null; out: string }
   readonly start: (...args: string[]) => ChildProcess
+  /** Resolves when a gate of `start` has said `text`. */
+  readonly said: (text: string) => Promise<void>
+  /** `name` does not end before each of these files has its text; without a file it is the list of what ran. */
+  readonly after: (name: string, ...wanted: readonly (string | readonly [file: string, text: string])[]) => void
   /** What ran since the last call. */
   readonly ran: () => string[]
   readonly commit: (cwd: string, files: Record<string, string>) => string
@@ -170,10 +178,14 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
       return { status, out: stdout + stderr }
     },
     start: (...args) => {
-      const child = spawn("node", ["scripts/gate.mjs", ...args], { cwd: work, stdio: "ignore", env })
+      const file = openSync(path.join(dir, "said.txt"), "a")
+      const child = spawn("node", ["scripts/gate.mjs", ...args], { cwd: work, stdio: ["ignore", file, file], env })
+      closeSync(file)
       children.push(child)
       return child
     },
+    said: (text) => until(() => existsSync(path.join(dir, "said.txt")) && readFileSync(path.join(dir, "said.txt"), "utf8").includes(text)),
+    after: (name, ...wanted) => writeFileSync(path.join(dir, `after-${name}`), JSON.stringify(wanted.map((each) => (typeof each === "string" ? [path.join(dir, "ran.txt"), `${each}\n`] : each)))),
     ran: () => {
       const notes = path.join(dir, "ran.txt")
       if (!existsSync(notes)) return []

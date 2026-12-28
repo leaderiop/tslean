@@ -230,8 +230,10 @@ describe("the table (T-P6-385)", () => {
 
 describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   it("runs the quick checks, then the build of Lean, then the others side by side, and keeps what it judged", () => {
-    const { dir, gate, ran } = world({ "a/x": "1", "b/x": "1" })
+    const { dir, gate, ran, after } = world({ "a/x": "1", "b/x": "1" })
     writeFileSync(path.join(dir, "slow"), "")
+    after("a", "start b", "child of a")
+    after("b", "start a")
     const first = gate()
     expect(first.out).toMatch(/green {2}lean-build {2}\d+ s, [1-9]\d* s of processor time\n/)
     expect(first.out).toMatch(/GREEN: 5 checks on tree [0-9a-f]{9}/)
@@ -248,7 +250,9 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   })
 
   it("stands in the queue with three checks at a time, and those that need no place there do not wait behind them", () => {
-    const { gate, ran } = world({ "q/x": "1" })
+    const { gate, ran, after } = world({ "q/x": "1" })
+    const together = ["queued-1", "queued-2", "queued-3", "free"]
+    for (const name of together) after(name, ...together.map((other) => `start ${other}`))
     expect(gate().status).toBe(0)
     const lines = ran()
     const firstEnd = lines.findIndex((line) => line.startsWith("end queued"))
@@ -352,12 +356,13 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
 
   it("a check whose files change while it runs has no result", async () => {
     const { dir, work, gate, start } = world()
-    writeFileSync(path.join(dir, "slow"), "")
+    writeFileSync(path.join(dir, "hold-a"), "")
     const child = start()
     const ended = new Promise((resolve) => child.on("exit", resolve))
     const notes = path.join(dir, "ran.txt")
     await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))
     writeFileSync(path.join(work, "a/x"), "edit")
+    rmSync(path.join(dir, "hold-a"))
     expect(await ended).toBe(1)
     git(work, "checkout", "-q", "a/x")
     expect(gate("--list").out).toMatch(/missing +a:/)
@@ -544,13 +549,13 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
   })
 
   it("a plan commit that lands while it waits for the lock is taken in by another round", async () => {
-    const { primary, start, gate, commit } = world({ "a/x": "1", ...DONE })
+    const { primary, start, said, gate, commit } = world({ "a/x": "1", ...DONE })
     gate()
     const lock = path.join(primary, ".git/tsl-main.lock")
     mkdirSync(lock)
     const child = start("--merge")
     const ended = new Promise((resolve) => child.on("exit", resolve))
-    await new Promise((resolve) => setTimeout(resolve, 2500))
+    await said("waiting for the lock of")
     const theirs = commit(primary, { ".plan/other.md": "1" })
     rmSync(lock, { recursive: true })
     expect(await ended).toBe(0)
@@ -558,14 +563,15 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
   })
 
   it("waits for a lock it did not make and leaves it alone; code that reached main meanwhile is judged with the branch", async () => {
-    const { primary, start, gate, commit } = world({ "a/x": "1", ...DONE })
+    const { primary, start, said, gate, commit } = world({ "a/x": "1", ...DONE })
     gate()
     const lock = path.join(primary, ".git/tsl-main.lock")
     mkdirSync(lock)
     writeFileSync(path.join(lock, "owner"), "other")
     const child = start("--merge")
     const ended = new Promise((resolve) => child.on("exit", resolve))
-    await new Promise((resolve) => setTimeout(resolve, 2500))
+    await said("waiting for the lock of other")
+    await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(child.exitCode).toBe(null)
     expect(readFileSync(path.join(lock, "owner"), "utf8")).toBe("other")
     const theirs = commit(primary, { "b/x": "1" })
@@ -817,6 +823,23 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(status).toBe(3)
     expect(out).toContain(`    ${lines.replace("HASH", git(primary, "rev-parse", "--short", "main"))}Was it taken back?`)
   })
+  const text = (...lines: string[]): string => lines.map((line) => `${line}\n`).join("")
+  it.each<[string, string, string[], string[], [string, string[]][], RegExp]>([
+    ["a line that was moved and later lost stands under the commit that lost it", "a/f", ["1", "2", "3", "4", "5"], ["1", "mine", "2", "3", "4", "5"], [["moves", ["1", "2", "3", "4", "mine", "5"]], ["loses", ["1", "2", "3", "4", "5"]]], /a\/f: missing since \S+ T-P0-02: loses\n +\| mine\n/],
+    ["the second copy of a line is back, beside another change", "a/f", ["same", "1", "2", "same", "3", "4", "v=old"], ["same", "1", "2", "3", "4", "v=new"], [["two", ["same", "1", "2", "same", "3", "4", "v=other"]]], /a\/f: missing since \S+ T-P0-02: two\n +\| v=new\n +a\/f: there again since \S+ T-P0-02: two\n +\| same \[2 times, 1 after the landing\]\n/],
+    ["one of two copies is missing", "a/f", ["1", "2"], ["same", "1", "2", "same"], [["two", ["same", "1", "2"]]], /a\/f: missing since \S+ T-P0-02: two\n +\| same \[1 of 2 are there\]\n/],
+    ["a line that was taken out and put back is there", "a/f", ["1", "2", "3", "4"], ["1", "mine", "2", "3", "v", "4"], [["out", ["1", "2", "3", "v", "4"]], ["back", ["1", "mine", "2", "3", "v", "4"]], ["other", ["1", "mine", "2", "3", "w", "4"]]], /a\/f: missing since \S+ T-P0-02: other\n +\| v\n/],
+    ["a blank line has no number of its own, and that is said", "a/f", ["1", "2", "3", "4", "v=1"], ["1", "", "2", "3", "4", "v=2"], [["two", ["1", "2", "3", "4", "v=3"]]], /a\/f: missing since \S+ T-P0-02: two\n +\| v=2\n +a\/f: and changes this list cannot name: [^\n]*\n/],
+    ["a blank line alone names who changed the file", "a/f", ["1", "2"], ["1", "", "2"], [["two", ["1", "2"]]], /a\/f: this list cannot name what differs [^\n]*; changed since by \S+ T-P0-02: two\n/],
+    ["the indentation is shown, and a name that git quotes is not", "a/fü", ["1", "2"], ["1", "  mine", "2"], [["two", ["1", "    mine", "2"]]], /a\/fü: missing since \S+ T-P0-02: two\n +\| {3}mine\n/],
+  ])("a stop, by the number of each line: %s", (_title, file, before, landing, later, lines) => {
+    const { gate } = landedBefore("T-P0-01: the repair", (made) => {
+      named(made, "T-P0-02: before", { [file]: text(...before) })
+      named(made, "T-P0-01: more", { [file]: text(...landing) })
+      for (const [title, contents] of later) named(made, `T-P0-02: ${title}`, { [file]: text(...contents) })
+    })
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(new RegExp(`(?:changed the same lines since, so nobody can tell|in ${file})\\n +${lines.source}Was it taken back`)) })
+  })
   it("a stop writes out five lines for each commit, and says how many more there are", () => {
     const many = (text: string) => Array.from({ length: 8 }, (_, i) => `${text} ${i}\n`).join("")
     const { gate } = landedBefore("T-P0-01: the repair", (made) => {
@@ -953,14 +976,15 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(git(primary, "rev-parse", "main")).toBe(theirs)
   })
   it("the stress part that still reads the worktree ends before the rebase, and a red one stops it", async () => {
-    const { dir, primary, work, gate, start, commit } = world({ "front/x": "1", ...DONE })
+    const { dir, primary, work, gate, start, said, commit } = world({ "front/x": "1", ...DONE })
     for (const file of ["first-is-enough", "hold-stress", "red-stress"]) writeFileSync(path.join(dir, file), "")
     expect(gate().status).toBe(0)
     const head = git(work, "rev-parse", "HEAD")
     const theirs = commit(primary, { "b/x": "1" })
     const child = start("--merge")
     const ended = new Promise((resolve) => child.on("exit", resolve))
-    await new Promise((resolve) => setTimeout(resolve, 2500))
+    await said("the rebase waits for its end")
+    await new Promise((resolve) => setTimeout(resolve, 1000))
     expect([child.exitCode, git(work, "rev-parse", "HEAD")]).toEqual([null, head])
     rmSync(path.join(dir, "hold-stress"))
     expect(await ended).toBe(3)

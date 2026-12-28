@@ -303,11 +303,11 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
 
   it("the stress part of the front suite: red before the landing it takes its branch out, red after it main is red", () => {
     const front: Branch = { task: A, commits: [{ "front/x": "1" }] }
-    // Four checks of a second in the queue: the stress part has ended before them.
+    // The last check in the queue waits until the stress part is known to be red.
     const long: Branch = { task: B, commits: [{ "q/x": "1" }] }
     const before = joint([front, long])
     for (const file of ["first-is-enough", "red-stress"]) writeFileSync(path.join(before.dir, file), "")
-    writeFileSync(path.join(before.dir, "slow"), "")
+    before.after("queued-4", [path.resolve(before.joint, git(before.joint, "rev-parse", "--git-path", "tsl-gate/front-stress.json")), '"ok":false'])
     const first = land(before, front, long)
     expect(first.out).toMatch(new RegExp(`OUT +${A}[^\\n]*front-stress is red`))
     expect(first.status).toBe(1)
