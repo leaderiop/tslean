@@ -108,3 +108,6 @@ Branch `tsl/O7-random-numbers`, 16d9b7a3e, on 93b9a729a.
 ### 2026-12-28T21:45Z · obj-O7 · the head to land
 - 15a08b647. At 16d9b7a3e `source-readers` and `guards` were red: the guard's own test started git without a limit. It reads the folders itself now, the same 2,714 files. a506a7f575ffdb1ad has read it; the approval holds.
 - All four quick checks are green, `source-rows` on 16d9b7a3e and the others on 15a08b647.
+
+### 2026-12-28T23:11Z · obj-O7 · the two rows in the rules of the gate
+- `tsl/O7-random-numbers-gate` 8ee924263, on main 9bf344040 with the three commits of T-P6-536 below; all eight commits unchanged in the range-diff. The new commit adds `random-numbers` to the readers of `spec/scripts/` and to the tests that list the test files (`scripts/lib/gate-rules.mjs`), as T-P6-494 asks. `gate-readers`, `gate-table`, `random-numbers`: 93 passed. `check-gate-readers`: ok.
