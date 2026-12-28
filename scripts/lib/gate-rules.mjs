@@ -77,6 +77,7 @@ export const DATA_READERS = [
   ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-build")]),
   [".reports/tsl/verify/", named("packages/cli/test", "model-stops")],
   ["spec/scripts/", named("tests", "check-dod-table pipe-11-lean-run random-numbers")],
+  ["scripts/", named("tests", "random-numbers")],
   ["stryker.config*", named("tests", "gate-readers long-run-options run-check run-check-known-failures step-lanes stryker-lean-skip")],
   ["stryker.config.skip.json", named("tests", "stryker-lean-skip")],
   ["stryker.config.vitest.mjs", named("tests", "stryker-lean-skip")],
