@@ -571,12 +571,12 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       if (h.kind !== "external") return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: null }
       const constant = h.constant
       // The same constant may be a hypothesis of one theorem and what another proves.
-      const id = `h:${constant ?? h.type}${h.inside === undefined ? "" : " (inside)"}`
+      const id = `h:${constant ?? h.type}${h.inside === undefined ? "" : " (inside)"}${h.alike === undefined ? "" : ` (${h.alike.number})`}`
       const def = constant === null ? undefined : hypDefs.get(constant)
       addRegister({
         id,
         kind: "external-hypothesis",
-        statement: `a hypothesis on opaque external(s) ${h.externals.map(externalName).join(", ")}: ${h.type}${h.inside === undefined ? "" : `; it may be inside ${h.inside} (not followed)`}`,
+        statement: `a hypothesis on opaque external(s) ${h.externals.map(externalName).join(", ")}: ${h.type}${h.inside === undefined ? "" : `; it may be inside ${h.inside} (not followed)`}${h.alike === undefined ? "" : `; not the same proposition as others with this name: it is the one of theorem ${h.alike.theorem}`}`,
         scope: "theorem",
         source: def === undefined ? null : { file: moduleFile(def.module), line: def.line, column: 1 },
       }, null, [])

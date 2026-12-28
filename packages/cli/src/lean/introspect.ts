@@ -166,16 +166,29 @@ structure Assumed where
   externals : Array Name
   type : String
   inside : Option Name := none
+  proposition : Array Expr
   deriving BEq
+
+/-- The proposition \`t\` whatever its variables are called and wherever they are bound: \`t\` itself, then the type of each variable,
+all with the variables as numbers, in the order in which they come up. Two hypotheses are the same exactly when these are. The
+printed text cannot tell: Lean leaves out implicit arguments and what is too deep. -/
+def proposition (t : Expr) : MetaM (Array Expr) := do
+  let mut state := collectFVars {} t
+  let mut types := #[t]
+  let mut i := 0
+  while i < state.fvarIds.size do
+    let type ← instantiateMVars (← state.fvarIds[i]!.getType)
+    types := types.push type
+    state := collectFVars state type
+    i := i + 1
+  return types.map (·.abstract (state.fvarIds.map .fvar))
 
 def assumed (o : Opaques) (binder : Name) (t : Expr) (inside : Option Name := none) : MetaM Assumed := do
   let env ← getEnv
   let constant := t.getAppFn.constName?.filter (inProofLib env)
-  let externals := opaquesOf env o (o.roots t)
-  -- The text is what tells two hypotheses apart, so one that Lean cannot print (it is too deep) says whose it is.
   let type ← tryCatchRuntimeEx (toString <$> PrettyPrinter.ppExpr t) fun _ =>
-    return s!"a part of the statement of {o.theorem_} about {String.intercalate ", " (externals.map toString).toList} that Lean cannot print"
-  return { binder := binder.eraseMacroScopes.toString, constant, externals, type, inside }
+    return s!"a part of the statement of {o.theorem_} that Lean cannot print"
+  return { binder := binder.eraseMacroScopes.toString, constant, externals := opaquesOf env o (o.roots t), type, inside, proposition := ← proposition t }
 
 /-! What a statement assumes of an opaque constant below its own binders (T-P6-454). \`claimed\` walks what the
 statement proves, \`value\` a value in it. An opaque constant is only mentioned there as long as every step is one of
@@ -357,6 +370,9 @@ def run : CommandElabM Unit := do
     | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
   logInfo m!"TSL_KERNEL {kernel.compress}"
   let mut hypDefs : NameSet := {}
+  -- By the name an assumption has in the register (its definition, else its text): the propositions that have it, each with the
+  -- first theorem that assumes it.
+  let mut named : Std.HashMap (String × Bool) (Array (Array Expr × Name)) := {}
   for n in names do
     let some ci := env.find? n | continue
     let some ranges ← findDeclarationRanges? n | continue
@@ -371,16 +387,27 @@ def run : CommandElabM Unit := do
       return acc ++ (← assumptions o body)
     for h in hyps do
       if let (false, some c) := (h.externals.isEmpty, h.constant) then hypDefs := hypDefs.insert c
+    let mut alike : Array (List (String × Json)) := #[]
+    for h in hyps do
+      if h.externals.isEmpty then
+        alike := alike.push []
+        continue
+      let key := ((h.constant.map toString).getD h.type, h.inside.isSome)
+      let there := named.getD key #[]
+      let at_ := (there.findIdx? (·.1 == h.proposition)).getD there.size
+      if at_ == there.size then named := named.insert key (there.push (h.proposition, n))
+      let first := (there[at_]?.map (·.2)).getD n
+      alike := alike.push (if at_ == 0 then [] else [("alike", Json.mkObj [("number", toJson (at_ + 1)), ("theorem", Json.str first.toString)])])
     let stmt := toString (← liftTermElabM <| ppExpr ci.type)
     let j := Json.mkObj [
       ("name", Json.str n.toString), ("module", Json.str mod), ("line", toJson ranges.range.pos.line),
       ("axioms", Json.arr (((axioms.map toString).qsort (· < ·)).map Json.str)),
-      ("hypotheses", Json.arr (hyps.map fun h => Json.mkObj ([
+      ("hypotheses", Json.arr ((hyps.zip alike).map fun (h, other) => Json.mkObj ([
         ("binder", Json.str h.binder),
         ("kind", Json.str (if h.externals.isEmpty then "premise" else "external")),
         ("constant", match h.constant with | some c => Json.str c.toString | none => Json.null),
         ("externals", strs h.externals),
-        ("type", Json.str h.type)] ++ match h.inside with | some c => [("inside", Json.str c.toString)] | none => []))),
+        ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
       ("about", strs (reach env ci.type.getUsedConstants)),
       ("reaches", strs (opaquesOf env o ci.type.getUsedConstants)),
       ("statement", Json.str stmt)]
@@ -418,6 +445,9 @@ export interface IntrospectedHypothesis {
   readonly type: string
   /** The constant that the walk does not follow, when the assumption is only possible: it may be inside it. */
   readonly inside?: string
+  /** Another proposition had this name first (the same definition, or the same text: Lean leaves out implicit arguments and what is too
+   * deep). This one is number `number` of them, and `theorem` is the first that assumes it. */
+  readonly alike?: { readonly number: number; readonly theorem: string }
 }
 
 export interface IntrospectedTheorem {

@@ -55,20 +55,17 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "f35fdc07bfed8a7f8ddc2cd2f0e8f8b636afea250933e26e4495e40dbb76076f"
+        "sha256": "f30c85865971e082342d876e5c76d0e168639127dae7907bbb9e1b879b7d2740"
       },
       "result": {
-        "exit": 1,
-        "diagnostics": [
-          {
-            "file": "<introspection>/Introspect.lean",
-            "line": 1,
-            "column": 0,
-            "severity": "error",
-            "message": "object file '{{repo}}/.lake/build/lib/lean/TsLeanCorpus.olean' of module TsLeanCorpus does not exist"
-          }
-        ],
-        "lines": []
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
+          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"propext\",\"sorryAx\"],\"hypotheses\":[],\"line\":7,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_claimed\",\"reaches\":[],\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 0)\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":10,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
+          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true}"
+        ]
       }
     },
     {

@@ -85,6 +85,23 @@ def deep {α : Type} (a : α) : (n : Nat) → Deep α n
   | n + 1 => deep a n
 theorem deep_mention : deep (safe one) 3 = deep (safe one) 3 := rfl
 ${["safe one", "secret"].map((e, i) => `set_option maxRecDepth 100000 in\ntheorem too_deep${i} : deep (${e}) 3000 = deep (${e}) 3000 := rfl\n`).join("")}`
+/** Pairs of propositions that Lean prints alike, and one proposition that stands in two theorems. */
+const NOTS = "¬ ".repeat(60)
+const ALIKE = `def Near (n : JsNum) : Prop := safe n = pure true
+theorem deep_a (h : ${NOTS}(safe one = pure true)) : True := trivial
+theorem deep_b (h : ${NOTS}(safe one = pure false)) : True := trivial
+theorem deep_c (h : ${NOTS}(secret = 1)) : True := trivial
+theorem implicit_a (h : A.safe (ε := Nat) one = pure true) : True := trivial
+theorem implicit_b (h : A.safe (ε := Unit) one = pure true) : True := trivial
+theorem definition_a (h : Near one) : True := trivial
+theorem definition_b (h : Near (.int 2)) : True := trivial
+theorem variable_a (a : Nat) (n : JsNum) (h : a = a → safe n = pure true) : True := trivial
+theorem variable_b (n : JsNum) (a : Int) (h : a = a → safe n = pure true) : True := trivial
+theorem two_in_one (h : A.safe (ε := Nat) one = pure true) (k : A.safe (ε := Unit) one = pure true) : True := trivial
+theorem inside_one : (A.safe (ε := Nat) one = pure true → 1 = 1) ∧ (A.safe (ε := Bool) one = pure true → 1 = 1) := ⟨fun _ => rfl, fun _ => rfl⟩
+theorem same_a (n : JsNum) (a : Nat) (h : a = a → safe n = pure true) : True := trivial
+theorem same_b (a : Nat) (h : a = a → safe one = pure true) (n : JsNum) (k : a = a → safe n = pure true) : True := trivial
+`
 const TWICE = `def Twice0 : Prop := Reads one
 theorem twice0 : Twice0 := rfl
 ${Array.from({ length: 14 }, (_, k) => `def Twice${k + 1} : Prop := Twice${k} ∧ Twice${k}\ntheorem twice${k + 1} : Twice${k + 1} := ⟨twice${k}, twice${k}⟩\n`).join("")}`
@@ -193,7 +210,7 @@ beforeAll(async () => {
   const dir = tempDir("tsl-statement-")
   const proofDir = join(dir, "proofs")
   mkdirSync(proofDir)
-  writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${TWICE}${DEEP}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
+  writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${TWICE}${DEEP}${ALIKE}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
   const out = join(dir, "report.json")
   // The generated library holds a private definition between `viaSafe` and `safe` (the translator writes none today):
   // Lean names it `_private.…`, so a search by name stops there.
@@ -255,9 +272,31 @@ describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () 
       return report.assumptions.find((a) => a.id === t.hypotheses[0]!.register)!.statement
     })
     expect(found).toEqual([
-      `a hypothesis on opaque external(s) ${SAFE.replace("TsLeanProject.External.", "")}: a part of the statement of HidProofs.too_deep0 about ${SAFE} that Lean cannot print; it may be inside Eq (not followed)`,
-      "a hypothesis on opaque external(s) HidProofs.secret: a part of the statement of HidProofs.too_deep1 about HidProofs.secret that Lean cannot print; it may be inside Eq (not followed)",
+      `a hypothesis on opaque external(s) ${SAFE.replace("TsLeanProject.External.", "")}: a part of the statement of HidProofs.too_deep0 that Lean cannot print; it may be inside Eq (not followed)`,
+      "a hypothesis on opaque external(s) HidProofs.secret: a part of the statement of HidProofs.too_deep1 that Lean cannot print; it may be inside Eq (not followed)",
     ])
+  })
+
+  it("two assumptions share an entry of the register only when they are the same proposition, however Lean prints them", () => {
+    const ids = (name: string): readonly string[] => theorem(name).hypotheses.filter((h) => h.kind === "external").map((h) => h.register!)
+    const entry = (id: string) => report.assumptions.filter((a) => a.id === id)
+    // Printed alike, and not the same.
+    for (const names of [["deep_a", "deep_b", "deep_c"], ["implicit_a", "implicit_b"], ["definition_a", "definition_b"], ["variable_a", "variable_b"]]) {
+      const found = names.flatMap(ids)
+      expect(found, names[0]).toHaveLength(names.length)
+      expect(new Set(found).size, names[0]).toBe(names.length)
+      for (const [i, id] of found.entries()) {
+        expect(entry(id)).toHaveLength(1)
+        if (i > 0) expect(entry(id)[0]!.statement).toContain(`not the same proposition as others with this name: it is the one of theorem HidProofs.${names[i]}`)
+      }
+    }
+    expect(entry(ids("deep_c")[0]!)[0]!.statement).toContain("external(s) HidProofs.secret: ")
+    expect(new Set(ids("two_in_one")).size).toBe(2)
+    expect(new Set(ids("inside_one")).size).toBe(2)
+    // The same, in whatever order the variables are bound.
+    expect(ids("two_in_one")).toEqual([...ids("implicit_a"), ...ids("implicit_b")])
+    expect(ids("same_a")).toEqual(ids("variable_a"))
+    expect(ids("same_b")).toContain(ids("variable_a")[0])
   })
 
   it.each(Object.entries(ROWS))("%s", (name, row) => {

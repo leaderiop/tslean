@@ -402,7 +402,11 @@ assumes. So an entry too many is possible, a missing one is not. What the walk
 does not follow (an inductive predicate, a structure, a predicate of the
 toolchain) is named by its entry: "it may be inside `C` (not followed)". The
 same holds of a statement whose walk does not end. Where Lean cannot print the
-proposition, its text names the theorem and the externals instead.
+proposition, its text names the theorem instead. Two assumptions share an entry
+of the register only when they are the same proposition: Lean compares the
+propositions, not their text, which leaves out implicit arguments and what is too
+deep. Another one with the same definition or text gets an entry of its own, with
+a number, that names the first theorem that assumes it.
 
 A value is computed, not assumed. A condition written as data
 (`(!a || b) = true`, `(bif a then m else n) = k`) is therefore no entry, and
