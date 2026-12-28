@@ -130,3 +130,15 @@ Slice 1 is 14, 49, 70, 71, 73, 84, the shared test and the guard for Lean files.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T20:07Z · obj-O2 · claimed → claimed (slice 1 is ready for review)
+- Did: branch `tsl/T-P6-557-silent-check-steps`, 8d20e89d2, one commit on 6dc16fef9 (T-P6-558). check-determinism (with and without `--tsir`), check-assumptions, check-front-hygiene, check-translate-imports and gen-lean-grids are red when they looked at nothing. Three tests: tests/check-steps-fail (25 steps, each with each of its calls failing and killed), tests/check-steps-empty (a planted fault and an empty tree for the five), tests/lean-files-are-built.
+- Acceptance: the decisions stand above. `node scripts/affected-tests.mjs --run` on this change → exit 0, 13 test files, 0 unexpected failures (three known rows of ../qadi); assumption-lint and front-hygiene tests green; tsc 0. On the repository: hygiene, translate-imports, assumptions, determinism --tsir, grids → 0
+- Baseline-only: no
+- Probes: each of the five checkers put back → its rows are red. Step 72 without `--check` and step 76 that swallows a killed audit → both red
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commit above; full check deferred (§9.2)
+- Deviations: check-determinism.mjs loses a branch for `--tsir` that could never be reached and would have ended with 0.
+- Open: step 14 itself was not run on the whole corpus, only on small fixtures. One test file that reaches these scripts only through another script is left to the gate.
+- Next: slice 2, when T-P6-555, 473, 472 and 515 have given up their files.
