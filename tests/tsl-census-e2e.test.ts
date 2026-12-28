@@ -175,5 +175,9 @@ describe("measureE2e on a real project (T-P2-12)", () => {
     const stale = await measureE2e({ tsconfig: join(dir, "tsconfig.json"), cacheDir: join(dir, "cache"), namespace: "TsLeanCensusTest", header: { corpus: "test" }, runCli: crashing })
     expect(stale.census).toBeNull()
     expect(stale.problems).toEqual(["verify wrote no report (exit 1): ts-lean internal error: invalid tsl-report/0"])
+    // An error of the translator itself (exit 4, T-P6-464) is no figure, though the report is written.
+    const broken = (args: readonly string[]) => (args[0] === "verify" ? { status: 4, stdout: "", stderr: "ts-lean internal error: TSL-E599 v:a.ts#f: planted" } : cliRun(args))
+    const none = await measureE2e({ tsconfig: join(dir, "tsconfig.json"), cacheDir: join(dir, "cache"), namespace: "TsLeanCensusTest", header: { corpus: "test" }, runCli: broken })
+    expect(none).toMatchObject({ census: null, problems: ["verify met an error of ts-lean (exit 4): ts-lean internal error: TSL-E599 v:a.ts#f: planted"] })
   }, 900000)
 })

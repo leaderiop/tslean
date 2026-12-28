@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { defectLog } from "../../translate/test/support/no-defects.ts"
 import { plant } from "../../translate/test/support/planted.ts"
@@ -12,6 +13,7 @@ import { runVerify } from "../src/commands/verify.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
+import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
 import { REPO } from "./support/verify-run.ts"
 
@@ -96,6 +98,27 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
 
   it("drt compares nothing and ends with 4", async () => {
     expect(await met(EQ, () => runDrtCommand(["--root", REPO, "--no-build", "--out", join(root, "drt")]))).toEqual({ code: 4, err: [said(EQ)], out: [] })
+  })
+
+  it("the oracle of a program says it", async () => {
+    const { modules } = readTsirGoldens(TSIR)
+    const { err } = await met(BROKEN, async () => {
+      expect(buildProgramOracle(toolchain, { modules, repository: REPO }, join(root, "oracle"))).toHaveProperty("unavailable")
+      return 0
+    })
+    expect(err).toEqual([said(BROKEN)])
+  })
+
+  it.each([
+    ["gen-corpus-lean.mjs", "buildCorpus", EQ],
+    ["check-corpus-sourcemaps.mjs", "checkCorpusSourceMaps", EQ],
+    ["gen-loop-examples.mjs", "buildEmittedLoops", "v:packages/translate/test/fixtures/loops/input.ts#sumBelow"],
+  ])("%s takes no text of a program with one", { timeout: 60_000 }, async (script, build, id) => {
+    const run = (await import(pathToFileURL(join(REPO, "scripts", script)).href))[build] as () => unknown
+    await met(id, async () => {
+      await expect((async () => run())()).rejects.toThrow(`TSL-E599 ${id}: a defect of ts-lean, not of the program: planted`)
+      return 0
+    })
   })
 
   it("analyze ends with 4, the defect said once though two translations have it", async () => {

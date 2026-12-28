@@ -19,7 +19,7 @@
 
 import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { resolve } from "node:path"
-import { summarize, translate, verifySourceMap } from "../packages/translate/src/index.ts"
+import { summarize, translate, verifySourceMap, withoutDefects } from "../packages/translate/src/index.ts"
 import { decodeTsirModule, idModule } from "../packages/tsir/src/index.ts"
 
 const GOLDEN_DIR = "fixtures/golden/tsir"
@@ -59,9 +59,8 @@ export function checkCorpusSourceMaps() {
     }
   })
   // Every Lean name, file and line is the translation's (`modules`, `declarations`): this script spells none.
-  const translation = translate(goldens.filter((mod) => mod.path.startsWith("apps/")), { root: CORPUS_ROOT })
+  const translation = withoutDefects(translate(goldens.filter((mod) => mod.path.startsWith("apps/")), { root: CORPUS_ROOT }))
   if (translation.projectRefusals.length > 0) throw new Error(`check-corpus-sourcemaps: the golden modules are refused: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
-  if (translation.defects.length > 0) throw new Error(`check-corpus-sourcemaps: TSL-E599 ${translation.defects.map((d) => `${d.id}: ${d.detail}`).join("; ")}`)
   for (const mod of goldens) {
     if (!mod.path.startsWith("apps/")) continue
     const identity = translation.modules.get(mod.path)

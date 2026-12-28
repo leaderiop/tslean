@@ -63,7 +63,8 @@ export function translate(modules) {
   const [{ path, text }] = modules
   if (text.includes("!fatal")) process.exit(7)
   if (text.includes("!untranslatable")) throw new Error("no Lean")
-  return { files: { "Root.lean": "-- lean\\n" + text }, declarations: new Map([[path, { status: "translated", by: new Map([["size", 1n]]), zero: -0 }]]), projectRefusals: [] }
+  const defects = text.includes("!defect") ? [{ id: path, error: new Error("a defect") }] : []
+  return { files: { "Root.lean": "-- lean\\n" + text }, declarations: new Map([[path, { status: "translated", by: new Map([["size", 1n]]), zero: -0 }]]), projectRefusals: [], defects }
 }
 `
 
@@ -444,6 +445,11 @@ describe("a result that cannot be trusted is not stored", () => {
     edit(`${A}/input.ts`, "!throw", "!untranslatable")
     expect((await compare()).changed[0]?.parts.at(-1)).toMatchObject({ kind: "Lean", to: null })
     expect(await ran()).toEqual([0, 0])
+  })
+
+  it("a translation with an error of the translator is no answer: the error is (T-P6-464)", async () => {
+    edit(`${A}/input.ts`, "a cat", "!defect")
+    expect((await compare()).changed[0]?.parts.slice(-2).map(({ kind, name, to }) => [kind, name, to])).toEqual([["outcome", "translate", 'translate throws Error {"name":"Error","message":"a defect"}'], ["Lean", "translate", null]])
   })
 
   const DIED = "front ends its process (its process ended with 7: )"

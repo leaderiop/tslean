@@ -133,6 +133,7 @@ async function measureLibrary(repoRoot, name, scratch) {
   const verify = GENERALITY_GROUPS.scored.includes(name) ? verifyLibrary(repoRoot, name, project, scratch) : null
   console.log(`  ${name}: ${stdout.slice(jsonEnd + 1).trim()}`)
   const { readTsirGoldens, leanCorpusTranslation } = await import(`file://${path.join(repoRoot, "packages/cli/src/corpus.ts")}`)
+  const { withoutDefects } = await import(`file://${path.join(repoRoot, "packages/translate/src/index.ts")}`)
   // T-P6-59: the located realm reliances of this extraction (its own manifest, not verify's).
   const { realmReliances } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
   let translation = null
@@ -140,7 +141,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     const golden = readTsirGoldens(outDir)
     const { translation: t } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: LEAN_ROOT })
     // An error of the translator itself is no result to count: it can depend on the machine (T-P6-464).
-    if (t.defects.length > 0) throw t.defects[0].error
+    withoutDefects(t)
     translation = [...t.declarations.values()].map((d) =>
       d.status === "emitted" ? { id: d.id, kind: d.kind, status: "emitted" } : { id: d.id, kind: d.kind, status: "refused", code: d.code, detail: d.detail },
     )

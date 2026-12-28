@@ -29,7 +29,7 @@ import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { ProjectRefused, formatDiagnostic } from "../packages/cli/src/corpus.ts"
 import { extractTypeValid } from "../packages/cli/src/pipeline/extract.ts"
-import { translate } from "../packages/translate/src/index.ts"
+import { translate, withoutDefects } from "../packages/translate/src/index.ts"
 
 const REL = "packages/translate/test/fixtures/loops/input.ts"
 const TSCONFIG = "packages/translate/test/fixtures/loops/tsconfig.json"
@@ -59,9 +59,8 @@ export async function buildEmittedLoops() {
   if (refused.length > 0) throw new Error(`gen-loop-examples: refused declarations: ${refused.map((o) => o.decl).join(", ")}`)
   const mod = program.modules.find((m) => m.path === REL)
   if (mod === undefined) throw new Error(`gen-loop-examples: ${REL} not extracted`)
-  const translation = translate([mod], { root: ROOT })
+  const translation = withoutDefects(translate([mod], { root: ROOT }))
   if (translation.projectRefusals.length > 0) throw new Error(`gen-loop-examples: refused: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
-  if (translation.defects.length > 0) throw new Error(`gen-loop-examples: TSL-E599 ${translation.defects.map((d) => `${d.id}: ${d.detail}`).join("; ")}`)
   const translated = afterHeader(translation.files[translation.modules.get(REL).file])
   const externals = translation.files[`${ROOT}/External.lean`]
   const shapes = translation.files[`${ROOT}/Shapes.lean`]
@@ -254,4 +253,4 @@ async function main() {
   return problems.length === 0 ? 0 : 1
 }
 
-process.exitCode = await main()
+if (import.meta.main) process.exitCode = await main()

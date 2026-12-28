@@ -28,3 +28,10 @@ export function defectOf(id: string, module: string, error: unknown): Defect {
     : `a defect of ts-lean, not of the program: ${what}`
   return { id, module, detail, error }
 }
+
+/** `translation` for a reader that keeps what it reads, a committed file or a figure: it takes none with a defect. */
+export function withoutDefects<T extends { readonly defects: readonly Defect[] }>(translation: T): T {
+  const { defects } = translation
+  if (defects.length > 0) throw new Error(`TSL-E599 ${defects.map((d) => `${d.id}: ${d.detail}`).join("; ")}`, { cause: defects[0]!.error })
+  return translation
+}

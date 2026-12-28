@@ -30,6 +30,7 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
+import { withoutDefects } from "../packages/translate/src/index.ts"
 import { CORPUS } from "../packages/cli/src/pipeline/layout.ts"
 
 const CORPUS_ROOT = CORPUS.leanRoot
@@ -52,7 +53,7 @@ export function buildCorpus({ reverse = false } = {}) {
   }
   const { files: generated, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { reverse, root: CORPUS_ROOT })
   // The corpus is committed: an error of the translator itself is no part of it (T-P6-464).
-  if (translation.defects.length > 0) throw new Error(`gen-corpus-lean: TSL-E599 ${translation.defects.map((d) => `${d.id}: ${d.detail}`).join("; ")}`)
+  withoutDefects(translation)
   const files = {}
   for (const [rel, content] of Object.entries(generated)) {
     files[rel === ROOT_FILE ? rel : rel.slice(`${CORPUS_ROOT}/`.length)] = content
