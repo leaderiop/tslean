@@ -26,6 +26,7 @@ touches:
   - "packages/front/test/untagged-record-union.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "stryker.config.skip.json"
   - "packages/front/test/fixtures/panic-survivors/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/009-discriminated-unions.md"
