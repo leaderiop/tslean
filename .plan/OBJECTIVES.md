@@ -403,6 +403,7 @@ Cases:
 - T-P6-555 — A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat
 - T-P6-556 — The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring; none is ever missing
 - T-P6-557 — Each script that no test names has a test, a guard, or a reason why it needs none (after T-P6-551)
+- T-P6-558 — A gate that ran nothing says so, with an exit code that is not green
 
 Found on the way (one line each: the program, what happens, what should happen):
 - Beside each assumption and each premise of a theorem the report should say that nobody checked whether it can hold, and that a theorem with a false one says nothing: `(h : safe 1 = false)` is listed as an assumption and the theorem is PROVEN, with no such word (row `false_in_itself` of T-P6-454). A possible second step, not promised: find a false one by itself, for example with a witness of the DRT.
