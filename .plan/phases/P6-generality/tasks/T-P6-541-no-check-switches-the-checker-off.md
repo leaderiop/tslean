@@ -3,7 +3,7 @@ id: T-P6-541
 title: "A project with `noCheck` in its tsconfig is not type-checked, and is accepted"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T18:17Z
 size: S
@@ -46,3 +46,11 @@ A project whose types nobody checked is refused, also when the tsconfig says so.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T18:33Z · obj-O1-rev-262 · claimed → review, 800df28ce
+- `tsl/T-P6-541-no-check`, one commit on 00596df6c of T-P6-538 (CCR-EL-530).
+- **The rule:** `noCheck` with the value `true`, as TypeScript resolves the options, gives one `TSL-E002` at the tsconfig, after those of the strict family. `TSL-E002` and not `TSL-E008`: the cause is an option, and `TSL-E008` is located at a pragma in a source.
+- **Rows:** in the tsconfig, through one and through two `extends`, off, off over an extended one that is on (then the checker's TS2322 comes), and beside a strict flag that is off.
+- **Counted:** no JSON file that git tracks sets `noCheck`, the tsconfigs of the libraries among them.
+- **Run:** `project.test.ts` and `program-config.test.ts` 50 of 50; two hand mutants killed; the quick checks `source-readers`, `source-rows`, `guards`, `static-steps`; four checks of `spec/scripts`; tsc of the packages.
+- **Not run:** the other front tests, the census of the libraries, compare-outputs.

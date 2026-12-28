@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 201 |
-| `claimed` | 35 |
+| `claimed` | 34 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 14 |
+| `review` | 15 |
 | `done` | 778 |
 | `dropped` | 24 |
 | **total** | **1068** |
@@ -1014,7 +1014,7 @@ Sizes: S = 484, M = 429, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-538](phases/P6-generality/tasks/T-P6-538-a-project-that-allows-javascript.md) | A project with `allowJs` is refused for the JavaScript files it holds, not for the setting | front | S |  | T-P6-04, T-P6-37 |  | `review` | obj-O1-rev-262 |
 | [T-P6-539](phases/P6-generality/tasks/T-P6-539-a-file-of-the-program-that-require-loads.md) | `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2 | front | S | ★ | T-P6-522 |  | `claimed` | obj-O1 |
 | [T-P6-540](phases/P6-generality/tasks/T-P6-540-the-wait-for-a-stopped-thread-counts-that-thread.md) | The wait for a stopped thread counts the processor time of that thread, not of the whole process | drt | S |  | — |  | `review` | obj-O2 |
-| [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `claimed` | obj-O1-rev-262 |
+| [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `review` | obj-O1-rev-262 |
 | [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `claimed` | obj-O1-rev-262 |
 | [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | translate | M | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `todo` | — |
