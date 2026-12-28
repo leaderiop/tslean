@@ -17,6 +17,7 @@ touches:
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/stand-back.mjs"
+  - ".plan/PROTOCOL.md"
   - "vitest.config.ts"
   - "scripts/check-steps/README.md"
   - "tests/heavy-queue.test.ts"
