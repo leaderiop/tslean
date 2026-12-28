@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 193 |
-| `claimed` | 45 |
+| `claimed` | 44 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 15 |
+| `review` | 16 |
 | `done` | 719 |
 | `dropped` | 24 |
 | **total** | **1011** |
@@ -954,7 +954,7 @@ Sizes: S = 451, M = 407, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M | ★ | — |  | `todo` | — |
 | [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `todo` | — |
 | [T-P6-480](phases/P6-generality/tasks/T-P6-480-data-files-the-gate-knows.md) | The gate knows no rule for the goldens and other data files, so one changed golden asks for every check | process | S |  | — |  | `review` | obj-O1-rev-262 |
-| [T-P6-481](phases/P6-generality/tasks/T-P6-481-library-files-are-not-fetched.md) | Opening a project fetches the syntax tree of every library file and throws it away | front | S | ★ | T-P6-477 |  | `claimed` | obj-O3-375 |
+| [T-P6-481](phases/P6-generality/tasks/T-P6-481-library-files-are-not-fetched.md) | Opening a project fetches the syntax tree of every library file and throws it away | front | S | ★ | T-P6-477 |  | `review` | obj-O3-375 |
 | [T-P6-482](phases/P6-generality/tasks/T-P6-482-full-temporary-folder.md) | A full temporary folder looks like a red test | process | S |  | — |  | `claimed` | obj-O3-375 |
 | [T-P6-483](phases/P6-generality/tasks/T-P6-483-a-hanging-command-ends-red.md) | A command that hangs in a test holds the run for good: the blocking call has no limit, and the row's own limit cannot speak | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-484](phases/P6-generality/tasks/T-P6-484-the-parts-of-a-large-union.md) | Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records | front | S |  | T-P6-476 |  | `claimed` | obj-O7 |
