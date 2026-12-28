@@ -107,3 +107,16 @@ The report says of each function where the model may stop and why, and says of n
 - Deviations: 1. `packages/front/src/trust.ts` is unchanged. The TSIR note says what a caller may give, which is true; `verify` adds to the register entry which numbers the model holds. A change of the note would change the hash of 14 goldens and make the DRT evidence stale. 2. `stops` has two reasons more than the rule: `outside` (a built-in without a model) and `given` (a function it is given).
 - Open: `unsupported` is one word for two things, a value that is not of its TypeScript type (a narrowing) and one that an operation has no model for; the text says "a value that the model does not take".
 - Next: a scan by name misses private definitions: `Math.floor` stops in one. `closure`, which finds `deps` and `opaques`, still goes by name.
+
+### 2026-12-28T02:35Z · obj-O9 · rework after the review of b0ac7ffd0, ready for a second reading
+- Did: one rule replaces the list of forms. Lean reads the whole type of a declaration: the parameters, and what the result takes later (a returned function, a record, a list, a type definition, the services of an `Effect`). A function of the program that is supplied there may stop, and each call of one is a place (`db.findUser`, `g`). A type that cannot be followed gives `not-determined`.
+- `stops` is `null` where a function was not judged, and `validateReport` and `check-report-claims` refuse anything else there. `unsupported` reads "a case that the model does not cover". `Date.parse` no longer speaks of a given function, and a destructured parameter is `parameter 2`.
+- Branch: `tsl/T-P6-429-on-454`, head a8a5a9bdc, tree 1d75a67b5dcc5efa8d9d76d5fc329d4da1bcab5c, on 61108dd0c of T-P6-454. Rebased on main when T-P6-454 is in. The old branch `tsl/T-P6-429` is kept.
+- Rows: 11 of the first 14 new rows were red before the repair: the seven forms, an optional `g`, `Date.parse`, two destructured parameters.
+- Acceptance: 29 test files, every one that imports the changed code, builds a report or reads the corpus report → 923 passed. `tsc`, `check-ccr`, `check-lean-seam`, `check-front-hygiene`, `check-translate-imports` → exit 0. No whole suite: the gate runs them.
+- Corpus (this replaces 112 and 79): 117 functions may stop and 74 cannot; 292 places, 10 without a line. New against b0ac7ffd0: `activate`, `lookupName`, `signatureCount`, `Directory.findUser`, `SignatureHistory.signaturesFor`; `checkout` was marked already and lists `gw.charge` now.
+- Theorems with the boundary `model-fault`: 732 at a6dd9e483, 529 now, none new. Each declaration that the 203 are about is judged unable to stop. The theorems about `activate`, `lookupName` and `signatureCount` have theirs.
+- What "cannot stop" rests on: the DRT runs 49 of the 74, and none had a case outside the model. It does not run the other 25 (not exported, or a type without a codec), so there the claim rests on the Lean definition alone.
+- Probes: 21 mutants. 19 were killed. `stop-only-fault` showed a condition without effect (`JsResult` unfolds to `JsFault`), which is removed. `count-instances` got a row and is killed.
+- Not covered by a row from a real build: a type that cannot be followed. No TypeScript that is accepted today gives one; the join has a test of its own for it.
+- Flakes: none
