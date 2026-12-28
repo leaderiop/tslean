@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 200 |
-| `claimed` | 36 |
+| `todo` | 199 |
+| `claimed` | 37 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1000,7 +1000,7 @@ Sizes: S = 475, M = 425, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-524](phases/P6-generality/tasks/T-P6-524-one-file-one-verdict.md) | A real red of one test file makes the daily check call the records of other files wrong | process | S | ★ | — |  | `claimed` | obj-O3-375 |
 | [T-P6-525](phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md) | Two DRT rows about waiting processes are right on a loaded machine too | drt | S |  | — |  | `claimed` | obj-O2 |
 | [T-P6-526](phases/P6-generality/tasks/T-P6-526-more-test-files-at-a-time.md) | A check takes more than 8 test files at a time while the machine is idle, if that costs no flake and no processor seconds | process | M | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
-| [T-P6-527](phases/P6-generality/tasks/T-P6-527-the-start-of-the-oracle-is-no-verdict.md) | An oracle that starts slowly is not reported as a program without an end | drt | S |  | — |  | `todo` | — |
+| [T-P6-527](phases/P6-generality/tasks/T-P6-527-the-start-of-the-oracle-is-no-verdict.md) | An oracle that starts slowly is not reported as a program without an end | drt | S | ★ | — |  | `claimed` | obj-O2 |
 | [T-P6-528](phases/P6-generality/tasks/T-P6-528-the-guard-refuses-a-failure-without-a-name.md) | The guard refuses a test row that takes any failure of the model; the last three files name theirs | translate | S |  | T-P6-518, T-P6-503, T-P6-498, T-P6-350, T-P6-351, T-P6-353 |  | `todo` | — |
 | [T-P6-529](phases/P6-generality/tasks/T-P6-529-the-list-of-types-is-ours-not-the-checkers.md) | The sequence of a module's types, and the fault a refused type names first, do not follow the checker's order | front | S |  | T-P6-504 |  | `todo` | — |
 | [T-P6-530](phases/P6-generality/tasks/T-P6-530-ranks-of-a-chain-of-types.md) | The generator of test values goes over all types once for each type of a chain, so a long chain of types takes minutes and turns gates red | drt | S | ★ | T-P6-484 |  | `in-progress` | obj-O7 |
