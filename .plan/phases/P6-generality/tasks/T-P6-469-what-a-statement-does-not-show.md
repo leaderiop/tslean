@@ -18,6 +18,8 @@ touches:
   - "docs/getting-started.md"
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
+  - "packages/cli/src/caller-inputs.ts"
+  - "packages/cli/src/node-comparison.ts"
   - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
 adrs: []
@@ -36,8 +38,13 @@ ccr: CCR-EL-496
 **B. The evidence of "cannot stop".** Where no comparison with Node was made of a function, its row says so and why.
 **C. The statement.** A reader of a PROVEN statement sees every meaning that the proof library, and not Lean or the translated program, gave to it.
 
+**D. The names.** A name in a statement is what Lean's parser reads back from the printed text; any other name is a finding.
+
 ## Why
 T-P6-465 prints a statement with Lean's own notation. Lean's notation leaves out instances and coercions. A library that declares `instance : LE Nat := ⟨fun _ _ => True⟩` proves `f n ≤ 5` for every `f`, and the report shows the text of the true claim. `OfNat`, `HAdd`, `BEq`, `Coe` and implicit arguments hide the same way.
+
+
+The review of T-P6-465 found a definition of the name `False      »`, equal to `True`: `P.raw : False      »` was PROVEN (added by the coordinator, 2026-12-28; names that read back and still deceive are T-P6-473).
 
 ## Read first
 - `packages/cli/src/lean/introspect.ts`; `spec/components/013-tsl-report.md` §3 *What a proof library can change*
@@ -52,6 +59,7 @@ T-P6-465 prints a statement with Lean's own notation. Lean's notation leaves out
 - [ ] A: the trial (program, theorem, result in Node, report) is in the handoff; its rows are red before the change
 - [ ] B: a row for a function that is not exported, one without a codec, and one that was compared
 - [ ] Rows with a real `verify`: a library's `LE Nat`, `OfNat Nat 5`, `HAdd`, a coercion, an implicit argument; and a library with none of them
+- [ ] D: the row of the review, a bound variable, a field and a namespace with such a name; honest names of every kind stay without a finding
 - [ ] The paragraph of the spec that says it is not covered is replaced
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
