@@ -45,6 +45,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { loadsStarter, STARTERS } from "./lib/command-starters.mjs"
 import { loadedBy } from "./lib/module-loads.mjs"
 
 const MODULE_DIR = "packages/cli/src/lean"
@@ -85,26 +86,28 @@ const isForeignTest = (file) => /^packages\/(?!cli\/)[^/]+\/test\//.test(file)
 const CLI_SOURCE = /packages\/cli\/src|cli\/src\//
 
 const ELAN_PATH = /\.elan["'`,\s/\\]{1,8}bin/
-const SPAWN_LAKE = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(\s*["'`](?:lake|lean)(?=[\s"'`])/g
+const STARTER = `(?:${STARTERS.join("|")})`
+const SPAWN_LAKE = new RegExp(`\\b${STARTER}\\s*\\(\\s*["'\`](?:lake|lean)(?=[\\s"'\`])`, "g")
 
 /** A spawn whose command is a variable or call named for lake/lean (`spawnSync(LAKE, …)`, a spawn of `lake.path`, of
  * `lakeBin` or of the `.path` of `resolveLake()`): the same private adapter spelled without the literal name. Scanned
  * in every file outside the module, `packages/`, `scripts/`, `spec/scripts/` and `tests/` alike (T-PIPE-11). */
-const SPAWN_LAKE_VAR = /\b(?:spawn|spawnSync|execSync|execFile|execFileSync|fork)\s*\(\s*([A-Za-z_$][\w$.]*(?:\(\s*\))?[\w$.]*)\s*[,)]/g
+const SPAWN_LAKE_VAR = new RegExp(`\\b(?:${STARTERS.filter((name) => name !== "exec").join("|")})\\s*\\(\\s*([A-Za-z_$][\\w$.]*(?:\\(\\s*\\))?[\\w$.]*)\\s*[,)]`, "g")
 const LAKE_NAME = /\blake|lake\b|\blean\b/i
 
 /** Spellings the two scans above cannot see by name (T-PIPE-06 review; in every file outside the module since
  * T-PIPE-12): an aliased import of a
  * spawn function (`import { spawnSync as run }`), `execa`/`Bun.spawn`, a literal `"lake"`/`"lean"` as the first
- * argument of a call in a file that reaches `child_process`, and the resolved binary's `.path`
+ * argument of a call in a file that reaches `child_process` or the helper of the tests, and the resolved binary's `.path`
  * leaving the module (`resolveLake().path`, which is the only other way to hold the binary). A path built from the
  * `lean/` directory (`path.join("lean", …)`, {@link PATH_BUILDER}) is not a command. */
-const SPAWN_IMPORT_ALIAS = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s+as\s+([A-Za-z_$][\w$]*)/g
+const SPAWN_IMPORT_ALIAS = new RegExp(`\\b${STARTER}\\s+as\\s+([A-Za-z_$][\\w$]*)`, "g")
 const OTHER_SPAWNERS = /\b(?:execa|execaSync|execaCommand|Bun\.spawn|Bun\.spawnSync)\s*\(\s*\[?\s*([^,)\]]*)/g
 const LITERAL_FIRST = /([\w$.]*[\w$])\s*\(\s*["'`](?:lake|lean)["'`]\s*,/g
 const PATH_BUILDER = /^(?:path\.)?(?:join|resolve)$/
 const LAKE_PATH_LEAK = /\bresolveLake\s*\([^)]*\)\s*\.\s*path\b/g
-const REACHES_SPAWN = /child_process|\bexeca\b|\bBun\.spawn/
+const OTHER_MODULES = /child_process|\bexeca\b|\bBun\.spawn/
+const reachesSpawn = (text) => loadsStarter(text) || OTHER_MODULES.test(text)
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length
 
@@ -150,7 +153,7 @@ export function findViolations(root, files) {
         for (const m of text.matchAll(re)) if (LAKE_NAME.test(m[1]) || /^["'`](?:lake|lean)\b/.test(m[1].trim())) L1(m.index, `spawns \`${m[1].trim()}\` through the alias \`${alias[1]}\``)
       }
       for (const m of text.matchAll(OTHER_SPAWNERS)) if (LAKE_NAME.test(m[1])) L1(m.index, `spawns \`${m[1].trim()}\` (the lake/lean binary)`)
-      if (REACHES_SPAWN.test(text)) for (const m of text.matchAll(LITERAL_FIRST)) if (!PATH_BUILDER.test(m[1])) L1(m.index, "passes the literal lake/lean as a command")
+      if (reachesSpawn(text)) for (const m of text.matchAll(LITERAL_FIRST)) if (!PATH_BUILDER.test(m[1])) L1(m.index, "passes the literal lake/lean as a command")
       for (const m of text.matchAll(LAKE_PATH_LEAK)) L1(m.index, "takes the resolved lake binary's `.path` out of the module")
     }
     for (const { spec, line } of specifiers(text)) {

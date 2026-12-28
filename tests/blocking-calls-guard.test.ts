@@ -1,6 +1,12 @@
-import { globSync, readFileSync } from "node:fs"
+import * as childProcess from "node:child_process"
+import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { parseAst } from "vitest/node"
+import { findViolations } from "../scripts/check-lean-seam.mjs"
+import { BLOCKING as BLOCKING_NAMES, loadsStarter, NODE_STARTERS, STARTERS, TEST_STARTERS } from "../scripts/lib/command-starters.mjs"
+import * as helper from "./support/run-command.mjs"
 
 /**
  * T-P6-483: no test starts a command with a blocking call that has no limit. The limit of a row is a timer of the process that such a call blocks,
@@ -55,7 +61,7 @@ const LEFT: Readonly<Record<string, number>> = {
   "tests/worker-result.test.ts": 3,
 }
 
-const BLOCKING = new Set(["spawnSync", "execFileSync", "execSync"])
+const BLOCKING = new Set<string>(BLOCKING_NAMES)
 const HELPER = "tests/support/run-command.mjs"
 const TESTS = ["tests/**/*.{ts,mts,mjs,js}", "packages/*/test/**/*.{ts,mts,mjs,js}", "features/**/*.{ts,mts,mjs,js}"]
 
@@ -202,4 +208,38 @@ describe("a command that a test starts has a limit (T-P6-483)", () => {
     ["a key of that name", `const fake = { spawnSync: () => 1 }\nexport { fake }`],
     ["a call that does not block", `import { spawn } from "node:child_process"\nspawn("a", [])`],
   ])("not meant: %s", (_, source) => expect(unlimited(source)).toEqual([]))
+})
+
+describe("the functions that start a command are in one list (T-P6-508)", () => {
+  /** A class is no function that is called, and a name with `_` is Node's own. */
+  const functionsOf = (module: object): readonly string[] =>
+    Object.entries(module).filter(([name, value]) => typeof value === "function" && !name.startsWith("_") && !/^class\b/.test(Function.prototype.toString.call(value)) && name !== "ChildProcess").map(([name]) => name).filter((name) => name !== "default").sort()
+
+  it("the list has each function of node:child_process and of the helper of the tests: one that is missing is seen by no check that uses it", () => {
+    expect([...NODE_STARTERS].sort()).toEqual(functionsOf(childProcess))
+    expect([...TEST_STARTERS].sort()).toEqual(functionsOf(helper))
+    expect([...BLOCKING].sort()).toEqual(functionsOf(childProcess).filter((name) => name.endsWith("Sync")))
+  })
+
+  it("a file that loads one of the two modules is recognised, and one that only speaks of them is not", () => {
+    for (const load of [`import { spawn } from "node:child_process"`, `const { exec } = require('child_process')`, `import { outputOf as run } from "../../../tests/support/run-command.mjs"`]) expect(loadsStarter(load), load).toBe(true)
+    for (const text of ["/** Uses node:child_process. */", `import { x } from "./my-run-command.mjs"`]) expect(loadsStarter(text), text).toBe(false)
+  })
+
+  it.each([...STARTERS])("the seam check sees a lake that is started with %s", (name) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-starters-"))
+    try {
+      const at = (source: string): readonly string[] => {
+        writeFileSync(path.join(dir, "a.test.ts"), source)
+        return findViolations(dir, ["a.test.ts"]).filter((line) => line.startsWith("a.test.ts"))
+      }
+      expect(at(`${name}("lake", ["build"])\n`)).toEqual([expect.stringMatching(/^a\.test\.ts:1: L1 spawns `lake` by name/)])
+      expect(at(`import { ${name} as start } from "x"\nstart(${JSON.stringify("lean")}, [])\n`)).toEqual([expect.stringContaining("through the alias `start`")])
+      // `RegExp.exec(lake)` has the name of one of them.
+      expect(at(`${name}(lake, ["build"])\n`)).toEqual(name === "exec" ? [] : [expect.stringMatching(/^a\.test\.ts:1: L1 spawns `lake` \(/)])
+      expect(at(`${name}("git", ["log"])\n`)).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

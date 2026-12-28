@@ -14,6 +14,7 @@ import path from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { CI_EXCLUDED_TESTS, CI_SKIP_REASON, CI_SKIPPED_STEPS, DEFERRED_EXCLUDED_TESTS, MUTATION_DEFERRED, checkProfile, excludedTests, skipLine, skipsStep } from "../scripts/lib/check-profile.mjs"
 import { run as mutationGate } from "../scripts/check-steps/65-mutation.mjs"
+import { loadsStarter } from "../scripts/lib/command-starters.mjs"
 import { ECHO_LINE_MAX, capMarker, lineCapper } from "../scripts/lib/line-cap.mjs"
 import { TEST_INCLUDE } from "../vitest.config.ts"
 import { useCompileCache } from "./support/compile-cache.ts"
@@ -104,19 +105,34 @@ describe("the listed set (the audit of T-P4-22)", () => {
     for (const file of [...CI_EXCLUDED_TESTS, ...DEFERRED_EXCLUDED_TESTS]) expect(existsSync(path.join(ROOT, file)), file).toBe(true)
   })
 
+  const launches = (source: string): boolean =>
+    // the text of the command itself: no test file has it that does not start it
+    /@stryker-mutator\/core\/bin\/stryker|["']stryker["'],\s*["']run["']/.test(source) ||
+    /\b(coldRun|seededRerun)\(/.test(source) ||
+    /\benumerate\(\s*"/.test(source) ||
+    // other files import this script for its functions
+    (loadsStarter(source) && /scripts\/drt-mutation\.mjs/.test(source)) ||
+    // the one root of tests/support/drt-mutation-roots.ts on which a mutant can run
+    /\bheavyRoot\(/.test(source)
+
   it("a test file that starts Stryker, a ledger run, an enumeration or a DRT mutant run is listed, and every listed file does", () => {
-    const launches = (source: string): boolean =>
-      (/node:child_process/.test(source) && /@stryker-mutator\/core\/bin\/stryker|["']stryker["'],\s*["']run["']/.test(source)) ||
-      /\b(coldRun|seededRerun)\(/.test(source) ||
-      /\benumerate\(\s*"/.test(source) ||
-      (/node:child_process/.test(source) && /scripts\/drt-mutation\.mjs/.test(source)) ||
-      // the one root of tests/support/drt-mutation-roots.ts on which a mutant can run
-      /\bheavyRoot\(/.test(source)
     const files = TEST_INCLUDE.flatMap((glob) => globSync(glob, { cwd: ROOT }))
       .filter((file) => !file.split(path.sep).includes("node_modules") && file !== "tests/run-check.test.ts")
       .sort()
     expect(files.length).toBeGreaterThan(100)
     expect(files.filter((file) => launches(readFileSync(path.join(ROOT, file), "utf8")))).toEqual([...CI_EXCLUDED_TESTS])
+  })
+
+  it("such a file is recognised however it starts the command (T-P6-508)", () => {
+    const stryker = '(process.execPath, ["node_modules/@stryker-mutator/core/bin/stryker.js", "run"])'
+    const mutants = '(process.execPath, ["scripts/drt-mutation.mjs", "--jobs", "1"])'
+    for (const [load, start] of [
+      ['import { spawnSync } from "node:child_process"', "spawnSync"],
+      ['import { spawnSync as start } from "child_process"', "start"],
+      ['import { runCommand } from "./support/run-command.mjs"', "runCommand"],
+      ['import { outputOf as run } from "../../../tests/support/run-command.mjs"', "run"],
+    ]) for (const command of [stryker, mutants]) expect(launches(`${load}\n${start}${command}`), `${load} ${command}`).toBe(true)
+    expect(launches('import { checkFresh } from "../scripts/drt-mutation.mjs"')).toBe(false)
   })
 
   it("a kept test file that drives step 65's scored modes over a fake run pins the local profile, so it runs on CI too (check run 49077103976)", () => {
