@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 205 |
-| `claimed` | 33 |
+| `claimed` | 32 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 15 |
+| `review` | 16 |
 | `done` | 796 |
 | `dropped` | 26 |
 | **total** | **1092** |
@@ -1032,7 +1032,7 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `todo` | — |
 | [T-P6-557](phases/P6-generality/tasks/T-P6-557-scripts-that-no-test-names.md) | Each script that no test names has a test, a guard, or a reason why it needs none | process | S |  | T-P6-551 |  | `review` | obj-O2 |
 | [T-P6-558](phases/P6-generality/tasks/T-P6-558-nothing-ran-is-not-green.md) | A gate that ran nothing says so, with an exit code that is not green | process | S |  | T-P6-551 |  | `review` | obj-O2 |
-| [T-P6-559](phases/P6-generality/tasks/T-P6-559-exit-listeners-are-not-handed-process.md) | Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt | drt | S |  | T-P6-540 |  | `claimed` | obj-O2 |
+| [T-P6-559](phases/P6-generality/tasks/T-P6-559-exit-listeners-are-not-handed-process.md) | Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt | drt | S |  | T-P6-540 |  | `review` | obj-O2 |
 | [T-P6-560](phases/P6-generality/tasks/T-P6-560-a-type-that-lies-hands-a-constant-on.md) | A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type | front | M | ★ | T-P6-522 |  | `claimed` | obj-O1 |
 | [T-P6-561](phases/P6-generality/tasks/T-P6-561-a-numbered-member-added-to-a-library-type.md) | A member with a number for a name, added to a library type, is read as if it were there | front | S |  | T-P6-544 |  | `done` | obj-O9 |
 | [T-P6-562](phases/P6-generality/tasks/T-P6-562-a-comparison-that-skips-says-so.md) | compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed | process | S | ★ | — |  | `in-progress` | obj-O7 |
