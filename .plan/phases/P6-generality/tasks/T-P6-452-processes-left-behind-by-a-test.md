@@ -12,6 +12,8 @@ depends_on: [T-P6-444]
 human_gate: null
 touches:
   - "scripts/lib/leftovers.mjs"
+  - "scripts/lib/leftovers-global.mjs"
+  - "scripts/lib/leftovers-setup.mjs"
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record-run.mjs"
   - "scripts/lib/test-record.mjs"
@@ -30,6 +32,7 @@ touches:
   - "tests/test-reuse.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/run-check.test.ts"
+  - "tests/run-check-known-failures.test.ts"
 kpis: []
 adrs: []
 evidence: []
