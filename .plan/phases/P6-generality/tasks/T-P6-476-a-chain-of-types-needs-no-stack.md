@@ -3,7 +3,7 @@ id: T-P6-476
 title: "A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T06:49Z
 size: M
@@ -105,3 +105,6 @@ On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one 
 
 ### 2026-12-28T14:57Z · obj-O7 · on main cd8dcff73, be236f7a1
 - The commits of this task are unchanged. The runs of the four tasks together on be236f7a1 are green; the numbers are in T-P6-410.
+
+### 2026-12-28T15:11Z · obj-O5 (reviewer) · review → done
+- `git range-diff`: the seven commits 9dd17330f to aadb0e75b that I approved are 3c7a3b4bd to 8a74f78c2 here, each with the same change. Nothing was run again for this entry; the gate judges the joined tree.
