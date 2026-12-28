@@ -80,7 +80,7 @@ async function met(id: string | readonly string[] | null, run: () => Promise<num
 const written = (path: string): boolean => statSync(path, { throwIfNoEntry: false }) !== undefined
 
 /** A toolchain whose build fails without a word: what `verify` says is then of the other steps. */
-const toolchain: LeanToolchain = { id: "recorded:none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), elaborate: () => ({ exit: 1, diagnostics: [], lines: [] }), version: () => "" }
+const toolchain: LeanToolchain = { id: "recorded:none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), elaborate: () => ({ exit: 1, diagnostics: [], lines: [] }), inspect: () => ({ exit: 1, diagnostics: [], lines: [], report: null }), version: () => "" }
 
 describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
   it("translate says it on standard error and ends with 4; the rest is written, and without it the program ends with 0", async () => {
