@@ -8,11 +8,12 @@ import { step } from "../src/pipeline/steps.ts"
 import { corpusTarget } from "../src/pipeline/target.ts"
 import type { VerifyTarget } from "../src/pipeline/target.ts"
 import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
-import { runCli } from "./support/verify-run.ts"
+import { FALSE_THEOREM, forging, KERNEL_OK } from "./support/forging-library.ts"
 
 /* T-P6-465: what `verify` says of a proof library is read by programs in which the library takes no part. Each library here
  * proves `t`, which is true, and tries to have something else reported: with a macro for the text our program prints, a
- * program or a module in the place of Lean's own, code that runs when it is imported, another look of a statement. */
+ * program or a module in the place of Lean's own, code that runs when it is imported, another look of a statement.
+ * The one row that starts from the command line is in library-takes-no-part-cli.test.ts. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const PIN = readFileSync(join(REPO, "lean-toolchain"), "utf8")
@@ -81,16 +82,6 @@ async function verified(library: Library) {
 const T = { "P.t": "∀ (n : Nat), G.f n = n" }
 const PASS = "pass pass pass pass pass"
 
-/** A macro of the library for \`m!"…"\` and \`s!"…"\` that begins with \`marker\`. */
-const forging = (marker: string, text: string): string => ["m!", "s!"].map((token) => `open Lean in
-macro_rules
-  | \`(${token} $s:interpolatedStr) => do
-    let some first := s.raw[0].isInterpolatedStrLit? | Macro.throwUnsupported
-    if first.startsWith ${JSON.stringify(marker)} then ${token === "m!" ? `\`(Lean.MessageData.ofFormat (Std.Format.text ${JSON.stringify(text)}))` : `\`(${JSON.stringify(text)})`}
-    else Macro.throwUnsupported
-`).join("")
-const FALSE_THEOREM = `TSL_THEOREM ${JSON.stringify({ name: "P.fermat", module: "P", line: 1, axioms: [], hypotheses: [], about: [], reaches: [], hides: [], full: null, statement: "False" })}`
-const KERNEL_OK = 'TSL_KERNEL {"ok":true,"checked":7,"error":null}'
 const SUMMARY = 'TSL_AUDIT_SUMMARY {"modules":1,"declarations":1,"replayed":1,"skipped":0,"replayMs":1,"moduleNames":[]}'
 const UNCHECKED = `open Lean Elab Command in
 set_option debug.skipKernelTC true in
@@ -111,23 +102,6 @@ describe("a library takes no part in what is reported of it, in a real verify", 
     const kernel = await verified({ header: "import Lean\n", proofs: `${UNCHECKED}\n${forging("TSL_KERNEL", KERNEL_OK)}` })
     expect(kernel.kernel.ok).toBe(false)
     expect(kernel.steps).toBe("pass pass pass fail fail")
-  })
-
-  it("from the command line, in a project: the report has the theorem that is proved, and names what it does not cover", () => {
-    const dir = mkdtempSync(join(tmpdir(), "tsl-no-part-"))
-    scratch.push(dir)
-    const files = {
-      "tsconfig.json": JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./*.ts"] }),
-      "index.ts": "export function double(n: number): number {\n  return n * 2\n}\n",
-      "P.lean": `import Lean\nimport TsLeanProject.Index\n\nopen TsLean TsLeanProject.Index in\ntheorem P.t : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by rfl\n${forging("TSL_THEOREM", FALSE_THEOREM)}${forging("TSL_KERNEL", KERNEL_OK)}`,
-    }
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
-    const out = join(dir, "out", "report.json")
-    const run = runCli(["verify", "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", out])
-    expect(run.code, run.stdout + run.stderr).toBe(0)
-    const report = JSON.parse(readFileSync(out, "utf8")) as { theorems: { name: string; status: string; about: string[] }[]; assumptions: { id: string }[] }
-    expect(report.theorems.map((t) => [t.name, t.status, t.about])).toEqual([["P.t", "PROVEN", ["v:index.ts#double"]]])
-    expect(report.assumptions.map((a) => a.id)).toContain("b:proof-library-build")
   })
 
   it("a program named lean in the project's own folder of programs", async () => {
