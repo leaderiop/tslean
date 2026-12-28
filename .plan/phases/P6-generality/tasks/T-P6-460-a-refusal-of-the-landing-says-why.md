@@ -3,7 +3,7 @@ id: T-P6-460
 title: "Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T02:45Z
 size: S
@@ -83,3 +83,9 @@ Nobody is refused the lock for what another waiter does, and who has to judge an
 - **Two copies that two commits lost** stood under the last of them, so the first loss was never named. Now a text stands under every commit that brought its number to a level from which it did not come back; the same for lines that are there again. With one copy nothing changes.
 - **Rows:** the row on two copies expects both commits; two are new: a copy that was lost, put back and lost again stands under the last loss only, and two copies that two commits brought back stand under both. `tests/gate.test.ts` whole: 127 passed.
 - **Left:** the rebase over T-P6-453, then the gate.
+
+### 2026-12-28T07:45Z · obj-O3-rev-409 · review → done
+- **review: approved**, the code at f7f02b8b5, over T-P6-453. The range-diff of the rebase: 8 of 8 commits equal.
+- **The condition of the second look is met.** For each number between the one after the landing and the one now, the last commit at which the count fell past it is named; so one lost copy gives one commit, two lost copies give both, and a loss that was put back gives none. The branch itself is the last state, no longer a case of its own.
+- **Run by the reviewer:** own histories on this head (a file deleted, CRLF, an indentation, a blank line, an umlaut, the mode, a line moved and then lost, a loss by the branch): each names the right commit, or says that numbers cannot tell.
+- **Run by the author on this head:** `gate`, `gate-together` and `with-main-lock`, 194 of 194 passed. I did not run them or the mutants again; the gate runs the files.
