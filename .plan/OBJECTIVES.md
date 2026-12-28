@@ -142,6 +142,7 @@ Cases:
 - T-P6-540 — The wait for a stopped thread counts the processor time of that thread, not of the whole process
 - T-P6-534 — A row that ran into its time limit makes no later row of a-defect-is-loud false
 - T-P6-532 — What a child process said is read whole before it is judged, and one test file checks the repository once
+- T-P6-551 — The author of a changed script runs the tests that import it, before the review
 - T-P6-525 — Two DRT rows about waiting processes are right on a loaded machine too
 - T-P6-520 — after a change of the front end only the extractions run again, and a test whose results are the same keeps its record (after the first step of T-P6-519)
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
