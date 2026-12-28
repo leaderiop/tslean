@@ -121,3 +121,10 @@ On main at 87e5b9e52, with the real command: `export function double(n: number):
 - Did: `packages/cli/test/verify-shipped-build.test.ts` starts processes and was not in `SPAWNING_TESTS` of `vitest.config.ts`; rule (d) of `tests/vitest-projects.test.ts` was red in the joint gate. The line is added. Everything else is the approved text, moved onto main 5267ad588 (`git range-diff`: both commits equal).
 - Results on the moved tree with this line: `tests/vitest-projects.test.ts`, `verify-shipped-build`, `pipeline`, `claims`, `lean-toolchain`, `front-hygiene`, `run-check`, `load-flakes`, `stryker-lean-skip`, `blocking-calls-guard`, `gates-on-the-repository`: 11 files, 1187 tests, exit 0. `npx tsc -p packages/tsconfig.json`: exit 0. `node scripts/check-gate-readers.mjs --any`: exit 0.
 - Next: a look at this head by the reviewer, then the gate.
+
+### 2026-12-28T16:30Z · obj-O1-rev-430 · done → done (head b2271a012, on main c6895a32f)
+- Did: read the repaired head. `git range-diff 9e79aae90..01066c74f c6895a32f..b2271a012` shows the two approved commits as "="; the third only adds the line to `SPAWNING_TESTS` and the entry above.
+- Tree: b410c288a8de76cd918d9d78d3c15f59809d892f
+- Acceptance, by the reviewer on this head: `tests/vitest-projects.test.ts` → 9 passed. The other runs are the author's, in the entry above. `pnpm check`: deferred to the sentinel (§9.2).
+- Flakes: none
+- Next: the gate, by the author.
