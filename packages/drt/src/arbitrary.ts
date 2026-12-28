@@ -335,7 +335,7 @@ class Sizes {
   readonly #ranks: ReadonlyMap<TypeId, number>
   readonly #maxLength: number
   /** By the level; -1 for the smallest values. */
-  readonly #known = new Map<number, Map<TsirType | TypeId, number>>()
+  readonly #sizes = new Map<number, Map<TsirType | TypeId, number>>()
 
   constructor(decls: ReadonlyMap<TypeId, TsirTypeDecl>, ranks: ReadonlyMap<TypeId, number>, maxLength: number) {
     this.#decls = decls
@@ -354,44 +354,72 @@ class Sizes {
     return level
   }
 
-  #once(key: TsirType | TypeId, level: number, size: () => number): number {
-    const known = this.#known.get(level) ?? new Map<TsirType | TypeId, number>()
-    this.#known.set(level, known)
-    let found = known.get(key)
-    if (found === undefined) known.set(key, (found = size()))
-    return found
+  #type(ty: TsirType, level: number): number {
+    return walked(this.#typeOf(ty, level))
   }
 
-  #type(ty: TsirType, level: number): number {
-    const some = (part: TsirType, times = Math.max(1, this.#maxLength / 2)): number => (level < 0 ? 1 : 1 + times * this.#type(part, level))
+  #known(level: number): Map<TsirType | TypeId, number> {
+    let known = this.#sizes.get(level)
+    if (known === undefined) this.#sizes.set(level, (known = new Map()))
+    return known
+  }
+
+  *#sum(types: readonly TsirType[], level: number): Walk<number> {
+    let sum = 1
+    for (const type of types) sum += yield* deeper(this.#typeOf(type, level))
+    return sum
+  }
+
+  *#most(types: readonly TsirType[], level: number): Walk<number> {
+    const sizes: number[] = []
+    for (const type of types) sizes.push(yield* deeper(this.#typeOf(type, level)))
+    return maxOf(sizes)
+  }
+
+  /** A walk: a chain of declarations may be as long as the program is (T-P6-484). */
+  *#typeOf(ty: TsirType, level: number): Walk<number> {
+    const several = Math.max(1, this.#maxLength / 2)
     switch (ty.k) {
-      case "tuple": return this.#once(ty, level, () => ty.elems.reduce((sum, elem) => sum + this.#type(elem, level), 1))
-      case "array": return some(ty.elem)
-      case "map": return some(ty.value)
-      case "option": return some(ty.some, 1)
+      case "tuple": {
+        const known = this.#known(level)
+        let size = known.get(ty)
+        if (size === undefined) known.set(ty, (size = yield* this.#sum(ty.elems, level)))
+        return size
+      }
+      case "array": return level < 0 ? 1 : 1 + several * (yield* deeper(this.#typeOf(ty.elem, level)))
+      case "map": return level < 0 ? 1 : 1 + several * (yield* deeper(this.#typeOf(ty.value, level)))
+      case "option": return level < 0 ? 1 : 1 + (yield* deeper(this.#typeOf(ty.some, level)))
       // At level 0 a reference is a smallest value.
-      case "ref": return this.#decl(ty.decl, level <= 0 ? -1 : level - 1)
+      case "ref": return yield* this.#declOf(ty.decl, level <= 0 ? -1 : level - 1)
       default: return 1
     }
   }
 
-  #decl(id: TypeId, level: number): number {
+  *#declOf(id: TypeId, level: number): Walk<number> {
     const decl = this.#decls.get(id)
     const rank = this.#ranks.get(id)
     if (decl === undefined || rank === undefined) return 0
-    return this.#once(id, level, () => {
-      switch (decl.k) {
-        case "enum": return 1
-        case "alias": return this.#type(decl.target, level)
-        // Every member is a leaf, or an array of them, but the record.
-        case "typeofUnion": return level < 0 ? 1 : maxOf(decl.members.map((member) => this.#type(member, level)))
-        case "union": {
-          const variants = decl.variants.filter((variant) => (level < 0 ? this.#ranks.get(variant.record) === rank - 1 : this.#ranks.has(variant.record)))
-          return maxOf(variants.map((variant) => this.#decl(variant.record, level)))
-        }
-        case "record": return decl.fields.reduce((sum, field) => sum + (!field.optional ? this.#type(field.type, level) : level < 0 ? 0 : this.#type(presentType(field.type), level)), 1)
+    const known = this.#known(level)
+    let size = known.get(id)
+    if (size === undefined) known.set(id, (size = yield* this.#sizeOf(decl, rank, level)))
+    return size
+  }
+
+  *#sizeOf(decl: TsirTypeDecl, rank: number, level: number): Walk<number> {
+    switch (decl.k) {
+      case "enum": return 1
+      case "alias": return yield* deeper(this.#typeOf(decl.target, level))
+      // Every member is a leaf, or an array of them, but the record.
+      case "typeofUnion": return level < 0 ? 1 : yield* this.#most(decl.members, level)
+      case "union": {
+        const variants = decl.variants.filter((variant) => (level < 0 ? this.#ranks.get(variant.record) === rank - 1 : this.#ranks.has(variant.record)))
+        const sizes: number[] = []
+        for (const variant of variants) sizes.push(yield* deeper(this.#declOf(variant.record, level)))
+        return maxOf(sizes)
       }
-    })
+      case "record":
+        return yield* this.#sum(decl.fields.flatMap((field) => (!field.optional ? [field.type] : level < 0 ? [] : [presentType(field.type)])), level)
+    }
   }
 }
 
