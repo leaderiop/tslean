@@ -3,7 +3,7 @@ id: T-P6-419
 title: "The kernel audit takes 6 s for a project with no declarations to replay, paid by every ts-lean verify: it costs what it audits, and finds exactly what it finds today"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-27T20:20Z
 size: M
@@ -73,8 +73,8 @@ Measured before a change (obj-O2): the time is not the interpretation of the aud
 - [x] The output is byte for byte the same on the corpus, the proofs and the foreign projects
 - [x] Each kind of violation is still found: a planted `sorry`, an axiom, a changed `.olean`, `native_decide`
 - [x] Seconds before and after, for no declarations and for the corpus
-- [ ] A reviewer of its own who looks at soundness only
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A reviewer of its own who looks at soundness only: a091-successor, below
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -135,3 +135,11 @@ Measured before a change (obj-O2): the time is not the interpretation of the aud
   - No file was repeated.
   - Check steps 49 to 53, 74, 75, 76, 78, 79, 80-lake-oracle, 81, 82, 89 (both) and 90 → exit 0.
 - `pnpm check`: not run (PROTOCOL §9.2).
+
+### 2026-12-28T02:20Z · a091-successor · review → done
+- **review: approved, a091-successor** (a23725fad9c9aea9e), at 0870840e2 with the handoff c92b730a1.
+- **Soundness, run by me**: 20 planted libraries give the same findings of the audit before and after the narrower import (d2e7cf4c2). TsLean with its tests and examples, the corpus, its oracle and the proofs build there. At 8102d2ac2 the tests axiom-audit, lean-audit, missing-lean-import and tslean-imports are green, and check-steps 50 and 89.
+- **Run by me on the stack of landing 3**, over T-P6-415, 422, 416 and 444: check-steps 50 and 81, and five test files, 106 tests, green. The corpus report made again: 31 lines of theorems of `SimplifyPolicy.lean` move by one, nothing else.
+- **Read by me**: the 12 hashes of the scenarios; every file outside `lean/` that writes `import TsLean` and names a part of Lean's elaborator (13), and each such `.lean` file. `gen-lean-tokens.mjs` was the only one that needed `import Lean` and lacked it.
+- **Taken from the author's runs**: the 282 and the 72 test files, and the other check-steps. `tests/drt-mutation-post-state.test.ts` had not run when I approved; the gate of landing 3 runs it on the merged tree.
+- **Not looked at**: whether a project outside this repository lives off the old imports. `docs/getting-started.md` says what to write then.
