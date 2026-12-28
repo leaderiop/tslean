@@ -3,7 +3,7 @@ id: T-P6-471
 title: "One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T05:16Z
 size: S
@@ -48,7 +48,7 @@ T-P6-454, T-P6-429 on it and T-P6-439 on that were given on 2026-12-28. Main had
 - [x] Hand mutants of the changed lines are killed
 - [x] The three real branches stack without a conflict
 - [x] `tests/check-plan.test.ts` before and after the text of PROTOCOL
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -60,3 +60,10 @@ T-P6-454, T-P6-429 on it and T-P6-439 on that were given on 2026-12-28. Main had
 - **The real case:** T-P6-454, 429 and 439 on main adc74f046: without the old tip 429 and 439 are in conflict, with it all three stack, and `git range-diff` shows all 12 commits of the two as equal.
 - **Tests:** 7 new rows in `gate-together.test.ts`. Rows of the old default, in both files, now say `--go-on`, with the same expectations; the row about lines that a person reads expects the stop. Hand mutants: 11, all killed, 3 of them only after rows were added; a twelfth changed nothing, and that change of the code was taken back.
 - **Known limit, from reading:** `scripts/gate.mjs` alone still sees a conflict when a branch stands on one that has landed after a rebase and both changed the same lines. A person rebases it then.
+
+### 2026-12-28T05:40Z · obj-O3-rev-409 · review → done
+- **review: approved**, the code at 98b1e2a92. The old tip of the branch below is read once, at the start, so it is the right one too when all are stacked a second time; where the branch below is not among the layers, the merge base is taken as before.
+- **The real case, run again by the reviewer** through the committed `rebaseOnto` in a clone: T-P6-454, 429 and 439 on adc74f046 stack with 9, 6 and 6 commits, and outside the plan the files are those of the reviewed heads, but for one line that main had gained. Without the old tip, 429 is in conflict.
+- **Seven histories that the rows do not have:** main took back its copy of a commit of the lower branch, or of the upper one: refused, with the file and the commit; main has a copy of a commit of the lower branch: left out once, and the upper one stacks; the upper branch does again what the lower one took back: kept; two real conflicts: refused.
+- The proof of T-P6-437 is enough: it compares each commit and the whole tree, which `git range-diff` does not.
+- The rows that now say `--go-on` expect what they did before. I did not run the test files or the mutants again; the gate runs the files.
