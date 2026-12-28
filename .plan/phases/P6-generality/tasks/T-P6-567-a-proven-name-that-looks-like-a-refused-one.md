@@ -3,9 +3,9 @@ id: T-P6-567
 title: "A proven name that looks like a refused one is named too, and each such pair is said once"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-28T22:13Z
 size: S
 priority: normal
 depends_on: [T-P6-473]
@@ -15,11 +15,16 @@ touches:
   - "packages/cli/src/lean/kernel-audit.ts"
   - "packages/cli/src/lean/audit.ts"
   - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/verdict.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/axiom-audit.test.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/lean-audit.test.ts"
+  - "packages/cli/test/fixtures/lean/"
   - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-567.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
