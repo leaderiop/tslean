@@ -16,6 +16,11 @@ touches:
   - "scripts/lib/output-worker.mjs"
   - "tests/compare-outputs.test.ts"
   - ".plan/PROTOCOL.md"
+  - "packages/translate/test/constants-of-a-type.test.ts"
+  - "packages/translate/test/spread-of-a-variant.test.ts"
+  - "packages/translate/test/fixtures/constants-of-a-type/**"
+  - "packages/translate/test/fixtures/spread-of-a-variant/**"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -44,8 +49,9 @@ The cause is `spell` in `scripts/lib/output-worker.mjs`: it writes a value that 
 **Tasks that relied on the tool while a program was skipped:**
 - The first program: T-P6-390, 360, 372, 274 and 352 (its first run) quote "1 without an end"; T-P6-361 names the program. Not compared again here.
 - The two of today, with the skip in the words of the task: T-P6-410, 435, 448, 476, 484 and 523.
+- `shared-types` alone: T-P6-353, both runs (668 programs, "1 without an end"); its first run speaks for T-P6-350 and 351 too. T-P6-382 says in its handoff that the tool has no answer for it.
 - The two of today, without a word about it: T-P6-464 (0 of 697), 467 (12 of 702), 522 (0 of 703), 538, 541 and 542 (2 of 703). All of these trees have both programs.
-- T-P6-468 (5 of 670) and the first runs of T-P6-476 (670) and 484 (671): their entries do not say whether their tree had the two programs.
+- Open: the first runs of T-P6-476 (670) and 484 (671). Their entries do not say whether their tree had the two programs. T-P6-468 (5 of 670) is not affected: neither of its trees has them.
 
 **What was compared by hand**, each shared value hashed once: TSIR, diagnostics, outcomes, Lean files and the results of the translator of both programs.
 - Main of this morning (50c91cb32) against main at 0104f8575: the same in every part, for both. So nothing that landed in between changed them unseen.

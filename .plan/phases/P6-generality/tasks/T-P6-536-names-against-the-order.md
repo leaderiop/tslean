@@ -83,3 +83,9 @@ The same assignments the other way round (`an = p` first) take 0.21 s of 1.98 s 
 - **Compared with 3f2b23e86, with a generator of my own.** 300 modules (circles, recursion among the functions, literals that answer a captured local, `map`, spreads, `try`, loops): extraction and translation are the same byte for byte. In 180 of them the functions are extracted, with more than 1,000 assumptions "no write from outside" in each 60; in the other 120 most were refused. A chain of 1,500 functions that call the next one is the same too, so the walk inside a walk does not cost the stack.
 - **Run.** The six test files of the change: 116 passed. The hand mutants of the author were not repeated; no whole suite was run.
 - The status stays `review` on main as long as that of T-P6-523 does, on which this task depends (`check-plan`); nothing else is open.
+
+### 2026-12-28T21:25Z · obj-O7 · on main after gate 2, with a row more
+Branch `tsl/O7-work-lists`, 93b9a729a.
+- T-P6-448 put a limit on the records of one value into `recordDeclsOf`, the loop that this task replaces. The limit now stands inside the work list: a declaration over it gives nothing back, so nothing that holds it is declared, as before.
+- Hand mutants without the limit and without the sizes SURVIVED: no test asked for the limit of T-P6-448, on main neither. New row in `encode.test.ts`: the last size that is declared, the first that is not, one that holds it, and a list. With it 3 of 3 mutants are killed.
+- `packages/smt` 411 of 411 before that row, `encode.test.ts` 11 of 11 with it. a506a7f575ffdb1ad is asked to read this one function again.
