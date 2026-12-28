@@ -3,7 +3,7 @@ id: T-P6-480
 title: "The gate knows no rule for the goldens and other data files, so one changed golden asks for every check"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T07:14Z
 size: S
@@ -43,10 +43,11 @@ A change of a data file asks for the checks whose tests and steps read it, and n
 5. (Added 2026-12-28 by the coordinator: `run-check.mjs --list` ran the whole check of `main` for six minutes.) Each script that can start a long run ends at an argument it does not know; `run-check.mjs --list` prints the steps.
 
 ## Acceptance criteria
-- [ ] Rows: a golden asks for what reads it; a file of an unknown kind asks for everything
-- [ ] The guard is red for a reader the rule leaves out, and says when it could not compare
-- [ ] The checks and the processor time of the last ten landings, before and after
-- [ ] Rows: an unknown argument ends run-check, gate, gate-together, heavy, hand-mutants, drt-mutation and record-tsir with exit 2 and starts nothing; `run-check.mjs --list` names every step
+- [x] Rows: a golden asks for what reads it; a file of an unknown kind asks for everything
+- [x] The guard is red for a reader the rule leaves out, and says when it could not compare
+- [x] The checks and the processor time of the last ten landings, before and after
+- [x] Rows: an unknown argument ends run-check, gate, gate-together, heavy, hand-mutants, drt-mutation and record-tsir with exit 2 and starts nothing; `run-check.mjs --list` names every step
+- [x] Row: each step of the full check has a check in the gate, or a reason why only the full check runs it (coordinator, 2026-12-28)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -67,3 +68,10 @@ A change of a data file asks for the checks whose tests and steps read it, and n
 - A find of the guard fails only when its record fits this tree, or was made at a commit whose code, among what the test looked at, is the same. Any other is printed as NOT JUDGED with its worktree and commit. In the gate 853 of 971 records speak for this tree; the others are left to the full check.
 - Tests: gate-readers 19; gate, gate-together, gate-together-made, gates-on-the-repository and long-run-options 207; the types are clean.
 - Not in this task: the `check:` steps (proof/Proof against the first extractor) are in no row either, found by the reviewer.
+
+### 2026-12-28T08:13Z · obj-O1-rev-262 · claimed → review, the older steps and the class, on the coordinator's order
+- The check `first-proofs` runs the 46 `check:` steps, the two `contract:` steps and `lake-build:EffectLean` when `proof/Proof/` or `lean/EffectLean` changes, and for a path without a rule. They take 37 s together. A false theorem planted in `proof/Proof/PaymentPort.lean` is red.
+- `run-check.mjs --step` takes the older steps too, by the names of `--list`; `check:` alone means all of them. The full run and the list take them from one table: `--list` had left out `static:spec-changes`.
+- The class: a test goes through every step of the full check and is red for one that no check of the gate runs and that has no line in `ONLY_IN_THE_FULL_CHECK`. Two have one: 68-test-time-budget and 87-mutation-demo-copy. Another row asks the same of each test file of the profile.
+- Limit: these rows say that a check runs the step when a path has no rule. Whether its `when` names all that the step reads is compared only for the check-steps that declare their inputs.
+- Tests: 433 in the ten files about the gate and `run-check.mjs`, before the last rebase, which changed no file of this task; types clean.
