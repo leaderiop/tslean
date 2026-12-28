@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir"
-import { atKnownVoids } from "../src/void-values.ts"
+import type { TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { atKnownVoids, holdsVoid } from "../src/void-values.ts"
 import { NUM, REL, VOID, call, fn, local, ret } from "./support/backward-module.ts"
 
 /** What a function of result `void` is known to give is found over the calls of the program (T-P6-262): a value that one function of a
@@ -48,5 +48,34 @@ describe("functions that return calls of one another", () => {
       expect(known(order(chain(null)))).toHaveLength(8000)
       expect(known(order(chain("any")))).toEqual([])
     }
+  })
+})
+
+describe("a type that holds a `void`", () => {
+  const ref = (decl: string): TsirType => ({ k: "ref", decl }) as TsirType
+  const record = (id: string, type: TsirType): TsirTypeDecl => ({ k: "record", id, name: id, exact: true, fields: [{ name: "a", type: NUM, optional: false }, { name: "f", type, optional: false }] }) as unknown as TsirTypeDecl
+  const decls = new Map<string, TsirTypeDecl>([
+    record("t:In", VOID),
+    record("t:Out", NUM),
+    record("t:Self", ref("t:Self")),
+    { k: "alias", id: "t:Alias", name: "Alias", target: ref("t:In") } as unknown as TsirTypeDecl,
+    { k: "typeofUnion", id: "t:Any", name: "Any", members: [NUM, ref("t:In")] } as unknown as TsirTypeDecl,
+    { k: "union", id: "t:Union", name: "Union", tagField: "k", variants: [{ tag: "o", record: "t:Out" }, { tag: "i", record: "t:In" }] } as unknown as TsirTypeDecl,
+  ].map((d) => [String(d.id), d]))
+  it.each<[string, TsirType, boolean]>([
+    ["a `void`", VOID, true],
+    ["a list", { k: "array", elem: ref("t:In") } as TsirType, true],
+    ["a set", { k: "set", elem: VOID } as unknown as TsirType, true],
+    ["a tuple", { k: "tuple", elems: [NUM, VOID], readonly: true } as unknown as TsirType, true],
+    ["an option", { k: "option", some: VOID, none: "null" } as unknown as TsirType, true],
+    ["a map's value", { k: "map", key: NUM, value: VOID } as unknown as TsirType, true],
+    ["a record's field", ref("t:In"), true],
+    ["what an alias names", ref("t:Alias"), true],
+    ["a member of a union of types", ref("t:Any"), true],
+    ["a variant that is not the first", ref("t:Union"), true],
+    ["a record without one", ref("t:Out"), false],
+    ["a record that holds itself", ref("t:Self"), false],
+  ])("%s (T-P6-476)", (_, type, holds) => {
+    expect(holdsVoid(type, decls)).toBe(holds)
   })
 })
