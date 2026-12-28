@@ -620,7 +620,7 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
           ? { exit: 0, diagnostics: [], lines: [] }
           : { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: at + 2, column: 4, message: `${said}\nUse set_option` }], lines: [] }
       },
-      elaborate: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"] }),
+      inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
     }
     const evidence = await runVerifyPipeline(target(join(root, "tsconfig.json"), workspace), { toolchain })
     return { evidence, builds, refused: evidence.maps.flatMap((m) => m.refused).map((r) => [r.tsirId, ...r.codes]) }
@@ -657,6 +657,30 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     expect(evidence.steps[2]!.failures[0]!.message).toBe(said)
   })
 
+  it("a proof library that prints the line at a place of the generated module refuses nothing: its code can print what it likes", async () => {
+    const root = temp("tsl-pipeline-gave-up-proofs-")
+    write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE, "proofs/P.lean": "import TsLeanProject.Src.A\n" })
+    const workspace = join(root, "ws")
+    const verify = projectTarget(REPO, join(root, "tsconfig.json"), { workspace, namespace: PROJECT_LEAN_ROOT, proofs: { lib: "P", dir: join(root, "proofs") } })
+    if ("problem" in verify) throw new Error(verify.problem)
+    const asked: string[] = []
+    const toolchain: LeanToolchain = {
+      ...NO_LEAN,
+      build: (_, targets) => {
+        asked.push(...targets)
+        const at = readFileSync(join(workspace, "TsLeanProject/Src/A.lean"), "utf8").split("\n").findIndex((l) => l.startsWith("def first "))
+        if (at < 0 || !targets.includes("P")) return { exit: 0, diagnostics: [], lines: [] }
+        return { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: at + 2, column: 4, message: HEARTBEATS }], lines: [] }
+      },
+      inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
+    }
+    const evidence = await runVerifyPipeline(verify, { toolchain })
+    expect(asked).toEqual([PROJECT_LEAN_ROOT, "P"])
+    expect(evidence.maps.flatMap((m) => m.refused)).toEqual([])
+    expect(evidence.steps[2]!.status).toBe("fail")
+    expect(evidence.steps[2]!.failures[0]!.message).toBe(HEARTBEATS)
+  })
+
   it.each([
     ["TsLeanProject.Src.A.first", true],
     ["first", true],
@@ -680,7 +704,7 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     const root = temp("tsl-pipeline-gave-up-")
     write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE })
     const run: LeanRun = { exit: 1, diagnostics: [], lines: ["✖ [3/9] Building TsLeanProject.Src.A (9s)", ...said, "Some required targets logged failures:", "- TsLeanProject.Src.A", "error: build failed"] }
-    const toolchain: LeanToolchain = { ...NO_LEAN, build: () => run, elaborate: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"] }) }
+    const toolchain: LeanToolchain = { ...NO_LEAN, build: () => run, inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }) }
     const evidence = await runVerifyPipeline(target(join(root, "tsconfig.json"), join(root, "ws")), { toolchain })
     expect(evidence.maps.flatMap((m) => m.refused)).toEqual([])
     expect(evidence.steps[2]!.status).toBe("fail")

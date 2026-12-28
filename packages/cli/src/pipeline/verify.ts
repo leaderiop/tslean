@@ -166,11 +166,12 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           return step("build", "fail", message, [{ message, lean: null, theorem: null, ts: [] }])
         }
       }
-      /** Adds the failures of a run, each once: a further run repeats what an earlier one said. */
-      const failed = (run: LeanRun, cwd: string): void => {
+      /** Adds the failures of a run, each once: a further run repeats what an earlier one said. Only a build of the generated library
+       * (`generated`) says what Lean gave up on: a proof library can have a file with the path of a generated module. */
+      const failed = (run: LeanRun, cwd: string, generated: boolean): void => {
         const known = new Set(failures.map((f) => JSON.stringify(f)))
         pushAll(failures, lakeFailures(run, cwd, index, layout).filter((f) => !known.has(JSON.stringify(f))))
-        if (translated.declarationsAt !== null) for (const [id, said] of gaveUpIn(run, translated.declarationsAt)) gaveUp.set(id, said)
+        if (generated && translated.declarationsAt !== null) for (const [id, said] of gaveUpIn(run, translated.declarationsAt)) gaveUp.set(id, said)
       }
       /** `lake build`, or `null` when it gave no answer (then a failure of the step). */
       const built = async (cwd: string, targets: readonly string[]): Promise<LeanRun | null> => {
@@ -185,12 +186,13 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       for (const b of target.builds) {
         if (target.proofs !== null && b.targets.includes(target.proofs)) marks = new Map([...new Set(target.audits.map((a) => a.cwd))].map((cwd) => [cwd, workspaceMarks(cwd)]))
         const run = await built(b.cwd, b.targets)
-        if (run !== null && run.exit !== 0) failed(run, b.cwd)
-        if (run === null || graph.size === 0 || !b.targets.includes(layout.leanRoot)) continue
+        const generated = b.targets.includes(layout.leanRoot)
+        if (run !== null && run.exit !== 0) failed(run, b.cwd, generated)
+        if (run === null || graph.size === 0 || !generated) continue
         // The library's build: what it says of each generated module, whatever became of the others (T-P6-317).
         modulesBuilt = run.exit === 0
           ? new Map([...graph.keys()].map((name) => [name, "built"]))
-          : await moduleBuilds(graph, layout.leanRoot, run, (targets) => built(b.cwd, targets), (r) => failed(r, b.cwd))
+          : await moduleBuilds(graph, layout.leanRoot, run, (targets) => built(b.cwd, targets), (r) => failed(r, b.cwd, true))
       }
       const passed = failures.length === 0
       const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`
