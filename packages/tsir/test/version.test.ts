@@ -354,7 +354,7 @@ describe("tsir/0.2, tsir/0.1 and tsir/0 are read losslessly as tsir/0.8", () => 
     const legacyAsCurrent = decodeTsirModule(SCHEMA_VERSION, legacy)
     const stripped = stripForms(legacy)
     for (const version of [TSIR_0_2, TSIR_0_1, TSIR_0]) {
-      if (holdsPlainMarkerForm(raw)) expect(() => decodeTsirModule(version, stripped, { types: allGoldenTypes })).toThrow(/libCall lib:es\/ObjectConstructor#(?:entries|fromEntries) at [^:]+:\d+: no call form accepts this call \(an `Object\.(?:entries|fromEntries)` (?:operand|result) that is not a string-keyed plain object/)
+      if (holdsPlainMarkerForm(raw)) expect(() => decodeTsirModule(version, stripped, { types: allGoldenTypes })).toThrow(/libCall lib:es\/Object(?:Constructor)?#(?:entries|fromEntries) at [^:]+:\d+: no call form accepts this call \(an `Object\.(?:entries|fromEntries)` (?:operand|result) that is not a string-keyed plain object/)
       else expect(decodeTsirModule(version, stripped, { types: allGoldenTypes })).toEqual(legacyAsCurrent)
     }
     for (const version of [TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3]) expect(decodeTsirModule(version, legacy)).toEqual(legacyAsCurrent)

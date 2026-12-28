@@ -194,6 +194,10 @@
       "tsirHash": "3dff07cff294b41a6ef4c0c123543ccae6bd77a7fddd1b1f95a5c33a62ebd425"
     },
     {
+      "path": "apps/unknown-questions.ts",
+      "tsirHash": "49db98fc12296dccb6aa69de3c3df3c620c05ee761a1dfff7188976abed5cd78"
+    },
+    {
       "path": "apps/visible-fields.ts",
       "tsirHash": "9cb9d899d5070e531618de843182b21bed234bc57026b3791d3b932550e82fdd"
     },
@@ -203,11 +207,11 @@
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "e53ace8d1d2567cf20d10a34d7a052de6c76c3eeeeedb6de454923c740f4f75d"
+      "tsirHash": "3b296d79baf83dc5d46cd6b1e281c56f6d0819dae3e218a0cde53adbd6744fdb"
     },
     {
       "path": "apps/workflow-effect-rows.ts",
-      "tsirHash": "ba8308de225f73637b3459d880b0b4d612600b008c4675942dbef868e3ac240a"
+      "tsirHash": "42a2234b2f336b494408909df8412a292a94a3d0d0e68c0434d24b80e84d32b3"
     }
   ],
   "profile": "pr",
@@ -216,18 +220,18 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "exported": 173,
-    "compared": 173,
-    "functions": 173,
-    "cases": 33207,
-    "agree": 30194,
-    "ok": 28800,
+    "exported": 203,
+    "compared": 203,
+    "functions": 203,
+    "cases": 39207,
+    "agree": 36044,
+    "ok": 34650,
     "throw": 1394,
-    "outOfModel": 3013,
+    "outOfModel": 3163,
     "outside": {
-      "fail:nonIntegral": 2079,
+      "fail:nonIntegral": 2086,
       "fail:unsafeNumber": 872,
-      "fail:unsupported": 62
+      "fail:unsupported": 205
     },
     "divergences": 0,
     "flaky": 0,
@@ -2339,6 +2343,402 @@
       "harness": 0
     },
     {
+      "key": "v:apps/unknown-questions.ts#anyValue",
+      "seed": 2048090928,
+      "cases": 200,
+      "distinctInputs": 198,
+      "ok": 141,
+      "throw": 0,
+      "outOfModel": 59,
+      "outside": {
+        "fail:unsupported": 59
+      },
+      "outOfModelRatio": 0.295,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#elementsOf",
+      "seed": 552244388,
+      "cases": 200,
+      "distinctInputs": 128,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#firstOf",
+      "seed": 2012696500,
+      "cases": 200,
+      "distinctInputs": 127,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#hasKey",
+      "seed": 1754849868,
+      "cases": 200,
+      "distinctInputs": 195,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#hasToString",
+      "seed": 485827532,
+      "cases": 200,
+      "distinctInputs": 119,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#hasUndefined",
+      "seed": 1337289953,
+      "cases": 200,
+      "distinctInputs": 117,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isIn",
+      "seed": 1279416971,
+      "cases": 200,
+      "distinctInputs": 184,
+      "ok": 116,
+      "throw": 0,
+      "outOfModel": 84,
+      "outside": {
+        "fail:unsupported": 84
+      },
+      "outOfModelRatio": 0.42,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isList",
+      "seed": 1872333798,
+      "cases": 200,
+      "distinctInputs": 118,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isNull",
+      "seed": 1390199306,
+      "cases": 200,
+      "distinctInputs": 122,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isNumber",
+      "seed": 1992202112,
+      "cases": 200,
+      "distinctInputs": 192,
+      "ok": 193,
+      "throw": 0,
+      "outOfModel": 7,
+      "outside": {
+        "fail:nonIntegral": 7
+      },
+      "outOfModelRatio": 0.035,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isText",
+      "seed": 1098883538,
+      "cases": 200,
+      "distinctInputs": 198,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isTrue",
+      "seed": 1464399011,
+      "cases": 200,
+      "distinctInputs": 135,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isTruthyText",
+      "seed": 1290229252,
+      "cases": 200,
+      "distinctInputs": 106,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isUndefined",
+      "seed": 1851053149,
+      "cases": 200,
+      "distinctInputs": 125,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#itself",
+      "seed": 1411047117,
+      "cases": 200,
+      "distinctInputs": 115,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#keysOf",
+      "seed": 852725387,
+      "cases": 200,
+      "distinctInputs": 123,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#kindOf",
+      "seed": 639693200,
+      "cases": 200,
+      "distinctInputs": 138,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#kindsOf",
+      "seed": 1515113899,
+      "cases": 200,
+      "distinctInputs": 118,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#namesOf",
+      "seed": 1124936472,
+      "cases": 200,
+      "distinctInputs": 126,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#nanIn",
+      "seed": 2068399005,
+      "cases": 200,
+      "distinctInputs": 128,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#nullIn",
+      "seed": 1454805375,
+      "cases": 200,
+      "distinctInputs": 131,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#nullValue",
+      "seed": 238011362,
+      "cases": 200,
+      "distinctInputs": 124,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#ownValue",
+      "seed": 458576260,
+      "cases": 200,
+      "distinctInputs": 197,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#ownsKey",
+      "seed": 1457895024,
+      "cases": 200,
+      "distinctInputs": 199,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#ownsUndefined",
+      "seed": 1420853968,
+      "cases": 200,
+      "distinctInputs": 125,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#recordOf",
+      "seed": 197480954,
+      "cases": 200,
+      "distinctInputs": 116,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#standardNames",
+      "seed": 1336068968,
+      "cases": 200,
+      "distinctInputs": 120,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#undefinedIn",
+      "seed": 170510260,
+      "cases": 200,
+      "distinctInputs": 118,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#unitsOf",
+      "seed": 1278557120,
+      "cases": 200,
+      "distinctInputs": 125,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#valuesOf",
+      "seed": 43184020,
+      "cases": 200,
+      "distinctInputs": 116,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/visible-fields.ts#unionFields",
       "seed": 1947888492,
       "cases": 200,
@@ -2766,6 +3166,21 @@
     },
     {
       "key": "v:apps/simplify-policy.ts#flattenOneAnyOf",
+      "exported": false,
+      "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#NAMES",
+      "exported": false,
+      "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#isPlainObject",
+      "exported": false,
+      "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+    },
+    {
+      "key": "v:apps/unknown-questions.ts#names",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
     }
