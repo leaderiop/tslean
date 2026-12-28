@@ -28,7 +28,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
     below: ["text"],
   },
   scope: {
-    files: ["backward-mode.ts", "block-end.ts", "emission.ts", "loops.ts", "open-functions.ts", "place-text.ts", "scope.ts", "unknown-match.ts", "void-values.ts"],
+    files: ["backward-mode.ts", "block-end.ts", "emission.ts", "loops.ts", "open-functions.ts", "operations.ts", "place-text.ts", "scope.ts", "unknown-match.ts", "void-values.ts"],
     below: ["text", "types"],
   },
   conversions: { files: ["convert.ts", "effect-types.ts", "held-types.ts", "lean-key.ts"], below: ["text", "types", "scope"] },
