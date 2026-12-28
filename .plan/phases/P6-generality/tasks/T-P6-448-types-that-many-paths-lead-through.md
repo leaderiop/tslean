@@ -150,3 +150,19 @@ Proof for two of them that Lean did not end before: `swap` alone gave no output 
 Not run: `compare-outputs` and `record-tsir --check` on this head (once, on the final head of the train), whole suites, a full check.
 
 **Open.** A failed declaration costs up to a minute on a busy machine, then a second build. The `touches` of this task lack the files that other tasks hold; the list grows by `packages/cli/src/corpus.ts`, `packages/cli/src/pipeline/{drt-corpus,locate,oracle-build,steps,target,verify}.ts`, `packages/cli/test/{gave-up,module-isolation,oracle-build,pipeline}.test.ts`, `packages/translate/src/{gave-up,index}.ts`, `packages/translate/test/gave-up.test.ts` and `vitest.config.ts`.
+
+### 2026-12-28T02:24Z · obj-O7 · correction: `swap` and `pick` reached a memory limit; out of memory is named now, head 26fdb831c
+**Correction of the entry before.** The SIGTERM was the end of my own scope. I ran both under `MemoryMax=8G` without swap; the journal has `swap` as run-p3330948, 02:53:54 to 03:03:19, and `pick` as run-p3760855, 03:03:19 to 03:11:36, each with "8G memory peak" and "Failed with result 'oom-kill'". The kernel killed `lean` at 8.3 GB of its own memory (9.8 GB resident with 1.5 GB of files), and systemd ended the rest with SIGTERM. So what is shown is that Lean needs more than 8 GB for each of the two, after 564 s and 498 s. That Lean has no end on them is not shown, nor by the 4 minutes with 5.4 GB of the first entries. The comments and the change history that said "does not end" are corrected.
+
+**What a user sees when Lean runs out of memory.** Tried with real Lean, 28 levels of pairs, the limit of this task off:
+
+| Cause | `verify` said before | It says now |
+| --- | --- | --- |
+| the system kills Lean (`MemoryMax=2500M`) | `… was not built: Lean exited with code 137` | the same, and "it was killed, as the system does when the memory of the machine or of the run is used up" |
+| Lean gets no more memory (`ulimit -v`, `lake build` alone) | `… Lean exited with code 1`; its line `INTERNAL PANIC: out of memory` was dropped | `… Lean ran out of memory (INTERNAL PANIC: out of memory) \| Lean exited with code 1` |
+
+It was a failed build and never a refusal, before and now; but it did not name the memory. The second row "now" is from the recorded lines in a test, not from a whole `verify`. The failure also stands when the same module has a located error, which hid it. In `analyze` it is the reason of `oracle unavailable`, before the warnings of the libraries; as for every missing oracle the Lean side is skipped, the reason is in the report, and the exit code stays 0. Code 137 is only the kill, so the text gives memory as the usual cause.
+
+When the system ends `ts-lean` itself with the whole scope, as it did here, nothing can be printed; `systemd-run -p OOMPolicy=continue` keeps the rest alive.
+
+**Checks.** `pipeline`, `module-isolation`, `oracle-build`: 130 passed; `import-layers-translate`; typecheck, builtin ids, import checks, front hygiene. 4 new mutants, all killed. The commit after them changes comments and one line of the change history of EL-COMP-008 only. Not run: whole suites, `compare-outputs`, `record-tsir --check`.
