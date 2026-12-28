@@ -95,7 +95,7 @@
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "2d84dd6a7fbb1ebb790a848c8f21dad841f5eb6c827017891cf30fecdea92d90"
+      "tsirHash": "009a6ed8053abe0665ce1bfbc6d5201322136210faefcb9cb7b032855ea06db8"
     },
     {
       "path": "apps/number-guard-erasure.ts",
@@ -107,7 +107,7 @@
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "8d0f13f8609b1b3ee185f0f6349da23bbcb1a329c86aabebc3e807f6bc8084b2"
+      "tsirHash": "f09deb544ec0935e48d9a68eff1588900e21a004b59617e36cc26e54c55bc12e"
     },
     {
       "path": "apps/permission-key.ts",
@@ -127,11 +127,11 @@
     },
     {
       "path": "apps/policy-history-options.ts",
-      "tsirHash": "b834c4bce619d4acd37b3202a7e9fcf29fef916e0c86bc5e5200418228e07d07"
+      "tsirHash": "a6c8fd6764fb4c405cc48c31a8f139b02b93a82898d52fa20353d6a04ee526d3"
     },
     {
       "path": "apps/policy-relationship-signature.ts",
-      "tsirHash": "3d5869530c1e1d54c8efdc33924346989677c83485549270eab93f4a33e255f5"
+      "tsirHash": "601d5d358bfc15c1c30a357c74b37e132493e60d4027af307d9ed1bac5814b77"
     },
     {
       "path": "apps/policy-trees.ts",
@@ -167,7 +167,7 @@
     },
     {
       "path": "apps/schema-union-widening.ts",
-      "tsirHash": "183a3f4d31b5cb14e72e6d17efe9fc166b75ab39d2142a311502e67ff5b532c0"
+      "tsirHash": "a578411d92248a5ed480f4705b4c51e44f5fbb99e09501a9be200ba165964c0a"
     },
     {
       "path": "apps/security-label.ts",
@@ -191,7 +191,7 @@
     },
     {
       "path": "apps/tagged-data-union.ts",
-      "tsirHash": "3dff07cff294b41a6ef4c0c123543ccae6bd77a7fddd1b1f95a5c33a62ebd425"
+      "tsirHash": "cadd129e74f95ed6d4dfc7235d835230e47e0f94dc58cea5cb920af588e4f031"
     },
     {
       "path": "apps/unknown-questions.ts",
@@ -1178,7 +1178,7 @@
       "key": "v:apps/matcher-union.ts#eq",
       "seed": 354097322,
       "cases": 200,
-      "distinctInputs": 105,
+      "distinctInputs": 103,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1191,7 +1191,7 @@
       "key": "v:apps/matcher-union.ts#everyMatch",
       "seed": 2146019333,
       "cases": 200,
-      "distinctInputs": 127,
+      "distinctInputs": 130,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1217,7 +1217,7 @@
       "key": "v:apps/matcher-union.ts#fieldMatch",
       "seed": 914298092,
       "cases": 200,
-      "distinctInputs": 196,
+      "distinctInputs": 197,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1230,7 +1230,7 @@
       "key": "v:apps/matcher-union.ts#fieldMatchField",
       "seed": 1364145779,
       "cases": 200,
-      "distinctInputs": 133,
+      "distinctInputs": 131,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1256,7 +1256,7 @@
       "key": "v:apps/matcher-union.ts#isLeafMatcher",
       "seed": 1882134667,
       "cases": 200,
-      "distinctInputs": 128,
+      "distinctInputs": 125,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1282,7 +1282,7 @@
       "key": "v:apps/matcher-union.ts#matcherDepth",
       "seed": 365617986,
       "cases": 200,
-      "distinctInputs": 145,
+      "distinctInputs": 137,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1295,7 +1295,7 @@
       "key": "v:apps/matcher-union.ts#matcherKind",
       "seed": 259943722,
       "cases": 200,
-      "distinctInputs": 139,
+      "distinctInputs": 141,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1308,7 +1308,7 @@
       "key": "v:apps/matcher-union.ts#neq",
       "seed": 1938086590,
       "cases": 200,
-      "distinctInputs": 99,
+      "distinctInputs": 114,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1321,7 +1321,7 @@
       "key": "v:apps/matcher-union.ts#someMatch",
       "seed": 243670050,
       "cases": 200,
-      "distinctInputs": 133,
+      "distinctInputs": 132,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -2065,7 +2065,7 @@
       "key": "v:apps/schema-union-widening.ts#isPathRef",
       "seed": 1218917577,
       "cases": 200,
-      "distinctInputs": 110,
+      "distinctInputs": 112,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -2091,7 +2091,7 @@
       "key": "v:apps/schema-union-widening.ts#refText",
       "seed": 582441823,
       "cases": 200,
-      "distinctInputs": 106,
+      "distinctInputs": 118,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
