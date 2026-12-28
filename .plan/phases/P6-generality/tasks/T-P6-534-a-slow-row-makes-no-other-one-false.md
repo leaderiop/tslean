@@ -53,3 +53,9 @@ A row of `a-defect-is-loud.test.ts` that runs out of time is red alone, and the 
 - Deviations: 1. Instruction 2 is not done, since its reason was wrong: with one counterexample in place of 21 the row took 7.0 s, before 6.2 s. The number of functions has to exceed the limit of 20, and the time goes to the solver and to starting workers for each function.
 - Open: none
 - Next: nothing
+
+### 2026-12-28T17:23Z · obj-O2 · review → review
+- Did: head 24fdb70fd, after the review: the wait goes on while the row starts further commands
+- Acceptance: packages/cli/test/a-defect-is-loud.test.ts → 26 passed; tsc 0
+- Tree: 9ba159e53b1aed7f9500c6d4f346b0c95fc07ca1
+- Probes: an added row with two `analyze` commands and a limit of 0.3 s: with the wait for one command the row after it is red too, with the loop only the added row
