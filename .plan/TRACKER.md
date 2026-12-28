@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 54 |
+| `claimed` | 49 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 4 |
-| `done` | 693 |
+| `done` | 698 |
 | `dropped` | 21 |
 | **total** | **977** |
 
@@ -904,22 +904,22 @@ Sizes: S = 433, M = 394, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `claimed` | obj-O2 |
 | [T-P6-429](phases/P6-generality/tasks/T-P6-429-where-the-model-stops.md) | `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told | evidence | L | ★ | T-P6-411 |  | `claimed` | obj-O9 |
 | [T-P6-430](phases/P6-generality/tasks/T-P6-430-thrown-dictionary-is-a-map.md) | A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value | translate | S | ★ | — |  | `done` | obj-O1 |
-| [T-P6-431](phases/P6-generality/tasks/T-P6-431-the-recordings-are-checked-in-shares.md) | One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each | process | S |  | T-P6-418 |  | `claimed` | obj-O3-375 |
+| [T-P6-431](phases/P6-generality/tasks/T-P6-431-the-recordings-are-checked-in-shares.md) | One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each | process | S |  | T-P6-418 |  | `done` | obj-O3-375 |
 | [T-P6-432](phases/P6-generality/tasks/T-P6-432-a-dictionary-with-a-prototype-of-its-own.md) | `d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so | front | M | ★ | T-P6-421, T-P6-440 |  | `claimed` | obj-O9 |
-| [T-P6-433](phases/P6-generality/tasks/T-P6-433-the-idle-processor-decides-how-many-suites-run.md) | Six suites waited while 58 % of the processor was idle, because one suite only may run beside a full check: the idle processor and the memory decide, up to the number of runs the idle rule can carry | process | S | ★ | — |  | `claimed` | obj-O3-375 |
+| [T-P6-433](phases/P6-generality/tasks/T-P6-433-the-idle-processor-decides-how-many-suites-run.md) | Six suites waited while 58 % of the processor was idle, because one suite only may run beside a full check: the idle processor and the memory decide, up to the number of runs the idle rule can carry | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-434](phases/P6-generality/tasks/T-P6-434-one-function-per-question-to-an-unknown.md) | One corpus function per question to an `unknown` value, so that Node and Lean are compared on each | drt | M | ★ | T-P6-412, T-P6-421 |  | `claimed` | obj-O9 |
 | [T-P6-435](phases/P6-generality/tasks/T-P6-435-no-run-ends-in-a-stack-overflow.md) | Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before | translate | M |  | T-P6-410 |  | `claimed` | obj-O7 |
 | [T-P6-436](phases/P6-generality/tasks/T-P6-436-the-tracer-does-not-read-a-path-again.md) | 95 % of the calls the tracer looks at say what its log already holds, and it resolves their paths again each time: it skips a call it has recorded, as long as no name has changed since | process | M |  | T-P6-420 |  | `todo` | — |
 | [T-P6-437](phases/P6-generality/tasks/T-P6-437-the-gate-follows-main.md) | gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges | process | S |  | T-P6-418, T-P6-433 |  | `claimed` | obj-O3-375 |
 | [T-P6-438](phases/P6-generality/tasks/T-P6-438-intersection-narrows-a-field.md) | An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }` | front | M |  | T-P6-413, T-P6-426 |  | `claimed` | obj-O5 |
 | [T-P6-439](phases/P6-generality/tasks/T-P6-439-deviations-have-a-file-of-their-own.md) | The verify report reads one row of fixtures/README.md, and that file changed 185 times in a week: the rows that deviate have a small file of their own | process | S |  | T-P6-418 |  | `claimed` | obj-O3-375 |
-| [T-P6-440](phases/P6-generality/tasks/T-P6-440-a-built-in-keeps-a-function.md) | A function that a built-in keeps (`fs.push(f)`, `m.set("a", f)`) is taken for a callback of that call: `"toString" in v` of what `Object.groupBy` makes is proven never `false`, and Node says `false` | front | M | ★ | T-P6-423 |  | `claimed` | obj-O9 |
+| [T-P6-440](phases/P6-generality/tasks/T-P6-440-a-built-in-keeps-a-function.md) | A function that a built-in keeps (`fs.push(f)`, `m.set("a", f)`) is taken for a callback of that call: `"toString" in v` of what `Object.groupBy` makes is proven never `false`, and Node says `false` | front | M | ★ | T-P6-423 |  | `done` | obj-O9 |
 | [T-P6-441](phases/P6-generality/tasks/T-P6-441-write-by-a-function-of-the-program.md) | The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it | front | S | ★ | T-P6-302 |  | `claimed` | obj-O1 |
-| [T-P6-442](phases/P6-generality/tasks/T-P6-442-two-types-with-one-instance-name.md) | Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false | front | M | ★ | — |  | `claimed` | obj-O1 |
+| [T-P6-442](phases/P6-generality/tasks/T-P6-442-two-types-with-one-instance-name.md) | Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-443](phases/P6-generality/tasks/T-P6-443-one-gate-for-several-branches.md) | Finished branches land one behind the other, and each landing makes the gates of the others run again: one gate judges several approved branches together and lands them together | process | M |  | T-P6-437 |  | `claimed` | obj-O3-375 |
 | [T-P6-444](phases/P6-generality/tasks/T-P6-444-a-run-dies-alone-at-its-memory-limit.md) | One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone | process | M | ★ | T-P6-433 |  | `claimed` | obj-O3-375 |
 | [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `claimed` | obj-O5 |
-| [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `claimed` | obj-O1-rev-430 |
+| [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-447](phases/P6-generality/tasks/T-P6-447-a-landing-goes-before-work-that-can-wait.md) | Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
 | [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `claimed` | obj-O7 |
 | [T-P6-449](phases/P6-generality/tasks/T-P6-449-mutating-member-taken-by-a-pattern.md) | A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })` | front | S | ★ | — |  | `claimed` | obj-O1 |
