@@ -61,6 +61,7 @@ Cases:
 Found on the way (one line each: the program, what happens, what should happen):
 - `tests/import-layers-translate.test.ts` did not see a dynamic import with a comment inside its brackets when the reviewer of T-P6-372 planted it in `names.ts`; the same line in `loops.ts` was seen. Read imports from the syntax tree, for the front end too (T-P6-371).
 - `packages/front/src/lower/module.ts` is the largest file (2,551 lines, 21 tasks since 2026-12-14). Split it by the kind of declaration, after the open slice of O5: fewer conflicts, not faster tests.
+- The proof of `unitsOfUtf8_encodeChar` (`lean/TsLean/String.lean`) takes the kernel 1.1 to 1.25 s in each replay of `TsLean`; one that rewrites with `Nat.div_add_mod'` in place of `omega` takes 0.6 to 0.85 s. To do with the next change of that file, because all that imports it is built again (T-P6-424).
 
 ## O3 — Fast checks
 
