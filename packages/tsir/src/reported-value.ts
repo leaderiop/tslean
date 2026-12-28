@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { fromJson, isCanonical, resolveShared, toJson, type TslValue } from "./value.ts"
 
 /** How a value stands in a report and on the terminal (T-P6-448): the one writer of `analyze` and `drt`. A small value is written as it is.
@@ -11,9 +12,10 @@ export const REPORTED_CHARS = 20_000
 const PLAIN_PARTS = 200
 const PLAIN_LEVELS = 16
 
-/** A value that is too long also when each part is written once: how it begins, and how long it is. No decoder takes this for a value. */
+/** A value that is too long also when each part is written once: how it begins, how long it is, and the hash of the whole, by which two
+ * values that begin alike differ. No decoder takes this for a value ({@link fromJson} says so). */
 export interface CutValue {
-  readonly cut: { readonly begins: string; readonly written: number; readonly of: number }
+  readonly cut: { readonly begins: string; readonly written: number; readonly of: number; readonly sha256: string }
 }
 export type Reported = { readonly whole: TslValue } | CutValue
 
@@ -21,7 +23,7 @@ export type Reported = { readonly whole: TslValue } | CutValue
 export function reportedValue(value: TslValue, chars: number = REPORTED_CHARS): Reported {
   const whole = isSmall(value) ? value : withEqualPartsOnce(value)
   const text = valueText(whole)
-  return text.length <= chars ? { whole } : { cut: { ...beginning(text, chars), of: text.length } }
+  return text.length <= chars ? { whole } : cutTo(text, chars, JSON.stringify(toJson(whole)))
 }
 
 /** {@link reportedValue} as JSON: a canonical tsl-value, or a {@link CutValue}. */
@@ -33,7 +35,7 @@ export function reportedJson(value: TslValue, chars: number = REPORTED_CHARS): u
 /** Data that is no tsl-value (the script of a service) as it is reported: whole, or its text cut. */
 export function reportedData(data: unknown, chars: number = REPORTED_CHARS): unknown {
   const text = JSON.stringify(data)
-  return text.length <= chars ? data : { cut: { ...beginning(text, chars), of: text.length } }
+  return text.length <= chars ? data : cutTo(text, chars)
 }
 
 /** A request line of the oracle with its arguments as they are reported. The oracle answers it as it answers `line`, unless one is cut. */
@@ -45,17 +47,17 @@ export function reportedRequest(line: string, chars: number = REPORTED_CHARS): s
 
 /** A text of the program or of a tool in a report. */
 export function reportedText(text: string, chars: number = REPORTED_CHARS): string {
-  return text.length <= chars ? text : cutText({ cut: { ...beginning(text, chars), of: text.length } })
+  return text.length <= chars ? text : cutText(cutTo(text, chars))
 }
 
 /** How a cut value or text reads. */
-export const cutText = ({ cut }: CutValue): string => `${cut.begins}… (cut: ${cut.written} of ${cut.of} characters)`
+export const cutText = ({ cut }: CutValue): string => `${cut.begins}… (cut: ${cut.written} of ${cut.of} characters, sha256 ${cut.sha256.slice(0, 16)})`
 
-/** The first `chars` characters of `text`, one less where that would divide a pair of surrogates. */
-function beginning(text: string, chars: number): { readonly begins: string; readonly written: number } {
+/** The first `chars` characters of `text`, one less where that would divide a pair of surrogates; `whole` is what the hash is of. */
+export function cutTo(text: string, chars: number, whole: string = text): CutValue {
   const last = text.charCodeAt(chars - 1)
   const begins = text.slice(0, last >= 0xd800 && last <= 0xdbff ? chars - 1 : chars)
-  return { begins, written: begins.length }
+  return { cut: { begins, written: begins.length, of: text.length, sha256: createHash("sha256").update(whole, "utf8").digest("hex") } }
 }
 
 /** A tsl-value as a reader types it in JavaScript. The shared parts of a large one come behind it, those that hold others first. */

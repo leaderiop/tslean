@@ -198,9 +198,10 @@ information and never changes a verdict.
   written once: `{"shared": {"slots": [...], "root": ...}}` in the report (the
   oracle reads it back whole, so a `request` line can be sent again), and
   `{a: part0, b: part0} where part0 = {v: 0}` on stdout. One that is still longer
-  is cut, `{"cut": {"begins", "written", "of"}}` in the report and
-  `... (cut: 20000 of 81234 characters)` on stdout; a higher limit writes the
-  rest. Every replay runs on the whole value.
+  is cut, `{"cut": {"begins", "written", "of", "sha256"}}` in the report and
+  `... (cut: 20000 of 81234 characters, sha256 1a2b...)` on stdout; a higher
+  limit writes the rest. The hash is of the whole value, so two that begin alike
+  do not look equal. A cut value cannot be sent to the oracle: it is refused. Every replay runs on the whole value.
 
 A report over 100,000,000 characters leaves the large values of its last rows
 out, and a line on stdout says for how many rows. A report that cannot be

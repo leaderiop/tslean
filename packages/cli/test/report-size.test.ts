@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ReplayRun, ReplayTarget } from "@ts-lean/smt"
-import { REPORTED_CHARS, fromJson, resolveShared, toJson, type TslValue } from "@ts-lean/tsir"
+import { REPORTED_CHARS, fromJson, reportedText, resolveShared, toJson, type TslValue } from "@ts-lean/tsir"
 import { describeLean, describeNode, inputOf, type DrtCase, type DrtFunction } from "@ts-lean/drt"
 import { claimInvariants } from "../src/claims.ts"
 import { counterexampleLine, parseAnalyzeArgs, replayedRow, rowJson, run, runAnalyze, withinReport } from "../src/commands/analyze.ts"
@@ -82,14 +83,14 @@ describe("the report of analyze stays small whatever its values are", () => {
     expect(parseAnalyzeArgs(["--value-limit", "100"]).valueLimit).toBe(100)
     for (const bad of [["--value-limit"], ["--value-limit", "99"], ["--value-limit", "x"]]) expect(parseAnalyzeArgs(bad).usageError).toBe("--value-limit needs a number of characters from 100 on")
     const { report, stdout } = await runAnalyze({ ...ARGS, project: project(9, 1), valueLimit: 100 }, diverging)
-    expect((report["functions"] as Row[])[0]!.input["x"]).toEqual({ cut: { begins: expect.stringMatching(/^\{a: part8, b: part8\} where part8 = /) as string, written: 100, of: expect.any(Number) as number } })
-    expect(stdout).toMatch(/input \{x: \{a: part8.*… \(cut: 100 of \d+ characters\); `--value-limit <characters>` writes more/)
+    expect((report["functions"] as Row[])[0]!.input["x"]).toEqual({ cut: { begins: expect.stringMatching(/^\{a: part8, b: part8\} where part8 = /) as string, written: 100, of: expect.any(Number) as number, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) as string } })
+    expect(stdout).toMatch(/input \{x: \{a: part8.*… \(cut: 100 of \d+ characters, sha256 [0-9a-f]{16}\); `--value-limit <characters>` writes more/)
     expect(claimInvariants(JSON.parse(JSON.stringify(report)))).toEqual([])
   })
 
   it("texts of the program and of the tools have the limit, too", () => {
     const long = "m".repeat(REPORTED_CHARS + 1)
-    const short = `${"m".repeat(REPORTED_CHARS)}… (cut: 20000 of 20001 characters)`
+    const short = reportedText(long)
     const row = (lean: unknown, findings: unknown[], replay: unknown = { status: "thrown", detail: long }): ReturnType<typeof replayedRow> => replayedRow(
       { model: "", depth: 1, args: [1], replay, confirmed: true, reason: long, lean, findings, request: null, faults: [{ message: long, afterCall: true }] } as never,
       { id: "v:m.ts#f", name: "f", params: [{ id: "l:n", name: "n", type: { k: "num" } }], result: { k: "num" } } as never,
@@ -106,6 +107,18 @@ describe("the report of analyze stays small whatever its values are", () => {
     expect(row({ k: "outside", reason: long }, []).replay!.lean).toEqual({ k: "outside", reason: short })
   })
 
+  it("a report whose cut value does not say so is refused: step 90 and the reader of a report see no beginning as a whole value", () => {
+    const cut = { begins: "[1", written: 2, of: 900, sha256: "0".repeat(64) }
+    const problems = (actual: unknown, where: "result" | "input" | "args" = "result"): string[] => claimInvariants({
+      reportVersion: "smt-analyze/4", modules: [], summary: {},
+      functions: [{ module: "m.ts", fn: "f", verdict: "REFUTED", query: "no-fail", replayStatus: "ok", lean: { k: "agree" }, input: { x: where === "input" ? actual : { int: "1" } }, result: { actual: where === "result" ? actual : { frac: "0.5" } }, findings: where === "args" ? [{ k: "fault", args: [{ int: "1" }, actual] }] : [] }],
+    }).filter((line) => line.includes("a cut value"))
+    expect(problems({ cut })).toEqual([])
+    for (const bad of [{ ...cut, sha256: "0" }, { ...cut, written: 3 }, { ...cut, of: 2 }, { ...cut, of: 100 }, { begins: "[1", written: 2, of: 900 }, "[1"]) expect(problems({ cut: bad }), JSON.stringify(bad)).toEqual(["functions[0].result.actual: a cut value that does not say how much of it stands here, of how much, and its sha256"])
+    expect(problems({ cut: "[1" }, "input")).toEqual([expect.stringContaining("functions[0].input.x")])
+    expect(problems({ cut: "[1" }, "args")).toEqual([expect.stringContaining("functions[0].findings[0].args[1]")])
+  })
+
   const big = (chars: number): Parameters<typeof withinReport>[0][number] => ({
     module: "m.ts", fn: "f", judgement: { level: "REFUTED", query: "spec" } as never, query: "spec", reason: "why",
     counterexample: { input: [["x", { tsl: { k: "str", value: "y".repeat(chars) } }], ["n", { tsl: { k: "int", digits: "7" } }]], result: { kind: "returned", actual: { tsl: { k: "int", digits: "-1" } } } },
@@ -118,13 +131,14 @@ describe("the report of analyze stays small whatever its values are", () => {
     expect(leftOut).toBe(1)
     expect(rows.map((r) => JSON.stringify(rowJson(r)).length > 5000)).toEqual([true, true, false, false])
     expect(rows[3]).toBe(small)
+    const yHash = createHash("sha256").update(JSON.stringify("y".repeat(20_000))).digest("hex")
     const left = rowJson(rows[2]!) as unknown as { input: unknown; result: unknown; lean: { ts: string }; findings: [{ args: unknown; replay: string }] }
-    expect(left.input).toEqual({ x: { cut: { begins: "", written: 0, of: 20_002 } }, n: { int: "7" } })
+    expect(left.input).toEqual({ x: { cut: { begins: "", written: 0, of: 20_002, sha256: yHash } }, n: { int: "7" } })
     expect(left.result).toEqual({ actual: { int: "-1" } })
-    expect([left.findings[0].args, left.findings[0].replay]).toEqual([[{ cut: { begins: "", written: 0, of: 20_002 } }, { int: "7" }], "pnpm x"])
-    expect((left as unknown as { faults: unknown[] }).faults).toEqual([{ message: expect.stringMatching(/^w{400}… \(cut: 400 of 9000 characters\)$/) as string, afterCall: 1 }])
-    expect(left.lean.ts).toMatch(/^t{400}… \(cut: 400 of 9000 characters\)$/)
-    expect(counterexampleLine(rows[2]!)).toContain("f  REFUTED [spec]  input {x: … (cut: 0 of 20002 characters)")
+    expect([left.findings[0].args, left.findings[0].replay]).toEqual([[{ cut: { begins: "", written: 0, of: 20_002, sha256: yHash } }, { int: "7" }], "pnpm x"])
+    expect((left as unknown as { faults: unknown[] }).faults).toEqual([{ message: expect.stringMatching(/^w{400}… \(cut: 400 of 9000 characters, sha256 [0-9a-f]{16}\)$/) as string, afterCall: 1 }])
+    expect(left.lean.ts).toMatch(/^t{400}… \(cut: 400 of 9000 characters, sha256 [0-9a-f]{16}\)$/)
+    expect(counterexampleLine(rows[2]!)).toContain("f  REFUTED [spec]  input {x: … (cut: 0 of 20002 characters, sha256 ")
     expect(withinReport([big(20_000)]).leftOut).toBe(0)
     expect(withinReport([small], 0).rows[0]).toBe(small)
   })
@@ -172,6 +186,6 @@ describe("what drt writes of a case", () => {
     expect(whole(input[0])).toEqual(toJson(v))
     const sides = [describeNode({ k: "ok", value: v, post: [v], violations: [] } as never), describeNode({ k: "throw", value: v, post: [], violations: [] } as never), describeLean({ k: "ok", value: v } as never), describeLean({ k: "throw", value: v, post: [v] } as never), describeLean({ k: "success", value: v } as never)]
     for (const side of sides) expect(side.length).toBeLessThan(2000)
-    expect(describeNode({ k: "error", error: { ctor: "E", message: "m".repeat(REPORTED_CHARS + 1) }, post: [], violations: [] } as never)).toMatch(/m… \(cut: 20000 of 20001 characters\)"$/)
+    expect(describeNode({ k: "error", error: { ctor: "E", message: "m".repeat(REPORTED_CHARS + 1) }, post: [], violations: [] } as never)).toMatch(/m… \(cut: 20000 of 20001 characters, sha256 [0-9a-f]{16}\)"$/)
   })
 })

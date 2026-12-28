@@ -976,6 +976,27 @@ function confirmationFacts(row: { readonly replayStatus?: unknown; readonly resu
 const recordedConfirmation = (row: { readonly verdict?: unknown; readonly query?: unknown; readonly replayStatus?: unknown; readonly result?: unknown }): boolean =>
   factsConfirmation(row) ?? row.verdict === "REFUTED"
 
+/** No value of a report is shorter than this and cut (EL-COMP-010 §7), so a cut result is never a safe integer. */
+export const LEAST_VALUE_CHARS = 100
+
+/**
+ * The values of a row that a report has only the beginning of (EL-COMP-009 §5): each says how much it has, of how much, and the hash of the
+ * whole. One that does not could pass for a whole value, or for another one that begins alike, and a cut result decides the confirmation of
+ * a `no-fail` row, so it has to be one that no safe integer can have.
+ */
+function cutViolations(at: string, row: Readonly<Record<string, unknown>>): string[] {
+  const values: (readonly [string, unknown])[] = []
+  for (const part of ["input", "result"]) if (obj(row[part])) pushAll(values, Object.entries(row[part]).map(([name, v]) => [`${part}.${name}`, v] as const))
+  if (Array.isArray(row.findings)) row.findings.forEach((f, i) => obj(f) && Array.isArray(f.args) && pushAll(values, f.args.map((v, j) => [`findings[${i}].args[${j}]`, v] as const)))
+  return values.flatMap(([where, v]) => {
+    if (!obj(v) || !("cut" in v)) return []
+    const cut = v.cut
+    const right = Object.keys(v).length === 1 && obj(cut) && typeof cut.begins === "string" && cut.written === cut.begins.length && Number.isSafeInteger(cut.of)
+      && (cut.of as number) > Math.max(LEAST_VALUE_CHARS, cut.begins.length) && typeof cut.sha256 === "string" && /^[0-9a-f]{64}$/.test(cut.sha256)
+    return right ? [] : [`${at}.${where}: a cut value that does not say how much of it stands here, of how much, and its sha256`]
+  })
+}
+
 function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = modulesViolations("modules", doc.modules, false)
   if (!Array.isArray(doc.functions)) return [...out, "functions: missing or not an array"]
@@ -990,6 +1011,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
     const hasReplay = row.input !== undefined && row.result !== undefined
     pushAll(out, replayStatusViolations(at, row))
     pushAll(out, leanSideViolations(at, row))
+    pushAll(out, cutViolations(at, row))
     switch (row.verdict) {
       case "REFUTED":
       case "unconfirmed": {

@@ -242,6 +242,9 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
       const root = decode(env.root, `${at}.root`, slots.length)
       return { k: "shared", slots, root }
     }
+    // What a report has for a value that was too long for it (`reported-value.ts`).
+    case "cut":
+      throw new TslValueError("this value was cut when the report was written, so it is only the beginning of one and cannot be run: draw it again with the replay command, or write the report with a higher --value-limit", path)
     default:
       throw new TslValueError(`unknown tag ${tag}`, path)
   }

@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { CutValue, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
-import { REPORTED_CHARS, RESULT_LOCAL, cutText, idModule, idName, moduleHash, programTypeTable, reportedRequest, reportedText, reportedValue, toJson, valueCodec, valueText } from "@ts-lean/tsir"
+import { REPORTED_CHARS, RESULT_LOCAL, cutText, cutTo, idModule, idName, moduleHash, programTypeTable, reportedRequest, reportedText, reportedValue, toJson, valueCodec, valueText } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
@@ -11,7 +11,7 @@ import { mkdtempSync, realpathSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
-import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
+import { BENCH_CATALOGUE, BENCH_MODULE, LEAST_VALUE_CHARS, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirLines, translatorFailureLines, type ReplayedInLean } from "../lean-comparison.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { DEFECT_HELP, failingOnDefects, failureOf, sayFailure } from "../pipeline/defects.ts"
@@ -662,9 +662,6 @@ export function rowJson(row: QueryRow): FunctionRow {
   }
 }
 
-/** No value up to this size is cut in any report. `claims.ts` reads from the recorded result whether it is a safe integer, so one must stand there. */
-const LEAST_VALUE_CHARS = 100
-
 /** The characters of a whole report. A string holds some 5 · 10^8, and a reader of the report has to hold it, too. */
 const REPORT_CHARS = 100_000_000
 /** A row up to this size stays whole in every report: the values of large ones take no space from it. */
@@ -693,14 +690,16 @@ export function withinReport(rows: readonly QueryRow[], limit: number = REPORT_C
 
 /** `row` with each value that is not small cut to nothing: that there was one, and its size, stay. */
 function withoutValues(row: QueryRow): QueryRow {
-  const nothing = (of: number): CutValue => ({ cut: { begins: "", written: 0, of } })
+  const still = ({ cut }: CutValue): CutValue => ({ cut: { ...cut, begins: "", written: 0 } })
   const none = (v: ShownValue): ShownValue => {
-    const of = "cut" in v ? v.cut.of : formatShown(v).length
-    return of <= LEAST_VALUE_CHARS ? v : nothing(of)
+    if ("cut" in v) return still(v)
+    const text = formatShown(v)
+    return text.length <= LEAST_VALUE_CHARS ? v : cutTo(text, 0, JSON.stringify(shownJson(v)))
   }
   const noneOf = (arg: unknown): unknown => {
-    const of = JSON.stringify(arg).length
-    return of <= LEAST_VALUE_CHARS ? arg : nothing(of)
+    if (typeof arg === "object" && arg !== null && "cut" in arg) return still(arg as CutValue)
+    const text = JSON.stringify(arg)
+    return text.length <= LEAST_VALUE_CHARS ? arg : cutTo(text, 0)
   }
   const { counterexample: cex, replay } = row
   const result = cex?.result

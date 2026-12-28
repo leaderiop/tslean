@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
-import { REPORTED_CHARS, reportedData, reportedJson, reportedRequest, reportedText, reportedValue, valueText } from "../src/reported-value.ts"
+import { REPORTED_CHARS, cutText, reportedData, reportedJson, reportedRequest, reportedText, reportedValue, valueText } from "../src/reported-value.ts"
 import { fromJson, isCanonical, resolveShared, toJson, type TslValue } from "../src/value.ts"
 
 // T-P6-448: a counterexample of `analyze` had each part of its input written out, and nine functions with a parameter of 15 levels ended the
@@ -11,6 +12,7 @@ const rec = (...fields: [string, TslValue][]): TslValue => ({ k: "rec", fields }
 const arr = (...items: TslValue[]): TslValue => ({ k: "arr", items })
 /** A record of `levels` that holds the next one twice, each part an object of its own. */
 const doubled = (levels: number, leaf: () => TslValue = () => rec(["v", int(0)])): TslValue => (levels === 0 ? leaf() : rec(["a", doubled(levels - 1, leaf)], ["b", doubled(levels - 1, leaf)]))
+const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex")
 const depthOf = (json: unknown): number => (typeof json === "object" && json !== null ? 1 + Math.max(0, ...Object.values(json).map(depthOf)) : 0)
 
 describe("reportedValue", () => {
@@ -108,24 +110,42 @@ describe("reportedValue", () => {
 
   it("what is still too long is cut, says how much, and is no value for a decoder", () => {
     const v = arr(...Array.from({ length: 1000 }, (_, i) => int(i)))
-    const cut = reportedJson(v, 50) as { cut: { begins: string; written: number; of: number } }
-    expect(cut).toEqual({ cut: { begins: valueText(v).slice(0, 50), written: 50, of: valueText(v).length } })
-    expect(() => fromJson(cut)).toThrow(/unknown tag cut/)
+    const cut = reportedJson(v, 50)
+    expect(cut).toEqual({ cut: { begins: valueText(v).slice(0, 50), written: 50, of: valueText(v).length, sha256: sha(JSON.stringify(toJson(v))) } })
+    expect(() => fromJson(cut)).toThrow(/this value was cut when the report was written, .*cannot be run/)
+    expect(() => fromJson({ arr: [{ int: "1" }, cut] })).toThrow(/cannot be run/)
+    // The hash does not depend on whether the value came with shared parts.
+    const long = arr(...Array.from({ length: 300 }, () => v))
+    expect(reportedJson({ k: "shared", slots: [v], root: arr(...Array.from({ length: 300 }, (): TslValue => ({ k: "ref", slot: 0 }))) }, 50)).toEqual(reportedJson(long, 50))
     // The text counts, so a value is not cut for the longer names of its JSON.
     expect(reportedJson(v, valueText(v).length)).toEqual(toJson(v))
     expect(reportedJson(v, valueText(v).length - 1)).toHaveProperty("cut.written", valueText(v).length - 1)
-    expect(reportedJson(str("ab"), 3)).toEqual({ cut: { begins: '"ab', written: 3, of: 4 } })
+    expect(reportedJson(str("ab"), 3)).toEqual({ cut: { begins: '"ab', written: 3, of: 4, sha256: sha('"ab"') } })
+  })
+
+  it("two values of one length that begin alike do not look equal, in the report and on stdout", () => {
+    const one = (last: string): TslValue => str("a".repeat(500) + last)
+    const [x, y] = [reportedValue(one("x"), 100), reportedValue(one("y"), 100)]
+    if ("whole" in x || "whole" in y) throw new Error("not cut")
+    expect({ ...x.cut, sha256: "" }).toEqual({ ...y.cut, sha256: "" })
+    expect(x).not.toEqual(y)
+    expect(cutText(x)).not.toBe(cutText(y))
+    expect(reportedText("a".repeat(500) + "x", 100)).not.toBe(reportedText("a".repeat(500) + "y", 100))
+    // The hash is of the value and not of its text: these two have one text.
+    const [a, b] = [rec(["p", one("x")], ["q", int(1)]), rec([`p: ${JSON.stringify("a".repeat(500) + "x")}, q`, int(1)])]
+    expect(valueText(a)).toBe(valueText(b))
+    expect(reportedJson(a, 100)).not.toEqual(reportedJson(b, 100))
   })
 })
 
 describe("texts, data and request lines", () => {
   it("a text is cut at its limit, and never inside a pair of surrogates", () => {
     expect(reportedText("abc", 3)).toBe("abc")
-    expect(reportedText("abcd", 3)).toBe("abc… (cut: 3 of 4 characters)")
-    expect(reportedText("ab\u{1f600}cd", 3)).toBe("ab… (cut: 2 of 6 characters)")
-    expect(reportedText("abcd", 0)).toBe("… (cut: 0 of 4 characters)")
+    expect(reportedText("abcd", 3)).toBe(`abc… (cut: 3 of 4 characters, sha256 ${sha("abcd").slice(0, 16)})`)
+    expect(reportedText("ab\u{1f600}cd", 3)).toBe(`ab… (cut: 2 of 6 characters, sha256 ${sha("ab\u{1f600}cd").slice(0, 16)})`)
+    expect(reportedText("abcd", 0)).toBe(`… (cut: 0 of 4 characters, sha256 ${sha("abcd").slice(0, 16)})`)
     expect(reportedData({ a: [1] }, 9)).toEqual({ a: [1] })
-    expect(reportedData({ a: [1] }, 8)).toEqual({ cut: { begins: '{"a":[1]', written: 8, of: 9 } })
+    expect(reportedData({ a: [1] }, 8)).toEqual({ cut: { begins: '{"a":[1]', written: 8, of: 9, sha256: sha('{"a":[1]}') } })
   })
 
   it("a long request has the same arguments, each equal part once, so the oracle can be asked again", () => {

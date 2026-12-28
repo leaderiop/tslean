@@ -186,9 +186,11 @@ plain form. A larger one stands as `{ "shared": … }`: each part that occurs mo
 than once is one slot, and so is a part with 16 levels below it, so no list of the
 report is deep. It is a `tsl-value/0`: both decoders read it back whole. Its text is
 what the terminal shows. When that has more than 20,000 characters, the report has
-`{ "cut": { "begins": text, "written": n, "of": m } }`: the first `n` of the `m`
-characters of the text. That is no `tsl-value/0`, so both decoders refuse it, and
-nothing is ever run on it: every replay, confirmation and shrinking has the whole
+`{ "cut": { "begins": text, "written": n, "of": m, "sha256": h } }`: the first `n`
+of the `m` characters of the text, and the hash of the value's JSON, so two values
+that begin alike do not look equal. That is no `tsl-value/0`: both decoders refuse
+it, `fromJson` with the reason, and a report with a `cut` that lacks one of the four
+is refused (`claimInvariants`). Nothing is ever run on it: every replay, confirmation and shrinking has the whole
 value. Equal parts are written once whether or not the program held one object
 there; the oracle has no identity (§8.2), so it answers such a request as it
 answered the whole one.
