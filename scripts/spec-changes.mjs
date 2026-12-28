@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import os from "node:os"
 import path from "node:path"
 import {
-  FIXTURES, fixtureFault, fixtureFile, fixtureRows, hasHeader, historyOf, labelOf, movedRows, newTable, OLD, parseOld, parseRecord, parseTable, pointerOf, PROVENANCE, RECORDS, recordsOf,
+  FIXTURES, fixtureFault, fixtureFile, fixtureRows, hasHeader, headerTwice, historyOf, labelOf, movedRows, newTable, OLD, parseOld, parseRecord, parseTable, pointerOf, PROVENANCE, RECORDS, recordsOf,
   REGISTER, registered, rowOf, TABLE, tableFaults, uncited, withoutOwnFixtures, withoutOwnRows, withRows, writeFixture, writeOld,
 } from "./lib/spec-changes.mjs"
 
@@ -85,6 +85,7 @@ function check() {
   const fresh = base === null ? [] : records.map(({ file }) => file).filter((file) => run(["cat-file", "-e", `${base}:${file}`]).status !== 0)
   faults.push(...tableFaults(read(TABLE), records, { old: read(OLD), missing: fresh }))
   for (const doc of documents) for (const line of read(doc).split("\n")) if (labelOf(line) !== null) faults.push(`${doc}: a header has no revision and no history any more; say what changed in ${RECORDS}CCR-EL-nnn.md: ${line.slice(0, 60)}`)
+  for (const doc of documents) for (const name of headerTwice(read(doc))) faults.push(`${doc}: its header has the row ${name} twice; a rebase or a reused resolution (git rerere) leaves that`)
   if (base !== null && at(base, TABLE) !== null) {
     for (const line of linesOf(git("diff", "--name-status", "--no-renames", base, "--", TABLE, RECORDS))) {
       const [status, file] = line.split("\t")

@@ -234,6 +234,8 @@ describe("the table", () => {
     ["a mark that no record asks for", (w: World) => w.edit("spec/CHANGES.md", LAST, LAST.replace("a | |", "a | by [CCR-EL-011](changes/CCR-EL-011.md) |")), "does not say what the file says"],
     ["the closed file", (w: World) => w.edit("spec/changes/before-records.md", "the second", "the third"), "is not the closed file"],
     ["a history in a header", (w: World) => w.edit("spec/a.md", "> | Document ID | X |", "> | Document ID | X |\n> | Revision | 1.2 |"), "a header has no revision"],
+    ["a header row that is there twice", (w: World) => w.edit("spec/a.md", "> | Document ID | X |", "> | Document ID | X |\n> | Document ID | X |"), "spec/a.md: its header has the row Document ID twice"],
+    ["the line to the changes twice", (w: World) => w.put("spec/a.md", w.read("spec/a.md").replace(/^> \| History .*\n/m, "$&$&")), "spec/a.md: its header has the row History twice"],
     ["a record without a document", (w: World) => w.put("spec/changes/CCR-EL-012.md", "---\ndate: 2026-12-20\ntask: T-P0-12\n---\n\ntext\n"), "it names no document"],
     ["a record without a task", (w: World) => w.record("CCR-EL-012", "none"), "`task` names no task"],
     ["a record of another name", (w: World) => w.record("CCR-EL-012-x", "T-P0-12"), "a record is named"],
@@ -305,6 +307,11 @@ describe("withoutOwnRows: the header of a branch becomes that of its base", () =
 
   it("also when a rebase moved the second date between the rows, in one commit of several", () => {
     const now = header("> | Revision | 1.3 |", D1, "> | Status | Effective |", D2, row("1.3", 13), row("1.2", 12), row("1.1", 11), row("1.0", 10))
+    expect(withoutOwnRows("spec/x.md", base, now)).toMatchObject({ text: base, left: [], taken: [expect.objectContaining({ line: row("1.3", 13) })] })
+  })
+
+  it("also when a reused resolution left the number and the date twice", () => {
+    const now = header("> | Revision | 1.3 |", D1, "> | Revision | 1.3 |", D1, "> | Status | Effective |", row("1.3", 13), row("1.2", 12), row("1.1", 11), D2, row("1.0", 10))
     expect(withoutOwnRows("spec/x.md", base, now)).toMatchObject({ text: base, left: [], taken: [expect.objectContaining({ line: row("1.3", 13) })] })
   })
 
@@ -391,6 +398,11 @@ describe("a branch that was begun before", () => {
     world.git("switch", "-q", "work")
     expect(world.changes("--take")).toMatchObject({ code: 3, out: expect.stringContaining("CCR-EL-007: only spec/README.md has a row, and no document; main has this change in other words") })
     expect(world.git("rev-parse", "HEAD")).toBe(old)
+    // The other way round: the register is as on main, and the document has other words.
+    world.edit("spec/README.md", "the first words", "the last words")
+    world.edit("spec/a.md", "CCR-EL-007: §1", "CCR-EL-007: §2")
+    world.commit("the other way round")
+    expect(world.changes("--take")).toMatchObject({ code: 3, out: expect.stringContaining("CCR-EL-007: spec/a.md has a row and spec/README.md none; main has this change in other words") })
   })
 
   it("does not take a row that the branch edited or removed: it prints it and leaves it", () => {

@@ -23,6 +23,11 @@ export const PROVENANCE = "fixtures/provenance/"
 export const hasHeader = (file) => (/^spec\/.*\.md$/.test(file) && file !== TABLE && !file.startsWith(RECORDS)) || file === "features/README.md" || file === FIXTURES
 
 const HEADER = /^> \| *(Revision|Effective Date|Change History) *\|/
+/** The rows of a header that are there more than once, by their first cell. */
+export const headerTwice = (text) => {
+  const names = text.split("\n").flatMap((line) => /^> \| *([^|]*[^| -][^|]*?) *\|/.exec(line)?.[1] ?? [])
+  return [...new Set(names.filter((name, at) => names.indexOf(name) !== at))]
+}
 export const labelOf = (line) => HEADER.exec(line)?.[1] ?? null
 const ROW = /^> \| *Change History *\| *(\d+\.\d+) (\((\d{4}-\d\d-\d\d)\): (.*?)) *\|\s*$/
 /** `{ number, key, date, text }` of a history row, `key` being all of it but the number, which every rebase wrote anew; null when it is none. */
@@ -290,11 +295,12 @@ export function recordsOf(changes, { known, has, names }) {
     else group.docs.set(doc, [...(group.docs.get(doc) ?? []), row.text])
   }
   const faults = []
+  const earlier = (id) => (known.has(id) ? "; main has this change in other words, so the branch holds an earlier state of it: leave its commits out, git rebase --onto <the last of them>, and take the rest" : "")
   const files = [...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, { rows, docs }]) => {
     const tasks = [...new Set(rows.flatMap(({ text }) => tasksOf(text)))]
-    if (rows.length === 0) faults.push(`${id}: ${[...docs.keys()].join(", ")} has a row and ${REGISTER} none`)
+    if (rows.length === 0) faults.push(`${id}: ${[...docs.keys()].join(", ")} has a row and ${REGISTER} none${earlier(id)}`)
     else if (tasks.length === 0) faults.push(`${id}: the row in ${REGISTER} names no task after the id`)
-    if (docs.size === 0) faults.push(`${id}: only ${REGISTER} has a row, and no document${known.has(id) ? "; main has this change in other words, so the branch holds an earlier state of it: leave its commits out, git rebase --onto <the last of them>, and take the rest" : ""}`)
+    if (docs.size === 0) faults.push(`${id}: only ${REGISTER} has a row, and no document${earlier(id)}`)
     let name = id
     if (known.has(id)) {
       if (rows.length > 0 && !tasks.some((task) => known.get(id).has(task))) faults.push(`${id} is on main already, for ${[...known.get(id)].join(", ") || "another change"}, and here for ${tasks.join(", ") || "no task"}: this branch needs another number`)
