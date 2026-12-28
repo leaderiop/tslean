@@ -424,5 +424,30 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
         probe.close()
       }
     }, 60000)
+
+    it.each([
+      ["the answer to the runner's own first request comes twice", "answer"],
+      ["a line comes before the first answer", '\'{"ok":{"int":"2"}}\''],
+    ])("no case gets the answer to another request, and none is judged by it: %s (T-P6-527)", async (_, first) => {
+      const file = join(dir, "shifted.mjs")
+      // From then on each answer comes one request late, when the next case is waiting for its own.
+      writeFileSync(file, `let late = null
+;(await import("node:readline")).createInterface({ input: process.stdin }).on("line", (line) => {
+  const { fn, args } = JSON.parse(line)
+  const answer = JSON.stringify(fn.endsWith("#inc") ? { ok: { int: String(Number(args[0].int) + 1) } } : { error: "unknown function " + fn })
+  console.log(late ?? ${first})
+  late = answer
+})
+`)
+      const probe = openDifferentialProbe(env({ oracle: { command: ENV.execPath, args: [file], cwd: dir } }), "per-call")
+      try {
+        for (const n of [1, 1, 5]) {
+          const { verdict, unsolicited } = await probe.run(fn("inc"), [n])
+          expect(verdict, `inc(${n}), ${unsolicited} line(s) too many`).toMatchObject({ bucket: "harness", detail: expect.stringContaining("out of step") })
+        }
+      } finally {
+        probe.close()
+      }
+    }, 60000)
   })
 })

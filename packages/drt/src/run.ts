@@ -442,6 +442,8 @@ export class OracleProcess {
   restarts = 0
   /** Answer lines that arrived with no request pending (§7.1 violation). */
   unsolicited = 0
+  /** Cases asked with {@link askCase}: each has a closing request of its own. */
+  private asked = 0
 
   private readonly spec: OracleCommand
   private readonly timeoutMs: number
@@ -603,7 +605,8 @@ export class OracleProcess {
     }
     this.clearTimer()
     this.warm = true
-    const head = this.queue.shift()
+    // A request that the process does not have yet is not answered by this line.
+    const head = this.sent === 0 ? undefined : this.queue.shift()
     if (head !== undefined) this.sent -= 1
     if (head === undefined) {
       // More answer lines than requests: the one-line-per-request protocol
@@ -652,6 +655,16 @@ export class OracleProcess {
     if (wasIdle) this.advance()
     else this.send()
     return Promise.all(answers)
+  }
+
+  /** Asks one case. `unproved` is null when the pairing of the answer is proven, as for a chunk: the request behind it, which names
+   * itself, got its own answer. A line too many before the case, the one to {@link start}'s request as well, moves both. */
+  async askCase(line: string): Promise<{ readonly answer: LeanAnswer; readonly unproved: Verdict | null }> {
+    const answer = (await this.ask([line]))[0]!
+    // None of these is a line of the oracle, and its process is gone.
+    if (answer.k === "timeout" || answer.k === "stuck" || answer.k === "crash" || answer.k === "unstarted") return { answer, unproved: null }
+    const probe = syncProbe("a case", this.asked++)
+    return { answer, unproved: outOfStep(probe, (await this.ask([probe.request]))[0]!) }
   }
 
   close(): void {
@@ -1169,13 +1182,13 @@ async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: num
   return chunk.map((c, i) => unproved ?? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.codec), answers[i]!, sig, opts.codec))
 }
 
-/** The verdict of every case of a chunk whose closing request got `last`: null when that proves the pairing. */
+/** The verdict of every case of a chunk, or of one case, whose closing request got `last`: null when that proves the pairing. */
 export function outOfStep(probe: { matches(a: LeanAnswer): boolean }, last: LeanAnswer): Verdict | null {
   if (probe.matches(last)) return null
   return last.k === "unstarted" ? { bucket: "harness", detail: last.detail } : OUT_OF_STEP
 }
 
-const OUT_OF_STEP: Verdict = { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe after the chunk got another answer, EL-COMP-009 §7.1)" }
+const OUT_OF_STEP: Verdict = { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe behind them got another answer, EL-COMP-009 §7.1)" }
 
 /** The verdicts of a chunk of an Effect function (T-P5-11, `effect-gate.ts`): Node runs first, with the sampled replies
  * as its stubs; the oracle is then asked with the services script built from the port calls Node made, every
@@ -1523,8 +1536,8 @@ function openEffectProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): C
         if ("unavailable" in source) return { ...unavailable(source.unavailable, describeEffectNode(node)), faults }
         const { script, outside } = argumentCheckedScript(fn.effect, c, node.calls ?? [], env.codec)
         oracle ??= new OracleProcess(source, env.timeoutMs, env.patienceMs)
-        const [answer] = await oracle.ask([effectRequest(fn, c, script)])
-        return { verdict: classifyEffect(fn, c, c.outside ?? outside, node, answer!, env.codec), faults, node: describeEffectNode(node), lean: describeLean(answer!) }
+        const { answer, unproved } = await oracle.askCase(effectRequest(fn, c, script))
+        return { verdict: unproved ?? classifyEffect(fn, c, c.outside ?? outside, node, answer, env.codec), faults, node: describeEffectNode(node), lean: describeLean(answer) }
       } catch (failure) {
         return unavailable(`probe failure: ${failure instanceof Error ? failure.message : String(failure)}`, "(probe failure)")
       }

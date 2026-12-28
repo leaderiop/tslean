@@ -1021,7 +1021,9 @@ a system with no `/proc` the clock on the wall is the only measure.
 case's, and not that of the request that closes a chunk. Each new process is first asked for a declaration that no oracle knows, with a
 limit of its own (60 s, measured as above, and no option changes it). One that has not answered then *did not start in time*: this is a
 `harness` failure of every request, and no other process is started. One that ends at this request is started
-again and asked for the cases at once; only then does its start count for the first of them.
+again and asked for the cases at once; only then does its start count for the first of them. No answer to this request is one to a case:
+a case that is asked alone (a confirmation, a shrink step, a replay of `analyze`) is followed by a synchronization request of its own, as a
+chunk is (§7.1), and is a `harness` failure when that gets another answer.
 The end of an oracle is judged when all that it wrote has been read (or 2 s after it, if something that it started keeps its
 output open): it is the crash of the first request without an answer, not of one whose answer was still on its way.
 

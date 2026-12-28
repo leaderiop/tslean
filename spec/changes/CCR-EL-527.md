@@ -7,4 +7,4 @@ CCR-EL-527 — T-P6-527 (ADR-EL-014, TSL-S3): the start of an oracle has a time 
 
 ## spec/components/009-drt-encoding.md
 
-CCR-EL-527 — T-P6-527: §8.5 *The start of the oracle* (new): each new process is first asked for a declaration that no oracle knows, with 60 s of its own; one that does not answer did not start in time, a `harness` failure of every request. The end of an oracle is judged when its output has been read.
+CCR-EL-527 — T-P6-527: §8.5 *The start of the oracle* (new): each new process is first asked for a declaration that no oracle knows, with 60 s of its own; one that does not answer did not start in time, a `harness` failure of every request. A case that is asked alone is followed by a synchronization request, as a chunk is, so no case has the answer of the first request. The end of an oracle is judged when its output has been read.

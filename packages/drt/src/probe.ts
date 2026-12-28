@@ -123,11 +123,15 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     const runner = runnerOf(fn)
     const faultsBefore = runner.faults().length
     let lean: Promise<LeanSide>
+    let unproved: Verdict | null = null
     const skipped = fn.refused === null ? skip : `no oracle entry: ${fn.refused}`
     if (skipped !== null) lean = Promise.resolve({ k: "skipped", reason: skipped })
     else {
       lean = oracleOf().then((o): Promise<LeanSide> | LeanSide =>
-        "unavailable" in o ? { k: "skipped", reason: o.unavailable } : o.ask([c.request]).then((answers): LeanSide => ({ k: "answered", answer: answers[0]! })),
+        "unavailable" in o ? { k: "skipped", reason: o.unavailable } : o.askCase(c.request).then((asked): LeanSide => {
+          unproved = asked.unproved
+          return { k: "answered", answer: asked.answer }
+        }),
       )
     }
     const call = { ...nodeCall(fn, c, env.codec), args: [...tsArgs] }
@@ -136,7 +140,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     const ts = outcomes[0]!
     const wellTyped = skip === null || !c.illTyped
     const node: NodeCapture = wellTyped ? captureNode(fn, c, ts, env.codec) : { k: "harness", message: skip ?? "the arguments have no tsl-value/0 form" }
-    const verdict = leanSide.k === "answered" ? classifyCase(c, node, leanSide.answer, signatureOf(fn), env.codec) : null
+    const verdict = leanSide.k === "answered" ? unproved ?? classifyCase(c, node, leanSide.answer, signatureOf(fn), env.codec) : null
     // A stray line is read when it arrives (the answer and a stray line in one chunk arrive together): one that comes
     // later is reported by the next run.
     const strays = oracle === null || leanSide.k !== "answered" ? 0 : oracle.unsolicited - attributed

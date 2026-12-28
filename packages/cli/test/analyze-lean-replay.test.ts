@@ -215,7 +215,8 @@ process.stdin.on("data", (chunk) => {
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) {
       expect(row.lean?.k).toBe("harness")
-      expect(row.lean?.detail).toContain("answer line(s) with no request pending")
+      // It depends on when the second line arrives, which of the two is noticed first.
+      expect(row.lean?.detail).toMatch(/answer line\(s\) with no request pending|out of step/)
       expect(row.findings?.some((f) => f["k"] === "harness")).toBe(true)
     }
     expect(r.report.summary).toMatchObject({ leanOutcomes: { harness: rows.length, agree: 0 }, translationDivergences: 0 })
