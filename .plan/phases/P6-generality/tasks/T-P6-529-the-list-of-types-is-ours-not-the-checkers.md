@@ -11,22 +11,21 @@ priority: normal
 depends_on: [T-P6-504]
 human_gate: null
 touches:
-  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/lower/expr/call.ts"
+  - "packages/front/src/lower/expr/spread-merge.ts"
   - "packages/front/src/types/collect.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/member-order.ts"
   - "packages/front/test/type-order.test.ts"
   - "packages/front/test/library-container-names.test.ts"
-  - "packages/front/test/external-and-callback-mutation.test.ts"
   - "packages/front/test/date-objects.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/fixtures/panic-survivors/**"
-  - "fixtures/golden/tsir/**"
-  - "lean/TsLeanCorpus/**"
   - "packages/translate/test/recorded/**"
-  - "packages/cli/test/golden/corpus.report.digest.json"
   - "spec/components/009-discriminated-unions.md"
   - "spec/changes/CCR-EL-529.md"
 kpis: []
