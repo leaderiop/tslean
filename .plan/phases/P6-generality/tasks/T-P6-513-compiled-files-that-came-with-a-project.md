@@ -116,3 +116,8 @@ On main at 87e5b9e52, with the real command: `export function double(n: number):
 - Deviations: the reviewer ran no test file and no mutant, and did not repeat the measurement.
 - Open: T-P6-515 (at `--lake-root` a false result is still possible, and named), T-P6-472, T-P6-517.
 - Next: the gate, by the author.
+
+### 2026-12-28T16:29Z · obj-O1 · out of the joint gate, repaired
+- Did: `packages/cli/test/verify-shipped-build.test.ts` starts processes and was not in `SPAWNING_TESTS` of `vitest.config.ts`; rule (d) of `tests/vitest-projects.test.ts` was red in the joint gate. The line is added. Everything else is the approved text, moved onto main 5267ad588 (`git range-diff`: both commits equal).
+- Results on the moved tree with this line: `tests/vitest-projects.test.ts`, `verify-shipped-build`, `pipeline`, `claims`, `lean-toolchain`, `front-hygiene`, `run-check`, `load-flakes`, `stryker-lean-skip`, `blocking-calls-guard`, `gates-on-the-repository`: 11 files, 1187 tests, exit 0. `npx tsc -p packages/tsconfig.json`: exit 0. `node scripts/check-gate-readers.mjs --any`: exit 0.
+- Next: a look at this head by the reviewer, then the gate.
