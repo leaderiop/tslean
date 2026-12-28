@@ -2,7 +2,6 @@
 // fixture sources and hand-written enumerations. No Stryker runs here (PROTOCOL §14): an enumeration is the T-P2-94
 // shape built from the fixture text, and a census "run" is a report whose statuses the test sets. The selector parses
 // with the TypeScript 7 API, which starts the native compiler: a SPAWNING_TESTS entry (vitest.config.ts).
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -26,7 +25,7 @@ import {
   selects,
   sourcesAt,
 } from "../scripts/mutation-guard-census.mjs"
-import { runCommand } from "./support/run-command.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 type Json = any
 type Location = { start: { line: number; column: number }; end: { line: number; column: number } }
@@ -958,7 +957,7 @@ describe("T-P2-155: the selector CLI", () => {
       mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
       writeFileSync(path.join(root, file), text)
     }
-    const run = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+    const run = (...args: string[]) => outputOf("git", args, { cwd: root }).trim()
     run("init", "-q", "-b", "main")
     run("config", "user.name", "t")
     run("config", "user.email", "t@t")
@@ -1002,7 +1001,7 @@ describe("T-P2-155: the selector CLI", () => {
     expect(code, stderr).toBe(0)
     expect(text.length).toBeGreaterThan(64 * 1024 * 4)
     const parsed = JSON.parse(text)
-    expect(parsed).toMatchObject({ format: FORMAT, package: "front", commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim() })
+    expect(parsed).toMatchObject({ format: FORMAT, package: "front", commit: outputOf("git", ["rev-parse", "HEAD"], { cwd: REPO }).trim() })
     expect(parsed.sites.length).toBeGreaterThan(300)
   })
 })

@@ -59,7 +59,7 @@ describe.runIf(linux)("what a run leaves", () => {
   })
 
   it("what a killed check left in the worktree is removed, and not what another one uses", async () => {
-    const gone = spawnSync("true").pid
+    const gone = spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
     for (const pid of [gone, process.pid]) put(`.tmp/tsl-measure-${pid}-abc/tmp/x`, "")
     await start({ select: () => false })
     expect(readdirSync(path.join(root, ".tmp"))).toEqual([`tsl-measure-${process.pid}-abc`])

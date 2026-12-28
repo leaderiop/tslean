@@ -1,5 +1,5 @@
-import { execFileSync, spawn as nodeSpawn } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { spawn as nodeSpawn } from "node:child_process"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -12,6 +12,7 @@ import { openReplayTarget } from "../src/replay-target.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { outputOf, runCommand } from "../../../tests/support/run-command.mjs"
 import { withLean } from "./support/fake-lake.ts"
 
 /* T-RUN-03 (D-06 Decisions 6 and 7): `ts-lean analyze` asks the Lean oracle on every replay attempt. A fake JSON-lines
@@ -70,19 +71,16 @@ const tmp = (): string => {
 
 const ENV = (globalThis as unknown as { readonly process: { env: Record<string, string | undefined> } }).process.env
 
-function runCli(args: string[], env: Record<string, string> = {}): { code: number; stdout: string; stderr: string } {
-  try {
-    const stdout = execFileSync(NODE, ["--experimental-strip-types", CLI, ...args], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...ENV, ...env } })
-    return { code: 0, stdout, stderr: "" }
-  } catch (error) {
-    const e = error as { status?: number; stdout?: string; stderr?: string }
-    return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
-  }
+/** For a run that builds an oracle. */
+const BUILDS_MS = 400_000
+
+function runCli(args: string[], env: Record<string, string> = {}, limitMs?: number): { code: number; stdout: string; stderr: string } {
+  return runCommand(NODE, ["--experimental-strip-types", CLI, ...args], { env: { ...ENV, ...env }, limitMs })
 }
 
-function analyze(args: string[], env: Record<string, string> = {}): { code: number; stdout: string; stderr: string; report: Report; timings: Record<string, unknown> } {
+function analyze(args: string[], env: Record<string, string> = {}, limitMs?: number): { code: number; stdout: string; stderr: string; report: Report; timings: Record<string, unknown> } {
   const out = join(tmp(), "a.json")
-  const r = runCli(["analyze", ...args, "--out", out], env)
+  const r = runCli(["analyze", ...args, "--out", out], env, limitMs)
   const read = (path: string): unknown => (r.code === 0 ? JSON.parse(readFileSync(path, "utf8")) : null)
   return { ...r, report: read(out) as Report, timings: read(out.replace(/\.json$/, ".timings.json")) as Record<string, unknown> }
 }
@@ -317,7 +315,7 @@ describe("the real tsl-oracle (built once through the toolchain port): a corpus 
   afterAll(() => rmSync(project, { recursive: true, force: true }))
 
   it("the Lean side answers the same value the TypeScript returned: agree, no finding, REFUTED by the TS side", () => {
-    const r = analyze(["--project", join(project, "tsconfig.json"), "--oracle", oracle])
+    const r = analyze(["--project", join(project, "tsconfig.json"), "--oracle", oracle], {}, BUILDS_MS)
     expect(r.code).toBe(0)
     const row = rowOf(r.report, "resolverAnonymous")
     expect(row).toMatchObject({ verdict: "REFUTED", replayStatus: "ok", result: { actual: "none", expected: "other" } })
@@ -463,7 +461,7 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
   const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
 
   it("(e) --project <fixture> with a false ensures: the program's own built oracle answers what the TypeScript returned, `lean: agree`, no finding", () => {
-    const r = analyze(project)
+    const r = analyze(project, {}, BUILDS_MS)
     expect(r.code).toBe(0)
     const replayed = r.report.functions.filter((x) => x.verdict === "REFUTED")
     expect(replayed.map((x) => x.query)).toEqual(["spec", "no-fail"])
@@ -478,8 +476,8 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
   })
 
   it("(f) --bench: every REFUTED bench entry has a Lean side that is no skip (the seeded functions' oracle), `oracleBuildMs` is timed apart, and two runs give byte-identical reports", () => {
-    const a = analyze(["--bench"])
-    const b = analyze(["--bench"])
+    const a = analyze(["--bench"], {}, BUILDS_MS)
+    const b = analyze(["--bench"], {}, BUILDS_MS)
     expect(a.code).toBe(0)
     const bench = (a.report as unknown as { bench: { entries: Array<{ bug: string; verdict: string; lean?: { k: string; reason?: string }; findings?: unknown[] }> } }).bench
     expect(bench.entries.map((e) => e.verdict)).toEqual(["REFUTED", "REFUTED", "REFUTED", "REFUTED"])
@@ -734,7 +732,7 @@ describe("analyze: an interrupt after the program oracle is settled still cleans
     const pid = join(dir, "oracle.pid")
     const oracle = join(dir, "hanging-oracle.sh")
     writeFileSync(oracle, `#!/bin/sh\necho $$ > ${pid}\nexec sleep 1000\n`)
-    execFileSync("chmod", ["755", oracle])
+    chmodSync(oracle, 0o755)
     const { child, ended } = start([...project, "--oracle", oracle, "--out", join(tmp(), "a.json")], { TMPDIR: tmp() })
     await waitFor("the oracle process to start", () => existsSync(pid) && readFileSync(pid, "utf8").trim() !== "")
     const oraclePid = Number(readFileSync(pid, "utf8").trim())
@@ -761,7 +759,7 @@ describe("analyze: `--root` defaults to the repository holding the lakefile abov
     const out = join(tmp(), "a.json")
     const sub = join(REPO, "packages/cli")
     const home = tmp()
-    const run = (args: string[]): void => void execFileSync(NODE, ["--experimental-strip-types", CLI, "analyze", ...project, "--out", out, "--keep-workspace", ...args], { cwd: sub, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...ENV, TSL_LAKE: lake, TMPDIR: home } })
+    const run = (args: string[]): void => void outputOf(NODE, ["--experimental-strip-types", CLI, "analyze", ...project, "--out", out, "--keep-workspace", ...args], { cwd: sub, env: { ...ENV, TSL_LAKE: lake, TMPDIR: home } })
     run([])
     const workspace = readdirSync(home).filter((n) => n.startsWith("tslean-analyze-"))
     expect(workspace).toHaveLength(1)

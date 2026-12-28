@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import { KEY_ROWS } from "./support/computed-keys.ts"
 import { programConfig } from "./support/program-config.ts"
 import { shareChecker } from "./support/kept-checker.ts"
@@ -36,7 +36,7 @@ describe("a key that the source does not fix can be any name", () => {
     if (script !== undefined) writeFileSync(join(dir, "src", "script.ts"), script)
     if (imports === true) {
       const run = `const { evil, read } = await import(process.argv[1]); evil(process.argv[1]); process.on("exit", () => console.log(read()))`
-      expect(execFileSync(process.execPath, ["--input-type=module", "--eval", run, pathToFileURL(file).href], { encoding: "utf8" }).trim()).toBe(String(node))
+      expect(outputOf(process.execPath, ["--input-type=module", "--eval", run, pathToFileURL(file).href]).trim()).toBe(String(node))
     } else if (node !== undefined) {
       const { evil, go, read } = (await import(pathToFileURL(file).href)) as Program
       if (go === undefined) evil()

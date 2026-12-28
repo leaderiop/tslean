@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { REPO, packRecording, programRequest, recordingFile, recordingName } from "../packages/translate/test/support/recorded-program.ts"
 import { CONFIG, DIRECTORY, LIST, NAME, TEST, copy, problems, scratch, text, useScratch } from "./support/recorded-tsir-copy.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-363 (D-33): a stale recording would make a green test a lie. This plants each kind of fault in a copy and sees it reported with the
  * command that puts it right. That the committed recordings are what the front end gives now is `recorded-tsir-fresh-*.test.ts`. */
@@ -85,44 +85,44 @@ describe("the check sees each fault and names the command", { timeout: 120_000 }
     writeFileSync(join(dir, LIST), JSON.stringify([{ tsconfig: CONFIG, illTyped: true }, { tsconfig: CONFIG }]))
     const good = text(dir)
     rmSync(join(dir, recordingFile(NAME)))
-    const run = spawnSync(process.execPath, ["scripts/record-tsir.mjs", "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
-    expect([run.status, run.stdout, run.stderr]).toEqual([1, expect.stringContaining("1 recording(s) written"), expect.stringMatching(/^record-tsir: packages\/translate\/.*TypeScript accepts it/)])
+    const run = runCommand(process.execPath, ["scripts/record-tsir.mjs", "--directory", dir, "--jobs", "1"], { cwd: REPO })
+    expect([run.code, run.stdout, run.stderr]).toEqual([1, expect.stringContaining("1 recording(s) written"), expect.stringMatching(/^record-tsir: packages\/translate\/.*TypeScript accepts it/)])
     expect(text(dir)).toBe(good)
   })
 
   it("the command: exit 1 with the problem, then it is put right, then exit 0; a repair does not touch what is good", () => {
     const dir = copy()
-    const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
+    const run = (...args: string[]) => runCommand(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO })
     const good = text(dir)
     writeFileSync(join(dir, recordingFile(NAME)), packRecording(good.replace(/"name":"after"/, '"name":"afterwards"')))
     writeFileSync(join(dir, "notes.txt"), "")
     const red = run("--check")
-    expect([red.status, red.stdout]).toEqual([1, expect.stringContaining("2 problem(s)")])
+    expect([red.code, red.stdout]).toEqual([1, expect.stringContaining("2 problem(s)")])
     expect(red.stderr).toContain("stale recording")
     // without `--all` only the missing and the unused are put right
     expect(run().stdout).toContain("0 recording(s) written, 1 dropped")
-    expect(run("--check").status).toBe(1)
+    expect(run("--check").code).toBe(1)
     expect(run("--all").stdout).toContain("1 recording(s) written, 0 dropped")
     expect(text(dir)).toBe(good)
     expect(run("--all").stdout).toContain("0 recording(s) written, 0 dropped")
-    expect(run("--check").status).toBe(0)
+    expect(run("--check").code).toBe(0)
     rmSync(join(dir, recordingFile(NAME)))
     expect(run().stdout).toContain("1 recording(s) written")
     expect(text(dir)).toBe(good)
-    for (const wrong of [["--al"], ["--all", TEST], ["--jobs", "0"], ["packages/translate/test/funs.test.ts"]]) expect(run(...wrong).status, wrong.join(" ")).toBe(2)
+    for (const wrong of [["--al"], ["--all", TEST], ["--jobs", "0"], ["packages/translate/test/funs.test.ts"]]) expect(run(...wrong).code, wrong.join(" ")).toBe(2)
   })
 })
 
 it("a test file run by the script makes its recording and its list, the same as the committed ones", { timeout: 120_000 }, () => {
   const dir = scratch()
-  const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
+  const run = (...args: string[]) => runCommand(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO })
   const made = run(TEST)
-  expect([made.status, made.stdout], made.stderr).toEqual([0, expect.stringContaining(`${TEST} asks for 1 program(s)`)])
+  expect([made.code, made.stdout], made.stderr).toEqual([0, expect.stringContaining(`${TEST} asks for 1 program(s)`)])
   expect(text(dir)).toBe(text(DIRECTORY))
   expect(readFileSync(join(dir, LIST), "utf8")).toBe(readFileSync(join(DIRECTORY, LIST), "utf8"))
   // an entry the test does not ask for leaves the list with the next run
   writeFileSync(join(dir, LIST), JSON.stringify([{ tsconfig: CONFIG }, { tsconfig: "packages/translate/test/fixtures/loops/tsconfig.json" }]))
-  expect(run(TEST).status).toBe(0)
+  expect(run(TEST).code).toBe(0)
   expect(readFileSync(join(dir, LIST), "utf8")).toBe(readFileSync(join(DIRECTORY, LIST), "utf8"))
 })
 
@@ -132,17 +132,17 @@ it("after a red run the list keeps what it had, and a recording that cannot be r
   const foreignFile = join(dir, recordingFile(recordingName((JSON.parse(readFileSync(join(DIRECTORY, foreign), "utf8")) as ReturnType<typeof programRequest>[])[0]!)))
   copyFileSync(join(DIRECTORY, foreign), join(dir, foreign))
   writeFileSync(foreignFile, "damaged too")
-  const run = () => spawnSync(process.execPath, ["scripts/record-tsir.mjs", TEST, "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
+  const run = () => runCommand(process.execPath, ["scripts/record-tsir.mjs", TEST, "--directory", dir, "--jobs", "1"], { cwd: REPO })
   const good = text(dir)
   const other = { tsconfig: "packages/translate/test/fixtures/loops/tsconfig.json" }
   writeFileSync(join(dir, LIST), JSON.stringify([other]))
   // the document of this program with another answer: it can be read, and the test is red with it
   writeFileSync(join(dir, recordingFile(NAME)), packRecording(good.replaceAll('"status":"extracted"', '"status":"refused"')))
   const red = run()
-  expect([red.status, red.stderr]).toEqual([1, expect.stringContaining("the tests are red")])
+  expect([red.code, red.stderr]).toEqual([1, expect.stringContaining("the tests are red")])
   expect(JSON.parse(readFileSync(join(dir, LIST), "utf8"))).toEqual([{ tsconfig: CONFIG }, other])
   writeFileSync(join(dir, recordingFile(NAME)), "damaged")
-  expect(run().status).toBe(0)
+  expect(run().code).toBe(0)
   expect(text(dir)).toBe(good)
   expect(readFileSync(foreignFile, "utf8"), "the recording of another test is not this run's").toBe("damaged too")
   expect(JSON.parse(readFileSync(join(dir, LIST), "utf8"))).toEqual([{ tsconfig: CONFIG }])
@@ -160,11 +160,11 @@ import { recordings } from ${JSON.stringify(join(REPO, "packages/translate/test/
 recordings(${JSON.stringify(new URL(`../${test}`, import.meta.url).href)}, { directory: ${JSON.stringify(dir)}, collect: undefined })
 it("asks for nothing", () => {})
 `)
-    return spawnSync(process.execPath, [join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--cache=false", "--root", dir], { cwd: dir, encoding: "utf8" })
+    return runCommand(process.execPath, [join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--cache=false", "--root", dir], { cwd: dir })
   }
   const green = run([])
-  expect(green.status, `${green.stdout}${green.stderr}`).toBe(0)
+  expect(green.code, `${green.stdout}${green.stderr}`).toBe(0)
   const red = run([{ tsconfig: CONFIG }])
-  expect(red.status).toBe(1)
+  expect(red.code).toBe(1)
   expect(`${red.stdout}${red.stderr}`).toContain(`${test} no longer asks for`)
 })

@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 import { memoInTests } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -41,13 +41,7 @@ function project(files: Readonly<Record<string, string>>): string {
 }
 
 function runCli(args: readonly string[]): { readonly code: number; readonly stdout: string; readonly stderr: string } {
-  try {
-    const stdout = execFileSync(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd: REPO, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] })
-    return { code: 0, stdout, stderr: "" }
-  } catch (error) {
-    const e = error as { status?: number; stdout?: string; stderr?: string }
-    return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
-  }
+  return runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd: REPO, limitMs: 250_000 })
 }
 
 /** The task's three-line project, verbatim. */

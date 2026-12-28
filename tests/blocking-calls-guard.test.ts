@@ -19,16 +19,11 @@ import * as helper from "./support/run-command.mjs"
 
 /** What is left from before the guard: how many such calls each file has. This list only gets shorter; T-P6-495 ends when it is empty. */
 const LEFT: Readonly<Record<string, number>> = {
-  "features/step-definitions/DrtSteps.ts": 2,
-  "packages/cli/test/analyze-lean-replay.test.ts": 3,
   "packages/cli/test/cross-module-ref.test.ts": 1,
   "packages/cli/test/lean-toolchain.test.ts": 4,
   "packages/cli/test/oracle-build.test.ts": 4,
   "packages/cli/test/pipeline.test.ts": 1,
   "packages/cli/test/schema-domain-report.test.ts": 1,
-  "packages/cli/test/support/verify-run.ts": 1,
-  "packages/front/test/computed-key-of-a-class.test.ts": 1,
-  "packages/front/test/overloaded-declaration.test.ts": 1,
   "packages/smt/test/solver-memory.test.ts": 1,
   "packages/translate/test/clock-reads.test.ts": 1,
   "packages/translate/test/constant-calls-function.test.ts": 1,
@@ -43,25 +38,15 @@ const LEFT: Readonly<Record<string, number>> = {
   "tests/gate-merge.test.ts": 2,
   "tests/gate-table.test.ts": 2,
   "tests/heavy-queue.test.ts": 9,
-  "tests/mutation-guard-census.test.ts": 2,
   "tests/mutation-scope.test.ts": 1,
-  "tests/pipe-11-lean-run.test.ts": 1,
-  "tests/pipe-12-lean-scripts.test.ts": 2,
-  "tests/record-tsir.test.ts": 1,
-  "tests/recorded-tsir-faults.test.ts": 5,
-  "tests/run-check.test.ts": 4,
   "tests/spec-changes.test.ts": 2,
   "tests/step-record.test.ts": 3,
   "tests/stryker-lean-skip.test.ts": 2,
   "tests/suite-record.test.ts": 2,
   "tests/support/gate-world.ts": 3,
-  "tests/support/reuse-repository.ts": 2,
   "tests/test-record.test.ts": 10,
   "tests/test-reuse-commands.test.ts": 2,
-  "tests/test-reuse-during.test.ts": 1,
   "tests/test-reuse.test.ts": 2,
-  "tests/with-main-lock.test.ts": 6,
-  "tests/worker-result.test.ts": 3,
 }
 
 const BLOCKING = new Set<string>(BLOCKING_NAMES)

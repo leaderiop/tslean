@@ -7,7 +7,6 @@
  * default skips, excludes and refuses the same, naming D-21. All sides are proven here, on the real run-check.mjs (its
  * `--step` mode over a scratch step directory), the real vitest config (`vitest list`) and the real step 65.
  */
-import { spawnSync } from "node:child_process"
 import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -18,6 +17,7 @@ import { loadsStarter } from "../scripts/lib/command-starters.mjs"
 import { ECHO_LINE_MAX, capMarker, lineCapper } from "../scripts/lib/line-cap.mjs"
 import { TEST_INCLUDE } from "../vitest.config.ts"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
 
@@ -161,14 +161,13 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
   const slotDir = mkdtempSync(path.join(scratch, "slots-"))
 
   function step(args: string[], env: Record<string, string>) {
-    const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", ...args], {
+    const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--step", ...args], {
       cwd: ROOT,
-      encoding: "utf8",
-      timeout: 60_000,
+      limitMs: 60_000,
       env: { ...process.env, TSL_CHECK_STEPS_DIR: stepsDir, TSL_SLOT_DIR: slotDir, TSL_CHECK_SLOT_HELD: "", TSL_PARTIAL_OK: "1", GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "", ...env },
     })
     const out = `${result.stdout}${result.stderr}`
-    return { status: result.status, out, ran: out.match(/^RAN \S+/gm) ?? [] }
+    return { status: result.code, out, ran: out.match(/^RAN \S+/gm) ?? [] }
   }
   const all = ["11-beta", "65-mutation", "68-test-time-budget"]
 
@@ -208,10 +207,9 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
   it("the vitest phase names each excluded file, there and in the summary, with the reason of its profile", () => {
     // The filter matches no file: run-check names the exclusions, and vitest finds nothing to run.
     for (const [profile, reason] of [["", "skipped while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)"], ["ci", CI_SKIP_REASON]]) {
-      const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/no-such-file.test.ts"], {
+      const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/no-such-file.test.ts"], {
         cwd: ROOT,
-        encoding: "utf8",
-        timeout: 60_000,
+        limitMs: 60_000,
         env: { ...process.env, TSL_SLOT_DIR: slotDir, TSL_CHECK_SLOT_HELD: "", TSL_PARTIAL_OK: "1", GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: profile },
       })
       const lines = result.stdout.split("\n")
@@ -241,13 +239,12 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
 
 describe("vitest.config.ts excludes exactly the listed files on CI and while mutation is deferred, nothing under local", () => {
   const list = (profile: string): string[] => {
-    const result = spawnSync(path.join(ROOT, "node_modules/.bin/vitest"), ["list", "--filesOnly"], {
+    const result = runCommand(path.join(ROOT, "node_modules/.bin/vitest"), ["list", "--filesOnly"], {
       cwd: ROOT,
-      encoding: "utf8",
-      timeout: 240_000,
+      limitMs: 240_000,
       env: { ...process.env, TSL_CHECK_PROFILE: profile, GITHUB_ACTIONS: "" },
     })
-    expect(result.status, result.stderr).toBe(0)
+    expect(result.code, result.stderr).toBe(0)
     return result.stdout
       .split("\n")
       .map((line) => line.replace(/^\[[a-z]+\] /, "").trim())
@@ -364,11 +361,9 @@ describe("run-check caps each echoed line of vitest's output (the cause of the `
 
   it("on the real run: the 2 MB stdout row of packages/drt/test/tsrunner.test.ts is echoed capped, with no line over the cap", () => {
     const slotDir = mkdtempSync(path.join(scratch, "vitest-slots-"))
-    const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "packages/drt/test/tsrunner.test.ts", "-t", "2 MB written to stdout"], {
+    const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "packages/drt/test/tsrunner.test.ts", "-t", "2 MB written to stdout"], {
       cwd: ROOT,
-      encoding: "utf8",
-      timeout: 240_000,
-      maxBuffer: 64 * 2 ** 20,
+      limitMs: 240_000,
       env: { ...process.env, TSL_SLOT_DIR: slotDir, TSL_CHECK_SLOT_HELD: "", TSL_PARTIAL_OK: "1" },
     })
     const lines = `${result.stdout}${result.stderr}`.split("\n")

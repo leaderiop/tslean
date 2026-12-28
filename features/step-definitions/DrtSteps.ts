@@ -16,11 +16,11 @@
  * Given, and by `removeDrtScratch` after the last one): the corpus is only read.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
+import { runCommand } from "../../tests/support/run-command.mjs"
 import { World } from "./SharedWorld.ts"
 
 const REPO_ROOT = decodeURIComponent(new URL("../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -137,14 +137,10 @@ function target(): string {
 /** `ts-lean drt <args>` from the repository root, into a fresh output directory. */
 function drt(args: readonly string[]): Run {
   const out = path.join(scratch(), `out-${runs.length + 1}`)
-  const r = spawnSync(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), "drt", ...args, "--out", out], {
-    encoding: "utf8",
-    cwd: REPO_ROOT,
-    maxBuffer: 64 * 1024 * 1024,
-  })
+  const { code, stdout, stderr } = runCommand(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), "drt", ...args, "--out", out], { cwd: REPO_ROOT })
   const file = path.join(out, "pr.json")
   const bytes = existsSync(file) ? readFileSync(file, "utf8") : null
-  const run = { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "", out, report: bytes === null ? null : (JSON.parse(bytes) as DrtReport), bytes }
+  const run = { status: code, stdout, stderr, out, report: bytes === null ? null : (JSON.parse(bytes) as DrtReport), bytes }
   runs.push(run)
   return run
 }
@@ -172,12 +168,8 @@ function row(): FunctionRow {
 export function buildCorpusOracle(): void {
   const out = mkdtempSync(path.join(tmpdir(), "tsl-bdd-drt-build-"))
   try {
-    const built = spawnSync(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), "drt", "--cases", "1", "--out", out], {
-      encoding: "utf8",
-      cwd: REPO_ROOT,
-      maxBuffer: 64 * 1024 * 1024,
-    })
-    assert.equal(built.status, 0, `the corpus oracle did not build: ${built.stderr.slice(0, 2000)}`)
+    const built = runCommand(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), "drt", "--cases", "1", "--out", out], { cwd: REPO_ROOT, limitMs: 800_000 })
+    assert.equal(built.code, 0, `the corpus oracle did not build: ${built.stderr.slice(0, 2000)}`)
   } finally {
     rmSync(out, { recursive: true, force: true })
   }

@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { buildTracer } from "../../scripts/lib/test-record.mjs"
 import { startReuse } from "../../scripts/lib/test-reuse.mjs"
+import { outputOf } from "./run-command.mjs"
 
 /**
  * The small repository of tests/test-reuse*.test.ts (T-P6-375): packages of its own, a Lean library and five test files for real runs of
@@ -14,7 +15,13 @@ import { startReuse } from "../../scripts/lib/test-reuse.mjs"
  */
 
 export const REPO = process.cwd()
-export const linux = process.platform === "linux" && process.arch === "x64" && spawnSync("cc", ["--version"]).status === 0
+/** A machine without a C compiler skips the rows; one whose compiler hangs does not. */
+const compiles = () => {
+  const { error, status } = spawnSync("cc", ["--version"], { timeout: 100_000, killSignal: "SIGKILL" })
+  if (error !== undefined && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+  return status === 0
+}
+export const linux = process.platform === "linux" && process.arch === "x64" && compiles()
 
 /** Of this row: the folder it may use, the repository in it, its records, and what the reuse said. */
 export let dir: string
@@ -31,9 +38,7 @@ export const put = (file: string, text: string) => {
   writeFileSync(path.join(root, file), text)
 }
 export const git = (...args: string[]): string => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root, encoding: "utf8" })
-  expect(result.status, result.stderr).toBe(0)
-  return result.stdout.trim()
+  return outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root }).trim()
 }
 export const commit = (message: string) => {
   git("add", "-A")

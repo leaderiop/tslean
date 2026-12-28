@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -6,6 +5,7 @@ import { afterAll, vi } from "vitest"
 import { runVerify } from "../../src/commands/verify.ts"
 import type { ReportStep } from "../../src/commands/verify.ts"
 import type { LeanProgram, LeanInspection, LeanToolchain } from "../../src/lean/index.ts"
+import { runCommand } from "../../../../tests/support/run-command.mjs"
 
 /** What the `ts-lean verify` tests share: `verify.test.ts` (the corpus, `translate` and the report), `verify-project.test.ts` and
  * `verify-interrupt.test.ts` (one file until T-P6-119). */
@@ -25,13 +25,8 @@ export const CLI = join(REPO, "packages/cli/src/main.ts")
 export const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
 export function runCli(args: readonly string[], cwd = REPO): { code: number; stdout: string; stderr: string } {
-  try {
-    const stdout = execFileSync(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] })
-    return { code: 0, stdout, stderr: "" }
-  } catch (error) {
-    const e = error as { status?: number; stdout?: string; stderr?: string }
-    return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
-  }
+  // A `verify` builds Lean, and the longest rows that call this have 900 s.
+  return runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd, limitMs: 800_000 })
 }
 
 /** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. */

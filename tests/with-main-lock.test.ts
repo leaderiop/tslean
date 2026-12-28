@@ -1,8 +1,9 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { type ChildProcess, spawn } from "node:child_process"
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 /**
  * The lock over `main` (T-P6-414): scripts/with-main-lock.mjs in a repository of its own, with a primary checkout and a worktree. Two
@@ -29,9 +30,7 @@ let work: string
 let lock: string
 
 const git = (cwd: string, ...args: string[]): string => {
-  const { status, stdout, stderr } = spawnSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8" })
-  if (status !== 0) throw new Error(stderr)
-  return stdout.trim()
+  return outputOf("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd }).trim()
 }
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "main-lock-")))
@@ -62,7 +61,7 @@ afterEach(async () => {
 const words = (who: string, ...command: string[]) => ["scripts/with-main-lock.mjs", "--who", who, "--what", "test", ...command]
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "TSL_MAIN_LOCK_HELD"))
 const run = (args: string[]) => {
-  const { status, stdout, stderr } = spawnSync("node", args, { cwd: work, encoding: "utf8", env })
+  const { code: status, stdout, stderr } = runCommand("node", args, { cwd: work, env })
   return { status, stdout, stderr }
 }
 /** One that goes on while the row does something else. `ended` resolves to its exit code or signal, and what it said. */
@@ -131,7 +130,7 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
   })
 
   it("takes its script from the standard input, as PROTOCOL §5 shows it, and stops at the first red line", () => {
-    const { status, stdout } = spawnSync("node", words("me", "--", "bash", "-eu", "-s"), { cwd: work, encoding: "utf8", env, input: "echo one\nfalse\necho two\n" })
+    const { code: status, stdout } = runCommand("node", words("me", "--", "bash", "-eu", "-s"), { cwd: work, env, input: "echo one\nfalse\necho two\n" })
     expect({ status, stdout }).toEqual({ status: 1, stdout: "one\n" })
     expect(existsSync(lock)).toBe(false)
   })
@@ -214,7 +213,7 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     expect(status, stderr).toBe(0)
     expect(stderr).toContain("took over the lock of first")
     expect(existsSync(path.join(dir, "index-written"))).toBe(false)
-    spawnSync("git", ["status"], { cwd: primary })
+    outputOf("git", ["status"], { cwd: primary })
     expect(existsSync(path.join(dir, "index-written")), "a plain git status writes the index here").toBe(true)
   })
 
@@ -237,7 +236,7 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     const bin = path.join(dir, "bin")
     mkdirSync(bin)
     writeFileSync(path.join(bin, "git"), `#!/bin/sh\ncase " $* " in *" status "*) false ;; esac || echo '${live}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
-    const { status, stderr } = spawnSync("node", ["scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "5", "--", "touch", path.join(dir, "ran")], { cwd: work, encoding: "utf8", env: { ...env, PATH: `${bin}:${env.PATH}` } })
+    const { code: status, stderr } = runCommand("node", ["scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "5", "--", "touch", path.join(dir, "ran")], { cwd: work, env: { ...env, PATH: `${bin}:${env.PATH}` } })
     expect(status, stderr).toBe(3)
     expect(stderr).toContain("is still held by faster")
     expect(stderr).not.toContain("took over")
@@ -265,7 +264,7 @@ syncBuiltinESMExports()
     const bin = path.join(dir, "bin")
     mkdirSync(bin)
     writeFileSync(path.join(bin, "git"), `#!/bin/sh\ncase " $* " in *" status "*) false ;; esac || echo '${JSON.stringify(live)}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
-    const { status, stderr } = spawnSync("node", ["--import", hook, "scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "5", "--", "touch", path.join(dir, "ran")], { cwd: work, encoding: "utf8", env: { ...env, PATH: `${bin}:${env.PATH}` } })
+    const { code: status, stderr } = runCommand("node", ["--import", hook, "scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "5", "--", "touch", path.join(dir, "ran")], { cwd: work, env: { ...env, PATH: `${bin}:${env.PATH}` } })
     expect(status, stderr).toBe(3)
     expect(owner()).toMatchObject({ who: "faster", group: process.pid })
     expect(readdirSync(lock)).toEqual(["owner"])

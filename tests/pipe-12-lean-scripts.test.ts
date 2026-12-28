@@ -1,10 +1,11 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { measureE2e } from "../scripts/tsl-census-e2e.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { runCommand } from "./support/run-command.mjs"
 import { withLean } from "../packages/cli/test/support/fake-lake.ts"
 
 useCompileCache()
@@ -70,8 +71,8 @@ describe("run-check: lake build EffectLean through the port", () => {
   }
   const check = (mode: string, lakePath = lake) => {
     const { root, log, env } = checkRoot()
-    const r = spawnSync(process.execPath, [join(REPO, "scripts/run-check.mjs")], { cwd: root, encoding: "utf8", env: { ...env, FAKE_LAKE: mode, TSL_LAKE: lakePath } })
-    return { status: r.status, stdout: r.stdout, stderr: r.stderr, calls: lines(log), root, after: existsSync(join(root, "after.txt")) }
+    const r = runCommand(process.execPath, [join(REPO, "scripts/run-check.mjs")], { cwd: root, env: { ...env, FAKE_LAKE: mode, TSL_LAKE: lakePath } })
+    return { status: r.code, stdout: r.stdout, stderr: r.stderr, calls: lines(log), root, after: existsSync(join(root, "after.txt")) }
   }
 
   it("a failing build fails the gate with lake's exit code and text, and no later step runs", () => {
@@ -181,8 +182,8 @@ describe("dpg1-pack: the Lean version through the port", () => {
     for (const app of ["payment-service", "ledger-service", "authorization-service"]) {
       for (const kind of ["elir.json", "lean"]) writeFileSync(join(root, `fixtures/golden/${app}.${kind}`), "")
     }
-    const r = spawnSync(process.execPath, [join(REPO, "scripts/dpg1-pack.mjs")], { cwd: root, encoding: "utf8", env: { ...env, FAKE_LAKE: mode, TSL_LAKE: lakePath } })
-    expect(r.status, r.stderr).toBe(0)
+    const r = runCommand(process.execPath, [join(REPO, "scripts/dpg1-pack.mjs")], { cwd: root, env: { ...env, FAKE_LAKE: mode, TSL_LAKE: lakePath } })
+    expect(r.code, r.stderr).toBe(0)
     return { root, calls: lines(log), lean: JSON.parse(readFileSync(join(root, ".reports/dpg1/pack-summary.json"), "utf8")).toolchain.lean as string }
   }
   it("records what the `lean` beside lake says of its version in the worktree", () => {

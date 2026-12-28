@@ -7,7 +7,7 @@ export interface CommandOptions {
   readonly env?: Readonly<Record<string, string | undefined>>
   readonly input?: string | Uint8Array | undefined
   /** After this time the command and all that it started are killed; `LIMIT_MS` when it is not given. */
-  readonly limitMs?: number
+  readonly limitMs?: number | undefined
   readonly maxBuffer?: number
 }
 

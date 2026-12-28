@@ -5,6 +5,7 @@ import path from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { degradedOf } from "../scripts/check-steps/71-census-freshness.mjs"
 import { WorkerStopped, requireEnded, workerResult } from "../scripts/lib/worker-result.mjs"
+import { runCommand } from "./support/run-command.mjs"
 
 /**
  * T-P6-446: a census worker is judged by its exit code and its result, never by a line on stderr. `context canceled`, which the TypeScript
@@ -17,7 +18,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 const FULL = JSON.stringify({ relFile: "a.ts", hasModule: true, outcomes: [] })
 /** A real child process that runs `code`. */
-const child = (code: string, options: { readonly timeout?: number; readonly maxBuffer?: number } = {}) => spawnSync(process.execPath, ["-e", code], { encoding: "utf8", ...options })
+const child = (code: string, { timeout = 100_000, maxBuffer }: { readonly timeout?: number; readonly maxBuffer?: number } = {}) => spawnSync(process.execPath, ["-e", code], { encoding: "utf8", maxBuffer, timeout, killSignal: "SIGKILL" })
 const say = (text: string): string => `process.stdout.write(${JSON.stringify(text)});`
 /** What the judgement says of a child: its result, `failed`, or the message of the stop. */
 function judged(run: ReturnType<typeof child>, limitMs?: number): string {
@@ -45,7 +46,7 @@ describe("the judgement of a worker", () => {
     expect(judged(child("process.abort()"))).toContain("stopped: a.ts: ended by SIGABRT (node sends it when its heap is full)")
     expect(judged(child(`${say(FULL)} setInterval(() => {}, 1000)`, { timeout: 300 }), 300)).toContain("stopped: a.ts: ended by the time limit of 0.3 s")
     expect(judged(child(say("x".repeat(5000)), { maxBuffer: 1000 }))).toContain("stopped: a.ts: ended because its output passed the limit of the buffer")
-    expect(judged(spawnSync("/no/such/program", [], { encoding: "utf8" }))).toContain("stopped: a.ts: not run: spawnSync /no/such/program ENOENT")
+    expect(judged(spawnSync("/no/such/program", [], { encoding: "utf8", timeout: 100_000, killSignal: "SIGKILL" }))).toContain("stopped: a.ts: not run: spawnSync /no/such/program ENOENT")
   })
 
   it("exit code 0 with no result, a part of one, or that of another module is a stop", () => {
@@ -105,8 +106,7 @@ export async function extractProgram(_tsconfig: string, { onlyModule }: { onlyMo
   write("qadi/tsconfig.base.json", "{}")
   for (const name of names) write(`qadi/packages/core/src/${name}.ts`, "export const x = 1\n")
   const out = path.join(dir, "out.json")
-  const run = spawnSync(process.execPath, ["--experimental-strip-types", path.join(dir, "scripts", "tsl-census.mjs"), "--out", out], {
-    encoding: "utf8",
+  const run = runCommand(process.execPath, ["--experimental-strip-types", path.join(dir, "scripts", "tsl-census.mjs"), "--out", out], {
     env: { ...process.env, TMPDIR: dir, GIT_CEILING_DIRECTORIES: scratch, QADI_SRC: path.join(dir, "qadi/packages/core/src") },
   })
   return { ...run, written: existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null }
@@ -125,7 +125,7 @@ describe("tsl-census.mjs", () => {
 
   it("a good run with the line of the server is a good module, and a failed extraction is a row with its log", () => {
     const run = census("fails", "good", "line")
-    expect(run.status, run.stderr).toBe(0)
+    expect(run.code, run.stderr).toBe(0)
     expect(run.written.modules.map((m: { source: string; extracted: number | null; panic?: string }) => [m.source, m.extracted, m.panic])).toEqual([
       ["fails.ts", null, "extraction-failed"],
       ["good.ts", 1, undefined],
@@ -147,7 +147,7 @@ describe("tsl-census.mjs", () => {
     ["empty", "exit code 0 without a whole result"],
   ])("a worker that gives no answer (%s) stops the census: the module, the cause, and no file", (name, cause) => {
     const run = census("good", name)
-    expect([run.status, run.written], run.stderr).toEqual([1, null])
+    expect([run.code, run.written], run.stderr).toEqual([1, null])
     expect(run.stderr).toContain(`tsl-census: stopped, no file written: packages/core/src/${name}.ts: ${cause}`)
     if (name.startsWith("server")) expect(run.stderr).toContain("the TypeScript server was ended by SIGKILL")
     expect(run.stdout).not.toContain("degraded")

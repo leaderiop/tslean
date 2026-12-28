@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -7,6 +6,7 @@ import { emitModule } from "../src/emitLean.ts"
 import { extractModule } from "../src/extract.ts"
 import { formatLeanDiagnostic, leanRunText, reportLeanRun } from "../scripts/lib/lean-run.mjs"
 import { withLean } from "../packages/cli/test/support/fake-lake.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 /** T-PIPE-11: the scripts and check steps reach Lean through the LeanToolchain port, which captures lake's output; a
  * step that used to stream it with `stdio: "inherit"` prints the run's diagnostics and lines when the build fails, so
@@ -130,8 +130,7 @@ describe("the scripts print lake's failure text through the port (a fake lake th
   })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
   const script = (file: string, args: readonly string[], env: Readonly<Record<string, string>> = {}, cwd: string = REPO) => {
-    const r = spawnSync(process.execPath, [join(REPO, file), ...args], { cwd, encoding: "utf8", env: { ...process.env, TSL_LAKE: lake, ...env } })
-    return { code: r.status, stderr: r.stderr }
+    return runCommand(process.execPath, [join(REPO, file), ...args], { cwd, env: { ...process.env, TSL_LAKE: lake, ...env } })
   }
 
   it("gen-lean-tokens: a failed build stops the run with lake's text", () => {

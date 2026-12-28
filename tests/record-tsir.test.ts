@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -6,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { TEMP_ROOTS, emptyPlace, record } from "../scripts/record-tsir.mjs"
 import { REPO, asked, decodeRecording, packRecording, programRequest, recordingFile, recordingName } from "../packages/translate/test/support/recorded-program.ts"
 import { CONFIG, LIST, TEST, copy, dirs, problems, scratch, useScratch } from "./support/recorded-tsir-copy.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-363 (D-33): what `scripts/record-tsir.mjs` records of a program, and what it refuses to record. */
 useScratch()
@@ -109,8 +109,8 @@ describe("what is recorded", { timeout: 120_000 }, () => {
     expect(await problems(dir)).toEqual([expect.stringMatching(new RegExp(`cannot be recorded any more: [^]*other installed packages[^]*record-tsir\\.mjs ${TEST}$`))])
     writeFileSync(join(dir, recordingFile(name)), "damaged")
     expect(await problems(dir)).toEqual([expect.stringMatching(new RegExp(`^stale recording [^]*record-tsir\\.mjs ${TEST}$`))])
-    const all = spawnSync(process.execPath, ["scripts/record-tsir.mjs", "--all", "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
-    expect([all.status, all.stderr]).toEqual([1, expect.stringContaining(`node scripts/record-tsir.mjs ${TEST}`)])
+    const all = runCommand(process.execPath, ["scripts/record-tsir.mjs", "--all", "--directory", dir, "--jobs", "1"], { cwd: REPO })
+    expect([all.code, all.stderr]).toEqual([1, expect.stringContaining(`node scripts/record-tsir.mjs ${TEST}`)])
   })
 
   it("a project the front end refuses, and the untyped answer only where TypeScript rejects the program", async () => {
