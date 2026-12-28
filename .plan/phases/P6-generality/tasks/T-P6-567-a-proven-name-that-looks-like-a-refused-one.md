@@ -24,11 +24,11 @@ touches:
   - "packages/cli/test/lean-audit.test.ts"
   - "packages/cli/test/fixtures/lean/"
   - "spec/components/013-tsl-report.md"
-  - "spec/changes/CCR-EL-567.md"
+  - "spec/changes/CCR-EL-571.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-571
 ---
 
 # T-P6-567 — A proven name that looks like a refused one
