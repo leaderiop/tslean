@@ -98,6 +98,7 @@ describe("a read of a numbered member that is added to a type of the library is 
       ownPattern: "(s: Own): number => { const { a } = s; return a }",
       match: "(s: string): string => { const m = s.match(/a/); return m === null ? '' : m[0] }",
       mapped: "(s: Doubled<readonly [a: number, b: number]>): number => s[0]",
+      claimed: `(s: ReadonlySet<string>): string => { const q = (x: ReadonlySet<string>): x is ReadonlySet<string> & { readonly 0: string } => true; return q(s) ? s[0] : "" }`,
       map: "(s: ReadonlyMap<number, number>): number | undefined => s.get(5)",
       letter: "(s: string): string | undefined => s[5]",
     }

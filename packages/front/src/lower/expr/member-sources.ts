@@ -146,6 +146,8 @@ export function refuseAddedElement(ctx: LowerContext, node: Node, receiver: Node
     // Nothing declares the elements of a tuple, and the library declares the whole match of a `RegExpMatchArray`.
     const paths = member === undefined ? [] : adapter.declarationPaths(member)
     if (paths.length === 0 || paths.some(isEsLibraryPath)) continue
+    // What a type of the program claims beside one of the library (`ReadonlySet<string> & { readonly 0: string }`) is not added to the library's.
+    if (hasOwn(memberSources(ctx, present, key))) continue
     return refuseExpr(ctx, "TSL-E214", node, `the element at \`${key}\` is typed by a member that ${writerOf(ctx, paths[0]!)} adds to a type of the library: the value is made without it, and nothing says that it has an element there`)
   }
   return undefined
@@ -155,7 +157,7 @@ export function refuseAddedElement(ctx: LowerContext, node: Node, receiver: Node
 export function refuseAddedElementAt(ctx: LowerContext, node: Node, receiver: Node, argument: Node): Diagnostic | undefined {
   const { adapter } = ctx
   const type = certain(() => adapter.typeAt(argument))
-  const values = type === undefined ? [] : certain(() => adapter.unionParts(type)).map((part) => adapter.literalValue(part))
+  const values = type === undefined ? [] : certain(() => adapter.unionParts(type)).map((part) => certain(() => adapter.literalValue(part)))
   return refuseAddedElement(ctx, node, receiver, values.flatMap((value) => (typeof value === "number" || typeof value === "string" ? [String(value)] : [])))
 }
 
