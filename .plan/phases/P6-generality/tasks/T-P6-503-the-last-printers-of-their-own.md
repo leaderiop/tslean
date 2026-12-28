@@ -29,6 +29,10 @@ touches:
   - "packages/translate/test/spread-merge.test.ts"
   - "packages/translate/test/tuples.test.ts"
   - "packages/translate/test/union-helper-names.test.ts"
+  - "packages/drt/test/unknown-lean.ts"
+  - "packages/translate/test/libconst-rows.test.ts"
+  - "packages/translate/test/es-global-functions.test.ts"
+  - "packages/translate/test/unary-plus.test.ts"
 kpis: []
 adrs: []
 evidence: []
