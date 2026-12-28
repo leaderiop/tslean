@@ -13,8 +13,6 @@ human_gate: null
 touches:
   - "fixtures/DEVIATIONS.md"
   - "fixtures/README.md"
-  - "fixtures/apps/permission-provenance.ts"
-  - "proof/Proof/PermissionProvenance.lean"
   - "packages/cli/src/pipeline/layout.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/verify.test.ts"
