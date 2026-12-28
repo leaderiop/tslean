@@ -388,10 +388,12 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
  * be seen, so it counts as the second one. But not for these programs of coreutils: they walk a tree with fts, which asks for the
  * kind alone, to choose the order of its calls, and they print nothing of it. fts asks only when a folder has more than one link:
  * never on btrfs, often on tmpfs. The program is known by its file, which the run looked at when it started it; one of the same
- * name in another place is not one of these.
+ * name in another place is not one of these. Ubuntu 26.04 has them as gnurm, gnuchown and gnuchgrp; the programs of uutils it has
+ * under the short names never ask, so they are not named: if one ever does, its run has no key.
  */
 static int asks_only_the_kind(pid_t tid) {
-  static const char *const WALKERS[] = {"/usr/bin/rm", "/usr/bin/chown", "/usr/bin/chgrp"};
+  static const char *const WALKERS[] = {"/usr/bin/rm",    "/usr/bin/chown",    "/usr/bin/chgrp",
+                                        "/usr/bin/gnurm", "/usr/bin/gnuchown", "/usr/bin/gnuchgrp"};
   char program[PATH_MAX];
   link_target(program, sizeof program, "/proc/%d/exe", tid, 0);
   for (size_t i = 0; i < sizeof WALKERS / sizeof *WALKERS; i++)

@@ -10,6 +10,7 @@
  */
 import path from "node:path"
 import { createVitest } from "vitest/node"
+import { sharing } from "./shared-modules-plugin.mjs"
 
 const [file, settings] = process.argv.slice(2)
 const { tags, project: _project, ...test } = JSON.parse(settings)
@@ -17,7 +18,9 @@ if (tags !== undefined) {
   const { gherkinTags } = await import("@effect-cucumber/vitest")
   test.tags = [...gherkinTags(tags, { cwd: process.cwd() })]
 }
-const vitest = await createVitest("test", { ...test, config: false, watch: false, run: true, cache: false, reporters: ["default"], include: [], maxWorkers: 1, fileParallelism: false })
+const shared = sharing(process.env.TSL_TEST_MODULES)
+delete process.env.TSL_TEST_MODULES // no test can see it
+const vitest = await createVitest("test", { ...test, config: false, watch: false, run: true, cache: false, reporters: ["default"], include: [], maxWorkers: 1, fileParallelism: false, ...shared.test }, shared.vite)
 await vitest.standalone()
 const { testModules, unhandledErrors } = await vitest.runTestSpecifications([vitest.getRootProject().createSpecification(path.resolve(file))], false)
 const counts = { passed: 0, failed: 0, skipped: 0 }

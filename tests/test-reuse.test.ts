@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { readRecord, readRecords, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { finished, readRecord, readRecords, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
@@ -13,18 +13,34 @@ import { useUserSystemd } from "./support/user-systemd.ts"
  * What a check reuses (T-P6-375), in a small repository with its own packages, a Lean library and real runs of vitest. The danger
  * is a failure that is hidden by a record, so most rows plant one and expect the right file to be red. What ends a
  * record: tests/test-reuse-changes.test.ts. What changes beside a run: tests/test-reuse-during.test.ts. The commands: tests/test-reuse-commands.test.ts.
+ * The modules translated once: tests/test-reuse-modules.test.ts.
  */
 
 /** Many processes per row, on a machine that may be busy with other checks: a bound on a hang only. */
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
 const HAS_SYSTEMD = useUserSystemd()
+/** Not one that has ended and waits for its parent to collect it: that one runs no more. */
+const runs = (pid: number) => {
+  try {
+    return !/^\d+ \(.*\) [ZX]/s.test(readFileSync(`/proc/${pid}/stat`, "utf8"))
+  } catch {
+    return false
+  }
+}
+/** The process ends within a time that no busy machine needs. */
+const ends = (pid: number) => expect.poll(() => runs(pid), { timeout: 60_000, interval: 20 }).toBe(false)
+const written = async (file: string) => {
+  await expect.poll(() => existsSync(file) && readFileSync(file, "utf8"), { timeout: 60_000, interval: 20 }).toMatch(/^\d+$/)
+  return Number(readFileSync(file, "utf8"))
+}
 
 describe.runIf(linux)("what runs, and what is reused", () => {
   it("everything runs once; then only what can have no key; the output names each file, and the commit of a result", async () => {
     const first = git("rev-parse", "HEAD")
     const one = await start()
     expect(shape(one)).toEqual({ vitest: [], reused: [], alone: ALL })
+    expect(out.at(-2)).toBe("test-reuse: no record counts for 5 files: 5 × it has no record")
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${LEAF} \\(1 tests\\) \\d+ms alone, [1-9]\\d+ MiB$`)))
     expect(readRecords(store, LEAF)[0]?.memory, "MiB, kept with the record").toBeGreaterThan(20)
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${GIT} \\(1 tests\\) \\d+ms alone, [1-9]\\d+ MiB, no key: asks git about this repository$`)))
@@ -64,6 +80,26 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const back = await start()
     expect(back.reused.has(file)).toBe(true)
     expect(out).toContain(` = |unit| ${file} (1 tests) reused from ${at}`)
+  })
+
+  it.each<readonly [string, () => Options | void, string]>([
+    ["a file", () => put("packages/p/src/deep.ts", "export const deep = 7 // seven\n"), "1 files: 1 × packages/p/src/deep.ts changed"],
+    ["two files", () => (put("packages/p/src/deep.ts", "export const deep = 7 // seven\n"), put("packages/p/src/leaf.ts", 'import { deep } from "./deep.ts"\nexport const leaf = deep // seven\n')), "1 files: 1 × packages/p/src/deep.ts changed, and 1 more"],
+    ["a file that was not there", () => put("packages/p/tsconfig.json", "{}\n"), "3 files: 3 × packages/p/tsconfig.json changed"],
+    ["the names in a folder", () => put("packages/p/test/fixtures/more.json", "7\n"), "1 files: 1 × packages/p/test/fixtures/ changed"],
+    ["the settings", () => put("vitest.config.ts", `${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}// again\n`), "5 files: 5 × the settings changed"],
+    ["an installed package", () => put("node_modules/dep/index.js", "export const seven = 7 // seven\n"), "5 files: 5 × the packages changed"],
+    ["a variable", () => ({ env: environment({ NOBODY_KNOWS: "1" }) }), "5 files: 5 × the environment changed"],
+  ])("the log names what ended the records: %s", async (_, change, said) => {
+    await recorded()
+    const options = change() ?? {}
+    const line = `test-reuse: no record counts for ${said}`
+    // A run that compares everything says it too, and writes no record.
+    const whole = await start({ ...options, fresh: "--fresh" })
+    await whole.settle(green())
+    expect(out.at(-1)).toBe(line)
+    await start(options)
+    expect(out.at(-2)).toBe(line)
   })
 
   it("a record of another worktree with other content is not used", async () => {
@@ -232,13 +268,72 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const startedAt = Date.now()
     const run = start({ signal: interrupt.signal, select: (file) => file === LEAF })
     const ended = expect(run).rejects.toThrow("aborted")
-    while (!existsSync(path.join(dir, "pid")) && Date.now() - startedAt < 30_000) await new Promise((resolve) => setTimeout(resolve, 20))
+    const pid = await written(path.join(dir, "pid"))
     interrupt.abort()
     await ended
-    expect(Date.now() - startedAt, "it does not wait for the end of the test").toBeLessThan(60_000)
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(() => process.kill(Number(readFileSync(path.join(dir, "pid"), "utf8")), 0)).toThrow("ESRCH")
+    expect(Date.now() - startedAt, "it does not wait for the end of the test").toBeLessThan(100_000)
+    await ends(pid)
     expect(readRecord(store, LEAF)).toBeNull()
+  })
+
+  it("a run that is interrupted has ended when the answer comes, and what it started ends too, also without the tracer", async () => {
+    const child = path.join(dir, "child")
+    test(LEAF, `  fs.writeFileSync(${JSON.stringify(child)}, String(spawn("sleep", ["150"], { detached: true, stdio: "ignore" }).pid))\n  fs.writeFileSync(${JSON.stringify(path.join(dir, "pid"))}, String(process.pid))\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150000)`, 'import { spawn } from "node:child_process"')
+    const interrupt = new AbortController()
+    const run = runAlone({ root, file: LEAF, settings: (await testFiles(root)).get(LEAF), env: environment(), signal: interrupt.signal })
+    const [pid, started] = [await written(path.join(dir, "pid")), await written(child)]
+    try {
+      expect([pid, started].map(runs)).toEqual([true, true])
+      interrupt.abort()
+      expect(await run).toMatchObject({ green: false, ended: 128 })
+      expect(existsSync(`/proc/${pid}`), "collected, not only told to end").toBe(false)
+      await ends(started)
+    } finally {
+      if (runs(started)) process.kill(started, "SIGKILL")
+    }
+  })
+})
+
+describe.runIf(linux)("the end of a command", () => {
+  /** Starts `body` with our own way to kill, which also notes the numbers it was called with. */
+  const command = (body: string, options: { signal?: AbortSignal; limitMs?: number }) => {
+    const killed: number[] = []
+    const kill = (pid: number) => {
+      killed.push(pid)
+      if (runs(pid)) process.kill(pid, "SIGKILL")
+    }
+    return { killed, answer: finished(process.execPath, ["-e", body], { ...options, kill }) }
+  }
+
+  it("a command that has ended is not signalled, since its number can be that of another program; the answer does not wait for what holds the output", async () => {
+    const [own, held] = ["own", "held"].map((name) => path.join(dir, name))
+    const interrupt = new AbortController()
+    const { killed, answer } = command(`
+      const { spawn } = require("node:child_process"), { writeFileSync } = require("node:fs")
+      const child = spawn("sleep", ["150"], { detached: true, stdio: ["ignore", "inherit", "inherit"] })
+      child.unref()
+      writeFileSync(${JSON.stringify(held)}, String(child.pid))
+      writeFileSync(${JSON.stringify(own)}, String(process.pid))`, { signal: interrupt.signal })
+    const [pid, holder] = [await written(own), await written(held)]
+    try {
+      await expect.poll(() => existsSync(`/proc/${pid}`), { timeout: 60_000, interval: 20 }).toBe(false)
+      interrupt.abort()
+      expect(await answer).toMatchObject({ status: 0 })
+      expect(killed).toEqual([])
+      expect(runs(holder), "it was still there, so the answer did not wait for it").toBe(true)
+    } finally {
+      if (runs(holder)) process.kill(holder, "SIGKILL")
+    }
+  })
+
+  it.each<readonly [string, () => { signal?: AbortSignal; limitMs?: number }]>([
+    ["the limit", () => ({ limitMs: 1_000 })],
+    ["an interrupt before it began", () => ({ signal: AbortSignal.abort() })],
+  ])("a command that runs is ended once by %s", async (_, options) => {
+    const { killed, answer } = command("setInterval(() => {}, 1000)", options())
+    expect(await answer).toMatchObject({ status: 128 })
+    expect(killed).toHaveLength(1)
+    expect(existsSync(`/proc/${killed[0]}`)).toBe(false)
   })
 })
 

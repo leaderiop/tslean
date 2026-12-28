@@ -30,12 +30,12 @@
  */
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { harmSince, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
+import { harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -261,11 +261,20 @@ const THROUGH_PROC = /^\/proc\/[^/]+\/(?:task\/[^/]+\/)?(?:cwd|root|fd\/\d+)\/./
 const MACHINE = /^\/(?:proc|sys|dev(?!\/shm(?:\/|$)))(?:\/|$)/
 
 /**
+ * Where libselinux looks for the file system of SELinux, one after the other, when a program that has it starts (on Ubuntu 26.04 also
+ * `cat` and `mkdir`). It reads the kind of the answer and whether it is read-only, not how full it is. These paths and none below them; whether something is at
+ * `/selinux` stays an input.
+ */
+const SELINUX = ["/sys/fs/selinux", "/selinux"]
+
+/**
  * Where vitest notes, at the end of every run of its own, how long each file took and whether it failed, to choose the order of the next
  * run. A test that starts vitest reads it, and the other tests of the worktree write it at any time. Only this file: whatever
  * else changes among the installed packages during a run ends its key.
  */
 const VITEST_TIMES = /^node_modules\/\.vite\/vitest\/[0-9a-f]{40}\/results\.json$/
+
+const NOT_WHOLE = "the log of the run is not whole"
 
 const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir : `${dir}/`)
 
@@ -320,7 +329,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     if (known || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
-  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole", installed: new Set(), seen: new Map() }
+  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: NOT_WHOLE, installed: new Set(), seen: new Map() }
   for (let i = 0; i + 3 < fields.length; i += 4) {
     const [operation, error, first, second] = fields.slice(i, i + 4)
     if (operation === "n") {
@@ -337,7 +346,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       seen.set(name, (seen.get(name) ?? new Set()).add(error === "0"))
     }
     // The state of a path says neither how full its disk is, nor what a path means after a mount.
-    if (operation === "f" && !MACHINE.test(file)) reasons.add("asks how full a disk is")
+    if (operation === "f" && !MACHINE.test(file) && !SELINUX.includes(file)) reasons.add("asks how full a disk is")
     if (operation === "v") reasons.add(`changes its view of the files (${file})`)
     if (operation === "i") look(file, lists)
     if (operation === "l") look(file, lists)
@@ -389,24 +398,46 @@ function sharedSettings(tree) {
  */
 export function sharedPart(root, env = process.env) {
   if (env.TSL_LAKE) throw new Error("TSL_LAKE names another lake")
-  return sha256(JSON.stringify({
-    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
-    installed: installedPackages(root),
+  return partsText({
+    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
+    packages: installedPackages(root),
     // The run is started with this Node; the programs a test starts by name get the one of the PATH.
     tools: [process.versions, toolVersions(root, runEnvironment(env))],
     // What is installed says what a test meets. A lockfile that asks for something else is a change nobody has installed yet.
     lockfile: worktree(root).state("pnpm-lock.yaml"),
     machine: machine(),
-    env: environment(root, runEnvironment(env)),
-  }))
+    environment: environment(root, runEnvironment(env)),
+  })
 }
+
+/** One line for each part, its name and a hash: so a log can say which one is another than before. */
+const partsText = (parts) => Object.entries(parts).map(([name, value]) => `${name} ${sha256(JSON.stringify(value))}`).join("\n")
+
+/** The names of the parts that are not the same in two texts of `sharedPart`. */
+export const changedParts = (before, after) => after.split("\n").filter((line) => !before.split("\n").includes(line)).map((line) => `the ${line.split(" ")[0]}`)
 
 /** The settings files with their texts. A check reads the settings of its runs once, so the keys it writes hold the texts of that time. */
 export const settingsOf = (tree) => sharedSettings(tree).map((file) => [file, tree.text(file)])
 
-/** Makes keys over one tree: `keyOf(record)` for each of many records. */
+/** Characters of the mark of one input. */
+const MARK = 4
+
+/**
+ * Makes keys over one tree: `keyOf(record)` for each of many records. `keyOf.marks(record)` says the same input by input, for `whyNoRecord`: a short mark of
+ * each look and list, in their order. A mark can miss a change, so it is for the log only and decides nothing.
+ */
 export function keyMaker(tree, shared, settings = settingsOf(tree)) {
-  return ({ file, looks, lists }) => {
+  const known = new Map()
+  const mark = (name, state) => {
+    if (!known.has(name)) known.set(name, createHash("sha1").update(state()).digest("base64").slice(0, MARK))
+    return known.get(name)
+  }
+  const marks = ({ file, looks, lists }) => ({
+    shared,
+    settings: sha256(JSON.stringify(settings.map(([, text]) => text === null ? null : settingsText(text, file)))),
+    inputs: [...looks.map((name) => mark(name, () => tree.state(name))), ...lists.map((name) => mark(`${name}/`, () => tree.names(name)))].join(""),
+  })
+  const keyOf = ({ file, looks, lists }) => {
     const hash = createHash("sha256")
     hash.update(JSON.stringify([shared, file, settings.map(([name, text]) => [name, text === null ? null : sha256(settingsText(text, file))])]))
     for (const name of looks) hash.update(`${name}\0${tree.state(name)}\0`)
@@ -414,6 +445,21 @@ export function keyMaker(tree, shared, settings = settingsOf(tree)) {
     for (const name of lists) hash.update(`${name}\0${tree.names(name)}\0`)
     return hash.digest("hex")
   }
+  return Object.assign(keyOf, { marks })
+}
+
+/** Why no record of a file counts, for the log: the first input that is not as it was in the newest one, `known`, and how many more there are. */
+export function whyNoRecord(known, keyOf) {
+  if (known === undefined) return "it has no record"
+  const { marks, looks, lists } = known
+  if (marks === undefined) return "its record does not say what changed"
+  const now = keyOf.marks(known)
+  const changed = [
+    ...changedParts(marks.shared, now.shared),
+    ...(marks.settings === now.settings ? [] : ["the settings"]),
+    ...[...looks, ...lists.map((name) => `${name}/`)].filter((_, at) => marks.inputs.slice(at * MARK, (at + 1) * MARK) !== now.inputs.slice(at * MARK, (at + 1) * MARK)),
+  ]
+  return changed.length === 0 ? "its record cannot be read, or an input changed that has the same mark" : `${changed[0]} changed${changed.length === 1 ? "" : `, and ${changed.length - 1} more`}`
 }
 
 /** The names of `record` whose state is not the same in two trees, `"settings"` for the shared files; empty when the keys are equal. */
@@ -475,7 +521,7 @@ export function readRecords(dir, file, now = Date.now()) {
   }
   return [...newest.values()].sort((a, b) => b.endedAt - a.endedAt).slice(0, MAX_LISTS).flatMap((record) => {
     const list = readWhole(path.join(folder, `${record.list}.json`))
-    return list === null || list.file !== file ? [] : [{ ...record, looks: list.looks, lists: list.lists }]
+    return list === null || list.file !== file ? [] : [{ ...record, looks: list.looks, lists: list.lists, marks: list.marks }]
   })
 }
 
@@ -501,13 +547,13 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
 }
 
 /** Keeps a green record, or one that says why there is no key. */
-export function writeRecord(dir, { looks, lists, harmed, ...rest }) {
+export function writeRecord(dir, { looks, lists, marks, harmed, ...rest }) {
   if (harmed !== undefined) return
   const folder = folderOf(dir, rest.file)
   mkdirSync(folder, { recursive: true })
   const list = listHash({ looks, lists })
   // Written again each time: its age is that of its newest record.
-  writeWhole(path.join(folder, `${list}.json`), { file: rest.file, looks, lists })
+  writeWhole(path.join(folder, `${list}.json`), { file: rest.file, looks, lists, marks })
   writeWhole(path.join(folder, `${list}.${rest.key ?? NO_KEY}.json`), { ...rest, list })
 }
 
@@ -548,7 +594,17 @@ export async function withScratch(root, work) {
   }
 }
 
-const MEASURE = "tsl-measure-"
+export const MEASURE = "tsl-measure-"
+
+/** Removes the folder of a run. The one with the shared modules has a folder that nobody may write to. */
+export function removeRun(folder) {
+  try {
+    chmodSync(path.join(folder, "entries"), 0o700)
+  } catch {
+    // it has none
+  }
+  rmSync(folder, { recursive: true, force: true })
+}
 
 /** Removes the folders of runs whose process was killed before it could do so. */
 export function pruneRuns(folder) {
@@ -558,7 +614,7 @@ export function pruneRuns(folder) {
     try {
       process.kill(pid, 0)
     } catch (error) {
-      if (error.code === "ESRCH") rmSync(path.join(folder, name), { recursive: true, force: true })
+      if (error.code === "ESRCH") removeRun(path.join(folder, name))
     }
   }
 }
@@ -578,11 +634,30 @@ export function buildTracer(dir) {
 
 const HARD_LIMIT_MS = 30 * 60_000
 
-const finished = (command, args, options) =>
+/**
+ * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
+ * The tree is ended inside `abort()`, since an interrupted check exits right after it. `limitMs` and `kill`: other ones, for the tests.
+ */
+export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill = killTree, ...options }) =>
   new Promise((resolve) => {
-    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, timeout: HARD_LIMIT_MS, killSignal: "SIGKILL" }, (error, stdout, stderr) =>
-      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() }))
+    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, killSignal: "SIGKILL" }, (error, stdout, stderr) => {
+      clearTimeout(limit)
+      clearTimeout(givenUp)
+      signal?.removeEventListener("abort", end)
+      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() })
+    })
     const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
+    let givenUp
+    const end = () => {
+      if (child.pid === undefined) return
+      // Once Node has collected the command, its number is free, and can be that of somebody else.
+      if (child.exitCode === null && child.signalCode === null) kill(child.pid)
+      // What has left the tree can hold the output open: the answer does not wait for that.
+      givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), 5_000)
+    }
+    const limit = setTimeout(end, limitMs)
+    if (signal?.aborted) end()
+    else signal?.addEventListener("abort", end, { once: true })
   })
 
 /**
@@ -592,7 +667,7 @@ const finished = (command, args, options) =>
  * and without them most of the time of a run is Lean. `wrap` puts a
  * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
  */
-export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal }) {
+export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal, modules = null, program = "test-record-run.mjs" }) {
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
   try {
     const log = path.join(own, "trace.log")
@@ -607,9 +682,9 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     }
     const options = clock ? { NODE_OPTIONS: `${env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`.trim() } : {}
     const startedAt = Date.now()
-    const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, "test-record-run.mjs"), file, JSON.stringify(settings)]
+    const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
     const ended = noteLive(file, env[LIVE_DIR])
-    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
+    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
     ended()
     let counts = null
     let retried = 0
@@ -618,7 +693,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
+    return { green: status === 0 && counts !== null, ended: status, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }
@@ -628,13 +703,13 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
 const leanAnswers = (env) => recordDirectoryOf("lean-probe", env)
 
 /** The folders of git for this repository: that of the worktree and the common one. */
-const gitFoldersOf = (root) => [...new Set(["--absolute-git-dir", "--git-common-dir"].map((name) => path.resolve(root, git(root, ["rev-parse", name]).trimEnd())))]
+export const gitFoldersOf = (root) => [...new Set(["--absolute-git-dir", "--git-common-dir"].map((name) => path.resolve(root, git(root, ["rev-parse", name]).trimEnd())))]
 
 /**
  * What every record names by its version: the Lean toolchains, with the program that chooses one and its notes, and
  * Node. The default toolchain (`settings.toml` of elan) is no part of it.
  */
-const toolFolders = (env) => [
+export const toolFolders = (env) => [
   ...["bin", "env", "known-projects", "tmp", "toolchains"].map((name) => path.join(env.ELAN_HOME ?? path.join(os.homedir(), ".elan"), name)),
   realpathSync(process.execPath),
   ...[leanAnswers(env)].filter((dir) => dir !== null && existsSync(dir)).map((dir) => realpathSync(dir)),
@@ -707,30 +782,46 @@ export function commitOf(root) {
 }
 
 /**
+ * The first of the paths that a run looked at which is no longer as the run found it, or was not for a moment since `startedAt`; else undefined. For the run
+ * of a test file and for the one that makes the shared modules.
+ */
+export function changedDuring(root, tree, { looks, lists, installed, seen }, startedAt, ignores = () => false) {
+  const listed = new Set(lists)
+  return (
+    [...looks, ...lists, ...installed].find((name) => !ignores(name) && changedSince(path.resolve(root, name), startedAt, listed.has(name))) ??
+    // It came or went in the meantime, and has no time of change that says so.
+    [...seen].find(([name, found]) => !ignores(name) && !under(name, ".lake") && (found.size > 1 || (found.has(true) ? tree.state(name) === ABSENT : !/^-$|^link .* -$/.test(tree.state(name)))))?.[0]
+  )
+}
+
+/**
  * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
  * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false, kills }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false, kills, modules = null }) {
   const harm = harmSince(kills)
-  let run = await runAlone({ root, file, settings, env, tracer, signal })
+  const folder = modules?.folder ?? null
+  let run = await runAlone({ root, file, settings, env, tracer, signal, modules: folder })
   let dated = null
   if (!run.green && again) {
     dated = "depends on the date"
-    run = await runAlone({ root, file, settings, env, tracer, clock: false, signal })
+    run = await runAlone({ root, file, settings, env, tracer, clock: false, signal, modules: folder })
   }
-  if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
-  const log = readLog(run.log, { root, own: [run.own], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
+  const log = readLog(run.log, { root, own: [run.own, ...(folder === null ? [] : [folder])], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
   const tree = worktree(root)
-  const { looks, lists } = completeList(root, tree, file, log)
+  const took = modules !== null && log.looks.some((name) => modules.files.has(name))
+  // An entry can be made of a text or a settings file that was there for a moment. The run read what is there now, and has the wrong code: it is
+  // made again without them. A red run only for such a change, else a test would get a second try. A log that is not whole says of no run what it took.
+  if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, ignores, kills })
+  if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
+  // What the translation of the shared modules looked at, in place of this run.
+  const { looks, lists } = completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists] } : log)
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
-  const key = keyMaker(tree, shared, texts)({ file, looks, lists })
+  const keyOf = keyMaker(tree, shared, texts)
+  const key = keyOf({ file, looks, lists })
   const built = await builtFromSources(root, tree, log.looks, env, signal)
-  const listed = new Set(lists)
-  const changed =
-    [...looks, ...lists, ...log.installed].find((name) => !ignores(name) && changedSince(path.resolve(root, name), run.startedAt, listed.has(name))) ??
-    // It came or went in the meantime, and has no time of change that says so.
-    [...log.seen].find(([name, found]) => !ignores(name) && !under(name, ".lake") && (found.size > 1 || (found.has(true) ? tree.state(name) === ABSENT : !/^-$|^link .* -$/.test(tree.state(name)))))?.[0]
+  const changed = changedDuring(root, tree, { looks, lists, installed: log.installed, seen: log.seen }, run.startedAt, ignores)
   const none = [
     dated,
     log.none,
@@ -738,7 +829,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)
-  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists }
+  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }) }
   const harmed = harm() // the last question: every run is over
   return { ...record, key: record.none === null ? key : null, ...(harmed === null ? {} : { harmed }) }
 }

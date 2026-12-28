@@ -57,6 +57,7 @@ export const DECLARED = {
   "tests/test-reuse-changes.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-commands.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
 }
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
@@ -71,8 +72,9 @@ const inScratch = (name) => name === SCRATCH || name.startsWith(`${SCRATCH}/`)
 
 /** `keyMaker` for all test files: the keys of the declared ones hold this file too. */
 export function keysOf(tree, shared, texts, declared = DECLARED) {
-  const [plain, own] = [shared, sha256(`${shared}\0${VERSION}`)].map((part) => keyMaker(tree, part, texts))
-  return (record) => (Object.hasOwn(declared, record.file) ? own : plain)(record)
+  const [plain, own] = [shared, `${shared}\ndeclarations ${VERSION}`].map((part) => keyMaker(tree, part, texts))
+  const of = (record) => (Object.hasOwn(declared, record.file) ? own : plain)
+  return Object.assign((record) => of(record)(record), { marks: (record) => of(record).marks(record) })
 }
 
 /** `measure` for all test files. `views()` gives the views, made when the first file needs them; null where there can be none. */
@@ -120,11 +122,13 @@ function waive(root, record, { waives }, { shared, texts }) {
 /** First the texts, then whether one of them changed after the start of the run, as `measure` does. */
 function withKey(root, record, { shared, texts }) {
   const { file, looks, lists } = record
-  const key = keysOf(worktree(root), shared, texts, { [file]: true })({ file, looks, lists })
+  const keyOf = keysOf(worktree(root), shared, texts, { [file]: true })
+  const key = keyOf({ file, looks, lists })
+  const marks = keyOf.marks({ file, looks, lists })
   const listed = new Set(lists)
   // Every run makes and removes folders in the root. Its names were compared (`measureInView`), or the tracer saw the change.
   const changed = [...looks, ...lists].find((name) => name !== "" && changedSince(path.resolve(root, name), record.startedAt, listed.has(name)))
-  return changed === undefined ? { ...record, none: null, key } : { ...record, none: `${changed} changed while it ran`, key: null }
+  return changed === undefined ? { ...record, none: null, key, marks } : { ...record, none: `${changed} changed while it ran`, key: null, marks }
 }
 
 export const SPOILED = "SPOILED: no test that is skipped may read this file )]}\u0000\n"

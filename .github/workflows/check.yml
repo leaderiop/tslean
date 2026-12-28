@@ -70,6 +70,20 @@ jobs:
           test "$(git -C ../qadi rev-parse 'HEAD^{tree}')" = "$tree"
           (cd ../qadi && pnpm install --frozen-lockfile --ignore-scripts)
 
-      # DoD 1-10: registries, links, doc-examples, subset rules, CCR chain,
-      # four Lean proof legs, BDD suite. Lean resolves via ./lean-toolchain.
-      - run: pnpm check
+      # TRIAL for T-P6-479, only for a throwaway branch: the tracer and the rows that use it, and nothing else.
+      - name: What this runner is
+        run: |
+          grep PRETTY /etc/os-release; uname -r; node --version
+          for name in rm chown chgrp mkdir cat ls; do readlink -f "$(command -v $name)"; done; ls -l /usr/bin/gnu{rm,chown,chgrp,mkdir}
+          env | grep -E '^(CI|GITHUB_ACTIONS|TSL_)'
+      - name: Build the library
+        run: lake build TsLean
+      - name: The rows of the tracer
+        if: ${{ !cancelled() }}
+        run: npx vitest run tests/test-record.test.ts
+      - name: What uses its records
+        if: ${{ !cancelled() }}
+        run: npx vitest run tests/test-reuse.test.ts tests/test-reuse-changes.test.ts
+      - name: The answers of Lean that are kept
+        if: ${{ !cancelled() }}
+        run: npx vitest run tests/test-reuse-answers.test.ts

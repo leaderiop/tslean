@@ -1,0 +1,168 @@
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it, vi } from "vitest"
+import { prepareModules } from "../scripts/lib/shared-modules.mjs"
+import { buildTracer, measure, pruneRuns, readRecord, settingsOf, sharedPart, testFiles, withScratch, worktree } from "../scripts/lib/test-record.mjs"
+import { DATA, dir, environment, green, linux, names, type Options, out, put, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+
+/** The modules that are translated once for all runs of a check (T-P6-479): what a run records with them, and how a wrong one shows. */
+
+/** Many processes per row, on a machine that may be busy with other checks: a bound on a hang only. */
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
+useRepository()
+
+const USERS = ["a", "b", "c"].map((name) => `packages/p/test/user-${name}.test.ts`)
+const [A, B, C] = USERS as [string, string, string]
+const LEAF_SOURCE = "packages/p/src/leaf.ts"
+const DEEP_SOURCE = "packages/p/src/deep.ts"
+const IMPORT = 'import { leaf } from "../src/leaf.ts"'
+/** Three test files that import the same two modules, one after the other: those that never ran keep their order. */
+const run = (options: Options = {}) => start({ select: (file: string) => USERS.includes(file), jobs: 1, leastForModules: 1, ...options })
+const SAID = /^test-reuse: 2 modules translated once for all, in \d+ms$/
+/** Code for a test: the folder with the translated modules. */
+const ENTRIES = '`.tmp/${fs.readdirSync(".tmp").find((name) => name.includes("-modules-"))}/entries`'
+/** Code for a test that leaves a file of its own for each run: one that all write to would be an input that changes. */
+const counted = () => `  fs.writeFileSync(${JSON.stringify(path.join(dir, "ran-"))} + process.pid, "")\n`
+const runs = () => readdirSync(dir).filter((name) => name.startsWith("ran-")).length
+const left = () => readdirSync(path.join(root, ".tmp"))
+
+describe.runIf(linux)("shared modules", () => {
+  it("a run that takes them records every input it would have without them, the sources first of all", async () => {
+    for (const file of USERS) test(file, "  expect(leaf).toBe(7)", IMPORT)
+    expect(shape(await run({ leastForModules: 4 }))).toEqual({ vitest: [], reused: [], alone: USERS })
+    expect(out.filter((line) => SAID.test(line)), "too few files to run").toEqual([])
+    const without = USERS.map((file) => readRecord(store, file)!)
+    expect(names((await run()).reused), "and the records say the same").toEqual(USERS)
+    for (const file of USERS) test(file, "  expect(leaf).toBe(7) // again", IMPORT)
+    expect(shape(await run())).toEqual({ vitest: [], reused: [], alone: USERS })
+    expect(out).toContainEqual(expect.stringMatching(SAID))
+    for (const [index, file] of USERS.entries()) {
+      const { looks, lists, key, counts } = readRecord(store, file)!
+      expect(key).not.toBe(null)
+      expect(counts).toEqual(without[index]!.counts)
+      expect(looks).toEqual(expect.arrayContaining([LEAF_SOURCE, DEEP_SOURCE]))
+      expect(without[index]!.looks.filter((name: string) => !looks.includes(name))).toEqual([])
+      expect(without[index]!.lists.filter((name: string) => !lists.includes(name))).toEqual([])
+    }
+    expect(left()).toEqual([])
+  })
+
+  it("the runs do take them from there", async () => {
+    for (const file of USERS) test(file, `  const entry = fs.readdirSync(${ENTRIES}).map((name) => fs.readFileSync(\`\${${ENTRIES}}/\${name}\`, "utf8")).find((text) => text.includes("const deep = 7"))\n  expect(entry).toBeDefined()\n  expect(leaf).toBe(7)`, IMPORT)
+    expect(shape(await run())).toEqual({ vitest: [], reused: [], alone: USERS })
+  })
+
+  it.each([
+    ["a new tsconfig.json beside a module", "packages/p/src/tsconfig.json", "{}\n"],
+    ["a change of a module that is imported by a module only", DEEP_SOURCE, "export const deep = 7 // seven\n"],
+  ])("%s ends the records", async (_, file, text) => {
+    for (const each of USERS) test(each, "  expect(leaf).toBe(7)", IMPORT)
+    await run()
+    expect(names((await run()).reused)).toEqual(USERS)
+    put(file, text)
+    expect(shape(await run()).reused).toEqual([])
+  })
+
+  it("a module that changes and is put back sends the later files to a run without them", async () => {
+    const count = path.join(dir, "count")
+    test(A, `  const text = fs.readFileSync("${DEEP_SOURCE}", "utf8")\n  fs.writeFileSync("${DEEP_SOURCE}", "export const deep = 8\\n")\n  fs.writeFileSync("${DEEP_SOURCE}", text)`)
+    for (const file of [B, C]) test(file, `  fs.appendFileSync(${JSON.stringify(count)}, "x")\n  expect(leaf).toBe(7)`, IMPORT)
+    test("packages/p/test/user-d.test.ts", "  expect(leaf).toBe(7)", IMPORT) // the third that imports them
+    expect(shape(await run({ select: (file) => file.includes("/user-") })).alone).toHaveLength(4)
+    expect(out).toContainEqual(expect.stringMatching(SAID))
+    expect(readFileSync(count, "utf8"), "twice each").toBe("xxxx")
+  })
+
+  it.each<[string, string, string]>([
+    ["a tsconfig.json that was there only", "packages/p/src/tsconfig.json", "{}\n"],
+    ["a module that was another one, and gone for a moment,", LEAF_SOURCE, 'import { deep } from "./deep.ts"\nexport const leaf = deep + 1\n'],
+    ["an installed file that was another one", "node_modules/dep/package.json", '{ "name": "dep", "type": "module", "exports": "./index.js", "description": "another" }'],
+  ])("%s while they were made sends every file to a run without them", async (_, file, other) => {
+    put(DEEP_SOURCE, 'import { seven } from "dep"\nexport const deep = seven\n')
+    for (const each of USERS) test(each, `${counted()}  expect(leaf).toBe(7)`, IMPORT)
+    const before = existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : null
+    const log = (line: string) => {
+      out.push(line)
+      // Said when the keys have the tools and the packages, and just before the modules are made.
+      if (line.includes(`${DATA} runs in vitest`)) put(file, other)
+      // The first line after that: no test file has started.
+      if (!SAID.test(line)) return
+      expect(runs()).toBe(0)
+      rmSync(path.join(root, file))
+      if (before !== null) put(file, before)
+    }
+    const select = (each: string) => [DATA, ...USERS].includes(each)
+    expect(shape(await run({ log, select, always: new Set([DATA]) }))).toEqual({ vitest: [DATA], reused: [], alone: USERS })
+    expect(out).toContainEqual(expect.stringMatching(SAID))
+    expect(runs(), "twice each").toBe(2 * USERS.length)
+    expect(names((await run()).reused), "and what was recorded is that of the tree as it is").toEqual(USERS)
+  })
+
+  /** One run with the shared modules, whose tracer is `broken` by a line of shell after it; `$log` is its log. */
+  const measured = async (broken: string, body: string, between = () => {}) => {
+    test(A, `${counted()}${body}`, IMPORT)
+    const settings = (await testFiles(root)).get(A)!
+    const real = buildTracer(store)
+    const tracer = path.join(dir, "tracer")
+    writeFileSync(tracer, `#!/bin/sh\nlog=$1\n'${real}' "$@"\nstatus=$?\n${broken}\nexit $status\n`, { mode: 0o755 })
+    const env = environment()
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    return withScratch(root, async () => {
+      const modules = await prepareModules({ root, modules: [DEEP_SOURCE, LEAF_SOURCE], settings, tracer: real, env })
+      if ("none" in modules) throw new Error(modules.none)
+      between()
+      const record = await measure({ root, file: A, settings, shared: sharedPart(root, env), texts: settingsOf(worktree(root)), tracer, env, modules, again: false })
+      modules.remove()
+      return { record, runs: runs() }
+    })
+  }
+  it("a log that is not whole does not say what the run took: it is made again without them", async () => {
+    const { record, runs: made } = await measured('[ -z "$TSL_TEST_MODULES" ] || printf "x\\0" >> "$log"', "  expect(leaf).toBe(7)")
+    expect(made).toBe(2)
+    expect(record).toMatchObject({ none: null })
+  })
+  it("a red run is made again when a source changed, and only then", async () => {
+    expect(await measured("", "  expect(leaf).toBe(8)")).toMatchObject({ runs: 1, record: { red: expect.stringContaining("expected 7 to be 8") } })
+    const again = await measured("", "  expect(leaf).toBe(8)", () => put(DEEP_SOURCE, readFileSync(path.join(root, DEEP_SOURCE), "utf8")))
+    expect(again.runs, "one before, and two now").toBe(3)
+  })
+
+  it("a wrong entry makes the check red, and nothing is recorded", async () => {
+    test(A, `  const entries = ${ENTRIES}\n  fs.chmodSync(entries, 0o700)\n  for (const name of fs.readdirSync(entries)) fs.writeFileSync(\`\${entries}/\${name}\`, fs.readFileSync(\`\${entries}/\${name}\`, "utf8").replaceAll("const deep = 8", "const deep = 7"))`)
+    put(DEEP_SOURCE, "export const deep = 8\n")
+    for (const file of [B, C]) test(file, "  expect(leaf).toBe(7)", IMPORT)
+    test("packages/p/test/user-d.test.ts", "  expect(leaf).toBe(8)", IMPORT)
+    const reuse = await run({ select: (file) => file.includes("/user-") })
+    expect(names(reuse.alone), "green by the wrong code").toEqual(expect.arrayContaining([B, C]))
+    expect(await reuse.settle(green())).toEqual([expect.stringMatching(/^the shared modules changed during the run/)])
+    for (const file of [A, B, C]) expect(readRecord(store, file)).toBe(null)
+    expect(left()).toEqual([])
+  })
+
+  it("modules that cannot be made: every file translates its own", async () => {
+    for (const file of USERS) test(file, "  expect(leaf).toBe(7)", IMPORT)
+    put(LEAF_SOURCE, "export const leaf = = 7\n")
+    expect(shape(await run())).toEqual({ vitest: USERS, reused: [], alone: [] })
+    expect(out).toContainEqual(expect.stringMatching(/^test-reuse: each file translates its modules itself: /))
+    expect(left()).toEqual([])
+  })
+
+  it("a check that is stopped, or killed, leaves no such folder", async () => {
+    const controller = new AbortController()
+    for (const file of USERS) test(file, "  expect(leaf).toBe(7)", IMPORT)
+    test(A, `  fs.writeFileSync(${JSON.stringify(path.join(dir, "began"))}, "")\n  execFileSync("sleep", ["60"], { timeout: 90_000, killSignal: "SIGKILL" })`, IMPORT)
+    const stopped = run({ signal: controller.signal })
+    const watched = expect(stopped).rejects.toThrow()
+    await vi.waitFor(() => readFileSync(path.join(dir, "began")), { timeout: 60_000 })
+    controller.abort()
+    await watched
+    expect(left()).toEqual([])
+
+    const entries = path.join(root, ".tmp/tsl-measure-999999999-modules-x/entries")
+    mkdirSync(entries, { recursive: true })
+    writeFileSync(path.join(entries, "one"), "")
+    chmodSync(entries, 0o500)
+    pruneRuns(path.join(root, ".tmp"))
+    expect(left()).toEqual([])
+  })
+})
