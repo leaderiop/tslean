@@ -41,7 +41,6 @@ const EXEMPT: readonly { readonly file: string; readonly text: string; readonly 
   { file: "packages/front/src/lower/visible-calls.ts", text: "const RUNS_ITS_RECEIVER: ", reason: "which operand a call runs, for a filter that only refuses (EL-COMP-005 §2.1): a name too few claims nothing" },
   { file: "packages/front/src/lower/visible-calls.ts", text: "const RUNS_ITS_FIRST: ", reason: "as RUNS_ITS_RECEIVER, of `Reflect`" },
   { file: "packages/front/src/lower/visible-calls.ts", text: "const DEFINES: ", reason: "calls that give an object a member by a text, for the same filter" },
-  { file: "packages/front/src/lower/visible-calls.ts", text: "const CALLED_FOR_A_TEXT: ", reason: "the two members that a program may name and still give no value a text, for the same filter: any other name of SAYS_ITS_TEXT refuses" },
   { file: "packages/front/src/lower/visible-calls.ts", text: "const PLAIN_LIBRARY: ", reason: "library objects that are no function, so none of their members leads to Function: a fact of the object, and no row is of one" },
   { file: "packages/translate/src/facade.ts", text: "const DATE_GETTERS: ", reason: "Lean terms: each member is a function `TsLean.JsDate.<member>`, which stays in the translator (D-03)" },
   { file: "packages/translate/src/facade.ts", text: "const DATE_SETTER_OPTIONALS: ", reason: "Lean terms, as DATE_GETTERS, with the arity of each Lean function" },

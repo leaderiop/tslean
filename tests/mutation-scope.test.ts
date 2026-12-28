@@ -45,6 +45,7 @@ const FRONT_CORE = front([
   "lower/module-init.ts",
   "lower/node-exports.ts",
   "lower/node-modules.ts",
+  "lower/package-types.ts",
   "lower/project-code.ts",
   "lower/receiver-mutation.ts",
   "lower/syntax-shape.ts",

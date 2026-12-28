@@ -1,6 +1,6 @@
 /** T-P6-498: what the look for calls in sight asks the checker. All calls but the last one are harmless; the last one gives a value of the
  * package a function with a `toString` of its own, so the state is refused. Swept with a checker panic at each question, it stays refused. */
-import { last, map } from "tsl-shapes"
+import { last, map, tools } from "tsl-shapes"
 
 export const K: { readonly x: number } = { x: 1 }
 export const readK = (): number => K.x
@@ -20,10 +20,16 @@ export function given(g: Gateway | Other, id: string): number {
   return g.charge(id) + charge(id)
 }
 
-// A number or a function of the language is no text.
+// A number and the name of a type are no text.
 export function harmless(n: number | undefined): void {
-  last()(n)
+  last()(1, typeof n)
   map(n, (value) => value)
+}
+
+// A method that the package declares is its code, whatever it is given.
+export function used(text: string): void {
+  const made = tools()
+  made.next.use(text)
 }
 
 interface Texts { (): number; readonly toString: () => string }

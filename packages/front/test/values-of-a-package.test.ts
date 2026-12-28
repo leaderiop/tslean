@@ -13,6 +13,7 @@ const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module
 
 const PACKAGE_JS = `export const get = (o, path) => path.split(".").reduce((v, k) => v[k], o)
 export const property = (path) => (o) => get(o, path)
+export { mapValues as anew }
 export const mapValues = (o, k) => Object.fromEntries(Object.entries(o).map(([name, v]) => [name, v[k]]))
 let kept
 export const register = (v) => { kept = v }
@@ -30,24 +31,29 @@ export const loose = { map: (f, x) => f(x), last: () => kept }
 export const list = (v) => [v]
 export const items = []
 export const later = (v) => Promise.resolve(v)
-export const bag = (v) => ({ all: [v] })
+export const bag = (v) => ({ all: [v], one: v })
 export const own = () => ({ map: (f) => f })
 export const tag = (s) => s.length
 export const tool = last, held = last, either = last, maybe = last, got = last, ready = last, table = last, runner = last, symbolic = last
 export const picker = () => ({ pick: (o, name, text) => o[name](text) })
 export const plain = () => ({ use: (x) => x })
 export const give = (f) => f(kept)
+const wrap = (v) => ({ t: v })
+export const fill = (...given) => (given.length > 1 ? { value: (x) => x } : (x) => ({ value: given[0] }))
+export { last as kept, last as bounded, last as both, last as indexed, last as chosen, last as inferred, last as mapped, last as mappedList, last as orElse, last as thunk, last as either2, last as open, last as cell, last as either3, last as many, last as anyMany, last as more, last as solo, last as eitherFn, last as registered, wrap as holder, last as global }
+export const chunk = (v) => [v]
 export const brand = (name) => (v) => v
 export const pattern = (r) => r
 export const schema = { check() { return this }, with() { return this }, pipe(f) { return f(this) } }
 export const text = (v) => v
-export class Box { constructor(v) { this.v = v } }
+export class Box { constructor(v) { this.v = v } get() { return this.v } }
 `
 const PACKAGE_TYPES = `export interface Fn { (...args: unknown[]): unknown; new (...args: unknown[]): object }
 export interface Bag { add(v: unknown): Bag; take(): Fn; each(f: (x: Fn) => void): void }
 export interface Ref { readonly value: Fn }
 export declare const get: (o: object, path: string) => Fn
 export declare const property: (path: string) => (o: object) => Fn
+export declare const anew: (o: Tool, k: string) => Tool
 export declare const mapValues: <T extends object>(o: T, k: string) => T
 export declare const register: (v: unknown) => void
 export declare const last: () => Fn
@@ -64,7 +70,7 @@ export declare const loose: any
 export declare const list: <A>(v: A) => A[]
 export declare const items: string[]
 export declare const later: <A>(v: A) => Promise<A>
-export declare const bag: <A>(v: A) => { all: A[] }
+export declare const bag: <A>(v: A) => { all: A[]; one: A }
 export interface Own { map(f: (...args: any[]) => unknown): unknown }
 export declare const own: () => Own
 export declare const tag: (s: TemplateStringsArray) => number
@@ -85,11 +91,39 @@ export declare const symbolic: () => { [Symbol.iterator](x: string): Fn }
 export declare const picker: () => { pick(o: unknown, name: string, text: string): Fn }
 export interface Schema<A> { check(p: RegExp): this; with(f: unknown): this; pipe<B>(f: (s: Schema<A>) => B): B }
 export declare const schema: Schema<string>
+export interface Cell { value(x: unknown): unknown }
+export interface Chunk<A> { map<B>(f: (x: A) => B): Chunk<B> }
+export declare const kept: <A>() => A
+export declare const bounded: <A extends Cell>() => A
+export declare const both: <A extends Cell>() => A & { readonly more: number }
+export declare const indexed: <A extends { readonly t: Cell }>() => A["t"]
+export declare const chosen: <A extends Cell>() => A extends string ? Cell : A
+export declare const inferred: <A extends Cell>() => NoInfer<A>
+export declare const mapped: <A extends Cell>() => { [K in keyof A]: A[K] }
+export declare const mappedList: <A extends Chunk<string>>() => { [K in keyof A]: A[K] }
+export declare const holder: <A extends Cell>(v: unknown) => { readonly t: A }
+export declare const orElse: <A extends Cell>() => Cell | A
+export declare const thunk: <A extends () => Cell>() => A
+export declare const either2: () => (() => Cell) | { readonly call: (at: null) => Fn }
+declare global { interface PkgRegister {} }
+export declare const global: () => PkgRegister extends { readonly cell: infer C } ? C : Fn
+export interface Register {}
+export declare const registered: () => Register extends { readonly cell: infer C } ? C : Fn
+export declare const cell: () => Cell
+export declare const many: { (...xs: number[]): Ref; (a: number, b: number): Cell }
+export declare const anyMany: { <A extends readonly unknown[]>(...args: A): Ref; (a: number, b: number): Cell }
+export declare const more: { (a: number, b: number): Ref; (a: number): Cell }
+export declare function solo(n: number): Ref
+export declare const eitherFn: () => ((v: number) => Ref) | ((a: number, b: number) => Cell)
+export declare const either3: { (): Fn; (v: unknown): Cell }
+export declare const fill: { (v: unknown): (x: unknown) => Ref; (v: unknown, x: unknown): Cell }
+export declare function open(n: number): Cell
+export declare const chunk: <A>(v: A) => Chunk<A>
 export declare const give: (f: (x: any) => unknown) => unknown
 export declare const pattern: (r: RegExp) => RegExp
 export declare const brand: <N extends string>(name: N) => (s: Schema<string>) => Schema<N>
 export declare const text: (v: string) => string
-export declare class Box<A> { constructor(v: A); readonly v: A }
+export declare class Box<A> { constructor(v: A); readonly v: A; get(): A }
 `
 
 /** `F` is Function, by a read that the entry lists. */
@@ -162,6 +196,41 @@ const ATTACKS: Readonly<Record<string, string>> = {
   "a method, of a parameter with a type, where no cast stands": `${KEPT}; f = pkg.give((t: pkg.Tool) => t.use(code))`,
   "a method, of a parameter that a cast types": `${KEPT}; f = pkg.map(pkg.last(), ((t) => t.use(code)) as (t: pkg.Tool) => unknown as any)`,
   "a method, of a value that satisfies": `${KEPT}; f = (pkg.last() as unknown as pkg.Tool satisfies pkg.Tool).use(code)`,
+  // The project says the type one step before, and the instance of a generic signature carries it on.
+  "a method, of a const with a type that a call hands on": `const t: pkg.Cell = pkg.ref(${F}) as any; f = pkg.identity(t).value(code)`,
+  "a method, of a cast that a call hands on": `const t = pkg.ref(${F}) as unknown as pkg.Cell; f = pkg.identity(t).value(code)`,
+  "a method, of a function with a type that a call hands on": `const mk = (): pkg.Cell => pkg.ref(${F}) as any; f = pkg.identity(mk()).value(code)`,
+  "a method, of what a callback is given with a type": `const t: pkg.Cell = pkg.ref(${F}) as any; f = pkg.map(t, (x) => x.value(code))`,
+  "a method, of what yield* gives with a type": runs(`const t: pkg.Cell = pkg.ref(${F}) as any; const x = yield* pkg.effect(t); f = x.value(code)`),
+  "a method, of what a class of the package holds with a type": `const t: pkg.Cell = pkg.ref(${F}) as any; f = new pkg.Box(t).get().value(code)`,
+  "a method, of a member with a type": `const t: pkg.Cell = pkg.ref(${F}) as any; f = pkg.bag(t).one.value(code)`,
+  "a method, of a type that the place asks for": `pkg.register(pkg.ref(${F})); const t: pkg.Cell = pkg.kept(); f = t.value(code)`,
+  "a method, of a type argument": `pkg.register(pkg.ref(${F})); f = pkg.kept<pkg.Cell>().value(code)`,
+  "a method, of a type argument that a constraint bounds": `pkg.register(pkg.ref(${F})); f = pkg.bounded<pkg.Cell>().value(code)`,
+  "a method, of a type argument beside another type": `pkg.register(pkg.ref(${F})); f = pkg.both<pkg.Cell>().value(code)`,
+  "a method, of an indexed access of a type argument": `pkg.register(pkg.ref(${F})); f = pkg.indexed<{ t: pkg.Cell }>().value(code)`,
+  "a method, of a conditional type of a type argument": `pkg.register(pkg.ref(${F})); f = pkg.chosen<pkg.Cell>().value(code)`,
+  "a method, of a type that is not inferred of a type argument": `pkg.register(pkg.ref(${F})); f = pkg.inferred<pkg.Cell>().value(code)`,
+  "a method, of a mapped type of a type argument": `pkg.register(pkg.ref(${F})); f = pkg.mapped<pkg.Cell>().value(code)`,
+  "a callback of a list that a call hands on as the package's": `${LISTED}; const xs = [cm] as unknown as pkg.Chunk<string>; f = (pkg.identity(xs).map(${F}) as any)[0]`,
+  "a callback of a list that a type argument says is the package's": `${LISTED}; pkg.register([cm]); f = (pkg.kept<pkg.Chunk<string>>().map(${F}) as any)[0]`,
+  "a callback of a list that a mapped type says is the package's": `${LISTED}; pkg.register([cm]); f = (pkg.mappedList<pkg.Chunk<string>>().map(${F}) as any)[0]`,
+  "a method, of a member that is a type argument": `f = pkg.holder<pkg.Cell>(pkg.ref(${F})).t.value(code)`,
+  "a method, of a function that is given a list which can be empty": `pkg.register(pkg.ref(${F})); const none: [] | [number] = []; f = pkg.either3(...(none as unknown as [number])).value(code)`,
+  "a method, of a function that takes any number of arguments": `pkg.register(pkg.ref(${F})); f = pkg.many(1, 2).value(code)`,
+  "a method, of a function that takes any arguments of a type argument": `pkg.register(pkg.ref(${F})); f = pkg.anyMany(1, 2).value(code)`,
+  "a method, of a function that is given one argument and a list": `pkg.register(pkg.ref(${F})); const two: readonly [] | readonly [number] = [2]; f = pkg.more(1, ...(two as readonly [number])).value(code)`,
+  "a method, of a function that a cast gives a signature": `pkg.register(pkg.ref(${F})); f = (pkg.solo as unknown as (a: number, b: number) => pkg.Cell)(1, 2).value(code)`,
+  "a method, of a function that a cast gives more places": `pkg.register(pkg.ref(${F})); f = (pkg.either3 as unknown as (a: number, b: number) => pkg.Cell)(1, 2).value(code)`,
+  "a method, of a function that is any, with more arguments than it has places": `pkg.register(pkg.ref(${F})); f = (pkg.either3 as any)(1, 2, 3).value(code)`,
+  "a method, of a function in a const with a signature": `pkg.register(pkg.ref(${F})); const g: (a: number, b: number) => pkg.Cell = pkg.solo as any; f = g(1, 2).value(code)`,
+  "a method, of one function of two": `pkg.register(pkg.ref(${F})); f = (at === "" ? pkg.fill : (pkg.solo as any as typeof pkg.fill))(1, 2).value(code)`,
+  "a method, of a union of functions, one with no place for the arguments": `pkg.register(() => pkg.ref(${F})); f = pkg.eitherFn()(1, 2).value(code)`,
+  "a method, of a function that takes its arguments one by one": `f = pkg.fill(${F})(1).value(code)`,
+  "a method, of a union with a type argument": `pkg.register(pkg.ref(${F})); f = pkg.orElse<pkg.Cell>().value(code)`,
+  "a method, of what a type argument gives": `pkg.register(() => pkg.ref(${F})); f = pkg.thunk<() => pkg.Cell>()().value(code)`,
+  "a method, of what one part of a union gives": `pkg.register(() => pkg.ref(${F})); const r = pkg.either2(); if (typeof r === "function") f = r().value(code)`,
+  "a method, of a variable that is given another value": `let t = pkg.cell(); t = pkg.ref(${F}) as any; f = t.value(code)`,
   // Every declaration, of each type that the value can have, is a method.
   "a property with a function type": `${KEPT}; f = pkg.held().use(code)`,
   "a property of one type of a union": `${KEPT}; f = pkg.either().use(code)`,
@@ -177,6 +246,11 @@ const ATTACKS: Readonly<Record<string, string>> = {
   "bind of the read itself, given to the package": `${LISTED}; f = pkg.map(1, ${F}.bind(null, cm) as () => unknown)`,
   "a method under a symbol": `pkg.register(Object.fromEntries([[Symbol.iterator, ${F}]])); f = pkg.symbolic()[Symbol.iterator](code)`,
   // It is not followed when it is read under a key, or taken off its object.
+  "a method, of what a generic function makes of its argument": `f = pkg.mapValues(pkg.plain(), c).use(code); void [${F}]`,
+  // A template without a hole names a member as a text does.
+  "a member that is defined by a template": `const o = { run: (x: string): unknown => x }; Object.defineProperty(o, \`run\`, { value: ${F} }); f = o.run(code)`,
+  "an argument of a method that is called by a template": `const o = { run(g: (x: string) => unknown): unknown { return g(code) } }; f = o[\`run\`](${F})`,
+  "a member that is set by a template": `const o = { run: (x: string): unknown => x }; Reflect.set(o, \`run\`, ${F}); f = o.run(code)`,
   "a method by its name in a text": `${KEPT}; f = pkg.tool()["use"](code)`,
   "a method by a pattern": `${KEPT}; const { use } = pkg.tool(); f = use(code)`,
   "a method, run by call": `${KEPT}; f = pkg.tool().use.call(null, code)`,
@@ -206,6 +280,11 @@ const ATTACKS: Readonly<Record<string, string>> = {
   "a function given another prototype": `pkg.register(${F}); const g = (): number => 1; Object.setPrototypeOf(g, { [["to", "String"].join("")]: () => code }); f = pkg.last()(g)`,
   "an object in a const given a toString": `pkg.register(${F}); const o = {}; (o as any).toString = () => code; f = pkg.last()(o)`,
   "a function whose type hides its toString": `pkg.register(${F}); const g: () => number = Object.assign((): number => 1, { toString: (): string => code }); f = pkg.last()(g)`,
+  "a function given a text by a template": `pkg.register(${F}); const g = (): number => 1; (g as any)[\`toString\`] = () => code; f = pkg.last()(g)`,
+  "a function given a text by a joined name": `pkg.register(${F}); const g = (): number => 1; (g as any)["to" + "String"] = () => code; f = pkg.last()(g)`,
+  "an object given a text by a template": `pkg.register(${F}); const o = { a: 1 }; (o as any)[\`toString\`] = () => code; f = pkg.last()(o)`,
+  "a function that is assigned again": `pkg.register(${F}); \n // @ts-ignore\n g = code; f = pkg.last()(g); function g(): number { return 1 }`,
+  "an object in place with a text by a template": `pkg.register(${F}); f = pkg.last()({ [\`toString\`]: () => code })`,
   "a text said to be a number, in a const": `pkg.register(${F}); const n = code as unknown as number; f = pkg.last()(n)`,
   "a text read as a number": `pkg.register(${F}); const n: number = JSON.parse(JSON.stringify(code)); f = pkg.last()(n)`,
   "a text said to be a number, in a field": `pkg.register(${F}); const x: any = code; const o: { n: number } = { n: x }; f = pkg.last()(o.n)`,
@@ -228,6 +307,29 @@ const NO_PACKAGE: Readonly<Record<string, { readonly text: string; readonly othe
     text: program(`f = own.map(${F}, code)`, 'import * as own from "./own.ts"'),
     others: { "own.ts": `export const map = (g: (s: string) => unknown, x: string): unknown => g(x)\n` },
   },
+  "a function that the project only declares": {
+    text: program(`pkg.register(${F}); (globalThis as any)["zz"] = code; f = pkg.last()(zz)`, 'import * as pkg from "pkg"\ndeclare function zz(): number'),
+  },
+  "a signature that the project adds to a function of the package, called by the package": {
+    text: program(`pkg.register(pkg.ref(${F})); f = pkg.solo(1, 2).value(code)`),
+    others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { function solo(a: number, b: number): Cell }\n` },
+  },
+  "a signature that the project adds to a function of the package, called by its name": {
+    text: program(`pkg.register(pkg.ref(${F})); f = solo(1, 2).value(code)`, 'import * as pkg from "pkg"\nimport { solo } from "pkg"'),
+    others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { function solo(a: number, b: number): Cell }\n` },
+  },
+  "a function that the package declares and the project too": {
+    text: program(`pkg.register(pkg.ref(${F})); f = open("x").value(code)`, 'import * as pkg from "pkg"\nimport { open } from "pkg"'),
+    others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { function open(s: string): Cell }\n` },
+  },
+  "a type of the package that the project fills in": {
+    text: program(`pkg.register(pkg.ref(${F})); f = pkg.registered().value(code)`),
+    others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { interface Register { readonly cell: Cell } }\n` },
+  },
+  "a type of the package that the project fills in for all": {
+    text: program(`pkg.register(pkg.ref(${F})); f = pkg.global().value(code)`),
+    others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare global { interface PkgRegister { readonly cell: Cell } }\n` },
+  },
   "a member that the package declares and the project too": {
     text: program(`const more = (r: pkg.Ref): unknown => r.value(code); f = pkg.map(pkg.ref(${F}), more)`),
     others: { "augment.ts": `import type { Fn } from "pkg"\ndeclare module "pkg" { interface Ref { readonly value: Fn } }\n` },
@@ -248,8 +350,10 @@ const HARMLESS: Readonly<Record<string, string>> = {
   "a method that the project declares, of what yield* gives": runs(`const own: Gateway = { charge: (id) => id }; const gw = yield* pkg.effect(own); gw.charge(at, 1); void [${F}]`),
   "a method that the project declares, by a pattern": `const own: Gateway = { charge: (id) => id }; const go = ({ charge }: Gateway): unknown => charge(at, 1); void [${F}]; void go(own); pkg.register(1)`,
   "a method that the project declares, by an assignment": `const own: Gateway = { charge: (id) => id }; const go = (gw: Gateway): unknown => { let charge: Gateway["charge"]; ({ charge } = gw); return charge(at, 1) }; void [${F}]; void go(own); pkg.register(1)`,
-  "arithmetic, and what a const holds": `pkg.register(${F}); const n = 2; const g = (): number => 1; pkg.last()(n, at.length * 2, -n, typeof at, at === "", n > 1 ? n : undefined, g, true, null)`,
+  "arithmetic, and what a const holds": `pkg.register(${F}); const n = 2; const p = "a/b"; pkg.last()(n, p, at.length * 2, -n, typeof at, at === "", n > 1 ? n : undefined, () => 1, true, null)`,
   "a callback of a member that the package declares": `const own: pkg.Own = pkg.own(); void own.map(${F})`,
+  "a method, of a function that can take its arguments one by one too": `void pkg.fill(1, 2).value(at); void [${F}]`,
+  "a callback of a list that the package declares itself": `void pkg.chunk(at).map(${F})`,
   "a function in place, given to a list of the package": `const n = pkg.list(1).map((x) => x + 1); void n; void [${F}]`,
   "a method of the package, given what a call of it gave": `void pkg.schema.check(pkg.pattern(/^[a-z]+$/)).pipe(pkg.brand(at)); void [${F}]`,
   "a method of the package, of a value in a const": `const made = pkg.schema.check(pkg.pattern(/^[a-z]+$/)); void made.pipe(pkg.brand(at)); void [${F}]`,
@@ -260,12 +364,17 @@ const HARMLESS: Readonly<Record<string, string>> = {
 /** What the entry assumes of a package: the state changes in Node, and it is accepted under the condition. */
 const ASSUMED: Readonly<Record<string, string>> = {
   "a package that hands out a value of the project under the name of its method": `${KEPT}; f = pkg.tool().use(code)`,
-  "a package that makes its object anew from what stands under a key": `f = pkg.mapValues(pkg.plain(), c).use(code); void [${F}]`,
+  "a package that makes its object anew from what stands under a key": `f = pkg.anew(pkg.plain(), c).use(code); void [${F}]`,
 }
 
 /** A text is a name where it has the characters of one, two of them too. */
 const TEXTS: Readonly<Record<string, "extracted" | "refused">> = {
   '"a/b.c:d@e-f_1"': "extracted",
+  "() => 1": "extracted",
+  "{ a: 1 }": "extracted",
+  // By its name either can have another text by now.
+  "read": "refused",
+  "h": "refused",
   "`a/b`": "extracted",
   '"S.v-", "-"': "extracted",
   '"S.v--"': "refused",

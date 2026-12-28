@@ -18,6 +18,7 @@
     "packages/front/src/lower/module-init.ts",
     "packages/front/src/lower/node-exports.ts",
     "packages/front/src/lower/node-modules.ts",
+    "packages/front/src/lower/package-types.ts",
     "packages/front/src/lower/project-code.ts",
     "packages/front/src/lower/receiver-mutation.ts",
     "packages/front/src/lower/syntax-shape.ts",

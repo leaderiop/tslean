@@ -342,18 +342,23 @@ project, no module it declares itself, and nothing typed `any`. What a function 
 say, so `Effect.map(e, f)` calls nothing in sight; `setTimeout` and its kind do, which `node:timers` hands on. What a package gives back is never
 shown: the result of a call, a member of one, what `yield*` gives, a parameter of a function in place that it is given, a class that extends one. A
 call of such a value is no call in sight only where the source shows that nothing it is given can become the text of a program. No type is asked,
-since a cast says `number` of a text. Shown are a number, a truth value, `undefined`, `null`, what an operator gives but `+`, a function in
-place, an object in place without a name that says its text, a spread and a computed name, a text in place of ASCII letters, digits and
-`_ . / : @ -` without `--`, and a function or a `const` of one of these by its name, where the program names `toString` and `valueOf` only
-to call them, and `toPrimitive`, `__proto__` and `setPrototypeOf` nowhere. A list or a promise that a package made calls its callback as
-one of the program does (`pkg.list(x).map(f)`): only a member that the package declares itself is the package's. So is a call
-of a method (`e.pipe(f)`), whatever it is given, where each type of the value has it as a method that a package declares, no cast or type of the project says
-so, and the name is not `call`, `apply` or `bind`. A property (`r.value(x)`) holds a value and is none, nor is a method read under a key or taken off its
-object. A text given to a package that has
-`constructor` or `__proto__` as a step of a path refuses. The entry names the packages that the project imports a value from, and says that they are
-assumed not to call a value they are given with a text and not to hand back Function or another function that builds code; that a method
-which a package declares is code of the package, not a value of the project that it hands on, is said too. Two cases rest on that alone: a package that
-hands out an object of the project under such a name, and one that makes its object anew from what stands in each member under a key nobody knows.
+since a cast says `number` of a text. Shown are a number, a truth value, `undefined`, `null`, what an operator gives but `+`, a text in place of
+ASCII letters, digits and `_ . / : @ -` without `--`, a `const` of one of these by its name, a function in place, and an object in place without a
+name that says its text, a spread and a computed name. A function or an object by its name is not shown: it can have been given another text since.
+
+So is a call of a method (`e.pipe(f)`), whatever it is given, where the packages declare the member as a method. That is asked of what they write,
+from the import on: the type of an imported value, of a member of it, of the result that each signature with a place for the arguments writes, through a `const` without regard to its
+type. The project has no say, by a cast, a type of its own or a type argument: where the result is a type parameter (`<A>(v: A) => A`) or a form over
+one, or the value a parameter or what `yield*` gives, no member is known; none is known at all where the project adds to an interface from outside of
+it (`declare module "pkg" { interface Register { … } }`), since a package can write its results by that. A property (`r.value(x)`) holds a value and
+is no method, nor is one read under a key or taken off its object; `call`, `apply` and `bind` run what they stand on. The same question says whose
+`map` it is: a list or a promise that a package made calls its callback as one of the program does (`pkg.list(x).map(f)`).
+
+A text given to a package that has `constructor` or `__proto__` as a step of a path refuses. The entry names the packages that the project imports a
+value from, and says that they are assumed not to call a value they are given with a text and not to hand back Function or another function that
+builds code; that a method which a package declares is code of the package, not a value of the project that it hands on, is said too. Two cases rest
+on that alone: a package that hands out an object of the project under such a name, and one that makes its object anew from what stands in each member
+under a key nobody knows, where it writes the type of the result out.
 
 *Refused though right*: a program that hands on `d[k]`, and calls a value out of data, has its state refused where all that comes out is a text or a number too, and where the
 source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a

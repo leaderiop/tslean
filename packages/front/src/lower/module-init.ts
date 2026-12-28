@@ -1,7 +1,7 @@
 import { addReaching, idName, pushAll, settle } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
-import type { CheckerAdapter, Node, Program, SourceFile, SymbolFacts, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
+import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { builtinAt } from "../builtin-at.ts"
 import { declarationPackage, isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
@@ -12,6 +12,7 @@ import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
+import { PackageTypes } from "./package-types.ts"
 import { projectCode } from "./project-code.ts"
 import { VisibleCalls } from "./visible-calls.ts"
 import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
@@ -2616,6 +2617,11 @@ class ModuleInitAnalysis {
 
   /** The places that visibly call a value out of data. One refuses, and that there is none proves nothing (`visible-calls.ts`). */
   private visibleCalls(): VisibleCalls {
+    const types = new PackageTypes(this.adapter, [...this.files.values()], (name) => {
+      const packages = this.packagesOf(name)
+      const symbol = packages.length === 0 || packages.includes(undefined) ? undefined : certain(() => this.adapter.symbolAt(name))
+      return symbol === undefined ? undefined : certain(() => this.adapter.canonicalSymbol(symbol))
+    })
     return new VisibleCalls([...this.files.values()], {
       // `{ v }` names the member and the variable; the variable counts.
       declarationsAt: (name) => {
@@ -2632,18 +2638,13 @@ class ModuleInitAnalysis {
         return packages.includes(undefined) ? undefined : packages[0]
       },
       packagesOf: (name) => this.packagesOf(name).flatMap((from) => from ?? []),
-      memberFrom: (owner, name) => {
+      isMemberOfProject: (owner, name) => {
         const type = certain(() => this.adapter.typeAt(owner))
         const members = type === undefined ? [] : certain(() => this.adapter.unionParts(type)).flatMap((part) => certain(() => this.adapter.propertyNamed(part, name)) ?? [])
         const declarations = members.map((member) => certain(() => this.adapter.declarationsOf(member)))
-        if (declarations.length === 0 || declarations.some((of) => of.length === 0)) return undefined
-        if (declarations.flat().every((declaration) => this.programFile(declaration))) return "project"
-        const paths = members.flatMap((member) => this.adapter.declarationPaths(member))
-        if (!paths.every((path) => !isEsLibraryPath(path) && declarationPackage(this.adapter, path) !== undefined)) return undefined
-        // A member of a mapped type is a property, whatever it is made of.
-        const isMethod = (facts: SymbolFacts): boolean => facts.has("method") && !facts.has("optional")
-        return members.every((member) => isMethod(this.adapter.symbolFacts(member))) ? "method" : "package"
+        return declarations.length > 0 && declarations.every((of) => of.length > 0 && of.every((declaration) => this.programFile(declaration)))
       },
+      memberOfPackage: (owner, name) => types.member(owner, name),
       isAny: (at) => {
         const facts = this.factsOf(certain(() => this.adapter.typeAt(at)))
         return facts === undefined || facts.has("any") || facts.has("error")
