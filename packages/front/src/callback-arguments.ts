@@ -45,7 +45,7 @@ interface Landing {
 
 /** The functions of a value of type `from` that lands at `to`, where the two types differ in the arguments. Of an argument that the value
  * takes, the place gives it and the value calls it, so the two types change places. */
-function landings(from: TsirType, to: TsirType, decls: Decls): readonly Landing[] {
+export function landings(from: TsirType, to: TsirType, decls: Decls): readonly Landing[] {
   const found: Landing[] = []
   walked(noteLandings(from, to, decls, false, new RelatedPairs(), found))
   return found
@@ -68,8 +68,8 @@ function* noteLandings(from: TsirType, to: TsirType, decls: Decls, inside: boole
   else if (src.k === "map" && dst.k === "map") yield* at(src.value, dst.value)
   else if (src.k === "lib" && dst.k === "lib") for (const [i, arg] of src.args.entries()) yield* at(arg, dst.args[i])
   else {
-    const slots = fieldsOf(dst, decls)
-    for (const field of fieldsOf(src, decls)) for (const slot of slots) if (slot.name === field.name) yield* at(field.type, slot.type)
+    const slots = slotsByName(dst, decls)
+    for (const field of fieldsOf(src, decls)) for (const slot of slots.get(field.name) ?? []) yield* at(field.type, slot.type)
   }
 }
 
@@ -82,17 +82,30 @@ function fieldsOf(type: TsirType, decls: Decls): readonly { readonly name: strin
   return []
 }
 
+/** {@link fieldsOf} by name, each name with all its fields in their order: the records of a union may hold it at different types. A search through the list
+ * for each field of a value would cost the square of its fields (T-P6-535). */
+function slotsByName(type: TsirType, decls: Decls): ReadonlyMap<string, readonly { readonly type: TsirType }[]> {
+  const slots = new Map<string, { readonly type: TsirType }[]>()
+  for (const { name, type: held } of fieldsOf(type, decls)) {
+    const same = slots.get(name)
+    if (same === undefined) slots.set(name, [{ type: held }])
+    else same.push({ type: held })
+  }
+  return slots
+}
+
 /** The parts of a value that is built or chosen in place, each with the type of the place where it lands. The type of the whole is no such
  * place: TypeScript gives `g ?? ((...xs) => xs.length)` the type with the rest list, which is not what `g` is called at. */
-function partsOf(value: TsirExpr, to: TsirType, decls: Decls): readonly { readonly value: TsirExpr; readonly to: TsirType }[] | undefined {
+export function partsOf(value: TsirExpr, to: TsirType, decls: Decls): readonly { readonly value: TsirExpr; readonly to: TsirType }[] | undefined {
   const at = unaliased(to, decls)
   if (value.k === "cond") return [value.then, value.else].map((arm) => ({ value: arm, to }))
   if (value.k === "logic") return (logicLeftFlows(value) ? [value.l, value.r] : [value.r]).map((arm) => ({ value: arm, to }))
   if (value.k === "array" && (at.k === "array" || at.k === "tuple"))
     return value.items.map((item, i) => ({ value: item.value, to: item.k === "spread" ? at : at.k === "array" ? at.elem : at.elems[i] ?? item.value.type }))
-  const slots = value.k === "object" ? fieldsOf(at, decls) : []
-  if (value.k !== "object" || slots.length === 0) return undefined
-  return value.fields.flatMap((field) => slots.filter((slot) => slot.name === field.name).map((slot) => ({ value: field.value, to: slot.type })))
+  if (value.k !== "object") return undefined
+  const slots = slotsByName(at, decls)
+  if (slots.size === 0) return undefined
+  return value.fields.flatMap((field) => (slots.get(field.name) ?? []).map((slot) => ({ value: field.value, to: slot.type })))
 }
 
 /** The function type under aliases and an option. */

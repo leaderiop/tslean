@@ -100,6 +100,9 @@ const HANG_MS = 900_000
 /** The budget of one extraction and its flow walk, on {@link threadCpu}'s clock (T-P6-193: it was 150 s of wall-clock time, and a linear lowering
  * took 153 s at a load of 86). It fails a cubic blow-up. Where the size matters the quotients of {@link extractScales} fail a quadratic one. */
 const CPU_BUDGET_MS = HAS_THREAD_CPU ? 75_000 : 150_000
+/** The budget of the rows with one literal of 50,000 parts. They take 7 to 10 s. A search through all fields for each field made it 52 s, which
+ * stayed below the budget above until a busy machine made it 76 (T-P6-535). */
+const WIDE_BUDGET_MS = HAS_THREAD_CPU ? 40_000 : 80_000
 
 /** The bounds of {@link extractScales}, per case. All are quotients (T-P4-23: no absolute bound holds on both the GitHub
  * runner and the development machine). `growth` is the thread CPU time of n declarations against n/4 (T-P2-137). The other
@@ -307,7 +310,7 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
     expect(r.typeErrors).toEqual([])
     expect([...r.counts.keys()]).toEqual(["extracted"])
     expect(r.flows).toBe("ok")
-    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+    expect(r.cpu).toBeLessThan(WIDE_BUDGET_MS)
   }, HANG_MS)
 
   it("a 50,000-field object literal is extracted and walked (the slot lookup is indexed, not a scan per field)", async () => {
@@ -315,7 +318,7 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
     expect(r.typeErrors).toEqual([])
     expect([...r.counts.keys()]).toEqual(["extracted"])
     expect(r.flows).toBe("ok")
-    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+    expect(r.cpu).toBeLessThan(WIDE_BUDGET_MS)
   }, HANG_MS)
 
   // T-CHK-45 (C09.48): lowering is linear in the declarations of a module. Each top-level declaration is lowered under a

@@ -299,11 +299,17 @@ function recordMemberType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDec
   return record === undefined ? undefined : { k: "ref", decl: record.id }
 }
 
-/** The declared type of field `name` of the record `type` names. A constant that the record leaves out has none: its value nests nothing. */
-function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
-  const record = recordOf(type, decls)
-  const slot = record?.fields.find((f) => f.name === name)
-  return slot === undefined ? undefined : fieldValueType(slot)
+/** The declared types of the fields of the record `type` names, by name. A constant that the record leaves out has none: its value nests nothing. */
+export function slotTypes(type: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, TsirType> {
+  const slots = new Map<string, TsirType>()
+  for (const field of recordOf(type, decls)?.fields ?? []) if (!slots.has(field.name)) slots.set(field.name, fieldValueType(field))
+  return slots
+}
+
+/** Whether each value written into a field of a record `into` is exact at the type of that field. */
+function fieldsExact(fields: readonly { readonly name: string; readonly value: TsirExpr }[], into: TsirType | undefined, ctx: Exactness): boolean {
+  const slots = slotTypes(into, ctx.decls)
+  return fields.every((f) => nestedExact(f.value, slots.get(f.name), ctx))
 }
 
 /** Whether `expr` evaluates to an exact value when it flows into a place of
@@ -356,7 +362,7 @@ function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness):
       // (`{ n: 3, m: () => 1 }` returned as `Tag`) carries own keys the record drops (T-P6-05 review F2). A literal whose
       // own record names a field the target record does not declare is not exact there.
       if (recordOf(into, ctx.decls) !== undefined && !keysWithin({ k: "ref", decl: expr.decl }, into, ctx.decls, false)) return false
-      return !ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx))
+      return !ctx.deep || fieldsExact(expr.fields, into, ctx)
     }
     case "array": {
       const into = unaliased(landing(target, expr.type), ctx.decls)
@@ -368,7 +374,7 @@ function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness):
     }
     case "spreadUpdate": {
       const into = landing(target, expr.type)
-      return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && (!ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx)))
+      return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && (!ctx.deep || fieldsExact(expr.fields, into, ctx))
     }
     case "spreadMerge":
       return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
@@ -446,7 +452,7 @@ function sourcesExact(sources: ReadonlyArray<ObjectSource>, result: TsirType, ct
     // `b: NotedRule` is recorded as `Rule` and carries b's `note`; T-FLOW-05 review F2).
     if (source.k === "spread") return flowExact(source.value, undefined, ctx) && keysWithin(typeOf(source.value), result, ctx.decls, ctx.deep)
     if (source.k === "when") return sourcesExact(source.then, result, ctx) && sourcesExact(source.else, result, ctx)
-    return !ctx.deep || source.fields.every((f) => nestedExact(f.value, slotType(result, f.name, ctx.decls), ctx))
+    return !ctx.deep || fieldsExact(source.fields, result, ctx)
   })
 }
 
