@@ -24,11 +24,11 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** `count` functions with a parameter of `levels` that they never read, and one that is about a number alone. */
-function project(levels: number, count: number): string {
+/** `count` functions with a parameter of `levels`, whose deepest field they return or that they never read, and one that is about a number alone. */
+function project(levels: number, count: number, read = false): string {
   const dir = temp()
   const types = Array.from({ length: levels }, (_, i) => `export interface R${i} { readonly a: R${i + 1}; readonly b: R${i + 1} }\n`).join("")
-  const wide = Array.from({ length: count }, (_, i) => `//@ ensures __result > 0\nexport function f${i}(x: R0, n: number): number { return n > 5 ? -1 : 1 }\n`).join("")
+  const wide = Array.from({ length: count }, (_, i) => `//@ ensures __result > 0\n${read ? `export function f${i}(x: R0): number { return x${".a".repeat(levels)}.v }` : `export function f${i}(x: R0, n: number): number { return n > 5 ? -1 : 1 }`}\n`).join("")
   writeFileSync(join(dir, "m.ts"), `${types}export interface R${levels} { readonly v: number }\n${wide}//@ ensures __result > 0\nexport function other(n: number): number { return n > 5 ? -1 : 1 }\n`)
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   return join(dir, "tsconfig.json")
@@ -76,6 +76,21 @@ describe("the report of analyze stays small whatever its values are", () => {
       expect(JSON.stringify(report, null, 2).length, String(levels)).toBeLessThan(chars)
       expect(stdout).toMatch(/other {2}REFUTED \[spec\] {2}input \{n: Infinity\} {2}returned -1/)
       expect((report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED")).toHaveLength(levels === 11 ? 31 : 1)
+    }
+  })
+
+  // Three of them ended the run with "Invalid string length" as soon as the solver's model was read (T-P6-463).
+  it("the value of the solver's model for a parameter that is read, of 16 and 17 levels and in thirty functions, is a small input that reads back whole", { timeout: 600_000 }, async () => {
+    for (const [levels, count, chars] of [[16, 3, 600_000], [17, 1, 200_000], [10, 30, 3_000_000]] as const) {
+      const { report, stdout } = await runAnalyze({ ...ARGS, project: project(levels, count, true) }, diverging)
+      expect(JSON.stringify(report, null, 2).length, String(levels)).toBeLessThan(chars)
+      expect(stdout.length, String(levels)).toBeLessThan(chars)
+      expect(stdout).toMatch(/other {2}REFUTED \[spec\] {2}input \{n: Infinity\} {2}returned -1/)
+      const refuted = (report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED")
+      expect(new Set(refuted.map((r) => r.fn)).size).toBe(count + 1)
+      let [value, depth] = [whole(refuted[0]!.input["x"]) as { rec: [string, unknown][] }, 0]
+      for (; value.rec[0]![0] === "a"; depth += 1) value = value.rec[depth % 2]![1] as typeof value
+      expect(depth).toBe(levels)
     }
   })
 
