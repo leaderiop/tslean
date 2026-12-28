@@ -9,6 +9,9 @@ import { assertWellScoped, scopeViolations } from "../src/tsir-scope.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 const DIR = "packages/front/test/fixtures/refused-type-takes-its-users"
+/** Two modules, `input.ts` names types of `other.ts`. */
+const CROSS = "packages/front/test/fixtures/refused-type-takes-its-users-two-modules"
+const HERE = `v:${CROSS}/input.ts#here`, POINT = `t:${CROSS}/other.ts#Point`
 
 /** T-P6-488: what names a refused type is refused with it. A type mapped while an instantiation of a generic was open refers to
  * that instantiation; when it was refused in the end, the type stayed and Lean rejected the whole module
@@ -49,6 +52,56 @@ describe("what names a refused type is refused with it (T-P6-488)", () => {
   })
 })
 
+describe("an accepted declaration is in the program, or stands for types that are (T-P6-488)", () => {
+  const ROWS = "packages/front/test/fixtures/refused-type-takes-its-users-rows"
+  const load = () => extractCached(`${ROWS}/tsconfig.json`, REPO)
+  const row = async (file: string, name: string) => {
+    const { program, outcomes } = await load()
+    const found = outcomes.find((o) => o.decl === `t:${ROWS}/${file}.ts#${name}`)!
+    const at = program.diagnostics.filter((d) => d.span.file === `${ROWS}/${file}.ts` && d.span.start === found.span?.start).map((d) => d.message.slice(d.message.indexOf(": ") + 2).replaceAll(`${ROWS}/`, ""))
+    return { status: found.status, codes: found.codes, at }
+  }
+
+  it.each([
+    ["plain", "Union", ["type alias Union is refused because it depends on t:plain.ts#Bad, which is refused (TSL-E109)"]],
+    ["two-unions", "T2", ["type alias T2 is refused because it depends on t:two-unions.ts#T1X, which is refused (TSL-E109)"]],
+    ["interface", "T2", ["type alias T2 is refused because it depends on t:interface.ts#T0, which is refused (TSL-E109)"]],
+  ])("%s: a union that names a refused type is refused and says which", async (file, name, at) => {
+    expect(await row(file, name)).toEqual({ status: "refused", codes: ["TSL-E109"], at })
+  })
+
+  it("a ring of three has no accepted row, and each has a message", async () => {
+    for (const name of ["T0", "T2", "T3"]) {
+      const { status, at } = await row("ring", name)
+      expect([name, status, at.length > 0]).toEqual([name, "refused", true])
+    }
+  })
+
+  it("an alias of a lost instance goes with it; one without a declaration of its own stays", async () => {
+    for (const name of ["L", "Ls"]) expect((await row("aliases", name)).status, name).toBe("refused")
+    for (const name of ["Text", "Fn", "Gen", "Color", "Counts"]) expect(await row("aliases", name), name).toEqual({ status: "typeOnly", codes: [], at: [] })
+  })
+
+  it("a union whose member a class refuses has the message at its own statement too", async () => {
+    const { status, codes, at } = await row("class-member", "Issue")
+    expect({ status, codes }).toEqual({ status: "refused", codes: ["TSL-E107"] })
+    expect(at).toEqual([expect.stringContaining("class Failure: TSL-E122 is generic")])
+  })
+
+  it("a function that uses a Schema constant says that it has no value, not that it is a defect", async () => {
+    const { program } = await load()
+    expect(program.diagnostics.filter((d) => d.message.includes(": ask uses ")).map((d) => d.message.slice(d.message.indexOf("ask uses ")))).toEqual([
+      `ask uses v:${ROWS}/schema.ts#isLabel, and it is a Schema or service declaration, which has no value in the program`,
+    ])
+  })
+
+  it("a function that a later pass drops without a refusal is reported as a defect, and the project is not lost with it", async () => {
+    const dropped = await lowerProject(`${CROSS}/tsconfig.json`, { repoRoot: REPO, annotate: (program) => void Object.assign(program, { modules: program.modules.map((m) => ({ ...m, functions: [] })) }) })
+    expect(dropped.outcomes.find((o) => o.decl === HERE)).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+    expect(dropped.program.diagnostics.map((d) => d.message)).toContainEqual(expect.stringMatching(new RegExp(`: here ${UNEXPLAINED}$`)))
+  })
+})
+
 describe("a union met inside its own mapping stays (T-P6-488)", () => {
   const FORMS = "packages/translate/test/fixtures/generic-held-through-a-union"
   // Each `f` leaves its parameter alone: a body that reads it maps the type again, which declared the union a second time.
@@ -72,10 +125,6 @@ describe("each type that a program names is in it (T-P6-488)", () => {
     expect(found.map((v) => v.decl)).toContain(`v:${REL}/input.ts#roleName`)
     expect(() => assertWellScoped(without(program, id))).toThrow(/Role__str is no type of the program/)
   })
-
-  /** Two modules, `input.ts` names types of `other.ts`. */
-  const CROSS = "packages/front/test/fixtures/refused-type-takes-its-users-two-modules"
-  const HERE = `v:${CROSS}/input.ts#here`, POINT = `t:${CROSS}/other.ts#Point`
 
   it("a run over a whole project judges the types of every module, also of one that is not in the program", async () => {
     const { program } = await extractCached(`${CROSS}/tsconfig.json`, REPO)

@@ -528,7 +528,10 @@ function collectTypeDeclsOnce(
   // refused with the root cause's code, to a fixpoint — a declaration, an
   // interface or an alias, never silently emitted around a hole.
   const nameOf = new Map<TypeId, Gathered>(interfaces.map((entry) => [entry.id, entry]))
-  const refuseDependent = (id: TypeId, at: Node, label: string, dependency: TypeId): void => {
+  // The type of the source that a synthesized declaration was refused for: nobody knows the synthesized one by its name.
+  const causes = new Map<TypeId, TypeId>()
+  const refuseDependent = (id: TypeId, at: Node, label: string, on: TypeId): void => {
+    const dependency = causes.get(on) ?? on
     const root = refused.get(dependency)!
     const code = (root.code in TYPE_CODES ? root.code : "TSL-E116") as TypeDiagnosticCode
     const derived: Diagnostic = {
@@ -538,6 +541,13 @@ function collectTypeDeclsOnce(
     refused.set(id, derived)
     caches(ctx).diagnostics.push(derived)
   }
+  // A union that an alias declares is a declaration of the source too. When what it depends on was refused at the alias itself (a
+  // variant of it, a synthesized member of its group), that is its message.
+  const unionOf = new Map<TypeId, Gathered>(aliasEntries.map((entry) => [entry.id, entry]))
+  const reportedAt = ({ declaration }: Gathered): boolean => {
+    const { start, end } = spanOf(declaration, ctx.sourceFile, ctx.repoRoot)
+    return caches(ctx).diagnostics.some(({ span }) => span.start === start && span.end === end)
+  }
   for (let changed = true; changed;) {
     changed = false
     for (const decl of [...caches(ctx).decls.values()]) {
@@ -545,11 +555,15 @@ function collectTypeDeclsOnce(
       const dependency = declRefs(decl).find((ref) => refused.has(ref))
       if (dependency === undefined) continue
       const entry = nameOf.get(decl.id)
-      if (entry === undefined) {
+      const union = unionOf.get(decl.id)
+      if (union !== undefined && !reportedAt(union)) {
+        refuseDependent(decl.id, union.declaration, `type alias ${union.name}`, dependency)
+      } else if (entry === undefined) {
         // A synthesized declaration (union, inline record): no source
         // statement of its own, so it carries the root cause without a
         // second diagnostic.
         refused.set(decl.id, refused.get(dependency)!)
+        causes.set(decl.id, causes.get(dependency) ?? dependency)
       } else {
         refuseDependent(decl.id, entry.declaration, `interface ${entry.name}`, dependency)
       }

@@ -856,6 +856,13 @@ export function noteRefusedType(ctx: TypeMapContext, id: string, cause: Diagnost
   if (!refusedIds.has(id)) refusedIds.set(id, cause)
 }
 
+/** What the collection made of the type `name` of the module: the type it stands for, its refusal, or nothing. */
+export function collectedType(ctx: TypeMapContext, name: string): TsirType | Diagnostic | undefined {
+  const { aliases, ids } = caches(ctx)
+  const id = ids.get(name)
+  return aliases.get(name) ?? (id === undefined ? undefined : { k: "ref", decl: id })
+}
+
 /** The refusals of {@link noteRefusedType}, by the id of the type. */
 export const refusedTypes = (ctx: TypeMapContext): ReadonlyMap<string, Diagnostic> => caches(ctx).refusedIds
 
