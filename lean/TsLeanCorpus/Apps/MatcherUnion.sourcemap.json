@@ -171,7 +171,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef",
-      "leanLine": 17,
+      "leanLine": 11,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -185,7 +185,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef",
-      "leanLine": 19,
+      "leanLine": 13,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -213,7 +213,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef",
-      "leanLine": 13,
+      "leanLine": 17,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -227,7 +227,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef",
-      "leanLine": 11,
+      "leanLine": 19,
       "spanSource": "tsir",
       "ts": {
         "column": 1,

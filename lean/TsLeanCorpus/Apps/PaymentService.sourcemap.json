@@ -73,7 +73,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa",
-      "leanLine": 23,
+      "leanLine": 21,
       "spanSource": "tsir",
       "ts": {
         "column": 3,
@@ -101,7 +101,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa",
-      "leanLine": 21,
+      "leanLine": 23,
       "spanSource": "tsir",
       "ts": {
         "column": 3,
@@ -114,7 +114,7 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a",
       "leanLine": 25,
       "spanSource": "tsir",
       "ts": {
@@ -124,7 +124,7 @@
         "line": 62,
         "start": 1988
       },
-      "tsirId": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f"
+      "tsirId": "t:apps/payment-service.ts#UnionChargedStored-c3947ec4757a"
     },
     {
       "kind": "function",

@@ -17,15 +17,15 @@ abbrev Record_PaymentState := TsLeanCorpus.Shapes.Shape_charges_payments_7d05c9c
 abbrev Enum_EnumChargedStored := TsLean.JsString
 /-- `PaymentOutcome`: the canonical shape `Shape_tag_chargesIssued_receipt_state_c2834ea0` (structural identity, T-P2-09-F4). -/
 abbrev Record_PaymentOutcome := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_receipt_state_c2834ea0
-/-- `RecordStored-9d33eab881fa`: the canonical shape `Shape_chargesIssued_receipt_state_f12a4877` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordStoredᵤ002D9d33eab881fa := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
 /-- `RecordCharged-9d33eab881fa`: the canonical shape `Shape_chargesIssued_receipt_state_f12a4877` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordChargedᵤ002D9d33eab881fa := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
-/-- `UnionStoredCharged-26d7909d9f6f`: the canonical shape `Union_Charged_Stored_36008826` (structural identity, T-P6-295). -/
-abbrev Union_UnionStoredChargedᵤ002D26d7909d9f6f := TsLeanCorpus.Shapes.Union_Charged_Stored_36008826
-namespace Union_UnionStoredChargedᵤ002D26d7909d9f6f
-export TsLeanCorpus.Shapes.Union_Charged_Stored_36008826 (Stored Charged tsTag tsAs_Stored tsAs_Charged)
-end Union_UnionStoredChargedᵤ002D26d7909d9f6f
+/-- `RecordStored-9d33eab881fa`: the canonical shape `Shape_chargesIssued_receipt_state_f12a4877` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordStoredᵤ002D9d33eab881fa := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
+/-- `UnionChargedStored-c3947ec4757a`: the canonical shape `Union_Charged_Stored_36008826` (structural identity, T-P6-295). -/
+abbrev Union_UnionChargedStoredᵤ002Dc3947ec4757a := TsLeanCorpus.Shapes.Union_Charged_Stored_36008826
+namespace Union_UnionChargedStoredᵤ002Dc3947ec4757a
+export TsLeanCorpus.Shapes.Union_Charged_Stored_36008826 (Charged Stored tsTag tsAs_Charged tsAs_Stored)
+end Union_UnionChargedStoredᵤ002Dc3947ec4757a
 /-- `RecordPaymentIdReceipt-2462a52e5fc4`: the canonical shape `Shape_paymentId_receipt_42c429e9` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4 := TsLeanCorpus.Shapes.Shape_paymentId_receipt_42c429e9
 end TsLeanCorpus.Apps.PaymentService
@@ -70,19 +70,6 @@ namespace TsLeanCorpus.Apps.PaymentService.Codec
     let f2 ← TsLean.Oracle.reqField fields "receipt" TsLean.Oracle.decStr
     let f3 ← TsLean.Oracle.reqField fields "chargesIssued" TsLean.Oracle.decNum
     pure ({ _tag := f0, state := f1, receipt := f2, chargesIssued := f3 } : TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome)
-  /-- `RecordStored-9d33eab881fa` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_RecordStoredᵤ002D9d33eab881fa (x : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("state", TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_PaymentState x.state)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)] ++ [("chargesIssued", TsLean.Oracle.encNum x.chargesIssued)])
-  /-- `{rec}` → `RecordStored-9d33eab881fa`: declared fields only, required fields present. -/
-  def dec_Record_RecordStoredᵤ002D9d33eab881fa (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa := do
-    let fields ← TsLean.Oracle.recFields ["state", "receipt", "chargesIssued"] v
-    let f0 ← TsLean.Oracle.reqField fields "state" TsLeanCorpus.Apps.PaymentService.Codec.dec_Record_PaymentState
-    let f1 ← TsLean.Oracle.reqField fields "receipt" TsLean.Oracle.decStr
-    let f2 ← TsLean.Oracle.reqField fields "chargesIssued" TsLean.Oracle.decNum
-    pure ({ state := f0, receipt := f1, chargesIssued := f2 } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa)
-  /-- `RecordStored-9d33eab881fa` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
-  def encS_Record_RecordStoredᵤ002D9d33eab881fa (x : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Stored"))] ++ [("state", TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_PaymentState x.state)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)] ++ [("chargesIssued", TsLean.Oracle.encNum x.chargesIssued)])
   /-- `RecordCharged-9d33eab881fa` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordChargedᵤ002D9d33eab881fa (x : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("state", TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_PaymentState x.state)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)] ++ [("chargesIssued", TsLean.Oracle.encNum x.chargesIssued)])
@@ -96,20 +83,33 @@ namespace TsLeanCorpus.Apps.PaymentService.Codec
   /-- `RecordCharged-9d33eab881fa` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
   def encS_Record_RecordChargedᵤ002D9d33eab881fa (x : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Charged"))] ++ [("state", TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_PaymentState x.state)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)] ++ [("chargesIssued", TsLean.Oracle.encNum x.chargesIssued)])
-  /-- `UnionStoredCharged-26d7909d9f6f` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
-  def enc_Union_UnionStoredChargedᵤ002D26d7909d9f6f : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f → TsLean.TslValue
-    | .Stored r => TsLean.TslValue.variant "Stored" (TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_RecordStoredᵤ002D9d33eab881fa r)
+  /-- `RecordStored-9d33eab881fa` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordStoredᵤ002D9d33eab881fa (x : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("state", TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_PaymentState x.state)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)] ++ [("chargesIssued", TsLean.Oracle.encNum x.chargesIssued)])
+  /-- `{rec}` → `RecordStored-9d33eab881fa`: declared fields only, required fields present. -/
+  def dec_Record_RecordStoredᵤ002D9d33eab881fa (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa := do
+    let fields ← TsLean.Oracle.recFields ["state", "receipt", "chargesIssued"] v
+    let f0 ← TsLean.Oracle.reqField fields "state" TsLeanCorpus.Apps.PaymentService.Codec.dec_Record_PaymentState
+    let f1 ← TsLean.Oracle.reqField fields "receipt" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "chargesIssued" TsLean.Oracle.decNum
+    pure ({ state := f0, receipt := f1, chargesIssued := f2 } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa)
+  /-- `RecordStored-9d33eab881fa` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_RecordStoredᵤ002D9d33eab881fa (x : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Stored"))] ++ [("state", TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_PaymentState x.state)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)] ++ [("chargesIssued", TsLean.Oracle.encNum x.chargesIssued)])
+  /-- `UnionChargedStored-c3947ec4757a` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  def enc_Union_UnionChargedStoredᵤ002Dc3947ec4757a : TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a → TsLean.TslValue
     | .Charged r => TsLean.TslValue.variant "Charged" (TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_RecordChargedᵤ002D9d33eab881fa r)
-  /-- `{variant}` → `UnionStoredCharged-26d7909d9f6f`: an undeclared tag is malformed. -/
-  def dec_Union_UnionStoredChargedᵤ002D26d7909d9f6f (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f :=
+    | .Stored r => TsLean.TslValue.variant "Stored" (TsLeanCorpus.Apps.PaymentService.Codec.enc_Record_RecordStoredᵤ002D9d33eab881fa r)
+  /-- `{variant}` → `UnionChargedStored-c3947ec4757a`: an undeclared tag is malformed. -/
+  def dec_Union_UnionChargedStoredᵤ002Dc3947ec4757a (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a :=
     match v with
-    | .variant "Stored" r => TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored <$> TsLeanCorpus.Apps.PaymentService.Codec.dec_Record_RecordStoredᵤ002D9d33eab881fa r
-    | .variant "Charged" r => TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged <$> TsLeanCorpus.Apps.PaymentService.Codec.dec_Record_RecordChargedᵤ002D9d33eab881fa r
-    | v => TsLean.Oracle.malformed "a variant of UnionStoredCharged-26d7909d9f6f" v
-  /-- `UnionStoredCharged-26d7909d9f6f` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
-  def encS_Union_UnionStoredChargedᵤ002D26d7909d9f6f : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f → TsLean.TslValue
-    | .Stored r => TsLeanCorpus.Apps.PaymentService.Codec.encS_Record_RecordStoredᵤ002D9d33eab881fa r
+    | .variant "Charged" r => TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a.Charged <$> TsLeanCorpus.Apps.PaymentService.Codec.dec_Record_RecordChargedᵤ002D9d33eab881fa r
+    | .variant "Stored" r => TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a.Stored <$> TsLeanCorpus.Apps.PaymentService.Codec.dec_Record_RecordStoredᵤ002D9d33eab881fa r
+    | v => TsLean.Oracle.malformed "a variant of UnionChargedStored-c3947ec4757a" v
+  /-- `UnionChargedStored-c3947ec4757a` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
+  def encS_Union_UnionChargedStoredᵤ002Dc3947ec4757a : TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a → TsLean.TslValue
     | .Charged r => TsLeanCorpus.Apps.PaymentService.Codec.encS_Record_RecordChargedᵤ002D9d33eab881fa r
+    | .Stored r => TsLeanCorpus.Apps.PaymentService.Codec.encS_Record_RecordStoredᵤ002D9d33eab881fa r
   /-- `RecordPaymentIdReceipt-2462a52e5fc4` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4 (x : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("paymentId", TsLean.Oracle.encStr x.paymentId)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)])
@@ -139,17 +139,17 @@ def makeReceipt {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsStr
     return (TsLean.JsString.append (TsLean.JsString.ofUtf16 "R-") (TsLean.JsString.ofUtf16 str_3))
 def processPayment {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome) :=
   do
-    return (TsLean.Lib.Effect.mapM (fun x => (match x with | TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Stored"), state := x.state, receipt := x.receipt, chargesIssued := x.chargesIssued } : TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome)) | TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Charged"), state := x.state, receipt := x.receipt, chargesIssued := x.chargesIssued } : TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome)))) ((fun (_ : Unit) => do
+    return (TsLean.Lib.Effect.mapM (fun x => (match x with | TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a.Charged v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Charged"), state := x.state, receipt := x.receipt, chargesIssued := x.chargesIssued } : TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome)) | TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a.Stored v => (let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "Stored"), state := x.state, receipt := x.receipt, chargesIssued := x.chargesIssued } : TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome)))) ((fun (_ : Unit) => do
         let findReceipt_5 ← TsLeanCorpus.Apps.PaymentService.findReceipt state paymentId
         let existing := findReceipt_5
         if (!(existing).isNone) then
           let existing_some_6 ← existing.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Stored ({ state := state, receipt := existing_some_6, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa))
+          return (TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a.Stored ({ state := state, receipt := existing_some_6, chargesIssued := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa))
         let add_7 ← TsLean.JsNum.add (TsLean.Array.length state.charges) (TsLean.JsNum.int 1)
         let makeReceipt_8 ← TsLeanCorpus.Apps.PaymentService.makeReceipt add_7
         let receipt := makeReceipt_8
         let nextState := ({ charges := (state.charges ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4)])), payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4)])) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)
-        return (TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f.Charged ({ state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f))
+        return (TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a.Charged ({ state := nextState, receipt := receipt, chargesIssued := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa))) : TsLean.Lib.Effect.EffM Unit _root_.Empty TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a))
 def withStoredReceipt {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (paymentId : TsLean.JsString) (receipt : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.PaymentService.Record_PaymentState :=
   do
     return ({ state with payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4)])) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)

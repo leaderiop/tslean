@@ -30,10 +30,10 @@ async function extracted(files: Readonly<Record<string, string>>): ReturnType<ty
 }
 
 const listOf = (type: TsirTypeDecl): string => ("fields" in type ? type.fields.map((field) => field.name) : "variants" in type ? type.variants.map((variant) => String(variant.tag)) : []).join(" ")
-/** Each type of `src/a.ts` with its fields or variants, and what is refused. */
+/** Each type of `src/main.ts` with its fields or variants, and what is refused. */
 async function shape(files: Readonly<Record<string, string>>): Promise<{ readonly types: Readonly<Record<string, string>>; readonly refused: readonly string[] }> {
   const { program, outcomes } = await extracted(files)
-  return { types: Object.fromEntries(program.modules.find((m) => m.path === "src/a.ts")!.types.map((type) => [type.name, listOf(type)])), refused: outcomes.filter((o) => o.codes.length > 0).map((o) => `${o.decl} ${o.codes.join()}`) }
+  return { types: Object.fromEntries(program.modules.find((m) => m.path === "src/main.ts")!.types.map((type) => [type.name, listOf(type)])), refused: outcomes.filter((o) => o.codes.length > 0).map((o) => `${o.decl} ${o.codes.join()}`) }
 }
 
 const ONE = `export interface Base { readonly z: string; readonly y: number }
@@ -56,7 +56,8 @@ export const undeclared = (x: S2 | S1 | { readonly k: "s0"; readonly r: number }
 export const inferred = (flag: boolean) => flag ? make2(1) : make1(2)
 export const declared = (x: Declared): number => x.k === "s1" ? x.p : x.q
 `
-const written = { "src/a.ts": main(fromOne("./b1.ts"), fromTwo("./b2.ts")), "src/b1.ts": ONE, "src/b2.ts": TWO }
+// `main.ts` comes after the files of the bases, so the checker reads those in the order of their names.
+const written = { "src/main.ts": main(fromOne("./b1.ts"), fromTwo("./b2.ts")), "src/b1.ts": ONE, "src/b2.ts": TWO }
 
 describe("the order of fields and variants is the source's (T-P6-504)", () => {
   it("as written; `_tag` where the constructor writes it; by name where nothing is written", async () => {
@@ -78,9 +79,9 @@ describe("the order of fields and variants is the source's (T-P6-504)", () => {
   })
 
   it.each([
-    ["the two imports are swapped", { ...written, "src/a.ts": main(fromTwo("./b2.ts"), fromOne("./b1.ts")) }],
-    ["the files of the two bases are swapped", { "src/a.ts": main(fromOne("./b2.ts"), fromTwo("./b1.ts")), "src/b2.ts": ONE, "src/b1.ts": TWO }],
-    ["a file is in another folder", { "src/a.ts": main(fromOne("./zz/b1.ts"), fromTwo("./b2.ts")), "src/zz/b1.ts": ONE, "src/b2.ts": TWO }],
+    ["the two imports are swapped", { ...written, "src/main.ts": main(fromTwo("./b2.ts"), fromOne("./b1.ts")) }],
+    ["the files of the two bases are swapped", { "src/main.ts": main(fromOne("./b2.ts"), fromTwo("./b1.ts")), "src/b2.ts": ONE, "src/b1.ts": TWO }],
+    ["a file is in another folder", { "src/main.ts": main(fromOne("./zz/b1.ts"), fromTwo("./b2.ts")), "src/zz/b1.ts": ONE, "src/b2.ts": TWO }],
   ])("nothing changes when %s", async (_, files) => {
     expect(await shape(files)).toEqual(await shape(written))
   })

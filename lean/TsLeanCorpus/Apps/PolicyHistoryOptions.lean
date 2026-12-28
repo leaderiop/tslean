@@ -61,15 +61,15 @@ namespace TsLeanCorpus.Apps.PolicyHistoryOptions.Codec
     pure ({ fields := f0 } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFieldsᵤ002Df15a707a244b)
   /-- `Record_tagEventFieldsScope-ef5e1012eff0` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0 (x : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0) : TsLean.TslValue :=
-    TsLean.TslValue.recV (TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields ++ [("_tag", TsLean.Oracle.encStr x._tag)] ++ [("event", TsLean.Oracle.encStr x.event)] ++ [("scope", TsLean.Oracle.encStr x.scope)])
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("event", TsLean.Oracle.encStr x.event)] ++ [("scope", TsLean.Oracle.encStr x.scope)] ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
   /-- `{rec}` → `Record_tagEventFieldsScope-ef5e1012eff0`: declared fields only, required fields present. -/
   def dec_Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0 := do
-    let fields ← TsLean.Oracle.recFields ["fields", "_tag", "event", "scope"] v
-    let f0 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    let f1 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
-    let f2 ← TsLean.Oracle.reqField fields "event" TsLean.Oracle.decStr
-    let f3 ← TsLean.Oracle.reqField fields "scope" (TsLean.Oracle.decEnum ["Any", "Resource"])
-    pure ({ fields := f0, _tag := f1, event := f2, scope := f3 } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0)
+    let fields ← TsLean.Oracle.recFields ["_tag", "event", "scope", "fields"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "event" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "scope" (TsLean.Oracle.decEnum ["Any", "Resource"])
+    let f3 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ _tag := f0, event := f1, scope := f2, fields := f3 } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0)
 end TsLeanCorpus.Apps.PolicyHistoryOptions.Codec
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions

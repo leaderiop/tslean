@@ -124,16 +124,16 @@ namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
     pure ({ depth := f0, fields := f1 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50)
   /-- `Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128 (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128) : TsLean.TslValue :=
-    TsLean.TslValue.recV (TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields ++ [("_tag", TsLean.Oracle.encStr x._tag)] ++ [("meaning", TsLean.Oracle.encStr x.meaning)] ++ [("scope", TsLean.Oracle.encStr x.scope)] ++ TsLean.Oracle.optEnc "signerRole" TsLean.Oracle.encStr x.signerRole)
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("meaning", TsLean.Oracle.encStr x.meaning)] ++ [("scope", TsLean.Oracle.encStr x.scope)] ++ TsLean.Oracle.optEnc "signerRole" TsLean.Oracle.encStr x.signerRole ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
   /-- `{rec}` → `Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128`: declared fields only, required fields present. -/
   def dec_Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128 := do
-    let fields ← TsLean.Oracle.recFields ["fields", "_tag", "meaning", "scope", "signerRole"] v
-    let f0 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    let f1 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
-    let f2 ← TsLean.Oracle.reqField fields "meaning" TsLean.Oracle.decStr
-    let f3 ← TsLean.Oracle.reqField fields "scope" (TsLean.Oracle.decEnum ["Any", "Resource"])
-    let f4 ← TsLean.Oracle.optField fields "signerRole" TsLean.Oracle.decStr
-    pure ({ fields := f0, _tag := f1, meaning := f2, scope := f3, signerRole := f4 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128)
+    let fields ← TsLean.Oracle.recFields ["_tag", "meaning", "scope", "signerRole", "fields"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "meaning" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "scope" (TsLean.Oracle.decEnum ["Any", "Resource"])
+    let f3 ← TsLean.Oracle.optField fields "signerRole" TsLean.Oracle.decStr
+    let f4 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ _tag := f0, meaning := f1, scope := f2, signerRole := f3, fields := f4 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128)
   /-- `Record-2d9b305be449` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Recordᵤ002D2d9b305be449 (_x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -179,12 +179,12 @@ def hasSignature {ε : Type} (meaning : TsLean.JsString) (options : (Option TsLe
   do
     let merge_14 ← if ((_root_.Option.bind options (fun o => o.signerRole))).isNone then do
         let fieldsKey_10 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
-        pure (({ fields := fieldsKey_10.fields, _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := none } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
+        pure (({ _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := none, fields := fieldsKey_10.fields } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
       else do
         let options_some_11 ← options.getDM (TsLean.failModel TsLean.ModelError.unsupported)
         let signerRole_some_12 ← options_some_11.signerRole.getDM (TsLean.failModel TsLean.ModelError.unsupported)
         let fieldsKey_13 ← TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (_root_.Option.bind options (fun o => o.fields))
-        pure (({ fields := fieldsKey_13.fields, _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := (some signerRole_some_12) } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
+        pure (({ _tag := (TsLean.JsString.ofUtf16 "HasSignature"), meaning := meaning, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))), signerRole := (some signerRole_some_12), fields := fieldsKey_13.fields } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128))
     return merge_14
 end TsLeanCorpus.Apps.PolicyRelationshipSignature
 
