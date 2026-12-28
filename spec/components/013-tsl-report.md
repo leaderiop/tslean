@@ -842,7 +842,10 @@ values, exported or not, and what it takes. A private function is there
 because it gets a wrong value through an exported one; who calls whom is not
 asked, since that answer could be wrong too. `takes` has
 
-- a parameter by its name, and `this` for the receiver of a method;
+- a parameter by its name, and `this` for the receiver of a method or an
+  accessor. The manifest says which functions have a receiver (`receivers`,
+  EL-COMP-005 §8.2); its name says nothing, since the first parameter of a static
+  method or of a function can be called `self` too;
 - `service <name>` for each service of an Effect that it gives back;
 - `the arguments of the functions it gives back`, for a function in its result or,
   of a constant, in its value.

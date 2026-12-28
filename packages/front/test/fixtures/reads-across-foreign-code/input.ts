@@ -98,6 +98,7 @@ export class Box {
   constructor(c: C) { this.c = c }
   late(f: () => void): number { f(); return this.c.v }
   now(): number { return this.c.v }
+  static lateIn(self: Box, f: () => void): number { f(); return self.c.v }
 }
 
 // through what a declaration builds, binds and assigns

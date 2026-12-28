@@ -571,7 +571,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     row.assumptions.push(id)
   }
   // What each declaration is given from code that nothing checks: one entry for all of them (EL-COMP-013 §4, *The caller*).
-  const inputs = callerInputs(ctx.modules)
+  const inputs = callerInputs(ctx.modules, new Set(ctx.manifest.receivers ?? []))
   const takesValues = new Set(inputs.map((x) => x.decl))
   for (const { decl } of inputs) rowById.get(decl)!.assumptions.push(addRegister({ id: CALLERS_ID, kind: CALLERS_KIND, statement: CALLERS_STATEMENT, scope: "declaration", source: null, inputs: [...inputs].sort((a, b) => byString(a.decl, b.decl)) }, moduleOf(decl), [decl]))
   const hypDefs = new Map((ctx.intro?.hypotheses ?? []).map((h) => [h.constant, h]))

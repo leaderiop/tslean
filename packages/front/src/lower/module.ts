@@ -83,6 +83,9 @@ export interface DeclarationOutcome {
   readonly codes: readonly DiagnosticCode[]
   /** Span of the top-level statement the outcome came from (T-P2-08). */
   readonly span?: SourceSpan
+  /** The first parameter of the extracted function is the object `this` of a method or an accessor (T-P6-469). The TSIR does
+   * not say it: a parameter that the program itself names `self` looks the same there. */
+  readonly receiver?: true
 }
 
 export interface ExtractResult {
@@ -2064,7 +2067,7 @@ function lowerClass(
       }
       functions.push(lowered.function)
       pushAll(externals, lowered.externals)
-      memberOutcomes.push({ decl, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
+      memberOutcomes.push({ decl, status: "extracted", codes: uniqueCodes(lowered.diagnostics), ...(instance ? { receiver: true as const } : {}) })
     }
   }
   lowerMembers(shape.methods, true)

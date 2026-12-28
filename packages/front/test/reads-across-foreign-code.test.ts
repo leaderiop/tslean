@@ -30,6 +30,7 @@ const READS: Readonly<Record<string, readonly (readonly [at: string, value: stri
   atLast: [["o", param("o"), ran("f")]],
   both: [["o", param("o"), AWAIT]],
   "Box.late": [["this", "the object `this`", ran("f")]],
+  "Box.lateIn": [["self", param("self"), ran("f")]],
   boxedField: [["b", param("o"), ran("f")]],
   builtOrGiven: [["c", "the local `c`", LATER], ["c", param("o"), LATER]],
   byLambda: [["o", param("o"), ranBy("g")]],

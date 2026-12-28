@@ -56,6 +56,10 @@ export interface GoldenManifest {
    * `schemaInputDomains`, EL-COMP-011 §6), sorted by declaration then parameter (T-P5-12): DRT draws each from its
    * schema, and `verify` registers its input-domain assumption. Absent in a manifest written before T-P5-12: none. */
   readonly schemaDomains?: readonly GoldenSchemaDomain[]
+  /** The extracted functions whose first parameter is the object `this` of a method or an accessor, sorted (T-P6-469): their
+   * module documents name it `self`, as they name a parameter that the program calls so. Absent in an older manifest: a
+   * reader then has only the name `self`. */
+  readonly receivers?: readonly string[]
 }
 
 /** One schema input domain of the manifest: the parameter `param` (named `paramName`) of the function `decl` is
@@ -100,7 +104,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     str(`${path}.file`, o.file)
     for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
   }
-  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains"])
+  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers"])
   for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
   arr("modules", m.modules, str)
   arr("refused", m.refused, (p, x) => {
@@ -135,6 +139,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     if (typeof schema.exported !== "boolean") fail(`${p}.schema.exported`, "not a boolean")
     span(`${p}.span`, o.span)
   })
+  if (m.receivers !== undefined) arr("receivers", m.receivers, str)
   return m as unknown as GoldenManifest
 }
 

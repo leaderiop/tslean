@@ -49,6 +49,9 @@ export interface DeclarationOutcome {
    * only place a refused declaration or a type-only declaration is located,
    * because neither becomes a TSIR node with a span. */
   readonly span?: SourceSpan
+  /** The first parameter of the extracted function is the object `this` of a method or an accessor, which the TSIR names
+   * `self` like any parameter of that name (T-P6-469). */
+  readonly receiver?: true
 }
 
 /** One declaration's reliance on realm assumption 6 (T-P3-11, spec 007 §6)
@@ -262,7 +265,7 @@ export async function extractProgram(
       const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS, handOffs)
       // Every value read after code the program does not show has run, and every module constant such code can write (T-P6-302).
       const byName = reachedInSource(files, options.repoRoot)
-      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true))
+      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))))
       // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
       const prototypes = prototypeAssumptions(program, byName)
       for (const module of program.modules) {

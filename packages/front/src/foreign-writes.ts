@@ -119,8 +119,8 @@ const placeOf = (e: TsirExpr): string => `${e.span.start}:${e.span.end}`
 export type ReachedByName = (decl: Decl, kept: readonly Decl[]) => string | undefined
 
 /** The assumptions of `program`, by module path. */
-export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters, classesOf: ClassesOf = () => undefined): ReadonlyMap<string, readonly Assumption[]> {
-  const analysis = new Analysis(program, library, reachedByName, classesOf)
+export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters, classesOf: ClassesOf = () => undefined, receivers: ReadonlySet<string> = new Set()): ReadonlyMap<string, readonly Assumption[]> {
+  const analysis = new Analysis(program, library, reachedByName, classesOf, receivers)
   const shared = analysis.sharedConstants()
   const classes = analysis.sharedClasses()
   const assigned = new Map(classes.flatMap((c) => (c.assigned && c.built !== undefined ? [[c.built.id, c]] : [])))
@@ -236,7 +236,11 @@ class Analysis {
   readonly #reach: Reach
   readonly #classes: readonly ProgramClass[]
 
-  constructor(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, classesOf: ClassesOf) {
+  /** The functions whose first parameter is the object `this`. */
+  readonly receivers: ReadonlySet<string>
+
+  constructor(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, classesOf: ClassesOf, receivers: ReadonlySet<string>) {
+    this.receivers = receivers
     this.library = library
     this.origins = functionSources(program, library)
     const types: TsirTypeDecl[] = []
@@ -672,7 +676,7 @@ class Reader {
       },
     })
     if ("params" in this.#decl) this.#decl.params.forEach((p, i) => {
-      if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf([{ id: p.id, label: p.name === "self" && this.#decl.name.includes(".") ? "the object `this`" : parameter(p), param: i }]))
+      if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf([{ id: p.id, label: i === 0 && this.#all.receivers.has(this.#decl.id) ? "the object `this`" : parameter(p), param: i }]))
     })
     // What the declaration builds and binds to a name is its own until it gives it away. A literal comes after the one it is in.
     for (const home of [body, ...literals]) {

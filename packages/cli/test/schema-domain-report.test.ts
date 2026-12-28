@@ -97,6 +97,8 @@ describe("the golden manifest records the extracted functions' schema domains", 
     }
     expect(read(() => {})().manifest.schemaDomains).toEqual(manifest.schemaDomains)
     expect(read((m) => delete m.schemaDomains)().manifest.schemaDomains).toBeUndefined()
+    expect(read((m) => delete m.receivers)().manifest.receivers).toBeUndefined()
+    expect(read((m) => (m.receivers = [1]))).toThrow(/receivers\[0\]/)
     expect(read((m) => ((m.schemaDomains as Record<string, unknown>[])[0]!.extra = 1))).toThrow(/schemaDomains\[0\]: undeclared key "extra"/)
     expect(read((m) => ((m.schemaDomains as Record<string, unknown>[])[0]!.param = -1))).toThrow(/schemaDomains\[0\]\.param: not a parameter index/)
     expect(read((m) => (((m.schemaDomains as Record<string, unknown>[])[0]!.schema as Record<string, unknown>).exported = "yes"))).toThrow(/schemaDomains\[0\]\.schema\.exported: not a boolean/)

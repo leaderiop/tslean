@@ -998,6 +998,13 @@ other producer or consumer names them through it.
   is refused; a manifest written before T-P5-12, without the key, reads as one with no schema domain.
   The key is a fact of the manifest, read by DRT (EL-COMP-009 §8.6, §8.7) and `verify` (EL-COMP-013 §4),
   not a TSIR shape: no node, key or kind of a module document changes, so it takes no version step.
+- **The golden manifest's receivers (T-P6-469).** The optional key `receivers` lists the ids of the
+  extracted functions whose first parameter is the object `this` of a method or an accessor, an
+  inherited one included, in code-unit order. The front end makes that parameter and names it `self`;
+  a static method or a function whose first parameter the program calls `self` is not listed. The
+  producer writes the key on every manifest. A manifest without it is of an earlier version, and a
+  reader has the name `self` alone. `verify` reads it (EL-COMP-013 §4, *The caller*); as with
+  `schemaDomains`, no version step.
 - **Envelope-less modules take their container's version.** A module stored on its own
   (the corpus goldens under `fixtures/golden/tsir/`, the per-module files `ts-lean
   extract` writes next to `program.tsir.json`) has no `schemaVersion`; its container

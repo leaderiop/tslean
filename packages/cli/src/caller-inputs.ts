@@ -75,18 +75,16 @@ function typesIn(decl: TsirTypeDecl): readonly TsirType[] {
   }
 }
 
-function taken(fn: TsirFunction): readonly string[] {
-  // The front end puts the receiver of a method first, as `self` (`Gate.closed`).
-  const isReceiver = (i: number): boolean => i === 0 && fn.params[0]!.name === "self" && fn.name.includes(".")
-  return fn.params.flatMap((p, i) => (isUnknownType(p.type) ? [] : [isReceiver(i) ? "this" : p.name]))
+function taken(fn: TsirFunction, hasReceiver: boolean): readonly string[] {
+  return fn.params.flatMap((p, i) => (isUnknownType(p.type) ? [] : [hasReceiver && i === 0 ? "this" : p.name]))
 }
 
 /** Every declaration of `modules` that takes values. One without parameters, or whose parameters are all `unknown`, takes none:
- * nothing can be wrong there. */
-export function callerInputs(modules: readonly TsirModule[]): readonly CallerInput[] {
+ * nothing can be wrong there. `receivers`: the functions whose first parameter is the object `this`, as the front end says it. */
+export function callerInputs(modules: readonly TsirModule[], receivers: ReadonlySet<string>): readonly CallerInput[] {
   const types = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((t) => [t.id, t] as const)))
   const own = (decl: string, params: readonly string[], result: TsirType): CallerInput => ({ decl, takes: [...params, ...suppliedLater(result, types)] })
   return modules
-    .flatMap((m) => [...m.functions.map((f) => own(f.id, taken(f), f.result)), ...m.constants.map((c) => own(c.id, [], c.type))])
+    .flatMap((m) => [...m.functions.map((f) => own(f.id, taken(f, receivers.has(f.id)), f.result)), ...m.constants.map((c) => own(c.id, [], c.type))])
     .filter((x) => x.takes.length > 0)
 }

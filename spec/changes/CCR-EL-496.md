@@ -3,7 +3,11 @@ date: 2026-12-28
 task: T-P6-469
 ---
 
-CCR-EL-496 — T-P6-469 (TSL-S2; EL-COMP-013 revision 1.41 §2.3, §3, §4): the report says what a PROVEN does not cover: a caller that passes a value of another type than the declared one, a function that no comparison with Node reached, and an instance or an implicit argument that the printed statement leaves out. The audit refuses a name that Lean does not read back from the printed text.
+CCR-EL-496 — T-P6-469 (TSL-S2; EL-COMP-005 revision 1.51 §8.2; EL-COMP-013 revision 1.41 §2.3, §3, §4): the report says what a PROVEN does not cover: a caller that passes a value of another type than the declared one, a function that no comparison with Node reached, and an instance or an implicit argument that the printed statement leaves out. The audit refuses a name that Lean does not read back from the printed text.
+
+## spec/components/005-tsir-v0.md
+
+CCR-EL-496 — T-P6-469: §8.2 *The golden manifest's receivers*: the manifest names the functions whose first parameter is the object `this`. A module document calls that parameter `self`, and a static method `opened(self: Gate)` looked the same, so a report could only guess. No shape of a module document changes
 
 ## spec/components/013-tsl-report.md
 

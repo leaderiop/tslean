@@ -25,6 +25,13 @@ export class Gate {
   readonly open: boolean
   constructor(open: boolean) { this.open = open }
   closed(): boolean { return this.open === false }
+  same(self: Gate): boolean { return this.open === self.open }
+  get shut(): boolean { return this.open === false }
+  static opened(self: Gate): boolean { return self.open }
+}
+export class WideGate extends Gate {}
+export function itself(self: Gate): boolean {
+  return self.open
 }
 export function asked(ask: (n: number) => boolean): boolean {
   return ask(1) === false
@@ -154,9 +161,17 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
       expect(entry.inputs).toEqual([
         { decl: id("Gate.closed"), takes: ["this"] },
         { decl: id("Gate.constructor"), takes: ["open"] },
+        // A static method and a function have no receiver: their `self` is a parameter like any other.
+        { decl: id("Gate.opened"), takes: ["self"] },
+        { decl: id("Gate.same"), takes: ["this", "self"] },
+        { decl: id("Gate.shut"), takes: ["this"] },
+        { decl: id("WideGate.closed"), takes: ["this"] },
+        { decl: id("WideGate.same"), takes: ["this", "self"] },
+        { decl: id("WideGate.shut"), takes: ["this"] },
         { decl: id("add"), takes: ["a", "b"] },
         { decl: id("asked"), takes: ["ask"] },
         { decl: id("inner"), takes: ["user"] },
+        { decl: id("itself"), takes: ["self"] },
         { decl: id("mayEnter"), takes: ["user"] },
         { decl: id("outer"), takes: ["user"] },
         { decl: id("some"), takes: ["n"] },
@@ -176,7 +191,7 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
 
     it("the printed report says both", () => {
       expect(printed).toMatch(/HidProofs\.through_outer: PROVEN · rests on .* · every caller of inner, mayEnter, outer passes values of the declared types\n/)
-      expect(printed).toContain("verify: assumed of 9 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
+      expect(printed).toContain("verify: assumed of 16 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
     })
 
     it("a report whose callers do not agree with its declarations is refused", () => {
@@ -255,7 +270,7 @@ describe("what whoever has a value supplies later (T-P6-469)", () => {
     { k: "enum", id: "t:a.ts#Enum", name: "Enum", members: ["a"] },
   ]
   const takes = (result: TsirType): readonly string[] =>
-    callerInputs([{ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [], result }], constants: [], externals: [], assumptions: [] } as unknown as TsirModule]).flatMap((x) => x.takes)
+    callerInputs([{ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [], result }], constants: [], externals: [], assumptions: [] } as unknown as TsirModule], new Set()).flatMap((x) => x.takes)
   const effect = (services: TsirType, answer: TsirType = num): TsirType => ({ k: "lib", model: "pkg:effect/Effect#Effect", args: [answer, { k: "str" }, services] }) as TsirType
   const never = { k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType
 

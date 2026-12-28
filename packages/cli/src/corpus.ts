@@ -124,6 +124,8 @@ export function tsirGoldenFiles(
     .filter((d) => inScope(d.decl) && extracted.has(d.decl))
     .map((d): GoldenSchemaDomain => ({ decl: d.decl, param: d.param, paramName: d.paramName, schema: { module: d.schema.module, name: d.schema.name, exported: d.schema.exported }, span: d.span }))
     .sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param))
+  // T-P6-469: the functions that have a receiver, for a report that says `this` where the program does.
+  const receivers = result.outcomes.filter((o) => o.receiver === true && inScope(o.decl) && extracted.has(o.decl)).map((o) => o.decl).sort()
   const manifest: GoldenManifest = {
     goldenVersion: GOLDEN_VERSION,
     // The module goldens are envelope-less TSIR modules: this is the version
@@ -138,6 +140,7 @@ export function tsirGoldenFiles(
     errorDiagnostics,
     realmReliances,
     schemaDomains,
+    receivers,
     // The program's content hash is deliberately NOT recorded: it hashes the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript
     // patch, review I4) and would make the committed manifest environment-sensitive.
