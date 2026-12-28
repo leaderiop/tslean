@@ -2,7 +2,7 @@
   "format": "tsl-drt-mutation/1",
   "claim": "Each result is what the default run gives its mutant under the inputs its key names, not under those of the commit that holds this file. olderThanShared: the results that were already older than an input all results share when this file was written. `node scripts/drt-mutation.mjs --check-fresh` says which are older now.",
   "olderThanShared": {
-    "results": 717,
+    "results": 684,
     "changed": [
       "lean/TsLean.lean",
       "lean/TsLean/Array.lean",
@@ -15,6 +15,8 @@
       "lean/TsLean/Void.lean",
       "lean/TsLeanCorpus/Shapes.lean",
       "packages/cli/src/commands/drt.ts",
+      "packages/cli/src/corpus.ts",
+      "packages/cli/src/lean-comparison.ts",
       "packages/cli/src/lean/adapter.ts",
       "packages/cli/src/lean/audit.ts",
       "packages/cli/src/lean/diagnostics.ts",
@@ -23,11 +25,15 @@
       "packages/cli/src/lean/inspect.ts",
       "packages/cli/src/lean/introspect.ts",
       "packages/cli/src/lean/kernel-audit.ts",
+      "packages/cli/src/lean/lakefile.ts",
       "packages/cli/src/lean/recorded.ts",
       "packages/cli/src/lean/scenario.ts",
       "packages/cli/src/lean/source-scan.ts",
       "packages/cli/src/lean/toolchain.ts",
       "packages/cli/src/lean/version.ts",
+      "packages/cli/src/lean/workspace.ts",
+      "packages/cli/src/pipeline/defects.ts",
+      "packages/cli/src/pipeline/drt-corpus.ts",
       "packages/cli/src/pipeline/layout.ts",
       "packages/cli/src/pipeline/oracle-build.ts",
       "packages/cli/test/support/drt-post-state-program.ts",
@@ -39,6 +45,7 @@
       "packages/drt/src/given-time.ts",
       "packages/drt/src/helper-watch.ts",
       "packages/drt/src/index.ts",
+      "packages/drt/src/left-threads.ts",
       "packages/drt/src/probe.ts",
       "packages/drt/src/run.ts",
       "packages/drt/src/tsrunner.ts",
@@ -56,17 +63,22 @@
       "packages/tsir/src/builtins/index.ts",
       "packages/tsir/src/builtins/throws.ts",
       "packages/tsir/src/canonical.ts",
+      "packages/tsir/src/clock.ts",
       "packages/tsir/src/decls.ts",
       "packages/tsir/src/flows.ts",
+      "packages/tsir/src/goldens.ts",
+      "packages/tsir/src/graph.ts",
       "packages/tsir/src/groups.ts",
       "packages/tsir/src/index.ts",
       "packages/tsir/src/schema.ts",
       "packages/tsir/src/shared-types.ts",
       "packages/tsir/src/unknown.ts",
       "packages/tsir/src/value.ts",
+      "packages/tsir/src/walk.ts",
       "packages/tsir/src/written-value.ts",
       "scripts/lib/drt-goldens.mjs",
       "scripts/lib/drt-mutant-run.mjs",
+      "scripts/lib/last-words.mjs",
       "the versions of the TSIR"
     ],
     "mutants": [
@@ -673,38 +685,6 @@
       "apps/visible-fields.ts#unionFields:drop-left-or:0",
       "apps/visible-fields.ts#unionFields:drop-right-or:0",
       "apps/void-and-return-record.ts#fieldsKey:if-negate:0",
-      "apps/volume-quote.ts#basePrice:rel-flip:lt->le:0",
-      "apps/volume-quote.ts#basePrice:rel-swap:lt->gt:0",
-      "apps/volume-quote.ts#basePrice:const+1:0",
-      "apps/volume-quote.ts#basePrice:const-1:0",
-      "apps/volume-quote.ts#basePrice:if-negate:0",
-      "apps/volume-quote.ts#basePrice:const+1:1",
-      "apps/volume-quote.ts#basePrice:const-1:1",
-      "apps/volume-quote.ts#handlingFee:rel-flip:gt->ge:0",
-      "apps/volume-quote.ts#handlingFee:rel-swap:gt->lt:0",
-      "apps/volume-quote.ts#handlingFee:const+1:0",
-      "apps/volume-quote.ts#handlingFee:const-1:0",
-      "apps/volume-quote.ts#handlingFee:const+1:1",
-      "apps/volume-quote.ts#handlingFee:const-1:1",
-      "apps/volume-quote.ts#handlingFee:const+1:2",
-      "apps/volume-quote.ts#handlingFee:const-1:2",
-      "apps/volume-quote.ts#handlingFee:if-negate:0",
-      "apps/volume-quote.ts#totalOrZero:const+1:0",
-      "apps/volume-quote.ts#totalOrZero:const-1:0",
-      "apps/volume-quote.ts#bulkTotal:const+1:0",
-      "apps/volume-quote.ts#bulkTotal:const-1:0",
-      "apps/volume-quote.ts#bulkTotal:const+1:1",
-      "apps/volume-quote.ts#bulkTotal:const-1:1",
-      "apps/volume-quote.ts#bulkTotal:rel-flip:lt->le:0",
-      "apps/volume-quote.ts#bulkTotal:rel-swap:lt->gt:0",
-      "apps/volume-quote.ts#bulkTotal:if-negate:0",
-      "apps/volume-quote.ts#bulkTotal:rel-flip:lt->le:1",
-      "apps/volume-quote.ts#bulkTotal:rel-swap:lt->gt:1",
-      "apps/volume-quote.ts#bulkTotal:const+1:2",
-      "apps/volume-quote.ts#bulkTotal:const-1:2",
-      "apps/volume-quote.ts#bulkTotal:if-negate:1",
-      "apps/volume-quote.ts#bulkTotal:const+1:3",
-      "apps/volume-quote.ts#bulkTotal:const-1:3",
       "apps/workflow-effect-rows.ts#lookup:rel-flip:le->lt:0",
       "apps/workflow-effect-rows.ts#lookup:rel-swap:le->ge:0",
       "apps/workflow-effect-rows.ts#lookup:const+1:0",
@@ -728,7 +708,6 @@
       "apps/workflow-effect-rows.ts#syncRow:const+1:0",
       "apps/workflow-effect-rows.ts#syncRow:const-1:0",
       "model:nat-sub",
-      "model:nat-add",
       "model:nat-neg",
       "model:code-point-sort",
       "model:emod",
@@ -959,62 +938,6 @@
         "lean/TsLeanCorpus/Apps/VoidAndReturnRecord/Oracle.lean": "c2fc14c9c454a57a",
         "table of apps/void-and-return-record.ts": "86c95c77cdca2753"
       },
-      "2cf8a74f6b216195": {
-        "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
-        "TSIR of apps/json-depth-guard.ts": "bc04592605a572a2",
-        "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
-        "TSIR of apps/json-keys.ts": "f5e458c9cb79baf9",
-        "TSIR of apps/ledger-service.ts": "b94214f8d93a003e",
-        "TSIR of apps/matcher-union.ts": "585fe0729f4da221",
-        "TSIR of apps/payment-service.ts": "c4dc5b698f4abe64",
-        "TSIR of apps/volume-quote.ts": "464b8d847afcae12",
-        "TSIR of apps/workflow-effect-rows.ts": "e082a6f327e43f9b",
-        "declarations of apps/iterative-json-depth-guard.ts": "438887f390f6e6ab",
-        "declarations of apps/json-depth-guard.ts": "4739e1700f594f47",
-        "declarations of apps/json-get-by-path.ts": "517001b4f60ee331",
-        "declarations of apps/json-keys.ts": "ad43bcdfb46cd36d",
-        "declarations of apps/ledger-service.ts": "14a1b6e3bd240598",
-        "declarations of apps/matcher-union.ts": "1ff4a4a2faa12339",
-        "declarations of apps/payment-service.ts": "06f10bd9f60bbe03",
-        "declarations of apps/volume-quote.ts": "e20ae677778b15f4",
-        "declarations of apps/workflow-effect-rows.ts": "55ee326cffcc4768",
-        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
-        "fixtures/apps/json-depth-guard.ts": "fbfba7af2ed65dd4",
-        "fixtures/apps/json-get-by-path.ts": "ee6511868006784a",
-        "fixtures/apps/json-keys.ts": "7bf2144141e2b821",
-        "fixtures/apps/ledger-service.ts": "c0d5dfa7d6059ea6",
-        "fixtures/apps/matcher-union.ts": "40e657646647554c",
-        "fixtures/apps/payment-service.ts": "d0c9902cc38875dd",
-        "fixtures/apps/volume-quote.ts": "4c48e46583180beb",
-        "fixtures/apps/workflow-effect-rows.ts": "b4d84b69666b5b58",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "391900d6323fdf2b",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6a0b8c4cbb2986fa",
-        "lean/TsLeanCorpus/Apps/JsonDepthGuard.lean": "ee8b5f8a7031b355",
-        "lean/TsLeanCorpus/Apps/JsonDepthGuard/Oracle.lean": "b6b93332dfc6c49c",
-        "lean/TsLeanCorpus/Apps/JsonGetByPath.lean": "aae1486fdc96bf82",
-        "lean/TsLeanCorpus/Apps/JsonGetByPath/Oracle.lean": "7e986f57d80c2917",
-        "lean/TsLeanCorpus/Apps/JsonKeys.lean": "db0de3f6f93a3a16",
-        "lean/TsLeanCorpus/Apps/JsonKeys/Oracle.lean": "9f8082021c6f13ce",
-        "lean/TsLeanCorpus/Apps/LedgerService.lean": "4a9ada1863efe358",
-        "lean/TsLeanCorpus/Apps/LedgerService/Oracle.lean": "a63769df56c93893",
-        "lean/TsLeanCorpus/Apps/MatcherUnion.lean": "9f15f9830d2e851b",
-        "lean/TsLeanCorpus/Apps/MatcherUnion/Oracle.lean": "7dcc32127aedd275",
-        "lean/TsLeanCorpus/Apps/PaymentService.lean": "dfbf8ca393f49d75",
-        "lean/TsLeanCorpus/Apps/PaymentService/Oracle.lean": "f60392d57fc34602",
-        "lean/TsLeanCorpus/Apps/VolumeQuote.lean": "987af0ae9c8a0333",
-        "lean/TsLeanCorpus/Apps/VolumeQuote/Oracle.lean": "2f5ecf1bc50aa1a2",
-        "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean": "f9390a842014bfe9",
-        "lean/TsLeanCorpus/Apps/WorkflowEffectRows/Oracle.lean": "c9ea1e8ef374a5b1",
-        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427",
-        "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed",
-        "table of apps/json-get-by-path.ts": "8055a4a6d6f9d391",
-        "table of apps/json-keys.ts": "31e46755615c5f76",
-        "table of apps/ledger-service.ts": "bf2dddeecccc1ed7",
-        "table of apps/matcher-union.ts": "021c1e3e38357035",
-        "table of apps/payment-service.ts": "0c062a84872d63b9",
-        "table of apps/volume-quote.ts": "62babcfa8b596170",
-        "table of apps/workflow-effect-rows.ts": "6664952683476907"
-      },
       "2e8c1ad57209859c": {
         "TSIR of apps/matcher-refs.ts": "0be2db665ad6c7e5",
         "declarations of apps/matcher-refs.ts": "65144f712a37ecfb",
@@ -1030,14 +953,6 @@
         "lean/TsLeanCorpus/Apps/JsonPredicates.lean": "8f241bb54d2923e5",
         "lean/TsLeanCorpus/Apps/JsonPredicates/Oracle.lean": "127a20fea3705fdc",
         "table of apps/json-predicates.ts": "e240576b24159c33"
-      },
-      "3860cb099737a337": {
-        "TSIR of apps/volume-quote.ts": "464b8d847afcae12",
-        "declarations of apps/volume-quote.ts": "e20ae677778b15f4",
-        "fixtures/apps/volume-quote.ts": "4c48e46583180beb",
-        "lean/TsLeanCorpus/Apps/VolumeQuote.lean": "987af0ae9c8a0333",
-        "lean/TsLeanCorpus/Apps/VolumeQuote/Oracle.lean": "2f5ecf1bc50aa1a2",
-        "table of apps/volume-quote.ts": "62babcfa8b596170"
       },
       "3ab4b7e5ba0191f8": {
         "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
@@ -1091,6 +1006,14 @@
         "lean/TsLeanCorpus/Apps/GroupByHead.lean": "910996cadbaa3d77",
         "lean/TsLeanCorpus/Apps/GroupByHead/Oracle.lean": "dfc0d633eaa43e44",
         "table of apps/group-by-head.ts": "aded1290989e3fda"
+      },
+      "626e6344a3cde3f5": {
+        "TSIR of apps/volume-quote.ts": "d1d9120bdd4a9cae",
+        "declarations of apps/volume-quote.ts": "6ad55d3ad22a6112",
+        "fixtures/apps/volume-quote.ts": "4c48e46583180beb",
+        "lean/TsLeanCorpus/Apps/VolumeQuote.lean": "987af0ae9c8a0333",
+        "lean/TsLeanCorpus/Apps/VolumeQuote/Oracle.lean": "2f5ecf1bc50aa1a2",
+        "table of apps/volume-quote.ts": "62babcfa8b596170"
       },
       "68010132903adbfa": {
         "TSIR of apps/unknown-questions.ts": "d2115ccd999968f8",
@@ -1167,6 +1090,62 @@
         "lean/TsLeanCorpus/Apps/SpecClaims.lean": "8b215c8d6eb315c1",
         "lean/TsLeanCorpus/Apps/SpecClaims/Oracle.lean": "96b3466e177d6837",
         "table of apps/spec-claims.ts": "e522f2ae19a2f1c3"
+      },
+      "76a9f7d0a491b96e": {
+        "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
+        "TSIR of apps/json-depth-guard.ts": "bc04592605a572a2",
+        "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
+        "TSIR of apps/json-keys.ts": "f5e458c9cb79baf9",
+        "TSIR of apps/ledger-service.ts": "b94214f8d93a003e",
+        "TSIR of apps/matcher-union.ts": "585fe0729f4da221",
+        "TSIR of apps/payment-service.ts": "c4dc5b698f4abe64",
+        "TSIR of apps/volume-quote.ts": "d1d9120bdd4a9cae",
+        "TSIR of apps/workflow-effect-rows.ts": "e082a6f327e43f9b",
+        "declarations of apps/iterative-json-depth-guard.ts": "438887f390f6e6ab",
+        "declarations of apps/json-depth-guard.ts": "4739e1700f594f47",
+        "declarations of apps/json-get-by-path.ts": "517001b4f60ee331",
+        "declarations of apps/json-keys.ts": "ad43bcdfb46cd36d",
+        "declarations of apps/ledger-service.ts": "14a1b6e3bd240598",
+        "declarations of apps/matcher-union.ts": "1ff4a4a2faa12339",
+        "declarations of apps/payment-service.ts": "06f10bd9f60bbe03",
+        "declarations of apps/volume-quote.ts": "6ad55d3ad22a6112",
+        "declarations of apps/workflow-effect-rows.ts": "55ee326cffcc4768",
+        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
+        "fixtures/apps/json-depth-guard.ts": "fbfba7af2ed65dd4",
+        "fixtures/apps/json-get-by-path.ts": "ee6511868006784a",
+        "fixtures/apps/json-keys.ts": "7bf2144141e2b821",
+        "fixtures/apps/ledger-service.ts": "c0d5dfa7d6059ea6",
+        "fixtures/apps/matcher-union.ts": "40e657646647554c",
+        "fixtures/apps/payment-service.ts": "d0c9902cc38875dd",
+        "fixtures/apps/volume-quote.ts": "4c48e46583180beb",
+        "fixtures/apps/workflow-effect-rows.ts": "b4d84b69666b5b58",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "391900d6323fdf2b",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6a0b8c4cbb2986fa",
+        "lean/TsLeanCorpus/Apps/JsonDepthGuard.lean": "ee8b5f8a7031b355",
+        "lean/TsLeanCorpus/Apps/JsonDepthGuard/Oracle.lean": "b6b93332dfc6c49c",
+        "lean/TsLeanCorpus/Apps/JsonGetByPath.lean": "aae1486fdc96bf82",
+        "lean/TsLeanCorpus/Apps/JsonGetByPath/Oracle.lean": "7e986f57d80c2917",
+        "lean/TsLeanCorpus/Apps/JsonKeys.lean": "db0de3f6f93a3a16",
+        "lean/TsLeanCorpus/Apps/JsonKeys/Oracle.lean": "9f8082021c6f13ce",
+        "lean/TsLeanCorpus/Apps/LedgerService.lean": "4a9ada1863efe358",
+        "lean/TsLeanCorpus/Apps/LedgerService/Oracle.lean": "a63769df56c93893",
+        "lean/TsLeanCorpus/Apps/MatcherUnion.lean": "9f15f9830d2e851b",
+        "lean/TsLeanCorpus/Apps/MatcherUnion/Oracle.lean": "7dcc32127aedd275",
+        "lean/TsLeanCorpus/Apps/PaymentService.lean": "dfbf8ca393f49d75",
+        "lean/TsLeanCorpus/Apps/PaymentService/Oracle.lean": "f60392d57fc34602",
+        "lean/TsLeanCorpus/Apps/VolumeQuote.lean": "987af0ae9c8a0333",
+        "lean/TsLeanCorpus/Apps/VolumeQuote/Oracle.lean": "2f5ecf1bc50aa1a2",
+        "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean": "f9390a842014bfe9",
+        "lean/TsLeanCorpus/Apps/WorkflowEffectRows/Oracle.lean": "c9ea1e8ef374a5b1",
+        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427",
+        "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed",
+        "table of apps/json-get-by-path.ts": "8055a4a6d6f9d391",
+        "table of apps/json-keys.ts": "31e46755615c5f76",
+        "table of apps/ledger-service.ts": "bf2dddeecccc1ed7",
+        "table of apps/matcher-union.ts": "021c1e3e38357035",
+        "table of apps/payment-service.ts": "0c062a84872d63b9",
+        "table of apps/volume-quote.ts": "62babcfa8b596170",
+        "table of apps/workflow-effect-rows.ts": "6664952683476907"
       },
       "7ba82dc9470191b5": {
         "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
@@ -2523,6 +2502,126 @@
         "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
         "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
         "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
+      },
+      "f40b9d9c3932f18f": {
+        "lake-manifest.json": "ae7a4381a07b876c",
+        "lakefile.toml": "5b94783d352c8721",
+        "lean-toolchain": "9a9976764a3a0615",
+        "lean/TsLean.lean": "f0b892ec3066c879",
+        "lean/TsLean/Array.lean": "588e1c218a654bc3",
+        "lean/TsLean/Backward.lean": "e5296ac79764fcc9",
+        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
+        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
+        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
+        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
+        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
+        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
+        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
+        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
+        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
+        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
+        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
+        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
+        "lean/TsLean/Loop.lean": "0bd837b6628e30b6",
+        "lean/TsLean/Map.lean": "b48562a9382f517e",
+        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
+        "lean/TsLean/Monotone.lean": "5a48ada4688eb88a",
+        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
+        "lean/TsLean/Num.lean": "6887cad77fc67b62",
+        "lean/TsLean/Object.lean": "df3e53e22aafafc1",
+        "lean/TsLean/Oracle.lean": "ff12f28ab77284b6",
+        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
+        "lean/TsLean/Result.lean": "879aa4df15955ffd",
+        "lean/TsLean/Set.lean": "1c458ced952affc3",
+        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
+        "lean/TsLean/String.lean": "8b3473a32e1568d8",
+        "lean/TsLean/Value.lean": "4ebfdb54d0340091",
+        "lean/TsLean/Void.lean": "9fdbe98d2421909c",
+        "lean/TsLeanCorpus/External.lean": "766e4d163ab3c1c9",
+        "lean/TsLeanCorpus/Oracle.lean without its modules": "6571c04c2ce5936a",
+        "lean/TsLeanCorpus/Shapes.lean": "21658ce3decd6377",
+        "node": "v26.13.0",
+        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
+        "npm:fast-check@4.10.2": "e3ceda10431fce28",
+        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
+        "packages/cli/src/commands/drt.ts": "22a3bf9d01b4e3f7",
+        "packages/cli/src/corpus.ts": "fd09b4b5298dcb2f",
+        "packages/cli/src/lean-comparison.ts": "5db1c158f2accc4c",
+        "packages/cli/src/lean/adapter.ts": "455c3d81351ae2d3",
+        "packages/cli/src/lean/diagnostics.ts": "8bff507edde501dc",
+        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
+        "packages/cli/src/lean/helper-watch.ts": "ee092940020406f3",
+        "packages/cli/src/lean/index.ts": "79a921e56f93ead2",
+        "packages/cli/src/lean/inspect.ts": "788b9916223f341b",
+        "packages/cli/src/lean/lakefile.ts": "8c852aaa5cf9736c",
+        "packages/cli/src/lean/toolchain.ts": "2d3c67cc63c3af21",
+        "packages/cli/src/lean/version.ts": "a895a7800603bfe4",
+        "packages/cli/src/lean/workspace.ts": "ef4f7c1143c8dbc9",
+        "packages/cli/src/main.ts": "ad2bff5753332617",
+        "packages/cli/src/pipeline/defects.ts": "14233ca32cb3093b",
+        "packages/cli/src/pipeline/drt-corpus.ts": "93a4e6032ccbafc0",
+        "packages/cli/src/pipeline/layout.ts": "36d462b4acc6cbae",
+        "packages/cli/src/pipeline/oracle-build.ts": "f64d62bd1cd0120f",
+        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
+        "packages/drt/src/arbitrary.ts": "e9e458127f936398",
+        "packages/drt/src/compare.ts": "668995e9fdf5b1a2",
+        "packages/drt/src/compile-cache.ts": "41bfb8961071c208",
+        "packages/drt/src/effect-gate.ts": "9eea3acf25f3a13e",
+        "packages/drt/src/effect.ts": "ab265b473f9a736f",
+        "packages/drt/src/given-time.ts": "4a42c3155763e22f",
+        "packages/drt/src/helper-watch.ts": "ee092940020406f3",
+        "packages/drt/src/index.ts": "41a83f54c8add1bb",
+        "packages/drt/src/left-threads.ts": "c17f43470c6324f4",
+        "packages/drt/src/probe.ts": "e4db6ddd0a12bc71",
+        "packages/drt/src/run.ts": "7f9dab616480dbf2",
+        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
+        "packages/drt/src/tsrunner.ts": "e40e6566e38b45fd",
+        "packages/drt/src/zones.ts": "22e29d4c951e764e",
+        "packages/tsir/src/builtins/catalogue.ts": "b993f9717b99d7a4",
+        "packages/tsir/src/builtins/es/array.ts": "69e92a986706a9a9",
+        "packages/tsir/src/builtins/es/collections.ts": "124896d20a1d1586",
+        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
+        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
+        "packages/tsir/src/builtins/es/globals.ts": "8486be3f90c440c9",
+        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
+        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
+        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
+        "packages/tsir/src/builtins/es/members.ts": "d1c1ce1a8fcbc7b5",
+        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
+        "packages/tsir/src/builtins/es/number.ts": "5e3e3b357fd3a888",
+        "packages/tsir/src/builtins/es/object.ts": "3410ceb9791a8eb9",
+        "packages/tsir/src/builtins/es/string.ts": "c55cfce49d153b0a",
+        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
+        "packages/tsir/src/builtins/external-operands.ts": "dad9ef9913ef7347",
+        "packages/tsir/src/builtins/flow-facts.ts": "f70d91eb79183175",
+        "packages/tsir/src/builtins/forms.ts": "c5755d197fc0cb74",
+        "packages/tsir/src/builtins/index.ts": "245d54cc856ca157",
+        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
+        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
+        "packages/tsir/src/builtins/throws.ts": "bf1545935a96756f",
+        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
+        "packages/tsir/src/canonical.ts": "eca2aeb9a705b173",
+        "packages/tsir/src/clock.ts": "679b3f0a64188db8",
+        "packages/tsir/src/decls.ts": "728dc043050e000f",
+        "packages/tsir/src/flows.ts": "428b81c98557f931",
+        "packages/tsir/src/goldens.ts": "7d4d529a7764ec0d",
+        "packages/tsir/src/graph.ts": "b4d531e09717bb8e",
+        "packages/tsir/src/groups.ts": "e50174ac7f836b21",
+        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
+        "packages/tsir/src/index.ts": "be6eb05e356ebfdc",
+        "packages/tsir/src/schema.ts": "205689fc3aa67625",
+        "packages/tsir/src/shared-types.ts": "f7f2b2a4932b4459",
+        "packages/tsir/src/unknown.ts": "70199708f2e059e9",
+        "packages/tsir/src/value.ts": "755403dc22453f0d",
+        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
+        "packages/tsir/src/walk.ts": "379f1db8a2879cf9",
+        "packages/tsir/src/written-value.ts": "bda80b732f5a987a",
+        "scripts/lib/drt-goldens.mjs": "2003b4e8633d439e",
+        "scripts/lib/drt-mutant-run.mjs": "19aed265bd27df06",
+        "scripts/lib/last-words.mjs": "d1fcbd4810f1041b",
+        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
+        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
+        "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
       }
     }
   },
@@ -3022,7 +3121,7 @@
     },
     {
       "id": "apps/volume-quote.ts#bulkTotal:const-1:3",
-      "detail": "v:apps/volume-quote.ts#bulkTotal: outside {\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25} -> {\"div?\":67,\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25}"
+      "detail": "v:apps/volume-quote.ts#bulkTotal: outside {\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25} -> {\"div?\":67,\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25}; 64 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them"
     }
   ],
   "mutants": [
@@ -39068,8 +39167,8 @@
       "equivalence": null,
       "key": {
         "mutation": "4a99e8c0fb6afea8",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39108,8 +39207,8 @@
       "equivalence": null,
       "key": {
         "mutation": "39198f156664ad89",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39148,8 +39247,8 @@
       "equivalence": null,
       "key": {
         "mutation": "7dbf3d3ac6bbf9d1",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39188,8 +39287,8 @@
       "equivalence": null,
       "key": {
         "mutation": "2e21b020fb29da7b",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39228,8 +39327,8 @@
       "equivalence": null,
       "key": {
         "mutation": "8be43405c33c81ac",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39268,8 +39367,8 @@
       "equivalence": null,
       "key": {
         "mutation": "3f54b6b300ef4b86",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39308,8 +39407,8 @@
       "equivalence": null,
       "key": {
         "mutation": "0e8f33ff8e66c98c",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39348,8 +39447,8 @@
       "equivalence": null,
       "key": {
         "mutation": "1adcb9da610cadf4",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39388,8 +39487,8 @@
       "equivalence": null,
       "key": {
         "mutation": "2b5f9875ce82fdab",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39428,8 +39527,8 @@
       "equivalence": null,
       "key": {
         "mutation": "836bb82d6d195ee5",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39468,8 +39567,8 @@
       "equivalence": null,
       "key": {
         "mutation": "018d0ab1044a07bc",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39508,8 +39607,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c5548021b83399c1",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39548,8 +39647,8 @@
       "equivalence": null,
       "key": {
         "mutation": "3b7b0b973e202c6d",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39588,8 +39687,8 @@
       "equivalence": null,
       "key": {
         "mutation": "aaec87d1289cee3e",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39628,8 +39727,8 @@
       "equivalence": null,
       "key": {
         "mutation": "91f9c4ba63ac1f18",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39668,8 +39767,8 @@
       "equivalence": null,
       "key": {
         "mutation": "bbe0fb1fc40831d6",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39706,8 +39805,8 @@
       "equivalence": null,
       "key": {
         "mutation": "9a42cbdd5e5a3b96",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39744,8 +39843,8 @@
       "equivalence": null,
       "key": {
         "mutation": "f87b083ddad562fe",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39787,8 +39886,8 @@
       "equivalence": null,
       "key": {
         "mutation": "1657e8dd4d32d51f",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39830,8 +39929,8 @@
       "equivalence": null,
       "key": {
         "mutation": "abeab19408809533",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39873,8 +39972,8 @@
       "equivalence": null,
       "key": {
         "mutation": "eea68ca29ce76816",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39916,8 +40015,8 @@
       "equivalence": null,
       "key": {
         "mutation": "ba7f3e2e4580c8a5",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -39959,8 +40058,8 @@
       "equivalence": null,
       "key": {
         "mutation": "e20a4999d57ae3fc",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40002,8 +40101,8 @@
       "equivalence": null,
       "key": {
         "mutation": "bd136c6bb08c31d6",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40045,8 +40144,8 @@
       "equivalence": null,
       "key": {
         "mutation": "f46d070fdb2c0945",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40088,8 +40187,8 @@
       "equivalence": null,
       "key": {
         "mutation": "dd8e86b0323b4ecc",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40131,8 +40230,8 @@
       "equivalence": null,
       "key": {
         "mutation": "04e1b40bbedd831d",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40174,8 +40273,8 @@
       "equivalence": null,
       "key": {
         "mutation": "3dbf9c628ad104c4",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40217,8 +40316,8 @@
       "equivalence": null,
       "key": {
         "mutation": "0e8a1374df1bc65b",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40239,7 +40338,8 @@
         "outside": 316,
         "divergences": 87,
         "flaky": 0,
-        "harness": 0
+        "harness": 0,
+        "cutShort": 62
       },
       "killedBy": {
         "key": "v:apps/volume-quote.ts#bulkTotal",
@@ -40260,8 +40360,8 @@
       "equivalence": null,
       "key": {
         "mutation": "036cce018ebc7834",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40303,8 +40403,8 @@
       "equivalence": null,
       "key": {
         "mutation": "39071f043f3ba133",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -40325,13 +40425,14 @@
         "outside": 340,
         "divergences": 0,
         "flaky": 0,
-        "harness": 0
+        "harness": 0,
+        "cutShort": 64
       },
-      "detail": "v:apps/volume-quote.ts#bulkTotal: outside {\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25} -> {\"div?\":67,\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25}",
+      "detail": "v:apps/volume-quote.ts#bulkTotal: outside {\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25} -> {\"div?\":67,\"fail:nonIntegral\":35,\"fail:unsafeNumber\":25}; 64 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them",
       "key": {
         "mutation": "9fe54412acc0fdf5",
-        "program": "3860cb099737a337",
-        "shared": "73468ec9b10d873a"
+        "program": "626e6344a3cde3f5",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {
@@ -41460,8 +41561,8 @@
       "equivalence": null,
       "key": {
         "mutation": "ed71b30c39cb3a0f",
-        "program": "2cf8a74f6b216195",
-        "shared": "3b6910c718d4e54e"
+        "program": "76a9f7d0a491b96e",
+        "shared": "f40b9d9c3932f18f"
       }
     },
     {

@@ -67,6 +67,7 @@ const FORMS: ReadonlyArray<readonly [string, "ends" | "counts" | `TSL-E${number}
   ['export function* gen(x: number): Generator<number> { let k = 0; k = k + x; yield k }', "TSL-E238"],
   ['export async function asyncLocal(x: number): Promise<number> { let k = 0; k = k + x; return k }', "ends"],
   ['export function fieldOfOwn(x: number): number { const c = { n: 0 }; c.n = x; return c.n }', "TSL-E314"],
+  ['export function fieldOfFresh(x: number): Cell { let c: Cell = { n: x }; c.n = c.n + 1; return c }', "counts"],
   ['export function fieldOfShared(x: number): number { const c = shared; c.n = x; return c.n }', "TSL-E314"],
   ['export function elementOfOwn(x: number): number { const a = [0]; a[0] = x; return a.length }', "TSL-E314"],
   ['export function pushOwn(x: number): readonly number[] { const a: number[] = []; a.push(x); return a }', "ends"],
@@ -86,7 +87,7 @@ describe("a write that outlives a call is refused or said (T-P6-565)", () => {
     writeFileSync(join(dir, "other.ts"), OTHER)
     writeFileSync(join(dir, "input.ts"), HEAD + Object.entries(LEAKS).map(([name, body]) => `export function ${name}(x: number): number { ${body} }\n`).join("") +
       "export const aClosure = ((): ((x: number) => number) => { let hidden = 0; return (x: number): number => { hidden = hidden + x; return hidden } })()\n")
-    writeFileSync(join(dir, "forms.ts"), `const shared: { n: number } = { n: 0 }\ninterface Box { readonly n: number }\n${FORMS.map(([text]) => text).join("\n")}\n`)
+    writeFileSync(join(dir, "forms.ts"), `const shared: { n: number } = { n: 0 }\ninterface Box { readonly n: number }\ninterface Cell { n: number }\n${FORMS.map(([text]) => text).join("\n")}\n`)
     const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: dir })
     functions = new Map(program.modules.flatMap((m) => m.functions).map((f) => [f.name, f]))
     status = new Map(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), [o.status, ...o.codes] as const]))
