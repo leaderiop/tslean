@@ -592,9 +592,9 @@ const HARD_LIMIT_MS = 30 * 60_000
 
 /**
  * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
- * The tree is ended inside `abort()`, since an interrupted check exits right after it.
+ * The tree is ended inside `abort()`, since an interrupted check exits right after it. `limitMs` and `kill`: other ones, for the tests.
  */
-const finished = (command, args, { signal, ...options }) =>
+export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill = killTree, ...options }) =>
   new Promise((resolve) => {
     const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, killSignal: "SIGKILL" }, (error, stdout, stderr) => {
       clearTimeout(limit)
@@ -606,11 +606,12 @@ const finished = (command, args, { signal, ...options }) =>
     let givenUp
     const end = () => {
       if (child.pid === undefined) return
-      killTree(child.pid)
+      // Once Node has collected the command, its number is free, and can be that of somebody else.
+      if (child.exitCode === null && child.signalCode === null) kill(child.pid)
       // What has left the tree can hold the output open: the answer does not wait for that.
       givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), 5_000)
     }
-    const limit = setTimeout(end, HARD_LIMIT_MS)
+    const limit = setTimeout(end, limitMs)
     if (signal?.aborted) end()
     else signal?.addEventListener("abort", end, { once: true })
   })
