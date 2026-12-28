@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
@@ -162,6 +162,32 @@ describe("what a branch is refused for without a run is said first (T-P6-509)", 
     const file = trap(made)
     expect(made.together(...all(asks)).out).not.toContain("not run, it has been asked")
     expect(existsSync(file)).toBe(false)
+  })
+
+  it.each([
+    ["the packages that are installed", (made: Joint, state: string) => (put(made.joint, "node_modules/.pnpm/lock.yaml", state), {})],
+    ["a variable of ours", (_: Joint, state: string) => ({ TSL_MADE_WITH: state })],
+  ])("an answer is not that of the same tree with another state of what git does not hold: %s", (_title, set) => {
+    const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
+    const made = joint([quiet])
+    writeFileSync(path.join(made.primary, ".git/info/exclude"), "node_modules/\n")
+    made.commit(made.primary, {
+      "make.mjs": `import { existsSync, readFileSync, writeFileSync } from "node:fs"
+const lock = "node_modules/.pnpm/lock.yaml"
+const text = "sum " + (existsSync(lock) ? readFileSync(lock, "utf8") : process.env.TSL_MADE_WITH) + "\\n"
+if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)
+writeFileSync("made/list", text)
+`,
+    })
+    const together = (state: string, ...flags: string[]) => {
+      const env = { ...process.env, GATE_NOTES: made.dir, ...set(made, state) }
+      return spawnSync("node", ["scripts/gate-together.mjs", ...flags, ...all(quiet)], { cwd: made.joint, encoding: "utf8", env, timeout: 60_000, killSignal: "SIGKILL" })
+    }
+    expect(together("old").status).toBe(0)
+    const { status, stdout } = together("new", "--merge")
+    expect(stdout).not.toContain("not run, it has been asked")
+    expect(status).toBe(0)
+    expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("sum new\n")
   })
 
   it("an answer that git has dropped is asked for again", () => {

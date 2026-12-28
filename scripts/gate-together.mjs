@@ -31,7 +31,7 @@
  */
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
@@ -199,8 +199,9 @@ function claims(maker, files, from, to) {
   return { files: files.filter((_, at) => found[at].length > 0), lines: found.flat() }
 }
 
-// The answers of the makers, for the next start in this worktree (T-P6-509). As a green record of scripts/gate.mjs, an answer holds for a tree that differs in
-// the plan alone, and the check of the maker reads the file again afterwards. A command that failed has no answer.
+// The answers of the makers, for the next start in this worktree (T-P6-509). An answer holds for a tree that differs in the plan alone, and for the same
+// command, Node, installed packages and variables of ours. The check behind a maker does not find an old answer: it gives an old tree, which can have its
+// green record. A command that failed has no answer.
 const ANSWERS = path.join(records, "makers.kept")
 const KEPT = 60
 const isThere = (commit) => {
@@ -211,14 +212,19 @@ const isThere = (commit) => {
     throw error
   }
 }
-const askedBy = (maker) => JSON.stringify([process.version, maker.run])
+function askedBy(maker) {
+  const lock = path.join(root, "node_modules/.pnpm/lock.yaml") // what pnpm installed, whatever the tree says
+  const installed = existsSync(lock) ? createHash("sha256").update(readFileSync(lock)).digest("hex") : null
+  const variables = Object.entries(process.env).filter(([name]) => name.startsWith("TSL_") || name === "TZ").sort()
+  return createHash("sha256").update(JSON.stringify([process.version, maker.run, installed, variables])).digest("hex")
+}
 const answers = () => readJson(ANSWERS) ?? []
-/** What `maker` made of the tree of `at` before: `{ made }`, the commit with it, null for nothing; undefined when nobody asked. */
-const answerOf = (maker, at) =>
-  answers().find((one) => one.by === askedBy(maker) && isThere(one.at) && (one.made === null || isThere(one.made)) && changedPaths(root, one.at, at).every(isPlan))
-function keepAnswer(maker, at) {
+/** What the maker of the key `by` made of the tree of `at` before: `{ made }`, the commit with it, null for nothing; undefined when nobody asked. */
+const answerOf = (by, at) =>
+  answers().find((one) => one.by === by && isThere(one.at) && (one.made === null || isThere(one.made)) && changedPaths(root, one.at, at).every(isPlan))
+function keepAnswer(by, at) {
   const head = git("rev-parse", "HEAD")
-  writeFileSync(ANSWERS, JSON.stringify([{ by: askedBy(maker), at, made: head === at ? null : head }, ...answers()].slice(0, KEPT)))
+  writeFileSync(ANSWERS, JSON.stringify([{ by, at, made: head === at ? null : head }, ...answers()].slice(0, KEPT)))
 }
 
 /**
@@ -228,7 +234,8 @@ function keepAnswer(maker, at) {
 async function make(maker, at) {
   // On no branch: whoever goes on from another commit leaves nothing of it behind.
   git("switch", "-q", "--detach", at)
-  const known = answerOf(maker, at)
+  const by = askedBy(maker)
+  const known = answerOf(by, at)
   if (known !== undefined) {
     say(`${maker.run.join(" ")}: not run, it has been asked on the same tree`)
     if (known.made !== null) git("cherry-pick", "--allow-empty", known.made)
@@ -237,7 +244,7 @@ async function make(maker, at) {
     git("add", "-A")
     if (git("diff", "--cached", "--name-only") !== "") git("commit", "-q", "-m", "made again")
     if (code !== 0) return { failed: true }
-    keepAnswer(maker, at)
+    keepAnswer(by, at)
   }
   const files = git("diff", "--name-only", "--no-renames", "-z", at, "HEAD").split("\0").filter(Boolean)
   if (files.length === 0) return null
