@@ -280,10 +280,9 @@ properties, none of whose values can be a function, every use of which in the
 code of the reach is its declared name, `typeof`, the right operand of `in`, the base of a read whose value
 is a primitive and which is no write target (an assignment, `++`/`--`,
 `delete`, a `for…in`/`for…of` target or an element of a literal), or an
-argument of a call whose callee user code cannot substitute (a lib global or a
-package export named directly, or a lib or package member of a lib global or of a
-module namespace object, such as `Object.hasOwn` or a function of a package
-namespace import `import * as R` or of a namespace re-export `import { Record }`;
+argument of a call whose callee user code cannot substitute (a lib global, or a
+lib member of a lib global, such as `Object.hasOwn`, or a package function whose
+code was read, below, named directly or as a member of a module namespace object;
 never a method looked up on another receiver, a package export object included,
 whose members user code may assign, implement or override; a member the program
 itself declares on a lib global is user code) that is no mutator, whose other
@@ -337,7 +336,20 @@ The statement itself is refused `TSL-E242`, located. An ambient declaration
 value it declares has no value in the program and is refused `TSL-E243`, its
 readers `TSL-E217`.
 
-Trusted, as in extracted code: a package function neither writes nor retains a
+*Code that nobody shows* (T-P6-467). A package may keep a function of the program and run it on an object it gets later, or give the object
+back to code that asks for it: `on((o) => { o.x = 2 })`, then `emit(K)`. It does nothing wrong, and the program has written `K`. So an object
+that is an argument of a function, a class, a method or a tag that a package declares is handed to code nobody knows, and so is anything the
+code names where it names such a function and does not call it (`[K].forEach(emit)`, a base class). The constant is refused where a write of
+the code the model does not run can change it. The same holds of a declaration under `declare`, whose code is no code of the program: a function, a class, a
+global, a namespace. A base class of a package that gets an object can return it, and the fields and the stores of the constructors are then writes of it.
+
+A package function is known only when its code was read: a list in the front end has the function, what it calls, and the SHA-256 of its file for each
+version. It has `Record.keys` of Effect, which is `Object.keys(self)`. Another version or another file is unknown again, and the message
+says so. The list counts for a constant that keeps its value under the exceptions above, which is no proxy and has no getter, so nothing runs when it is read.
+
+Where the code hands on a literal and writes nothing itself, the message names the way out: one under `Object.freeze`, all the way down, cannot be written and is never refused.
+
+Trusted, as in extracted code: a package function does not itself write a
 user value handed to it (the external-contract model of EL-COMP-007 §9,
 `TSL-E309`), the realm's built-ins are unmodified (EL-COMP-007 §10), and code
 outside the program is not program code. When the extraction lowers one module

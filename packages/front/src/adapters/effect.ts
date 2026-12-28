@@ -25,6 +25,8 @@
  * declaration is withheld for using the adapter's runtime surface: the TSL-E400
  * gate is gone, and the translator emits each lowered computation or refuses
  * it, located (TSL-E500), never as something else. */
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
 import type { Assumption, Diagnostic, LibModelId, SourceSpan, TsirConst, TsirExpr, TsirField, TsirFunction, TsirModule, TsirType, TypeId } from "@ts-lean/tsir"
 import { allFields, isPrimitiveType, findNode, typeKey } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
@@ -132,6 +134,49 @@ function effectNameOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefin
   if (typeof path !== "string") return undefined
   const declared = effectDeclarationAt(adapter, path)
   return declared?.module === undefined || declared.ungoverned !== undefined ? undefined : { module: declared.module, name: adapter.symbolName(symbol) }
+}
+
+/** The functions of Effect whose code was read (T-P6-467): each reads its argument, keeps no reference to it and gives it to nobody. `sha256`:
+ * the files the code was read in, by version. Any other version or file is code nobody has read. A row is added after the function and
+ * all that it calls were read; `calls` says what that is. */
+const READ_FUNCTIONS: readonly { readonly module: string; readonly name: string; readonly written: string; readonly file: string; readonly calls: string; readonly sha256: ReadonlyMap<string, string> }[] = [
+  {
+    module: "record",
+    name: "keys",
+    written: "Record.keys",
+    file: "dist/Record.js",
+    calls: "`Object.keys`",
+    sha256: new Map([
+      ["4.0.0-rc.117", "c5e031b0b29b02fd1760da23843d04c3d288809c56af47e4443a4b567fc2154d"],
+      ["4.1.2", "a696412bf2fe9bd785f5454caa4be6325d0fd927e6b8df86bccc6b21a611ae8b"],
+    ]),
+  },
+]
+
+/** A function of a package that is on the list of read ones. */
+export interface ReadFunction {
+  /** The function with its package, version, file and what it calls, in words. */
+  readonly what: string
+  /** Why the installed code is not the one that was read, or `undefined`: it is. */
+  readonly differs: string | undefined
+}
+
+/** The row of {@link READ_FUNCTIONS} that `symbol` is, judged by the file that is installed. */
+export function readFunctionAt(adapter: CheckerAdapter, symbol: SymbolRef): ReadFunction | undefined {
+  const name = effectNameOfSymbol(adapter, symbol)
+  const row = name === undefined ? undefined : READ_FUNCTIONS.find((r) => r.module === name.module && r.name === name.name)
+  const manifest = row === undefined ? undefined : declarationPackage(adapter, adapter.declarationPaths(symbol)[0] as string)?.manifest
+  if (row === undefined || manifest === undefined) return undefined
+  const label = `\`${row.written}\` of effect@${manifest.version} (${row.file}`
+  const read = row.sha256.get(manifest.version ?? "")
+  if (read === undefined) return { what: `${label})`, differs: `it was read in ${[...row.sha256.keys()].join(" and ")}` }
+  let installed: string
+  try {
+    installed = createHash("sha256").update(readFileSync(`${manifest.root}/${row.file}`)).digest("hex")
+  } catch {
+    return { what: `${label})`, differs: "the file cannot be read" }
+  }
+  return installed === read ? { what: `${label}, SHA-256 ${read}; it calls ${row.calls})`, differs: undefined } : { what: `${label})`, differs: `the file has the SHA-256 ${installed}` }
 }
 
 /** The found version of an un-governed `effect` package a symbol is declared in, `undefined` for every other symbol

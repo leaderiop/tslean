@@ -1184,7 +1184,11 @@ it holds, and neither does a function it gives back. The sentence is on the writ
 value over. It names each piece of such code that writes something, with file and line. The scan of the module state (§9, `TSL-E244`)
 finds it, which reads every way to write: a parameter, another name of it, a closure, a member, a value of type `any`. Code that names the
 constant itself has it refused. The writers of the constant's own module come first. The entry of the first constant names every writer;
-a later one names ten and says which entry names the others. A theorem about a declaration that reads the
+a later one names ten and says which entry names the others.
+
+Where code that is not verified hands the constant to a function of a package by the constant's name, a third sentence names the function and the package (T-P6-467): it is
+assumed not to write the constant, or its code was read, with the version and the SHA-256 of the file. The package can still run code of the
+program on it: a constant that such code could write is refused (EL-COMP-005 §2.1, *Code that nobody shows*). A theorem about a declaration that reads the
 constant lists the entry, as it reaches the constant. There is no entry for a constant that every use keeps: the program shows every
 write of it, and refuses it. Nor for one that no type-valid code can write: a primitive, a `readonly` array of values that
 cannot be written, a literal under `Object.freeze` all the way down. (A `readonly` tuple has one: the TSIR does not say which tuples

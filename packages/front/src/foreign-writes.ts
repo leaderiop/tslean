@@ -124,7 +124,7 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
   const shared = analysis.sharedConstants()
   const classes = analysis.sharedClasses()
   const assigned = new Map(classes.flatMap((c) => (c.assigned && c.built !== undefined ? [[c.built.id, c]] : [])))
-  const unverified = shared.size === 0 && !classes.some((c) => c.called) ? { writers: [], whole: true } : notVerified()
+  const unverified = shared.size === 0 && !classes.some((c) => c.called) ? { writers: [], whole: true, handedTo: new Map() } : notVerified()
   // The first entry of a constant or a class names every writer, so that no other has to.
   let namesAll: string | undefined
   const out = new Map<string, readonly Assumption[]>()
@@ -132,7 +132,7 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
     const found: Assumption[] = []
     for (const { path, name, span, how, called } of classes) {
       if (path !== module.path || !called) continue
-      found.push({ id: `${UNWRITTEN_PREFIX}${name}.1`, k: "external", span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the class \`${name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}. One write (\`${name}.m = f\`, \`${name}.prototype.m = f\`) breaks every claim about a declaration that calls a member of it` })
+      found.push({ id: `${UNWRITTEN_PREFIX}${name}.1`, k: "external", span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the class \`${name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}.${handedNote(unverified, module.path, name)} One write (\`${name}.m = f\`, \`${name}.prototype.m = f\`) breaks every claim about a declaration that calls a member of it` })
       namesAll ??= `the class \`${name}\` in ${module.path}`
     }
     for (const decl of [...module.functions, ...module.constants]) {
@@ -143,7 +143,7 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
       const built = assigned.get(decl.id as TsirFunction["id"])
       if (built !== undefined) notes.push({ span: decl.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the build does not define class fields, so \`this.v = v\` here is a write that a setter of the prototype gets, and ${built.how}: no code is assumed to define a member of \`${built.name}.prototype\` that has the name of a field` })
       const how = shared.get(decl.id)
-      if (how !== undefined) notes.push({ span: decl.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the module constant \`${decl.name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}. One write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` })
+      if (how !== undefined) notes.push({ span: decl.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the module constant \`${decl.name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}.${handedNote(unverified, module.path, decl.name)} One write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` })
       if (how !== undefined) namesAll ??= `the module constant \`${decl.name}\` in ${module.path}`
       notes.forEach(({ span, note }, i) => found.push({ id: `${UNWRITTEN_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note }))
     }
@@ -167,6 +167,12 @@ function writersNote({ writers, whole }: UnverifiedWriters, module: string, name
   const more = writers.length - named.length
   const rest = more === 0 ? "" : `, and ${more} more, which the entry of ${namesAll} names`
   return `the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: ${named.join(", ")}${rest}${others}`
+}
+
+/** The functions of packages that a constant or a class is handed to by its name, each with what is known or assumed of it (T-P6-467). */
+function handedNote({ handedTo }: UnverifiedWriters, module: string, name: string): string {
+  const to = handedTo.get(`${module}:${name}`)
+  return to === undefined ? "" : ` It is handed to ${to.join("; and to ")}.`
 }
 
 /** So many declarations wait for the summary of another one on the stack at most. */
