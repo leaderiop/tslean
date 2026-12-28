@@ -3,7 +3,7 @@ id: T-P6-462
 title: "An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-28T02:52Z
 size: S
@@ -53,11 +53,11 @@ throws `ts-lean internal error: spreadMerge needs a record type` in the translat
 3. Say which other `internal error` of `packages/translate/src` a program that the front end accepts can reach, and what a net would cost.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/literal-at-a-union.test.ts` → exit 0, red before the change
-- [ ] Functions equal Node in real Lean: one member on every side, two members, sources before and after, several conditionals, nested ones, a boolean tag, a type nobody wrote, a claimed record
-- [ ] Refused with `TSL-E214`: a source beside the conditional that calls, a test that calls after a source, a side with a key that its member does not declare
-- [ ] compare-outputs: no program changes
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] `npx vitest run packages/translate/test/literal-at-a-union.test.ts` → exit 0, red before the change
+- [x] Functions equal Node in real Lean: one member on every side, two members, sources before and after, several conditionals, nested ones, a boolean tag, a type nobody wrote, a claimed record
+- [x] Refused with `TSL-E214`: a source beside the conditional that calls, a test that calls after a source, a side with a key that its member does not declare
+- [x] compare-outputs: no program changes
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -68,3 +68,19 @@ throws `ts-lean internal error: spreadMerge needs a record type` in the translat
 
 ### 2026-12-28T02:58Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the front end's own test, and the test of literals with an empty list, two of whose refused programs are now translated.
+
+### 2026-12-28T03:19Z · obj-O5 · handoff (review)
+- **Tree:** branch `tsl/O5-internal-errors`, worktree `../tsl-O5-internal-errors`, code 329bf97f1, tree 9e6cf4de841fdd56076dfa91f7c7d4c8dec64716, on T-P6-438 at 7578ae0fd. Spec: CCR-EL-487, EL-COMP-016 1.34, EL-COMP-008 1.136, `spec/README.md` 1.456 (to renumber at the landing).
+- **Cause:** `literalRecordType` keeps the checker's type of a literal when it maps. The type of `{ ...u, ...(c ? { x: 8 } : { k: "d" as const, y: 4 }) }` is the tagged union itself, and a `spreadMerge` at a union has no slots.
+- **Rule** (`literalAtUnion`, `packages/front/src/lower/expr/object-type.ts`): the literal is the member its tag names; `writtenTag` now carries the tag through a conditional, so one that gives the same tag again decides nothing. Where the sides end with different tags, the last conditional that gives the tag becomes a `cond` with one literal in each arm, and so on in each arm. So there are no more literals than branches.
+- **What moves:** the sources before that conditional run after its test, and the sources around it are written in both arms. So they must be plain reads (`isPlainRead`: reads and computations, no call), and the test too when a source stands before it. The second arm holds copies, without the assertion of `"c" as const`: an assumption stands at one place.
+- **Refused `TSL-E214` at the literal:** a source around the conditional that calls, also inside another conditional, a list or a record; a test that calls after a source. Seven programs. An eighth, with a key too many on one side, has `TSL-E103` from the checker's type.
+- **Acceptance:**
+  - [x] 21 functions equal Node in real Lean and a wrong answer is rejected; before, the file stopped the translator. For the false claims (`claimedSame`, `claimedOther` at 2 and 30) Lean gives a model failure and no value.
+  - [x] The front's test: the member and the sources of each arm for 9 literals, no assumption at two places, the refusals.
+  - [x] compare-outputs against 7578ae0fd, 653 programs: one changed, `spread-with-an-empty-array`. Its `tagSides` and `tagOneSide` were refused `TSL-E116` ("the tag is not one the program fixes"); each side fixes it, so they are translated now, and the expectation of that test is changed for these two. `emptyList`, `emptyListAfter` and `inList` run such literals in Lean. One program is new.
+  - [x] Mutants: 25, of which 23 killed, five of them by rows added for them. One more (`sameLiteral`) showed a condition that nothing can meet, which is removed. `lands` survives: the mark `LANDED` on a literal whose own type is refused. What holds such a literal has a refused type too and takes the type of its place without the mark. It is kept, because `landing.ts` states it of every literal typed by its place.
+  - [ ] `pnpm check`: at the landing.
+- **Checks:** 758 tests in the files of literals, spreads and names; `record-tsir --check` named two stale recordings, made again; steps 12, 60, 70, 71 (both), 72, 82 and the five spec checks: 0. The census of step 71 is fresh.
+- **The other internal errors:** 25 places. About 70 small programs aimed at the calls of optional functions, the clock, jumps, lone surrogates, spreads and claims reach none of them. That is a search, no proof. The net is T-P6-464; the table of T-OUT-08 is corrected.
+- **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
