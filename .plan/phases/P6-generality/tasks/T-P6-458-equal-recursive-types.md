@@ -3,7 +3,7 @@ id: T-P6-458
 title: "A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-28T02:39Z
 size: M
@@ -119,13 +119,13 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 4. The name that the front end gives an equal union of two other modules does not depend on the order of the imports.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/equal-recursive-types.test.ts` → exit 0, red before the change
-- [ ] Functions equal Node in real Lean: both orders of the imports, three modules, a union that is equal but for one literal, generic types, a union that holds itself, records that hold themselves, a type unrolled once more
-- [ ] Both names are readable in the emitted text, and a proof can use them
-- [ ] compare-outputs: no program without a recursive declaration changes
-- [ ] No theorem of the proof library says anything else: the statements before and after, printed with the names of the fields, are the same
-- [ ] A line in the docs and in the change history: build a generated record by its field names, never by position
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] `npx vitest run packages/translate/test/equal-recursive-types.test.ts` → exit 0, red before the change
+- [x] Functions equal Node in real Lean: both orders of the imports, three modules, a union that is equal but for one literal, generic types, a union that holds itself, records that hold themselves, a type unrolled once more
+- [x] Both names are readable in the emitted text, and a proof can use them
+- [x] compare-outputs: no program without a recursive declaration changes
+- [x] No theorem of the proof library says anything else: the statements before and after, printed with the names of the fields, are the same
+- [x] A line in the docs and in the change history: build a generated record by its field names, never by position
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -133,3 +133,28 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T04:51Z · obj-O5 · handoff (review)
+- **Tree:** branch `tsl/O5-equal-types-of-two-modules`, worktree `../tsl-O5-equal-types-of-two-modules`, code ffd2a0b66, tree c60f781b54ff7cc8753e8c0f89a41888f77c5d57, on T-P6-413 at 9c0b1c4df. It lands after the second train; `shapes.ts` meets T-P6-382 there. Spec: CCR-EL-484, EL-COMP-018 1.19, `spec/README.md` 1.457 (to renumber at the landing).
+- **Rule** (`shapeRecursive`, `classesOf` in `packages/translate/src/shapes.ts`): two recursive declarations are one Lean type unless something they unroll to differs. All start in one class, and a class is divided by its members' own text and by the classes of what they mention, until nothing divides. The name's hash is taken from what the type unrolls to. The types of a cycle are one `mutual` block of `Shapes.lean`. Only what reaches a type that is not declared, or an alias of nothing but itself, stays in its module.
+- **Every recursive type has its shape, not only one with a twin** (coordinator, 2026-12-28). With a shape for twins alone, the text of a module changed when a module it does not import declared an equal type.
+- **Functions inside two types** (`packages/translate/src/same-calls.ts`): a rest parameter and a list have one Lean type and are called differently. The marks that `convert.ts` and `type-relations.ts` compared as text refused a type written out once more, and missed two cycles that differ from their second round on. Now the two types are read side by side, and a pair met again below itself agrees.
+- **Front end** (`other-modules.ts`): the modules reached are read by name, so an equal union of two of them has one name in both orders of the imports.
+- **Acceptance:**
+  - [x] 17 functions equal Node in real Lean, 7 inputs each where they take them, and a wrong answer is rejected: both orders of the imports, three modules, generic types, a union that holds itself in a list, records that name each other, a record written out once more, a cast. A union equal but for one literal is another type, and a claim between the two is refused `TSL-E512`.
+  - [x] Both names stay: each module has its `abbrev` with the constructors and helpers under it. The proof library uses them.
+  - [x] compare-outputs against 9c0b1c4df, 652 programs: 52 changed, 1 new. Every one of the 52 has a recursive shape after the change.
+    - Outcomes: four functions refused `TSL-E512` before are accepted, `small`, `medium` and `large` of `nil-key-at-open-union/recursive` (each set of types written twice) and `cross` of `recursive-type-of-another-module`. No function is refused that was accepted. One fixture type is new.
+    - Function texts: 29 definitions differ. In the programs I read, one of each, a record is no longer copied field by field into an equal type; the others are the codec of a changed fixture and the entry of a function accepted now.
+    - All else is the place of the types.
+  - [x] Mutants: 36 on `shapes.ts`, `same-calls.ts`, `type-decls.ts` and `other-modules.ts`. Of the first round's survivors, four got a row (`outerName`, `order`, `rethrow`, `emptyLines`) and the code of four is removed, because it did nothing or only saved time (`alone`, `sameId`, `differ`, `kind`). `callKind` survives: the next comparison gives the same answer, and the types of TypeScript need the check.
+  - [x] The line in `docs/getting-started.md` (section 4), in EL-COMP-018 and in the change history. The lint is a line under O9.
+  - [ ] `pnpm check`: at the landing.
+- **Proofs: no theorem says anything else.** The fields of a recursive record are in the order of their names now, so `⟨x, y⟩` could mean another record without an error.
+  - The search elaborates each of the 52 files of `proof/TsLeanProofs` and `lean/TsLean/Examples` and lists every `⟨…⟩` whose type is a generated structure of two fields or more. 73 were left, 64 of them of a recursive type, in `ChainSafety`, `DecisionFold`, `RolePermissions` and `RulePolicyMutual`. All 73 are written with field names, also those that built.
+  - `.plan/reports/T-P6-458/statements.lean` prints each theorem, definition and inductive type of the proof library, with a record as its fields by name and a generated type as its fields or constructors. The result before (9c0b1c4df) and after is the same file: 1102 declarations, 964 theorems, `cmp` says equal, SHA-256 1db19a16b5ce5cf3. To repeat it: `lake env lean --run .plan/reports/T-P6-458/statements.lean` in both trees after a build.
+  - `statements.txt` beside it has the 108 statements that build a recursive record, as they are before and after. Two generated types with the same field names are printed alike; the types of the fields are not printed.
+- **Tests that read a recursive type in its module** read it in `Shapes.lean` now, and keep their row on the form in the module through a field that has no shape. No row is removed. Three expectations changed: the record of a recursive union has a shape, `cross` is accepted, and only `linked` of `claimed-tags-once` is refused.
+- **Checks:** the tests that read shapes or recursive types, 1657 passed, none failed; `record-tsir --check` 433 clean; steps 12, 60, 70, 71 (both), 72, 75, 76, 82 and the five spec checks: 0.
+- **Known limits:** a recursive instantiation of a generic type is still named only by the module that declares it (T-P6-413). Modules whose types name each other: T-P6-445.
+- **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
