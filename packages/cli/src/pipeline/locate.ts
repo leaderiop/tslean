@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { idName } from "@ts-lean/tsir"
 import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/translate"
 import type { LeanRun } from "../lean/index.ts"
 import type { Location, ReportFailure } from "./steps.ts"
@@ -228,7 +229,7 @@ function refusedNamed(index: SourceIndex, message: string): { readonly why: stri
   if (name === undefined) return null
   for (const [module, map] of index.byModule) {
     for (const entry of map.refused) {
-      const declared = entry.tsirId === null ? "" : `${module}.${entry.tsirId.slice(entry.tsirId.lastIndexOf("#") + 1)}`
+      const declared = entry.tsirId === null ? "" : `${module}.${idName(entry.tsirId)}`
       if (declared !== name && !declared.endsWith(`.${name}`)) continue
       return { why: `${entry.tsirId} was refused (${entry.codes.join(", ")}), so it is not in Lean and nothing about it is proven${entry.message === undefined ? "" : `: ${entry.message}`}`, entry }
     }

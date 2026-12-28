@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, describe, expect, it } from "vitest"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { declarationsAt, translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
 import { TYPE_TREE_LIMIT, typeTree } from "../src/large-types.ts"
 import { lean } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-448: Lean's compiler writes the arguments of a parameterised type out, so a type that many paths lead through is refused by name, and
  * the rest of the program is emitted. */
@@ -22,7 +24,7 @@ const pairs = (levels: number, at: (i: number) => string = (i) => `readonly [T${
 async function translated(text: string, gaveUp: ReadonlyMap<string, string> = new Map()) {
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "a.ts"), text)
-  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   const translation = translate(program.modules, { gaveUp })
   const outcomes = Object.fromEntries([...translation.declarations].map(([id, outcome]) => [id.slice(id.indexOf("#") + 1), outcome.status === "refused" ? `${outcome.code} ${outcome.detail}` : outcome.status]))
   return { outcomes, translation }

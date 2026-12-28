@@ -3,9 +3,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { declarationsAt, translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-448: whose Lean a position is of, and a translation without what Lean gave up on. */
 const SOURCE = `export interface Point { readonly x: number; readonly y: number }
@@ -24,7 +26,7 @@ let whole: Translation
 beforeAll(async () => {
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "a.ts"), SOURCE)
-  modules = (await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })).program.modules
+  modules = (await recorded(join(dir, "tsconfig.json"), { root: dir })).program.modules
   whole = translate(modules)
 }, 60_000)
 
