@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { walkStmts, type TsirProgram } from "@ts-lean/tsir"
+import { translate } from "../../translate/src/index.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -155,13 +156,17 @@ export function hides(c: boolean, g: N2): number { return apply(c ? g : (...a: r
   }
 })
 
-it("two constants that are each other's value, in two modules, are refused before a user is lowered (T-P6-303)", async () => {
+/* The search for the function of such a name ends (T-P6-523). Before, it ended by running out of stack, and the front end refused all three
+ * (`TSL-E241`); a circle of number constants went to the translator already. */
+it("two constants that are each other's value, in two modules, are extracted, and neither they nor their user are emitted (T-P6-303)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-circular-names-"))
   try {
     writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, files: ["a.ts"] }))
     writeFileSync(join(dir, "a.ts"), 'import { b } from "./b.ts"\nexport const a: (n: number) => number = b\nexport function use(): readonly number[] { return [1].map(a) }\n')
     writeFileSync(join(dir, "b.ts"), 'import { a } from "./a.ts"\nexport const b: (n: number) => number = a\n')
-    expect((await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })).outcomes.map((o) => o.codes)).toEqual([["TSL-E241"], ["TSL-E241"], ["TSL-E241"]])
+    const { outcomes, program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(outcomes.map((o) => [o.decl.replace(/^.*#/, ""), o.codes])).toEqual([["a", []], ["use", ["TSL-E309"]], ["b", []]])
+    expect([...translate(program.modules).declarations.values()].map((d) => [d.id.replace(/^.*#/, ""), d.status, d.status === "refused" ? d.code : ""]).sort()).toEqual([["a", "refused", "TSL-E511"], ["b", "refused", "TSL-E511"]])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
