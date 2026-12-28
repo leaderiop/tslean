@@ -50,7 +50,7 @@ export function onMain(root, { base, before, main }) {
 const isKept = (file) => file !== "" && !isPlan(file) && !file.startsWith(".reports/")
 
 /**
- * The earlier landings of `tasks` on `main` that are not, or not surely, whole in the files that would land: `{ last, files, unsure }`. A landing that main
+ * The earlier landings of `tasks` on `main` that are not, or not surely, whole in the files that would land: `{ last, files, unsure, lines }`. A landing that main
  * took back lies before the merge base, so no rebase and no merge brings it again, and what was built on it would land without it. How it was taken back
  * does not matter: each landing is put onto the files again, and what is still there changes nothing. Where both touched the same lines nobody can tell
  * (`unsure`). A landing is what main has between two commits of the trackers under the name of the task; a commit without that name is not seen.
@@ -71,12 +71,80 @@ export function goneLandings(root, { main, tasks }) {
       const result = run(root, "merge-tree", "--write-tree", "--name-only", "--no-messages", ...options, `--merge-base=${commits[0]}^`, files, last)
       if (result.status !== 0 && result.status !== 1) throw new Error(`git merge-tree failed: ${result.stderr.trim()}`)
       const [tree, ...conflicts] = result.stdout.split("\n")
-      return { conflicts: conflicts.some(isKept), tree }
+      return { conflicts: conflicts.filter(isKept), tree }
     }
     // With `ours` every conflict is settled for the files as they are, so what differs then was put back to what it was before the landing.
     const gone = git(root, "diff", "--name-only", files, again("-X", "ours").tree).split("\n").filter(isKept)
-    const unsure = gone.length === 0 && again().conflicts
-    return gone.length > 0 || unsure ? [{ last: describe(root, last), files: gone, unsure }] : []
+    const { conflicts } = again()
+    const unsure = gone.length === 0 && conflicts.length > 0
+    if (gone.length === 0 && !unsure) return []
+    return [{ last: describe(root, last), files: gone, unsure, lines: () => changedSince(root, { commits, main, files }, [...new Set([...gone, ...conflicts])].sort()) }]
+  })
+}
+
+/** At most this many lines of a file are written out for each commit that changed them, each cut at `SHOWN_CHARACTERS`. */
+const SHOWN_LINES = 5
+const SHOWN_CHARACTERS = 140
+
+/** `git blame` of `file`, a commit for each line: `{ commit, line, text }`, `line` its number in that commit. Null when git finds no text to look at. */
+function blame(root, file, ...args) {
+  const { status, stdout } = run(root, "blame", "--line-porcelain", ...args, "--", file)
+  if (status !== 0) return null
+  return stdout.split(/^(?=[0-9a-f]{40} \d+ \d+)/m).filter(Boolean).map((entry) => {
+    const [commit, line] = entry.split(" ", 2)
+    return { commit, line: Number(line), text: entry.slice(entry.indexOf("\n\t") + 2).replace(/\n$/, "") }
+  })
+}
+
+/** The lines that `git diff` of two trees or commits takes out of `file`: number and text. */
+function takenOut(root, file, from, to) {
+  const lines = []
+  let at = 0
+  for (const line of git(root, "diff", ...DIFF, from, to, "--", file).split("\n")) {
+    const hunk = /^@@ -(\d+)/.exec(line)
+    if (hunk !== null) at = Number(hunk[1])
+    else if (at > 0 && line.startsWith("-")) lines.push({ line: at++, text: line.slice(1) })
+  }
+  return lines
+}
+
+/**
+ * What a person has to look at before `--without`: for each of `paths`, the lines of the landing that would not land, and the lines it removed that
+ * would be there again, each under the commit that changed it later. It judges nothing: a wrong resolution of a conflict is a commit like any other.
+ */
+function changedSince(root, { commits, main, files }, paths) {
+  const last = commits.at(-1)
+  const tip = git(root, "rev-parse", main)
+  const later = git(root, "rev-list", "--first-parent", "--reverse", `${last}..${tip}`).split("\n").filter(Boolean)
+  const names = new Map([[undefined, "this branch"], ...later.map((commit) => [commit, null])])
+  const name = (commit) => {
+    if (names.get(commit) === null) names.set(commit, describe(root, commit))
+    return names.get(commit)
+  }
+  return paths.flatMap((file) => {
+    const found = new Map()
+    const note = (what, commit, text) => {
+      if (text.trim() === "") return
+      const key = `${what} ${name(commit)}`
+      found.set(key, [...(found.get(key) ?? []), text.trim().slice(0, SHOWN_CHARACTERS)])
+    }
+    const landed = blame(root, file, last) ?? []
+    // In reverse, a line has the last commit in which it is still there.
+    const until = later.length === 0 ? null : blame(root, file, "--reverse", "--first-parent", `${last}..${main}`)
+    const byBranch = new Set(takenOut(root, file, main, files).map(({ line }) => line))
+    landed.forEach(({ commit, text }, index) => {
+      if (!commits.includes(commit)) return
+      const end = until?.[index] ?? { commit: tip, line: index + 1 }
+      if (end.commit !== tip) note("missing since", later[later.indexOf(end.commit) + 1], text)
+      else if (byBranch.has(end.line)) note("missing since", undefined, text)
+    })
+    const there = new Set(landed.map(({ text }) => text))
+    const gone = new Set(commits.flatMap((commit) => takenOut(root, file, `${commit}^`, commit)).map(({ text }) => text).filter((text) => !there.has(text)))
+    const back = takenOut(root, file, files, last).map(({ text }) => text).filter((text) => gone.has(text))
+    const now = back.length === 0 ? [] : (blame(root, file, "--first-parent", tip) ?? [])
+    for (const text of back) note("there again since", now.find((line) => line.text === text)?.commit, text)
+    if (found.size === 0) return [`${file}: changed since by ${later.filter((commit) => git(root, "diff-tree", "-r", "--name-only", "--no-commit-id", commit, "--", file) !== "").map(name).join("; ") || "this branch"}`]
+    return [...found].flatMap(([key, texts]) => [`${file}: ${key}`, ...texts.slice(0, SHOWN_LINES).map((text) => `  | ${text}`), ...(texts.length > SHOWN_LINES ? [`  and ${texts.length - SHOWN_LINES} more`] : [])])
   })
 }
 

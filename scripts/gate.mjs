@@ -338,7 +338,7 @@ function requireLandings(main, tasks, values) {
   const without = values.without ?? []
   const gone = goneLandings(root, { main, tasks }).filter(({ last }) => !without.some((id) => /^[0-9a-f]{7,}$/.test(id) && git(root, "rev-parse", "--short", id) === last.split(" ")[0]))
   if (gone.length === 0) return
-  refuse(`${tasks.join(", ")} landed before, and what would land now does not have all of it:\n${gone.map(({ last, files, unsure }) => `  ${last}: ${unsure ? "other commits changed the same lines since, so nobody can tell" : `taken back or changed since in ${files.join(", ")}`}`).join("\n")}\nWas it taken back? Then make a new branch from main, apply its commits again with git cherry-pick, and the new ones after them. Is it as it should be? Then name it: ${gone.map(({ last }) => `--without ${last.split(" ")[0]}`).join(" ")}, and say why in the handoff`)
+  refuse(`${tasks.join(", ")} landed before, and what would land now does not have all of it:\n${gone.map(({ last, files, unsure, lines }) => `  ${last}: ${unsure ? "other commits changed the same lines since, so nobody can tell" : `taken back or changed since in ${files.join(", ")}`}\n${lines().map((line) => `    ${line}`).join("\n")}`).join("\n")}\nWas it taken back? Then make a new branch from main, apply its commits again with git cherry-pick, and the new ones after them. Is it as it should be? Then name it: ${gone.map(({ last }) => `--without ${last.split(" ")[0]}`).join(" ")}, and say why in the handoff`)
 }
 
 async function merge(values) {

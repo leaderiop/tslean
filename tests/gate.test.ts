@@ -749,8 +749,8 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
   const landedBefore = (subject: string, then: (made: World) => void) => {
     const made = world({ ...DONE })
     const { primary, work, commit, gate, ran } = made
-    commit(primary, { "a/list": "1\n2\n3\n4\n5\n6\n" })
-    commit(primary, { "a/x": "1", "a/list": "1\nmine\n2\n3\n4\n5\n6\n" })
+    commit(primary, { "a/list": "1\n2\n3\n4\n5\n6\n", "a/old": "old\n" })
+    commit(primary, { "a/x": "1", "a/old": "new\n", "a/list": "1\nmine\n2\n3\n4\n5\n6\n" })
     git(primary, "commit", "-q", "--amend", "-m", subject)
     const landing = git(primary, "rev-parse", "--short", "HEAD")
     commit(primary, { ".plan/TRACKER.md": "new" })
@@ -773,14 +773,14 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
   const revert = ({ primary }: World) => void git(primary, "revert", "--no-edit", "HEAD~1")
   const byHand = ({ primary, commit }: World) => void commit(primary, { "a/x": "0", "b/z": "1" })
   it.each<[string, (made: World) => void, RegExp]>([
-    ["by git revert", revert, /T-P0-01 landed before[^]*T-P0-01: the repair: taken back or changed since in a\/list, a\/x\nWas it taken back/],
+    ["by git revert", revert, /T-P0-01 landed before[^]*T-P0-01: the repair: taken back or changed since in a\/list, a\/old, a\/x\n[^]*\nWas it taken back/],
     ["by hand, in part and among other changes", byHand, /taken back or changed since in a\/x\n/],
     ["or not: the same line was changed again", ({ primary, commit }) => void commit(primary, { "a/x": "2" }), /other commits changed the same lines since, so nobody can tell/],
     ["before the task landed again", (made) => {
       revert(made)
       named(made, "T-P0-01: more", { "a/second": "1" })
       named(made, "T-P0-01: regenerate both trackers (done)", { ".plan/TRACKER.md": "newer" })
-    }, /T-P0-01: the repair: taken back or changed since in a\/list, a\/x\nWas/],
+    }, /T-P0-01: the repair: taken back or changed since in a\/list, a\/old, a\/x\n[^]*\nWas/],
   ])("stops when an earlier landing of the task was taken back %s", (_title, then, message) => {
     const { primary, work, gate, head, theirs, landing } = landedBefore("T-P0-01: the repair", then)
     expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
@@ -791,6 +791,39 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
     expect(gate("--merge", "--without", git(primary, "rev-parse", "--short", "main")).out, "another commit").toMatch(message)
     expect(gate("--merge", "--without", landing).out).toContain("MERGED")
+  })
+  it.each<[string, (made: World) => void, string]>([
+    ["the commit of another task that changed a line", (made) => named(made, "T-P0-02: two", { "a/x": "2" }), "a/x: missing since HASH T-P0-02: two\n      | 1\n"],
+    ["the one that took a file away", (made) => {
+      git(made.primary, "rm", "-q", "a/x")
+      git(made.primary, "commit", "-qm", "T-P0-02: no x")
+    }, "a/x: missing since HASH T-P0-02: no x\n      | 1\n"],
+    ["the one that put a removed line back", (made) => named(made, "T-P0-02: back", { "a/old": "old\n" }), "a/old: there again since HASH T-P0-02: back\n      | old\n"],
+    ["no line that was there before the landing", (made) => named(made, "T-P0-02: two", { "a/list": "uno\nother\n2\n3\n4\n5\n6\n" }), "a/list: missing since HASH T-P0-02: two\n      | mine\n"],
+    ["this branch", ({ work, commit }) => void commit(work, { "a/x": "2" }), "a/x: missing since this branch\n      | 1\n"],
+    // A rebase whose conflict was resolved for the wrong side: nothing tells it from a change that was meant, so the gate does not go on by itself.
+    ["a rebase of another task that lost the landing", ({ primary }) => {
+      git(primary, "switch", "-q", "-c", "two", "HEAD~2")
+      put(primary, "a/x", "2")
+      git(primary, "add", "-A")
+      git(primary, "commit", "-qm", "T-P0-02: two")
+      git(primary, "rebase", "-q", "-X", "theirs", "main")
+      git(primary, "switch", "-q", "main")
+      git(primary, "merge", "-q", "--ff-only", "two")
+    }, "a/x: missing since HASH T-P0-02: two\n      | 1\n"],
+  ])("a stop names the lines of the earlier landing that are not there, and %s", (_title, then, lines) => {
+    const { primary, gate } = landedBefore("T-P0-01: the repair", then)
+    const { status, out } = gate("--merge")
+    expect(status).toBe(3)
+    expect(out).toContain(`    ${lines.replace("HASH", git(primary, "rev-parse", "--short", "main"))}Was it taken back?`)
+  })
+  it("a stop writes out five lines for each commit, and says how many more there are", () => {
+    const many = (text: string) => Array.from({ length: 8 }, (_, i) => `${text} ${i}\n`).join("")
+    const { gate } = landedBefore("T-P0-01: the repair", (made) => {
+      named(made, "T-P0-01: more", { "a/many": many("own") })
+      named(made, "T-P0-02: two", { "a/many": many("other") })
+    })
+    expect(gate("--merge").out).toMatch(/a\/many: missing since \S+ T-P0-02: two\n(?: +\| own \d\n){5} +and 3 more\n/)
   })
   it("goes on after what the message says: the landing is applied again before the new commits", () => {
     const { primary, work, gate, landing, head } = landedBefore("T-P0-01: the repair", revert)
