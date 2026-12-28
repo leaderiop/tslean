@@ -701,6 +701,78 @@
       "statement": "`!` non-null assertion recorded for TSL-S4"
     },
     {
+      "decls": [
+        "v:apps/unknown-questions.ts#hasKey"
+      ],
+      "id": "a:prototype.hasKey.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 41
+      },
+      "statement": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`"
+    },
+    {
+      "decls": [
+        "v:apps/unknown-questions.ts#hasToString"
+      ],
+      "id": "a:prototype.hasToString.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 42
+      },
+      "statement": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:42; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`"
+    },
+    {
+      "decls": [
+        "v:apps/unknown-questions.ts#hasUndefined"
+      ],
+      "id": "a:prototype.hasUndefined.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 29,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 120
+      },
+      "statement": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`"
+    },
+    {
+      "decls": [
+        "v:apps/unknown-questions.ts#standardNames"
+      ],
+      "id": "a:prototype.standardNames.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 30,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 48
+      },
+      "statement": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`"
+    },
+    {
       "decls": [],
       "id": "a:realm.1",
       "kind": "realm",
@@ -754,6 +826,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -817,6 +890,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -880,6 +954,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -943,6 +1018,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -1114,6 +1190,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -1177,6 +1254,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -1276,6 +1354,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -1339,6 +1418,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -1402,6 +1482,7 @@
         "apps/simplify-policy.ts",
         "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
+        "apps/unknown-questions.ts",
         "apps/visible-fields.ts",
         "apps/void-and-return-record.ts",
         "apps/volume-quote.ts",
@@ -2169,39 +2250,39 @@
     },
     {
       "decls": [
-        "v:apps/volume-quote.ts#basePrice"
+        "v:apps/unknown-questions.ts#firstOf"
       ],
       "id": "a:trust-48",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/volume-quote.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 26,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 10
+        "column": 49,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 69
       },
-      "statement": "basePrice: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/volume-quote.ts#bulkTotal"
+        "v:apps/unknown-questions.ts#firstOf"
       ],
       "id": "a:trust-49",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/volume-quote.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 26,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 36
+        "column": 50,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 69
       },
-      "statement": "bulkTotal: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
@@ -2223,183 +2304,183 @@
     },
     {
       "decls": [
-        "v:apps/volume-quote.ts#handlingFee"
+        "v:apps/unknown-questions.ts#firstOf"
       ],
       "id": "a:trust-50",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/volume-quote.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 28,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 15
+        "column": 85,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 69
       },
-      "statement": "handlingFee: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/volume-quote.ts#quote"
+        "v:apps/unknown-questions.ts#elementAt"
       ],
       "id": "a:trust-51",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/volume-quote.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 22,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 17
+        "column": 62,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 91
       },
-      "statement": "quote: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/volume-quote.ts#total"
+        "v:apps/unknown-questions.ts#elementAt"
       ],
       "id": "a:trust-52",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/volume-quote.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 22,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 22
+        "column": 63,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 91
       },
-      "statement": "total: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/volume-quote.ts#totalOrZero"
+        "v:apps/unknown-questions.ts#elementAt"
       ],
       "id": "a:trust-53",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/volume-quote.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 28,
-        "file": "fixtures/apps/volume-quote.ts",
-        "line": 27
+        "column": 82,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 91
       },
-      "statement": "totalOrZero: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#allRow"
+        "v:apps/unknown-questions.ts#someNull"
       ],
       "id": "a:trust-54",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 23,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 54
+        "column": 78,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 92
       },
-      "statement": "allRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#catchRow"
+        "v:apps/unknown-questions.ts#someNull"
       ],
       "id": "a:trust-55",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 25,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 48
+        "column": 84,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 92
       },
-      "statement": "catchRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#catchTagRow"
+        "v:apps/unknown-questions.ts#everyText"
       ],
       "id": "a:trust-56",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 28,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 45
+        "column": 80,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 93
       },
-      "statement": "catchTagRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#failRow"
+        "v:apps/unknown-questions.ts#everyText"
       ],
       "id": "a:trust-57",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 24,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 36
+        "column": 93,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 93
       },
-      "statement": "failRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#flatMapRow"
+        "v:apps/unknown-questions.ts#andOne"
       ],
       "id": "a:trust-58",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 27,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 42
+        "column": 80,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 95
       },
-      "statement": "flatMapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#genRow"
+        "v:apps/unknown-questions.ts#holdsUndefined"
       ],
       "id": "a:trust-59",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 23,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 57
+        "column": 14,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 98
       },
-      "statement": "genRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
@@ -2421,111 +2502,183 @@
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#lookup"
+        "v:apps/unknown-questions.ts#holdsUndefined"
       ],
       "id": "a:trust-60",
-      "kind": "numberInput",
+      "kind": "any",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 23,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 27
+        "column": 26,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 98
       },
-      "statement": "lookup: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "value is typed any — its behavior is unverified"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#mapRow"
+        "v:apps/unknown-questions.ts#elementAt"
       ],
       "id": "a:trust-61",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 23,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 40
+        "column": 26,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 91
       },
-      "statement": "mapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "elementAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#optionRow"
+        "v:apps/unknown-questions.ts#forgotten"
       ],
       "id": "a:trust-62",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
         "column": 26,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 52
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 111
       },
-      "statement": "optionRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "forgotten: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#resultRow"
+        "v:apps/unknown-questions.ts#isNumber"
       ],
       "id": "a:trust-63",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/unknown-questions.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 26,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 50
+        "column": 25,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 72
       },
-      "statement": "resultRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "isNumber: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#succeedRow"
+        "v:apps/volume-quote.ts#basePrice"
       ],
       "id": "a:trust-64",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/volume-quote.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 27,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 34
+        "column": 26,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 10
       },
-      "statement": "succeedRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "basePrice: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
     },
     {
       "decls": [
-        "v:apps/workflow-effect-rows.ts#syncRow"
+        "v:apps/volume-quote.ts#bulkTotal"
       ],
       "id": "a:trust-65",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/workflow-effect-rows.ts"
+        "apps/volume-quote.ts"
       ],
       "scope": "declaration",
       "source": {
-        "column": 24,
-        "file": "fixtures/apps/workflow-effect-rows.ts",
-        "line": 38
+        "column": 26,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 36
       },
-      "statement": "syncRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "bulkTotal: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#handlingFee"
+      ],
+      "id": "a:trust-66",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 15
+      },
+      "statement": "handlingFee: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#quote"
+      ],
+      "id": "a:trust-67",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 22,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 17
+      },
+      "statement": "quote: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#total"
+      ],
+      "id": "a:trust-68",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 22,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 22
+      },
+      "statement": "total: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#totalOrZero"
+      ],
+      "id": "a:trust-69",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 27
+      },
+      "statement": "totalOrZero: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
     },
     {
       "decls": [
@@ -2547,6 +2700,186 @@
     },
     {
       "decls": [
+        "v:apps/workflow-effect-rows.ts#allRow"
+      ],
+      "id": "a:trust-70",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 54
+      },
+      "statement": "allRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#catchRow"
+      ],
+      "id": "a:trust-71",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 48
+      },
+      "statement": "catchRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#catchTagRow"
+      ],
+      "id": "a:trust-72",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 45
+      },
+      "statement": "catchTagRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#failRow"
+      ],
+      "id": "a:trust-73",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 36
+      },
+      "statement": "failRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#flatMapRow"
+      ],
+      "id": "a:trust-74",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 42
+      },
+      "statement": "flatMapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#genRow"
+      ],
+      "id": "a:trust-75",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 57
+      },
+      "statement": "genRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#lookup"
+      ],
+      "id": "a:trust-76",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 27
+      },
+      "statement": "lookup: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#mapRow"
+      ],
+      "id": "a:trust-77",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 40
+      },
+      "statement": "mapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#optionRow"
+      ],
+      "id": "a:trust-78",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 52
+      },
+      "statement": "optionRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#resultRow"
+      ],
+      "id": "a:trust-79",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 50
+      },
+      "statement": "resultRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
       ],
       "id": "a:trust-8",
@@ -2562,6 +2895,42 @@
         "line": 51
       },
       "statement": "value is typed any — its behavior is unverified"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#succeedRow"
+      ],
+      "id": "a:trust-80",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 34
+      },
+      "statement": "succeedRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#syncRow"
+      ],
+      "id": "a:trust-81",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 38
+      },
+      "statement": "syncRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
     },
     {
       "decls": [
@@ -13462,6 +13831,134 @@
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/unknown-questions.ts#EnumANone",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": null,
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.Enum_EnumANone",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/unknown-questions.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": null,
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/unknown-questions.ts#EnumNullOther",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": null,
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.Enum_EnumNullOther",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/unknown-questions.ts#Record-2d9b305be449",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": null,
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.Record_Recordᵤ002D2d9b305be449",
         "status": "translated"
       }
     },
@@ -27236,6 +27733,2646 @@
         "codes": [],
         "status": "extracted"
       },
+      "id": "v:apps/unknown-questions.ts#NAMES",
+      "kind": "constant",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 1,
+        "end": 2628,
+        "file": "apps/unknown-questions.ts",
+        "line": 44,
+        "start": 2371
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.NAMES",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-58"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#andOne",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 6349,
+        "file": "apps/unknown-questions.ts",
+        "line": 95,
+        "start": 6278
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.andOne",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isPlainObject"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#anyValue",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 3846,
+        "file": "apps/unknown-questions.ts",
+        "line": 60,
+        "start": 3776
+      },
+      "stops": [
+        {
+          "line": 60,
+          "operation": "v[…]",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.anyValue",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#boolArm",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 5129,
+        "file": "apps/unknown-questions.ts",
+        "line": 78,
+        "start": 5069
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.boolArm",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-51",
+        "a:trust-52",
+        "a:trust-53",
+        "a:trust-61"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#elementAt",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 5933,
+        "file": "apps/unknown-questions.ts",
+        "line": 91,
+        "start": 5863
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.elementAt",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#elementsOf",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 27,
+        "end": 4361,
+        "file": "apps/unknown-questions.ts",
+        "line": 68,
+        "start": 4303
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.elementsOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-56",
+        "a:trust-57"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#everyText",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 6136,
+        "file": "apps/unknown-questions.ts",
+        "line": 93,
+        "start": 6054
+      },
+      "stops": [
+        {
+          "line": 93,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.everyText",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-48",
+        "a:trust-49",
+        "a:trust-50"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#firstOf",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 4460,
+        "file": "apps/unknown-questions.ts",
+        "line": 69,
+        "start": 4385
+      },
+      "stops": [
+        {
+          "line": 69,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        },
+        {
+          "line": 69,
+          "operation": ">",
+          "reasons": [
+            "nonIntegral"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.firstOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-62"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#forgotten",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 7209,
+        "file": "apps/unknown-questions.ts",
+        "line": 111,
+        "start": 7098
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.forgotten",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:prototype.hasKey.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#hasKey",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 2167,
+        "file": "apps/unknown-questions.ts",
+        "line": 41,
+        "start": 2065
+      },
+      "stops": [
+        {
+          "line": 41,
+          "operation": "Reflect.has",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.hasKey",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:prototype.hasToString.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#hasToString",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 2295,
+        "file": "apps/unknown-questions.ts",
+        "line": 42,
+        "start": 2195
+      },
+      "stops": [
+        {
+          "line": 42,
+          "operation": "Reflect.has",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.hasToString",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:prototype.hasUndefined.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#hasKey"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#hasUndefined",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 29,
+        "end": 7939,
+        "file": "apps/unknown-questions.ts",
+        "line": 120,
+        "start": 7879
+      },
+      "stops": [
+        {
+          "line": 120,
+          "operation": "hasKey",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#hasKey"
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.hasUndefined",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-59",
+        "a:trust-60"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#holdsUndefined",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 31,
+        "end": 6515,
+        "file": "apps/unknown-questions.ts",
+        "line": 96,
+        "start": 6380
+      },
+      "stops": [
+        {
+          "line": 98,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.holdsUndefined",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isIn",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 21,
+        "end": 6600,
+        "file": "apps/unknown-questions.ts",
+        "line": 102,
+        "start": 6537
+      },
+      "stops": [
+        {
+          "line": 102,
+          "operation": "Array.includes",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isIn",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isLetterA",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 19,
+        "end": 5691,
+        "file": "apps/unknown-questions.ts",
+        "line": 87,
+        "start": 5631
+      },
+      "stops": [
+        {
+          "line": 87,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isLetterA",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isList",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 1977,
+        "file": "apps/unknown-questions.ts",
+        "line": 38,
+        "start": 1936
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isList",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isNoText",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 1574,
+        "file": "apps/unknown-questions.ts",
+        "line": 24,
+        "start": 1528
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isNoText",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isNotNull",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 1432,
+        "file": "apps/unknown-questions.ts",
+        "line": 22,
+        "start": 1397
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isNotNull",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isNotUndefined",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 31,
+        "end": 1503,
+        "file": "apps/unknown-questions.ts",
+        "line": 23,
+        "start": 1463
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isNotUndefined",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isNull",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 1303,
+        "file": "apps/unknown-questions.ts",
+        "line": 20,
+        "start": 1268
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isNull",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-63"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isNumber",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 4731,
+        "file": "apps/unknown-questions.ts",
+        "line": 72,
+        "start": 4663
+      },
+      "stops": [
+        {
+          "line": 72,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        },
+        {
+          "line": 72,
+          "operation": "===",
+          "reasons": [
+            "nonIntegral"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isNumber",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isPlainObject",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 1189,
+        "file": "apps/unknown-questions.ts",
+        "line": 17,
+        "start": 1087
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isPlainObject",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isText",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 4638,
+        "file": "apps/unknown-questions.ts",
+        "line": 71,
+        "start": 4570
+      },
+      "stops": [
+        {
+          "line": 71,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isText",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isTrue",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 4806,
+        "file": "apps/unknown-questions.ts",
+        "line": 73,
+        "start": 4754
+      },
+      "stops": [
+        {
+          "line": 73,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isTrue",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isTruthyText",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 29,
+        "end": 4888,
+        "file": "apps/unknown-questions.ts",
+        "line": 74,
+        "start": 4835
+      },
+      "stops": [
+        {
+          "line": 74,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isTruthyText",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#isUndefined",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 1371,
+        "file": "apps/unknown-questions.ts",
+        "line": 21,
+        "start": 1331
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.isUndefined",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#itself",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 7989,
+        "file": "apps/unknown-questions.ts",
+        "line": 122,
+        "start": 7963
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.itself",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#keysOf",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 3354,
+        "file": "apps/unknown-questions.ts",
+        "line": 54,
+        "start": 3260
+      },
+      "stops": [
+        {
+          "line": 54,
+          "operation": "Object.keys",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.keysOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#kindBySwitch",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 29,
+        "end": 1913,
+        "file": "apps/unknown-questions.ts",
+        "line": 26,
+        "start": 1686
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.kindBySwitch",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#kindOf",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 1245,
+        "file": "apps/unknown-questions.ts",
+        "line": 19,
+        "start": 1213
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.kindOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#kindOfEach",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 27,
+        "end": 6255,
+        "file": "apps/unknown-questions.ts",
+        "line": 94,
+        "start": 6163
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.kindOfEach",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#kindOf"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#kindsOf",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 7443,
+        "file": "apps/unknown-questions.ts",
+        "line": 114,
+        "start": 7344
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.kindsOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isLetterA"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#letterA",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 5766,
+        "file": "apps/unknown-questions.ts",
+        "line": 88,
+        "start": 5715
+      },
+      "stops": [
+        {
+          "line": 88,
+          "operation": "isLetterA",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#isLetterA"
+        },
+        {
+          "line": 88,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.letterA",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#listHas",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 6695,
+        "file": "apps/unknown-questions.ts",
+        "line": 104,
+        "start": 6625
+      },
+      "stops": [
+        {
+          "line": 104,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        },
+        {
+          "line": 104,
+          "operation": "Array.includes",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.listHas",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#names",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 15,
+        "end": 4033,
+        "file": "apps/unknown-questions.ts",
+        "line": 63,
+        "start": 3939
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.names",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isPlainObject",
+        "v:apps/unknown-questions.ts#names"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#namesOf",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 4126,
+        "file": "apps/unknown-questions.ts",
+        "line": 64,
+        "start": 4057
+      },
+      "stops": [
+        {
+          "line": 64,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.namesOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isIn"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#nanIn",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 22,
+        "end": 7759,
+        "file": "apps/unknown-questions.ts",
+        "line": 118,
+        "start": 7701
+      },
+      "stops": [
+        {
+          "line": 118,
+          "operation": "isIn",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#isIn"
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.nanIn",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#notNullArm",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 27,
+        "end": 5495,
+        "file": "apps/unknown-questions.ts",
+        "line": 82,
+        "start": 5435
+      },
+      "stops": [
+        {
+          "line": 82,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.notNullArm",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#notUndefinedArm",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 32,
+        "end": 5324,
+        "file": "apps/unknown-questions.ts",
+        "line": 80,
+        "start": 5257
+      },
+      "stops": [
+        {
+          "line": 80,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.notUndefinedArm",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#nullArm",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 5408,
+        "file": "apps/unknown-questions.ts",
+        "line": 81,
+        "start": 5348
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.nullArm",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isIn"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#nullIn",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 23,
+        "end": 7679,
+        "file": "apps/unknown-questions.ts",
+        "line": 117,
+        "start": 7628
+      },
+      "stops": [
+        {
+          "line": 117,
+          "operation": "isIn",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#isIn"
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.nullIn",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isPlainObject",
+        "v:apps/unknown-questions.ts#ownValue"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#nullValue",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 7526,
+        "file": "apps/unknown-questions.ts",
+        "line": 115,
+        "start": 7469
+      },
+      "stops": [
+        {
+          "line": 115,
+          "operation": "ownValue",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#ownValue"
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.nullValue",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#numberArm",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 5045,
+        "file": "apps/unknown-questions.ts",
+        "line": 77,
+        "start": 4989
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.numberArm",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isPlainObject"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#ownValue",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 3653,
+        "file": "apps/unknown-questions.ts",
+        "line": 58,
+        "start": 3560
+      },
+      "stops": [
+        {
+          "line": 58,
+          "operation": "Object.hasOwn",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        },
+        {
+          "line": 58,
+          "operation": "v[…]",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownValue",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#ownsFirst",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 3237,
+        "file": "apps/unknown-questions.ts",
+        "line": 53,
+        "start": 3152
+      },
+      "stops": [
+        {
+          "line": 53,
+          "operation": "Object.hasOwn",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownsFirst",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#ownsKey",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 2897,
+        "file": "apps/unknown-questions.ts",
+        "line": 50,
+        "start": 2803
+      },
+      "stops": [
+        {
+          "line": 50,
+          "operation": "Object.hasOwn",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownsKey",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#ownsLength",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 27,
+        "end": 3126,
+        "file": "apps/unknown-questions.ts",
+        "line": 52,
+        "start": 3036
+      },
+      "stops": [
+        {
+          "line": 52,
+          "operation": "Object.hasOwn",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownsLength",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#ownsKey"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#ownsUndefined",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 30,
+        "end": 7850,
+        "file": "apps/unknown-questions.ts",
+        "line": 119,
+        "start": 7789
+      },
+      "stops": [
+        {
+          "line": 119,
+          "operation": "ownsKey",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#ownsKey"
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.ownsUndefined",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#plain",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 15,
+        "end": 6934,
+        "file": "apps/unknown-questions.ts",
+        "line": 107,
+        "start": 6827
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.plain",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isPlainObject"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#recordOf",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 4229,
+        "file": "apps/unknown-questions.ts",
+        "line": 65,
+        "start": 4151
+      },
+      "stops": [
+        {
+          "line": 65,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.recordOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#sameKind",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 1657,
+        "file": "apps/unknown-questions.ts",
+        "line": 25,
+        "start": 1599
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.sameKind",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:trust-54",
+        "a:trust-55"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#someNull",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 6028,
+        "file": "apps/unknown-questions.ts",
+        "line": 92,
+        "start": 5958
+      },
+      "stops": [
+        {
+          "line": 92,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.someNull",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:prototype.standardNames.1",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#NAMES",
+        "v:apps/unknown-questions.ts#hasKey"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#standardNames",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 30,
+        "end": 2724,
+        "file": "apps/unknown-questions.ts",
+        "line": 48,
+        "start": 2658
+      },
+      "stops": [
+        {
+          "line": 48,
+          "operation": "hasKey",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#hasKey"
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.standardNames",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isPlainObject",
+        "v:apps/unknown-questions.ts#plain"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#stillPlain",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 27,
+        "end": 7014,
+        "file": "apps/unknown-questions.ts",
+        "line": 108,
+        "start": 6961
+      },
+      "stops": [
+        {
+          "line": 108,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.stillPlain",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#undefinedArm",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 29,
+        "end": 5225,
+        "file": "apps/unknown-questions.ts",
+        "line": 79,
+        "start": 5158
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.undefinedArm",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/unknown-questions.ts#isIn"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#undefinedIn",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 7605,
+        "file": "apps/unknown-questions.ts",
+        "line": 116,
+        "start": 7554
+      },
+      "stops": [
+        {
+          "line": 116,
+          "operation": "isIn",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": "v:apps/unknown-questions.ts#isIn"
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.undefinedIn",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#unitsAfterReturn",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 33,
+        "end": 5612,
+        "file": "apps/unknown-questions.ts",
+        "line": 83,
+        "start": 5528
+      },
+      "stops": [
+        {
+          "line": 85,
+          "operation": "v",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.unitsAfterReturn",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#unitsOf",
+      "kind": "function",
+      "modelFault": "none",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 24,
+        "end": 4547,
+        "file": "apps/unknown-questions.ts",
+        "line": 70,
+        "start": 4484
+      },
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.unitsOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/unknown-questions.ts#valuesOf",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/unknown-questions.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 3476,
+        "file": "apps/unknown-questions.ts",
+        "line": 55,
+        "start": 3379
+      },
+      "stops": [
+        {
+          "line": 55,
+          "operation": "Object.values",
+          "reasons": [
+            "unsupported"
+          ],
+          "through": null
+        }
+      ],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.UnknownQuestions.valuesOf",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
       "id": "v:apps/visible-fields.ts#unionFields",
       "kind": "function",
       "modelFault": "possible",
@@ -27396,7 +30533,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-48"
+        "a:trust-64"
       ],
       "build": "built",
       "deps": [],
@@ -27454,7 +30591,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-49"
+        "a:trust-65"
       ],
       "build": "built",
       "deps": [
@@ -27538,7 +30675,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-50"
+        "a:trust-66"
       ],
       "build": "built",
       "deps": [],
@@ -27587,7 +30724,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-51"
+        "a:trust-67"
       ],
       "build": "built",
       "deps": [
@@ -27649,7 +30786,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-52"
+        "a:trust-68"
       ],
       "build": "built",
       "deps": [
@@ -27713,7 +30850,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-53"
+        "a:trust-69"
       ],
       "build": "built",
       "deps": [
@@ -27777,7 +30914,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-54"
+        "a:trust-70"
       ],
       "build": "built",
       "deps": [],
@@ -27817,7 +30954,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-55"
+        "a:trust-71"
       ],
       "build": "built",
       "deps": [
@@ -27871,7 +31008,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-56"
+        "a:trust-72"
       ],
       "build": "built",
       "deps": [
@@ -27926,7 +31063,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-57"
+        "a:trust-73"
       ],
       "build": "built",
       "deps": [
@@ -27968,7 +31105,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-58"
+        "a:trust-74"
       ],
       "build": "built",
       "deps": [
@@ -28031,7 +31168,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-59"
+        "a:trust-75"
       ],
       "build": "built",
       "deps": [
@@ -28102,7 +31239,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-60"
+        "a:trust-76"
       ],
       "build": "built",
       "deps": [
@@ -28162,7 +31299,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-61"
+        "a:trust-77"
       ],
       "build": "built",
       "deps": [
@@ -28224,7 +31361,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-62"
+        "a:trust-78"
       ],
       "build": "built",
       "deps": [
@@ -28277,7 +31414,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-63"
+        "a:trust-79"
       ],
       "build": "built",
       "deps": [
@@ -28330,7 +31467,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-64"
+        "a:trust-80"
       ],
       "build": "built",
       "deps": [],
@@ -28370,7 +31507,7 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:trust-65"
+        "a:trust-81"
       ],
       "build": "built",
       "deps": [],
@@ -28618,6 +31755,10 @@
         "tsirHash": "3dff07cff294b41a6ef4c0c123543ccae6bd77a7fddd1b1f95a5c33a62ebd425"
       },
       {
+        "path": "apps/unknown-questions.ts",
+        "tsirHash": "b4a737e7c49eca999262a404e6e48008b4324aef619a495d74bc8f663e0cac7c"
+      },
+      {
         "path": "apps/visible-fields.ts",
         "tsirHash": "9cb9d899d5070e531618de843182b21bed234bc57026b3791d3b932550e82fdd"
       },
@@ -28627,11 +31768,11 @@
       },
       {
         "path": "apps/volume-quote.ts",
-        "tsirHash": "e53ace8d1d2567cf20d10a34d7a052de6c76c3eeeeedb6de454923c740f4f75d"
+        "tsirHash": "3e8b1c4afa43f7373ea6b9b4718769d5ab614d43cfa9ea419f792f6d63fd77a8"
       },
       {
         "path": "apps/workflow-effect-rows.ts",
-        "tsirHash": "ba8308de225f73637b3459d880b0b4d612600b008c4675942dbef868e3ac240a"
+        "tsirHash": "f8c3f28b1d60bf91ce8da5cdd8e67c117decc071a487aadc354a24e69f43633b"
       }
     ],
     "proofLibrary": "TsLeanProofs",
@@ -28643,13 +31784,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 52 modules in fixtures/apps, 335 declaration outcomes (8 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 53 modules in fixtures/apps, 394 declaration outcomes (8 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "52 modules (TSIR tsir/0.20, strict decoder), 399 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "53 modules (TSIR tsir/0.20, strict decoder), 462 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -28674,17 +31815,17 @@
     }
   ],
   "summary": {
-    "built": 399,
-    "declarations": 407,
+    "built": 462,
+    "declarations": 470,
     "declarationsWithProvenTheorems": 253,
-    "extracted": 399,
+    "extracted": 462,
     "extractionRefused": 8,
     "proven": 956,
     "provenNotCompared": 0,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
     "theoremsWithExternalHypotheses": 0,
-    "translated": 399,
+    "translated": 462,
     "translationRefused": 0,
     "unproven": 0
   },
