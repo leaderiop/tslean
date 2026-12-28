@@ -2,6 +2,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { environment } from "../scripts/lib/record-key.mjs"
+import { stepHash } from "../scripts/lib/step-record.mjs"
+import { runEnvironment } from "../scripts/lib/test-record.mjs"
 import { CommandFailure, outputOf, runCommand } from "./support/run-command.mjs"
 
 const NODE = process.execPath
@@ -126,5 +129,27 @@ describe.skipIf(!existsSync("/proc/self/environ"))("what the command had started
     } finally {
       process.kill(left, "SIGKILL")
     }
+  })
+})
+
+describe("what two commands get differs in one variable, and no key of a recorded result holds it (T-P6-506)", () => {
+  const given = (env: Record<string, string | undefined> = process.env): Record<string, string> =>
+    JSON.parse(outputOf(NODE, ["-e", "console.log(JSON.stringify(process.env))"], { env })) as Record<string, string>
+  const names = (env: Record<string, string>, other: Record<string, string>) => Object.keys({ ...env, ...other }).filter((name) => env[name] !== other[name])
+
+  it("the key of a check step is the same, and another variable changes it", () => {
+    const hash = (env: Record<string, string>) => stepHash({ file: "x.mjs", path: import.meta.filename, inputs: { files: [import.meta.filename] } }, { root: dir, env })
+    const [one, two] = [given(), given()]
+    expect(names(one, two)).toEqual(["TSL_TEST_COMMAND"])
+    expect(hash(two)).toBe(hash(one))
+    expect(hash({ ...one, TSL_TEST_COMMANDS: "x" })).not.toBe(hash(one))
+  })
+
+  it("the environment in the key of a test file and of a suite is the same, and the run still gets the variable", () => {
+    const [one, two] = [given(), given()]
+    expect(environment(dir, two)).toEqual(environment(dir, one))
+    expect(environment(dir, runEnvironment(two))).toEqual(environment(dir, runEnvironment(one)))
+    expect(environment(dir, { ...one, TSL_TEST_COMMANDS: "x" })).not.toEqual(environment(dir, one))
+    expect(runEnvironment(one)).toMatchObject({ TSL_TEST_COMMAND: one.TSL_TEST_COMMAND })
   })
 })

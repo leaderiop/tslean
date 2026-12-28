@@ -125,10 +125,16 @@ export const keyScript = () => sha256(readFileSync(import.meta.filename))
 /** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
 export const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|INVOCATION_ID|MOTD_SHOWN)$/
 
+/**
+ * The word by which `tests/support/run-command.mjs` finds what a killed command had started: another one for each command, and only the
+ * helper reads it. No part of `SESSION_ENV`, because a test run without it would leave processes behind.
+ */
+const TEST_COMMAND = "TSL_TEST_COMMAND"
+
 /** The variables of `env` a key holds, the same text in every worktree. */
 export function environment(root, env) {
   return Object.entries(env)
-    .filter(([name, value]) => value !== undefined && !SESSION_ENV.test(name))
+    .filter(([name, value]) => value !== undefined && name !== TEST_COMMAND && !SESSION_ENV.test(name))
     .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].join(":") : value).replaceAll(root, "<root>")])
     .sort(([a], [b]) => (a < b ? -1 : 1))
 }

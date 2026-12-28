@@ -36,8 +36,9 @@ export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 /** The variables that can change what a step computes. Where a step reads a variable outside this list, its `inputs` puts it
  * in `values` or throws when it is set. */
 const ENVIRONMENT = /^(?:TSL_|QADI|NODE_|LEAN|LAKE|ELAN|LD_|GIT_|GO[A-Z]|UV_|Z3|LC_|LANG|TZ$|CI$)/
-/** The TSL_ variables that say how the check is scheduled. Only the runner, the queue, vitest and check-step 10 read them. */
-const SCHEDULING = /^TSL_(?:CHECK_(?:FRESH|JOBS|PROFILE|SLOT_HELD|STEPS_DIR|TRACKERS)|HEAVY_\w+|SLOTS|SLOT_\w+|VITEST_\w+|PARTIAL_OK|MIN_FREE_GB|LEAN_PROBE_CACHE|KNOWN_FAILURES_FILE)$/
+/** The TSL_ variables that say how the check is scheduled. Only the runner, the queue, vitest and check-step 10 read them. `TSL_TEST_COMMAND`
+ * is another word for each command that a test starts (`tests/support/run-command.mjs`), and only the helper reads it, to end what is left. */
+const SCHEDULING = /^TSL_(?:CHECK_(?:FRESH|JOBS|PROFILE|SLOT_HELD|STEPS_DIR|TRACKERS)|HEAVY_\w+|SLOTS|SLOT_\w+|VITEST_\w+|PARTIAL_OK|MIN_FREE_GB|LEAN_PROBE_CACHE|KNOWN_FAILURES_FILE|TEST_COMMAND)$/
 
 /** What the `ts-lean` CLI reads of this repository whatever its arguments: its packages and the installed packages they load. */
 export const TS_LEAN_FILES = Object.freeze([
