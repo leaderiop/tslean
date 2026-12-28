@@ -11,8 +11,6 @@ priority: normal
 depends_on: [T-P6-551]
 human_gate: null
 touches:
-  - "scripts/affected-tests.mjs"
-  - "tests/affected-tests.test.ts"
   - "scripts/check-assumptions.d.mts"
   - "scripts/check-assumptions.mjs"
   - "scripts/check-corpus-sourcemaps.mjs"
@@ -83,7 +81,7 @@ All 25 only start something else and pass its exit code on (52 also searches the
 | 49 | gen-lean-grids | red; but **green** for a grid whose generator is gone | fixed, test |
 | 50 | Lake, module count | red: the count is compared with a fixed number | the shared test |
 | 51, 52, 75, 76 | Lake, check-lean-axioms | red: no sources; but **green** for a Lean file that nothing imports, which is never built. There is none today | guard: `tests/lean-files-are-built.test.ts` |
-| 53 | gen-loop-examples | red; but **green** when the committed file is empty (step 52 then fails) | slice 2 |
+| 53 | gen-loop-examples | red; but **green** when the committed file is empty (step 52 then fails) | T-P6-566 |
 | 60 | tsc | red: tsc refuses a project without files | the shared test |
 | 70 | check-front-hygiene | **green**, "ok" without a number | fixed, test |
 | 71 | check-determinism --tsir | **green**, "0 files passed". It compares two files today | fixed, test |
@@ -93,8 +91,8 @@ All 25 only start something else and pass its exit code on (52 also searches the
 | 78 | check-determinism --lean | red; tests its own comparison | nothing more |
 | 79 | check-corpus-sourcemaps | red while maps are left; **green**, "0 modules", when the goldens are gone too (found by the reviewer; step 74 is red there) | fixed, test |
 | 80 | Lake, check-lean-axioms, one request | red | the shared test |
-| 81 | lean-scenarios | **green**, "0 scenario(s) equal" | slice 2 |
-| 82 | check-lean-seam | **green**, "0 source files" | slice 2 |
+| 81 | lean-scenarios | **green**, "0 scenario(s) equal" | T-P6-566 |
+| 82 | check-lean-seam | **green**, "0 source files" | T-P6-566 |
 | 84 | check-translate-imports | **green**, "0 source files" | fixed, test |
 | 85 | check-extract-callers | red: each entry of its list is stale | nothing more |
 | 90 | check-report-claims | red: wants the intended refutation and a compared counterexample | nothing more |
@@ -107,16 +105,16 @@ None of them is unable to become red.
 | `gen-lean-grids.mjs` | test | above |
 | `check-regeneration.mjs` | removal proposed | it starts `gen-corpus-lean.mjs --check` and nothing else, which step 74 has just done. Steps 74 and 77 and rows 28 and 31 of the merge gate are one check. It costs about a second |
 | the eight grids | nothing | a wrong or lost line changes a committed file (step 49), and Lean checks each `#guard` (step 51). A grid without guards is an error |
-| `drt-mutation.d.mts` | guard, slice 2 | nothing compares the types with what `drt-mutation.mjs` exports; the same for `check-assumptions.d.mts` |
+| `drt-mutation.d.mts` | guard, T-P6-566 | nothing compares the types with what `drt-mutation.mjs` exports; the same for `check-assumptions.d.mts` |
 | `build-tsgoparse.sh` | nothing | run by hand, for the old front end; goes with it in P7 |
 | `fetch-generality.sh` | nothing | run by hand with the network; a wrong checksum stops it |
 | `g3-pack.mjs` | removal proposed, P7 | wrote the evidence of a gate that is closed |
 | `pilot-evidence-pack.mjs` | removal proposed | no other file uses it |
 | `qadi-e043-subcensus.mjs` | removal proposed, with the one above | only that one uses it |
 
-The coordinator decided on the removals, 2026-12-28. **Step 77 with `check-regeneration.mjs`** goes, after it was shown once that the fault it catches makes step 74 red; rows 28 and 31 of the merge gate then name step 74, with a line why it is one check; PROTOCOL only in a plan commit. **`pilot-evidence-pack.mjs` and `qadi-e043-subcensus.mjs`** go if no document tells a reader to run them (`.reports/pilot/EVIDENCE.md` and `E043-SUBCENSUS.md` name them, as what wrote them); what they wrote stays, with the commit that held the script. **`g3-pack.mjs`** stays until P7. All in slice 2.
+The coordinator decided on the removals, 2026-12-28. **Step 77 with `check-regeneration.mjs`** goes, after it was shown once that the fault it catches makes step 74 red; rows 28 and 31 of the merge gate then name step 74, with a line why it is one check; PROTOCOL only in a plan commit. **`pilot-evidence-pack.mjs` and `qadi-e043-subcensus.mjs`** go if no document tells a reader to run them (`.reports/pilot/EVIDENCE.md` and `E043-SUBCENSUS.md` name them, as what wrote them); what they wrote stays, with the commit that held the script. **`g3-pack.mjs`** stays until P7. All in T-P6-566.
 
-Slice 1 is 14, 49, 70, 71, 73, 79, 84, the shared test and the guard for Lean files. Slice 2 is 53, 81, 82, the guard for the types, and the reasons in `affected-tests.mjs`; it waits for T-P6-555, 473, 472 and 515, which hold three of these files.
+This task is slice 1: 14, 49, 70, 71, 73, 79, 84, the shared test and the guard for Lean files. Slice 2 is T-P6-566.
 
 ## Instructions
 1. For each file one of three answers. **Test:** its logic can be wrong and still end green. **Guard:** a small check that it is run, or that it fails on a planted fault. **Nothing:** say who sees a fault in it.
@@ -127,9 +125,10 @@ Slice 1 is 14, 49, 70, 71, 73, 79, 84, the shared test and the guard for Lean fi
 
 ## Acceptance criteria
 - [ ] Each file of the list has its answer with a reason
-- [ ] A new script with no test and no reason is named by a test
 - [ ] Each new test is red on a planted fault
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+"A new script with no test and no reason is named by a test" is a criterion of T-P6-566 now, with instruction 5.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

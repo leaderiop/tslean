@@ -406,6 +406,7 @@ Cases:
 - T-P6-556 — The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring; none is ever missing
 - T-P6-562 — compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed
 - T-P6-557 — Each script that no test names has a test, a guard, or a reason why it needs none (after T-P6-551)
+- T-P6-566 — The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go (after T-P6-557)
 - T-P6-558 — A gate that ran nothing says so, with an exit code that is not green
 
 Found on the way (one line each: the program, what happens, what should happen):
