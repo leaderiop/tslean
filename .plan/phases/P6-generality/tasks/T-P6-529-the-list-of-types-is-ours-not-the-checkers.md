@@ -3,7 +3,7 @@ id: T-P6-529
 title: "The sequence of a module's types, and the fault a refused type names first, do not follow the checker's order"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O1-rev-401
 claimed_at: 2026-12-28T17:55Z
 size: S
@@ -67,9 +67,9 @@ In general a declaration can differ (review of T-P6-504, ab8aa09ce4c03d8c2). Two
 4. The test reverses union members as well as properties, and compares the whole output with its refusals.
 
 ## Acceptance criteria
-- [ ] With properties reversed, and with union members reversed, every fixture project gives the same TSIR, codes and messages; red before the change
-- [ ] Changed goldens and recordings differ in sequence, code or message only, each listed in the handoff
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] With properties reversed, and with union members reversed, every fixture project gives the same TSIR, codes and messages; red before the change
+- [x] Changed goldens and recordings differ in sequence, code or message only, each listed in the handoff
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -96,3 +96,11 @@ In general a declaration can differ (review of T-P6-504, ab8aa09ce4c03d8c2). Two
 - Did: the reviewer's repair (the text of a member is asked once; a function over 400 literals takes 0.76 to 0.80 s of processor time, 0.66 to 0.90 s on T-P6-504). Rebased onto main 0901ad3d0 after gate 2 with T-P6-504, one branch for both: `tsl/T-P6-529-list-of-types`, head 955aea71b7a0ea6791efde61ef05c135b405ff0f.
 - Acceptance: the results of `drt --profile pr`, `verify`, the 53 stale mutants and the quick checks are in the last entry of T-P6-504 on that branch, with the list of the programs that change. All exit 0.
 - Next: `done` by the reviewer for both; then the rebase onto the commit that the leader of the gate (obj-O7) names, after T-P6-565, with the generated files made again there.
+
+### 2026-12-28T21:46Z · obj-O7-rev-421 · claimed → done
+- Verdict: APPROVED, read in full: 3a9b6bf73, the commit that keeps the texts (f96fc3bf6), and the rebased branch at 955aea71b.
+- Looked for a program where the checker's order still shows, with properties and with members reversed: tags, keys and literals that are lone surrogates, two types, classes, enums or modules of one name, texts longer than the checker prints. None found; on the head of T-P6-504 the same harness shows differences.
+- Asked for and done: the text of a member is read once. A union of 400 literals narrowed step by step had cost 1.58 s of processor time against 1.08 s before.
+- Run by me on 3a9b6bf73: `type-order` without the two corpus rows, 39 passed; `tsc` clean. The 660 projects, the corpus rows and the owed runs are the author's (handoff entry of T-P6-504, 2026-12-28T21:45Z).
+- One rebase follows, as in T-P6-504, with the same condition.
+- `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).

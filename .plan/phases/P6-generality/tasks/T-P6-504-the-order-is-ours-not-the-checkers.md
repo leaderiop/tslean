@@ -3,7 +3,7 @@ id: T-P6-504
 title: "The order of the fields and variants of a type comes from the TypeScript checker, and changes with its version"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O1-rev-401
 claimed_at: 2026-12-28T16:33Z
 size: M
@@ -81,10 +81,10 @@ Two reasons why this is more than a golden:
 - Existing tests that have the old order written in them are added to `touches` by name before they are changed.
 
 ## Acceptance criteria
-- [ ] The test of instruction 3, red before
-- [ ] `Object.keys` of a tagged data class: refused, or the same answer as Node's, by a row
-- [ ] Every golden that changes is named, with the reason
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The test of instruction 3, red before
+- [x] `Object.keys` of a tagged data class: refused, or the same answer as Node's, by a row
+- [x] Every golden that changes is named, with the reason
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The move to TypeScript 7.1.2 (T-P6-505).
@@ -133,3 +133,12 @@ Two reasons why this is more than a golden:
   - by this task only, equal but for the order of `types`, `fields` and `variants`: `class-type-positions`, `refused-owner`, `synthesized-names` (front); `derived-field-names`, `field-name-capture`, `generic-nil-alias`, `index-variant-narrowing`, `intersection-narrows-a-field`, `literal-of-unknown-values`, `many-conditional-spreads`, `narrowed-nilable-variant`, `narrowed-to-some-variants`, `predicate-over-a-present-undefined`, `recursive-type-of-another-module`, `schema-tagged-struct`, `tag-of-a-claimed-variant` (translate)
   - by this task only, with a new generated name of a union too: `json-parse-of-a-tag`, `literal-at-a-record`, `member-of-an-undeclared-union`, `subset-of-a-named-union`, `unknown-field-by-union-key`, `tag-of-the-target`, `generic-held-through-a-union`, `constants-of-a-type` (translate)
   - the 15 that T-P6-529 changes, with their causes in its handoff; in `literal-at-a-union` and some others the order of this task comes on top.
+
+### 2026-12-28T21:46Z · obj-O7-rev-421 · claimed → done
+- Verdict: APPROVED, read in full: 1b157153b, its repairs up to 106c92c71, and the rebased branch at 955aea71b (`git range-diff`: 13 of 17 commits equal, the others a joined list, a comment and generated files).
+- The order cannot make a statement false: `JSON.stringify` of a literal is written per call in Node's key order, and `Object.keys` of a direct literal is an external of its own for each order (asked of Lean and Node). Keys of a tagged data class are refused, by a row.
+- Findings, all settled: a base merged from two files followed the file names (repaired); one record in two spellings (T-P6-529); two rows that were missing; literal and computed keys beside a spread.
+- Recordings and goldens compared with main by a script of my own, strict but for the order inside type declarations, the sequence of the types, messages and codes: 44 of 45 equal; the last has one type more (T-P6-529, `StringOrNumber`).
+- By the author, not run again by me: `drt --profile pr`, `verify --gate` (956 PROVEN, 0 not compared), the 53 mutants, the quick checks, the rows of the corpus.
+- One rebase follows, over T-P6-565. The verdict holds if only generated files and context change; the recordings are compared with main again there.
+- `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).
