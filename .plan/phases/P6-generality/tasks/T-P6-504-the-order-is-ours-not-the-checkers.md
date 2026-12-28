@@ -106,3 +106,12 @@ Two reasons why this is more than a golden:
 - Decided: a union alias in a `namespace` goes by name, because it declares no union here (coordinator agreed). An intersection has its fields by name, as the mapper merges it.
 - Open: the sequence of a module's types and which fault is named first still follow the checker, T-P6-529.
 - For T-P6-505: TypeScript 7.1 writes a base in `extends` as a type reference (`typeName`), 7.0 as an expression; `member-order.ts` reads both. The `baseTypes` query failed on 7.1.2, so it is not used.
+
+### 2026-12-28T18:08Z · obj-O1-rev-401 · answers to the review of 1b157153b
+
+- 1, repaired in 5bc89cbff: an interface merged from two files has its fields by name also where the declarations only extend other interfaces, and so has an interface that extends it. `dependsOnFiles` asks whether two declarations of one name, in two files, each lead to a holder. Three rows, each with the two files swapped; two are red before the repair, the third (fields in both files) held already.
+- 2, left to T-P6-529: one record in two spellings. The last paragraph of the section in EL-COMP-018 says so, and the program is in that task.
+- 3: a row for the spread. With `dependsOnFiles` always false 3 rows are red, with `spreadNames` switched off 2.
+- 4: a literal key in brackets keeps its place; the table names a key computed from anything else, which stands at the end.
+- Runs: `type-order` green; 54 goldens and 463 recordings unchanged by the repair; `lower-panic`, `lower-panic-fixtures` and six test files on names and order green, each alone.
+- Still owed: `drt --profile pr` and the stale mutation results, once, after gate 2.
