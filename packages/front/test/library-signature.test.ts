@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -20,6 +20,7 @@ afterAll(() => {
 const project = (files: Readonly<Record<string, string>>, options: Readonly<Record<string, unknown>> = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-library-signature-"))
   scratch.push(dir)
+  if (Object.values(files).some((text) => text.includes('from "effect"'))) symlinkSync(join(import.meta.dirname, "../../../node_modules"), join(dir, "node_modules"))
   const compilerOptions = { target: "ES2025", lib: ["es2025"], strict: true, noUncheckedIndexedAccess: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [], ...options }
   for (const [name, text] of Object.entries({ "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }), ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
@@ -171,6 +172,19 @@ interface String { [Symbol.iterator](): StringIterator<number> }
     const by = e.program.diagnostics.filter((d) => d.code === "TSL-E214").map((d) => `${d.span.line} ${/typed by an iterator that (.+) adds to the library's/.exec(d.message)?.[1]}`)
     expect([...new Set(by)].sort()).toEqual(["1", "12", "2", "3", "5", "6", "7"].map((line) => `${line} own.d.ts`))
     expect(e.outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)).toEqual(["other", "count", "own", "all"].map((name) => `v:a.ts#${name}`))
+  })
+
+  it("a value of a package's own type, which writes its iterator itself, is not touched", async () => {
+    const e = await project({
+      "a.ts": [
+        'import { Effect } from "effect"',
+        "export const pushed = (e: Effect.Effect<number>, xs: readonly Effect.Effect<number>[]): number => { const r = [...xs]; r.push(e); return r.length }",
+        "export const listed = (n: number): number => Array.of(Effect.succeed(n)).length",
+        "",
+      ].join("\n"),
+    })
+    expect(e.program.diagnostics).toEqual([])
+    expect(e.outcomes.map((o) => `${o.decl} ${o.status}`)).toEqual(["v:a.ts#pushed extracted", "v:a.ts#listed extracted"])
   })
 
   it("an added member of a new name has no value, as before", async () => {
