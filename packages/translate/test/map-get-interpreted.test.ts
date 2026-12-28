@@ -9,6 +9,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as N } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -42,7 +43,6 @@ function program(mod: TsirModule, guards: readonly string[]): string {
 
 type Fn = (...args: unknown[]) => unknown
 const S = (x: string): string => `(s ${JSON.stringify(x)})`
-const N = (x: number): string => (Number.isNaN(x) ? "JsNum.nan" : x === Infinity ? "JsNum.posInf" : `(n (${Object.is(x, -0) ? 0 : x}))`)
 const O = <T>(show: (x: T) => string) => (x: T | undefined): string => (x === undefined ? "none" : `(some ${show(x)})`)
 const M = <K, V>(key: (k: K) => string, value: (v: V) => string) => (m: ReadonlyMap<K, V>): string => `⟨[${[...m].map(([k, v]) => `(${key(k)}, ${value(v)})`).join(", ")}]⟩`
 const strKey = (k: string): string => `.str ${S(k)}`

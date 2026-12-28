@@ -3,9 +3,10 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { jsStringTerm, lineCommentText } from "../src/print.ts"
+import { lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -31,8 +32,6 @@ describe("a module constant named like a type alias translates by its value (T-P
     const module = await fixture()
     const node = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, unknown>
     const ns = namespacePrefix(INPUT, DEFAULT_LEAN_ROOT)
-    const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-    const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : num(v as number))
     const guards: string[] = []
     const guard = (label: string, call: string, value: unknown): void => {
       guards.push(`-- ${lineCommentText(label)} — Node: ${lineCommentText(JSON.stringify(value))}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(value)}) | _ => false)`)
@@ -43,11 +42,11 @@ describe("a module constant named like a type alias translates by its value (T-P
     }
     const call = node as Record<string, (...args: unknown[]) => unknown>
     for (const n of [-2, 0, 1, 5]) {
-      guard(`useT(${n})`, `(${ns}.useT (ε := Empty) ${num(n)})`, call.useT!(n))
-      guard(`useU(${n})`, `(${ns}.useU (ε := Empty) ${num(n)})`, call.useU!(n))
-      guard(`roundT(${n})`, `(${ns}.roundT (ε := Empty) ${num(n)})`, call.roundT!(n))
+      guard(`useT(${n})`, `(${ns}.useT (ε := Empty) ${term(n)})`, call.useT!(n))
+      guard(`useU(${n})`, `(${ns}.useU (ε := Empty) ${term(n)})`, call.useU!(n))
+      guard(`roundT(${n})`, `(${ns}.roundT (ε := Empty) ${term(n)})`, call.roundT!(n))
     }
-    for (const s of ["", "a", "i"]) guard(`useI(${JSON.stringify(s)})`, `(${ns}.useI (ε := Empty) ${jsStringTerm(s)})`, call.useI!(s))
+    for (const s of ["", "a", "i"]) guard(`useI(${JSON.stringify(s)})`, `(${ns}.useI (ε := Empty) ${term(s)})`, call.useI!(s))
     expect(guards.length).toBe(3 + 4 * 3 + 3)
     const emitted = moduleText(module).join("\n")
     expect(emitted).not.toMatch(/TSL-E\d\d\d/)

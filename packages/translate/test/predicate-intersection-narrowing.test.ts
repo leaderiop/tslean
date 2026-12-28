@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { inWords, leanTerm, numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -23,24 +23,7 @@ const recorded = recordings(import.meta.url)
 const REL = "packages/front/test/fixtures/predicate-intersection-narrowing/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/predicate-intersection-narrowing/tsconfig.json"
 
-type Kind = "num" | "str" | "bool" | "OutAlt" | "Shape" | "Res" | "Holder" | "Rich" | "Opt" | "Outer"
-
-const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly result: Kind }>> = {
-  isRich: { param: "OutAlt", result: "bool" },
-  richData: { param: "OutAlt", result: "num" },
-  richTag: { param: "OutAlt", result: "str" },
-  altControl: { param: "OutAlt", result: "num" },
-  isLabelledCircle: { param: "Shape", result: "bool" },
-  circleR: { param: "Shape", result: "num" },
-  shapeControl: { param: "Shape", result: "num" },
-  isGood: { param: "Res", result: "bool" },
-  goodData: { param: "Res", result: "num" },
-  resControl: { param: "Res", result: "num" },
-  holderData: { param: "Holder", result: "num" },
-  takesRich: { param: "Rich", result: "num" },
-  hasV: { param: "Opt", result: "bool" },
-  nested: { param: "Outer", result: "num" },
-}
+const EMITTED = ["isRich", "richData", "richTag", "altControl", "isLabelledCircle", "circleR", "shapeControl", "isGood", "goodData", "resControl", "holderData", "takesRich", "hasV", "nested"]
 
 const REFUSED = ["circleLabel", "goodMeta", "holderExtra", "holderWhole", "maybeHolderData", "maybeRich", "optV", "rich", "richBack", "richChain", "richWhole"]
 
@@ -60,42 +43,17 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-const scalar = (x: unknown): string => (typeof x === "number" ? num(x) : typeof x === "boolean" ? String(x) : str(x as string))
-
-const UNIONS: Readonly<Record<string, { readonly name: string; readonly tagField: string }>> = {
-  OutAlt: { name: "Union_OutAlt", tagField: "_tag" },
-  Shape: { name: "Union_Shape", tagField: "kind" },
-  Res: { name: "Union_Res", tagField: "success" },
+/** The function of the module that a row runs. */
+function functionNamed(mod: TsirModule, name: string): TsirFunction {
+  const fn = mod.functions.find((f) => f.name === name)
+  if (fn === undefined) throw new Error(`no function ${name}`)
+  return fn
 }
 
-/** The Lean term of a Node value of `kind` (a record argument is elaborated against the parameter's type). */
-function term(kind: Kind, v: unknown): string {
-  const o = v as Record<string, unknown>
-  switch (kind) {
-    case "num":
-    case "str":
-    case "bool":
-      return scalar(v)
-    case "Holder":
-      return `{ inner := ${term("OutAlt", o["inner"])} }`
-    case "Opt":
-      return o["_tag"] === "Some" ? `(Union_Opt.Some { v := ${o["v"] === undefined ? "none" : `some ${num(o["v"] as number)}`} })` : "(Union_Opt.None {})"
-    case "Outer":
-      return o["_tag"] === "A" ? `(Union_Outer.A { inner := ${term("OutAlt", o["inner"])} })` : "(Union_Outer.B {})"
-    case "Rich":
-      return `{ ${Object.entries(o).map(([k, x]) => `${k} := ${scalar(x)}`).join(", ")} }`
-    default: {
-      const union = UNIONS[kind] as { readonly name: string; readonly tagField: string }
-      const fields = Object.entries(o).filter(([k]) => k !== union.tagField)
-      return `(${union.name}.${String(o[union.tagField])} { ${fields.map(([k, x]) => `${k} := ${scalar(x)}`).join(", ")} })`
-    }
-  }
-}
-
-function guardFor(row: { readonly fn: string; readonly arg: unknown }, node: unknown): string {
-  const signature = SIGNATURES[row.fn] as { readonly param: Kind; readonly result: Kind }
-  const call = `(${row.fn} (ε := Empty) ${term(signature.param, row.arg)})`
-  return `-- ${row.fn}(${JSON.stringify(row.arg)}) — Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (.ok v) => v == ${term(signature.result, node)} | _ => false)`
+function guardFor(mod: TsirModule, row: { readonly fn: string; readonly arg: unknown }, node: unknown): string {
+  const fn = functionNamed(mod, row.fn)
+  const call = `(${row.fn} (ε := Empty) ${leanTerm(row.arg, fn.params[0]!.type, mod)})`
+  return `-- ${row.fn}(${inWords(row.arg)}) — Node: ${inWords(node)}\n#guard (match ${call}.run with | some (.ok v) => v == ${leanTerm(node, fn.result, mod)} | _ => false)`
 }
 
 async function extracted(): Promise<TsirModule> {
@@ -108,7 +66,7 @@ type Fn = (...args: unknown[]) => unknown
 describe("a union narrowed by a type predicate to an intersection with an extra record (T-P6-42)", () => {
   it("member-field reads are emitted through the union's `tsAs_<tag>`, never projected on the union value", async () => {
     const emitted = moduleText(await extracted()).join("\n")
-    for (const fn of Object.keys(SIGNATURES)) expect(emitted, fn).toMatch(new RegExp(`^def ${fn} `, "m"))
+    for (const fn of EMITTED) expect(emitted, fn).toMatch(new RegExp(`^def ${fn} `, "m"))
     expect(emitted.match(/^-- TSL-E\d+: function \w+/gm)).toEqual(REFUSED.map((fn) => `-- TSL-E500: function ${fn}`))
     expect(emitted).toMatch(/def richData [^\n]*\n(?:[^\n]*\n)*? *let u_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_OutAlt\.tsAs_Ok u\)\.getDM/)
     expect(emitted).toMatch(/def circleR [^\n]*\n(?:[^\n]*\n)*? *let s_circle_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_Shape\.tsAs_circle s\)\.getDM/)
@@ -155,7 +113,7 @@ describe("a union narrowed by a type predicate to an intersection with an extra 
   it("the module elaborates and every emitted row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(row.arg)))
+    const guards = ROWS.map((row) => guardFor(mod, row, (exports[row.fn] as Fn)(row.arg)))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "PredicateIntersectionNarrowingProbe" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -164,7 +122,7 @@ describe("a union narrowed by a type predicate to an intersection with an extra 
   it("control: a guard asserting a wrong result is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await extracted()
     // `richData({ _tag: "Ok", data: 7 })` is 7 in Node; claiming 0 (the other branch) must fail.
-    const wrong = `#guard (match (richData (ε := Empty) ${term("OutAlt", { _tag: "Ok", data: 7 })}).run with | some (.ok v) => v == ${num(0)} | _ => false)`
+    const wrong = `#guard (match (richData (ε := Empty) ${leanTerm({ _tag: "Ok", data: 7 }, functionNamed(mod, "richData").params[0]!.type, mod)}).run with | some (.ok v) => v == ${num(0)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "PredicateIntersectionNarrowingControl" })
     expectRejected(result, FALSE_GUARD)
   })

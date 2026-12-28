@@ -1,12 +1,12 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { inWords, leanTerm, numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -20,21 +20,6 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/union-narrowing-paths"
 const REL = `${DIR}/input.ts`
 const TSCONFIG = `${DIR}/tsconfig.json`
-
-type Kind = "O" | "B" | "P" | "Q" | "H" | "M"
-
-const SIGNATURES: Readonly<Record<string, Kind>> = {
-  pa: "O",
-  pb: "O",
-  pIf: "O",
-  passOn: "O",
-  ba: "B",
-  bb: "B",
-  deep: "P",
-  deepBool: "Q",
-  nested: "H",
-  maybe: "M",
-}
 
 const RS: readonly Record<string, unknown>[] = [{ _tag: "Ok", data: 5 }, { _tag: "Ok", data: -3 }, { _tag: "Err", error: "bad" }, { _tag: "Err", error: "" }]
 const SS: readonly Record<string, unknown>[] = [{ success: true, data: 9 }, { success: false, error: "oops" }]
@@ -52,35 +37,17 @@ const ROWS: { readonly fn: string; readonly arg: unknown }[] = [
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
-function r(v: Record<string, unknown>): string {
-  return v["_tag"] === "Ok" ? `(Union_R.Ok { data := ${num(v["data"] as number)} })` : `(Union_R.Err { error := ${str(v["error"] as string)} })`
-}
-function s(v: Record<string, unknown>): string {
-  return v["success"] === true ? `(Union_S.true { data := ${num(v["data"] as number)} })` : `(Union_S.false { error := ${str(v["error"] as string)} })`
-}
-
-function term(kind: Kind, v: unknown): string {
-  const o = v as Record<string, unknown>
-  const at = (k: string): Record<string, unknown> => o[k] as Record<string, unknown>
-  switch (kind) {
-    case "O":
-      return `({ inner := ${r(at("inner"))}, z := ${num(o["z"] as number)} } : Record_O)`
-    case "B":
-      return `({ inner := ${s(at("inner"))}, z := ${num(o["z"] as number)} } : Record_B)`
-    case "P":
-      return `({ mid := ${term("O", o["mid"])}, w := ${num(o["w"] as number)} } : Record_P)`
-    case "Q":
-      return `({ mid := ${term("B", o["mid"])} } : Record_Q)`
-    case "H":
-      return at("t")["_tag"] === "Some" ? `({ t := Union_T.Some { value := ${r(at("t")["value"] as Record<string, unknown>)} } } : Record_H)` : "({ t := Union_T.None {} } : Record_H)"
-    case "M":
-      return `({ inner := ${o["inner"] === undefined ? "none" : `(some ${r(at("inner"))})`}, z := ${num(o["z"] as number)} } : Record_M)`
-  }
+/** The function of the module that a row runs. */
+function functionNamed(mod: TsirModule, name: string): TsirFunction {
+  const fn = mod.functions.find((f) => f.name === name)
+  if (fn === undefined) throw new Error(`no function ${name}`)
+  return fn
 }
 
-function guardFor(row: { readonly fn: string; readonly arg: unknown }, node: number): string {
-  const call = `(${row.fn} (ε := Empty) ${term(SIGNATURES[row.fn] as Kind, row.arg)})`
-  return `-- ${row.fn}(${JSON.stringify(row.arg)}) — Node: ${node}\n#guard (match ${call}.run with | some (.ok v) => v == ${num(node)} | _ => false)`
+function guardFor(mod: TsirModule, row: { readonly fn: string; readonly arg: unknown }, node: unknown): string {
+  const fn = functionNamed(mod, row.fn)
+  const call = `(${row.fn} (ε := Empty) ${leanTerm(row.arg, fn.params[0]!.type, mod)})`
+  return `-- ${row.fn}(${inWords(row.arg)}) — Node: ${inWords(node)}\n#guard (match ${call}.run with | some (.ok v) => v == ${leanTerm(node, fn.result, mod)} | _ => false)`
 }
 
 async function extracted(): Promise<TsirModule> {
@@ -126,7 +93,7 @@ describe("a union value narrowed through a property path is read through its var
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(row.arg)))
+    const guards = ROWS.map((row) => guardFor(mod, row, (exports[row.fn] as Fn)(row.arg)))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "UnionNarrowingPathsProbe" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -135,7 +102,7 @@ describe("a union value narrowed through a property path is read through its var
   it("control: a guard asserting the other variant's result is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await extracted()
     // `pa({ inner: { _tag: "Ok", data: 5 }, z: 7 })` is 5 in Node; claiming the `else` branch's `o.z` (7) must fail.
-    const wrong = `#guard (match (pa (ε := Empty) ${term("O", { inner: { _tag: "Ok", data: 5 }, z: 7 })}).run with | some (.ok v) => v == ${num(7)} | _ => false)`
+    const wrong = `#guard (match (pa (ε := Empty) ${leanTerm({ inner: { _tag: "Ok", data: 5 }, z: 7 }, functionNamed(mod, "pa").params[0]!.type, mod)}).run with | some (.ok v) => v == ${num(7)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "UnionNarrowingPathsControl" })
     expectRejected(result, FALSE_GUARD)
   })

@@ -8,7 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -134,7 +134,7 @@ describe("a constant that calls a hoisted function declared below it is a value 
       ...(["A", "B", "BASE", "C", "D", "E"] as const).map((name) => `-- ${name} — Node: ${JSON.stringify(e[name])}\n#guard decide (${name} = ${num(e[name] as number)})`),
       `-- F — Node: ${JSON.stringify(e["F"])}\n#guard decide (F.lo = ${num((e["F"] as { lo: number }).lo)}) && decide (F.hi = ${num((e["F"] as { hi: number }).hi)})`,
       `-- G — Node: ${String(e["G"])}\n#guard decide (G = none)`,
-      `-- H — Node: ${JSON.stringify(e["H"])}\n#guard decide (H = TsLean.JsString.ofUtf16 ${JSON.stringify(e["H"])})`,
+      `-- H — Node: ${JSON.stringify(e["H"])}\n#guard decide (H = ${stringTerm(e["H"] as string)})`,
     ]
     expect(e["G"]).toBeUndefined()
     await elaborates(mod, guards)

@@ -7,6 +7,7 @@ import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -39,7 +40,6 @@ const functionsOf = (mod: TsirModule, node: Exports): readonly { readonly fn: st
   mod.functions.filter((f) => typeof node[f.name] === "function").map((f) => ({ fn: f.name, bool: f.params[0]!.type.k === "bool" }))
 const constantsOf = (node: Exports): readonly string[] => Object.keys(node).filter((n) => typeof node[n] === "string")
 
-const term = (v: unknown): string => (typeof v === "string" ? `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})` : String(v))
 const linesOf = (mod: TsirModule, guards: readonly string[]): readonly string[] =>
   [HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n").split("\n")
 

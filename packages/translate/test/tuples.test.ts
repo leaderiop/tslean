@@ -10,7 +10,7 @@ import { REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import * as js from "./fixtures/tuples/input.ts"
-import { numberTerm, optionTerm, stringTerm as str } from "./support/value-printer.ts"
+import { leanTerm, numberTerm } from "./support/value-printer.ts"
 
 /** T-CHK-06 / T-P0-67: a fixed tuple is the right-nested product `A × B × C` in Lean and an array in JavaScript, so
  * every position where a tuple-typed value reaches the translator is either MODELLED (the emitted Lean elaborates and
@@ -33,29 +33,6 @@ const DIR = "packages/translate/test/fixtures/tuples"
 const INPUT = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
 
-// ---------------------------------------------------------------------------
-// Lean values of the JavaScript ones
-// ---------------------------------------------------------------------------
-
-const bool = (b: boolean): string => (b ? "true" : "false")
-
-type Enc = (v: never) => string
-const N = numberTerm as Enc
-const S = str as Enc
-const B = bool as Enc
-/** A tuple: the right-nested product; a one-member tuple is its member (`leanType`). */
-const T = (...members: readonly Enc[]): Enc => ((v: readonly never[]) => (members.length === 1 ? members[0]!(v[0]!) : `(${members.map((m, i) => m(v[i]!)).join(", ")})`)) as unknown as Enc
-const L = (member: Enc, type: string): Enc => ((v: readonly never[]) => `([${v.map((x) => member(x)).join(", ")}] : List ${type})`) as unknown as Enc
-const O = (member: Enc, type: string): Enc => ((v: unknown) => (v === undefined ? `(${optionTerm(v)} : Option ${type})` : `(some ${member(v as never)})`)) as unknown as Enc
-const R = (fields: readonly (readonly [string, Enc])[], type: string): Enc =>
-  ((v: Record<string, never>) => `({ ${fields.map(([name, e]) => `${name} := ${e(v[name]!)}`).join(", ")} } : ${type})`) as unknown as Enc
-
-const PAIR = T(N, S)
-const TRIPLE = T(N, S, B)
-const QUAD = T(N, S, B, N)
-const POINT = R([["x", N], ["y", N]], "Record_Point")
-const BOX = R([["pair", PAIR], ["label", S]], "Record_Box")
-
 const NUMS: readonly number[] = [0, -0, 1, -1, 7, NaN, Infinity, -Infinity]
 const STRS: readonly string[] = ["", "a", "😀", "\ud800", "x\u0000y"]
 
@@ -70,92 +47,99 @@ const NUM_LISTS: readonly (readonly number[])[] = [[], [0], [1, 2, 3], [NaN, 1],
 
 interface Row {
   readonly fn: string
-  /** The argument encoders and the result encoder (`undefined`: the function throws for some rows). */
-  readonly args: readonly Enc[]
-  readonly result: Enc
   readonly inputs: readonly (readonly unknown[])[]
 }
 
 const ROWS: readonly Row[] = [
   // 1. reads with a literal in-range index: the projections `.1`, `.2.1`, `.2.2`, ...
-  { fn: "first", args: [PAIR], result: N, inputs: PAIRS.map((p) => [p]) },
-  { fn: "second", args: [PAIR], result: S, inputs: PAIRS.map((p) => [p]) },
-  { fn: "firstMutable", args: [PAIR], result: N, inputs: PAIRS.map((p) => [p]) },
-  { fn: "third", args: [TRIPLE], result: B, inputs: TRIPLES.map((p) => [p]) },
-  { fn: "middle", args: [QUAD], result: S, inputs: QUADS.map((p) => [p]) },
-  { fn: "last", args: [QUAD], result: N, inputs: QUADS.map((p) => [p]) },
-  { fn: "nestedInner", args: [T(PAIR, B)], result: S, inputs: NESTED.map((p) => [p]) },
-  { fn: "nestedOuter", args: [T(PAIR, B)], result: B, inputs: NESTED.map((p) => [p]) },
-  { fn: "aliasFirst", args: [PAIR], result: N, inputs: PAIRS.map((p) => [p]) },
+  { fn: "first", inputs: PAIRS.map((p) => [p]) },
+  { fn: "second", inputs: PAIRS.map((p) => [p]) },
+  { fn: "firstMutable", inputs: PAIRS.map((p) => [p]) },
+  { fn: "third", inputs: TRIPLES.map((p) => [p]) },
+  { fn: "middle", inputs: QUADS.map((p) => [p]) },
+  { fn: "last", inputs: QUADS.map((p) => [p]) },
+  { fn: "nestedInner", inputs: NESTED.map((p) => [p]) },
+  { fn: "nestedOuter", inputs: NESTED.map((p) => [p]) },
+  { fn: "aliasFirst", inputs: PAIRS.map((p) => [p]) },
   // 3. `.length` is the constant arity
-  { fn: "arity1", args: [T(N)], result: N, inputs: SINGLES.map((p) => [p]) },
-  { fn: "arity2", args: [PAIR], result: N, inputs: PAIRS.map((p) => [p]) },
-  { fn: "arity3", args: [TRIPLE], result: N, inputs: TRIPLES.map((p) => [p]) },
-  { fn: "aliasLength", args: [PAIR], result: N, inputs: PAIRS.map((p) => [p]) },
+  { fn: "arity1", inputs: SINGLES.map((p) => [p]) },
+  { fn: "arity2", inputs: PAIRS.map((p) => [p]) },
+  { fn: "arity3", inputs: TRIPLES.map((p) => [p]) },
+  { fn: "aliasLength", inputs: PAIRS.map((p) => [p]) },
   // 4. tuple literals under a tuple contextual type
-  { fn: "mkPair", args: [N, S], result: PAIR, inputs: NUMS.flatMap((n) => STRS.map((s) => [n, s])) },
-  { fn: "mkAlias", args: [N, S], result: PAIR, inputs: NUMS.flatMap((n) => STRS.map((s) => [n, s])) },
-  { fn: "mkTriple", args: [N, S, B], result: TRIPLE, inputs: NUMS.flatMap((n) => [[n, "a", true], [n, "\ud800", false]]) },
-  { fn: "mkNested", args: [N, S], result: T(PAIR, B), inputs: NUMS.flatMap((n) => STRS.map((s) => [n, s])) },
-  { fn: "mkSingle", args: [N], result: T(N), inputs: NUMS.map((n) => [n]) },
+  { fn: "mkPair", inputs: NUMS.flatMap((n) => STRS.map((s) => [n, s])) },
+  { fn: "mkAlias", inputs: NUMS.flatMap((n) => STRS.map((s) => [n, s])) },
+  { fn: "mkTriple", inputs: NUMS.flatMap((n) => [[n, "a", true], [n, "\ud800", false]]) },
+  { fn: "mkNested", inputs: NUMS.flatMap((n) => STRS.map((s) => [n, s])) },
+  { fn: "mkSingle", inputs: NUMS.map((n) => [n]) },
   // 5. a tuple parameter, result, local, record field, list member, option member, loop-carried local
-  { fn: "swap", args: [PAIR], result: T(S, N), inputs: PAIRS.map((p) => [p]) },
-  { fn: "identityPair", args: [PAIR], result: PAIR, inputs: PAIRS.map((p) => [p]) },
-  { fn: "boxFirst", args: [BOX], result: N, inputs: PAIRS.map((p) => [{ pair: p, label: "L" }]) },
-  { fn: "boxSecond", args: [BOX], result: S, inputs: PAIRS.map((p) => [{ pair: p, label: "L" }]) },
-  { fn: "mkBox", args: [N, S, S], result: BOX, inputs: PAIRS.map((p) => [p[0], p[1], "\ud800"]) },
-  { fn: "withBoxPair", args: [BOX, PAIR], result: BOX, inputs: PAIRS.map((p, i) => [{ pair: PAIRS[(i + 1) % PAIRS.length], label: "keep" }, p]) },
-  { fn: "listOfPairs", args: [L(PAIR, "(JsNum × JsString)")], result: N, inputs: LISTS_OF_PAIRS.map((p) => [p]) },
-  { fn: "pairsToLabels", args: [L(PAIR, "(JsNum × JsString)")], result: L(S, "JsString"), inputs: LISTS_OF_PAIRS.map((p) => [p]) },
-  { fn: "pairsMake", args: [L(N, "JsNum")], result: L(T(N, N), "(JsNum × JsNum)"), inputs: NUM_LISTS.map((p) => [p]) },
-  { fn: "sliceOfPairs", args: [L(T(N, N), "(JsNum × JsNum)")], result: N, inputs: LISTS_OF_NUM_PAIRS.map((p) => [p]) },
-  { fn: "lengthOfPairs", args: [L(T(N, N), "(JsNum × JsNum)")], result: N, inputs: LISTS_OF_NUM_PAIRS.map((p) => [p]) },
-  { fn: "optionalPair", args: [O(PAIR, "(JsNum × JsString)")], result: N, inputs: [[undefined], ...PAIRS.map((p) => [p])] },
-  { fn: "tupleOrDefault", args: [O(PAIR, "(JsNum × JsString)")], result: PAIR, inputs: [[undefined], ...PAIRS.map((p) => [p])] },
-  { fn: "optElem", args: [N, B], result: T(O(N, "JsNum"), S), inputs: NUMS.flatMap((n) => [[n, true], [n, false]]) },
-  { fn: "readOptElem", args: [T(O(N, "JsNum"), S)], result: N, inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, "\ud800"]], [[-0, ""]]] },
-  { fn: "readOptElemDirect", args: [T(O(N, "JsNum"), S)], result: O(N, "JsNum"), inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, "\ud800"]], [[-0, ""]]] },
-  { fn: "recordMember", args: [T(POINT, S)], result: N, inputs: [[[{ x: 1, y: 2 }, "a"]], [[{ x: 0, y: -0 }, ""]], [[{ x: NaN, y: 1 }, "\ud800"]], [[{ x: 5, y: 6 }, "😀"]]] },
-  { fn: "mkRecordMember", args: [N, N], result: T(POINT, S), inputs: [[1, 2], [0, -0], [NaN, 1], [7, Infinity]] },
-  { fn: "foldPairs", args: [L(N, "JsNum")], result: T(N, N), inputs: NUM_LISTS.map((p) => [p]) },
-  { fn: "letRead", args: [PAIR], result: S, inputs: PAIRS.map((p) => [p]) },
-  { fn: "condRead", args: [T(N, N), B], result: N, inputs: [[[1, 2], true], [[1, 2], false], [[NaN, -0], false], [[0, 9], true], [[-1, Infinity], false]] },
-  { fn: "logicRead", args: [T(N, N)], result: B, inputs: [[[1, 2]], [[0, 2]], [[2, 0]], [[-1, -1]], [[1, 1]]] },
-  { fn: "tupleTruthy", args: [PAIR], result: N, inputs: PAIRS.map((p) => [p]) },
-  { fn: "pairInLambda", args: [N], result: N, inputs: NUMS.map((n) => [n]) },
+  { fn: "swap", inputs: PAIRS.map((p) => [p]) },
+  { fn: "identityPair", inputs: PAIRS.map((p) => [p]) },
+  { fn: "boxFirst", inputs: PAIRS.map((p) => [{ pair: p, label: "L" }]) },
+  { fn: "boxSecond", inputs: PAIRS.map((p) => [{ pair: p, label: "L" }]) },
+  { fn: "mkBox", inputs: PAIRS.map((p) => [p[0], p[1], "\ud800"]) },
+  { fn: "withBoxPair", inputs: PAIRS.map((p, i) => [{ pair: PAIRS[(i + 1) % PAIRS.length], label: "keep" }, p]) },
+  { fn: "listOfPairs", inputs: LISTS_OF_PAIRS.map((p) => [p]) },
+  { fn: "pairsToLabels", inputs: LISTS_OF_PAIRS.map((p) => [p]) },
+  { fn: "pairsMake", inputs: NUM_LISTS.map((p) => [p]) },
+  { fn: "sliceOfPairs", inputs: LISTS_OF_NUM_PAIRS.map((p) => [p]) },
+  { fn: "lengthOfPairs", inputs: LISTS_OF_NUM_PAIRS.map((p) => [p]) },
+  { fn: "optionalPair", inputs: [[undefined], ...PAIRS.map((p) => [p])] },
+  { fn: "tupleOrDefault", inputs: [[undefined], ...PAIRS.map((p) => [p])] },
+  { fn: "optElem", inputs: NUMS.flatMap((n) => [[n, true], [n, false]]) },
+  { fn: "readOptElem", inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, "\ud800"]], [[-0, ""]]] },
+  { fn: "readOptElemDirect", inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, "\ud800"]], [[-0, ""]]] },
+  { fn: "recordMember", inputs: [[[{ x: 1, y: 2 }, "a"]], [[{ x: 0, y: -0 }, ""]], [[{ x: NaN, y: 1 }, "\ud800"]], [[{ x: 5, y: 6 }, "😀"]]] },
+  { fn: "mkRecordMember", inputs: [[1, 2], [0, -0], [NaN, 1], [7, Infinity]] },
+  { fn: "foldPairs", inputs: NUM_LISTS.map((p) => [p]) },
+  { fn: "letRead", inputs: PAIRS.map((p) => [p]) },
+  { fn: "condRead", inputs: [[[1, 2], true], [[1, 2], false], [[NaN, -0], false], [[0, 9], true], [[-1, Infinity], false]] },
+  { fn: "logicRead", inputs: [[[1, 2]], [[0, 2]], [[2, 0]], [[-1, -1]], [[1, 1]]] },
+  { fn: "tupleTruthy", inputs: PAIRS.map((p) => [p]) },
+  { fn: "pairInLambda", inputs: NUMS.map((n) => [n]) },
   // F1: a NARROWED read of an optional member unwraps the projection (`undefined`, `NaN`, `-0` and `""` members agree with Node)
-  { fn: "narrowOptFirst", args: [T(O(N, "JsNum"), S)], result: N, inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, "\ud800"]], [[-0, ""]], [[Infinity, "x"]]] },
-  { fn: "narrowOptSecond", args: [T(S, O(N, "JsNum"))], result: N, inputs: [[["a", undefined]], [["", 5]], [["x", NaN]], [["y", -0]], [["z", -Infinity]]] },
-  { fn: "narrowOptString", args: [T(N, O(S, "JsString"))], result: N, inputs: [[[1, undefined]], [[2, ""]], [[3, "abc"]], [[4, "😀"]], [[5, "\ud800"]]] },
-  { fn: "narrowOptRecord", args: [T(N, O(POINT, "Record_Point"))], result: N, inputs: [[[1, undefined]], [[2, { x: 3, y: 4 }]], [[3, { x: 0, y: -0 }]], [[4, { x: NaN, y: 1 }]]] },
-  { fn: "narrowOptTuple", args: [T(N, O(PAIR, "(JsNum × JsString)"))], result: N, inputs: [[[1, undefined]], [[2, [3, "a"]]], [[3, [-0, ""]]], [[4, [NaN, "x"]]]] },
-  { fn: "narrowOptSingle", args: [T(O(N, "JsNum"))], result: N, inputs: [[[undefined]], [[1]], [[NaN]], [[-0]], [[Infinity]]] },
-  { fn: "narrowOptConst", args: [T(N, O(N, "JsNum"))], result: N, inputs: [[[1, undefined]], [[2, 5]], [[3, NaN]], [[4, -0]]] },
-  { fn: "narrowOptNested", args: [T(N, T(O(N, "JsNum"), S))], result: N, inputs: [[[1, [undefined, "a"]]], [[2, [3, "b"]]], [[3, [NaN, ""]]], [[4, [-0, "x"]]]] },
-  { fn: "narrowOptKept", args: [T(O(N, "JsNum"), S)], result: O(N, "JsNum"), inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
-  { fn: "narrowOptNilRead", args: [T(O(N, "JsNum"), S)], result: N, inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
-  { fn: "narrowOptNilResult", args: [T(O(N, "JsNum"), S)], result: O(N, "JsNum"), inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
-  { fn: "narrowOptEq", args: [T(O(N, "JsNum"), O(N, "JsNum"))], result: B, inputs: [[[undefined, undefined]], [[1, undefined]], [[undefined, 2]], [[NaN, -0]], [[0, 0]]] },
+  { fn: "narrowOptFirst", inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, "\ud800"]], [[-0, ""]], [[Infinity, "x"]]] },
+  { fn: "narrowOptSecond", inputs: [[["a", undefined]], [["", 5]], [["x", NaN]], [["y", -0]], [["z", -Infinity]]] },
+  { fn: "narrowOptString", inputs: [[[1, undefined]], [[2, ""]], [[3, "abc"]], [[4, "😀"]], [[5, "\ud800"]]] },
+  { fn: "narrowOptRecord", inputs: [[[1, undefined]], [[2, { x: 3, y: 4 }]], [[3, { x: 0, y: -0 }]], [[4, { x: NaN, y: 1 }]]] },
+  { fn: "narrowOptTuple", inputs: [[[1, undefined]], [[2, [3, "a"]]], [[3, [-0, ""]]], [[4, [NaN, "x"]]]] },
+  { fn: "narrowOptSingle", inputs: [[[undefined]], [[1]], [[NaN]], [[-0]], [[Infinity]]] },
+  { fn: "narrowOptConst", inputs: [[[1, undefined]], [[2, 5]], [[3, NaN]], [[4, -0]]] },
+  { fn: "narrowOptNested", inputs: [[[1, [undefined, "a"]]], [[2, [3, "b"]]], [[3, [NaN, ""]]], [[4, [-0, "x"]]]] },
+  { fn: "narrowOptKept", inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
+  { fn: "narrowOptNilRead", inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
+  { fn: "narrowOptNilResult", inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
+  { fn: "narrowOptEq", inputs: [[[undefined, undefined]], [[1, undefined]], [[undefined, 2]], [[NaN, -0]], [[0, 0]]] },
 ]
 
 /** Rows that THROW (row 13 and the member evaluation order of a tuple literal): the thrown value is compared as JSON text. */
-const THROWING: readonly { readonly fn: string; readonly args: readonly Enc[]; readonly inputs: readonly (readonly unknown[])[] }[] = [
-  { fn: "orderBoth", args: [N, N], inputs: [[1, 2], [2, 1], [0, 5], [-3, 4]] },
-  { fn: "orderCond", args: [B, N, N], inputs: [[true, 1, 2], [false, 1, 2], [true, 7, 8], [false, 7, 8]] },
-  { fn: "orderLater", args: [B, N, N], inputs: [[true, 1, 2], [false, 1, 2], [true, 7, 8], [false, 7, 8]] },
-  { fn: "orderTriple", args: [N, N, N], inputs: [[1, 2, 3], [3, 2, 1], [0, 9, 4]] },
+const THROWING: readonly Row[] = [
+  { fn: "orderBoth", inputs: [[1, 2], [2, 1], [0, 5], [-3, 4]] },
+  { fn: "orderCond", inputs: [[true, 1, 2], [false, 1, 2], [true, 7, 8], [false, 7, 8]] },
+  { fn: "orderLater", inputs: [[true, 1, 2], [false, 1, 2], [true, 7, 8], [false, 7, 8]] },
+  { fn: "orderTriple", inputs: [[1, 2, 3], [3, 2, 1], [0, 9, 4]] },
 ]
 
+/** The function of the module that a row runs. */
+function functionNamed(mod: TsirModule, name: string): TsirModule["functions"][number] {
+  const fn = mod.functions.find((f) => f.name === name)
+  if (fn === undefined) throw new Error(`no function ${name}`)
+  return fn
+}
+
+/** The arguments of a call as Lean terms, each at its parameter's type: a tuple of another length is an error there. */
+const argsOf = (mod: TsirModule, name: string, args: readonly unknown[]): string => functionNamed(mod, name).params.map((p, i) => leanTerm(args[i], p.type, mod)).join(" ")
+
 /** The Lean rows of the modelled positions. */
-function guards(generic: ReadonlySet<string>): string[] {
+function guards(mod: TsirModule, generic: ReadonlySet<string>): string[] {
   const out: string[] = []
   for (const row of ROWS) {
     const fn = (js as unknown as Record<string, (...xs: unknown[]) => unknown>)[row.fn]
     expect(fn, row.fn).toBeTypeOf("function")
     expect(row.inputs.length, `${row.fn} has at least three rows`).toBeGreaterThanOrEqual(3)
     for (const input of row.inputs) {
-      const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((enc, i) => enc(input[i] as never)).join(" ")}`
-      out.push(`#guard match (${call}).run with | some (.ok r) => r == ${row.result(fn!(...input) as never)} | _ => false`)
+      const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${argsOf(mod, row.fn, input)}`
+      out.push(`#guard match (${call}).run with | some (.ok r) => r == ${leanTerm(fn!(...input), functionNamed(mod, row.fn).result, mod)} | _ => false`)
     }
   }
   return out
@@ -183,7 +167,7 @@ function thrownGuards(): string[] {
 }
 
 /** Thrown values of `THROWING`: Node must throw, and the thrown value's JSON must be the Lean `.thrown` payload's. */
-function throwingGuards(): string[] {
+function throwingGuards(mod: TsirModule): string[] {
   const out: string[] = []
   for (const row of THROWING) {
     const fn = (js as unknown as Record<string, (...xs: unknown[]) => unknown>)[row.fn]
@@ -199,7 +183,7 @@ function throwingGuards(): string[] {
       }
       expect(json, `${row.fn}(${JSON.stringify(input)}) throws in Node`).toBeDefined()
       seen.add(json!)
-      out.push(`#guard match (${row.fn} ${row.args.map((enc, i) => enc(input[i] as never)).join(" ")}).run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false`)
+      out.push(`#guard match (${row.fn} ${argsOf(mod, row.fn, input)}).run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false`)
     }
     // the rows must tell the members apart: more than one distinct thrown value per function
     expect(seen.size, `${row.fn} throws at least two distinct values`).toBeGreaterThanOrEqual(2)
@@ -276,7 +260,7 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
   it("agrees with Node on every modelled position in the real Lean compiler", { timeout: 600000 }, async () => {
     const { input, refused } = await extract()
     const emitted = moduleText(input).join("\n")
-    const rows = [...guards(genericOf(emitted)), ...thrownGuards(), ...throwingGuards()]
+    const rows = [...guards(input, genericOf(emitted)), ...thrownGuards(), ...throwingGuards(input)]
     expect(rows.length).toBeGreaterThan(300)
     // `entrySum`/`entryKeys` (`Object.entries`) and `lookupPair` (`Map#get`) read a tuple a library call returned: they
     // must elaborate (no value to compare); so must the opaque-external position of refused.ts (`Array.from(m)`). The
@@ -303,10 +287,10 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
     const prefix = `${header([input])}\n${emitted}\nopen ${translate([input]).modules.get(input.path)!.lean}\n`
     const wrong = [
       // `middle` of [1, "a", true, 2] is "a": the value of the LAST member is not
-      `#guard match (middle ${QUAD([1, "a", true, 2] as never)}).run with | some (.ok r) => r == TsLean.JsString.ofUtf16 "2" | _ => false`,
+      `#guard match (middle ${argsOf(input, "middle", [[1, "a", true, 2]])}).run with | some (.ok r) => r == TsLean.JsString.ofUtf16 "2" | _ => false`,
       // `first` is 0, not the string
-      `#guard match (first (ε := Empty) ${PAIR([0, "a"] as never)}).run with | some (.ok r) => r == ${numberTerm(1)} | _ => false`,
-      `#guard match (arity3 (ε := Empty) ${TRIPLE([0, "a", true] as never)}).run with | some (.ok r) => r == ${numberTerm(2)} | _ => false`,
+      `#guard match (first (ε := Empty) ${argsOf(input, "first", [[0, "a"]])}).run with | some (.ok r) => r == ${numberTerm(1)} | _ => false`,
+      `#guard match (arity3 (ε := Empty) ${argsOf(input, "arity3", [[0, "a", true]])}).run with | some (.ok r) => r == ${numberTerm(2)} | _ => false`,
     ]
     // `middle` is generic in its error type like every projection
     wrong[0] = wrong[0]!.replace("(middle ", "(middle (ε := Empty) ")

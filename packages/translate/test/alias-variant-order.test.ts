@@ -5,10 +5,9 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -24,17 +23,14 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/alias-variant-order"
 const INPUT = `${DIR}/input.ts`
 
-type Slot = "s" | "b" | "n"
-const term = (v: unknown, slot: Slot): string =>
-  slot === "s" ? jsStringTerm(v as string) : slot === "b" ? (v ? "true" : "false") : num(v as number)
 
-interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly result: Slot }
+interface Row { readonly fn: string; readonly args: readonly unknown[] }
 
 const NS = [0, 1, 7, -3]
-const READERS: readonly (readonly [string, Slot])[] = [
-  ["wuVal", "n"], ["wuInnerTag", "s"], ["buVal", "n"], ["juVal", "n"], ["auVal", "n"], ["cuVal", "n"], ["wrVal", "n"], ["wvVal", "n"], ["vwVal", "n"], ["wxVal", "n"], ["xuVal", "n"], ["woVal", "n"], ["wbVal", "n"], ["wcVal", "n"], ["wsVal", "n"], ["wsInnerTag", "s"], ["suVal", "n"],
+const READERS: readonly string[] = [
+  "wuVal", "wuInnerTag", "buVal", "juVal", "auVal", "cuVal", "wrVal", "wvVal", "vwVal", "wxVal", "xuVal", "woVal", "wbVal", "wcVal", "wsVal", "wsInnerTag", "suVal",
 ]
-const ROWS: readonly Row[] = READERS.flatMap(([fn, result]) => NS.map((i): Row => ({ fn, args: [i], result })))
+const ROWS: readonly Row[] = READERS.flatMap((fn) => NS.map((i): Row => ({ fn, args: [i] })))
 
 describe("a nested field's record is order-free across union aliases (T-P2-77)", () => {
   it("both declaration orders, TypeScript and Schema forms: one union per alias, readers agree with Node in the real Lean compiler", { timeout: 600000 }, async () => {
@@ -79,8 +75,8 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     const prefix = prefixUnder(INPUT, DEFAULT_LEAN_ROOT)
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
-      const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${term(a, "n")}`).join("")})`
-      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
+      const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${scalarTerm(a)}`).join("")})`
+      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${scalarTerm(node)}) | _ => false)`
     })
     expect(guards.length).toBe(READERS.length * NS.length)
     const emitted = moduleText(mod).join("\n")

@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { pairTerm, scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -59,13 +60,10 @@ const isPairs = (name: string, v: readonly unknown[]): v is readonly (readonly u
 
 /** The Lean term of a Node value; the kind of a key is the value's own, never read from the emitter. */
 function term(v: unknown, name: string): string {
-  if (typeof v === "number") return `(TsLean.JsNum.int (${v}))`
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "boolean") return String(v)
-  if (Array.isArray(v)) return `[${v.map((x) => (isPairs(name, v) ? `(${term(x[0], "")}, ${term(x[1], "")})` : term(x, ""))).join(", ")}]`
+  if (Array.isArray(v)) return `[${v.map((x) => (isPairs(name, v) ? pairTerm(x, (y) => term(y, "")) : term(x, ""))).join(", ")}]`
   if (v instanceof Map) return `(TsLean.JsMap.ofEntries [${[...v].map(([k, x]) => `(TsLean.JsKey.str ${term(k, "")}, ${name === "getAbsent" ? (x === undefined ? "none" : `some ${term(x, "")}`) : term(x, "")})`).join(", ")}])`
   if (v !== null && typeof v === "object") return `{ ${Object.entries(v).map(([k, x]) => `${k} := ${term(x, "")}`).join(", ")} }`
-  throw new Error(`no Lean term for ${String(v)}`)
+  return scalarTerm(v)
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly text: string }> {

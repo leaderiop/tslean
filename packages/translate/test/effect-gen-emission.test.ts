@@ -153,7 +153,9 @@ describe("Effect emission (T-P5-03b, EL-COMP-011 §10)", () => {
     const leanFault = (v: unknown): string => {
       if (typeof v === "string") return str(v)
       const o = v as { readonly _tag: string; readonly key?: number; readonly code?: number }
-      return o._tag === "Missing" ? `(Union_Fault.Missing { key := ${num(o.key!)} })` : `(Union_Fault.Broken { code := ${num(o.code!)} })`
+      if (o._tag === "Missing") return `(Union_Fault.Missing { key := ${num(o.key)} })`
+      if (o._tag === "Broken") return `(Union_Fault.Broken { code := ${num(o.code)} })`
+      throw new Error(`no fault ${JSON.stringify(v)}`)
     }
     const leanEffect = (a: Src): string => {
       const E = a.E === "never" ? "_root_.Empty" : a.E === "string" ? "TsLean.JsString" : "Union_Fault"
@@ -168,7 +170,7 @@ describe("Effect emission (T-P5-03b, EL-COMP-011 §10)", () => {
       const z = `z${fresh++}`
       if (typeof v === "number") return `decide (${x} = ${num(v)})`
       if (typeof v === "string") return `decide (${x} = ${str(v)})`
-      if (Array.isArray(v)) return `(match ${x} with | (${y}, ${z}) => ${check(v[0], y)} && ${check(v[1], z)})`
+      if (Array.isArray(v) && v.length === 2) return `(match ${x} with | (${y}, ${z}) => ${check(v[0], y)} && ${check(v[1], z)})`
       const o = v as { readonly _tag: string; readonly [k: string]: unknown }
       switch (o._tag) {
         case "Missing":

@@ -9,6 +9,7 @@ import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -41,13 +42,7 @@ async function fixture(rel = REL): Promise<TsirModule> {
 
 const nodeValues = async (): Promise<Record<string, unknown>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
 
-function term(v: unknown): string {
-  if (typeof v === "string") return `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}`
-  if (typeof v === "number" && Number.isInteger(v)) return `TsLean.JsNum.int (${v})`
-  if (typeof v === "boolean") return String(v)
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
+const term = (v: unknown): string => (Array.isArray(v) ? `[${v.map(term).join(", ")}]` : scalarTerm(v))
 const probe = (mod: TsirModule, text: readonly string[], guards: readonly string[]): string =>
   `${HEADER([mod])}\n${text.join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
 

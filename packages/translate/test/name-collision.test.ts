@@ -4,6 +4,7 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { HEADER, lean } from "./support/lean-probe.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 /** T-BUG-04 (B4): a callee that is a LOCAL (`l:k`, a parameter or a lambda
  * bound in the body) is never a module declaration, whatever the module
@@ -155,8 +156,8 @@ describe("a local callee never stands for a module declaration (T-BUG-04, B4)", 
     const node = { userK: ((k: (x: number) => number) => k(1))((x) => x + 1), userF: ((f: () => number) => f())(() => 7) }
     expect(node).toEqual({ userK: 2, userF: 7 })
     const guards = [
-      `#guard (match (${p}.userK (ε := Empty) (fun x => TsLean.JsNum.add x (TsLean.JsNum.int 1))).run with | some (.ok v) => decide (v = TsLean.JsNum.int ${node.userK}) | _ => false)`,
-      `#guard (match (${p}.userF (ε := Empty) (fun _ => pure (TsLean.JsNum.int ${node.userF}))).run with | some (.ok v) => decide (v = TsLean.JsNum.int ${node.userF}) | _ => false)`,
+      `#guard (match (${p}.userK (ε := Empty) (fun x => TsLean.JsNum.add x (TsLean.JsNum.int 1))).run with | some (.ok v) => decide (v = ${numberTerm(node.userK)}) | _ => false)`,
+      `#guard (match (${p}.userF (ε := Empty) (fun _ => pure ${numberTerm(node.userF)})).run with | some (.ok v) => decide (v = ${numberTerm(node.userF)}) | _ => false)`,
     ]
     const result = await lean(`${HEADER(modules)}\n${text}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")

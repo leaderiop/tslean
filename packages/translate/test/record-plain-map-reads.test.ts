@@ -9,7 +9,7 @@ import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -70,7 +70,6 @@ async function extract() {
 
 const NS = prefixUnder("input.ts", DEFAULT_LEAN_ROOT)
 
-const num = (n: number): string => `(.int (${n}))`
 /** A plain object as the model's `JsMap`: its own keys in [[OwnPropertyKeys]] order (`Object.keys`), as the codec encodes it. */
 function obj(o: Record<string, number | undefined>, value = "JsNum", optional = false): string {
   const entries = Object.keys(o).map((k) => {

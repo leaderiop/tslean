@@ -30,17 +30,14 @@ type Kind = "plain" | "both" | "bothSum" | "undef" | "null"
 function plainTerm(v: unknown): string {
   if (typeof v === "number") return num(v)
   if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "boolean") return v ? "true" : "false"
+  if (typeof v === "boolean") return String(v)
   throw new Error(`no Lean term for ${String(v)}`)
 }
 function term(v: unknown, kind: Kind): string {
   if (kind === "plain") return plainTerm(v)
   if (kind === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${plainTerm(v)})`
   if (kind === "bothSum") return v === undefined || v === null ? term(v, "both") : `(TsLean.Nilable.val (Sum_StringOrNumber.${typeof v} ${plainTerm(v)}))`
-  if (v === undefined || v === null) {
-    if ((v === undefined) !== (kind === "undef")) throw new Error(`${String(v)} is not the nil of a ${kind} option`)
-    return "none"
-  }
+  if (v === (kind === "undef" ? undefined : null)) return "none"
   return `(some ${plainTerm(v)})`
 }
 

@@ -5,11 +5,11 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { isWellFormedUtf16, jsStringTerm } from "../src/print.ts"
+import { isWellFormedUtf16 } from "../src/print.ts"
 import { declName } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -29,22 +29,10 @@ const INPUT = `${DIR}/input.ts`
 const SCHEMA = `${DIR}/schema.ts`
 const ESCAPES = `${DIR}/escapes.ts`
 
-type Slot = "s" | "b" | "n"
-
-function term(v: unknown, slot: Slot): string {
-  switch (slot) {
-    case "s": return jsStringTerm(v as string)
-    case "b": return v ? "true" : "false"
-    case "n": return num(v as number)
-  }
-}
-
 interface Row {
   readonly module: string
   readonly fn: string
   readonly args: readonly unknown[]
-  readonly slots: readonly Slot[]
-  readonly result: Slot
 }
 
 /** Strings every equality is probed with: the members themselves, their
@@ -56,8 +44,8 @@ const PROBES = ["\uD800", "\uDC00", "\uD801", "\uDC01", "\uDC02", "\uFFFD", "\uF
 const ESCAPE_PROBES = ["\uD800", "\uDC00", "\uFFFD\uFFFD\uFFFD", "x", "😀", "\uD83D", "\uDE00", "\uDE00\uD83D", "q", "\uD806", "\uD806\n", "\xFF\uDB00", "\xFF", "c", "\uDC05", "\uD805", "\uD808", "m", ""]
 const range = (n: number): readonly number[] => [...Array(n).keys()]
 const on = (module: string, probes: readonly string[] = PROBES) => ({
-  n: (fn: string, count: number, result: Slot): readonly Row[] => range(count).map((i) => ({ module, fn, args: [i], slots: ["n"], result })),
-  ns: (fn: string, count: number, result: Slot): readonly Row[] => range(count).flatMap((i) => probes.map((s): Row => ({ module, fn, args: [i, s], slots: ["n", "s"], result }))),
+  n: (fn: string, count: number): readonly Row[] => range(count).map((i) => ({ module, fn, args: [i] })),
+  ns: (fn: string, count: number): readonly Row[] => range(count).flatMap((i) => probes.map((s): Row => ({ module, fn, args: [i, s] }))),
 })
 const input = on(INPUT)
 const schema = on(SCHEMA)
@@ -65,23 +53,23 @@ const escapes = on(ESCAPES, ESCAPE_PROBES)
 
 const ROWS: readonly Row[] = [
   // literal union
-  ...input.n("markText", 8, "s"), ...input.ns("markEq", 7, "b"), ...input.n("markLen", 7, "n"), ...input.n("markIsLow", 7, "b"), ...input.n("markCodeOf", 7, "n"),
+  ...input.n("markText", 8), ...input.ns("markEq", 7), ...input.n("markLen", 7), ...input.n("markIsLow", 7), ...input.n("markCodeOf", 7),
   // discriminated union tags
-  ...input.n("kindOf", 4, "s"), ...input.ns("kindEq", 4, "b"), ...input.n("shapeValue", 4, "n"),
+  ...input.n("kindOf", 4), ...input.ns("kindEq", 4), ...input.n("shapeValue", 4),
   // a tag spelled by an `as const` expression
-  ...input.n("taggedTag", 2, "s"),
+  ...input.n("taggedTag", 2),
   // records whose field names hold lone surrogates / U+FFFD
-  ...input.n("keysZ", 3, "n"), ...input.n("inlineY", 3, "n"),
-  ...input.n("crossedN", 2, "n"),
+  ...input.n("keysZ", 3), ...input.n("inlineY", 3),
+  ...input.n("crossedN", 2),
   // a generic call inferred through lone-surrogate-named properties
-  ...["\uD800", "\uFFFD", "x"].map((s): Row => ({ module: INPUT, fn: "secondOf", args: [s], slots: ["s"], result: "s" })),
+  ...["\uD800", "\uFFFD", "x"].map((s): Row => ({ module: INPUT, fn: "secondOf", args: [s] })),
   // Schema initializer text
-  ...schema.n("pickTag", 3, "s"), ...schema.ns("pickEq", 3, "b"), ...schema.n("pickValue", 3, "n"),
+  ...schema.n("pickTag", 3), ...schema.ns("pickEq", 3), ...schema.n("pickValue", 3),
   // review rows: braced / paired / continued / hex spellings, another file's
   // literals, a template literal type, merged declarations, `ᵤ` in names
-  ...escapes.ns("bracedEq", 3, "b"), ...escapes.ns("pairedEq", 3, "b"), ...escapes.ns("continuedEq", 3, "b"),
-  ...escapes.ns("nearEq", 3, "b"), ...escapes.ns("templatedEq", 2, "b"),
-  ...escapes.n("mergedW", 2, "n"), ...escapes.n("namesU", 2, "n"), ...escapes.n("namesA", 2, "n"), ...escapes.n("namesAu", 2, "b"), ...escapes.n("namesAB", 2, "n"),
+  ...escapes.ns("bracedEq", 3), ...escapes.ns("pairedEq", 3), ...escapes.ns("continuedEq", 3),
+  ...escapes.ns("nearEq", 3), ...escapes.ns("templatedEq", 2),
+  ...escapes.n("mergedW", 2), ...escapes.n("namesU", 2), ...escapes.n("namesA", 2), ...escapes.n("namesAu", 2), ...escapes.n("namesAB", 2),
 ]
 
 async function fixture(): Promise<{
@@ -111,8 +99,8 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
     const guards = ROWS.map((row) => {
       const node = exports.get(row.module)![row.fn]!(...row.args)
       const fn = `${namespacePrefix(row.module)}.${row.fn}`
-      const c = `(${fn}${generic.has(`${row.module}#${row.fn}`) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
-      return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
+      const c = `(${fn}${generic.has(`${row.module}#${row.fn}`) ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${scalarTerm(a)}`).join("")})`
+      return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${scalarTerm(node)}) | _ => false)`
     })
     expect(guards.length).toBe(570)
     const emitted = modules.flatMap((m) => moduleText(m)).join("\n")

@@ -121,8 +121,8 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
 
 ## Acceptance criteria
 - [x] The group "a difference" of the guard is empty
-- [x] The 90 files left on the list print by hand and hide no value that differs, and the list can only get shorter (changed, see the last entry; it asked: "The list has only files with a written reason to print by hand")
-- [x] Each of the 20 converted files: its changed tests → exit 0, and every red row is named with its program (there was none)
+- [ ] No file writes a value of Node as what is left over: the guard asks the form of every file, listed or not, with 4 named places that are no such value but one, which T-P6-461 holds. The 51 files left on the list still print by hand, and the list can only get shorter (changed twice, see the last entry; it asked: "The list has only files with a written reason to print by hand")
+- [ ] Each converted file: its changed tests → exit 0, and every red row is named with its program (the first 20: done, there was none)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -146,3 +146,13 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
   - This is reading and a search by pattern, not a run of each file with a planted difference. A way to merge two values that nobody thought of would not be found.
 - **They cannot grow:** `value-printer-guard.test.ts` is red for a file with a printer that is not listed, and for an entry that is no longer needed.
 - Status stays `claimed`; the reviewer sets it to done.
+
+### 2026-12-28T14:24Z · obj-O2 · after the review of a6d5d3ccf06a634c7: "hide none" was wrong
+- **The entry above does not hold.** It said that the 90 files left hide no value that differs. The reviewer found printers that do: a falsy answer written as `false`, any other tag written as the second variant, and a tuple whose further elements were dropped.
+- **Repaired, all that was named:** `tuples`, `literal-tag-unions`, `predicate-intersection-narrowing`, `union-narrowing-paths` and `variant-shape-collision` take the types of the extracted functions and the one printer, and their tables of kinds are gone. `array-index-callbacks`, `lone-surrogate-literals`, `schema-tagged-struct`, `schema-nested-record`, `checker-string-fidelity` and `alias-variant-order` have no `bool` of their own.
+- **Found by the new rule, named by nobody:** `effect-gen-emission` wrote every other tag as `Broken`. Pairs were also written without their length: `unknown-record-entries`, `union-keyed-maps`, `literal-keyed-lookups`, `effect-gen-emission`.
+- **The guard asks for the form now, not only for known patterns** (`leftOvers`): a fixed Lean word, or the constructor of a union, may stand only behind a test for one value (`===`, `Number.isNaN`, `in`, `instanceof`), never in an `else`, a `default` or a last `return`. It parses every file, listed or not. Four places are excepted by their text: three write no value of Node, and `literal-node-text` is held by T-P6-461.
+- The printers that ask no type (`stringTerm`, `scalarTerm`, the new `pairTerm`) refuse what they do not write. 39 files are off the list through them; 51 are left, most for `v === undefined ? "none" : …`.
+- **What the rule does not see:** a merge without a fixed word, as a list whose length nobody reads, a key that is dropped, or `${v}` where `v` is a text of digits. The first was looked for by hand.
+- Failures that a row does not name are T-P6-518.
+- **Not run yet:** everything of this entry but the rule itself over the files, in plain Node; the coordinator wants no runs during the timed run of T-P6-493. So the two boxes are open again.

@@ -5,7 +5,7 @@ import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-index-callbacks/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as str, ENDS, endGuard, thrownTest } from "./support/value-printer.ts"
+import { endGuard, ENDS, numberTerm as num, scalarTerm as bool, stringTerm as str, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -31,19 +31,8 @@ const DIR = "packages/translate/test/fixtures/array-index-callbacks"
 const INPUT = `${DIR}/input.ts`
 const SHAPES = `${DIR}/shapes.ts`
 
-const isFrac = (v: number): boolean => Number.isFinite(v) && !Number.isInteger(v)
-
-function num(v: number): string {
-  if (Number.isNaN(v)) return ".nan"
-  if (v === Infinity) return ".posInf"
-  if (v === -Infinity) return ".negInf"
-  if (isFrac(v)) return ".frac"
-  expect(Number.isSafeInteger(v)).toBe(true)
-  return `(.int (${Object.is(v, -0) ? 0 : v}))`
-}
 const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List JsNum)`
 const strs = (xs: readonly string[]): string => `([${xs.map(str).join(", ")}] : List JsString)`
-const bool = (b: boolean): string => (b ? "true" : "false")
 const optNum = (v: number | undefined): string => (v === undefined ? "(none : Option JsNum)" : `(some ${num(v)})`)
 
 const ok = (call: string, expected: string): string => `#guard match (${call}).run with | some (.ok r) => r == ${expected} | _ => false`

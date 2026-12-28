@@ -7,7 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as n, stringTerm as s } from "./support/value-printer.ts"
+import { numberTerm as n, pairTerm, stringTerm as s, unknownTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -38,27 +38,11 @@ beforeAll(async () => {
   js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
 }, 120000)
 
-/** A JSON-like JavaScript value as the `TsLean.Unknown` carrier (integers, strings, booleans, `null`, `undefined`, dense
- * arrays and plain objects in their own-key order, `Object.keys`). */
-function unknownTerm(v: unknown): string {
-  if (v === null) return "TsLean.Unknown.null"
-  if (v === undefined) return "TsLean.Unknown.undef"
-  if (typeof v === "boolean") return `(TsLean.Unknown.bool ${v})`
-  if (typeof v === "number") {
-    if (!Number.isInteger(v)) throw new Error(`unknownTerm: ${v} is not an integer`)
-    return `(TsLean.Unknown.num ${n(v)})`
-  }
-  if (typeof v === "string") return `(TsLean.Unknown.str ${s(v)})`
-  if (Array.isArray(v)) return `(TsLean.Unknown.arr [${v.map(unknownTerm).join(", ")}])`
-  if (typeof v === "object") return `(TsLean.Unknown.obj [${Object.keys(v).map((k) => `(${s(k)}, ${unknownTerm((v as Record<string, unknown>)[k])})`).join(", ")}])`
-  throw new Error(`unknownTerm: ${typeof v}`)
-}
-
 /** A plain object of `unknown` values as the model's `JsMap TsLean.Unknown` (its own keys in `Object.keys` order, as the
  * codec encodes it). */
 const record = (o: Record<string, unknown>): string =>
   `(⟨[${Object.keys(o).map((k) => `(TsLean.JsKey.str ${s(k)}, ${unknownTerm(o[k])})`).join(", ")}]⟩ : TsLean.JsMap TsLean.Unknown)`
-const pair = ([k, v]: readonly [string, unknown]): string => `(${s(k)}, ${unknownTerm(v)})`
+const pair = (p: readonly [string, unknown]): string => pairTerm(p, s, unknownTerm)
 const pairs = (xs: readonly (readonly [string, unknown])[]): string => `([${xs.map(pair).join(", ")}] : List (TsLean.JsString × TsLean.Unknown))`
 const optionalPair = (p: readonly [string, unknown] | undefined): string => (p === undefined ? "none" : `(some ${pair(p)})`)
 const optionalPairs = (xs: readonly (readonly [string, unknown] | undefined)[]): string =>

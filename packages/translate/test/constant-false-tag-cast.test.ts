@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -41,7 +42,6 @@ const nodeValues = async (path = REL): Promise<Readonly<Record<string, unknown>>
 
 const declarationsOf = (mod: TsirModule): ReadonlyMap<string, DeclarationOutcome> => translate([mod]).declarations
 
-const term = (v: unknown): string => (typeof v === "string" ? `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})` : `(TsLean.JsNum.int (${v as number}))`)
 
 /** The lines of the module as emitted, with a guard per constant of `guarded`: it is Node's value. */
 const linesOf = (mod: TsirModule, node: Readonly<Record<string, unknown>>, guarded: readonly string[]): readonly string[] =>

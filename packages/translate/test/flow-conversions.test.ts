@@ -467,7 +467,7 @@ const optNum = (v: number | undefined): string => (v === undefined ? "none" : `(
 const ruleTerm = (r: { condition: string; effect: string }): string => `{ condition := ${str(r.condition)}, effect := ${str(r.effect)} }`
 /** `v.rule` is `some` of a `Rule` with these fields, or `none`; `v.k` is `k`. */
 const isHolder = (v: { rule?: { condition: string; effect: string }; k: number }): string =>
-  `(decide (v.k = ${num(v.k)}) && (match v.rule with | some r => ${v.rule === undefined ? "false" : `decide (r.condition = ${str(v.rule.condition)} ∧ r.effect = ${str(v.rule.effect)})`} | none => ${v.rule === undefined ? "true" : "false"}))`
+  `(decide (v.k = ${num(v.k)}) && (match v.rule with ${v.rule === undefined ? "| some _ => false | none => true" : `| some r => decide (r.condition = ${str(v.rule.condition)} ∧ r.effect = ${str(v.rule.effect)}) | none => false`}))`
 
 describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
   it("castTo: no real-TypeScript program has a castTo site (tripwire), and the forms nearest to one convert at the cast's type", { timeout: 900000 }, async () => {

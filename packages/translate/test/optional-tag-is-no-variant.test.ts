@@ -6,6 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { scalarTerm as text } from "./support/value-printer.ts"
 
 /** T-P6-337: a record whose tag may be absent was the variant of a union, so `x._tag ?? "none"` was `"A"` in Lean where Node gives `"none"`;
  * and a variant converted to a record whose tag may be absent, or is a text or a nil, was given `none` for the tag it has. Each function of
@@ -24,7 +25,6 @@ const nodeExports = async (path: string): Promise<Exports> => (await import(path
 const functionsOf = (mod: TsirModule, node: Exports): readonly string[] =>
   mod.functions.filter((f) => typeof node[f.name] === "function" && f.params.length === 1 && f.params[0]!.type.k === "str").map((f) => f.name)
 
-const text = (v: unknown): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
 const linesOf = (mod: TsirModule, guards: readonly string[]): string => [HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n"
 const valueGuard = (fn: string, arg: string, value: unknown): string => `#guard (match (${fn} (ε := Empty) ${text(arg)}).run with | some (.ok v) => v == ${text(value)} | _ => false) -- ${fn}(${arg})`
 const failGuard = (fn: string, arg: string): string => `#guard (match (${fn} (ε := Empty) ${text(arg)}).run with | some (.error (.model .unsupported)) => true | _ => false) -- ${fn}(${arg})`

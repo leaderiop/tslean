@@ -8,6 +8,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -248,17 +249,7 @@ const ROWS: readonly Row[] = [
 
 /** A JS value as a Lean term of the model. */
 function term(v: unknown): string {
-  if (typeof v === "boolean") return v ? "true" : "false"
-  if (typeof v === "number") {
-    if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-    if (v === Infinity) return "TsLean.JsNum.posInf"
-    if (v === -Infinity) return "TsLean.JsNum.negInf"
-    if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-    // `BigInt` prints the exact digits (`String(1e21)` is "1e+21", which is not a Lean literal).
-    return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-  }
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  throw new Error(`no Lean term for ${String(v)}`)
+  return Array.isArray(v) ? `[${v.map(term).join(", ")}]` : scalarTerm(v)
 }
 
 /** Node's outcome of one row: the value, or the thrown record's tag. */
@@ -277,7 +268,7 @@ function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>, argTerm
   // A `match` rather than `=`: a thrown record type has no `DecidableEq`.
   if (row.model !== undefined) return `${doc}; model: ${row.model}\n#guard (match ${call}.run with | some (.error (.model .${row.model})) => true | _ => false)`
   if (node !== null && typeof node === "object" && "thrown" in node) {
-    return `${doc}\n#guard (match ${call}.run with | some (.error (.thrown r)) => r._tag == TsLean.JsString.ofUtf16 ${JSON.stringify((node as { thrown: string }).thrown)} | _ => false)`
+    return `${doc}\n#guard (match ${call}.run with | some (.error (.thrown r)) => r._tag == ${stringTerm((node as { thrown: string }).thrown)} | _ => false)`
   }
   return `${doc}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node)}) | _ => false)`
 }

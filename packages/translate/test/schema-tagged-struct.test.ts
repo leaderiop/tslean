@@ -5,10 +5,9 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -24,23 +23,20 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/schema-tagged-struct"
 const INPUT = `${DIR}/input.ts`
 
-type Slot = "s" | "b" | "n"
-const term = (v: unknown, slot: Slot): string =>
-  slot === "s" ? jsStringTerm(v as string) : slot === "b" ? (v ? "true" : "false") : num(v as number)
 
-interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly slots: readonly Slot[]; readonly result: Slot }
+interface Row { readonly fn: string; readonly args: readonly unknown[] }
 
 const PROBES = ["\uD800", "\uDC00", "�", "���", "B", "b", "﻿c", "c", "a\"b,c", "a\\\"b,c", "a", ""]
 const range = (n: number): readonly number[] => [...Array(n).keys()]
 const ROWS: readonly Row[] = [
-  ...range(4).map((i): Row => ({ fn: "tuTag", args: [i], slots: ["n"], result: "s" })),
-  ...range(4).flatMap((i) => PROBES.map((s): Row => ({ fn: "tuEq", args: [i, s], slots: ["n", "s"], result: "b" }))),
-  ...range(4).map((i): Row => ({ fn: "tuVal", args: [i], slots: ["n"], result: "n" })),
-  ...["", "x", "\uD800"].map((s): Row => ({ fn: "tuMade", args: [s], slots: ["s"], result: "n" })),
+  ...range(4).map((i): Row => ({ fn: "tuTag", args: [i] })),
+  ...range(4).flatMap((i) => PROBES.map((s): Row => ({ fn: "tuEq", args: [i, s] }))),
+  ...range(4).map((i): Row => ({ fn: "tuVal", args: [i] })),
+  ...["", "x", "\uD800"].map((s): Row => ({ fn: "tuMade", args: [s] })),
   // The reviewer's probe: TB is a member of the text-mapped TU AND the field
   // `inner` of WU's member TW; `wuVal` narrows WU (text-mapped since T-P2-62).
-  ...[0, 1, 7, -3].map((i): Row => ({ fn: "wuVal", args: [i], slots: ["n"], result: "n" })),
-  ...["nuVal", "suVal", "cuVal"].flatMap((fn) => [0, 7].map((i): Row => ({ fn, args: [i], slots: ["n"], result: "n" }))),
+  ...[0, 1, 7, -3].map((i): Row => ({ fn: "wuVal", args: [i] })),
+  ...["nuVal", "suVal", "cuVal"].flatMap((fn) => [0, 7].map((i): Row => ({ fn, args: [i] }))),
 ]
 
 describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => {
@@ -72,8 +68,8 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     const prefix = prefixUnder(INPUT, DEFAULT_LEAN_ROOT)
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
-      const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
-      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
+      const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${scalarTerm(a)}`).join("")})`
+      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${scalarTerm(node)}) | _ => false)`
     })
     expect(guards.length).toBe(4 + 4 * PROBES.length + 4 + 3 + 4 + 6)
     const emitted = moduleText(mod).join("\n")

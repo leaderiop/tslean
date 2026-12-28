@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -25,8 +26,8 @@ const fixture = async (path: string): Promise<TsirModule> => {
 }
 
 const guard = (name: string, n: number, expected: number | "model failure"): string => {
-  const arm = expected === "model failure" ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == TsLean.JsNum.int ${expected}`
-  return `#guard (match (${name} (TsLean.JsNum.int ${n}) : TsLean.JsResult TsLean.TslValue _).run with | ${arm} | _ => false)`
+  const arm = expected === "model failure" ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == ${numberTerm(expected)}`
+  return `#guard (match (${name} ${numberTerm(n)} : TsLean.JsResult TsLean.TslValue _).run with | ${arm} | _ => false)`
 }
 
 /** Claimed to be `undefined`, which is false for 3: the function that is there is checked, never called in the way of the place. */

@@ -3,9 +3,10 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { jsStringTerm, lineCommentText } from "../src/print.ts"
+import { lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -32,30 +33,28 @@ describe("a literal or expression named like a type alias translates by its own 
     const module = await fixture()
     const node = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, (...args: never[]) => unknown>
     const ns = namespacePrefix(INPUT, DEFAULT_LEAN_ROOT)
-    const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-    const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : typeof v === "boolean" ? (v ? "true" : "false") : num(v as number))
     const guards: string[] = []
     const guard = (label: string, call: string, value: unknown): void => {
       guards.push(`-- ${lineCommentText(label)} — Node: ${lineCommentText(JSON.stringify(value))}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(value)}) | _ => false)`)
     }
     const call = node as unknown as Record<string, (...args: unknown[]) => unknown>
     for (const s of ["x", "y", "X", ""]) {
-      guard(`g(${JSON.stringify(s)})`, `(${ns}.g (ε := Empty) ${jsStringTerm(s)})`, call.g!(s))
-      guard(`tpl(${JSON.stringify(s)})`, `(${ns}.tpl (ε := Empty) ${jsStringTerm(s)})`, call.tpl!(s))
+      guard(`g(${JSON.stringify(s)})`, `(${ns}.g (ε := Empty) ${term(s)})`, call.g!(s))
+      guard(`tpl(${JSON.stringify(s)})`, `(${ns}.tpl (ε := Empty) ${term(s)})`, call.tpl!(s))
     }
     for (const n of [-1, 0, 1, 2]) {
-      guard(`ret(${n})`, `(${ns}.ret (ε := Empty) ${num(n)})`, call.ret!(n))
-      guard(`kindOf(${n})`, `(${ns}.kindOf (ε := Empty) ${num(n)})`, call.kindOf!(n))
-      guard(`useT(${n})`, `(${ns}.useT (ε := Empty) ${num(n)})`, call.useT!(n))
-      guard(`viaLocal(${n})`, `(${ns}.viaLocal (ε := Empty) ${num(n)})`, call.viaLocal!(n))
-      guard(`localT(${n})`, `(${ns}.localT (ε := Empty) ${num(n)})`, call.localT!(n))
-      guard(`pickT(${n}, "s")`, `(${ns}.pickT (ε := Empty) ${num(n)} ${jsStringTerm("s")})`, call.pickT!(n, "s"))
+      guard(`ret(${n})`, `(${ns}.ret (ε := Empty) ${term(n)})`, call.ret!(n))
+      guard(`kindOf(${n})`, `(${ns}.kindOf (ε := Empty) ${term(n)})`, call.kindOf!(n))
+      guard(`useT(${n})`, `(${ns}.useT (ε := Empty) ${term(n)})`, call.useT!(n))
+      guard(`viaLocal(${n})`, `(${ns}.viaLocal (ε := Empty) ${term(n)})`, call.viaLocal!(n))
+      guard(`localT(${n})`, `(${ns}.localT (ε := Empty) ${term(n)})`, call.localT!(n))
+      guard(`pickT(${n}, "s")`, `(${ns}.pickT (ε := Empty) ${term(n)} ${term("s")})`, call.pickT!(n, "s"))
     }
     // `mk` itself: its kind is read back through `kindOf` above, and its result
     // is the variant whose tag Node reports.
     for (const n of [0, 1]) {
       const kind = (call.mk!(n) as { readonly kind: string }).kind
-      guards.push(`-- mk(${n}).kind — Node: ${JSON.stringify(kind)}\n#guard (match (${ns}.mk (ε := Empty) ${num(n)}).run with | some (.ok (.${MK_VARIANT[kind]!} _)) => true | _ => false)`)
+      guards.push(`-- mk(${n}).kind — Node: ${JSON.stringify(kind)}\n#guard (match (${ns}.mk (ε := Empty) ${term(n)}).run with | some (.ok (.${MK_VARIANT[kind]!} _)) => true | _ => false)`)
     }
     expect(guards.length).toBe(4 * 2 + 4 * 6 + 2)
     const emitted = moduleText(module).join("\n")

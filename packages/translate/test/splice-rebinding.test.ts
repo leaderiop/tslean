@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -31,11 +32,8 @@ async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly Outcome[
 }
 const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
 
-/** A JS number as the `JsNum` the model reads (the fixture's bounds are integers, NaN or infinite). */
-const num = (k: number): string =>
-  Number.isNaN(k) ? "TsLean.JsNum.nan" : k === Infinity ? "TsLean.JsNum.posInf" : k === -Infinity ? "TsLean.JsNum.negInf" : `(TsLean.JsNum.int (${Object.is(k, -0) ? 0 : k}))`
 const nums = (xs: readonly number[]): string => `[${xs.map(num).join(", ")}]`
-const strs = (xs: readonly string[]): string => `[${xs.map((x) => `(TsLean.JsString.ofUtf16 ${JSON.stringify(x)})`).join(", ")}]`
+const strs = (xs: readonly string[]): string => `[${xs.map((x) => stringTerm(x)).join(", ")}]`
 const ok = (call: string, expected: string): string => `#guard (match (${call}).run with | some (.ok v) => v == ${expected} | _ => false)`
 
 function program(mod: TsirModule, guards: readonly string[]): string {

@@ -17,6 +17,7 @@ import {
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -299,7 +300,7 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
     // Facts of Node.
     expect(["looped", "nested", "numberSet", "mapRead", "sortedBy", "flipped", "chained"].map((n) => exports[n])).toEqual([7998000, 6400, 324, 8, 1 + Math.max(...spread(1000).slice(0, 30)), 4, 20100])
     expect([exports["ranked"], exports["byUnits"], exports["byDigits"]]).toEqual([[1, 12, 22, 2, 3], ["", "a", "ab", "b", "😀", "～"], [-1, 0, 10, 100, 9, 9007199254740991]])
-    const term = (v: unknown): string => (typeof v === "number" ? `TsLean.JsNum.int (${v})` : typeof v === "string" ? `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}` : `[${(v as unknown[]).map(term).join(", ")}]`)
+    const term = (v: unknown): string => (Array.isArray(v) ? `[${v.map(term).join(", ")}]` : scalarTerm(v))
     const guards = mod.constants.filter((c) => c.name in exports).map((c) => `#guard ${c.name} == ${term(exports[c.name])}`)
     expect(guards).toHaveLength(FORMS.length + 6)
     const outcome = await lean(text(mod, guards), { name: "ConstantKernelBudget", runTimeoutMs: 1500000 })

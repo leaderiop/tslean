@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -38,9 +39,9 @@ describe("a `Set` spread in an array literal of wider elements (T-P6-153)", () =
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
     const listed = (name: string): string => (node[name] as () => string)()
     expect(["bothLast", "unknownBoth"].map(listed)).toEqual(["n3,n1,n2,null,undefined,", "sb,sa,null,undefined,"])
-    const guards = LISTED.map((name) => `#guard decide (((${name} : TsLean.JsResult _root_.Empty TsLean.JsString)).run.bind _root_.Except.toOption = some (TsLean.JsString.ofUtf16 ${JSON.stringify(listed(name))}))`)
+    const guards = LISTED.map((name) => `#guard decide (((${name} : TsLean.JsResult _root_.Empty TsLean.JsString)).run.bind _root_.Except.toOption = some ${stringTerm(listed(name))})`)
     expect(node["CONST"]).toEqual([4, 5, null])
-    guards.push(`#guard decide (CONST = TsLean.List.ofArray [some (TsLean.JsNum.int 4), some (TsLean.JsNum.int 5), none])`, `#guard decide (CONST_LENGTH = TsLean.JsNum.int ${String(node["CONST_LENGTH"])})`)
+    guards.push(`#guard decide (CONST = TsLean.List.ofArray [some (TsLean.JsNum.int 4), some (TsLean.JsNum.int 5), none])`, `#guard decide (CONST_LENGTH = ${numberTerm(node["CONST_LENGTH"])})`)
     const text = `${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
     const outcome = await lean(text, { name: "SetSpreadBesideANil" })
     expect(outcome.output).not.toContain("error")

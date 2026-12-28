@@ -9,6 +9,7 @@ import { translate } from "../src/translation.ts"
 import { AT, NUM, STR, arrayOf, at, constOf, fails, field, global, index, libCall, lit, objectOf, option, outcome, undef } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -35,7 +36,7 @@ describe("a constant that reads a place holding `undefined` (T-P6-220)", () => {
     const node = await load("input.ts")
     expect(["field", "fieldNull", "fieldTested", "fieldText", "deep", "deepMay", "castUndefined", "castNil"].map((name) => node[name])).toEqual(["undefined", "null", "absent", "no text", "undefined", "undefined", "undefined", "null"])
     expect(mod.constants.map((c) => c.name).sort()).toEqual(Object.keys(node).sort())
-    const outcome = await lean(textOf(mod, mod.constants.map((c) => `#guard decide (${c.name} = TsLean.JsString.ofUtf16 ${JSON.stringify(node[c.name])})`)), { name: "ConstantUndefinedField" })
+    const outcome = await lean(textOf(mod, mod.constants.map((c) => `#guard decide (${c.name} = ${stringTerm(node[c.name] as string)})`)), { name: "ConstantUndefinedField" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })

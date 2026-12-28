@@ -6,7 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as units } from "./support/value-printer.ts"
+import { scalarTerm as expected, stringTerm as units } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -55,13 +55,6 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [...STRING_FNS, ...NUM_FNS].flatMap((fn) => INPUTS.map((arg) => ({ fn, arg })))
-
-function expected(value: unknown): string {
-  if (typeof value === "string") return units(value)
-  const n = value as number
-  if (!Number.isInteger(n)) throw new Error(`a non-integral answer ${n}`)
-  return `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-}
 
 async function fixture(): Promise<TsirModule> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -25,7 +26,6 @@ async function fixture(rel = REL): Promise<TsirModule> {
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
 
-const term = (v: unknown): string => (typeof v === "number" ? `TsLean.JsNum.int (${v})` : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`)
 
 describe("a name of an `unknown` element that is a list (T-P6-202)", () => {
   it("has an emission everywhere: the name holds the carrier, and its read is the carrier's list", async () => {

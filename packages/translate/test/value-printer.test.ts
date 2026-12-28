@@ -5,7 +5,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
-import { ENDS, NotOfItsType, endGuard, inWords, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
+import { endGuard, ENDS, inWords, NotOfItsType, numberTerm, pairTerm, scalarTerm, stringTerm, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-427: the printer of the tests that compare Lean with Node (`support/value-printer.ts`). Two values that the model keeps
  * apart have two terms, which Lean takes for two values; a value that is not of its type has none; and a throw, a failure of
@@ -74,6 +74,14 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
       [null, ref("T")], [undefined, ref("T")], [0n, ref("T")], [[], ref("T")], ["r", ref("E")], [null, ref("L")],
     ]
     for (const [v, type] of wrong) expect(() => term(v, type), `${inWords(v)} at ${JSON.stringify(type)}`).toThrow(NotOfItsType)
+  })
+
+  it("the printers that ask no type refuse what they do not write (T-P6-503)", () => {
+    for (const v of [undefined, null, true, "5", {}]) expect(() => numberTerm(v), String(v)).toThrow(NotOfItsType)
+    for (const v of [undefined, null, 5, ["a"], new String("a")]) expect(() => stringTerm(v), String(v)).toThrow(NotOfItsType)
+    for (const v of [undefined, null, [], {}, 5n]) expect(() => scalarTerm(v), String(v)).toThrow(NotOfItsType)
+    for (const v of [undefined, "ab", [], [1], [1, 2, 3]]) expect(() => pairTerm(v), String(v)).toThrow(NotOfItsType)
+    expect([scalarTerm(false), scalarTerm(""), scalarTerm(0), pairTerm(["a", 1], stringTerm, numberTerm)]).toEqual(["false", stringTerm(""), numberTerm(0), `(${stringTerm("a")}, ${numberTerm(1)})`])
   })
 
   it("the message names the value, the place and the type", () => {

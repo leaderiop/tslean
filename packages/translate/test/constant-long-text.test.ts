@@ -16,6 +16,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -151,10 +152,7 @@ describe("a constant that reads a long text (T-P6-222)", () => {
     const exports = (await import(pathToFileURL(join(REPO, file("input"))).href)) as Record<string, unknown>
     // Facts of Node: a text is counted in units, not in bytes.
     expect(["length200", "asciiLength", "latinLength", "euroLength", "astralLength", "setLoop200", "at200", "searched", "joined", "proofWords"].map((n) => exports[n])).toEqual([201, 1201, 601, 401, 601, 2, 2, 2, 1201, 4])
-    const guards = mod.constants.map((c) => {
-      const v = exports[c.name]
-      return `#guard ${c.name} == ${typeof v === "number" ? `TsLean.JsNum.int ${v}` : typeof v === "string" ? `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}` : v}`
-    })
+    const guards = mod.constants.map((c) => `#guard ${c.name} == ${scalarTerm(exports[c.name])}`)
     const outcome = await lean(text(mod, guards), { name: "ConstantLongText", runTimeoutMs: 1000000 })
     expect(outcome.output.split("\n").filter((l) => l.includes("error")).join("\n").slice(0, 2000)).toBe("")
     expect(outcome.status).toBe(0)

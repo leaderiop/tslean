@@ -7,7 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, leanTerm, thrownTest } from "./support/value-printer.ts"
+import { ENDS, leanTerm, thrownTest, unknownTerm as carrier } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -59,19 +59,6 @@ const UNCHECKED_ROWS: readonly Rows[] = [
 interface Emitted {
   readonly mod: TsirModule
   readonly text: string
-}
-
-const text = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
-
-/** The carrier's term of any value. */
-function carrier(v: unknown): string {
-  if (v === undefined) return "TsLean.Unknown.undef"
-  if (v === null) return "TsLean.Unknown.null"
-  if (typeof v === "boolean") return `(TsLean.Unknown.bool ${v})`
-  if (typeof v === "number") return `(TsLean.Unknown.num (TsLean.JsNum.int (${v})))`
-  if (typeof v === "string") return `(TsLean.Unknown.str ${text(v)})`
-  if (Array.isArray(v)) return `(TsLean.Unknown.arr [${v.map(carrier).join(", ")}])`
-  return `(TsLean.Unknown.obj [${Object.entries(v as object).map(([k, x]) => `(${text(k)}, ${carrier(x)})`).join(", ")}])`
 }
 
 /** The Lean term of a value at a TSIR type. */

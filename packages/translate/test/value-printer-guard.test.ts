@@ -1,10 +1,12 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { parseAst } from "vitest/node"
 
 /** T-P6-427: a test that compares Lean with Node writes Node's value with `support/value-printer.ts`. A printer of its own can
  * write two values as one word (`null` and `undefined` as `none`, NaN as a fraction, a throw as any failure), and then it is green
- * where the two differ. The files that had one before are listed below: the list only gets shorter. */
+ * where the two differ. The files that had one before are listed below: the list only gets shorter. T-P6-503 asks every file, listed
+ * or not, that no answer is written as what is left over ({@link leftOvers}). */
 
 const DIR = import.meta.dirname
 /** The printer, and the two tests about it. */
@@ -28,6 +30,66 @@ const PRINTS = [
 const withoutComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
 const prints = (source: string): boolean => PRINTS.some((each) => each.test(withoutComments(source)))
 
+/** T-P6-503. What a value of Node may not be written as: a word, or the constructor of a union, that is taken because the value is nothing
+ * else. `v ? "true" : "false"` writes `undefined` as `false`, and `v.tag === "a" ? … : "(Union_U.b {})"` each other tag as `b`. The word of
+ * one value stands behind a test for that value, and what no test names is an error. The files are parsed, so the rule is about the form. */
+type Node = { readonly type: string; readonly start: number; readonly end: number } & Readonly<Record<string, unknown>>
+const isNode = (x: unknown): x is Node => typeof x === "object" && x !== null && typeof (x as { type?: unknown }).type === "string"
+/** `f as T`, `f!` and `(f)` are `f`. */
+const bare = (node: Node): Node => (["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "ParenthesizedExpression"].includes(node.type) ? bare(node["expression"] as Node) : node)
+const WORD = /^(?:true|false)$|^\(?none\b|\{\s*\}|^(?:\(\)|\[\])$|^\.(?:nan|frac|posInf|negInf|null|undef)$|\bJsNum\.(?:nan|frac|posInf|negInf)\b|\b(?:Nilable|Unknown)\.(?:undef|null)\b|^\(*(?:\{ \w+ := )?(?:TsLean\.)?Union_\w+\.\w+/
+/** A text that is written whatever the value is; of a template, the text between its holes. */
+function isWord(node: Node): boolean {
+  const e = bare(node)
+  if (e.type === "Literal") return typeof e["value"] === "string" && WORD.test(e["value"])
+  if (e.type !== "TemplateLiteral") return false
+  const text = (e["quasis"] as readonly { readonly value: { readonly cooked: string } }[]).map((q) => q.value.cooked).join("§")
+  return (text.includes("§") ? /^\(*(?:\{ \w+ := )?(?:TsLean\.)?Union_\w+\.\w+/ : WORD).test(text)
+}
+/** Whether a test is true (`when`), or false, of one value alone: `v === x`, `Number.isNaN(v)`, `v instanceof C`, `"k" in v`. */
+function names(node: Node, when: boolean): boolean {
+  const test = bare(node)
+  if (test.type === "LogicalExpression") return (test["operator"] === "&&") === when && [test["left"], test["right"]].some((side) => names(side as Node, when))
+  if (test.type === "CallExpression") {
+    const callee = test["callee"] as Node
+    return when && callee.type === "MemberExpression" && ["isNaN", "is"].includes((callee["property"] as { name?: string }).name ?? "")
+  }
+  if (test.type !== "BinaryExpression" || [test["left"], test["right"]].some((side) => bare(side as Node)["operator"] === "typeof")) return false
+  return (when ? ["===", "instanceof", "in"] : ["!==", "in"]).includes(test["operator"] as string)
+}
+/** The places of a source where a word stands for what is left over. */
+function leftOvers(source: string): readonly string[] {
+  const found: Node[] = []
+  const visit = (x: unknown, up: readonly Node[]): void => {
+    if (Array.isArray(x)) for (const each of x) visit(each, up)
+    if (!isNode(x)) return
+    if (x.type === "ConditionalExpression") {
+      const [test, then, other] = [x["test"], x["consequent"], x["alternate"]] as [Node, Node, Node]
+      if ((isWord(other) && !names(test, false)) || (isWord(then) && !names(test, true))) found.push(x)
+    }
+    if (x.type === "ReturnStatement" && isNode(x["argument"]) && isWord(x["argument"])) {
+      const [inside, around] = [up.at(-1), up.at(-2)]
+      const test = [inside, around].find((node, i) => node?.type === "IfStatement" && (i === 0 || inside?.type === "BlockStatement"))
+      const afterAnIf = inside?.type === "BlockStatement" && (inside["body"] as readonly Node[]).some((each) => each.type === "IfStatement" && each.start < x.start)
+      if (test !== undefined ? !names(test["test"] as Node, true) : afterAnIf || (inside?.type === "SwitchCase" && inside["test"] === null)) found.push(x)
+    }
+    for (const [key, each] of Object.entries(x)) if (key !== "type") visit(each, [...up, x])
+  }
+  visit(parseAst(source, { lang: "ts", sourceType: "module" }), [])
+  return found.map((node) => source.slice(node.start, node.end).replace(/\s+/g, " "))
+}
+/** Such places that write no value of Node, and one file that another task holds. The list only gets shorter. */
+const NO_VALUE: Readonly<Record<string, readonly string[]>> = {
+  // The answer of a stand-in for an external, chosen by the text of its declared type.
+  "external-lossy-arguments.test.ts": ['result.startsWith("(List") ? "[]" : result.startsWith("(Option") ? optionTerm(undefined) : "TsLean.JsMap.empty"'],
+  // The layer of an effect, chosen by the function's name.
+  "field-added-by-predicate.test.ts": ['name === "portPassed" ? SERVICES : "()"'],
+  // A value of Node: T-P6-461 changes this file, and the line goes when it has landed.
+  "literal-node-text.test.ts": ['v ? "true" : "false"'],
+  // The body of a stand-in, chosen by the declared result.
+  "optional-chain-calls.test.ts": ['chain ? "none" : "()"'],
+}
+
 const filesIn = (dir: string): string[] => readdirSync(join(DIR, dir)).filter((name) => name.endsWith(".ts")).map((name) => join(dir, name))
 const FILES = [...filesIn("."), ...filesIn("support")].filter((name) => !OWN.includes(name)).sort()
 
@@ -43,25 +105,17 @@ const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
   // `null-and-undefined-option` and `flow-conversions` write by hand on purpose: the first compares the words of the two
   // nils, the second a record without the key that Lean does not hold. `mutation-expr-s06` compares the emitted text.
   "nothing": `
-    array-index-callbacks array-of-nils-into-unknown array-sort array-to-sorted claimed-module-function
-    claimed-rest-parameter clock-reads codec-block collection-constructors-annotated collection-constructors
-    constant-alias-name constant-calls-function constant-false-tag-cast constant-held-function-call constant-initialiser-16
-    constant-kernel-budget constant-long-text constant-undefined-field constants-of-a-type
-    expression-chain-depth false-theorems flow-conversions fresh-shapes gen-type-arguments
-    index-eval-order json-parse-of-a-tag lambda-builders lambda-result-exactness
-    library-callback-flows literal-alias-text literal-keyed-collections literal-keyed-lookups literal-tag-unions
-    local-types-scope lone-surrogate-literals loops loose-equality-same-type map-get-interpreted map-size-write-back
-    model-run mutation-emit-print mutation-expr-s02 mutation-expr-s06 mutation-expr mutation-model-run-library
-    name-collision named-unknown-list nested-option nilable-externals null-and-undefined-option number-literal-unions
-    optional-chain-calls optional-chain-tag optional-element-both-nils optional-list-of-unknown optional-tag-is-no-variant
-    oracle-post-state port-operation-argument predicate-intersection-narrowing reads-of-an-absent-tuple record-member-codec
-    record-plain-map-reads reflection-on-const-object-literals regex-match-all regex-match set-spread-beside-a-nil shadowing
-    shapes shared-member-variants splice-rebinding string-or-array-unions string-or-date-union string-trim
-    support/false-theorems.ts support/runs-as-node.ts support/unsound-programs.ts text-cast-to-a-tag
-    unchecked-index-names unchecked-index-uses undefined-initialised-local union-keyed-maps
-    union-narrowing-paths unknown-constructor-match unknown-element-after-nil-test unknown-element-nil-test
-    unknown-inspection unknown-passthrough-params unknown-record-entries unknown-tuple-member-narrowing
-    variant-shape-collision
+    array-index-callbacks array-of-nils-into-unknown clock-reads codec-block constant-calls-function
+    constants-of-a-type expression-chain-depth false-theorems flow-conversions gen-type-arguments
+    index-eval-order lambda-result-exactness library-callback-flows literal-keyed-lookups local-types-scope
+    lone-surrogate-literals loops map-get-interpreted model-run mutation-emit-print mutation-expr-s02
+    mutation-expr-s06 mutation-expr mutation-model-run-library nested-option nilable-externals
+    null-and-undefined-option number-literal-unions optional-chain-calls optional-chain-tag
+    optional-element-both-nils oracle-post-state port-operation-argument record-member-codec
+    record-plain-map-reads shapes shared-member-variants splice-rebinding string-or-array-unions string-trim
+    support/false-theorems.ts support/runs-as-node.ts support/unsound-programs.ts unchecked-index-names
+    unchecked-index-uses undefined-initialised-local union-keyed-maps unknown-constructor-match
+    unknown-inspection unknown-passthrough-params unknown-record-entries
   `,
 }
 const namesOf = (group: string): readonly string[] => group.trim().split(/\s+/).map((name) => (name.startsWith("support/") ? name : `${name}.test.ts`))
@@ -89,6 +143,37 @@ const standInRows = (name: string, source: string): readonly string[] => {
 describe("no test of the translator writes a printer of its own (T-P6-427)", () => {
   it("only the listed files have one, and each of them has", () => {
     expect(wrong(new Map(FILES.map((name) => [name, readFileSync(join(DIR, name), "utf8")])), HAND_WRITTEN)).toEqual([])
+  })
+
+  it("no file writes a value of Node as what is left over (T-P6-503)", () => {
+    const found = FILES.map((name) => [name, leftOvers(readFileSync(join(DIR, name), "utf8"))] as const).filter(([, places]) => places.length > 0)
+    expect(Object.fromEntries(found)).toEqual(NO_VALUE)
+  })
+
+  it.each([
+    ["a falsy value as `false`", 'const bool = (b: boolean) => (b ? "true" : "false")'],
+    ["a falsy value as `false`, by a slot", 'const term = (v: unknown, slot: string) => (slot === "b" ? (v ? "true" : "false") : num(v as number))'],
+    ["any other tag as the second variant", 'const term = (o: U) => (o.level === "one" ? `(Union_TwoTags.one { n := ${num(o.n)} })` : `(Union_TwoTags.two {})`)'],
+    ["any other tag as the second variant, with its field", 'const term = (o: U) => (o._tag === "Ok" ? ok(o) : `(Union_R.Err { error := ${str(o.error)} })`)'],
+    ["any other tag as the second variant, after an if", 'function term(o: U) { if (o._tag === "Ok") return ok(o); return `(Union_R.Err { error := ${str(o.error)} })` }'],
+    ["any other tag in a `default`", 'function term(o: U) { switch (o.code) { case "a": return a(o); default: return "(Union_I.custom {})" } }'],
+    ["both nils as `none`", 'const term = (v: unknown) => (v === undefined || v === null ? "none" : some(v))'],
+    ["both nils as `none`, after a colon", 'const term = (v: unknown) => (v !== undefined && v !== null ? some(v) : "none")'],
+    ["a truthy test for `none`", 'const term = (v: unknown) => (v ? some(v) : "none")'],
+    ["what is no integer as a fraction", 'function num(v: number) { if (!Number.isInteger(v)) return "TsLean.JsNum.frac"; return int(v) }'],
+    ["a type for one value of it", 'const num = (v: unknown) => (typeof v === "number" ? "TsLean.JsNum.frac" : str(v))'],
+  ])("sees a word for what is left over: %s", (_, source) => {
+    expect(leftOvers(source)).toHaveLength(1)
+  })
+
+  it("lets a word stand behind a test for its value", () => {
+    for (const source of [
+      'const term = (v: unknown) => (v === undefined ? "none" : some(v))',
+      'const term = (v: unknown) => (v !== undefined ? some(v) : "none")',
+      'const term = (o: object) => ("k" in o ? some(o.k) : "none")',
+      'function num(v: number) { if (Number.isNaN(v)) return ".nan"; if (v === Infinity) { return ".posInf" } return int(v) }',
+      'function term(o: U) { if (o._tag === "Gone") return "(Union_W.Gone {})"; if (o._tag === "Empty") return "(Union_W.Empty {})"; throw new Error("no variant") }',
+    ]) expect(leftOvers(source), source).toEqual([])
   })
 
   it("each group is sorted, and no file is listed twice", () => {

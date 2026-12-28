@@ -8,6 +8,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -70,17 +71,6 @@ const ROWS: readonly Row[] = [
   ...["a", "b"].flatMap((e) => ["a", "b", "A", ""].map((s): Row => ({ fn: "enumStr", args: [e, s], node: e !== s }))),
 ]
 
-/** A JS value as a Lean term of the model: `-0` folds to `int 0` (§2). */
-function term(v: Value): string {
-  if (typeof v === "boolean") return String(v)
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Infinity) return "TsLean.JsNum.posInf"
-  if (v === -Infinity) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) throw new Error(`a non-integral row ${v}: outside this test's exact rows`)
-  const i = BigInt(v)
-  return `(TsLean.JsNum.int ${i < 0n ? `(${i})` : i})`
-}
 
 const shownValue = (v: Value | number): string => (Object.is(v, -0) ? "-0" : JSON.stringify(v) ?? String(v))
 

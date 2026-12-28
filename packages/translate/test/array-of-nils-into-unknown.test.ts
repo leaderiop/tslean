@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -20,7 +21,6 @@ const REFUSED = `${DIR}/refused.ts`
 const extracted = recorded(`${DIR}/tsconfig.json`)
 const moduleAt = async (path: string): Promise<TsirModule> => (await extracted).program.modules.find((m) => m.path === path) as TsirModule
 
-const term = (v: unknown): string => (typeof v === "string" ? `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}` : String(v))
 
 /** The functions of one index, each called at every index up to one past the end of its list. */
 const INDEXED = ["both", "swapped", "nul", "und", "empty", "bound", "returned", "spread", "chosen", "field", "nested"]

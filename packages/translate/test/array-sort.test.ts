@@ -5,7 +5,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-sort/input.ts"
-import { stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -28,14 +28,6 @@ const SHAPES = `${DIR}/shapes.ts`
 
 const isFrac = (v: number): boolean => Number.isFinite(v) && !Number.isInteger(v)
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return ".nan"
-  if (v === Infinity) return ".posInf"
-  if (v === -Infinity) return ".negInf"
-  if (isFrac(v)) return ".frac"
-  expect(Number.isSafeInteger(v)).toBe(true)
-  return `(.int (${Object.is(v, -0) ? 0 : v}))`
-}
 const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List JsNum)`
 const strs = (xs: readonly string[]): string => `([${xs.map(str).join(", ")}] : List JsString)`
 

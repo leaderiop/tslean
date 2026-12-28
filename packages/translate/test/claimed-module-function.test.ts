@@ -9,6 +9,7 @@ import { holdsVoid } from "../src/void-values.ts"
 import { HEADER, REPO, lean, provedNames } from "./support/lean-probe.ts"
 import { expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -40,8 +41,8 @@ const refusalsOf = (translation: Translation, path: string): ReadonlyMap<string,
   new Map([...translation.declarations].filter(([id, d]) => id.startsWith(`v:${path}#`) && d.status !== "emitted").map(([id, d]) => [id.split("#")[1]!, d]))
 
 const guard = (name: string, n: number, expected: number | "model failure"): string => {
-  const arm = expected === "model failure" ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == TsLean.JsNum.int ${expected}`
-  return `#guard (match (${name} (TsLean.JsNum.int ${n}) : TsLean.JsResult TsLean.TslValue _).run with | ${arm} | _ => false)`
+  const arm = expected === "model failure" ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == ${numberTerm(expected)}`
+  return `#guard (match (${name} ${numberTerm(n)} : TsLean.JsResult TsLean.TslValue _).run with | ${arm} | _ => false)`
 }
 
 it("a value holds a `void` through every name of its type", () => {
@@ -62,7 +63,7 @@ describe("a function of the module, read or called at another type than it is de
     const functions = Object.entries(node).filter(([name, v]) => typeof v === "function" && !name.startsWith("constant")) as [string, (n: number) => number][]
     expect([functions.length, functions.filter(([name]) => name.startsWith("lied")).length]).toEqual([68, 23])
     const guards = functions.flatMap(([name, f]) => [1, 2, 3].map((n) => guard(name, n, name.startsWith("lied") && n === 1 ? "model failure" : f(n))))
-    const constants = Object.entries(node).filter(([, v]) => typeof v === "number").map(([name, v]) => `#guard ${name} == TsLean.JsNum.int ${v as number}`)
+    const constants = Object.entries(node).filter(([, v]) => typeof v === "number").map(([name, v]) => `#guard ${name} == ${numberTerm(v)}`)
     expect(constants).toHaveLength(4)
     const text = [textOf(modules, translation), `open ${namespacePrefix(INPUT, DEFAULT_LEAN_ROOT)}`]
     const outcome = await lean([...text, ...guards, ...constants].join("\n"), { name: "ClaimedModuleFunction", runTimeoutMs: 600000 })

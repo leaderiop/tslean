@@ -9,6 +9,7 @@ import { C, FN, NUM, REL, SPAN, STR, TYPES, assign, at, call, cn, e, field, fn, 
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as int, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -27,8 +28,6 @@ const fixture = async (name: string): Promise<{ readonly mod: TsirModule; readon
 }
 
 const exportsOf = async (name: string): Promise<Readonly<Record<string, unknown>>> => (await import(pathToFileURL(join(REPO, DIR, name)).href)) as Record<string, unknown>
-
-const int = (v: unknown): string => `(TsLean.JsNum.int (${v as number}))`
 
 /** The modules as one program, in one file, and the guards in the last one's namespace: Lean accepts them all. */
 const probe = async (modules: readonly TsirModule[], guards: readonly string[], name: string): Promise<void> => {
@@ -72,7 +71,7 @@ describe("a call of a function that a module constant holds (T-P6-259)", () => {
         expect(reason?._tag, n).toBe("Die")
         defects.push(`${n} ${k}`)
       }
-      const holds = exit._tag === "Success" ? `some (.ok v) => v == ${int(exit.value)}` : `some (.error (.thrown (.die (.str d)))) => d == TsLean.JsString.ofUtf16 ${JSON.stringify(reason?.defect)}`
+      const holds = exit._tag === "Success" ? `some (.ok v) => v == ${int(exit.value)}` : `some (.error (.thrown (.die (.str d)))) => d == ${stringTerm(reason?.defect as string)}`
       return `#guard (match (${n} ${int(k)} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok eff) => (match (eff ()).run with | ${holds} | _ => false) | _ => false)`
     }))
     expect(defects).toEqual(["defect 2", "defect -3", "defectNarrowed 2", "defectNarrowed -3", "defectWithArgument -3"])
@@ -128,7 +127,7 @@ describe("the same call in a function that writes its parameter back", () => {
         holds = `some (.ok (v, p)) => v == ${int(v)} && p.n == ${int(c.n)}`
       } catch (error) {
         thrown.push(n)
-        holds = `some (.error (.thrown (.str t, p))) => t == TsLean.JsString.ofUtf16 ${JSON.stringify(error)} && p.n == ${int(c.n)}`
+        holds = `some (.error (.thrown (.str t, p))) => t == ${stringTerm(error as string)} && p.n == ${int(c.n)}`
       }
       return `#guard (match (${n} { n := ${int(1)} } : TsLean.JsResult (TsLean.TslValue × Record_Counter) _).run with | ${holds} | _ => false)`
     })

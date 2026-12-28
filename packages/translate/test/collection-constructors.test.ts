@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as leanNum, optionTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -81,8 +82,6 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
     const rule = (name: string, level: number) => ({ name, level })
     const r1 = rule("x", 1)
     const r2 = rule("y", 2)
-    const num = (v: number | undefined): string => (v === undefined ? "none" : Number.isNaN(v) ? "(some .nan)" : `(some (n ${Object.is(v, -0) ? 0 : v}))`)
-    const leanNum = (v: number): string => (Number.isNaN(v) ? ".nan" : `(n ${Object.is(v, -0) ? 0 : v})`)
     const pairsS = (ps: readonly (readonly [string, number])[]): string => `[${ps.map(([k, v]) => `(s "${k}", n ${v})`).join(", ")}]`
     const ruleMap = (ps: readonly (readonly [string, { name: string; level: number }])[]): string => `(JsMap.ofEntries [${ps.map(([k, r]) => `(sk "${k}", rule "${r.name}" ${r.level})`).join(", ")}])`
     const numMap = (ps: readonly (readonly [string, number])[]): string => `(JsMap.ofEntries [${ps.map(([k, v]) => `(sk "${k}", n ${v})`).join(", ")}])`
@@ -93,39 +92,39 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
 
     // T-P2-59's probe: `new Map<string, Rule>(m).size`.
     for (const entries of [[], [["a", r1]], [["a", r1], ["b", r2], ["c", r1]]] as [string, typeof r1][][]) {
-      expectOk(`copySize (ε := Empty) ${ruleMap(entries)}`, `(n ${js.copySize!(new Map(entries))})`)
+      expectOk(`copySize (ε := Empty) ${ruleMap(entries)}`, `${leanNum(js.copySize!(new Map(entries)))}`)
     }
     // A duplicate key: the last write wins, the key keeps its first position, so two entries and "a" holds r2.
-    expectOk(`copyDuplicateSize (ε := Empty) (rule "x" 1) (rule "y" 2)`, `(n ${js.copyDuplicateSize!(r1, r2)})`)
+    expectOk(`copyDuplicateSize (ε := Empty) (rule "x" 1) (rule "y" 2)`, `${leanNum(js.copyDuplicateSize!(r1, r2))}`)
     expectOk(`copyDuplicateLevel (ε := Empty) (rule "x" 1) (rule "y" 2)`, num(js.copyDuplicateLevel!(r1, r2) as number))
     expect(js.copyDuplicateLevel!(r1, r2)).toBe(2)
     // new Map(m) over a number map.
     for (const ps of [[], [["a", 1]], [["a", 1], ["b", 2]]] as [string, number][][]) {
-      expectOk(`copyNumbers (ε := Empty) ${numMap(ps)}`, `(n ${js.copyNumbers!(new Map(ps))})`)
+      expectOk(`copyNumbers (ε := Empty) ${numMap(ps)}`, `${leanNum(js.copyNumbers!(new Map(ps)))}`)
       for (const k of ["a", "b", "zz"]) expectOk(`copyGet (ε := Empty) ${numMap(ps)} (s "${k}")`, num(js.copyGet!(new Map(ps), k) as number | undefined))
     }
     // new Map(entries): duplicate keys overwrite and keep their first position.
     for (const ps of [[], [["a", 1], ["b", 2], ["a", 3]], [["k", 1], ["k", 2], ["k", 3]]] as [string, number][][]) {
-      expectOk(`entriesSize (ε := Empty) ${pairsS(ps)}`, `(n ${js.entriesSize!(ps)})`)
+      expectOk(`entriesSize (ε := Empty) ${pairsS(ps)}`, `${leanNum(js.entriesSize!(ps))}`)
       for (const k of ["a", "k", "b", "zz"]) expectOk(`entriesGet (ε := Empty) ${pairsS(ps)} (s "${k}")`, num(js.entriesGet!(ps, k) as number | undefined))
     }
-    expectOk(`entriesLiteral (ε := Empty)`, `(n ${js.entriesLiteral!()})`)
+    expectOk(`entriesLiteral (ε := Empty)`, `${leanNum(js.entriesLiteral!())}`)
     // Number keys: NaN is found (SameValueZero), -0 folds into 0 (ADR-EL-008).
     const numKeyed = (ps: readonly (readonly [number, string])[]): string => `[${ps.map(([k, v]) => `(${leanNum(k)}, s "${v}")`).join(", ")}]`
     for (const ps of [[], [[1, "a"], [Number.NaN, "b"], [0, "c"], [-0, "d"], [Number.NaN, "e"]], [[3, "a"], [3, "b"]]] as [number, string][][]) {
-      expectOk(`entriesNumberKeys (ε := Empty) ${numKeyed(ps)}`, `(n ${js.entriesNumberKeys!(ps)})`)
+      expectOk(`entriesNumberKeys (ε := Empty) ${numKeyed(ps)}`, `${leanNum(js.entriesNumberKeys!(ps))}`)
     }
     // One fractional key is exact; two erased `frac` keys cannot be told apart (T-P1-21): Node says 2, the model fails
     // nonIntegral, the documented fault (the same convention as the grids).
-    expectOk(`entriesNumberKeys (ε := Empty) [(.frac, s "a")]`, `(n ${js.entriesNumberKeys!([[1.5, "a"]])})`)
+    expectOk(`entriesNumberKeys (ε := Empty) [(.frac, s "a")]`, `${leanNum(js.entriesNumberKeys!([[1.5, "a"]]))}`)
     expect(js.entriesNumberKeys!([[1.5, "a"], [2.5, "b"]])).toBe(2)
     guards.push(`#guard (entriesNumberKeys (ε := Empty) [(.frac, s "a"), (.frac, s "b")]).run = some (.error (.model .nonIntegral))`)
     // new Set(s): order and SameValueZero are the source's.
     for (const xs of [[], [1, 2, 2, 3], [Number.NaN, 1, Number.NaN, 0, -0]] as number[][]) {
-      expectOk(`setCopySize (ε := Empty) ${setNums(xs)}`, `(n ${js.setCopySize!(new Set(xs))})`)
+      expectOk(`setCopySize (ε := Empty) ${setNums(xs)}`, `${leanNum(js.setCopySize!(new Set(xs)))}`)
     }
     for (const xs of [[], ["a", "b", "a"]] as string[][]) {
-      expectOk(`setCopyStrings (ε := Empty) ${setStrs(xs)}`, `(n ${js.setCopyStrings!(new Set(xs))})`)
+      expectOk(`setCopyStrings (ε := Empty) ${setStrs(xs)}`, `${leanNum(js.setCopyStrings!(new Set(xs)))}`)
       for (const k of ["a", "c"]) expectOk(`setCopyHas (ε := Empty) ${setStrs(xs)} (s "${k}")`, `${js.setCopyHas!(new Set(xs), k)}`)
     }
 

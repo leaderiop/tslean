@@ -12,7 +12,7 @@ import type { TypeofUnionDecl } from "../src/typeof-unions.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { valuePrinter } from "./support/value-printer.ts"
+import { stringTerm as str, valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -66,8 +66,6 @@ const ROWS: readonly Row[] = [
   { fn: "loaded", args: [] },
   { fn: "loadedLength", args: [] },
 ]
-
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
 
 interface Emitted {
   readonly mod: TsirModule

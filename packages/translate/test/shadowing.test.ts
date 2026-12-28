@@ -9,6 +9,7 @@ import { withEmissionNames } from "../src/scoped-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -89,13 +90,9 @@ const ROWS: readonly Row[] = [
 
 /** A JS value as a Lean term of the model. */
 function term(v: unknown): string {
-  if (typeof v === "number") {
-    if (!Number.isInteger(v)) throw new Error(`no exact Lean term for ${v}`)
-    return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-  }
   if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
   if (v !== null && typeof v === "object") return `({ ${Object.entries(v).map(([k, x]) => `${k} := ${term(x)}`).join(", ")} } : Record_Box)`
-  throw new Error(`no Lean term for ${String(v)}`)
+  return scalarTerm(v)
 }
 
 function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>): string {

@@ -11,7 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/fresh-shapes/input.ts"
 import * as shapes from "../../front/test/fixtures/fresh-shapes/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, scalarTerm, scalarTerm as bool, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -41,19 +41,8 @@ const DIR = "packages/translate/test/fixtures/fresh-shapes"
 const INPUT = `${DIR}/input.ts`
 const FRONT_DIR = "packages/front/test/fixtures/fresh-shapes"
 
-const isFrac = (v: number): boolean => Number.isFinite(v) && !Number.isInteger(v)
-
-function num(v: number): string {
-  if (Number.isNaN(v)) return ".nan"
-  if (v === Infinity) return ".posInf"
-  if (v === -Infinity) return ".negInf"
-  if (isFrac(v)) return ".frac"
-  expect(Number.isSafeInteger(v)).toBe(true)
-  return `(.int (${Object.is(v, -0) ? 0 : v}))`
-}
 const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List JsNum)`
 const strs = (xs: readonly string[]): string => `([${xs.map(str).join(", ")}] : List JsString)`
-const bool = (b: boolean): string => (b ? "true" : "false")
 
 const ok = (call: string, expected: string): string => `#guard match (${call}).run with | some (.ok r) => r == ${expected} | _ => false`
 
@@ -337,14 +326,7 @@ const INTERIOR_ROWS: readonly InteriorRow[] = [
 
 /** A JS value as a Lean term of the model (integers, NaN and arrays of them: all this fixture returns). */
 function interiorTerm(v: unknown): string {
-  if (typeof v === "boolean") return v ? "true" : "false"
-  if (typeof v === "number") {
-    if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-    if (!Number.isInteger(v)) throw new Error(`no exact Lean term for ${v}`)
-    return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-  }
-  if (Array.isArray(v)) return `[${v.map(interiorTerm).join(", ")}]`
-  throw new Error(`no Lean term for ${String(v)}`)
+  return Array.isArray(v) ? `[${v.map(interiorTerm).join(", ")}]` : scalarTerm(v)
 }
 
 async function interiorFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {

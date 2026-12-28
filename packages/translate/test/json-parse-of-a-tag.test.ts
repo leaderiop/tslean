@@ -9,6 +9,7 @@ import { TranslatorRefusal } from "../src/refusal.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -29,7 +30,6 @@ const extracted = async () => {
 type Run = (arg: string) => unknown
 const nodeRuns = async (path: string): Promise<Readonly<Record<string, Run>>> => (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, Run>
 
-const term = (v: unknown): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
 const linesOf = (mod: TsirModule, guards: readonly string[]): string =>
   [HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n"
 const valueGuard = (fn: string, arg: string, value: unknown): string => `#guard (match (${fn} ${term(arg)}).run with | some (.ok v) => v == ${term(value)} | _ => false) -- ${fn}(${JSON.stringify(arg)})`

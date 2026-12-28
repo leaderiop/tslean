@@ -5,10 +5,9 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -23,24 +22,21 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/schema-nested-record"
 const INPUT = `${DIR}/input.ts`
 
-type Slot = "s" | "b" | "n"
-const term = (v: unknown, slot: Slot): string =>
-  slot === "s" ? jsStringTerm(v as string) : slot === "b" ? (v ? "true" : "false") : num(v as number)
 
-interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly slots: readonly Slot[]; readonly result: Slot }
+interface Row { readonly fn: string; readonly args: readonly unknown[] }
 
 const NS = [0, 1, 7, -3]
 const ROWS: readonly Row[] = [
-  ...NS.map((i): Row => ({ fn: "buVal", args: [i], slots: ["n"], result: "n" })),
-  ...NS.map((i): Row => ({ fn: "cuVal", args: [i], slots: ["n"], result: "n" })),
-  ...NS.map((i): Row => ({ fn: "wuVal", args: [i], slots: ["n"], result: "n" })),
-  ...NS.map((i): Row => ({ fn: "wuInnerTag", args: [i], slots: ["n"], result: "s" })),
-  ...NS.map((i): Row => ({ fn: "wuIsW", args: [i], slots: ["n"], result: "b" })),
-  ...NS.map((i): Row => ({ fn: "vuVal", args: [i], slots: ["n"], result: "n" })),
-  ...NS.map((i): Row => ({ fn: "vuInnerTag", args: [i], slots: ["n"], result: "s" })),
-  ...NS.map((i): Row => ({ fn: "vuExtra", args: [i], slots: ["n"], result: "n" })),
-  ...["", "x", "\uD800"].map((s): Row => ({ fn: "vuMade", args: [s], slots: ["s"], result: "n" })),
-  ...NS.map((i): Row => ({ fn: "quVal", args: [i], slots: ["n"], result: "n" })),
+  ...NS.map((i): Row => ({ fn: "buVal", args: [i] })),
+  ...NS.map((i): Row => ({ fn: "cuVal", args: [i] })),
+  ...NS.map((i): Row => ({ fn: "wuVal", args: [i] })),
+  ...NS.map((i): Row => ({ fn: "wuInnerTag", args: [i] })),
+  ...NS.map((i): Row => ({ fn: "wuIsW", args: [i] })),
+  ...NS.map((i): Row => ({ fn: "vuVal", args: [i] })),
+  ...NS.map((i): Row => ({ fn: "vuInnerTag", args: [i] })),
+  ...NS.map((i): Row => ({ fn: "vuExtra", args: [i] })),
+  ...["", "x", "\uD800"].map((s): Row => ({ fn: "vuMade", args: [s] })),
+  ...NS.map((i): Row => ({ fn: "quVal", args: [i] })),
 ]
 
 describe("nested schema records share one identity across the text and checker paths (T-P2-62)", () => {
@@ -83,8 +79,8 @@ describe("nested schema records share one identity across the text and checker p
     const prefix = prefixUnder(INPUT, DEFAULT_LEAN_ROOT)
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
-      const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
-      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
+      const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${scalarTerm(a)}`).join("")})`
+      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${scalarTerm(node)}) | _ => false)`
     })
     expect(guards.length).toBe(9 * NS.length + 3)
     const emitted = moduleText(mod).join("\n")

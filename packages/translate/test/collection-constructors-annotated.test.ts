@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as leanNum } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -45,7 +46,6 @@ describe("the empty Map/Set constructors elaborate in Lean (T-BLT-25, C03.25)", 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const js = await node()
-    const leanNum = (v: number): string => `(TsLean.JsNum.int ${v})`
     const ok = (call: string, expected: string): string => `#guard (match (${call}).run with | some (.ok v) => v == ${expected} | _ => false)`
     const strs = (xs: readonly string[]): string => `[${xs.map((x) => `TsLean.JsString.ofUtf16 "${x}"`).join(", ")}]`
     const guards = [

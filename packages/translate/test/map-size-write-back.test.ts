@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,11 +23,9 @@ const FUNCTIONS = ["sizeAfter", "sizePushed", "sizeBetween"]
 
 /** The Lean term of a Node value. */
 function term(v: unknown): string {
-  if (typeof v === "number") return `(TsLean.JsNum.int (${v}))`
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
   if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
   if (v instanceof Map) return `(TsLean.JsMap.ofEntries [${[...v].map(([k, x]) => `(TsLean.JsKey.str ${term(k)}, ${term(x)})`).join(", ")}])`
-  throw new Error(`no Lean term for ${String(v)}`)
+  return scalarTerm(v)
 }
 
 const guardFor = (name: string, input: readonly string[], node: unknown): string =>

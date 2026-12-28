@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, canonicalText, declaredAs, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { inWords, leanTerm, numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -20,49 +20,6 @@ const recorded = recordings(import.meta.url)
 
 const REL = "packages/front/test/fixtures/literal-tag-unions/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/literal-tag-unions/tsconfig.json"
-
-type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted" | "Outcome" | "SafeAlt" | "MaybeSafe" | "MaybeTwo" | "MaybeStr"
-
-interface Signature {
-  readonly params: readonly Kind[]
-  readonly result: Kind
-}
-
-const SIGNATURES: Readonly<Record<string, Signature>> = {
-  issueBound: { params: ["Issue"], result: "num" },
-  issueLabel: { params: ["Issue"], result: "str" },
-  issueCode: { params: ["Issue"], result: "str" },
-  tooSmall: { params: ["num"], result: "Issue" },
-  parsedValue: { params: ["Parse"], result: "num" },
-  isAborted: { params: ["Parse"], result: "bool" },
-  dirty: { params: ["num"], result: "Parse" },
-  unwrap: { params: ["Safe"], result: "num" },
-  unwrapFailureFirst: { params: ["Safe"], result: "num" },
-  unwrapNegated: { params: ["Safe"], result: "num" },
-  successOf: { params: ["Safe"], result: "bool" },
-  succeed: { params: ["num"], result: "Safe" },
-  failWith: { params: ["str"], result: "Safe" },
-  switchSuccess: { params: ["Safe"], result: "str" },
-  twoTagsN: { params: ["Two"], result: "num" },
-  byMode: { params: ["Two"], result: "num" },
-  optionalMode: { params: ["MaybeTwo"], result: "MaybeStr" },
-  kindFirst: { params: ["KindFirst"], result: "num" },
-  toFlat: { params: ["Safe"], result: "num" },
-  injectTrue: { params: ["SafeTrue"], result: "SafeNoted" },
-  notedValue: { params: ["SafeNoted"], result: "num" },
-  injectRead: { params: ["SafeTrue"], result: "num" },
-  toFlatTagged: { params: ["Outcome"], result: "num" },
-  issueFlat: { params: ["Issue"], result: "num" },
-  toFlatLit: { params: ["Safe"], result: "num" },
-  toFlatLitS: { params: ["Outcome"], result: "num" },
-  altValue: { params: ["SafeAlt"], result: "num" },
-  relabel: { params: ["Safe"], result: "num" },
-  narrowedSuccess: { params: ["Safe"], result: "bool" },
-  castArm: { params: ["Safe"], result: "num" },
-  castNamed: { params: ["Safe"], result: "num" },
-  maybeUnwrap: { params: ["MaybeSafe"], result: "num" },
-  maybeData: { params: ["MaybeSafe"], result: "num" },
-}
 
 const ISSUES: readonly Record<string, unknown>[] = [
   { code: "too_small", minimum: 3 },
@@ -111,72 +68,26 @@ const ROWS: { readonly fn: string; readonly args: readonly unknown[] }[] = [
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
-function term(kind: Kind, v: unknown): string {
-  const o = v as Record<string, unknown>
-  switch (kind) {
-    case "num":
-      return num(v as number)
-    case "bool":
-      return String(v as boolean)
-    case "str":
-      return str(v as string)
-    case "Issue":
-      switch (o["code"]) {
-        case "too_small":
-          return `(Union_Issue.too_small { minimum := ${num(o["minimum"] as number)} })`
-        case "too_big":
-          return `(Union_Issue.too_big { maximum := ${num(o["maximum"] as number)} })`
-        default:
-          return `(Union_Issue.custom { message := ${str(o["message"] as string)} })`
-      }
-    case "Parse":
-      return o["status"] === "aborted" ? "(Union_ParseResult.aborted {})" : `(Union_ParseResult.${String(o["status"])} { value := ${num(o["value"] as number)} })`
-    case "Safe":
-      return o["success"] === true ? `(Union_SafeParse.true { data := ${num(o["data"] as number)} })` : `(Union_SafeParse.false { error := ${str(o["error"] as string)} })`
-    case "Two":
-      return o["level"] === "one" ? `(Union_TwoTags.one { n := ${num(o["n"] as number)} })` : `(Union_TwoTags.two {})`
-    case "KindFirst":
-      return o["kind"] === "a" ? `(Union_KindFirst.a { x := ${num(o["x"] as number)} })` : `(Union_KindFirst.b {})`
-    case "SafeTrue":
-      return `({ success := true, value := ${num(o["value"] as number)} } : Record_SafeTrue)`
-    case "Outcome":
-      return o["_tag"] === "Ok" ? `(Union_Outcome.Ok { data := ${num(o["data"] as number)} })` : `(Union_Outcome.Err { error := ${str(o["error"] as string)} })`
-    case "MaybeSafe":
-      return v === undefined ? "(none : Option Union_SafeParse)" : `(some ${term("Safe", v)})`
-    case "MaybeTwo":
-      return v === undefined ? "(none : Option Union_TwoTags)" : `(some ${term("Two", v)})`
-    case "MaybeStr":
-      return v === undefined ? "none" : `(some ${str(v as string)})`
-    case "SafeAlt":
-      return o["success"] === true ? "(Union_SafeAlt.true {})" : `(Union_SafeAlt.false { code := ${num(o["code"] as number)} })`
-    case "SafeNoted":
-      if (o["success"] === true) return `(Union_SafeNoted.true { value := ${num(o["value"] as number)} })`
-      return `(Union_SafeNoted.false { error := ${str(o["error"] as string)}, note := ${o["note"] === undefined ? "none" : `(some ${str(o["note"] as string)})`} })`
-  }
+/** The function of the module that a row runs. */
+function functionNamed(mod: TsirModule, name: string): TsirFunction {
+  const fn = mod.functions.find((f) => f.name === name)
+  if (fn === undefined) throw new Error(`no function ${name}`)
+  return fn
 }
 
-/** A union value has no `BEq`: a result is compared through its encoding (the oracle's `enc_*`, as JSON), a primitive
- * directly. */
-function equals(kind: Kind, actual: string, node: unknown): string {
-  const enc = (name: string, value: string): string => `(TsLean.TslValue.toJson (${namespacePrefix(REL)}.Codec.enc_${name} ${value})).compress`
-  switch (kind) {
-    case "Issue":
-      return `${enc("Union_Issue", actual)} == ${enc("Union_Issue", term(kind, node))}`
-    case "Parse":
-      return `${enc("Union_ParseResult", actual)} == ${enc("Union_ParseResult", term(kind, node))}`
-    case "Safe":
-      return `${enc("Union_SafeParse", actual)} == ${enc("Union_SafeParse", term(kind, node))}`
-    case "SafeNoted":
-      return `${enc("Union_SafeNoted", actual)} == ${enc("Union_SafeNoted", term(kind, node))}`
-    default:
-      return `${actual} == ${term(kind, node)}`
-  }
+/** A union value has no `BEq`: a result is compared through its encoding (the oracle's `enc_*`, as JSON), another value directly. */
+function resultHolds(actual: string, node: unknown, type: TsirType, mod: TsirModule): string {
+  const expected = leanTerm(node, type, mod)
+  const union = type.k === "ref" ? mod.types.find((t) => t.id === type.decl && t.k === "union") : undefined
+  if (union === undefined) return `${actual} == ${expected}`
+  const enc = (value: string): string => `(TsLean.TslValue.toJson (${namespacePrefix(REL)}.Codec.enc_Union_${union.name} ${value})).compress`
+  return `${enc(actual)} == ${enc(expected)}`
 }
 
-function guardFor(row: { readonly fn: string; readonly args: readonly unknown[] }, node: unknown): string {
-  const signature = SIGNATURES[row.fn] as Signature
-  const call = `(${row.fn} (ε := Empty) ${row.args.map((arg, k) => term(signature.params[k] as Kind, arg)).join(" ")})`
-  return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (.ok v) => ${equals(signature.result, "v", node)} | _ => false)`
+function guardFor(mod: TsirModule, row: { readonly fn: string; readonly args: readonly unknown[] }, node: unknown): string {
+  const fn = functionNamed(mod, row.fn)
+  const call = `(${row.fn} (ε := Empty) ${row.args.map((arg, k) => leanTerm(arg, fn.params[k]!.type, mod)).join(" ")})`
+  return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${inWords(node)}\n#guard (match ${call}.run with | some (.ok v) => ${resultHolds("v", node, fn.result, mod)} | _ => false)`
 }
 
 async function extracted(): Promise<TsirModule> {
@@ -209,7 +120,7 @@ describe("unions discriminated by any common literal-typed property agree with N
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(...row.args)))
+    const guards = ROWS.map((row) => guardFor(mod, row, (exports[row.fn] as Fn)(...row.args)))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "LiteralTagUnionsProbe" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -218,7 +129,7 @@ describe("unions discriminated by any common literal-typed property agree with N
   it("control: a guard asserting the other variant's result is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await extracted()
     // `unwrap({ success: true, data: 9 })` is 9 in Node; claiming the failure branch's `error.length` (3) must fail.
-    const wrong = `#guard (match (unwrap (ε := Empty) ${term("Safe", { success: true, data: 9 })}).run with | some (.ok v) => v == ${num(3)} | _ => false)`
+    const wrong = `#guard (match (unwrap (ε := Empty) ${leanTerm({ success: true, data: 9 }, functionNamed(mod, "unwrap").params[0]!.type, mod)}).run with | some (.ok v) => v == ${num(3)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "LiteralTagUnionsControl" })
     expectRejected(result, FALSE_GUARD)
   })

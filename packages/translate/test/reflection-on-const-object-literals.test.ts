@@ -9,6 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -50,9 +51,7 @@ const ROWS: readonly Row[] = [
 
 /** A JS value as a Lean term of the model: a list is a `List`, a pair a product, a number an integer `JsNum`. */
 function term(v: Value, pair = false): string {
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "boolean") return String(v)
-  if (typeof v === "number") return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
+  if (typeof v !== "object") return scalarTerm(v)
   if (pair) return `(${v.map((x) => term(x)).join(", ")})`
   return `[${v.map((x) => term(x, Array.isArray(x) && x.length === 2 && typeof x[0] === "string")).join(", ")}]`
 }

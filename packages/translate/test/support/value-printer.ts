@@ -45,8 +45,10 @@ export function numberTerm(v: unknown): string {
 }
 
 /** The Lean term of a string: a literal where Lean reads it as JSON does, else its code units. */
-export const stringTerm = (v: string): string =>
-  /^[\x20-\x7e]*$/.test(v) ? `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})` : `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, i) => v.charCodeAt(i)).join(", ")}])`
+export function stringTerm(v: unknown): string {
+  if (typeof v !== "string") throw new NotOfItsType(v, "string", "the value")
+  return /^[\x20-\x7e]*$/.test(v) ? `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})` : `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, i) => v.charCodeAt(i)).join(", ")}])`
+}
 
 /** The Lean term of a string, a number or a boolean, for a test that writes its calls without a TSIR type. */
 export function scalarTerm(v: unknown): string {
@@ -56,6 +58,12 @@ export function scalarTerm(v: unknown): string {
 
 /** The same of an optional one: `none` is `undefined`, never `null`. */
 export const optionTerm = (v: unknown): string => (v === undefined ? "none" : `(some ${scalarTerm(v)})`)
+
+/** The Lean term of a pair, whose members `first` and `second` write: a list of another length is no pair. */
+export function pairTerm(v: unknown, first: (member: unknown) => string = scalarTerm, second: (member: unknown) => string = first): string {
+  if (!Array.isArray(v) || v.length !== 2) throw new NotOfItsType(v, "a pair", "the value")
+  return `(${first(v[0])}, ${second(v[1])})`
+}
 
 /** The Lean term of a value typed `unknown` (`TsLean.Unknown`): it holds the value's own kind, so nothing can be of a wrong one. */
 export function unknownTerm(v: unknown): string {

@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { pairTerm, scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -48,14 +49,11 @@ const isPairList = (name: string, v: unknown): v is readonly (readonly unknown[]
 
 /** The Lean term of a Node value; the kind of a key is the value's own, never read from the emitter. */
 function term(v: unknown, name: string): string {
-  if (typeof v === "number") return `(TsLean.JsNum.int (${v}))`
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "boolean") return String(v)
-  if (isPairList(name, v)) return `[${v.map(([k, x]) => `(${term(k, name)}, ${term(x, name)})`).join(", ")}]`
+  if (isPairList(name, v)) return `[${v.map((p) => pairTerm(p, (x) => term(x, name))).join(", ")}]`
   if (Array.isArray(v)) return `[${v.map((x) => term(x, name)).join(", ")}]`
   if (v instanceof Set) return `(TsLean.JsSet.ofValues [${[...v].map(key).join(", ")}])`
   if (v instanceof Map) return `(TsLean.JsMap.ofEntries [${[...v].map(([k, x]) => `(${key(k)}, ${name === "getAbsent" ? option(x) : term(x, name)})`).join(", ")}])`
-  throw new Error(`no Lean term for ${String(v)}`)
+  return scalarTerm(v)
 }
 
 const key = (k: unknown): string => `TsLean.JsKey.${typeof k === "number" ? "num" : typeof k === "boolean" ? "bool" : "str"} ${term(k, "")}`

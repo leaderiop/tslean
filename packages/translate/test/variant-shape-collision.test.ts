@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { inWords, leanTerm, numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,34 +22,7 @@ const recorded = recordings(import.meta.url)
 const REL = "packages/front/test/fixtures/variant-shape-collision/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/variant-shape-collision/tsconfig.json"
 
-type Kind = "num" | "Outcome" | "OutAlt" | "Safe" | "SafeAlt" | "SF" | "SS" | "Holder" | "MaybeSS" | "BF" | "BS" | "ByTag" | "ByKind" | "BySuccess" | "Wrap" | "WrapFirst" | "WrapSecond"
-
-const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly result: Kind }>> = {
-  outcomeData: { param: "Outcome", result: "num" },
-  altData: { param: "OutAlt", result: "num" },
-  outcomeToAlt: { param: "Outcome", result: "OutAlt" },
-  altToOutcome: { param: "OutAlt", result: "Outcome" },
-  viaAlt: { param: "Outcome", result: "num" },
-  safeData: { param: "Safe", result: "num" },
-  safeAltData: { param: "SafeAlt", result: "num" },
-  safeToAlt: { param: "Safe", result: "SafeAlt" },
-  altToSafe: { param: "SafeAlt", result: "Safe" },
-  sharedFirstData: { param: "SF", result: "num" },
-  sharedSecondData: { param: "SS", result: "num" },
-  holderData: { param: "Holder", result: "num" },
-  maybeSecond: { param: "MaybeSS", result: "num" },
-  secondToFirst: { param: "SS", result: "SF" },
-  boolFirstData: { param: "BF", result: "num" },
-  boolSecondData: { param: "BS", result: "num" },
-  boolSecondToFirst: { param: "BS", result: "BF" },
-  byTagData: { param: "ByTag", result: "num" },
-  byKindData: { param: "ByKind", result: "num" },
-  kindToTag: { param: "ByKind", result: "ByTag" },
-  bySuccess: { param: "BySuccess", result: "num" },
-  wrapData: { param: "Wrap", result: "num" },
-  wrapFirstData: { param: "WrapFirst", result: "num" },
-  wrapSecondToFirst: { param: "WrapSecond", result: "WrapFirst" },
-}
+const EMITTED = ["outcomeData", "altData", "outcomeToAlt", "altToOutcome", "viaAlt", "safeData", "safeAltData", "safeToAlt", "altToSafe", "sharedFirstData", "sharedSecondData", "holderData", "maybeSecond", "secondToFirst", "boolFirstData", "boolSecondData", "boolSecondToFirst", "byTagData", "byKindData", "kindToTag", "bySuccess", "wrapData", "wrapFirstData", "wrapSecondToFirst"]
 
 const OUTCOMES = [{ _tag: "Ok", data: 5 }, { _tag: "Ok", data: -3 }, { _tag: "Err", error: "abc" }]
 const ALTS = [{ _tag: "Ok", data: 7 }, { _tag: "Bad", code: 2 }]
@@ -85,57 +58,26 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
-/** The Lean union each union kind is, and its constructor term for a Node value. */
-const UNIONS: Readonly<Partial<Record<Kind, string>>> = {
-  Outcome: "Union_Outcome", OutAlt: "Union_OutAlt", Safe: "Union_SafeParse", SafeAlt: "Union_SafeAlt",
-  SF: "Union_SharedFirst", SS: "Union_SharedSecond", BF: "Union_BoolFirst", BS: "Union_BoolSecond",
-  ByTag: "Union_ByTag", ByKind: "Union_ByKind", BySuccess: "Union_BySuccess", Wrap: "Union_Wrap", WrapFirst: "Union_WrapFirst", WrapSecond: "Union_WrapSecond",
+/** The function of the module that a row runs. */
+function functionNamed(mod: TsirModule, name: string): TsirFunction {
+  const fn = mod.functions.find((f) => f.name === name)
+  if (fn === undefined) throw new Error(`no function ${name}`)
+  return fn
 }
 
-function term(kind: Kind, v: unknown): string {
-  const o = v as Record<string, unknown>
-  const payload = (): string => {
-    const fields = Object.entries(o).filter(([k]) => k !== "_tag" && k !== "success")
-    return `{ ${fields.map(([k, x]) => `${k} := ${typeof x === "number" ? num(x) : str(x as string)}`).join(", ")} }`
-  }
-  switch (kind) {
-    case "num":
-      return num(v as number)
-    case "Holder":
-      return `({ inner := ${term("SS", o["inner"])} } : Record_SecondHolder)`
-    case "MaybeSS":
-      return v === undefined ? "(none : Option Union_SharedSecond)" : `(some ${term("SS", v)})`
-    case "Wrap":
-    case "WrapFirst":
-    case "WrapSecond":
-      if (o["_tag"] === "Gone") return `(Union_WrapSecond.Gone { why := ${str(o["why"] as string)} })`
-      return o["_tag"] === "Has" ? `(${UNIONS[kind] as string}.Has { inner := ${term("Outcome", o["inner"])} })` : `(${UNIONS[kind] as string}.Empty {})`
-    case "ByTag":
-    case "ByKind":
-    case "BySuccess": {
-      // The variant records hold every field but the constants of the type.
-      const tagField = { ByTag: "_tag", ByKind: "kind", BySuccess: "success" }[kind]
-      const rest = Object.entries(o).filter(([k]) => !["_tag", "kind", "success"].includes(k))
-      return `(${UNIONS[kind] as string}.${String(o[tagField])} { ${rest.map(([k, x]) => `${k} := ${typeof x === "number" ? num(x) : str(x as string)}`).join(", ")} })`
-    }
-    default: {
-      const tag = "_tag" in o ? String(o["_tag"]) : String(o["success"])
-      return `(${UNIONS[kind] as string}.${tag} ${payload()})`
-    }
-  }
+/** A union value has no `BEq`: a result is compared through its encoding (the oracle's `enc_*`, as JSON), another value directly. */
+function resultHolds(actual: string, node: unknown, type: TsirType, mod: TsirModule): string {
+  const expected = leanTerm(node, type, mod)
+  const union = type.k === "ref" ? mod.types.find((t) => t.id === type.decl && t.k === "union") : undefined
+  if (union === undefined) return `${actual} == ${expected}`
+  const enc = (value: string): string => `(TsLean.TslValue.toJson (${namespacePrefix(REL)}.Codec.enc_Union_${union.name} ${value})).compress`
+  return `${enc(actual)} == ${enc(expected)}`
 }
 
-/** A union value has no `BEq`: a union result is compared through its encoding (the oracle's `enc_*`), a number directly. */
-function equals(kind: Kind, actual: string, node: unknown): string {
-  if (kind === "num") return `${actual} == ${term(kind, node)}`
-  const enc = (value: string): string => `(TsLean.TslValue.toJson (${namespacePrefix(REL)}.Codec.enc_${UNIONS[kind] as string} ${value})).compress`
-  return `${enc(actual)} == ${enc(term(kind, node))}`
-}
-
-function guardFor(row: { readonly fn: string; readonly arg: unknown }, node: unknown): string {
-  const signature = SIGNATURES[row.fn] as { readonly param: Kind; readonly result: Kind }
-  const call = `(${row.fn} (ε := Empty) ${term(signature.param, row.arg)})`
-  return `-- ${row.fn}(${JSON.stringify(row.arg)}) — Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (.ok v) => ${equals(signature.result, "v", node)} | _ => false)`
+function guardFor(mod: TsirModule, row: { readonly fn: string; readonly arg: unknown }, node: unknown): string {
+  const fn = functionNamed(mod, row.fn)
+  const call = `(${row.fn} (ε := Empty) ${leanTerm(row.arg, fn.params[0]!.type, mod)})`
+  return `-- ${row.fn}(${inWords(row.arg)}) — Node: ${inWords(node)}\n#guard (match ${call}.run with | some (.ok v) => ${resultHolds("v", node, fn.result, mod)} | _ => false)`
 }
 
 async function extracted(): Promise<TsirModule> {
@@ -148,7 +90,7 @@ type Fn = (...args: unknown[]) => unknown
 describe("a narrowed member shared with an earlier union's variant is the variant of its own union in the real Lean compiler (T-P6-41)", () => {
   it("every function is emitted, and a narrowed value of the second union is read through the second union's `tsAs_*`", async () => {
     const emitted = moduleText(await extracted()).join("\n")
-    for (const fn of Object.keys(SIGNATURES)) expect(emitted, fn).toMatch(new RegExp(`^def ${fn} `, "m"))
+    for (const fn of EMITTED) expect(emitted, fn).toMatch(new RegExp(`^def ${fn} `, "m"))
     expect(emitted.match(/^-- TSL-E\d+: function \w+/gm)).toBeNull()
     // The member shared by declaration: the narrowed `u` of `SharedSecond` is `SharedSecond`'s `Ok` variant, and the
     // field of the holder is narrowed on its path, through `SharedSecond`'s own `tsAs_Ok`.
@@ -169,7 +111,7 @@ describe("a narrowed member shared with an earlier union's variant is the varian
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(row.arg)))
+    const guards = ROWS.map((row) => guardFor(mod, row, (exports[row.fn] as Fn)(row.arg)))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "VariantShapeCollisionProbe" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -178,7 +120,7 @@ describe("a narrowed member shared with an earlier union's variant is the varian
   it("control: a guard asserting the other variant's result is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await extracted()
     // `sharedSecondData({ _tag: "Ok", data: 12 })` is 12 in Node; claiming the `Bad` branch's `-code` must fail.
-    const wrong = `#guard (match (sharedSecondData (ε := Empty) ${term("SS", { _tag: "Ok", data: 12 })}).run with | some (.ok v) => v == ${num(-12)} | _ => false)`
+    const wrong = `#guard (match (sharedSecondData (ε := Empty) ${leanTerm({ _tag: "Ok", data: 12 }, functionNamed(mod, "sharedSecondData").params[0]!.type, mod)}).run with | some (.ok v) => v == ${num(-12)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "VariantShapeCollisionControl" })
     expectRejected(result, FALSE_GUARD)
   })

@@ -7,11 +7,9 @@ import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, leanStringLiteral } from "../src/print.ts"
-import { declName } from "../src/lean-names.ts"
-import { mangleIdent } from "../src/names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { leanTerm, numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -30,51 +28,32 @@ const codec = valueCodec(typeTable([]))
 const DIR = "packages/translate/test/fixtures/lone-surrogate-literals"
 const REL = `${DIR}/input.ts`
 
-type Slot = "s" | "b" | "n" | "set" | "shape"
-
-function term(v: unknown, slot: Slot): string {
-  switch (slot) {
-    case "s": return jsStringTerm(v as string)
-    case "b": return v ? "true" : "false"
-    case "n": return num(v as number)
-    case "set": return `(TsLean.JsSet.ofValues [${(v as readonly string[]).map((k) => `TsLean.JsKey.str ${jsStringTerm(k)}`).join(", ")}])`
-    case "shape": {
-      // A `Shape` value: its variant's constructor over the variant record.
-      const x = v as { readonly kind: string; readonly a?: number; readonly b?: number }
-      const field = x.kind === "plain" ? `b := ${num(x.b!)}` : `a := ${num(x.a!)}`
-      return `(${declName(`t:${REL}#Shape`, "union")}.${mangleIdent(x.kind)} { ${field} })`
-    }
-  }
-}
-
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  readonly slots: readonly Slot[]
-  readonly result: Slot
 }
 
 /** Strings every comparison is probed with: lone high/low surrogates, a
  * well-formed pair, U+FFFD itself, NUL, BOM, a combining sequence and its
  * precomposed form, an astral character, the empty string. */
 const PROBES = ["\uD800", "\uDC00", "\uDBFF", "𐀀", "�", "\u0000", "﻿", "é", "é", "\u{1F600}", "\uD83D", "", "x"]
-const unary = (fn: string, result: Slot): readonly Row[] => PROBES.map((s) => ({ fn, args: [s], slots: ["s"], result }))
-const nullary = (fn: string, result: Slot): Row => ({ fn, args: [], slots: [], result })
+const unary = (fn: string): readonly Row[] => PROBES.map((s) => ({ fn, args: [s] }))
+const nullary = (fn: string): Row => ({ fn, args: [] })
 
 const ROWS: readonly Row[] = [
-  ...unary("eqHigh", "b"), ...unary("eqLow", "b"), ...unary("eqFffd", "b"), ...unary("bom", "b"), ...unary("combining", "b"),
-  ...unary("switchLone", "n"), ...unary("concatHigh", "s"),
-  nullary("eqPairHalves", "b"), nullary("lenMixed", "n"), nullary("lenAstral", "n"), nullary("lenAstralSource", "n"),
-  nullary("reversedPair", "s"), nullary("nul", "s"), nullary("controls", "s"),
-  nullary("bomLead", "s"), nullary("bomAfterLone", "s"), ...unary("template", "s"),
-  ...[["\uD800"], ["�"], ["\uDC00", "𐀀"], []].map((keys): Row => ({ fn: "hasKey", args: [new Set(keys)], slots: ["set"], result: "b" })),
+  ...unary("eqHigh"), ...unary("eqLow"), ...unary("eqFffd"), ...unary("bom"), ...unary("combining"),
+  ...unary("switchLone"), ...unary("concatHigh"),
+  nullary("eqPairHalves"), nullary("lenMixed"), nullary("lenAstral"), nullary("lenAstralSource"),
+  nullary("reversedPair"), nullary("nul"), nullary("controls"),
+  nullary("bomLead"), nullary("bomAfterLone"), ...unary("template"),
+  ...[["\uD800"], ["�"], ["\uDC00", "𐀀"], []].map((keys): Row => ({ fn: "hasKey", args: [new Set(keys)] })),
   // T-P2-48: the literal union and the tagged union whose members the checker
   // reports only as U+FFFD are recovered from their source literals.
-  ...unary("markIs", "b"),
-  ...[true, false].map((b): Row => ({ fn: "markOf", args: [b], slots: ["b"], result: "s" })),
+  ...unary("markIs"),
+  ...[true, false].map((b): Row => ({ fn: "markOf", args: [b] })),
   ...[{ kind: "\uD801", a: 1 }, { kind: "plain", b: 2 }].flatMap((x): readonly Row[] => [
-    { fn: "kindOf", args: [x], slots: ["shape"], result: "s" },
-    { fn: "isOdd", args: [x], slots: ["shape"], result: "b" },
+    { fn: "kindOf", args: [x] },
+    { fn: "isOdd", args: [x] },
   ]),
 ]
 
@@ -95,8 +74,9 @@ describe("string literals keep their exact UTF-16 code units (T-P2-47)", () => {
     const call = (fn: string, args: readonly string[]): string => `(${fn}${generic.has(fn) ? " (ε := Empty)" : ""}${args.map((a) => ` ${a}`).join("")})`
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
-      const c = call(row.fn, row.args.map((a, i) => term(row.slots[i] === "set" ? [...(a as Set<string>)] : a, row.slots[i]!)))
-      return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
+      const fn = mod.functions.find((f) => f.name === row.fn)!
+      const c = call(row.fn, row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)))
+      return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${leanTerm(node, fn.result, mod)}) | _ => false)`
     })
     // The thrown value against the DRT's capture of Node's throw (`encodeUntyped`
     // with no type guidance, then its canonical JSON): `{"utf16":[55296,120]}`.

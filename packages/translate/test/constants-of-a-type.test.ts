@@ -8,6 +8,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
+import { scalarTerm } from "./support/value-printer.ts"
 
 /** T-P6-279: a required property whose type is one string or one boolean is a constant of the type, and no field of its record. Every
  * use of the record says it: in a module with no union, beside a file with one that nothing imports, with two constants, and in the
@@ -48,7 +49,7 @@ describe("the constants of a type (T-P6-279)", () => {
     const guards = names.filter((fn) => !refused.includes(fn)).flatMap((fn) => [0, 1, 2, 30].map((n) => {
       // The predicate is true of 2 and 30, and what it says is false there of the values of the `f`: a model failure.
       const value = node[fn]!(n)
-      const outcome = fn.startsWith("f") && n > 1 ? "| some (.error (.model .unsupported)) => true" : `| some (.ok v) => v == ${typeof value === "number" ? `(TsLean.JsNum.int ${value})` : value}`
+      const outcome = fn.startsWith("f") && n > 1 ? "| some (.error (.model .unsupported)) => true" : `| some (.ok v) => v == ${scalarTerm(value)}`
       return `#guard (match (${fn} (ε := Empty) (TsLean.JsNum.int ${n})).run with ${outcome} | _ => false)`
     }))
     expect(guards).toHaveLength(64)
