@@ -14,6 +14,17 @@ export const FORMS: Readonly<Record<string, string>> = {
   ctorOf: `const O = ({}).constructor as ObjectConstructor; const k = ["assign"][0] as "assign"; const p = O[k]; p(o, { x: 2 })`, globalO: `const p = Object.getOwnPropertyDescriptor(globalThis, "Object")!.value as ObjectConstructor; const { assign: q } = p; q(o, { x: 2 })`, recordCast: `const t = Object as unknown as Record<string, typeof Object.assign>; const k: string = "assign"; const p = t[k]!; p(o, { x: 2 })`,
   valuesD: `const p = Object.values(Object.getOwnPropertyDescriptors(Object)).find((d) => (d.value as { name?: string } | undefined)?.name === "assign")!.value as typeof Object.assign; p(o, { x: 2 })`, protoSet: `const s = Object.getOwnPropertyDescriptor(Object.prototype, "__proto__")!; void s; const e = Object.entries({ x: 2 }); for (const [k, v] of e) (o as Record<string, number>)[k] = v`,
   json: `JSON.parse('{"x":2}', function (k, v) { if (k === "x") o.x = v as number; return v as unknown })`, mapCb: `const fs = [Object.assign]; fs[0]!(o, { x: 2 })`, viaClass: `class S { static f = Object.assign }; S.f(o, { x: 2 })`, dflt: `const f = (p = Object.assign): void => { p(o, { x: 2 }) }; f()`, arrProto: `const { push: p } = Array.prototype; void p; const { ["assign"]: q } = Object; q(o, { x: 2 })`,
+  // A module of T-P6-441 until T-P6-457: `Object` in a literal is any code, which would hide the other modules of that project.
+  takenValues: `const p = Object.values({ a: Object })[0]!; for (const k of ["assign"] as const) p[k](o, { x: 2 })`,
+  // Every way to write a name, by the same reviewer.
+  globalString: `const p = globalThis["Reflect"].get(Object, "assign") as typeof Object.assign; p(o, { x: 2 })`,
+  globalStrings: `const p = globalThis["Reflect"]["get"](Object, "assign") as typeof Object.assign; p(o, { x: 2 })`,
+  globalTemplate: `const p = globalThis[\`Reflect\`].get(Object, "assign") as typeof Object.assign; p(o, { x: 2 })`,
+  globalStringAlias: `const R = globalThis["Reflect"]; const p = R.get(Object, "assign") as typeof Object.assign; p(o, { x: 2 })`,
+  globalTwice: `const R = globalThis.globalThis.Reflect; const p = R.get(Object, "assign") as typeof Object.assign; p(o, { x: 2 })`,
+  descrConst: `const g = "getOwnPropertyDescriptor" as const; const p = Object[g](Object, "assign")!.value as typeof Object.assign; p(o, { x: 2 })`,
+  descrTemplate: `const g = \`getOwnPropertyDescriptor\` as const; const p = Object[g](Object, "assign")!.value as typeof Object.assign; p(o, { x: 2 })`,
+  descrsConst: `const g = "getOwnPropertyDescriptors" as const; const k: string = "assign"; const d = Object[g](Object) as Record<string, PropertyDescriptor>; const p = d[k]!.value as typeof Object.assign; p(o, { x: 2 })`,
 }
 
 const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2024", skipLibCheck: true, types: [] }

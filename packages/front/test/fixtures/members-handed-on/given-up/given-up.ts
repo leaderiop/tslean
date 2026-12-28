@@ -1,9 +1,5 @@
-// T-P6-449, T-P6-321: right programs that the rule gives up. `Object` in a pattern is a value of its own, and a function taken out of it is not
-// known, so the constant is handed to it.
-const K_keys = { x: 1 }
-const r_keys = (o: { x: number }): number => { let p: typeof Object.keys; ({ keys: p } = Object); return p(o).length }
-export const keys = r_keys(K_keys)
-export const read_keys = (): number => K_keys.x
+// T-P6-449, T-P6-321: right programs that the rule gives up. `Object` in a rest pattern and in a list is handed on, and what gets it can do
+// anything.
 const K_rest = { x: 1 }
 const r_rest = (o: { x: number }): number => { let p: object; ({ ...p } = Object); return Object.keys(p).length + o.x }
 export const rest = r_rest(K_rest)

@@ -115,6 +115,9 @@ export interface BuiltinFacts {
   /** The object the member makes has no prototype (OrdinaryObjectCreate(null)), which no carrier of the model says: `front`'s
    * `no-prototype.ts` keeps it from an `in` of an `unknown` value (T-P6-421). */
   readonly nullPrototype: boolean
+  /** The result holds no member that the code did not have before, no prototype and no result of a function ({@link HANDS_ON_NOTHING}), so
+   * the member is harmless as a value too. `false`: it hands on one, or nobody has looked (T-P6-457). */
+  readonly handsOnNothing: boolean
 }
 export interface BuiltinRow {
   readonly ref: Pick<BuiltinRef, "owner" | "member" | "placement" | "family">
@@ -156,6 +159,7 @@ const DEFAULT_FACTS: BuiltinFacts = {
   rebinds: null,
   readsLocalTime: false,
   nullPrototype: false,
+  handsOnNothing: false,
 }
 
 // ---------------------------------------------------------------------------
@@ -709,6 +713,15 @@ const CHOOSES_THIS_AT: ReadonlyMap<string, number> = new Map([
 /** They run a function they are given, or an accessor, on an object the caller names (§20.2.3, §28.1.1, §28.1.2, §28.1.5, §28.1.12), run the
  * traps of a handler (§28.2), or build code. */
 const CHOOSE_THIS_ALWAYS: ReadonlySet<string> = new Set(["Function#prototype.apply", "Function#prototype.bind", "Function#prototype.call", "Function#constructor", "globalThis#Function", "globalThis#eval", "Reflect#apply", "Reflect#construct", "Reflect#get", "Reflect#set", "Proxy#constructor", "Proxy#revocable"])
+
+/** The static members of `Object` and `Reflect` whose result gives code no way to a built-in it could not name (T-P6-457), each read in ECMA-262
+ * §20.1.2 and §28.1: keys, a test, or the own enumerable values, of which no built-in object has any that is a function. Not
+ * `getOwnPropertyDescriptor`, `getPrototypeOf`, `get` and `construct`. */
+const HANDS_ON_NOTHING: ReadonlySet<string> = new Set([
+  ...["create", "entries", "fromEntries", "getOwnPropertyNames", "getOwnPropertySymbols", "groupBy", "hasOwn", "is", "isExtensible", "isFrozen", "isSealed", "keys", "values"].map((member) => `Object#${member}`),
+  ...["has", "isExtensible", "ownKeys"].map((member) => `Reflect#${member}`),
+])
+
 function choosesThisAt(ref: BuiltinRef): BuiltinFacts["choosesThisAt"] {
   if (CHOOSE_THIS_ALWAYS.has(rowKey(ref.owner, ref.placement, ref.member))) return "always"
   // The origin of a static member (`Float64ArrayConstructor#from`) says no family.
@@ -771,7 +784,7 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const realm = REFUSED_REALM_ROWS.has(`${ref.owner}#${ref.member}`) ? "refused" : null
   const rebinds = REBINDS.get(rowKey(ref.owner, ref.placement, ref.member)) ?? null
   const readsLocalTime = ref.owner === "Date" && ref.placement === "instance" && LOCAL_TIME_MEMBERS.has(ref.member)
-  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, onlyCalls: onlyCalls(ref), choosesThisAt: "unlisted", realm, rebinds, readsLocalTime, nullPrototype: false }
+  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, onlyCalls: onlyCalls(ref), choosesThisAt: "unlisted", realm, rebinds, readsLocalTime, nullPrototype: false, handsOnNothing: false }
 }
 
 /** Total: an unknown owner or an unlisted member gets the conservative row
@@ -779,7 +792,7 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
 export function builtinRow(ref: BuiltinRef): BuiltinRow {
   const key = rowKey(ref.owner, ref.placement, ref.member)
   const seed = ROWS.get(key)
-  const facts: BuiltinFacts = seed === undefined ? conservativeFacts(ref) : { ...DEFAULT_FACTS, ...conservativeFacts(ref), choosesThisAt: choosesThisAt(ref), ...seed.facts }
+  const facts: BuiltinFacts = seed === undefined ? conservativeFacts(ref) : { ...DEFAULT_FACTS, ...conservativeFacts(ref), choosesThisAt: choosesThisAt(ref), handsOnNothing: HANDS_ON_NOTHING.has(key), ...seed.facts }
   return {
     ref: { owner: ref.owner, member: ref.member, placement: ref.placement, ...(ref.family !== undefined ? { family: ref.family } : {}) },
     facts,

@@ -79,10 +79,10 @@ describe("the entry of a constant and the functions of the program that are not 
   })
 
   // The forms of the reviewer: each module has its own `K`, a read of it, and one refused way to write what it is given.
-  it("names the writer of each of 41 modules, in the entry of the first constant, and in that of its own module", async () => {
+  it("names the writer of each of 40 modules, in the entry of the first constant, and in that of its own module", async () => {
     const forms = await extractTypeValid("packages/front/test/fixtures/refused-writer-forms/tsconfig.json", { repoRoot: ROOT })
     const modules = [...new Set(forms.outcomes.map((o) => o.span!.file))]
-    expect(modules).toHaveLength(41)
+    expect(modules).toHaveLength(40)
     const entries = forms.program.modules.flatMap((m) => m.assumptions.filter((a) => a.id === "a:unwritten.K.1").map((a) => ({ path: m.path, note: a.note })))
     expect(entries.map((e) => e.path).sort()).toEqual([...modules].sort())
     expect(modules.filter((path) => !entries[0]!.note.includes(`(${path}:`))).toEqual([])

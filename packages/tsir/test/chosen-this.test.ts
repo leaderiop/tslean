@@ -33,6 +33,26 @@ describe("a built-in that gives a function its `this`", () => {
   })
 })
 
+/** T-P6-457: a member of `Object` or `Reflect` that writes nothing and is no value for code to hold freely gives a way to a built-in the
+ * code could not name: a member, a prototype, or what a constructor returns. */
+describe("a static member of Object or Reflect that hands on nothing", () => {
+  const statics = catalogueRows().filter((row) => ["Object", "Reflect"].includes(row.ref.owner) && row.ref.placement === "static")
+  const names = (rows: typeof statics): string[] => rows.map((row) => `${row.ref.owner}.${row.ref.member}`).sort()
+  it("all the others write or are these", () => {
+    expect(names(statics.filter((row) => !row.facts.handsOnNothing && row.facts.writes === null))).toEqual([
+      "Object.getOwnPropertyDescriptor", "Object.getOwnPropertyDescriptors", "Object.getPrototypeOf", "Reflect.construct", "Reflect.get", "Reflect.getOwnPropertyDescriptor", "Reflect.getPrototypeOf",
+    ])
+  })
+  it("none of them writes, and there are 16", () => {
+    const plain = statics.filter((row) => row.facts.handsOnNothing)
+    expect([plain.length, names(plain.filter((row) => row.facts.writes !== null))]).toEqual([16, []])
+  })
+  it("nobody said it of another built-in, nor of one no row lists", () => {
+    expect(catalogueRows().filter((row) => row.facts.handsOnNothing)).toHaveLength(16)
+    expect(builtinRow({ owner: "Object", member: "keysOf", placement: "static", spelledOwner: "Object", readonlyView: false }).facts.handsOnNothing).toBe(false)
+  })
+})
+
 describe("a built-in that gives none", () => {
   it.each([
     ["Array", "instance", "sort"],

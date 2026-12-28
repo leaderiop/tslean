@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.50 |
+> | Revision | 1.51 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.51 (2026-12-28): CCR-EL-483 — T-P6-457 (TSL-S2, TSL-C3) lists in §2.1 the forms in which `Object`, `Reflect` and the global object do nothing, and takes every other appearance of them for any code; before, the dangerous forms were listed, and each review found another one. A local name whose one value is a member of `Object` or `Reflect` (`const { keys } = Object`) is that built-in, so a constant handed to it is accepted again. No change of the format |
 > | Change History | 1.50 (2026-12-28): CCR-EL-476 — T-P6-449 (soundness; TSL-S2): in §2.1 a pattern that takes a member uses it as a value, in an assignment too. `({ assign: p } = Object); p(K, { x: 2 })` changed `K`, and the read of `K` stayed proven at the value of its initializer; so did a member read under any string, `a[k]`, that is stored and called with another `this`, and one read by its name (`Reflect.get`, a descriptor). |
 > | Change History | 1.49 (2026-12-28): CCR-EL-440 — T-P6-321 (TSL-C3, TSL-S2; ADR-EL-001, ADR-EL-005) says in §2.1 what each write can change, so that state is refused `TSL-E244` only where a write can change it: a member of a built-in container changes values of that container, the assignment of a name that name, `this.n = 1` an instance. A member is judged by its declaration, not by its name. New: state that such code hands on, to a function it is given, to a place other code reads or to a client, is refused where some such code writes (it was missed); a class is handed on by its own object only. No change of the format |
 > | Change History | 1.48 (2026-12-27): CCR-EL-474 — T-P6-442 (soundness; TSL-S2) says in §2 what the key of an instance is: two lists of type arguments have one key only if they are one list. `Record<string, V>` and `Map<string, V>` had one, so two calls of a generic shared the body of one of them. No change of the format |
@@ -208,13 +209,11 @@ the module; code built at run time and a dynamic import of a computed specifier
 reach every declaration of the program: a use of the global `eval` or
 `Function` (other than `x instanceof Function`), a member named `eval`,
 `Function` or `constructor` (a function's `constructor` is the Function
-constructor; reading only its `name` or comparing it is not a use), the global
-object (`globalThis`, `window`, `self`, `global`) used other than through a
-static member name, a computed string key of a callable, `any` or `unknown`
-value, a pattern that takes `constructor` or a computed string key, `Reflect`
-used as a value (`{ Reflect }`, like `{ eval }`, does so), and `Reflect.get`, `getOwnPropertyDescriptor` or
-`getOwnPropertyDescriptors` used as a value or with a key that can be any
-string on such a value. The reach *writes* when its code holds
+constructor; reading only its `name` or comparing it is not a use),
+a computed string key of a callable, `any` or `unknown`
+value, a pattern that takes `constructor` or a computed string key, `Reflect.get`, `getOwnPropertyDescriptor` or
+`getOwnPropertyDescriptors` with a key that can be any
+string on such a value, and a *root* in a form that is not recognised (below). The reach *writes* when its code holds
 an assignment, `++`/`--` or compound assignment whose target is not a local
 binding, a `delete`, a call (or a use as a value) of a built-in member that
 mutates an operand (EL-COMP-007 §4a's table, by member name, also through a
@@ -237,6 +236,21 @@ are such objects (a literal of them, or an empty built-in collection — not
 elements are the ones they were given), into which only such objects are
 stored and which never escapes.
 
+*The roots* (T-P6-457, CCR-EL-483) are `Object`, `Reflect` and the global object (`globalThis`, `window`, `self`, `global`), each by its name
+or as a member of the global object with a written name (`globalThis.Reflect`, `globalThis["Reflect"]`, `globalThis.globalThis.Reflect`). Code
+reaches every writer and every reader from them, so the list is of the forms that hand on nothing; every other one is any code and a write
+of any object. Recognised are:
+
+- a root that is only tested: under `typeof`, in a comparison, an `instanceof`;
+- `Object(…)`, `new Object(…)` and `extends Object`;
+- a member of the global object with a written name, which is what that name alone is;
+- a member of `Object` or `Reflect` with a written name that has a row in the built-in catalogue, where it is called;
+- such a member as a value (`xs.map(Object.keys)`), or named in a pattern without a rest (`const { keys } = Object`), when its row says that it
+  writes (then the code writes any object), or it is one of those that hand on no member, no prototype and no result of a function;
+- `Object.prototype` where it is only tested, or with a member other than `constructor` that has a row.
+
+So `const O = Object`, `[Object]`, `f(Object)`, `{ ...rest } = Object` and `Object[k]`, also with `k` of known names, are any code.
+
 *What a write can change* (T-P6-321, CCR-EL-440). Each write of the reach is one of
 
 - *any object*: a store through a property or an element of an object that is not one of the exceptions above, `delete`, `Object.assign`
@@ -256,7 +270,8 @@ function handed on (below). Any other call can give a function an object as its 
 unmodelled code then counts as any object, unless one of these holds: the call gives fewer than two arguments, or no object; the code of the
 callee is the program's and is read where it stands; or the callee is known to be a built-in, and its row of the catalogue (`choosesThisAt`)
 says that this call does not. A built-in is known where the checker resolves the callee to a member or a global that only the ES library
-declares, and a row lists it. An alias, a name taken by a pattern, a computed key, a receiver of type `any` or of a type of the program is not known.
+declares, and a row lists it, or where it is a member of a root, or a local name whose one value is such a member: a `const` that is one or that
+a pattern on the root declares without a default, and a `let` whose only write is such a pattern (T-P6-457). Another alias, another name taken by a pattern, a computed key, a receiver of type `any` or of a type of the program is not known.
 A tag of a template is a callee. `super(…)`, and `new` of a class of the program without a constructor, call the base. A member with the name of one that chooses `this`, read as a value and not
 called there, counts too: the library can be who calls it (`m.forEach(Array.from)`).
 

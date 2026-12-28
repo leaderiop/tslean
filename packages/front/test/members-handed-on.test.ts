@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { extracted, FORMS } from "./support/members-handed-on.ts"
@@ -15,7 +16,7 @@ async function verdicts(file: string): Promise<ReadonlyMap<string, string>> {
 
 /** Code that can read any member of anything: the Function constructor too, whose code can write any constant. */
 const ANY_CODE: Readonly<Record<string, string>> = {
-  "a key that can be any string, of a value of type any": `(k: string): unknown => { let p: unknown; ({ [k]: p } = Object as any); return p }`,
+  "a key that can be any string, of a value of type any": `(k: string): unknown => { let p: unknown; ({ [k]: p } = Array as any); return p }`,
   "the Function constructor taken by a pattern": `(): unknown => { const { constructor: F } = (): void => {}; return F }`,
   "Reflect under another name": `(): unknown => { const R = Reflect; return R }`,
   "Reflect of globalThis, under another name": `(): unknown => { const R = globalThis.Reflect; return R }`,
@@ -24,16 +25,82 @@ const ANY_CODE: Readonly<Record<string, string>> = {
   "Function in a shorthand": `(): unknown => ({ Function })`,
   "globalThis in a shorthand": `(): unknown => ({ globalThis })`,
   "a member of Reflect under any string": `(k: "get" | "has"): unknown => Reflect[k]`,
+  "Reflect under a string of globalThis, under another name": `(): unknown => { const R = globalThis["Reflect"]; return R }`,
+  "Reflect behind two globalThis, under another name": `(): unknown => { const R = globalThis.globalThis.Reflect; return R }`,
+  "globalThis of globalThis, under another name": `(): unknown => { const g = globalThis["globalThis"]; return g }`,
+  // A root (Object, Reflect, the global object) in a form that is not recognised in full.
+  "Object under another name": `(): unknown => { const O = Object; return O }`,
+  "Object in a list": `(): number => [Object].length`,
+  "Object in a pattern with a rest": `(): unknown => { const { ...keys } = Object; return keys }`,
+  "Object in an assigned pattern with a rest": `(): unknown => { let p: object; ({ ...p } = Object); return p }`,
+  "Object in a pattern with a computed name": `(k: "keys" | "values"): unknown => { const { [k]: f } = Object; return f }`,
+  "Object as the value of an assigned pattern": `(): unknown => { let keys: typeof Object.keys; const O = ({ keys } = Object); return O }`,
+  "a member of Object.prototype that has no row": `(): unknown => (Object.prototype as unknown as { __lookupGetter__: unknown }).__lookupGetter__`,
+  "a call of a member that has no row": `(): unknown => (Object as unknown as { nothing: () => unknown }).nothing()`,
+  "a reader of prototypes as an argument": `(f: (g: unknown) => unknown): unknown => f(Reflect.getPrototypeOf)`,
+  "a member read by a name that only looks written": `(keys: "getOwnPropertyDescriptor"): unknown => Reflect.get(Object, keys)`,
+  "a pattern with a name that only looks written": `(keys: "getOwnPropertyDescriptor"): unknown => { const { [keys]: f } = Object; return f }`,
+  "Object as an argument": `(): string[] => Object.keys(Object)`,
+  "a reader of descriptors, read by its name": `(): unknown => Reflect.get(Object, "getOwnPropertyDescriptor")`,
+  "the prototype of Object, read by its name": `(): unknown => Object.getOwnPropertyDescriptor(Object, "prototype")`,
+  "a member of Reflect that runs a constructor, read by its name": `(): unknown => Reflect.get(Reflect, "construct")`,
+  "Object read by its name": `(): unknown => Reflect.get(globalThis, "Object")`,
+  "Object given to a function of the program with the name of a reader": `(h: { readonly getOwnPropertyDescriptor: (o: unknown, k: string) => unknown }): unknown => h.getOwnPropertyDescriptor(Object, "assign")`,
+  "Object as the receiver of a read": `(): unknown => Reflect.get({}, "keys", Object)`,
+  "Object as the name that is read": `(): unknown => Reflect.get({}, Object as unknown as string)`,
+  "Object spread": `(): unknown => ({ ...Object })`,
+  "Object by a choice": `(b: boolean): unknown => (b ? Object : Array)`,
+  "Object as a default": `(o = Object): unknown => o`,
+  "a computed member of Object, also of known names": `(k: "keys" | "values", o: { x: number }): number => Object[k](o).length`,
+  "the prototype of Object": `(): unknown => { const p = Object.prototype; return p }`,
+  "a member of Object that has no row": `(): unknown => (Object as unknown as { nothing: unknown }).nothing`,
+  "a reader of prototypes as a value": `(): unknown => Reflect.getPrototypeOf`,
   "globalThis under another name": `(): unknown => { const g = globalThis; return g.Reflect }`,
   "a pattern on Reflect": `(): unknown => { const { get } = Reflect; return get }`,
   "Reflect.get as a value": `(): unknown => { const g = Reflect.get; return g }`,
   "getOwnPropertyDescriptor taken by a pattern": `(): unknown => { const { getOwnPropertyDescriptor: g } = Object; return g }`,
   "Reflect.get with spread arguments": `(...a: [object, string]): unknown => Reflect.get(...a)`,
-  "Reflect.get with a spread before its key": `(): unknown => Reflect.get(...([Object, "constructor"] as [object, string]), "x")`,
-  "Reflect.get of a function with a key that can be any string": `(k: string): unknown => Reflect.get(Object, k)`,
-  "Reflect of globalThis, with such a key": `(k: string): unknown => globalThis.Reflect.get(Object, k)`,
-  "getOwnPropertyDescriptor by an element access, with such a key": `(k: string): unknown => Object["getOwnPropertyDescriptor"](Object, k)`,
-  "every descriptor of a function": `(): unknown => Object.getOwnPropertyDescriptors(Object)`,
+  "Reflect.get with a spread before its key": `(): unknown => Reflect.get(...([Array, "constructor"] as [object, string]), "x")`,
+  "Reflect.get of a function with a key that can be any string": `(k: string): unknown => Reflect.get(Array, k)`,
+  "Reflect of globalThis, with such a key": `(k: string): unknown => globalThis["Reflect"].get(Array, k)`,
+  "getOwnPropertyDescriptor by an element access, with such a key": `(k: string): unknown => Object["getOwnPropertyDescriptor"](Array, k)`,
+  "every descriptor of a function": `(): unknown => Object.getOwnPropertyDescriptors(Array)`,
+}
+
+/** What code does with a constant that it is handed, `o`: the function it calls is known to be a built-in that writes nothing (T-P6-457).
+ * Another function of the program writes such an object, so a call of a function that nobody knows gives the constant up. */
+const KNOWN: Readonly<Record<string, string>> = {
+  "a pattern": `const { keys } = Object; return keys(o).length`,
+  "a pattern with another name": `const { values: v } = Object; return v(o).length`,
+  "a pattern with a string": `const { "keys": k } = Object; return k(o).length`,
+  "a pattern with a string in brackets": `const { ["keys"]: k } = Object; return k(o).length`,
+  "a pattern on Reflect": `const { ownKeys } = Reflect; return ownKeys(o).length`,
+  "an assigned pattern": `let p: typeof Object.keys; ({ keys: p } = Object); return p(o).length`,
+  "an assigned shorthand": `let keys: typeof Object.keys; ({ keys } = Object); return keys(o).length`,
+  "a constant": `const g = Object.keys; return g(o).length`,
+  "a callback": `return [o].map(Object.keys).length`,
+  "a string": `return Object["keys"](o).length + Reflect["ownKeys"](o).length`,
+  "the global object": `return globalThis.Object.keys(o).length + globalThis["Reflect"].ownKeys(o).length`,
+  "comparisons": `return (Object.getPrototypeOf(o) === Object.prototype || o instanceof Object) && typeof Reflect === "object" ? 1 : 0`,
+  "a call of Object": `return [Object(1), new Object(1), globalThis.Object(o), new globalThis.Object(o)].length`,
+  "a class that extends Object": `class C extends Object {} return [C].length`,
+}
+
+/** The same with a function that is not known, or an owner that is not `Object`. */
+const NOT_KNOWN: Readonly<Record<string, string>> = {
+  "a second write of the name": `let p: (o: { x: number }) => unknown; ({ keys: p } = Object); p = f; p(o); return 1`,
+  "a second write by a pattern": `let p: (o: { x: number }) => unknown; ({ keys: p } = Object); ({ keys: p } = h.Object); p(o); return 1`,
+  "a second write by a shorthand": `let p: F; ({ keys: p } = Object); ({ p } = h); p(o); return 1`,
+  "a first value": `let p: object = h.plain; (p as unknown as F)(o); ({ keys: p } = Object); return 1`,
+  "a write in a loop head": `let p: (o: { x: number }) => unknown; ({ keys: p } = Object); for ({ keys: p } of [h.Object]) p(o); return 1`,
+  "a default": `const { keys = f } = Object; keys(o); return 1`,
+  "an assigned default": `let keys: (o: { x: number }) => unknown; ({ keys = f } = Object); keys(o); return 1`,
+  "a let": `let { keys }: { keys: (o: { x: number }) => unknown } = Object; ({ keys } = h.Object); keys(o); return 1`,
+  "a member of an object of the program": `const { keys } = { keys: f }; keys(o); return 1`,
+  "a constant of such a member": `const held = { keys: f }; const g = held.keys; g(o); return 1`,
+  "a constant that is such a member": `const g = h.Object.keys; g(o); return 1`,
+  "a member that only has the name of an owner": `const { keys } = h.Object; keys(o); return 1`,
+  "an owner that only has the name": `const g = (Object: { readonly keys: F }): void => { const { keys } = Object; keys(o) }; g({ keys: f }); return 1`,
 }
 
 /** `xs.push(2)`, where `a[k]` is `push` and `k` can be any string: the member is read in one place and called in another. */
@@ -66,22 +133,52 @@ export const got = w(L, "push")
 `
 
 describe("a member that writes and is handed on (T-P6-449)", () => {
-  it("each constant written through one is refused, and its read with it, and in Node each read is the written value", async () => {
-    const seen = await verdicts("writes.ts")
-    const reads = [...seen].filter(([name]) => name.startsWith("read_"))
-    expect(reads).toHaveLength(39)
-    expect(reads.filter(([, verdict]) => verdict !== "TSL-E217")).toEqual([])
-    expect([...seen].filter(([name, verdict]) => /^[KL]_/.test(name) && verdict !== "TSL-E244")).toEqual([])
-    const ran = await import(`${ROOT}/${DIR}/writes.ts`) as Record<string, () => number>
-    expect(Object.keys(ran).filter((name) => ran[name]!() !== 2)).toEqual([])
+  // A program for each: one writer that is any code would hide what the scan makes of the others.
+  it.each(readFileSync(`${ROOT}/${DIR}/writes.ts`, "utf8").split(/^(?=const [KL]_)/m).slice(1).map((block) => [/read_\w+/.exec(block)![0], block]))("%s: a member that writes, handed on, writes the constant", async (read, block) => {
+    const { verdict, ran } = await extracted<Record<string, () => number>>(block!)
+    expect([verdict(/[KL]_\w+/.exec(block!)![0]), verdict(read!), ran[read!]!()]).toEqual(["TSL-E244", "TSL-E217", 2])
+  })
+
+  it("all 39 writers are read", () => {
+    expect(readFileSync(`${ROOT}/${DIR}/writes.ts`, "utf8").match(/^export const read_/gm)).toHaveLength(39)
   })
 
   it("a constant stays when the members taken write nothing", async () => {
     const seen = await verdicts("reads.ts")
-    for (const name of ["literal", "index"]) expect([name, seen.get(`K_${name}`), seen.get(`read_${name}`)]).toEqual([name, "extracted", "extracted"])
-    // Right programs that the rule gives up: `Object` in a pattern is a value of its own (T-P6-321), and a function taken out of it is not known, so it is handed the constant.
+    for (const name of ["literal", "index", "rest"]) expect([name, seen.get(`K_${name}`), seen.get(`read_${name}`)]).toEqual([name, "extracted", "extracted"])
+    // Right programs that the rule gives up: a rest takes every member of `Object`, and a list hands `Object` on.
     const lost = await verdicts("given-up/given-up.ts")
-    for (const name of ["keys", "rest", "owner"]) expect([name, lost.get(`K_${name}`), lost.get(`read_${name}`)]).toEqual([name, "TSL-E244", "TSL-E217"])
+    for (const name of ["rest", "owner"]) expect([name, lost.get(`K_${name}`), lost.get(`read_${name}`)]).toEqual([name, "TSL-E244", "TSL-E217"])
+  })
+
+  // `r` is refused and gives `K` to a function; `f`, or `h.Object.keys`, comes from a client, so nothing that `r` names writes.
+  const handed = (body: string): string => `
+type F = (o: { x: number }) => unknown
+export const other = (o: { x: number }): void => { const q: any = 1; void q; o.x = 2 }
+const K = { x: 1 }
+export const r = (f: F, h: { readonly p: F; readonly plain: { readonly x?: number }; readonly Object: { readonly keys: F } }): number => { const q: any = 1; void q; const o = K; ${body} }
+export const read = (): number => K.x
+`
+  interface Handed { readonly read: () => number; readonly other: (o: { x: number }) => void; readonly r: (f: unknown, h: unknown) => number }
+  const afterClient = (ran: Handed): number => {
+    ran.r(ran.other, { p: ran.other, plain: ran.other, Object: { keys: ran.other } })
+    return ran.read()
+  }
+
+  it.each(Object.entries(KNOWN))("a constant stays when it is handed to a known built-in by %s", async (_what, body) => {
+    const { verdict, ran } = await extracted<Handed>(handed(body))
+    expect([verdict("r")?.startsWith("TSL-"), verdict("K"), verdict("read"), afterClient(ran)]).toEqual([true, "extracted", "extracted", 1])
+  })
+
+  it.each(Object.entries(NOT_KNOWN))("a constant is refused when the function that gets it is not known: %s", async (_what, body) => {
+    const { verdict, ran } = await extracted<Handed>(handed(body))
+    // `Object` has the member, so Node never uses the default: right programs that are given up.
+    expect([verdict("K"), verdict("read"), afterClient(ran)]).toEqual(["TSL-E244", "TSL-E217", body.includes("= f } = Object") ? 1 : 2])
+  })
+
+  it.each(["const { assign } = Object", `const assign = Reflect.get(Object, "assign") as typeof Object.assign`, `const assign = Object.getOwnPropertyDescriptor(Object, "assign")!.value as typeof Object.assign`])("a writer taken out of Object writes what its code reaches, and is not any code: %s", async (taken) => {
+    const { verdict } = await extracted(`export const K = { x: 1 }\nexport const read = (): number => K.x\nexport const w = (): unknown => { ${taken}; const q: any = 1; void q; return assign({ x: 1 }, { x: 2 }) }\n`)
+    expect([verdict("w")?.startsWith("TSL-"), verdict("K"), verdict("read")]).toEqual([true, "extracted", "extracted"])
   })
 
   it.each(Object.entries(ANY_CODE))("no constant is left beside %s, also one the code does not name", async (_what, code) => {
