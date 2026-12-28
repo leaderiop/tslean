@@ -1,7 +1,7 @@
 import { lstatSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { findProgram, host } from "./adapter.ts"
+import { findProgram, onLinux } from "./adapter.ts"
 
 /** A wall around code that is not ours (T-P6-472). To build a proof library runs its code, and to read its compiled files
  * follows its pointers; both run behind this wall.
@@ -128,7 +128,7 @@ const real = (dirs: readonly string[]): readonly string[] => [...new Set(dirs.ma
 
 /** The wall for `reads`, tried, or why there is none. */
 export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
-  if (host.platform !== "linux") return { reason: `it needs the namespaces of Linux, and this is ${host.platform}` }
+  if (!onLinux) return { reason: "it needs the namespaces of Linux, and this is another system" }
   const [bwrap, sh] = ["bwrap", "sh"].map(findProgram)
   if (bwrap == null) return { reason: "the program bwrap (package bubblewrap) is not installed" }
   if (sh == null) return { reason: "there is no sh" }
