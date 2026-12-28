@@ -49,6 +49,24 @@ T-P6-467 names a package only where a constant or a class with state is handed t
 2. **A refusal on top, where the program itself asks for it**: a package is given `constructor` or `__proto__` as a name, also through a `const`, in a list, or as a part of the text of a path (`"a.constructor.b"`); or a value that the program does not know is called with a text that came from outside.
 3. **One rule** with the package rule of T-P6-498 and with T-P6-467, and no third list. It is built on the head of T-P6-498 when that is approved.
 
+## Measured and decided, 2026-12-28 (after the count)
+A text that runs in the program needs no name to change more than state. On Node 22.22.0 and 26.13.0 it starts a worker or a child process, which attaches a debugger to the main thread and changes a local, a parameter and a constant that is a number. So a list of constants closes nothing.
+
+4. **The condition stands on every declaration** of a project that builds code or uses a package by value, `a:package-code.<name>.1`. It names two things: the text or the package does not use the debugger, and it does not load a file of the project. EL-COMP-005 §2.1 keeps its exception for a constant that no module exports, whose reason is true under this condition; `node:vm` and the other loaders of T-P6-522 then follow it too.
+5. **A changed built-in is not named here**: `a:realm.1` stands on every module, and EL-COMP-007 §10 names packages and built code (agreed with obj-O5, T-P6-490).
+6. **`verify` prints one line for this and for `a:keyed-reads`**: the number of theorems, the names of the packages, whether code is built from a text, and where the full text is. In the report and the JSON the entries stay separate. Each says whether the declaration reads state or stands there only because of the debugger and loading. The text is for a reader who does not know the debugger: one sentence what is assumed, one why.
+7. **No status word changes.** It is an assumption as `a:realm.1` is. No gate, summary number or known-limit row counts it as a loss.
+8. The list of packages, the filter and the wording are one with T-P6-498 (agreed with obj-O6); its entry then says nothing of packages. A value that may come from a package needs a test of its own, where doubt counts as yes.
+
+| the count, on main at af6c0fb9c | runs | get the condition | declarations | from built code | from a package |
+| --- | --- | --- | --- | --- | --- |
+| our own programs (64 more are refused as projects) | 638 | 85 | 5171 of 20558 | 503 | 4722 |
+| qadi | 73 modules | 68 | 102 of 118, 26 read state | 0 | 102 |
+| zod | 1 | 1 | 18 of 18 | 18 | 0 |
+| tempo, std-semver, compare-versions | 3 | 0 | 0 | 0 | 0 |
+
+The modules of Node that run code are T-P6-522, which lands first.
+
 ## What the reviewer will attack (a868d9042a7000864)
 - The name as a path (`"constructor.constructor"`, `"a[constructor]"`), in a list, in an object (`{ path: "constructor" }`), through a `const`, a parameter or a default, in a template or a tag, joined from parts. Where the source cannot show the text, the condition has to carry it.
 - Uses of a package that are no direct call: a tag, a function handed on (`list.map(pkg.f)`), `extends pkg.Base`, `const { get } = pkg`, a re-export through a file of the project, `import()`, `require`.
