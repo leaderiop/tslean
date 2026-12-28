@@ -24,6 +24,8 @@ touches:
   - "packages/front/test/fixtures/refused-writer-forms/**"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/function-input-register.test.ts"
+  - "packages/cli/test/drt-nothing-compared.test.ts"
+  - "packages/cli/test/verify.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
@@ -94,3 +96,6 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 
 ### 2026-12-28T01:11Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: the comparison with Node counts only for the TSIR it ran on. The new text changes the hash of two modules, so `ts-lean drt --profile pr` runs again; without it 13 theorems count as never compared.
+
+### 2026-12-28T01:53Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- `touches`: `verify` names the modules whose comparison with Node is of another TSIR and says what to run; without it the report only has more theorems that were never compared (asked by the coordinator).
