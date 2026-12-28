@@ -22,6 +22,10 @@ touches:
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
   - "vitest.config.ts"
+  - "packages/cli/test/cast-assumption-report.test.ts"
+  - "packages/cli/test/counted-assumption-owner.test.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
 kpis: []
 adrs: [ADR-EL-008]
 evidence: []
