@@ -1,10 +1,11 @@
 import { pushAll, metAgain } from "@ts-lean/tsir"
 import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { ShapedDecl } from "./shapes.ts"
 import type { TypeDecls } from "./types.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { largeDeclaration } from "./large-types.ts"
-import { canonicalShape, structureFields, typeText } from "./shapes.ts"
+import { canonicalShape, isShaped, structureFields, typeText } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive, mentionedFirst } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionMemberIdents } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
@@ -66,7 +67,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   }
 
   /** The declaration as an abbreviation of its canonical shape, with an alias for each of the names `under` it; `false` when it has none. */
-  const abbreviated = (decl: Extract<TsirTypeDecl, { k: "record" | "union" | "typeofUnion" }>, under: readonly string[] = []): boolean => {
+  const abbreviated = (decl: ShapedDecl, under: readonly string[] = []): boolean => {
     const shape = canonicalShape(decl, program, names)
     if (shape === undefined) return false
     const name = names.site(decl.id, decl.k)
@@ -148,8 +149,11 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   /** One `mutual` group (or a single recursive record), with the aliases of
    * the group expanded inside its members and emitted after it. */
   const emitGroup = (ordered: readonly TsirTypeDecl[], aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>): void => {
-    const nonAliases = ordered.filter((d) => d.k !== "alias").map((d) => (d.k === "record" ? { ...d, fields: d.fields.map((f) => ({ ...f, type: expandAliases(f.type, aliases) })) } : d))
-    if (nonAliases.length === 1 && nonAliases[0]!.k === "record") {
+    const nonAliases = ordered.filter(isShaped).map((d) => (d.k === "record" ? { ...d, fields: d.fields.map((f) => ({ ...f, type: expandAliases(f.type, aliases) })) } : d))
+    // The members of a group have a shape together: each reaches the others.
+    if (nonAliases.length > 0 && canonicalShape(nonAliases[0]!, program, names) !== undefined) {
+      for (const member of nonAliases) emitDecl(member)
+    } else if (nonAliases.length === 1 && nonAliases[0]!.k === "record") {
       mark(nonAliases[0]!.id)
       pushAll(lines, structureLines(nonAliases[0]!, ""))
     } else if (nonAliases.length > 0) {
@@ -158,8 +162,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
         mark(member.id, member.k === "union" ? UNION_SITE_LINE : member.k === "typeofUnion" ? TYPEOF_UNION_SITE_LINE : 0)
         if (member.k === "record") pushAll(lines, structureLines(member, "  "))
         else if (member.k === "union") pushAll(lines, unionInductiveLines(names, member, "  "))
-        else if (member.k === "typeofUnion") pushAll(lines, typeofUnionInductiveLines(names, member, program, "  "))
-        else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)
+        else pushAll(lines, typeofUnionInductiveLines(names, member, program, "  "))
       }
       lines.push("end")
       for (const member of nonAliases) {

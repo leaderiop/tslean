@@ -1,4 +1,4 @@
-import { forEachNode, isDateMember, isShared, isUnknownType, MEMBER_KINDS, mentionedFirst, namedOnce, ONE_NODE, partsOfType, pushAll, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
+import { isDateMember, isShared, isUnknownType, MEMBER_KINDS, mentionedFirst, namedOnce, ONE_NODE, partsOfType, pushAll, stronglyConnected, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirField, TsirModule, TsirType, TsirTypeDecl, Written } from "@ts-lean/tsir"
 import { largeDeclaration } from "./large-types.ts"
@@ -44,10 +44,11 @@ import { sortedVariants, unionHelperLines, unionInductiveLines } from "./unions.
  * it (`Union_X.a`, `Union_X.tsTag`) are aliases of the names under the
  * canonical one (`type-decls.ts`), so nothing that names them changes.
  *
- * A declaration that reaches itself, or a declaration that does not exist, has
- * no canonical form: it stays a `structure` or an `inductive` of its module,
- * and that is the only case where identity is per declaration. Neither is
- * derivable, so no declaration of a module has a `deriving` clause.
+ * A declaration that reaches itself has a shape too (`shapeRecursive`, T-P6-458),
+ * whether or not another one is the same type: the text of a module does not
+ * depend on the modules it does not import. What reaches a declaration that
+ * does not exist stays a `structure` or an `inductive` of its module, with no
+ * `deriving` clause.
  * ------------------------------------------------------------------ */
 
 export interface Shape {
@@ -64,7 +65,7 @@ type RecordDecl = Extract<TsirTypeDecl, { k: "record" }>
 type UnionDecl = Extract<TsirTypeDecl, { k: "union" }>
 type TypeofUnionDecl = Extract<TsirTypeDecl, { k: "typeofUnion" }>
 /** The declarations that have a canonical form of their own. */
-type ShapedDecl = RecordDecl | UnionDecl | TypeofUnionDecl
+export type ShapedDecl = RecordDecl | UnionDecl | TypeofUnionDecl
 
 /** One field of a `structure`, as it is declared. */
 interface StructureField {
@@ -99,18 +100,19 @@ export function structureFields(fields: readonly TsirField[], root: string, type
 class NotCanonical extends Error {}
 
 /** The canonical shapes of one program, each found once: a type is written with the NAME of the shape of a declaration it
- * mentions, so what a declaration is does not depend on the path that reached it. That includes having no shape: a
- * declaration that reaches one being shaped (`open`) is on a cycle, from wherever it is asked for. Without the table a
- * declaration mentioned twice is walked twice, and a chain of such declarations in a time exponential in its length. */
+ * mentions, so what a declaration is does not depend on the path that reached it. Without the table a declaration mentioned
+ * twice is walked twice, and a chain of such declarations in a time exponential in its length. */
 interface ProgramShapes {
   readonly decls: TypeDecls
   readonly names: LeanNames
   readonly byId: Map<string, Shape | undefined>
   readonly byName: Map<string, Shape>
-  /** The declarations and the aliases that are being shaped. */
+  /** The aliases that are being read. */
   readonly open: Set<string>
   /** Each type that has parts, asked once ({@link kept}): `undefined` while it is being asked, or when it has no canonical form. */
   readonly types: Map<TsirType, Kept | undefined>
+  /** The declarations that are being shaped and have no answer yet. */
+  readonly pending: Map<string, ShapedDecl>
 }
 
 const programs = new WeakMap<TypeDecls, WeakMap<LeanNames, ProgramShapes>>()
@@ -120,11 +122,11 @@ export function programShapes(decls: TypeDecls, names: LeanNames): ProgramShapes
   let byNames = programs.get(decls)
   if (byNames === undefined) programs.set(decls, (byNames = new WeakMap()))
   let shapes = byNames.get(names)
-  if (shapes === undefined) byNames.set(names, (shapes = { decls, names, byId: new Map(), byName: new Map(), open: new Set(), types: new Map() }))
+  if (shapes === undefined) byNames.set(names, (shapes = { decls, names, byId: new Map(), byName: new Map(), open: new Set(), types: new Map(), pending: new Map() }))
   return shapes
 }
 
-/** `find()` with the declaration `id` open; it has no canonical form when it is open already. */
+/** `find()` with the alias `id` open; one that leads to itself through aliases and containers alone denotes no type. */
 function opened<T>(id: string, shapes: ProgramShapes, find: () => T): T {
   if (shapes.open.has(id)) throw new NotCanonical()
   shapes.open.add(id)
@@ -135,15 +137,32 @@ function opened<T>(id: string, shapes: ProgramShapes, find: () => T): T {
   }
 }
 
-/** The canonical Lean text of `type`, under the error type `err`. `once`: how a type in it that is written once is spelled. */
-function canonicalType(type: TsirType, shapes: ProgramShapes, captured: ReadonlySet<string>, err = "TsLean.TslValue", once = sharedType(shapes)): string {
+/** How the parts of a type are written: a declaration it mentions, a type in it that is written once, and the error type of its functions. */
+interface Spelling {
+  readonly refer: (decl: ShapedDecl) => string
+  readonly shared: NonNullable<TypeContext["shared"]>
+  readonly err?: string
+}
+
+/** With the shapes that are known. A type that mentions a declaration without one, or without one yet, has no canonical text. */
+const withShapes = (shapes: ProgramShapes): Spelling => ({
+  refer: (decl) => {
+    const shape = shapes.pending.has(decl.id) ? undefined : shapeIn(decl, shapes)
+    if (shape === undefined) throw new NotCanonical()
+    return shape.qualified
+  },
+  shared: sharedType(shapes),
+})
+
+/** The canonical Lean text of `type`. */
+function canonicalType(type: TsirType, shapes: ProgramShapes, captured: ReadonlySet<string>, spelling: Spelling): string {
   const { decls, names } = shapes
   return leanType(type, {
     decls,
     names,
     captured,
-    err,
-    shared: once,
+    err: spelling.err ?? "TsLean.TslValue",
+    shared: spelling.shared,
     refLean: (id) => {
       const decl = decls.get(id)
       if (decl === undefined) throw new NotCanonical()
@@ -151,14 +170,11 @@ function canonicalType(type: TsirType, shapes: ProgramShapes, captured: Readonly
         case "enum":
           return globalName("TsLean.JsString", captured)
         case "alias":
-          return opened(id, shapes, () => canonicalType(decl.target, shapes, captured, err))
+          return opened(id, shapes, () => canonicalType(decl.target, shapes, captured, spelling))
         case "union":
         case "typeofUnion":
-        case "record": {
-          const shape = shapeIn(decl, shapes)
-          if (shape === undefined) throw new NotCanonical()
-          return shape.qualified
-        }
+        case "record":
+          return spelling.refer(decl)
       }
     },
   })
@@ -187,23 +203,33 @@ function kept(type: TsirType, shapes: ProgramShapes): Kept {
   if (known !== undefined) return known
   if (shapes.types.has(at)) throw new NotCanonical()
   shapes.types.set(at, undefined)
+  try {
+    const found = keptOf(at, parts, shapes)
+    shapes.types.set(at, found)
+    return found
+  } catch (error) {
+    // It can have a canonical form as soon as what it mentions has one.
+    if (shapes.pending.size > 0) shapes.types.delete(at)
+    throw error
+  }
+}
+
+function keptOf(at: TsirType, parts: readonly TsirType[], shapes: ProgramShapes): Kept {
   const inner = parts.map((part) => kept(part, shapes))
-  const spell = sharedType(shapes)
-  const text = canonicalType(at, shapes, NO_LOCALS, ERROR_PARAMETER, (part, err, captured) => (part === at ? undefined : spell(part, err, captured)))
+  const spelling = withShapes(shapes)
+  const text = canonicalType(at, shapes, NO_LOCALS, { ...spelling, err: ERROR_PARAMETER, shared: (part, err, captured) => (part === at ? undefined : spelling.shared(part, err, captured)) })
   const written = writtenOf(text, inner.map((part) => part.written))
   const holdsFunction = at.k === "fn" || inner.some((part) => part.holdsFunction)
-  let found: Kept = { written, holdsFunction }
   if ((at.k === "tuple" || at.k === "fn") && isShared(written)) {
     const name = at.k === "tuple" ? shapeName("Tuple", [String(at.elems.length)], text) : shapeName("Function", [String(at.params.length)], text)
     const lines = [`/-- A ${at.k === "tuple" ? "tuple" : "function"} type that repeats a part, written once (T-P6-382). -/`, `abbrev ${name}${holdsFunction ? ` (${ERROR_PARAMETER} : Type)` : ""} := ${text}`]
-    found = { written: namedOnce(name), holdsFunction, shape: declared(name, lines, [text], shapes) }
+    return { written: namedOnce(name), holdsFunction, shape: declared(name, lines, [text], shapes) }
   }
-  shapes.types.set(at, found)
-  return found
+  return { written, holdsFunction }
 }
 
 /** How a type is spelled that `Shapes.lean` writes once; `undefined` for any other. A type that holds a declaration without a canonical
- * form (a recursive one) is written out where it is mentioned. */
+ * form is written out where it is mentioned, and so is one in a declaration that it leads back to: no `abbrev` stands in a `mutual` block. */
 export const sharedType = (shapes: ProgramShapes): NonNullable<TypeContext["shared"]> => (type, err, captured) => {
   try {
     const { shape, holdsFunction } = kept(type, shapes)
@@ -330,42 +356,247 @@ function derivableDecl(type: Extract<TsirType, { k: "ref" }>, decls: TypeDecls):
 export const canonicalShape = (decl: ShapedDecl, decls: TypeDecls, names: LeanNames): Shape | undefined => shapeIn(decl, programShapes(decls, names))
 
 function shapeIn(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
-  // The declarations it reaches first, each after those it mentions: a chain of them can be longer than the stack is deep.
-  if (!shapes.byId.has(decl.id)) for (const id of mentionedFirst([decl.id], (one) => unshaped(one === decl.id ? decl : shapes.decls.get(one)!, shapes))) {
-    const one = id === decl.id ? decl : shapes.decls.get(id)!
-    if (one.k !== "alias" && one.k !== "enum") shapeOne(one, shapes)
-  }
+  if (!shapes.byId.has(decl.id)) shapeAll(decl, shapes)
   return shapes.byId.get(decl.id)
 }
 
-/** The declarations without an answer yet that `decl` mentions. */
-function unshaped(decl: TsirTypeDecl, { decls, byId }: ProgramShapes): readonly string[] {
-  if (decl.k === "union") return decl.variants.map((v) => v.record as string).filter((id) => decls.has(id) && !byId.has(id))
-  const mentioned = new Set<string>()
-  forEachNode(decl, (node) => {
-    if (node["k"] === "ref") mentioned.add(node["decl"] as string)
-  })
-  return [...mentioned].filter((id) => decls.has(id) && !byId.has(id))
+/** What a declaration is, without its name: two of one kind with one key are one Lean type. */
+interface Form {
+  readonly kind: "Shape" | "Union" | "Sum"
+  /** What a reader knows it by. */
+  readonly parts: readonly string[]
+  readonly key: string
+  /** The types it mentions. */
+  readonly types: readonly string[]
+  /** The `structure` or the `inductive` under the name `name`, each line after `indent`, and what follows it. */
+  readonly lines: (name: string, indent?: string) => { readonly type: readonly string[]; readonly helpers: readonly string[] }
 }
 
-function shapeOne(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
-  let shape: Shape | undefined
-  try {
-    shape = largeDeclaration(decl.id, shapes.decls) !== undefined ? undefined : opened(decl.id, shapes, () => {
-      switch (decl.k) {
-        case "record":
-          return recordShape(decl, shapes)
-        case "union":
-          return unionShape(decl, shapes)
-        case "typeofUnion":
-          return typeofUnionShape(decl, shapes)
-      }
-    })
-  } catch (error) {
-    if (!(error instanceof NotCanonical)) throw error
+function formOf(decl: ShapedDecl, shapes: ProgramShapes, spelling: Spelling): Form {
+  switch (decl.k) {
+    case "record":
+      return recordForm(decl, shapes, spelling)
+    case "union":
+      return unionForm(decl, shapes, spelling)
+    case "typeofUnion":
+      return typeofUnionForm(decl, shapes, spelling)
   }
-  shapes.byId.set(decl.id, shape)
-  return shape
+}
+
+/** What a declaration, or a type that is written once, is with everything it mentions left out, and what it mentions in the order of the text. */
+interface Skeleton {
+  readonly text: string
+  readonly refs: readonly string[]
+  /** What a reader knows the shape by; a type that is written once has no shape here. */
+  readonly form?: Pick<Form, "kind" | "parts">
+}
+
+/** The skeletons of declarations, by their ids. A type that repeats a part has one of its own, under the text of a number: written out in
+ * each place its text could be exponential in its depth. What is measured has no name of a declaration in it, so equal types have one or none alike. */
+class Skeletons {
+  readonly of = new Map<string, Skeleton>()
+  /** The types that have one. */
+  readonly types = new Map<string, TsirType>()
+  readonly #shapes: ProgramShapes
+  readonly #measured = new Map<TsirType, { readonly written: Written; readonly id?: string } | undefined>()
+
+  constructor(decls: Iterable<ShapedDecl>, shapes: ProgramShapes) {
+    this.#shapes = shapes
+    for (const decl of decls) {
+      if (largeDeclaration(decl.id, shapes.decls) !== undefined) continue
+      const refs: string[] = []
+      try {
+        const { kind, parts, key } = formOf(decl, shapes, this.#leftOut(refs))
+        this.of.set(decl.id, { text: `${kind} ${key}`, refs, form: { kind, parts } })
+      } catch (error) {
+        if (!(error instanceof NotCanonical)) throw error
+      }
+    }
+  }
+
+  /** No Lean type and no quoted name has a bare `@`. */
+  #leftOut(refs: string[], own?: TsirType): Spelling {
+    const left = (id: string): string => (refs.push(id), "@")
+    return {
+      refer: (decl) => left(decl.id),
+      shared: (part) => {
+        const id = part === own ? undefined : this.#measure(part).id
+        return id === undefined ? undefined : left(id)
+      },
+    }
+  }
+  #measure(type: TsirType): { readonly written: Written; readonly id?: string } {
+    const at = unaliased(type, this.#shapes.decls)
+    const parts = partsOfType(at)
+    if (parts.length === 0) return { written: ONE_NODE }
+    const known = this.#measured.get(at)
+    if (known !== undefined) return known
+    if (this.#measured.has(at)) throw new NotCanonical()
+    this.#measured.set(at, undefined)
+    const inner = parts.map((part) => this.#measure(part).written)
+    const refs: string[] = []
+    const text = canonicalType(at, this.#shapes, NO_LOCALS, this.#leftOut(refs, at))
+    const written = writtenOf(text, inner)
+    const id = (at.k === "tuple" || at.k === "fn") && isShared(written) ? String(this.types.size) : undefined
+    const found = id === undefined ? { written } : { written: namedOnce(text), id }
+    this.#measured.set(at, found)
+    if (id !== undefined) {
+      this.types.set(id, at)
+      this.of.set(id, { text, refs })
+    }
+    return found
+  }
+}
+
+/** Gives every declaration of the program its shape, or none (`undefined`).
+ *
+ * A declaration that reaches no cycle is written with the shapes of what it mentions. For the others (T-P6-458) TypeScript compares
+ * what they unroll to: `interface A { next: B | null }` and `interface B { next: B | null }` are one type. So the declarations are put in
+ * one class until something tells them apart: their skeletons, then the classes of what they mention. Each class is declared once for the
+ * program, in one `mutual` block with the classes that reach it and that it reaches. */
+function shapeAll(asked: ShapedDecl, shapes: ProgramShapes): void {
+  const { pending } = shapes
+  pending.clear()
+  for (const decl of [asked, ...shapes.decls.values()]) if (isShaped(decl) && !shapes.byId.has(decl.id)) pending.set(decl.id, decl)
+  const answer = (id: string, shape: Shape | undefined): void => {
+    shapes.byId.set(id, shape)
+    pending.delete(id)
+  }
+  const decls = new Map(pending)
+  const skeletons = new Skeletons(decls.values(), shapes)
+  // What mentions a declaration without a canonical form has none.
+  const refsOf = (id: string): readonly string[] => skeletons.of.get(id)?.refs ?? []
+  const lost = new Set<string>()
+  const isLost = (id: string): boolean => (skeletons.of.has(id) ? lost.has(id) : shapes.byId.get(id) === undefined)
+  const recursive = new Set<string>()
+  for (const group of stronglyConnected([...decls.keys(), ...skeletons.types.keys()], refsOf)) {
+    const refs = group.flatMap(refsOf)
+    const isCycle = group.length > 1 || refs.includes(group[0]!)
+    if (group.some(isLost) || refs.some(isLost)) {
+      for (const id of group) {
+        lost.add(id)
+        if (decls.has(id)) answer(id, undefined)
+      }
+    } else if (isCycle || refs.some((id) => recursive.has(id))) {
+      for (const id of group) recursive.add(id)
+    } else {
+      const decl = decls.get(group[0]!)
+      if (decl !== undefined) answer(decl.id, canonicalOf(formOf(decl, shapes, withShapes(shapes)), shapes))
+    }
+  }
+  if (recursive.size > 0) shapeRecursive([...recursive], decls, skeletons, shapes, answer)
+}
+
+export const isShaped = (decl: TsirTypeDecl): decl is ShapedDecl => decl.k === "record" || decl.k === "union" || decl.k === "typeofUnion"
+
+function shapeRecursive(ids: readonly string[], decls: ReadonlyMap<string, ShapedDecl>, skeletons: Skeletons, shapes: ProgramShapes, answer: (id: string, shape: Shape) => void): void {
+  const isOwn = new Set(ids)
+  /** The text of what is not recursive, or has its shape. */
+  const textOf = (id: string): string => {
+    const type = skeletons.types.get(id)
+    return type === undefined ? shapes.byId.get(id)!.qualified : canonicalType(type, shapes, NO_LOCALS, withShapes(shapes))
+  }
+  const refsOf = (id: string): readonly string[] => skeletons.of.get(id)!.refs
+  const classes = classesOf(ids, (id) => JSON.stringify([skeletons.of.get(id)!.text, refsOf(id).map((ref) => (isOwn.has(ref) ? "" : textOf(ref)))]), refsOf)
+  /** The first of each class stands for it. */
+  const members = Map.groupBy(ids, (id) => classes.get(id)!)
+  const firstOf = (id: string): string => members.get(classes.get(id)!)![0]!
+  const mentions = (first: string): readonly string[] => refsOf(first).filter((ref) => isOwn.has(ref)).map(firstOf)
+  for (const all of stronglyConnected([...members.values()].map(([first]) => first!), mentions)) {
+    // A type that is written once is no declaration of the block: it is written out there.
+    const group = all.filter((id) => decls.has(id))
+    const known = (shape: Shape, first: string): void => {
+      for (const id of members.get(classes.get(first)!)!) answer(id, shape)
+    }
+    if (all.length === 1 && !mentions(all[0]!).includes(all[0]!)) {
+      if (group.length === 1) known(canonicalOf(formOf(decls.get(group[0]!)!, shapes, withShapes(shapes)), shapes), group[0]!)
+      continue
+    }
+    const inGroup = new Set(all)
+    /** All that `from` unrolls to: each class of the group once, in the order it is met from there. */
+    const unrolled = (from: string): string => {
+      const met = new Map([[from, 0]])
+      const texts: string[] = []
+      for (const first of met.keys()) {
+        const { text, refs } = skeletons.of.get(first)!
+        texts.push(JSON.stringify([text, refs.map((id) => {
+          const ref = isOwn.has(id) ? firstOf(id) : id
+          if (!inGroup.has(ref)) return textOf(ref)
+          if (!met.has(ref)) met.set(ref, met.size)
+          return met.get(ref)!
+        })]))
+      }
+      return texts.join("\n")
+    }
+    const names = new Map(group.map((first) => {
+      const { kind, parts } = skeletons.of.get(first)!.form!
+      return [first, shapeName(kind, parts, unrolled(first))] as const
+    }))
+    const spelling = withShapes(shapes)
+    const inBlock: Spelling = {
+      ...spelling,
+      refer: (decl) => {
+        const name = isOwn.has(decl.id) ? names.get(firstOf(decl.id)) : undefined
+        return name === undefined ? spelling.refer(decl) : `${shapes.names.shapes}.${name}`
+      },
+    }
+    // By name: the text does not depend on the order of the modules.
+    const ordered = [...group].sort((a, b) => (names.get(a)! < names.get(b)! ? -1 : 1))
+    const forms = ordered.map((first) => formOf(decls.get(first)!, shapes, inBlock))
+    // One alone is a record: a union reaches itself only through the record of a member.
+    const alone = forms.length === 1
+    const written = forms.map((form, i) => form.lines(names.get(ordered[i]!)!, alone ? "" : "  "))
+    const lines = alone ? written[0]!.type : ["mutual", ...written.flatMap((w) => w.type), "end", ...written.flatMap((w) => w.helpers)]
+    // The first of the group stands for its lines.
+    const leader = names.get(ordered[0]!)!
+    for (const [i, first] of ordered.entries()) {
+      const name = names.get(first)!
+      known(i === 0 ? declared(name, lines, forms.flatMap((form) => form.types), shapes, new Set(names.values())) : declared(name, [], [`${shapes.names.shapes}.${leader}`], shapes), first)
+    }
+  }
+}
+
+/** The number of the class of each of `ids`: two are in one when nothing they unroll to differs. Those with one key start in one class, and a
+ * class is divided when what its members mention is in different ones. Looked at again is only what mentions a member that got a new number,
+ * and the largest part keeps the old one: a long chain costs in line with its length. */
+function classesOf(ids: readonly string[], keyOf: (id: string) => string, refsOf: (id: string) => readonly string[]): ReadonlyMap<string, number> {
+  const users = new Map(ids.map((id) => [id, new Set<string>()] as const))
+  for (const id of ids) for (const ref of refsOf(id)) users.get(ref)?.add(id)
+  const members = [...Map.groupBy(ids, keyOf).values()].map((same) => new Set(same))
+  const classes = new Map(members.flatMap((same, number) => [...same].map((id) => [id, number] as const)))
+  for (let open: ReadonlySet<string> = new Set(ids); open.size > 0;) {
+    // All of a round is read before any of it is renumbered. What is not `open` mentions no new number, so it differs from all that is.
+    const parted = [...Map.groupBy(open, (id) => classes.get(id)!)].map(([number, some]) =>
+      ({ number, looked: some.length, parts: [...Map.groupBy(some, (id) => refsOf(id).map((ref) => classes.get(ref)).join()).values()] }))
+    const next = new Set<string>()
+    for (const { number, looked, parts } of parted) {
+      const same = members[number]!
+      parts.sort((a, b) => b.length - a.length)
+      const rest = same.size - looked
+      if (rest >= parts[0]!.length) parts.unshift([])
+      else if (rest > 0) {
+        const own = new Set(parts.flat())
+        parts.push([...same].filter((id) => !own.has(id)))
+      }
+      for (const part of parts.slice(1)) {
+        for (const id of part) {
+          same.delete(id)
+          classes.set(id, members.length)
+          for (const user of users.get(id)!) next.add(user)
+        }
+        members.push(new Set(part))
+      }
+    }
+    open = next
+  }
+  return classes
+}
+
+/** The shape of a form whose types are shapes. */
+function canonicalOf(form: Form, shapes: ProgramShapes): Shape {
+  const name = shapeName(form.kind, form.parts, form.key)
+  const { type, helpers } = form.lines(name)
+  return declared(name, [...type, ...helpers], form.types, shapes)
 }
 
 /** {@link canonicalShape} of a record. */
@@ -378,8 +609,8 @@ function shapeName(kind: "Shape" | "Union" | "Sum" | "Tuple" | "Function", parts
   return `${kind}_${stem === "" ? "empty" : stem}_${hash}`
 }
 
-/** The shape `name` with the `types` its declaration mentions, one for the program. */
-function declared(name: string, lines: readonly string[], types: readonly string[], { names, byName }: ProgramShapes): Shape {
+/** The shape `name` with the `types` its declaration mentions, one for the program. `own`: the names that its lines declare. */
+function declared(name: string, lines: readonly string[], types: readonly string[], { names, byName }: ProgramShapes, own: ReadonlySet<string> = new Set()): Shape {
   const existing = byName.get(name)
   if (existing !== undefined) {
     // Same name must mean the same declaration: an 8-hex-digit collision (or
@@ -392,7 +623,7 @@ function declared(name: string, lines: readonly string[], types: readonly string
   }
   // Read from the types alone: the name of a field may be any text, the name of a shape too.
   const deps = types.flatMap((type) => mentionedShapes(type, names))
-  const shape: Shape = { name, qualified: `${names.shapes}.${name}`, lines, deps: [...new Set(deps)].sort() }
+  const shape: Shape = { name, qualified: `${names.shapes}.${name}`, lines, deps: [...new Set(deps)].filter((dep) => !own.has(dep)).sort() }
   byName.set(name, shape)
   return shape
 }
@@ -401,50 +632,73 @@ function declared(name: string, lines: readonly string[], types: readonly string
 const mentionedShapes = (text: string, names: LeanNames): readonly string[] =>
   [...text.matchAll(new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.((?:Shape|Union|Sum|Tuple|Function)_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
 
-function recordShape(decl: RecordDecl, shapes: ProgramShapes): Shape {
+function recordForm(decl: RecordDecl, shapes: ProgramShapes, spelling: Spelling): Form {
   const fields = [...decl.fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-  const rendered = structureFields(fields, shapes.names.root, (type, captured) => canonicalType(type, shapes, captured))
-  const name = shapeName("Shape", fields.map((f) => f.name), rendered.map((f) => `${JSON.stringify(f.name)}:${f.type}`).join(";"))
-  const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${f.line}`)]
-  if (fields.length === 0) lines.push("  unit : Unit := ()")
-  if (fields.every((f) => derivableField(f, shapes.decls))) lines.push(`  ${DERIVING_CLAUSE}`)
-  return declared(name, lines, rendered.map((f) => f.type), shapes)
+  const rendered = structureFields(fields, shapes.names.root, (type, captured) => canonicalType(type, shapes, captured, spelling))
+  return {
+    kind: "Shape",
+    parts: fields.map((f) => f.name),
+    key: rendered.map((f) => `${JSON.stringify(f.name)}:${f.type}`).join(";"),
+    types: rendered.map((f) => f.type),
+    lines: (name, indent = "") => ({
+      type: [
+        `structure ${name} where`,
+        ...rendered.map((f) => `  ${f.line}`),
+        ...(fields.length === 0 ? ["  unit : Unit := ()"] : []),
+        ...(fields.every((f) => derivableField(f, shapes.decls)) ? [`  ${DERIVING_CLAUSE}`] : []),
+      ].map((line) => `${indent}${line}`),
+      helpers: [],
+    }),
+  }
 }
 
 const NO_LOCALS: ReadonlySet<string> = new Set()
 
-/** The shape of a tagged union: its key is the tag field, and each tag with the shape of its record. */
-function unionShape(decl: UnionDecl, shapes: ProgramShapes): Shape {
+/** A tagged union: its key is the tag field, and each tag with the shape of its record. */
+function unionForm(decl: UnionDecl, shapes: ProgramShapes, spelling: Spelling): Form {
   const { names } = shapes
   const variants = sortedVariants(decl)
-  const typeOf = (type: TsirType): string => canonicalType(type, shapes, NO_LOCALS)
+  const typeOf = (type: TsirType): string => canonicalType(type, shapes, NO_LOCALS, spelling)
   const types = variants.map((v) => typeOf({ k: "ref", decl: v.record }))
-  const key = [decl.tagField, ...variants.map((v, i) => [v.tag, types[i]])]
-  const name = shapeName("Union", variants.map((v) => String(v.tag)), JSON.stringify(key))
-  const canonical: UnionDecl = { ...decl, name, variants }
-  const place: UnionPlace = { name, ref: `${names.shapes}.${name}`, typeOf, derive: false }
-  return declared(name, [...unionInductiveLines(names, canonical, "", place), ...unionHelperLines(names, canonical, place)], types, shapes)
+  return {
+    kind: "Union",
+    parts: variants.map((v) => String(v.tag)),
+    key: JSON.stringify([decl.tagField, ...variants.map((v, i) => [v.tag, types[i]])]),
+    types,
+    lines: (name, indent = "") => {
+      const canonical: UnionDecl = { ...decl, name, variants }
+      const place: UnionPlace = { name, ref: `${names.shapes}.${name}`, typeOf, derive: false }
+      return { type: unionInductiveLines(names, canonical, indent, place), helpers: unionHelperLines(names, canonical, place) }
+    },
+  }
 }
 
-/** The shape of a union told apart by `typeof`: its key is each kind with the canonical type of its member. */
-function typeofUnionShape(decl: TypeofUnionDecl, shapes: ProgramShapes): Shape {
+/** A union told apart by `typeof`: its key is each kind with the canonical type of its member. */
+function typeofUnionForm(decl: TypeofUnionDecl, shapes: ProgramShapes, spelling: Spelling): Form {
   const { decls, names } = shapes
   const kindOf = (member: TsirType): number => MEMBER_KINDS.indexOf(memberTagOf(member, decls)!)
   const members = [...decl.members].sort((a, b) => kindOf(a) - kindOf(b))
-  const typeOf = (type: TsirType): string => canonicalType(type, shapes, NO_LOCALS)
+  const typeOf = (type: TsirType): string => canonicalType(type, shapes, NO_LOCALS, spelling)
   const types = members.map(typeOf)
   const kinds = members.map((m) => MEMBER_KINDS[kindOf(m)]!)
-  const name = shapeName("Sum", kinds, JSON.stringify(kinds.map((kind, i) => [kind, types[i]])))
-  const canonical: TypeofUnionDecl = { ...decl, name, members }
-  const place: UnionPlace = { name, ref: `${names.shapes}.${name}`, typeOf, derive: derivable({ k: "ref", decl: decl.id }, decls) }
-  return declared(name, [...typeofUnionInductiveLines(names, canonical, decls, "", place), ...typeofUnionHelperLines(names, canonical, decls, place)], types, shapes)
+  return {
+    kind: "Sum",
+    parts: kinds,
+    key: JSON.stringify(kinds.map((kind, i) => [kind, types[i]])),
+    types,
+    lines: (name, indent = "") => {
+      const canonical: TypeofUnionDecl = { ...decl, name, members }
+      const place: UnionPlace = { name, ref: `${names.shapes}.${name}`, typeOf, derive: derivable({ k: "ref", decl: decl.id }, decls) }
+      return { type: typeofUnionInductiveLines(names, canonical, decls, indent, place), helpers: typeofUnionHelperLines(names, canonical, decls, place) }
+    },
+  }
 }
 
 /** Every shape the given modules declare, dependencies first, then by name. A tuple or a function type that is written once is declared
  * by its mention: in another shape, or in one of `texts`, the emitted files. `decls` is the table they were emitted with. */
 export function collectShapes(modules: readonly TsirModule[], names: LeanNames, decls: TypeDecls = new Map(modules.flatMap((mod) => mod.types.map((d) => [d.id as string, d] as const))), texts: readonly string[] = []): readonly Shape[] {
   for (const mod of modules) {
-    for (const decl of mod.types) if (decl.k === "record" || decl.k === "union" || decl.k === "typeofUnion") canonicalShape(decl, decls, names)
+    for (const decl of mod.types) if (isShaped(decl)) canonicalShape(decl, decls, names)
   }
   const { byName, types: kept } = programShapes(decls, names)
   const types = new Set([...kept.values()].flatMap((type) => (type?.shape === undefined ? [] : [type.shape.name])))
@@ -477,8 +731,7 @@ export function renderShapesFile(shapes: readonly Shape[], names: LeanNames): st
     "",
   ]
   for (const shape of shapes) {
-    pushAll(lines, shape.lines)
-    lines.push("")
+    if (shape.lines.length > 0) pushAll(lines, [...shape.lines, ""])
   }
   lines.push(`end ${names.shapes}`)
   return `${lines.join("\n")}\n`
