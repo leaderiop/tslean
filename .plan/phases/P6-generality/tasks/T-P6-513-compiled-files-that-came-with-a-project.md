@@ -24,6 +24,7 @@ touches:
   - "packages/cli/src/node-cli.d.ts"
   - "packages/cli/test/pipeline.test.ts"
   - "packages/cli/test/verify-shipped-build.test.ts"
+  - "vitest.config.ts"
   - "docs/cli.md"
   - "docs/getting-started.md"
   - "spec/changes/CCR-EL-510.md"

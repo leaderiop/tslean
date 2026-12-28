@@ -36,6 +36,8 @@ touches:
   - "docs/getting-started.md"
   - "spec/changes/CCR-EL-511.md"
   - "spec/components/013-tsl-report.md"
+  - "packages/cli/src/lean/compiled.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
