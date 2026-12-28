@@ -3,7 +3,7 @@ id: T-P6-506
 title: "The word that each command of a test gets is in no key of a recorded result"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T12:12Z
 size: S
@@ -40,3 +40,13 @@ Two runs that differ only in `TSL_TEST_COMMAND` have the same key, for a check s
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T12:13Z · obj-O7-rev-421 · claimed → review (branch tsl/T-P6-506-keys, code 1d2ab2c77; the reviewer approved it as d54b4d569, when it was a slice of T-P6-495)
+- Did: `SCHEDULING` in `scripts/lib/step-record.mjs` and `environment()` in `scripts/lib/record-key.mjs` leave `TSL_TEST_COMMAND` out of the keys. It is no part of `SESSION_ENV`: `runEnvironment` of `test-record.mjs` takes those away from the run, and the helper would no longer find what a killed command had started.
+- Rows, in `tests/run-command.test.ts` and not in the files that T-P6-493 changes: two real environments of `runCommand` differ in this one variable, both keys are the same, another `TSL_` variable changes them, and `runEnvironment` keeps this one.
+- Three mutants by hand, each killed by one row: without the change in either script, and with the variable in `SESSION_ENV`.
+- Checks at weight 5 with 2 workers: `run-command` 20 passed; the ten files of the records, the reuse, the declared inputs and the guard: Test Files  10 passed (10);Tests  530 passed (530)
+- Not run: `pnpm check` (the gate and the sentinel, PROTOCOL §9.2).
+- This ends every record once. It lands in the gate of T-P6-493 or directly beside it (the coordinator's order).
+- Regenerated artifacts: none
+- Since the review of d54b4d569 only the task's id in the title of the new rows is another one. Open: none here; the comment above `runEnvironment` is with T-P6-495.
