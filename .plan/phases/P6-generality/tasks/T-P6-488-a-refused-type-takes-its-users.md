@@ -1,0 +1,82 @@
+---
+id: T-P6-488
+title: "A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/test/refused-type-takes-its-users.test.ts"
+  - "packages/front/test/fixtures/refused-type-takes-its-users/**"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+---
+
+# T-P6-488 — What names a refused type is refused with it
+
+> **Filed 2026-12-28T09:06Z under PROTOCOL §16** by obj-O7, a slice of O6 (Lean accepts what we accept), on the coordinator's order. Found while T-P6-484 was tested; the fault is older (seen at 850e74bb5 too).
+
+## Goal
+When a type is refused, everything that names it is refused with it, and says which type is the cause. No program we emit names a type that is not in it.
+
+## Why
+One such type makes Lean unable to build the module, so everything else in it loses its proof. The smallest program found:
+
+```ts
+interface A<T> { readonly b: B<T> | undefined }
+interface B<T> { readonly m: ReadonlyMap<string, A<T>> }
+export const f = (x: A<number>): number => 1
+export const g = (n: number): number => n
+```
+
+`f` is refused (TSL-E109, `A__num`). `B__num` and `g` are emitted, and `B__num` names `A__num`. Lean 4.34.0 says:
+
+```
+error(lean.unknownIdentifier): Unknown identifier `TsLeanCorpus.A.Record_A__num`
+```
+
+## A first sweep
+Ten small programs, each with one refused type and a function `g` that has nothing to do with it. "left" means that a type of the program names one that is not in it.
+
+| program | refused for | |
+| --- | --- | --- |
+| two generics in a ring, through a `Map` value | TSL-E109 | left |
+| two generics in a ring, through a function type | TSL-E109 | left |
+| two generics in a ring, the first has a `symbol` field | TSL-E102 | left |
+| the same, but the second has it | TSL-E102 | right |
+| a third generic with an `any` field, named by the first after the ring | TSL-E100 | left |
+| a generic that grows (`A<readonly T[]>`), beside one that names it | TSL-E118 | left |
+| a generic union in a ring with a generic that has a `symbol` field | TSL-E102 | left |
+| two plain interfaces in a ring, through a `Map` value | TSL-E109 | right |
+| two plain interfaces in a ring, one with an `any` field | TSL-E100 | right |
+| a class and an interface in a ring, the class with a `symbol` field | TSL-E102 | right |
+
+So the code of the refusal does not matter. In all six the refused type is an instance of a generic type, and a type mapped while it was still open refers to it.
+
+## The likely place (read, not tried)
+`closeOverRefusedDependencies` in `packages/front/src/lower/module.ts` refuses what names a lost type, but it begins `lost` with the declarations that have an outcome. An instance of a generic type (`A__num`) has none, so nobody looks for it. It also gives the reason from the outcome of the lost type, which an instance does not have: the cause has to come from somewhere else (the generic declaration and its refusal).
+
+`genericInstanceDeclaration` in `types/structural.ts` takes the refused instance back (`retractType`), and leaves those that were mapped inside it.
+
+## Instructions
+1. Rows first: the six programs, red.
+2. Refuse what names the lost type, across modules too. The message names the type and why it was refused.
+3. Sweep the other refusals of types: each place that takes a type back or refuses it after another one was mapped, with an instance of a generic type, a variant of a union, an anonymous record, a tuple and a function type as the one that is lost.
+4. A check over every program that is emitted, that each type it names is in it.
+
+## Acceptance criteria
+- [ ] No program of the sweep names a type that is not in it, and `g` stays emitted in each
+- [ ] Lean builds the module of the smallest program
+- [ ] The message for each type refused with another names that one and its cause
+- [ ] The check of instruction 4 runs over the recorded programs, and is red for the smallest program on the code before
+- [ ] What changes in the recorded programs is listed
+
+## Handoff notes
