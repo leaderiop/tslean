@@ -121,7 +121,7 @@ describe("a `!` inside an optional chain (T-P6-308)", () => {
           // Node throws a TypeError at the nil under the `!`; the model has no value for it and fails.
           expect(e).toBeInstanceOf(TypeError)
           throws++
-          return endGuard(call, ENDS.modelFails())
+          return endGuard(call, ENDS.modelFails("unsupported"))
         }
         return resultGuard(call, value, f.result, mod)
       })
