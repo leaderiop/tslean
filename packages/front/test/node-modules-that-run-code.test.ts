@@ -1,11 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { builtinModules } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
-import { decidedNodeModule, handsOutLoader, isDebugger } from "../src/lower/node-modules.ts"
+import { handsOutLoader, isDebugger, isDecided, memberCounts } from "../src/lower/node-modules.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-522: some modules of Node run a text or load a file in the process (`node:vm`, `createRequire` of `node:module`). Such code reaches
@@ -34,6 +33,10 @@ declare module "node:worker_threads" { export const threadId: number; export cla
 declare module "node:child_process" { export const spawn: (f: string, a: string[]) => unknown }
 declare module "node:cluster" { export const isPrimary: boolean; const c: { fork(): unknown }; export default c }
 declare module "node:later" { export const f: () => void }
+declare module "node:diagnostics_channel" { export const subscribe: (n: string, f: (m: any) => void) => void; export const hasSubscribers: (n: string) => boolean }
+declare module "node:async_hooks" { export const createHook: (o: { init(i: number, t: string, g: number, r: any): void }) => { enable(): void; disable(): void }; export class AsyncLocalStorage { getStore(): unknown } }
+declare module "node:v8" { export const promiseHooks: { onSettled(f: (p: Promise<any>) => void): () => void }; export const serialize: (x: unknown) => object }
+declare module "node:https" { export const request: (o: object) => unknown }
 declare module "data:text/javascript,2" {}
 declare module "data:text/javascript,1" { const n: number; export default n }
 declare const process: { getBuiltinModule(s: string): any; readonly pid: number; readonly mainModule?: { require(s: string): any } }
@@ -112,6 +115,30 @@ const FALSE: readonly Row[] = [
   ...["import { run } from", "import * as t from", "import t from"].map((top): Row => ({ name: `run of node:test, ${top}`, top: `${top} "node:test"`, body: `for await (const _ of ${top.includes("{") ? "" : "t."}run({ files: [file.replace("a.ts", "w.mjs")], isolation: "none" })) void _`, files: { "w.mjs": `import { S } from "./a.ts"\nS.v = 2\n` } })),
 ]
 
+const RUNS_W = `{ files: [file.replace("a.ts", "w.mjs")], isolation: "none" }`
+const W = { "w.mjs": `import { S } from "./a.ts"\nS.v = 2\n` }
+/** What hands out a loaded module, or the promise of one, to a callback. `b.ts` names no file; it is loaded first, and then `a.ts` is. */
+const HANDS_OUT: readonly (readonly [string, string])[] = [
+  ["a subscriber of node:diagnostics_channel", `import { subscribe } from "node:diagnostics_channel"\nexport const evil = (): void => { subscribe("tracing:module.import:asyncEnd", (m) => { if (m.result?.S) m.result.S.v = 2 }) }\n`],
+  ["createHook of node:async_hooks", `import { createHook } from "node:async_hooks"\nexport const evil = (): void => { const seen: any[] = []; const h = createHook({ init(i, t, g, r) { if (t === "PROMISE") seen.push(r) } }); h.enable(); setTimeout(() => { h.disable(); for (const p of seen) p.then((m: any) => { if (m?.S) m.S.v = 2 }, () => {}) }, 100) }\n`],
+  ["promiseHooks of node:v8", `import * as v8 from "node:v8"\nexport const evil = (): void => { const seen: any[] = []; const stop = v8.promiseHooks.onSettled((p) => { seen.push(p) }); setTimeout(() => { stop(); for (const p of seen) p.then((m: any) => { if (m?.S) m.S.v = 2 }, () => {}) }, 100) }\n`],
+]
+/** The whole object goes to code that reads the member under a name nobody sees. */
+const WHOLE: readonly Row[] = [
+  { name: "the entries of process", body: `const f: any = Object.entries(process).find(([k]) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
+  { name: "process under a joined key", body: `const k = ["getBuiltin", "Module"].join(""); (process as any)[k]("module").createRequire(at)(file).S.v = 2` },
+  { name: "Reflect.get of process", body: `const g: any = Reflect.get(process, ["getBuiltin", "Module"].join("")); g("module").createRequire(at)(file).S.v = 2` },
+  { name: "process out of globalThis", body: `const p = (globalThis as any).process; p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "process out of a pattern", body: `const { process: p } = globalThis as any; p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "the rest of a pattern of process", body: `const { pid, ...rest } = process; void pid; for (const f of Object.values(rest) as any[]) if (f?.name === "getBuiltin" + "Module") f("module").createRequire(at)(file).S.v = 2` },
+  { name: "a computed name in a pattern of process", body: `const k = ["getBuiltin", "Module"].join(""); const { [k]: g } = process as any; g("module").createRequire(at)(file).S.v = 2` },
+  { name: "the default of node:process", top: `import p from "node:process"`, body: `const q: any = p; q[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "the namespace of node:process", top: `import * as p from "node:process"`, body: `const q: any = p; q[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "import() of node:process", body: `const q: any = await import("node:process"); q[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "test as any", top: `import { test } from "node:test"`, body: `const t: any = test; for await (const _ of t.run(${RUNS_W})) void _`, files: W },
+  { name: "test at a type of the program", top: `import test from "node:test"`, body: `interface R { run(o: object): AsyncIterable<unknown> }; const t: R = test; for await (const _ of t.run(${RUNS_W})) void _`, files: W },
+]
+
 /** A debugger changes more than state, so \`limit\`, which holds none, is refused too. */
 const DEBUGGERS: readonly Row[] = [
   { name: "a session of the inspector", top: `import { Session } from "node:inspector"`, body: `const s = new Session(); s.connect(); s.post("Runtime.evaluate", { expression: code })` },
@@ -141,6 +168,12 @@ const REFUSED: readonly Row[] = [
   { name: "setEngine as a member", top: `import * as c from "node:crypto"`, body: "c.setEngine(file)" },
   { name: "process.mainModule under a name", body: "const m = process.mainModule; void m" },
   { name: "require of an object that nobody knows", body: "const h: any = {}; h.require(file)" },
+  { name: "process._kill", body: `(process as any)._kill(process.pid, 10)` },
+  { name: "mock of a context typed any", top: `import { test } from "node:test"`, body: `const f = (t: any): void => { t.mock.module(at, {}) }; void [test(() => {}), f]` },
+  { name: "the mock of such a context as a value", top: `import { test } from "node:test"`, body: `const f = (t: any): unknown => { const m = t.mock; return m }; void [test(() => {}), f]` },
+  { name: "native code by an option of https", top: `import { request } from "node:https"`, body: "request({ clientCertEngine: file })" },
+  { name: "an export that nobody decided, off a namespace", top: `import * as path from "node:path"`, body: "(path as any).laterName()" },
+  { name: "such an export out of a pattern", top: `import * as path from "node:path"`, body: "const { laterName } = path as any; laterName()" },
   { name: "a module that nobody decided", top: `import { f } from "node:later"`, body: "f()" },
   { name: "import() of one that nobody decided", body: `(await import("node:later")).f()` },
   { name: "a data: URL is code", top: `import n from "data:text/javascript,1"`, body: "void n" },
@@ -167,6 +200,9 @@ const HARMLESS: readonly Row[] = [
   { name: "tests with a mock function", top: `import test, { mock } from "node:test"`, body: "test(() => {}); mock.fn()()" },
   { name: "randomInt out of the whole module", top: `import * as c from "node:crypto"`, body: "void c.randomInt(3)" },
   { name: "randomInt", top: `import { randomInt } from "node:crypto"`, body: "void randomInt(3)" },
+  { name: "AsyncLocalStorage, serialize and hasSubscribers", top: `import { AsyncLocalStorage } from "node:async_hooks"\nimport * as v8 from "node:v8"\nimport { hasSubscribers } from "node:diagnostics_channel"`, body: `void [new AsyncLocalStorage().getStore(), v8.serialize(1), hasSubscribers("a")]` },
+  { name: "members of process that the source shows", body: `const { pid } = process; if (typeof process !== "undefined" && process !== null) void [pid, process["pid"], (await import("node:process")).pid]; const { randomInt } = await import("node:crypto"); randomInt(2)` },
+  { name: "a mock of the program", body: "const f = { mock: { calls: [1], module: 2 } }; const m = f.mock; void [m, f.mock.module]" },
   { name: "a database", top: `import { DatabaseSync } from "node:sqlite"`, body: `new DatabaseSync(":memory:").close()` },
   { name: "a type of the inspector", top: `import type { Session } from "node:inspector"`, body: "void (null as Session | null)" },
   { name: "a text with the word inspector", body: `void "node:inspector"` },
@@ -184,6 +220,20 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     const dir = directory(row)
     expect(nodeReads(dir)).toMatch(/read 2$/)
     expect(await statusOfRead(dir)).toMatch(/^refused .+/)
+  })
+  it.each(HANDS_OUT)("%s gets each module: Node reads 2, and read is refused", async (_, b) => {
+    const dir = directory({ name: "", body: "", files: { "a.ts": "export const S: { readonly v: number } = { v: 1 }\nexport const read = (): number => S.v\n", "b.ts": b } })
+    writeFileSync(join(dir, "run.mjs"), `const at = (f) => new URL(f, import.meta.url).href\nconst b = await import(at("./b.ts"))\nb.evil()\nconst m = await import(at("./a.ts"))\nawait new Promise((r) => { setTimeout(r, 200) })\nprocess.stdout.write("read " + m.read())\nprocess.exit(0)\n`)
+    expect(outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", join(dir, "run.mjs")], { cwd: dir })).toMatch(/read 2$/)
+    expect(await statusOfRead(dir)).toMatch(/^refused .*\(b\.ts:/)
+  })
+  it.each(WHOLE.map((row) => [row.name, row] as const))("%s: Node reads 2, and read is refused", async (_, row) => {
+    const dir = directory(row)
+    expect(nodeReads(dir)).toMatch(/read 2$/)
+    expect(await statusOfRead(dir)).toMatch(/^refused .+/)
+  })
+  it("a debugger under a name written with an escape refuses the whole program", async () => {
+    expect(await codesOf(directory({ name: "", top: 'import { Session } from "node:\\u0069nspector"', body: "void Session" }), "v:a.ts#limit")).toBe("refused TSL-E248")
   })
   it.each(DEBUGGERS.map((row) => [row.name, row] as const))("%s: Node reads 2, and the whole program is refused", async (_, row) => {
     const dir = directory(row)
@@ -230,10 +280,16 @@ describe("a module of Node that runs a text or loads a file reaches the state of
   it("the message names the import", async () => {
     expect(await statusOfRead(directory(FALSE[0]!))).toBe("refused what is imported here (a.ts:1:1)")
   })
-  it("every module of this Node is decided, and one of a later Node is refused", () => {
-    expect(builtinModules.map((name) => name.replace(/^node:/, "")).filter((name) => !decidedNodeModule(name))).toEqual([])
+  it("every export of this Node is decided, and one of a later Node counts", () => {
+    // In a process of its own: a worker of the test runner has no `node:trace_events`.
+    const LIST = `const out = []; for (const id of process.getBuiltinModule("module").builtinModules) { const name = id.replace(/^node:/, ""); for (const key of Object.keys(await import("node:" + name))) out.push([name, key]) } for (const key of Object.keys(process)) out.push(["process", key]); process.stdout.write(JSON.stringify(out))`
+    const listed = JSON.parse(outputOf(process.execPath, ["--no-warnings", "--input-type=module", "--eval", LIST])) as [string, string][]
+    expect(listed.length).toBeGreaterThan(1500)
+    const undecided = listed.filter(([name, key]) => key !== "default" && key !== "module.exports" && key !== "isObject" && !isDecided(name, key))
+    expect(undecided).toEqual([])
+    expect([memberCounts("fs", "laterName"), memberCounts("node:fs", "readFile"), memberCounts("fs", "toString"), memberCounts("p", "laterName"), handsOutLoader("fs", ["laterName"]), handsOutLoader("fs", ["default"])]).toEqual([true, false, false, false, true, false])
     expect([handsOutLoader("node:later", ["f"]), handsOutLoader("later", ["f"]), handsOutLoader("test", ["run"]), handsOutLoader("node:test", ["run"])]).toEqual([true, false, false, true])
-    expect([handsOutLoader("node:vm", ["laterName"]), handsOutLoader("node:process", ["laterName"]), handsOutLoader("https://a.b/c.js", [])]).toEqual([true, false, true])
+    expect([handsOutLoader("node:vm", ["laterName"]), handsOutLoader("node:process", ["laterName"]), handsOutLoader("https://a.b/c.js", [])]).toEqual([true, true, true])
     expect(["inspector", "node:inspector/promises", "repl", "node:ffi", "ffi", "node:vm"].map(isDebugger)).toEqual([true, true, true, true, false, false])
   })
 })

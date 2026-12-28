@@ -6,7 +6,6 @@ declare module "node:fs" {
   export function statSync(path: string): { isDirectory(): boolean }
 }
 declare module "node:module" {
-  export const builtinModules: readonly string[]
   export function createRequire(url: string): { resolve(id: string): string }
 }
 declare module "node:inspector" {

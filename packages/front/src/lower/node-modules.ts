@@ -1,96 +1,106 @@
-/** Which modules of Node run a text or load a file inside the process, and so reach the state of every module of the program without
- * naming it (T-P6-522, EL-COMP-005 §2.1). Each was tried on Node 22.22.0 and 26.13.0: does it, given only a text or a path, change
- * an object that a loaded module holds, or what a module loaded later is? A module that does not stand here is refused as unknown. */
+import { HARMLESS_EXPORTS } from "./node-exports.ts"
 
-/** `free`: only these exports do not; one that a later Node adds is refused. `runs`: only these exports do, and the members of the same name. */
-interface RunsCode {
-  readonly free?: readonly string[]
-  readonly runs?: readonly string[]
-}
+/** Which exports of Node run a text, load a file or hand out what another module holds, inside the process, and so reach the state of
+ * every module of the program without naming it (T-P6-522, EL-COMP-005 §2.1). The question of each: given only a text, a path or a
+ * callback, can it change an object that a loaded module holds, or what a module loaded later is? The candidates were tried on Node
+ * 22.22.0 and 26.13.0. Those that do not are in `node-exports.ts`; every other export counts, and so does a module that is not there. */
 
-const RUNS_CODE: ReadonlyMap<string, RunsCode> = new Map<string, RunsCode>([
-  // The child opens the debugger of its parent by a signal, attaches and stops it.
-  ["child_process", { free: [] }],
-  // As `child_process`.
-  ["cluster", { free: ["isMaster", "isPrimary", "isWorker", "worker"] }],
-  // `setEngine` loads native code.
-  ["crypto", { runs: ["setEngine"] }],
+/** Modules that are for it. Their whole object counts, with the few harmless names in `node-exports.ts`. */
+const WHOLLY: ReadonlySet<string> = new Set([
+  // The child opens the debugger of its parent by a signal, attaches and stops it. `cluster` starts children.
+  "child_process",
+  "cluster",
+  // A subscriber of `tracing:module.import:asyncEnd` gets the module that was loaded.
+  "diagnostics_channel",
   // It calls native code and writes any address.
-  ["ffi", { free: [] }],
+  "ffi",
   // A session runs a text; `open` lets another process do so.
-  ["inspector", { free: ["close", "console", "url", "waitForDebugger"] }],
-  // As `inspector`.
-  ["inspector/promises", { free: ["close", "console", "url", "waitForDebugger"] }],
+  "inspector",
+  "inspector/promises",
   // `_load` and a `require` made here hand out a loaded module; `register` and `registerHooks` change what a module loaded later is.
-  ["module", { free: ["SourceMap", "builtinModules", "constants", "enableCompileCache", "findPackageJSON", "findSourceMap", "flushCompileCache", "getCompileCacheDir", "getSourceMapsSupport", "isBuiltin", "setSourceMapsSupport", "stripTypeScriptTypes", "syncBuiltinESMExports"] }],
-  // `kill` and `_debugProcess` open the debugger, `getBuiltinModule` hands out each of these modules, `mainModule` loads files, `dlopen` and the bindings are native code.
-  ["process", { runs: ["_debugProcess", "_linkedBinding", "binding", "dlopen", "getBuiltinModule", "kill", "mainModule"] }],
+  "module",
   // It runs what it reads.
-  ["repl", { free: ["builtinModules"] }],
-  // `loadExtension` loads native code.
-  ["sqlite", { runs: ["loadExtension"] }],
-  // `run` with no isolation loads files in this process, and `mock.module` changes what a module loaded later is.
-  ["test", { runs: ["run"] }],
+  "repl",
   // It runs a text.
-  ["vm", { free: ["constants", "isContext", "measureMemory"] }],
+  "vm",
   // A `Worker` runs a text or a file and attaches the debugger to the main thread.
-  ["worker_threads", { free: ["BroadcastChannel", "MessageChannel", "MessagePort", "SHARE_ENV", "getEnvironmentData", "isInternalThread", "isMainThread", "isMarkedAsUntransferable", "markAsUncloneable", "markAsUntransferable", "locks", "moveMessagePortToContext", "parentPort", "postMessageToThread", "receiveMessageOnPort", "resourceLimits", "setEnvironmentData", "threadId", "threadName", "workerData"] }],
+  "worker_threads",
+])
+
+/** Modules with some such export: their whole object counts where the source does not show which member is read. */
+const PARTLY: ReadonlyMap<string, readonly string[]> = new Map([
+  // It gets each promise, that of an `import()` too.
+  ["async_hooks", ["createHook"]],
+  // It loads native code.
+  ["crypto", ["setEngine"]],
+  // `kill` opens the debugger, `getBuiltinModule` hands out each module, `mainModule` loads files, `dlopen` and the bindings are native code, and
+  // the active handles are objects of other modules.
+  ["process", ["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "binding", "dlopen", "getBuiltinModule", "kill", "mainModule"]],
+  // With no isolation it loads files in this process. `mock.module` changes what a module loaded later is.
+  ["test", ["run"]],
+  // `promiseHooks` gets each promise; what a flag does after the start is not defined.
+  ["v8", ["promiseHooks", "setFlagsFromString"]],
 ])
 
 /** Those that change more than state: a debugger replaces the locals of a running function, a constant that is a number and, on Node 22,
- * the code of a function; native code can write any address. A program that takes one is refused whole. */
+ * the code of a function; native code can write any address. A program that takes one is refused whole. `fs` can write a source file, and a
+ * program is taken to be the files that were read. */
 const DEBUGS: ReadonlySet<string> = new Set(["ffi", "inspector", "inspector/promises", "repl"])
 
-/** Those that do not. `wasi` gives its code only what the program imports into it. `timers` refuses a text. What
- * `v8.deserialize` gives is a copy, and `v8.queryObjects` gives a count or texts. `fs` can write a source file, and a program is taken to
- * be the files that were read. */
-const NO_CODE: ReadonlySet<string> = new Set([
-  ..."_http_agent _http_client _http_common _http_incoming _http_outgoing _http_server _tls_common _tls_wrap".split(" "),
-  ..."_stream_duplex _stream_passthrough _stream_readable _stream_transform _stream_wrap _stream_writable".split(" "),
-  ..."assert assert/strict async_hooks buffer console constants dgram diagnostics_channel dns dns/promises domain".split(" "),
-  ..."events fs fs/promises http http2 https net os path path/posix path/win32 perf_hooks punycode querystring readline readline/promises".split(" "),
-  ..."sea stream stream/consumers stream/promises stream/web string_decoder sys test/reporters timers timers/promises tls trace_events tty".split(" "),
-  ..."url util util/types v8 wasi zlib".split(" "),
-])
 /** Node has these under `node:` only: without it the name is one of a package. */
 const PREFIX_ONLY: ReadonlySet<string> = new Set(["ffi", "sea", "sqlite", "test", "test/reporters"])
+
+/** The module of Node that `specifier` loads, without its prefix; `undefined`: a package, a file, or code under another scheme. */
+function nameInNode(specifier: string): string | undefined {
+  if (specifier.startsWith("node:")) return specifier.slice("node:".length)
+  return HARMLESS_EXPORTS.has(specifier) && !PREFIX_ONLY.has(specifier) ? specifier : undefined
+}
 
 /** What is taken out of a module: some exports by name, its namespace (a member of it is judged where its name stands), or every name of
  * it under names of the file (`export * from`), which nobody judges again. */
 export type Taken = readonly string[] | "namespace" | "all"
 
-/** Whether `taken` out of the module `specifier` hands on something that runs a text or loads a file. A package and a file of the program
- * do not count here. */
+/** Whether `taken` out of the module `specifier` hands on something that counts. A package and a file of the program do not count here. */
 export function handsOutLoader(specifier: string, taken: Taken): boolean {
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(specifier)?.[1]?.toLowerCase()
+  const name = nameInNode(specifier)
   // `data:text/javascript,…` is code nobody read; `file:`, `https:` and `bun:` are not looked at.
-  if (scheme !== undefined && scheme !== "node") return true
-  const name = scheme === undefined ? specifier : specifier.slice("node:".length)
-  if (scheme === undefined && (PREFIX_ONLY.has(name) || (!RUNS_CODE.has(name) && !NO_CODE.has(name)))) return false
-  if (NO_CODE.has(name)) return false
-  const row = RUNS_CODE.get(name)
-  if (row === undefined) return true
-  if (taken === "all") return true
-  if (taken === "namespace") return row.runs === undefined
-  return taken.some((member) => row.runs?.includes(member) ?? !row.free!.includes(member))
+  if (name === undefined) return /^[a-z][a-z0-9+.-]*:/i.test(specifier)
+  if (!HARMLESS_EXPORTS.has(name)) return true
+  if (taken === "all") return WHOLLY.has(name) || PARTLY.has(name)
+  if (taken === "namespace") return WHOLLY.has(name)
+  return taken.some((member) => (member === "default" ? WHOLLY.has(name) : !isHarmless(name, member)))
+}
+
+/** What each function and object has. */
+const OF_EVERY_OBJECT: ReadonlySet<string> = new Set([Object.prototype, Function.prototype].flatMap((prototype) => Object.getOwnPropertyNames(prototype)).concat("prototype"))
+const isHarmless = (name: string, member: string): boolean => HARMLESS_EXPORTS.get(name)?.has(member) === true || OF_EVERY_OBJECT.has(member)
+/** The member read off the whole object of the module counts. */
+export function memberCounts(specifier: string, member: string): boolean {
+  const name = nameInNode(specifier)
+  return name !== undefined && member !== "default" && !isHarmless(name, member)
 }
 
 /** The module `specifier` is a debugger, or can do what one does. */
-export const isDebugger = (specifier: string): boolean => (specifier.startsWith("node:") ? DEBUGS.has(specifier.slice("node:".length)) : !PREFIX_ONLY.has(specifier) && DEBUGS.has(specifier))
-/** Whether a text that names no such module can hold one: a cheap question before the code is read. */
-export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi/.test(text)
+export const isDebugger = (specifier: string): boolean => DEBUGS.has(nameInNode(specifier) ?? "")
+/** Whether the text of a file can name one: a cheap question before the code is read. A backslash can write any letter. */
+export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi|\\/.test(text)
 
 /** Members that say enough by their name, whatever the object is. */
-export const LOADING_MEMBERS: ReadonlySet<string> = new Set(["_debugProcess", "_linkedBinding", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "setEngine"])
+export const LOADING_MEMBERS: ReadonlySet<string> = new Set(["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "createHook", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "promiseHooks", "setEngine", "setFlagsFromString"])
 /** `binding` and `kill` of `process`, `require` of `module`: a program has members with these names too, so one that it declares itself does not count. */
 export const LOADING_MEMBERS_NOT_OF_PROGRAM: ReadonlySet<string> = new Set(["binding", "kill", "require"])
 /** `run` and `mock.module` of `node:test`: many a library has such names, so only those that `node:test` declares count. */
 export const LOADING_MEMBERS_OF_TEST: ReadonlySet<string> = new Set(["module", "run"])
+/** Options of `node:tls` and `node:https` whose value is the path of native code. */
+export const ENGINE_OPTIONS: ReadonlySet<string> = new Set(["clientCertEngine", "privateKeyEngine"])
+/** Whether the module has some export or member that counts and others that do not: used as a value, it hands on all of them. */
+export const hasSomeLoader = (specifier: string): boolean => PARTLY.has(nameInNode(specifier) ?? "")
+
 /** What `require` and `module` of a CommonJS file hand out that is no module and loads none. */
 export const HARMLESS_OF_COMMONJS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["require", new Set(["resolve"])],
   ["module", new Set(["exports", "filename", "id", "isPreloading", "loaded", "path", "paths"])],
 ])
 
-/** Whether the module stands in the list, for the test that looks for a new one. */
-export const decidedNodeModule = (name: string): boolean => RUNS_CODE.has(name) || NO_CODE.has(name)
+/** Somebody decided about the export, for the test that looks for a new one. */
+export const isDecided = (name: string, member: string): boolean => WHOLLY.has(name) || isHarmless(name, member) || PARTLY.get(name)?.includes(member) === true

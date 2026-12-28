@@ -9,7 +9,7 @@ import { builtinRefOfOrigin, builtinRow, catalogueRows } from "@ts-lean/tsir/bui
 import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
-import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, isDebugger, mayNameDebugger, type Taken } from "./node-modules.ts"
+import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, hasSomeLoader, isDebugger, mayNameDebugger, memberCounts, type Taken } from "./node-modules.ts"
 import { handedOn, isWrapper, same } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 
@@ -615,6 +615,8 @@ class ModuleInitAnalysis {
         break
       }
       case SyntaxKind.ObjectLiteralExpression: {
+        // `https.request({ clientCertEngine: path })` loads native code.
+        if (children(node).some((property) => ENGINE_OPTIONS.has(textOf((property as unknown as { readonly name?: Node }).name) ?? ""))) this.buildsAnything(out, node, "everywhere")
         // `({ assign: p } = Object)`, also inside another pattern and at the head of a `for`: the same, by an assignment (T-P6-449).
         if (isAssignmentTarget(node)) for (const property of children(node)) this.memberTaken((property as unknown as { readonly name?: Node }).name, property, out)
         break
@@ -1509,6 +1511,8 @@ class ModuleInitAnalysis {
       if (!called && !compared && !harmless.has(user === undefined ? "" : writtenMember(user) ?? "")) this.buildsAnything(out, identifier, "everywhere")
     }
     const symbol = certain(() => this.adapter.symbolAt(identifier))
+    const whole = this.wholeOfNode(identifier, symbol)
+    if (whole !== undefined && this.wholeCounts(whole, identifier)) this.buildsAnything(out, identifier, "everywhere")
     if (symbol !== undefined) this.symbolReference(symbol, out, !this.inertOrPanic(identifier))
   }
 
@@ -2003,7 +2007,7 @@ class ModuleInitAnalysis {
       return
     }
     const symbol = certain(() => this.adapter.symbolAt(specifier))
-    if (this.handsOutLoader(specifier, "namespace")) this.buildsAnything(out, call, "everywhere")
+    if (this.handsOutLoader(specifier, "namespace") || this.wholeCounts(textOf(specifier) ?? "", call)) this.buildsAnything(out, call, "everywhere")
     if (symbol === undefined) return // a package or a built-in module
     this.symbolReference(symbol, out)
   }
@@ -2083,13 +2087,76 @@ class ModuleInitAnalysis {
     })
   }
 
+  /** The module of Node that the name holds whole: `process`, `import * as v8`, a default export, and `test` or `mock` of `node:test`, which have
+   * members that count. */
+  private wholeOfNode(identifier: Node, symbol: SymbolRef | undefined): string | undefined {
+    if (textOf(identifier) === "process" && this.isGlobal(identifier)) return "node:process"
+    if (symbol === undefined) return undefined
+    for (const declaration of certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol)))) {
+      const home = moduleOfNode(declaration)
+      if (home !== undefined && (declaration.kind === SyntaxKind.ModuleDeclaration || isNodeTest(home) || this.importedAsDefault(symbol))) return home
+    }
+    return undefined
+  }
+
+  /** What the code does with the whole object of the module hands on something that counts: it reads such a member, or it gives the object to
+   * code that can read one under a name that nobody sees. */
+  private wholeCounts(module: string, value: Node): boolean {
+    const members = this.membersShown(value)
+    if (members === undefined) return hasSomeLoader(module)
+    return members.some((member) => (isNodeTest(module) ? LOADING_MEMBERS_OF_TEST.has(member) : memberCounts(module, member)))
+  }
+
+  /** The name stands for the default export of a module: `import p from "m"`, `import { default as p } from "m"`. */
+  private importedAsDefault(symbol: SymbolRef): boolean {
+    return certain(() => this.adapter.declarationsOf(symbol)).some((declaration) => declaration.kind === SyntaxKind.ImportClause || textOf((declaration as unknown as { readonly propertyName?: Node }).propertyName) === "default")
+  }
+
+  /** The members that the source reads off the value, where it goes nowhere else: `v.m`, `v["m"]`, a pattern that names each member, a call of
+   * the value, a question about it. `undefined`: any member. */
+  private membersShown(value: Node): readonly string[] | undefined {
+    let at = value
+    while (at.parent !== undefined && (isWrapper(at.parent) || at.parent.kind === SyntaxKind.AwaitExpression)) at = at.parent
+    const parent = at.parent
+    if (parent === undefined || parent.kind === SyntaxKind.ExpressionStatement || parent.kind === SyntaxKind.TypeOfExpression || parent.kind === SyntaxKind.VoidExpression || comparedOnly(at)) return []
+    const view = parent as unknown as { readonly expression?: Node; readonly argumentExpression?: Node; readonly name?: Node }
+    if (same(view.expression, at)) {
+      if (parent.kind === SyntaxKind.CallExpression) return []
+      if (parent.kind === SyntaxKind.PropertyAccessExpression) return [textOf(view.name) ?? ""]
+      if (parent.kind === SyntaxKind.ElementAccessExpression) return this.stringKeys(strip(view.argumentExpression!), true)
+    }
+    if (parent.kind !== SyntaxKind.VariableDeclaration || view.name?.kind !== SyntaxKind.ObjectBindingPattern) return undefined
+    const members = children(view.name).map((element) => {
+      const { dotDotDotToken, propertyName, name } = element as unknown as { readonly dotDotDotToken?: Node; readonly propertyName?: Node; readonly name: Node }
+      if (dotDotDotToken !== undefined) return undefined
+      return propertyName?.kind === SyntaxKind.ComputedPropertyName ? this.stringKeys(strip((propertyName as unknown as { readonly expression: Node }).expression), true) : [textOf(propertyName ?? name) ?? ""]
+    })
+    return members.includes(undefined) ? undefined : members.flatMap((names) => names ?? [])
+  }
+
+  /** A file of the program imports `node:test`: there a value nobody knows can be the context of a test, which has `mock`. */
+  private usesNodeTest(): boolean {
+    return (this.nodeTest ??= [...this.files.values()].some((file) => /node:test|\\/.test((file as unknown as { readonly text?: string }).text ?? "")))
+  }
+  private nodeTest: boolean | undefined
+
   /** The member `member` read at `access`, or taken by it, loads a file or runs a text: `process.getBuiltinModule`, `test.run`. */
   private loadsCode(member: string, access: Node): boolean {
     if (LOADING_MEMBERS.has(member)) return true
+    // `globalThis.process`, `const { process } = globalThis`.
+    if (member === "process") return !this.declaredByProgram(member, access) && this.wholeCounts("node:process", access)
+    // `mock.module` of a context whose type says nothing or is one of the program: `(t: any) => t.mock.module(…)`.
+    if (member === "mock" && this.usesNodeTest() && this.membersShown(access) === undefined && !this.declaredByProgram(member, access)) return true
+    if (member === "module" && this.usesNodeTest() && writtenMember(ownerOf(access)) === "mock" && !this.declaredByProgram(member, access)) return true
     const ofTest = LOADING_MEMBERS_OF_TEST.has(member)
     if (!ofTest && !LOADING_MEMBERS_NOT_OF_PROGRAM.has(member)) return false
     const declarations = this.declarationsOfMember(member, access)
-    return ofTest ? declarations.some(declaredByNodeTest) : declarations.length === 0 || !declarations.every((declaration) => this.programFile(declaration))
+    return ofTest ? declarations.some((declaration) => isNodeTest(moduleOfNode(declaration))) : !this.declaredByProgram(member, access)
+  }
+
+  private declaredByProgram(member: string, access: Node): boolean {
+    const declarations = this.declarationsOfMember(member, access)
+    return declarations.length > 0 && declarations.every((declaration) => this.programFile(declaration))
   }
 
   /** The declarations of the member `member` that `access` reads or takes; none where the type does not show it. */
@@ -3104,12 +3171,17 @@ function outermost(node: Node): Node {
 
 const isStringLiteral = (node: Node): boolean => node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral
 
-/** `run` of `node:test`, or `module` of its `mock`. */
-function declaredByNodeTest(declaration: Node): boolean {
+/** The module, by the name it is declared under (`declare module "node:test"`), that a declaration stands in or is. */
+function moduleOfNode(declaration: Node): string | undefined {
   let at: Node | undefined = declaration
   while (at !== undefined && !(at.kind === SyntaxKind.ModuleDeclaration && isStringLiteral((at as unknown as { readonly name: Node }).name))) at = at.parent
-  return at !== undefined && /^(?:node:)?test$/.test(textOf((at as unknown as { readonly name: Node }).name) ?? "")
+  return at === undefined ? undefined : textOf((at as unknown as { readonly name: Node }).name)
 }
+
+const isNodeTest = (module: string | undefined): boolean => module === "node:test" || module === "test"
+
+/** What a member is read from. */
+const ownerOf = (access: Node): Node => strip((access as unknown as { readonly expression?: Node }).expression ?? access)
 
 /** A member access that can yield code built at run time: `eval` or `Function`
  * (of the global object), or `constructor` (of a function, the Function

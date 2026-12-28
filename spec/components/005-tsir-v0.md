@@ -343,10 +343,12 @@ reads none of `o`. Such code taints every declaration that holds state, except a
 file with an import or an export, does not export, that no code of the program hands on, and that is not in the scope of a direct `eval`: no name leads to it. The
 message of a declaration tainted for this reason names the place that may build code.
 
-*A module of Node that runs a text or loads a file* (T-P6-522) is such code too: `node:vm`, `node:module`, `Worker` of `node:worker_threads`, `node:child_process`, `node:cluster`, `run` and `mock.module` of `node:test`,
-`getBuiltinModule`, `mainModule`, `kill`, `_debugProcess`, `dlopen`, `binding` and `_linkedBinding` of `process`, `setEngine` of `node:crypto` and `loadExtension` of
+*A module of Node that runs a text, loads a file or hands out what another module holds* (T-P6-522) is such code too: `node:vm`, `node:module`, `Worker` of `node:worker_threads`, `node:child_process`, `node:cluster`,
+`node:diagnostics_channel`, whose subscribers get each module that is loaded, `createHook` of `node:async_hooks` and `promiseHooks` of `node:v8`, which get the promise of each `import()`, `run` and `mock.module` of `node:test`,
+`getBuiltinModule`, `mainModule`, `kill`, `_kill`, `_debugProcess`, `dlopen`, `binding` and `_linkedBinding` of `process`, `setEngine` of `node:crypto` and `loadExtension` of
 `node:sqlite`. It counts where a file of the program, extracted or not, imports or re-exports the value, or
-where code that the model does not run reads the member; so do `require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other
+where code that the model does not run reads the member; so do `process`, `test` of `node:test` and the whole of such a module where the source does not show which member is
+read (`Object.values(process)`, `process[k]`), the options `clientCertEngine` and `privateKeyEngine`, `require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other
 modules. A type does not count, nor does a name that only answers a question (`isContext`, `isBuiltin`). The front end has a list with a decision
 for each module of Node 22.22.0 and 26.13.0; a `node:` module that is not in it is refused, and so is any other scheme (`data:`, `https:`).
 A constant that no module exports is not kept here. A worker and a child process have modules of their own, but both can attach a debugger to the thread that
@@ -356,7 +358,8 @@ project is code that was read, and counts all the same.
 *A debugger* changes more than state. A session of `node:inspector` replaces a local or a parameter of a function that is running and a constant that is a
 number, and on Node 22.22.0 the code of a function. So a program that takes `node:inspector`, `node:inspector/promises`, `node:repl` or
 `node:ffi`, which writes any address, has every function and constant refused `TSL-E248`: by an import or a re-export of a value, or by its name in `import()`, `require` or
-`getBuiltinModule`. Built code whose text the program does not show can take one as well, and so can a worker or a child process; that is not covered here (T-P6-521).
+`getBuiltinModule`. Built code whose text the program does not show can take one as well, and so can a worker or a child process; and the source can ask for one without
+showing its name (`import(["node:insp", "ector"].join(""))`, `getBuiltinModule.call(process, …)`). There the state is refused and the rest is not (T-P6-521).
 
 A declaration holds state when it is a module variable whose type is not primitive (or which is a `let`,
 `var` or `using`), a class, a non-`const` enum, a namespace, a default-exported
