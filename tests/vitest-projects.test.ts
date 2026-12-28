@@ -21,9 +21,9 @@ import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCL
  *      run that names no project has every test file once, and so do the two parts of a suite together.
  */
 
-// Built from pieces so that this file does not match its own rule.
+// Built from pieces so that this file does not match its own rule. The module counts where it is taken: the front end has its name in a list (T-P6-522).
 const CHILD_PROCESS_API = new RegExp(
-  [["child", "process"].join("_"), "\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"),
+  [`(?:\\bfrom|\\bimport|\\brequire|\\bgetBuiltinModule)\\s*\\(?\\s*["'\`](?:node:)?${["child", "process"].join("_")}`, "\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"),
 )
 
 const allTestFiles = (): string[] => TEST_INCLUDE.flatMap((glob) => globSync(glob)).filter((file) => !file.split(path.sep).includes("node_modules")).sort()
@@ -92,6 +92,12 @@ describe("vitest project classification", () => {
       .filter(({ via }) => via !== undefined)
       .map(({ file, via }) => `${file} (reaches a child-process API via ${via}): add it to SPAWNING_TESTS in vitest.config.ts`)
     expect(unclassified).toEqual([])
+  })
+
+  it("rule (d) takes the module for an API where a file takes it, and not where a list has its name", () => {
+    const name = ["child", "process"].join("_")
+    for (const text of [`import * as c from "node:${name}"`, `import "${name}"`, `await import('${name}')`, `require("node:${name}")`, `process.getBuiltinModule("${name}")`]) expect(CHILD_PROCESS_API.test(text), text).toBe(true)
+    expect(CHILD_PROCESS_API.test(`const WHOLLY = new Set(["${name}", "vm"])`)).toBe(false)
   })
 
   it("rule (d) detects a direct call, an indirect one through a relative import, and ignores a pure file", () => {
