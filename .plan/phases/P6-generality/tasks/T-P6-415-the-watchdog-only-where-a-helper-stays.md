@@ -46,6 +46,7 @@ touches:
   - "scripts/lib/module-loads.mjs"
   - "spec/README.md"
   - "spec/process/definitions-of-done.md"
+  - "tests/drt-mutation-key.test.ts"
 kpis: []
 adrs: []
 evidence: []
