@@ -21,4 +21,4 @@ export type {
   IntrospectedTheorem,
 } from "./introspect.ts"
 export { auditAndIntrospect, auditedLibraries, verdictProgram } from "./verdict.ts"
-export type { Together, Verdict } from "./verdict.ts"
+export type { Verdict } from "./verdict.ts"

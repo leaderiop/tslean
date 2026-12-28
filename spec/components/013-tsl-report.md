@@ -257,8 +257,9 @@ each other without case:
    constant (`Prop`, `Type`, `fun`), and for a bound name one of Lean's, a
    constant used in the same declaration or another name bound there. The
    generated library and the proof library are also compared with each other,
-   also where no module imports both names. The finding
-   has both names and the code of each unusual character. Names that look like no
+   also where no module imports both names: the step for the theorems reads both
+   in one environment, so no theorem is reported without this comparison. The
+   finding has both names and the code of each unusual character. Names that look like no
    other are accepted in every script. Told apart, and so never a finding between
    each other: the characters of a keyboard (`hl`, `h1`), `ℂℍℕℙℚℝℤ`, and a small
    Greek letter but omicron that is the one letter of its part (`α₁`, `a₁`), not

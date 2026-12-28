@@ -160,7 +160,8 @@ export function cleanAudits(workspace: string, libraries: readonly string[], sum
   return audits
 }
 
-/** `audits`, one of each library alone, with the findings of a run on all of them (`verdict.ts`) that none of them has: each at the
+/** `audits`, one of each library alone, with the findings of the introspection, which has all of them in one
+ * environment, that none of them has: each at the
  * first library that imports the module, else at the last. */
 export function withFindings(audits: readonly LeanAudit[], together: readonly AuditFinding[]): readonly LeanAudit[] {
   const known = new Set(audits.flatMap((a) => a.findings.flatMap((f) => (f.kind === "lookalike-name" ? [f.decl] : []))))

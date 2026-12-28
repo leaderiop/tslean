@@ -34,7 +34,7 @@ it("each `instanceof Date` test is a realm-reliance entry of its declaration in 
     modules,
     leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
     maps,
-    intro: { kernel: { ok: true, checked: 0, error: null }, decls: [], hypotheses: [], theorems: [] },
+    intro: { kernel: { ok: true, checked: 0, error: null }, decls: [], hypotheses: [], theorems: [], lookalikes: [] },
   } as unknown as Parameters<typeof assembleReport>[0]
   const report = assembleReport(context, steps) as Report
   expect(validateReport(report)).toEqual([])

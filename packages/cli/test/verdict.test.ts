@@ -61,8 +61,8 @@ describe("the audits and the introspection come from one run only when it is who
   const summary = (lib: string): string => `TSL_AUDIT_SUMMARY ${JSON.stringify({ modules: 1, declarations: 1, replayed: 1, skipped: 0, replayMs: 1, moduleNames: [lib] })}`
   const KERNEL = 'TSL_KERNEL {"ok":true,"checked":2,"error":null}'
   const THEOREM = 'TSL_THEOREM {"name":"t","module":"Prf","line":1,"axioms":[],"hypotheses":[],"about":[],"reaches":[],"statement":"True"}'
-  const alone: LeanToolchain["inspect"] = (_ws, program) => (program.name === "audit" ? answer([summary(kindOf(program).slice("audit ".length))]) : answer([KERNEL, THEOREM]))
-  async function verify(verdict: Answer = (whole) => answer(whole), change: (target: VerifyTarget) => VerifyTarget = (t) => t) {
+  async function verify(verdict: Answer = (whole) => answer(whole), change: (target: VerifyTarget) => VerifyTarget = (t) => t, introspection: readonly string[] = [KERNEL, THEOREM]) {
+    const alone: LeanToolchain["inspect"] = (_ws, program) => (program.name === "audit" ? answer([summary(kindOf(program).slice("audit ".length))]) : answer(introspection))
     const dir = lakePackage({ Gen: "", Prf: "import Gen" })
     const compiled = join(dir, ".lake/build/lib/lean")
     mkdirSync(compiled, { recursive: true })
@@ -148,10 +148,14 @@ describe("the audits and the introspection come from one run only when it is who
     expect(evidence.steps[3]!.status).toBe("fail")
   })
 
-  it("two names that look alike, found only by the run on both libraries: the audit fails, and the library with the name is to blame (T-P6-473)", async () => {
-    const pair = (decl: string, module: string): string => `TSL_AUDIT ${JSON.stringify({ kind: "lookalike-name", decl, module, detail: "its name looks like the name X" })}`
-    const { evidence, calls } = await verify(() => answer([pair("Prf.a", "Prf"), AXIOM, pair("Gen.b", "Gen")]))
-    expect(calls).toEqual(SEPARATE)
+  const pair = (decl: string, module: string): string => `TSL_AUDIT ${JSON.stringify({ kind: "lookalike-name", decl, module, detail: "its name looks like the name X" })}`
+  it.each<readonly [string, Answer, ((target: VerifyTarget) => VerifyTarget) | undefined, readonly string[]]>([
+    ["finds them", () => answer([pair("Prf.a", "Prf"), pair("Gen.b", "Gen")]), undefined, SEPARATE],
+    ["gives no report", () => answer(null), undefined, SEPARATE],
+    ["is not asked", (whole) => answer(whole), (t) => ({ ...t, audits: t.audits.map((a, i) => (i === 0 ? { ...a, cwd: `${a.cwd}/.` } : a)) }), SEPARATE.slice(1)],
+  ])("names that look alike, when the one run %s: the introspection has them, and the library with the name is to blame (T-P6-473)", async (_, verdict, change, asked) => {
+    const { evidence, calls } = await verify(verdict, change, [KERNEL, pair("Prf.a", "Prf"), pair("Gen.b", "Gen"), THEOREM])
+    expect(calls).toEqual(asked)
     expect(evidence.audits.map((a) => [a.clean, a.findings.map((f) => ("decl" in f ? f.decl : f.kind))])).toEqual([[false, ["Gen.b"]], [false, ["Prf.a"]]])
     expect(evidence.steps[3]!.status).toBe("fail")
     expect(evidence.steps[3]!.failures.map((f) => f.message)).toEqual(["Gen.b (module Gen): its name looks like the name X", "Prf.a (module Prf): its name looks like the name X"])
@@ -203,11 +207,11 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     const run = lean.build(dir, Object.keys(SOURCES))
     expect(run.exit, [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")).toBe(0)
   }, 900000)
-  async function verify(genLib: string, prfLib: string) {
+  async function verify(genLib: string, prfLib: string, change: (target: VerifyTarget) => VerifyTarget = (t) => t) {
     const calls: string[] = []
     const toolchain: LeanToolchain = { ...lean, inspect: (ws, p) => (calls.push(kindOf(p)), lean.inspect(ws, p)) }
     delete (toolchain as { buildAsync?: unknown }).buildAsync
-    const evidence = await runVerifyPipeline(targetOf(dir, genLib, prfLib), { toolchain })
+    const evidence = await runVerifyPipeline(change(targetOf(dir, genLib, prfLib)), { toolchain })
     return { evidence, calls }
   }
 
@@ -229,7 +233,7 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
   ]))("$what in $where: it is found and blamed there, and the other keeps its verdict", async ({ libs, kind, clean }) => {
     const [genLib, prfLib] = libs
     const module = clean[0]! ? prfLib : genLib
-    expect(auditAndIntrospect(lean, dir, { root: genLib, proofs: prfLib, corpusNames: [] }).verdict).toBeNull()
+    expect(auditAndIntrospect(lean, dir, { root: genLib, proofs: prfLib, corpusNames: [] })).toBeNull()
     const { evidence, calls } = await verify(genLib, prfLib)
     expect(calls).toEqual([`verdict ${genLib}+${prfLib}`, "introspection", `audit ${genLib}`, `audit ${prfLib}`])
     expect(evidence.audits.map((a) => a.clean)).toEqual(clean)
@@ -251,10 +255,14 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
 
   it("two names that look alike, one in each library and in modules that nothing imports together: each audit alone is clean, and the step fails (T-P6-473)", async () => {
     expect(["GenPair", "PrfPair"].map((lib) => auditLibrary(lean, dir, lib).clean)).toEqual([true, true])
-    const { evidence } = await verify("GenPair", "PrfPair")
-    expect(evidence.audits.map((a) => a.clean)).toEqual([true, false])
-    expect(evidence.steps[3]!.status).toBe("fail")
-    expect(evidence.steps[3]!.failures.map((f) => f.message)).toEqual(["«p\u0430ir» (module PrfPair): its name (it has U+0430) looks like the name pair, and a printed statement does not tell them apart"])
+    // With the one run, and with a proof library in another folder than the workspace, as `--lake-root` has it: then there is none.
+    for (const change of [undefined, (t: VerifyTarget): VerifyTarget => ({ ...t, audits: t.audits.map((a, i) => (i === 0 ? { ...a, cwd: `${a.cwd}/.` } : a)) })]) {
+      const { evidence, calls } = await verify("GenPair", "PrfPair", change)
+      expect(calls.includes("verdict GenPair+PrfPair")).toBe(change === undefined)
+      expect(evidence.audits.map((a) => a.clean)).toEqual([true, false])
+      expect(evidence.steps[3]!.status).toBe("fail")
+      expect(evidence.steps[3]!.failures.map((f) => f.message)).toEqual(["«p\u0430ir» (module PrfPair): its name (it has U+0430) looks like the name pair, and a printed statement does not tell them apart"])
+    }
   })
 
   it("the same name in both libraries: each is audited alone and is clean, and the introspection cannot load them together", async () => {

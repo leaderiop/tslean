@@ -35,7 +35,8 @@
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
 import { INSPECT_LEAN } from "./inspect.ts"
-import { KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
+import { AUDIT_LEAN, KERNEL_AUDIT_LEAN, parseAudits } from "./kernel-audit.ts"
+import type { AuditFinding } from "./kernel-audit.ts"
 import { SHOWN_LEAN } from "./shown.ts"
 import { visible } from "./visible.ts"
 import type { LeanToolchain } from "./toolchain.ts"
@@ -52,13 +53,14 @@ export function introspectionProgram(proofLib: string | null, corpusNames: reado
   return `import Lean
 ${INSPECT_LEAN}
 ${KERNEL_AUDIT_LEAN}
+${AUDIT_LEAN}
 ${introspectionLean(proofLib, corpusNames, root)}
 #eval TslInspect.reporting fun report => do
   TslVerifyIntrospect.run (← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]) none report
 `
 }
 
-/** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN` and `KERNEL_AUDIT_LEAN` before it. */
+/** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it. */
 export function introspectionLean(proofLib: string | null, corpusNames: readonly string[], root: string): string {
   return `${SHOWN_LEAN}
 open Lean Meta
@@ -648,7 +650,10 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     | some whole => pure whole
     | none =>
       let trusted ← TslKernelAudit.toolchainModules env
-      pure (trusted, TslKernelAudit.outsideDecls env trusted)
+      let out := TslKernelAudit.outsideDecls env trusted
+      -- No audit has compared the names of these libraries with each other.
+      TslKernelAudit.lookalikes here env out report
+      pure (trusted, out)
   let untrusted (n : Name) : Bool := out.contains n
   let o := opaquesIn env untrusted
   let mut names : Array Name := #[]
@@ -833,6 +838,9 @@ export interface Introspection {
   readonly theorems: readonly IntrospectedTheorem[]
   readonly decls: readonly IntrospectedDecl[]
   readonly hypotheses: readonly IntrospectedHypDef[]
+  /** Names that look like another one (T-P6-473), when no audit of all the libraries together came before. The two can stand in
+   * modules that no library imports together, so the audit of each library alone may not see them. */
+  readonly lookalikes: readonly AuditFinding[]
 }
 
 /** What a reader of the report sees: printed by Lean, or a name that a statement binds. The rest is compared, not read. */
@@ -845,15 +853,20 @@ export function parseIntrospection(report: readonly string[]): Introspection {
   const hypotheses: IntrospectedHypDef[] = []
   const kernels: IntrospectedKernel[] = []
   const lists: Readonly<Record<string, unknown[]>> = { TSL_THEOREM: theorems, TSL_DECL: decls, TSL_HYP: hypotheses, TSL_KERNEL: kernels }
+  const names: string[] = []
   for (const line of report) {
     const space = line.indexOf(" ")
+    if (line.startsWith("TSL_AUDIT ")) {
+      names.push(line)
+      continue
+    }
     const into = lists[line.slice(0, space)]
     if (into === undefined) throw new Error(`the report of the introspection has a line that is none of its own: ${line.slice(0, 200)}`)
     into.push(JSON.parse(line.slice(space + 1), (key, value: unknown) => (PRINTED.has(key) && typeof value === "string" ? visible(value) : value)))
   }
   // Exactly one replay result, or none is claimed.
   const kernel: IntrospectedKernel = kernels.length === 1 ? kernels[0]! : { ok: false, checked: 0, error: `expected one kernel replay result, got ${kernels.length}` }
-  return { kernel, theorems, decls, hypotheses }
+  return { kernel, theorems, decls, hypotheses, lookalikes: parseAudits(names).findings }
 }
 
 /** The introspection did not run to completion: the last lines of what Lean printed. */

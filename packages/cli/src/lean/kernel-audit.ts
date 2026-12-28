@@ -377,6 +377,16 @@ def modulesOf (env : Environment) (trusted : NameSet) (lib : Name) : NameSet := 
       work := md.imports.toList.map (·.module) ++ work
   return seen
 
+/-- Every constant outside the toolchain as its own module declares it, with the copies. -/
+def Outside.all (out : Outside) : Std.HashMap Name ConstantInfo :=
+  out.copies.fold (init := out.consts) fun acc _ cs => cs.foldl (fun acc c => acc.insert c.name c) acc
+
+/-- The names outside the toolchain that look like another one (T-P6-473). \`parser\` knows the words of Lean. -/
+def lookalikes (parser env : Environment) (out : Outside) (report : String → IO Unit) : CoreM Unit := do
+  let consts := out.all
+  TslLookalike.lookalikes parser env (sortNames (consts.toList.map (·.1)).toArray) consts.contains (fun n => boundNames consts[n]!)
+    (fun n => consts[n]!.getUsedConstantsAsSet.toArray) fun n why => report (findingLine "lookalike-name" n out.declModule[n]? why none)
+
 /-- The audit of \`libs\`, which \`env\` was loaded from. When nothing was found:
 the trusted modules, and the constants outside them, each of which the kernel
 has accepted. \`cleanOnly\`: only a clean result is asked for, so nothing more is
@@ -396,7 +406,7 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
     finding "redeclare" r.1 r.2.1 s!"redeclares a constant of module {r.2.2} (the environment attributes it to that module, so it would be neither audited nor replayed as this module's)"
   for r in out.reserved do
     finding "reserved" r.1 r.2 reservedDetail
-  let consts := out.copies.fold (init := out.consts) fun acc _ cs => cs.foldl (fun acc c => acc.insert c.name c) acc
+  let consts := out.all
   let declModule (n : Name) : Option Name := out.declModule[n]?
   let untrusted (n : Name) : Bool := consts.contains n
   let lookup (n : Name) : Option ConstantInfo := match consts[n]? with
@@ -426,8 +436,9 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
     for b in (← boundNames consts[n]!).toList do
       for part in ← unreadable (← getEnv) known b do
         finding "unreadable-name" n (declModule n) s!"it binds the name {part.quote}, {why}"
-  TslLookalike.lookalikes (← getEnv) env names untrusted (fun n => boundNames consts[n]!) (fun n => consts[n]!.getUsedConstantsAsSet.toArray)
-    fun n why => finding "lookalike-name" n (declModule n) why
+  lookalikes (← getEnv) env out fun line => do
+    found.set true
+    report line
   -- Environment extensions that let code other than the kernel definitions run.
   for m in untrustedMods do
     let some i := env.getModuleIdx? m | continue

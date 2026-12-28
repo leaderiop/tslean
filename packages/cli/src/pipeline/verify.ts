@@ -6,7 +6,7 @@ import { COMPILED_BEFORE_ID, judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout, compiledPackages } from "../lean/index.ts"
 import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, withFindings, workspaceMarks } from "../lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
-import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Together } from "../lean/judge.ts"
+import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
 import { byString, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
@@ -59,8 +59,6 @@ interface Built {
   readonly introspection: Introspection | IntrospectionFailure
   /** The audits, all clean, when they came with the introspection. */
   readonly audits: readonly LeanAudit[] | null
-  /** What one run on all libraries found of their names together. */
-  readonly lookalikes: Together["lookalikes"]
 }
 
 /** `3` for 3000 ms, `0.5` for 500 ms: a bound as a message spells it. */
@@ -130,17 +128,17 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     const maps = translated.maps.filter((m) => wanted === null || wanted.has(translated.leanModules.get(m.module)!))
     return { corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot }
   }
-  /** The audits and the introspection in one run (T-P6-424); without a verdict each is asked for alone. */
-  const together = async (translated: TranslatedLean): Promise<Together> => {
+  /** The audits and the introspection in one run (T-P6-424), or `null`: then each is asked for alone. */
+  const verdict = async (translated: TranslatedLean): Promise<Verdict | null> => {
     const request = { ...asked(translated, null), proofs: target.proofs }
     const libs = auditedLibraries(request)
-    if (target.audits.length !== libs.length || target.audits.some((a, i) => a.cwd !== target.workspace || a.lib !== libs[i])) return { verdict: null, lookalikes: [] }
-    let read: Together
+    if (target.audits.length !== libs.length || target.audits.some((a, i) => a.cwd !== target.workspace || a.lib !== libs[i])) return null
+    let read: Verdict | null
     try {
       read = auditAndIntrospect(tc, target.workspace, request)
     } catch (error) {
       if (!(error instanceof LeanToolchainError)) throw error
-      read = { verdict: null, lookalikes: [] }
+      read = null
     }
     await yieldForSignal(signal)
     return read
@@ -211,9 +209,9 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       }
       // Theorem introspection (needs the build): computed before the audit so
       // the audit's failures can be located through the theorems.
-      const { verdict: whole, lookalikes } = await together(translated)
+      const whole = await verdict(translated)
       introspection = whole?.introspection ?? await introspected(translated, { proofs: target.proofs })
-      return step<Built>("build", "pass", detail, [], { introspection, audits: whole?.audits ?? null, lookalikes })
+      return step<Built>("build", "pass", detail, [], { introspection, audits: whole?.audits ?? null })
     },
     // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
     async audit(_translated, built) {
@@ -230,7 +228,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         }
         await yieldForSignal(signal)
       }
-      for (const [i, audit] of withFindings(alone.map((x) => x.audit), built.lookalikes).entries()) {
+      for (const [i, audit] of withFindings(alone.map((x) => x.audit), intro?.lookalikes ?? []).entries()) {
         const { cwd } = alone[i]!
         audits.push(audit)
         for (const f of audit.findings) {

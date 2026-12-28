@@ -277,7 +277,7 @@ describe("runVerifyPipeline: the build of the generated library decides, and onl
     const evidence = await runVerifyPipeline(target, { toolchain })
     expect(new Set(evidence.moduleBuilds!.values())).toEqual(new Set(["built"]))
     const names = translated.maps.flatMap((m) => m.entries.map((e) => e.lean))
-    const intro = { kernel: { ok: true, checked: 0, error: null }, theorems: [], hypotheses: [], decls: names.map((l) => ({ lean: l, present: true })) }
+    const intro = { kernel: { ok: true, checked: 0, error: null }, theorems: [], hypotheses: [], decls: names.map((l) => ({ lean: l, present: true })), lookalikes: [] }
     const { moduleBuilds: _, ...ctx } = evidenceContext(REPO, target, { ...evidence, introspection: intro })
     const builds = (status: "pass" | "fail"): Set<string> => {
       const steps = evidence.steps.map((s) => ({ step: s.step, status: s.step === "build" ? status : s.status, detail: s.detail, failures: s.failures }))
