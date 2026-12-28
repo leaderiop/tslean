@@ -3,7 +3,7 @@ id: T-P6-467
 title: 'An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T07:23Z
 size: M
@@ -123,3 +123,17 @@ export function go(): void { emit(K) } // a refused function
 ### 2026-12-28T11:32Z · obj-O1 · review → review: two guards more in `fileNodeLoads`, found by a868d9042a7000864
 - He compared it with Node on 19,000 random folder trees. It named another file in two cases, and both are not decided now: a `%` in a target of `exports` (Node decodes it), and a module below a folder `node_modules` (`import` and `require` look in different ones). A row each; the mutant of each guard is killed. The first row is run in Node, where `K` changes.
 - Evidence: this entry.
+
+### 2026-12-28T11:34Z · obj-O1-rev-430 · review → done
+- Did: independent review in three rounds: fa60cbcaa (13 false programs found), 93a4eeae6 (two gaps in `fileNodeLoads`), d4136bd69. All sources and the spec of the repair read.
+- Acceptance, by the reviewer: `module-state-package.test.ts` → 100 passed on 93a4eeae6; its block of the read functions → 28 passed on d4136bd69. The other runs are the author's, on the heads his entries name. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 9c157d6d75fca1ffd2d0ebc3a1015dc6d9d66bfa
+- Baseline-only: no
+- Probes:
+  - `fileNodeLoads` against Node (`import` and `require`; plain and with the conditions `development`, `production`, `browser`) on random folder trees and `exports`: 12,000 trees on d4136bd69, 856 with a file named, none wrong; Node refuses 110 more, the rest is undecided.
+  - Programs with `this` made by a base of a package, a function under another name, and what `declare` hides, each run in Node, on 93a4eeae6: none that writes `K` is extracted.
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: not run again by the reviewer: `module-state-doubt.test.ts`, the author's mutants, `compare-outputs`; 16 programs of the first round need helpers the new test does not have, and were not run on the last heads. The code of effect 4.1.2 was not checked. `readFunction` was judged by reading.
+- Open: `packages/front/src/adapters/node-resolve.ts` is not in `touches`; a plan commit adds it before the landing.
+- Next: the joint landing with T-P6-468; the reviewer reads the join in `module-init.ts`.
