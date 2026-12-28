@@ -354,7 +354,8 @@ not type-class instances per Lean type. The per-module oracle file references
 them and defines none. A declaration whose own codec is refused gets a
 `-- no codec for <name>: <reason>` line in the block, the reason being
 `ValueCodec`'s text byte for byte, and so does every declaration that mentions
-it. A Lean `String` cannot hold a lone surrogate, so a field name, a tag or a
+it. Of a reason longer than 1,000 characters, which a long chain of declarations
+gives, the text has the beginning and the end. A Lean `String` cannot hold a lone surrogate, so a field name, a tag or a
 member holding one is the one refusal the Lean spelling adds to the form's.
 
 **Post codecs.** The post-state of a mutated parameter is encoded by the

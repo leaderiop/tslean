@@ -121,7 +121,7 @@ describe("holdsUnknown: cycles and repeated references", () => {
   it("after the answer `false` the caller's `met` has every declaration read, and each of them holds none (T-P6-348)", () => {
     const met = new Set<string>(["t:Plain"])
     expect(holdsUnknown({ k: "tuple", elems: [ref("t:PingA"), P, ref("t:PlainUnion")], readonly: false }, decls, met)).toBe(false)
-    expect([...met]).toEqual(["t:Plain", "t:PingA", "t:PingB", "t:PlainUnion", "t:Plain2"])
+    expect(met).toEqual(new Set(["t:Plain", "t:PingA", "t:PingB", "t:PlainUnion", "t:Plain2"]))
     for (const id of met) expect(holdsUnknown(ref(id), decls), id).toBe(false)
   })
   it("10 unions of 4 variants, each with two fields of the next union: each declaration is read once (T-P6-348)", () => {
