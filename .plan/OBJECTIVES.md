@@ -119,7 +119,6 @@ Cases:
 - T-P6-482 — a full temporary folder is named before a check starts, and never looks like a red test
 - T-P6-483 — a command that hangs in a test ends red: each blocking call has a limit, and a guard refuses a bare one
 - T-P6-486 — the calls that T-P6-483 left (194 in 75 files) have a limit too, and the list of its guard is empty
-- T-P6-485 — what the questions cost that an extraction asks the checker again; a memo only where it is worth it and the answer is proved the same
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
 - T-P6-480 — a changed golden or other data file asks for the checks that read it, not for all of them
@@ -284,6 +283,7 @@ Cases:
 - T-P6-448 — A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it
 - T-P6-450 — A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end
 - T-P6-463 — `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug
+- T-P6-485 — what the questions cost that an extraction asks the checker again; a memo only where it is worth it and the answer is proved the same
 
 Found on the way (one line each: the program, what happens, what should happen):
 

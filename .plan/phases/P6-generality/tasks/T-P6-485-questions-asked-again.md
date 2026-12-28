@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-481]
+depends_on: [T-P6-481, T-P6-484]
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
@@ -32,6 +32,9 @@ Over 201 fixture projects of the front end, 1,008,128 requests went to the check
 1. FIRST the measurement, after T-P6-481 is on main: the processor time of the repeated requests by kind, on both sides of the pipe, as a share of an extraction. Small programs, a large one, and one with injected panics.
 2. Under about 5 % of an extraction: close the task with the number.
 3. Else a memo only for the kinds whose answer is PROVED equal, from the source of the checker and by a comparison over the recorded programs. It lives as long as one opening of a project.
+   One kind after the other, each with its gain. A kind whose answers differ in flags or ids stays out until the difference is explained.
+   Measure again on top of T-P6-484, which removes repeated reads of union members (coordinator, 2026-12-28). It comes after the
+   `lower-panic` files and T-P6-479, and belongs to O7: it serves large programs.
 4. The probe of the injected panics (`probeNativeReads`) still sees every read, also one that the memo answers: the sweeps fault reads by their place.
 
 ## Acceptance criteria
