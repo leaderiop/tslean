@@ -408,6 +408,7 @@ Cases:
 - T-P6-557 — Each script that no test names has a test, a guard, or a reason why it needs none (after T-P6-551)
 - T-P6-566 — The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go (after T-P6-557)
 - T-P6-558 — A gate that ran nothing says so, with an exit code that is not green
+- T-P6-567 — A proven name that looks like a refused one is named too, and each such pair is said once (after T-P6-473)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - Beside each assumption and each premise of a theorem the report should say that nobody checked whether it can hold, and that a theorem with a false one says nothing: `(h : safe 1 = false)` is listed as an assumption and the theorem is PROVEN, with no such word (row `false_in_itself` of T-P6-454). A possible second step, not promised: find a false one by itself, for example with a witness of the DRT.
