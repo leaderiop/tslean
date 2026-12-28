@@ -62,3 +62,31 @@ Study first, and put the result here before anything is built.
 
 ### 2026-12-28T06:06Z · obj-O1 · todo → claimed
 - On the coordinator's order. The study comes first and goes to the coordinator before anything is built. No branch yet; `packages/cli/src/lean/**` belongs to T-P6-465 until it lands.
+
+### 2026-12-28T06:23Z · obj-O1 · the study (nothing is built yet)
+Tried with a library of one module, Lean 4.34.0, Linux 7.2 (Fedora 44). Its build runs a probe that writes beside its folder, reads a variable of the run, opens a connection to this machine, asks `systemd --user` to start a program for it, and leaves a process behind with `setsid`.
+
+| Way | writes elsewhere | reads files of the user | sees the variable of the run | network | `systemd` starts a program for it | the process stays behind |
+|---|---|---|---|---|---|---|
+| none (today) | yes | yes | yes | yes | yes | yes |
+| `bwrap`, all namespaces, only the folders it needs | no | no | no (1) | no | no | no |
+| `systemd-run --user --wait` with `ProtectSystem=strict`, `PrivatePIDs`, `PrivateNetwork`, without `/run/user` | no | yes | no | no | no | no |
+| `unshare --user --pid --net` alone | yes | yes | yes | no | no | no |
+| Landlock (`setpriv`), files only | no | yes | yes | yes | **yes** | yes |
+| root in a container, build as another user (`setpriv --reuid`), then `kill -9 -1` as that user | no | no | no | (2) | (2) | no |
+
+(1) Only when `bwrap` itself is started with a clean environment. With `--clearenv` alone the build reads the old one from `/proc/1/environ`. (2) That container had no network and no `systemd`; the way itself does not stop the network.
+
+- **Where it is there.** User namespaces: here, yes. Ubuntu 24.04 switches them off for ordinary programs by AppArmor, and `ubuntu-latest`, on which our CI runs, is reported to do the same; `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0` in the workflow turns them on (from reports, not tried). Docker with its default settings: refused, tried. Rootless podman: a user namespace yes, a `/proc` of its own no, and Lean does not start without one ("failed to locate application"). There the second user is the way. macOS: `sandbox-exec` can limit files and network and is inherited by children, but Apple calls it deprecated and no interface, and nothing like a process namespace was found; not tried. Windows: job objects end all children, a wall for files was not found; WSL2 is Linux. Not tried.
+- **A way without a wall** (build, end everything, copy the compiled files, read the copy) does not hold. The end is not certain: a process left its control group by writing its number into another one, without any right, and `systemd --user` starts one that never was in ours. And the build, as the same user, can change what we run afterwards: the toolchain in `~/.elan`, `node_modules`, our own program. On this machine `ptrace_scope` is 0, so a process that stays can also write into the memory of `verify`. The copy is right as the last step *behind* a wall.
+- **What breaks in `lake`.** With a read-only workspace it stops when `lake-manifest.json` is missing, because it writes one. An overlay solves this and the rest: the build sees a workspace it can write, all writes land in a folder of ours, and the original stays as it was (tried with `bwrap --overlay`). Without the network Lake cannot fetch a package that is missing. Fetching runs a `lakefile.lean`, so it needs a wall too, with the network open. Not tried.
+- **Cost.** None that could be measured: 1.8 to 3.4 s in a wall, 6.3 and 6.8 s without, on a loaded machine. No large library was measured.
+- **What a build ran (instruction 2)** cannot be known from the elaborator: the code of the library runs in that same process and can change every table that we would read. The scan of words stays a help for honest authors, not a lock. With a wall it is not needed for PROVEN, since the kernel replays each proof from the compiled file.
+- **What still gets through a wall.** (a) The compiled file itself. Lean maps an `.olean` into memory and trusts its pointers. With one word changed, the reading program gave the same answer 14 of 16 times and did not end within 12 s twice; it never refused the file. That a made one can run code in the reader is possible and was not shown. (b) A library that was built before, by an editor or by hand, has run its code already. (c) Errors of the system's kernel. (d) Memory, disk and time.
+- **Others.** The Lean team's `comparator` walls in the build and the reading of the compiled files, exports the proofs as text and checks that text outside. Its README says that it is now `lake comparator`; Lean 4.34.0 does not have that command.
+
+**Proposal**
+1. The generated library is built first, as T-P6-465 does. The proofs are built in `bwrap` with a clean environment, no network, an overlay on the workspace, and only the toolchain and the workspace to read. When it has ended, only the compiled files of the proof library are copied out of the layer, as plain files (no link is followed), and `inspect` reads those.
+2. Where that is refused and `verify` is root in a container: another user, ended as a whole. Otherwise: the process group is ended, as today.
+3. The way is tested by a probe before each run, not guessed from the system. `b:proof-library-build` says which of the three applied, and what is open. An option makes `verify` fail without a wall; our own CI uses it.
+4. The reading of the compiled files behind a wall, with an export as text, is a slice of its own.
