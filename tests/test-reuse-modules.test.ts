@@ -47,6 +47,24 @@ describe.runIf(linux)("shared modules", () => {
     expect(left()).toEqual([])
   })
 
+  it("what an import() leads to is an input of the run that loaded it from there, and of no other one (T-P6-519)", async () => {
+    const LATE = "packages/p/src/late.ts"
+    const BEHIND = "packages/p/src/behind.ts"
+    put(LATE, 'export { late } from "./behind.ts"\n')
+    put(BEHIND, "export const late = 7\n")
+    const lazy = 'const ask = () => import("../src/late.ts")\n'
+    test(A, "  expect(leaf).toBe(7)\n  return ask().then(({ late }) => expect(late).toBe(7))", `${IMPORT}\n${lazy}`)
+    test(B, "  expect(leaf).toBe(7)\n  expect(ask).toBeTypeOf(\"function\")", `${IMPORT}\n${lazy}`)
+    test(C, "  expect(leaf).toBe(7)", `${IMPORT}\n${lazy}`)
+    expect(shape(await run())).toEqual({ vitest: [], reused: [], alone: USERS })
+    expect(out, "it is one of those that are translated").toContainEqual(expect.stringMatching(/^test-reuse: 4 modules translated once for all/))
+    // Vitest asks whether the target is there, loaded or not. What the target imports, only a run that loads it can see.
+    const on = (name: string) => USERS.map((file) => readRecord(store, file)!.looks.includes(name))
+    expect([on(LATE), on(BEHIND)]).toEqual([[true, true, true], [true, false, false]])
+    put(BEHIND, "export const late = 7 // seven\n")
+    expect(shape(await run())).toEqual({ vitest: [], reused: [B, C], alone: [A] })
+  })
+
   it("the runs do take them from there", async () => {
     for (const file of USERS) test(file, `  const entry = fs.readdirSync(${ENTRIES}).map((name) => fs.readFileSync(\`\${${ENTRIES}}/\${name}\`, "utf8")).find((text) => text.includes("const deep = 7"))\n  expect(entry).toBeDefined()\n  expect(leaf).toBe(7)`, IMPORT)
     expect(shape(await run())).toEqual({ vitest: [], reused: [], alone: USERS })
