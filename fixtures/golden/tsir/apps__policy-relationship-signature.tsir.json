@@ -1683,17 +1683,6 @@
       "exact": true,
       "fields": [
         {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        },
-        {
           "name": "_tag",
           "optional": false,
           "type": {
@@ -1720,6 +1709,17 @@
           "optional": true,
           "type": {
             "k": "str"
+          }
+        },
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
           }
         }
       ],

@@ -1008,14 +1008,6 @@
       "exact": true,
       "fields": [
         {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "lit",
-            "value": "CircularRoleInheritance"
-          }
-        },
-        {
           "name": "roleName",
           "optional": false,
           "type": {
@@ -1031,6 +1023,14 @@
             },
             "k": "array",
             "readonly": true
+          }
+        },
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "CircularRoleInheritance"
           }
         }
       ],
@@ -1049,18 +1049,18 @@
       "exact": true,
       "fields": [
         {
+          "name": "permits",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
           "name": "_tag",
           "optional": false,
           "type": {
             "k": "lit",
             "value": "InvalidBoundedPermits"
-          }
-        },
-        {
-          "name": "permits",
-          "optional": false,
-          "type": {
-            "k": "num"
           }
         }
       ],
@@ -1079,14 +1079,6 @@
       "exact": true,
       "fields": [
         {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "lit",
-            "value": "Allow"
-          }
-        },
-        {
           "name": "subjectId",
           "optional": false,
           "type": {
@@ -1098,6 +1090,14 @@
           "optional": false,
           "type": {
             "k": "num"
+          }
+        },
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Allow"
           }
         }
       ],
@@ -1116,14 +1116,6 @@
       "exact": true,
       "fields": [
         {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "lit",
-            "value": "Deny"
-          }
-        },
-        {
           "name": "subjectId",
           "optional": false,
           "type": {
@@ -1135,6 +1127,14 @@
           "optional": false,
           "type": {
             "k": "str"
+          }
+        },
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Deny"
           }
         }
       ],

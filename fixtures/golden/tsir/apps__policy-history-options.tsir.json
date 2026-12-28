@@ -689,17 +689,6 @@
       "exact": true,
       "fields": [
         {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        },
-        {
           "name": "_tag",
           "optional": false,
           "type": {
@@ -719,6 +708,17 @@
           "type": {
             "decl": "t:apps/policy-history-options.ts#EnumAnyResource",
             "k": "ref"
+          }
+        },
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
           }
         }
       ],

@@ -2044,82 +2044,6 @@
       "constants": [
         {
           "name": "_tag",
-          "value": "SubjectRef"
-        }
-      ],
-      "exact": true,
-      "fields": [
-        {
-          "name": "path",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/matcher-union.ts#ValueRefSubjectRef",
-      "k": "record",
-      "name": "ValueRefSubjectRef",
-      "span": {
-        "column": 1,
-        "end": 2654,
-        "file": "apps/matcher-union.ts",
-        "line": 45,
-        "start": 2611
-      }
-    },
-    {
-      "constants": [
-        {
-          "name": "_tag",
-          "value": "SubjectIdRef"
-        }
-      ],
-      "exact": true,
-      "fields": [],
-      "id": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-      "k": "record",
-      "name": "ValueRefSubjectIdRef",
-      "span": {
-        "column": 1,
-        "end": 2654,
-        "file": "apps/matcher-union.ts",
-        "line": 45,
-        "start": 2611
-      }
-    },
-    {
-      "constants": [
-        {
-          "name": "_tag",
-          "value": "ResourceRef"
-        }
-      ],
-      "exact": true,
-      "fields": [
-        {
-          "name": "path",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/matcher-union.ts#ValueRefResourceRef",
-      "k": "record",
-      "name": "ValueRefResourceRef",
-      "span": {
-        "column": 1,
-        "end": 2654,
-        "file": "apps/matcher-union.ts",
-        "line": 45,
-        "start": 2611
-      }
-    },
-    {
-      "constants": [
-        {
-          "name": "_tag",
           "value": "ActionRef"
         }
       ],
@@ -2169,6 +2093,82 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "ResourceRef"
+        }
+      ],
+      "exact": true,
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#ValueRefResourceRef",
+      "k": "record",
+      "name": "ValueRefResourceRef",
+      "span": {
+        "column": 1,
+        "end": 2654,
+        "file": "apps/matcher-union.ts",
+        "line": 45,
+        "start": 2611
+      }
+    },
+    {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectIdRef"
+        }
+      ],
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+      "k": "record",
+      "name": "ValueRefSubjectIdRef",
+      "span": {
+        "column": 1,
+        "end": 2654,
+        "file": "apps/matcher-union.ts",
+        "line": 45,
+        "start": 2611
+      }
+    },
+    {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectRef"
+        }
+      ],
+      "exact": true,
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#ValueRefSubjectRef",
+      "k": "record",
+      "name": "ValueRefSubjectRef",
+      "span": {
+        "column": 1,
+        "end": 2654,
+        "file": "apps/matcher-union.ts",
+        "line": 45,
+        "start": 2611
+      }
+    },
+    {
       "id": "t:apps/matcher-union.ts#ValueRef",
       "k": "union",
       "name": "ValueRef",
@@ -2182,24 +2182,24 @@
       "tagField": "_tag",
       "variants": [
         {
-          "record": "t:apps/matcher-union.ts#ValueRefSubjectRef",
-          "tag": "SubjectRef"
-        },
-        {
-          "record": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-          "tag": "SubjectIdRef"
-        },
-        {
-          "record": "t:apps/matcher-union.ts#ValueRefResourceRef",
-          "tag": "ResourceRef"
-        },
-        {
           "record": "t:apps/matcher-union.ts#ValueRefActionRef",
           "tag": "ActionRef"
         },
         {
           "record": "t:apps/matcher-union.ts#ValueRefLiteralRef",
           "tag": "LiteralRef"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#ValueRefResourceRef",
+          "tag": "ResourceRef"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+          "tag": "SubjectIdRef"
+        },
+        {
+          "record": "t:apps/matcher-union.ts#ValueRefSubjectRef",
+          "tag": "SubjectRef"
         }
       ]
     },

@@ -1361,7 +1361,7 @@
                   "result": {
                     "args": [
                       {
-                        "decl": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
+                        "decl": "t:apps/payment-service.ts#UnionChargedStored-c3947ec4757a",
                         "k": "ref"
                       },
                       {
@@ -1396,7 +1396,7 @@
             "type": {
               "args": [
                 {
-                  "decl": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
+                  "decl": "t:apps/payment-service.ts#UnionChargedStored-c3947ec4757a",
                   "k": "ref"
                 },
                 {
@@ -1861,49 +1861,6 @@
       "constants": [
         {
           "name": "_tag",
-          "value": "Stored"
-        }
-      ],
-      "exact": true,
-      "fields": [
-        {
-          "name": "state",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/payment-service.ts#PaymentState",
-            "k": "ref"
-          }
-        },
-        {
-          "name": "receipt",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "chargesIssued",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        }
-      ],
-      "id": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
-      "k": "record",
-      "name": "RecordStored-9d33eab881fa",
-      "span": {
-        "column": 3,
-        "end": 2483,
-        "file": "apps/payment-service.ts",
-        "line": 62,
-        "start": 1988
-      }
-    },
-    {
-      "constants": [
-        {
-          "name": "_tag",
           "value": "Charged"
         }
       ],
@@ -1944,9 +1901,52 @@
       }
     },
     {
-      "id": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Stored"
+        }
+      ],
+      "exact": true,
+      "fields": [
+        {
+          "name": "state",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/payment-service.ts#PaymentState",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "chargesIssued",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
+      "k": "record",
+      "name": "RecordStored-9d33eab881fa",
+      "span": {
+        "column": 3,
+        "end": 2483,
+        "file": "apps/payment-service.ts",
+        "line": 62,
+        "start": 1988
+      }
+    },
+    {
+      "id": "t:apps/payment-service.ts#UnionChargedStored-c3947ec4757a",
       "k": "union",
-      "name": "UnionStoredCharged-26d7909d9f6f",
+      "name": "UnionChargedStored-c3947ec4757a",
       "span": {
         "column": 3,
         "end": 2483,
@@ -1957,12 +1957,12 @@
       "tagField": "_tag",
       "variants": [
         {
-          "record": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
-          "tag": "Stored"
-        },
-        {
           "record": "t:apps/payment-service.ts#RecordCharged-9d33eab881fa",
           "tag": "Charged"
+        },
+        {
+          "record": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
+          "tag": "Stored"
         }
       ]
     },

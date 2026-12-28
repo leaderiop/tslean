@@ -1059,26 +1059,6 @@
       "constants": [
         {
           "name": "_tag",
-          "value": "SubjectIdRef"
-        }
-      ],
-      "exact": true,
-      "fields": [],
-      "id": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-      "k": "record",
-      "name": "ValueRefSubjectIdRef",
-      "span": {
-        "column": 1,
-        "end": 1557,
-        "file": "apps/schema-union-widening.ts",
-        "line": 28,
-        "start": 1514
-      }
-    },
-    {
-      "constants": [
-        {
-          "name": "_tag",
           "value": "ActionRef"
         }
       ],
@@ -1087,62 +1067,6 @@
       "id": "t:apps/schema-union-widening.ts#ValueRefActionRef",
       "k": "record",
       "name": "ValueRefActionRef",
-      "span": {
-        "column": 1,
-        "end": 1557,
-        "file": "apps/schema-union-widening.ts",
-        "line": 28,
-        "start": 1514
-      }
-    },
-    {
-      "constants": [
-        {
-          "name": "_tag",
-          "value": "SubjectRef"
-        }
-      ],
-      "exact": true,
-      "fields": [
-        {
-          "name": "path",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
-      "k": "record",
-      "name": "ValueRefSubjectRef",
-      "span": {
-        "column": 1,
-        "end": 1557,
-        "file": "apps/schema-union-widening.ts",
-        "line": 28,
-        "start": 1514
-      }
-    },
-    {
-      "constants": [
-        {
-          "name": "_tag",
-          "value": "ResourceRef"
-        }
-      ],
-      "exact": true,
-      "fields": [
-        {
-          "name": "path",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-      "k": "record",
-      "name": "ValueRefResourceRef",
       "span": {
         "column": 1,
         "end": 1557,
@@ -1184,6 +1108,82 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "ResourceRef"
+        }
+      ],
+      "exact": true,
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+      "k": "record",
+      "name": "ValueRefResourceRef",
+      "span": {
+        "column": 1,
+        "end": 1557,
+        "file": "apps/schema-union-widening.ts",
+        "line": 28,
+        "start": 1514
+      }
+    },
+    {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectIdRef"
+        }
+      ],
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+      "k": "record",
+      "name": "ValueRefSubjectIdRef",
+      "span": {
+        "column": 1,
+        "end": 1557,
+        "file": "apps/schema-union-widening.ts",
+        "line": 28,
+        "start": 1514
+      }
+    },
+    {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectRef"
+        }
+      ],
+      "exact": true,
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
+      "k": "record",
+      "name": "ValueRefSubjectRef",
+      "span": {
+        "column": 1,
+        "end": 1557,
+        "file": "apps/schema-union-widening.ts",
+        "line": 28,
+        "start": 1514
+      }
+    },
+    {
       "id": "t:apps/schema-union-widening.ts#ValueRef",
       "k": "union",
       "name": "ValueRef",
@@ -1197,24 +1197,24 @@
       "tagField": "_tag",
       "variants": [
         {
-          "record": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-          "tag": "SubjectIdRef"
-        },
-        {
           "record": "t:apps/schema-union-widening.ts#ValueRefActionRef",
           "tag": "ActionRef"
         },
         {
-          "record": "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
-          "tag": "SubjectRef"
+          "record": "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+          "tag": "LiteralRef"
         },
         {
           "record": "t:apps/schema-union-widening.ts#ValueRefResourceRef",
           "tag": "ResourceRef"
         },
         {
-          "record": "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-          "tag": "LiteralRef"
+          "record": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+          "tag": "SubjectIdRef"
+        },
+        {
+          "record": "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
+          "tag": "SubjectRef"
         }
       ]
     },

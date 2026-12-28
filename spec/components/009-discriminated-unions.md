@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.20 · **Date:** 2026-12-29
+> **Document ID:** EL-COMP-018 · **Revision:** 1.21 · **Date:** 2026-12-29
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341); revision 1.18: CCR-EL-456 (T-P6-413); revision 1.19: CCR-EL-451 (T-P6-306); revision 1.20: CCR-EL-572 (T-P6-572) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341); revision 1.18: CCR-EL-456 (T-P6-413); revision 1.19: CCR-EL-451 (T-P6-306); revision 1.20: CCR-EL-572 (T-P6-572); revision 1.21: CCR-EL-515 (T-P6-504) |
 
 ## What maps
 
@@ -190,6 +190,31 @@ The declarations decide it, not their order:
 A union that is refused has no variants: its members are at the records they have in a module that
 does not declare it (next section), or are
 variants of the next declared union that has them. A later use of it is refused with the same cause.
+
+## The order of fields and variants (revision 1.20, T-P6-504)
+
+The order is as the source writes it; where the source writes none, it goes by name. The TypeScript checker has
+an order of its own, which changes with its version, with the order of the imports and with the names of the
+files. It is not used.
+
+| What | Order |
+| --- | --- |
+| the variants of a union that an alias of the module declares | as the alias writes them; the members that one type of the alias brings (`Exclude<U, A>`, another alias) by name |
+| the variants of any other union (at a parameter, a field, an inferred result, in an alias of a namespace) | by name |
+| the fields of an interface or a class that extends others | its own first, then those of its bases, in the order `extends` names them |
+| the fields of an interface that several declarations of one file give | in the order of the declarations; in two files, by name |
+| the fields of `Omit`, `Pick` or another type over members that no `extends` joins | by name; those that a library declares stand before those of the program |
+| an object literal with a spread | as its keys are written, those of the spread value at its place |
+| a class of `Data.TaggedClass` or `Data.TaggedError` | the given fields, then `_tag`, as the constructor writes them |
+
+A variant's name is the one its tag gives it, a field's name is compared by code units. An intersection that is merged into
+one record has its fields by name.
+
+The name of a union that nobody declares begins with its variants in this order: the one of `Charged` and `Stored` is
+`UnionChargedStored-<digest>`, however the program writes it.
+
+What this does not cover: which of several faults a refused type names first, and the sequence of the types in a
+module, still follow the checker.
 
 ## The constants of a type (revision 1.17, T-P6-279, T-P6-305, T-P6-349, T-P6-398, T-P6-341)
 

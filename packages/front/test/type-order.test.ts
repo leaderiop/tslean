@@ -1,0 +1,146 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { basename, dirname, join, resolve } from "node:path"
+import { afterAll, afterEach, describe, expect, it } from "vitest"
+import type { TsirTypeDecl } from "@ts-lean/tsir"
+import { extractProgram } from "../src/extract.ts"
+import { startCheckersWith } from "../src/tsapi.ts"
+import type { CheckerProcess } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
+
+/** T-P6-504: the order of the fields of a record and of the variants of a union follows from the source: as written; where nothing is
+ * written, by name. The checker's order changes with its version, with the order of the imports and with the names of the files. */
+const REPO = resolve(import.meta.dirname, "../../..")
+const dirs: string[] = []
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+afterEach(() => startCheckersWith(undefined))
+
+async function extracted(files: Readonly<Record<string, string>>): ReturnType<typeof extractProgram> {
+  // Under the repository, so that `effect` is found.
+  mkdirSync(join(REPO, ".tmp"), { recursive: true })
+  const dir = mkdtempSync(join(REPO, ".tmp/type-order-"))
+  dirs.push(dir)
+  const all = { "package.json": `{"type":"module"}`, "tsconfig.json": programConfig({ compilerOptions: { target: "es2024", strict: true, exactOptionalPropertyTypes: true, module: "nodenext", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }, include: ["src"] }), ...files }
+  for (const [path, text] of Object.entries(all)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+  return extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+}
+
+const listOf = (type: TsirTypeDecl): string => ("fields" in type ? type.fields.map((field) => field.name) : "variants" in type ? type.variants.map((variant) => String(variant.tag)) : []).join(" ")
+/** Each type of `src/a.ts` with its fields or variants, and what is refused. */
+async function shape(files: Readonly<Record<string, string>>): Promise<{ readonly types: Readonly<Record<string, string>>; readonly refused: readonly string[] }> {
+  const { program, outcomes } = await extracted(files)
+  return { types: Object.fromEntries(program.modules.find((m) => m.path === "src/a.ts")!.types.map((type) => [type.name, listOf(type)])), refused: outcomes.filter((o) => o.codes.length > 0).map((o) => `${o.decl} ${o.codes.join()}`) }
+}
+
+const ONE = `export interface Base { readonly z: string; readonly y: number }
+export interface Same { readonly k: "s1"; readonly p: number }
+export const make1 = (p: number) => ({ t: "one" as const, p })`
+const TWO = `export interface Other { readonly m: string; readonly b: number }
+export interface Same { readonly k: "s2"; readonly q: number }
+export const make2 = (q: number) => ({ t: "two" as const, q })`
+const fromOne = (path: string): string => `import type { Base, Same as S1 } from "${path}"\nimport { make1 } from "${path}"`
+const fromTwo = (path: string): string => `import type { Other, Same as S2 } from "${path}"\nimport { make2 } from "${path}"`
+const main = (...imports: readonly string[]): string => `${imports.join("\n")}
+import * as Data from "effect/Data"
+export interface Both extends Other, Base { readonly own: string }
+export type Declared = S2 | S1
+export class Allow extends Data.TaggedClass("Allow")<{ readonly subject: string; readonly millis: number }> {}
+export const omitted = (x: Omit<Both, "own">): string => x.z
+export const picked = (x: Pick<Both, "z" | "m" | "own">): string => x.z
+export const inline = (x: { readonly d: string; readonly a: number }): string => x.d
+export const undeclared = (x: S2 | S1 | { readonly k: "s0"; readonly r: number }): string => x.k
+export const inferred = (flag: boolean) => flag ? make2(1) : make1(2)
+export const declared = (x: Declared): number => x.k === "s1" ? x.p : x.q
+`
+const written = { "src/a.ts": main(fromOne("./b1.ts"), fromTwo("./b2.ts")), "src/b1.ts": ONE, "src/b2.ts": TWO }
+
+describe("the order of fields and variants is the source's (T-P6-504)", () => {
+  it("as written; `_tag` where the constructor writes it; by name where nothing is written", async () => {
+    const { types, refused } = await shape(written)
+    expect(refused).toEqual([])
+    const listed = (name: string): readonly string[] => Object.entries(types).filter(([each]) => each.startsWith(`${name}-`)).map(([, list]) => list)
+    // Its own first, then the bases in the order `extends` names them.
+    expect(types["Both"]).toBe("own m b z y")
+    expect(types["Declared"]).toBe("s2 s1")
+    // `new Allow(…)` assigns the given fields and then `_tag`.
+    expect(types["Allow"]).toBe("subject millis _tag")
+    expect(listed("RecordAD")).toEqual(["d a"])
+    // Two bases that no `extends` joins any more.
+    expect(listed("RecordBMYZ")).toEqual(["b m y z"])
+    expect(listed("RecordMOwnZ")).toEqual(["own m z"])
+    // Nobody declares these unions, so their variants go by tag.
+    expect(listed("UnionS0S1S2")).toEqual(["s0 s1 s2"])
+    expect(listed("UnionOneTwo")).toEqual(["one two"])
+  })
+
+  it.each([
+    ["the two imports are swapped", { ...written, "src/a.ts": main(fromTwo("./b2.ts"), fromOne("./b1.ts")) }],
+    ["the files of the two bases are swapped", { "src/a.ts": main(fromOne("./b2.ts"), fromTwo("./b1.ts")), "src/b2.ts": ONE, "src/b1.ts": TWO }],
+    ["a file is in another folder", { "src/a.ts": main(fromOne("./zz/b1.ts"), fromTwo("./b2.ts")), "src/zz/b1.ts": ONE, "src/b2.ts": TWO }],
+  ])("nothing changes when %s", async (_, files) => {
+    expect(await shape(files)).toEqual(await shape(written))
+  })
+})
+
+/** Every checker started from here on lists the properties of a type from the last to the first. */
+function listBackwards(): { count: number } {
+  const lists = { count: 0 }
+  /** `target` with some of its members replaced; the others run on `target` itself. */
+  const over = <T extends object>(target: T, replaced: Readonly<Record<string, unknown>>): T =>
+    new Proxy(target, {
+      get(of, key) {
+        if (typeof key === "string" && Object.hasOwn(replaced, key)) return replaced[key]
+        const value: unknown = Reflect.get(of, key, of)
+        return typeof value === "function" ? value.bind(of) : value
+      },
+    })
+  startCheckersWith((_cwd, start) => {
+    const process = start()
+    return over(process, {
+      updateSnapshot: (opening: Parameters<CheckerProcess["updateSnapshot"]>[0]) => {
+        const snapshot = process.updateSnapshot(opening)
+        const backwards = (project: ReturnType<typeof snapshot.getProjects>[number]) => {
+          const { checker } = project
+          const getPropertiesOfType = (type: Parameters<typeof checker.getPropertiesOfType>[0]) => {
+            const list = [...checker.getPropertiesOfType(type)].reverse()
+            if (list.length > 1) lists.count++
+            return list
+          }
+          return over(project, { checker: over(checker, { getPropertiesOfType }) })
+        }
+        return over(snapshot, {
+          getProject: (path: string) => {
+            const project = snapshot.getProject(path)
+            return project === undefined ? undefined : backwards(project)
+          },
+          getProjects: () => snapshot.getProjects().map(backwards),
+        })
+      },
+    })
+  })
+  return lists
+}
+
+describe("a checker that lists the properties in another order (T-P6-504)", () => {
+  it("gives the same types", async () => {
+    const before = await shape(written)
+    const lists = listBackwards()
+    expect(await shape(written)).toEqual(before)
+    expect(lists.count).toBeGreaterThan(10)
+  })
+
+  // The guard for new code: what takes an order from `properties` without `sortFields` changes one of these programs.
+  it("gives the committed TSIR of the whole corpus", { timeout: 600_000 }, async () => {
+    const { buildGoldens } = (await import(join(REPO, "scripts/gen-tsir-goldens.mjs"))) as { buildGoldens: () => Promise<{ files: Readonly<Record<string, string>> }> }
+    const lists = listBackwards()
+    const { files } = await buildGoldens()
+    const all = Object.entries(files)
+    expect(all.length).toBeGreaterThan(50)
+    expect(all.filter(([path, text]) => readFileSync(join(REPO, "fixtures/golden/tsir", basename(path)), "utf8") !== text).map(([path]) => basename(path))).toEqual([])
+    expect(lists.count).toBeGreaterThan(100)
+  })
+})

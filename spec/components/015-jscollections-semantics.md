@@ -144,8 +144,8 @@ Each admitted function is one call form of the same name: `Math.max`, `Math.min`
 An **exact record** is a monomorphic, statically complete object: every
 declared field is present, no others exist, and there is no prototype chain.
 The translator lowers an exact record to an association list of field name to
-value in declaration order; this document fixes the generic pieces those
-lowered records call:
+value in declaration order (EL-COMP-018, *The order of fields and variants*); this document fixes
+the generic pieces those lowered records call:
 
 | JavaScript form | Normative result |
 | --- | --- |

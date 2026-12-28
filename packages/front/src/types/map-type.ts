@@ -13,6 +13,7 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { CONVENTIONAL_TAGS, absentKinds, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
+import { sortFields } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, constantFields, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
@@ -454,13 +455,13 @@ export function chooseVariants(ctx: TypeMapContext, alias: string, id: TypeId, a
 }
 
 /** The tags of a union in the order its alias spells the members, so that of two tags that spell one name (`b` and `B`) the first
- * in the source keeps it. A node with several members (`Exclude<U, A>`, another alias) gives theirs from the last in code-unit
- * order (`a` before `A`): the checker's order may depend on their names or places. */
+ * in the source keeps it. A node with several members (`Exclude<U, A>`, another alias) gives theirs in the order of
+ * {@link byVariantName}: the checker's order may depend on their names or places. */
 function spelledTags(ctx: TypeMapContext, target: Node, tagOf: ReadonlyMap<number, TsirTag>): readonly TsirTag[] {
   return [...new Set(memberNodesOf(target).flatMap((node) => {
     const spelled = certain(() => ctx.adapter.typeAt(node))
     const tags = spelled === undefined ? [] : splitNils(ctx, certain(() => ctx.adapter.unionParts(spelled))).rest.flatMap((part) => tagOf.get(ctx.adapter.typeId(part)) ?? [])
-    return tags.sort((a, b) => (a < b ? 1 : -1))
+    return tags.sort(byVariantName)
   }))]
 }
 
@@ -1093,25 +1094,30 @@ function noteClassMembers(ctx: TypeMapContext, union: TypeId, tags: readonly Tsi
 
 function mapDiscriminatedUnion(
   ctx: TypeMapContext,
-  members: readonly CheckerType[],
+  givenMembers: readonly CheckerType[],
   at: Node,
   depth: number,
   union?: string,
-  memberNodes?: readonly Node[],
+  givenNodes?: readonly Node[],
 ): TsirType | Diagnostic {
-  if (members.length === 0) {
+  if (givenMembers.length === 0) {
     return typeDiagnostic(ctx, "TSL-E103", at, "union without members")
   }
-  const { discriminant, failures } = discriminantOf(ctx, members)
+  const { discriminant, failures } = discriminantOf(ctx, givenMembers)
   if (discriminant !== undefined) {
     // The tags are known BEFORE the fields map, so the union's own name can
     // pre-register: a member field that references the union itself
     // (Matcher.matcher, Predicate.predicates) maps to the self ref instead of
     // re-expanding (T-P1-15): its members are the union's (`declaredUnionOf`).
-    const { tagField, tags } = discriminant
-    const name = union ?? synthesizedName("Union", tags.map(variantName)).spelled
-    // The records a declared union's collection chose for it (T-P6-208).
+    const { tagField } = discriminant
+    // The records a declared union's collection chose for it (T-P6-208), in the order its alias writes the members.
     const chosen = union === undefined ? undefined : caches(ctx).chosenVariants.get(union)
+    const written = chosen === undefined ? undefined : [...chosen.keys()]
+    const order = discriminant.tags.map((tag, i) => ({ tag, i })).sort((a, b) => (written === undefined ? byVariantName(a.tag, b.tag) : written.indexOf(a.tag) - written.indexOf(b.tag)))
+    const tags = order.map(({ tag }) => tag)
+    const members = order.map(({ i }) => givenMembers[i]!)
+    const memberNodes = givenNodes?.length === members.length ? order.map(({ i }) => givenNodes[i]!) : givenNodes
+    const name = union ?? synthesizedName("Union", tags.map(variantName)).spelled
     // A NAMED union (an alias) has its declaration name, hence its id, before
     // its members map (a member field refers back to it). An unnamed union has
     // no self reference: its identity is its tag field and variant records, so
@@ -1173,6 +1179,7 @@ function mapDiscriminatedUnion(
         rollbackTypeMap(ctx, preRegistration)
         return memberFailure
       }
+      sortFields(ctx.adapter, member, fields, (prop) => exactPropertyName(ctx.adapter, ctx, prop), data)
       const constants = constantFields(fields)
       const held = heldFields(fields, constants)
       const variantRecord = chosen?.get(tagValue) ?? variantRecordIdentity(ctx, union, namedId, tagValue, held, constants, at)
@@ -1226,7 +1233,7 @@ function mapDiscriminatedUnion(
     registerMemberUnion(ctx, members, identity.id)
     return { k: "ref", decl: identity.id }
   }
-  const inexactTag = members.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {
+  const inexactTag = givenMembers.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {
     if (!CONVENTIONAL_TAGS.includes(ctx.adapter.symbolName(p))) return false
     const t = certain(() => ctx.adapter.typeOfSymbol(p))
     return t !== undefined && inexactStringLiteral(ctx, t)
@@ -1236,7 +1243,7 @@ function mapDiscriminatedUnion(
   }
   // T-P6-160: records with no tag, told apart by the presence of their fields, are one open record.
   const beforeUntagged = checkpointTypeMap(ctx)
-  const untagged = mapUntaggedRecords(ctx, members, at, depth)
+  const untagged = mapUntaggedRecords(ctx, givenMembers, at, depth)
   if (typeof untagged !== "string") {
     if (isDiagnostic(untagged)) rollbackTypeMap(ctx, beforeUntagged)
     return untagged
@@ -1374,4 +1381,11 @@ export function mapIntersection(
   const registered = registerAnonymousRecord(ctx, "Merged", fields.map((f) => f.name), fields, at)
   if (isDiagnostic(registered)) return registered
   return { k: "ref", decl: registered.id }
+}
+
+/** The order of the variants of a union that no alias writes (T-P6-504): by the name each one gets; of two tags that spell one name (`a`, `A`)
+ * the last in code-unit order is first. */
+function byVariantName(a: TsirTag, b: TsirTag): number {
+  const [x, y] = [a, b].map((tag) => synthesizedName("", [variantName(tag)]).spelled) as [string, string]
+  return x === y ? (a < b ? 1 : -1) : x < y ? -1 : 1
 }
