@@ -1,4 +1,4 @@
-import { exprParts, placeExprs, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { exprParts, placeExprs, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { constantBySpelling, formById } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirFunction, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { backwardModeOf } from "./backward-mode.ts"
@@ -189,33 +189,26 @@ class DeadFunctions {
 
   /** Whether a value of the type can hold a function, in a record or a union too. (Not in a map: what makes one is a call, which is
    * given the function and is not taken out.) */
-  #holdsFunction(type: TsirType, seen = new Set<string>(), met = new Set<object>()): boolean {
-    const t = unaliased(type, { resolve: (id) => this.#program.facts.types.get(id) })
-    // Every type, not only one that can double: an alias may hold itself in a list (`type J = readonly J[]`).
-    if (met.has(t)) return false
-    met.add(t)
-    const inner = (next: TsirType): boolean => this.#holdsFunction(next, seen, met)
-    switch (t.k) {
-      case "fn":
-        return true
-      case "option":
-        return inner(t.some)
-      case "array":
-      case "set":
-        return inner(t.elem)
-      case "tuple":
-        return t.elems.some(inner)
-      case "ref": {
-        const id = String(t.decl)
-        if (seen.has(id)) return false
-        seen.add(id)
-        const decl = this.#program.facts.types.get(id)
-        if (decl?.k === "record") return decl.fields.some((f) => inner(f.type))
-        return decl?.k === "union" && decl.variants.some((v) => inner({ k: "ref", decl: v.record } as TsirType))
-      }
-      default:
-        return false
+  #holdsFunction(type: TsirType): boolean {
+    const met = new Set<object | string>()
+    // What waits is in a list, so a chain of declarations may be as long as the program is.
+    const open = [type]
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      const t = unaliased(next, { resolve: (id) => this.#program.facts.types.get(id) })
+      // Every type, not only one that can double: an alias may hold itself in a list (`type J = readonly J[]`).
+      if (met.has(t)) continue
+      met.add(t)
+      if (t.k === "fn") return true
+      if (t.k === "option") open.push(t.some)
+      else if (t.k === "array" || t.k === "set") open.push(t.elem)
+      else if (t.k === "tuple") pushAll(open, t.elems)
+      if (t.k !== "ref" || met.has(t.decl)) continue
+      met.add(t.decl)
+      const decl = this.#program.facts.types.get(t.decl)
+      if (decl?.k === "record") pushAll(open, decl.fields.map((f) => f.type))
+      else if (decl?.k === "union") pushAll(open, decl.variants.map((v): TsirType => ({ k: "ref", decl: v.record })))
     }
+    return false
   }
 
   // --- which values are read --------------------------------------------------

@@ -1,5 +1,5 @@
-import { allFields, canonicalJson, fieldValueType, givenArguments, recordOf, recordsOf, restSplit, typeKey, unaliased } from "@ts-lean/tsir"
-import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import { allFields, canonicalJson, deeper, fieldValueType, givenArguments, pushAll, recordOf, recordsOf, restSplit, typeKey, unaliased, walked } from "@ts-lean/tsir"
+import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId, Walk } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { channelsIn, effectRowOf, handedByRow } from "./effect-types.ts"
@@ -99,7 +99,9 @@ function passedTo(fn: FnType, call: CallExpr): readonly TsirExpr[] | undefined {
 /** A field that `claimed` says a record inside the value has, that the record it is held at, in `held`, lacks, and that the place `to`
  * the value lands in declares. `met` holds the types compared that hold a record, each with the type claimed of it and the place it
  * lands in: the first field found ends the search, so what is met again is recursive, or lacks none. */
-export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): Lacked | undefined {
+export const lackedField = (claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Lacked | undefined => walked(lackedIn(claimed, held, to, decls, new Set()))
+
+function* lackedIn(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string>): Walk<Lacked | undefined> {
   const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
   const record = recordMemberOf(h, decls)
   const own = recordOf(record, decls)
@@ -109,14 +111,20 @@ export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, dec
     if (met.has(pair)) return undefined
     met.add(pair)
   }
-  const inside = (a: TsirType, b: TsirType, at: TsirType): Lacked | undefined => lackedField(a, b, at, decls, met)
+  const inside = (a: TsirType, b: TsirType, at: TsirType): Walk<Lacked | undefined> => deeper(lackedIn(a, b, at, decls, met))
   // A list takes the elements of a tuple too, and a plain object read by key (`Record<string, Opt>`) each field of a record.
-  if (t.k === "array" || t.k === "set") return lackedMember(elementsOf(c, h, decls), t.elem, h, inside)
-  if (t.k === "map") return c.k === "map" && h.k === "map" ? inside(c.value, h.value, t.value) : lackedMember(fieldsOf(c, h, decls), t.value, h, inside)
-  if (c.k === "fn" && h.k === "fn" && t.k === "fn") return inside(c.result, h.result, t.result)
+  if (t.k === "array" || t.k === "set") return yield* lackedMember(elementsOf(c, h, decls), t.elem, h, inside)
+  if (t.k === "map") return c.k === "map" && h.k === "map" ? yield* inside(c.value, h.value, t.value) : yield* lackedMember(fieldsOf(c, h, decls), t.value, h, inside)
+  if (c.k === "fn" && h.k === "fn" && t.k === "fn") return yield* inside(c.result, h.result, t.result)
   const parts = (type: TsirType): readonly TsirType[] | undefined => (type.k === "tuple" ? type.elems : type.k === "lib" ? type.args : undefined)
   const [says, holds, takes] = [parts(c), parts(h), parts(t)]
-  if (says !== undefined && holds !== undefined && takes !== undefined) return says.map((e, i) => inside(e, holds[i] ?? e, takes[i] ?? e)).find((lacked) => lacked !== undefined)
+  if (says !== undefined && holds !== undefined && takes !== undefined) {
+    for (const [i, e] of says.entries()) {
+      const lacked = yield* inside(e, holds[i] ?? e, takes[i] ?? e)
+      if (lacked !== undefined) return lacked
+    }
+    return undefined
+  }
   const target = recordMemberOf(c, decls)
   if (target === undefined || record === undefined || own === undefined) return undefined
   const [claims, has] = [namesOf(target, decls), namesOf(record, decls)]
@@ -126,7 +134,7 @@ export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, dec
     if (name !== undefined) return { name, record }
     for (const f of place.fields) {
       const m = members?.find((g) => g.name === f.name)
-      const lacked = m?.held === undefined ? undefined : inside(m.claimed, m.held, fieldValueType(f))
+      const lacked = m?.held === undefined ? undefined : yield* inside(m.claimed, m.held, fieldValueType(f))
       if (lacked !== undefined) return lacked
     }
   }
@@ -141,9 +149,9 @@ interface Member {
 }
 
 /** A field lacked where each of `members`, those of a value of type `held`, lands at `to`. */
-function lackedMember(members: readonly Member[] | undefined, to: TsirType, held: TsirType, inside: (claimed: TsirType, held: TsirType, to: TsirType) => Lacked | undefined): Lacked | undefined {
+function* lackedMember(members: readonly Member[] | undefined, to: TsirType, held: TsirType, inside: (claimed: TsirType, held: TsirType, to: TsirType) => Walk<Lacked | undefined>): Walk<Lacked | undefined> {
   for (const m of members ?? []) {
-    const lacked = m.held === undefined ? { name: m.name, record: held } : inside(m.claimed, m.held, to)
+    const lacked = m.held === undefined ? { name: m.name, record: held } : yield* inside(m.claimed, m.held, to)
     if (lacked !== undefined) return lacked
   }
   return undefined
@@ -232,35 +240,40 @@ function isVariant(record: RecordDecl, union: TsirType, decls: ReadonlyMap<strin
 /** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their constants? `met` holds the pairs of
  * records, of tuples and of function types compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
  * every path to it, a pair takes a time exponential in the depth of the records). The first difference ends the search. */
-export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): boolean {
-  const [x, y] = [unaliased(a, decls), unaliased(b, decls)]
-  if (typeKey(x) === typeKey(y)) return true
-  if ((x.k === "tuple" && y.k === "tuple") || (x.k === "fn" && y.k === "fn")) {
-    const pair = `${typeKey(x)} ${typeKey(y)}`
-    if (met.has(pair)) return true
-    met.add(pair)
+export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  const met = new Set<string>()
+  // What waits is in a list, so a chain of records may be as long as the program is.
+  const open: (readonly [TsirType, TsirType])[] = [[a, b]]
+  /** The pairs of the parts of two types that are otherwise the same; `undefined`: they are not. */
+  const partsOfPair = (x: TsirType, y: TsirType): readonly (readonly [TsirType, TsirType])[] | undefined => {
+    const all = (xs: readonly TsirType[], ys: readonly TsirType[]) => (xs.length === ys.length ? xs.map((t, i) => [t, ys[i]!] as const) : undefined)
+    const firstMet = (pair: string): boolean => met.size < met.add(pair).size
+    if (((x.k === "tuple" && y.k === "tuple") || (x.k === "fn" && y.k === "fn")) && !firstMet(`${typeKey(x)} ${typeKey(y)}`)) return []
+    if (x.k === "ref" && y.k === "ref") {
+      if (x.decl === y.decl) return []
+      const [from, to] = [recordOf(x, decls), recordOf(y, decls)]
+      if (from === undefined || to === undefined || constantsText(from.id, decls) !== constantsText(to.id, decls)) return undefined
+      if (!firstMet(`${from.id} ${to.id}`)) return []
+      const others = from.fields.map((f) => to.fields.find((g) => g.name === f.name))
+      return from.fields.length === to.fields.length && others.every((f) => f !== undefined) ? all(from.fields.map(fieldValueType), others.map((f) => fieldValueType(f!))) : undefined
+    }
+    if (x.k === "array" && y.k === "array") return all([x.elem], [y.elem])
+    if (x.k === "set" && y.k === "set") return all([x.elem], [y.elem])
+    if (x.k === "map" && y.k === "map") return all([x.key, x.value], [y.key, y.value])
+    if (x.k === "tuple" && y.k === "tuple") return all(x.elems, y.elems)
+    if (x.k === "option" && y.k === "option") return x.none === y.none ? all([x.some], [y.some]) : undefined
+    // A function that takes a rest list is called in another way than one that takes a list (T-P6-255).
+    if (x.k === "fn" && y.k === "fn") return x.rest === y.rest ? all([...x.params, x.result], [...y.params, y.result]) : undefined
+    return undefined
   }
-  const all = (xs: readonly TsirType[], ys: readonly TsirType[]): boolean => xs.length === ys.length && xs.every((t, i) => sameType(t, ys[i]!, decls, met))
-  if (x.k === "ref" && y.k === "ref") {
-    if (x.decl === y.decl) return true
-    const [from, to] = [recordOf(x, decls), recordOf(y, decls)]
-    if (from === undefined || to === undefined || constantsText(from.id, decls) !== constantsText(to.id, decls)) return false
-    const pair = `${from.id} ${to.id}`
-    if (met.has(pair)) return true
-    met.add(pair)
-    return from.fields.length === to.fields.length && from.fields.every((f) => {
-      const other = to.fields.find((g) => g.name === f.name)
-      return other !== undefined && sameType(fieldValueType(f), fieldValueType(other), decls, met)
-    })
+  for (let pair = open.pop(); pair !== undefined; pair = open.pop()) {
+    const [x, y] = [unaliased(pair[0], decls), unaliased(pair[1], decls)]
+    if (typeKey(x) === typeKey(y)) continue
+    const parts = partsOfPair(x, y)
+    if (parts === undefined) return false
+    pushAll(open, parts)
   }
-  if (x.k === "array" && y.k === "array") return all([x.elem], [y.elem])
-  if (x.k === "set" && y.k === "set") return all([x.elem], [y.elem])
-  if (x.k === "map" && y.k === "map") return all([x.key, x.value], [y.key, y.value])
-  if (x.k === "tuple" && y.k === "tuple") return all(x.elems, y.elems)
-  if (x.k === "option" && y.k === "option") return x.none === y.none && all([x.some], [y.some])
-  // A function that takes a rest list is called in another way than one that takes a list (T-P6-255).
-  if (x.k === "fn" && y.k === "fn") return x.rest === y.rest && all([...x.params, x.result], [...y.params, y.result])
-  return typeKey(x) === typeKey(y)
+  return true
 }
 
 /** The names a value of the record or of the tagged union `type` answers a field read for: its fields, those of each variant, and
@@ -501,24 +514,24 @@ class Holder {
   }
 
   /** What the parts of `recorded` are where the value is of type `held`: the changes that take the one to the other. */
-  #changes(recorded: TsirType, held: TsirType, into: Map<string, TsirType> = new Map(), met: Set<string> = new Set()): Changes {
-    if (recorded === held) return into
+  *#changes(recorded: TsirType, held: TsirType, into: Map<string, TsirType>, met: Set<string>): Walk<void> {
+    if (recorded === held) return
     const [r, h] = [unaliased(recorded, this.#decls), unaliased(held, this.#decls)]
     if (r.k === "tuple" || r.k === "fn") {
       const pair = `${typeKey(r)} ${typeKey(h)}`
-      if (met.has(pair)) return into
+      if (met.has(pair)) return
       met.add(pair)
     }
-    if (r.k === "option") return this.#changes(r.some, h.k === "option" ? h.some : h, into, met)
-    if ((r.k === "array" && h.k === "array") || (r.k === "set" && h.k === "set")) return this.#changes(r.elem, h.elem, into, met)
-    if (r.k === "map" && h.k === "map") return this.#changes(r.value, h.value, into, met)
-    if (r.k === "tuple" && h.k === "tuple") r.elems.forEach((t, i) => this.#changes(t, h.elems[i] ?? t, into, met))
-    else if (r.k === "lib" && h.k === "lib") r.args.forEach((t, i) => this.#changes(t, h.args[i] ?? t, into, met))
-    else if (r.k === "fn" && h.k === "fn") return this.#changes(r.result, h.result, into, met)
+    if (r.k === "option") return yield* deeper(this.#changes(r.some, h.k === "option" ? h.some : h, into, met))
+    if ((r.k === "array" && h.k === "array") || (r.k === "set" && h.k === "set")) return yield* deeper(this.#changes(r.elem, h.elem, into, met))
+    if (r.k === "map" && h.k === "map") return yield* deeper(this.#changes(r.value, h.value, into, met))
+    if (r.k === "tuple" && h.k === "tuple") for (const [i, t] of r.elems.entries()) yield* deeper(this.#changes(t, h.elems[i] ?? t, into, met))
+    else if (r.k === "lib" && h.k === "lib") for (const [i, t] of r.args.entries()) yield* deeper(this.#changes(t, h.args[i] ?? t, into, met))
+    else if (r.k === "fn" && h.k === "fn") return yield* deeper(this.#changes(r.result, h.result, into, met))
     else if (r.k === "ref" && h.k === "ref" && r.decl !== h.decl) {
       // Another union of kinds may hold the same record (a field of the type `false | Extra`).
       const [kinds, own] = [typeofUnionOf(r, this.#decls), typeofUnionOf(h, this.#decls)]
-      if (kinds !== undefined && own !== undefined) this.#changes(recordMemberOf(r, this.#decls) ?? r, recordMemberOf(h, this.#decls) ?? r, into, met)
+      if (kinds !== undefined && own !== undefined) yield* deeper(this.#changes(recordMemberOf(r, this.#decls) ?? r, recordMemberOf(h, this.#decls) ?? r, into, met))
       const known = into.get(r.decl)
       // Of two records claimed to be one, the one every value has the fields of.
       if (known === undefined || namesOf(h, this.#decls).size < namesOf(known, this.#decls).size) into.set(r.decl, h)
@@ -526,15 +539,14 @@ class Holder {
       const [from, at] = [recordOf(r, this.#decls), recordOf(h, this.#decls)]
       if (known === undefined) for (const f of from?.fields ?? []) {
         const own = at?.fields.find((g) => g.name === f.name)
-        if (own !== undefined) this.#changes(f.type, own.type, into, met)
+        if (own !== undefined) yield* deeper(this.#changes(f.type, own.type, into, met))
       }
     }
-    return into
   }
 
   #changesOf(values: readonly Held[], type: (value: Held) => TsirType = (v) => v.held): Changes {
     const into = new Map<string, TsirType>()
-    for (const v of values) this.#changes(v.recorded, type(v), into)
+    for (const v of values) walked(this.#changes(v.recorded, type(v), into, new Set()))
     return into
   }
 
@@ -928,17 +940,17 @@ class Holder {
    * index field of an array-like object. Where what the callback is handed is not known, it is taken to need all that is claimed. */
   #lackedByCall(claimed: LibraryCall, held: LibraryCall, facts: Partial<BuiltinFacts>): Lacked | undefined {
     const [says, holds] = [claimed.args[0]?.type, held.args[0]?.type]
-    const lands = (c: TsirType, h: TsirType, to: TsirType): Lacked | undefined => lackedField(c, h, to, this.#decls)
+    const lands = (c: TsirType, h: TsirType, to: TsirType): Walk<Lacked | undefined> => lackedIn(c, h, to, this.#decls, new Set())
     for (const [i, callback] of held.args.entries()) {
       const takes = present(callback.type, this.#decls)
       if (takes.k !== "fn" || takes.params.length === 0) continue
       const [handed, { fixed, elem }] = [this.#handed(claimed, held, i, facts), restSplit(takes)]
       const given = (call: LibraryCall): readonly (TsirExpr | null | undefined)[] => [call.receiver, ...call.args.map((a, j) => (j === i ? null : a))]
       const lacked = handed === undefined
-        ? given(claimed).map((c, j) => (c == null ? undefined : lands(c.type, given(held)[j]!.type, c.type)))
+        ? given(claimed).map((c, j) => (c == null ? undefined : lackedField(c.type, given(held)[j]!.type, c.type, this.#decls)))
         : handed.map((members, j) => {
           const to = fixed[j] ?? elem
-          return to === undefined ? undefined : lackedMember(members, to, holds!, lands)
+          return to === undefined ? undefined : walked(lackedMember(members, to, holds!, lands))
         })
       const [first] = lacked.flatMap((l) => l ?? [])
       if (first !== undefined) return first

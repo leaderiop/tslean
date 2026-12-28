@@ -1,4 +1,4 @@
-import { alignFunctionParams, allFields, givenArguments, idName, logicLeftFlows, programFlows, programTypeTable, unaliased, walkExpr, walkStmts, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
+import { alignFunctionParams, allFields, deeper, givenArguments, idName, logicLeftFlows, programFlows, programTypeTable, unaliased, walked, walkExpr, walkStmts, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { calledOperands, type FunctionSources } from "./external-reads.ts"
 import { taken } from "./lower/expr/own-parameters.ts"
@@ -45,21 +45,32 @@ interface Landing {
 
 /** The functions of a value of type `from` that lands at `to`, where the two types differ in the arguments. Of an argument that the value
  * takes, the place gives it and the value calls it, so the two types change places. */
-function landings(from: TsirType, to: TsirType, decls: Decls, inside = false, pairs: RelatedPairs = new RelatedPairs()): readonly Landing[] {
+function landings(from: TsirType, to: TsirType, decls: Decls): readonly Landing[] {
+  const found: Landing[] = []
+  walked(noteLandings(from, to, decls, false, new RelatedPairs(), found))
+  return found
+}
+
+function* noteLandings(from: TsirType, to: TsirType, decls: Decls, inside: boolean, pairs: RelatedPairs, found: Landing[]): Walk<void> {
   const [src, dst] = [unaliased(from, decls), unaliased(to, decls)]
-  if (typeKey(src) === typeKey(dst) || !pairs.firstVisit(src, dst)) return []
-  const at = (a: TsirType | undefined, b: TsirType | undefined, within = true): readonly Landing[] => (a === undefined || b === undefined ? [] : landings(a, b, decls, within, pairs))
-  if (src.k === "option" || dst.k === "option") return at(src.k === "option" ? src.some : src, dst.k === "option" ? dst.some : dst, inside)
-  if (src.k === "fn" && dst.k === "fn") {
-    const [shown, given] = [taken(src), taken(dst)]
-    return [...(shown === given ? [] : [{ shown, given, from: src, to: dst, inside }]), ...alignFunctionParams(src, dst).flatMap((param) => at(param.dst, param.src)), ...at(src.result, dst.result)]
+  if (typeKey(src) === typeKey(dst) || !pairs.firstVisit(src, dst)) return
+  const at = function* (a: TsirType | undefined, b: TsirType | undefined, within = true): Walk<void> {
+    if (a !== undefined && b !== undefined) yield* deeper(noteLandings(a, b, decls, within, pairs, found))
   }
-  if (src.k === "array" && dst.k === "array") return at(src.elem, dst.elem)
-  if (src.k === "tuple") return src.elems.flatMap((elem, i) => at(elem, dst.k === "tuple" ? dst.elems[i] : dst.k === "array" ? dst.elem : undefined))
-  if (src.k === "map" && dst.k === "map") return at(src.value, dst.value)
-  if (src.k === "lib" && dst.k === "lib") return src.args.flatMap((arg, i) => at(arg, dst.args[i]))
-  const slots = fieldsOf(dst, decls)
-  return fieldsOf(src, decls).flatMap((field) => slots.filter((slot) => slot.name === field.name).flatMap((slot) => at(field.type, slot.type)))
+  if (src.k === "option" || dst.k === "option") yield* at(src.k === "option" ? src.some : src, dst.k === "option" ? dst.some : dst, inside)
+  else if (src.k === "fn" && dst.k === "fn") {
+    const [shown, given] = [taken(src), taken(dst)]
+    if (shown !== given) found.push({ shown, given, from: src, to: dst, inside })
+    for (const param of alignFunctionParams(src, dst)) yield* at(param.dst, param.src)
+    yield* at(src.result, dst.result)
+  } else if (src.k === "array" && dst.k === "array") yield* at(src.elem, dst.elem)
+  else if (src.k === "tuple") for (const [i, elem] of src.elems.entries()) yield* at(elem, dst.k === "tuple" ? dst.elems[i] : dst.k === "array" ? dst.elem : undefined)
+  else if (src.k === "map" && dst.k === "map") yield* at(src.value, dst.value)
+  else if (src.k === "lib" && dst.k === "lib") for (const [i, arg] of src.args.entries()) yield* at(arg, dst.args[i])
+  else {
+    const slots = fieldsOf(dst, decls)
+    for (const field of fieldsOf(src, decls)) for (const slot of slots) if (slot.name === field.name) yield* at(field.type, slot.type)
+  }
 }
 
 /** The fields of the records that a value of this type may be. */

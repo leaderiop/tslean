@@ -1,5 +1,5 @@
-import { fieldValueType, isUnknownType, recordOf, recordsOf, typeKey } from "@ts-lean/tsir"
-import type { FunctionType, TsirTag, TsirType, TypeId } from "@ts-lean/tsir"
+import { deeper, fieldValueType, isUnknownType, recordOf, recordsOf, typeKey, walked } from "@ts-lean/tsir"
+import type { FunctionType, TsirTag, TsirType, TypeId, Walk } from "@ts-lean/tsir"
 import { restMarks } from "../convert.ts"
 import { declsOf, sameText, tyOf } from "../emission.ts"
 import { functionType } from "../held-types.ts"
@@ -79,39 +79,47 @@ function parameterAt(fn: Extract<TsirType, { readonly k: "fn" }>, i: number, ctx
  * its own that must say no more. `met` holds the pairs of records, of tuples and of function types compared, in the order they are compared: the first tag found ends the
  * search, so one met again is recursive, or has none (compared again on every path to it, a pair takes a time exponential in the depth
  * of the records). */
-export function claimsTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string> = new Set()): boolean {
+export const claimsTag = (held: TsirType, claimed: TsirType, ctx: DeclarationScope): boolean => walked(claimsTagOf(held, claimed, ctx, new Set()))
+
+function* claimsTagOf(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string>): Walk<boolean> {
   if (held === claimed) return false
   const [a, b] = [presentType(held, ctx), presentType(claimed, ctx)]
-  const inside = (x: TsirType | undefined, y: TsirType | undefined): boolean => x !== undefined && y !== undefined && claimsTag(x, y, ctx, met)
-  if (a.k === "array" && b.k === "array") return inside(a.elem, b.elem)
-  if (a.k === "map" && b.k === "map") return inside(a.value, b.value)
+  const inside = function* (pairs: Iterable<readonly [TsirType | undefined, TsirType | undefined]>): Walk<boolean> {
+    for (const [x, y] of pairs) if (x !== undefined && y !== undefined && (yield* deeper(claimsTagOf(x, y, ctx, met)))) return true
+    return false
+  }
+  if (a.k === "array" && b.k === "array") return yield* inside([[a.elem, b.elem]])
+  if (a.k === "map" && b.k === "map") return yield* inside([[a.value, b.value]])
   if ((a.k === "tuple" && b.k === "tuple") || (a.k === "fn" && b.k === "fn")) {
     const pair = `${typeKey(a)} ${typeKey(b)}`
     if (met.has(pair)) return false
     met.add(pair)
   }
-  if (a.k === "tuple" && b.k === "tuple") return a.elems.some((elem, i) => inside(elem, b.elems[i]))
-  if (a.k === "lib" && b.k === "lib") return a.args.some((arg, i) => inside(arg, b.args[i]))
-  if (a.k === "fn" && b.k === "fn") return inside(a.result, b.result) || Array.from({ length: Math.max(a.params.length, b.params.length) }).some((_, i) => inside(parameterAt(b, i, ctx), parameterAt(a, i, ctx)))
+  if (a.k === "tuple" && b.k === "tuple") return yield* inside(a.elems.map((elem, i) => [elem, b.elems[i]]))
+  if (a.k === "lib" && b.k === "lib") return yield* inside(a.args.map((arg, i) => [arg, b.args[i]]))
+  if (a.k === "fn" && b.k === "fn") return yield* inside([[a.result, b.result], ...Array.from({ length: Math.max(a.params.length, b.params.length) }, (_, i) => [parameterAt(b, i, ctx), parameterAt(a, i, ctx)] as const)])
   const [from, into] = [landingRecords(a, ctx), landingRecords(b, ctx)]
   // Two variants of another tag are no pair: a value of the one never lands as the other.
   const apart = (x: TsirType, y: TsirType): boolean => {
     const tags = recordTags(y, ctx)
     return [...recordTags(x, ctx)].some(([name, tag]) => tags.has(name) && tags.get(name) !== tag)
   }
-  return from.some((x) => into.some((y) => !apart(x, y) && claimsRecordTag(x, y, ctx, met)))
+  for (const x of from) for (const y of into) if (!apart(x, y) && (yield* claimsRecordTag(x, y, ctx, met))) return true
+  return false
 }
 
 /** {@link claimsTag} of two records: a tag of the record itself, or one inside a field both have. */
-function claimsRecordTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string>): boolean {
+function* claimsRecordTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string>): Walk<boolean> {
   const [from, into] = [recordOf(held, declsOf(ctx))!, recordOf(claimed, declsOf(ctx))!]
   const pair = `${from.id} ${into.id}`
   if (from.id === into.id || met.has(pair)) return false
   met.add(pair)
-  return claimedTags(held, claimed, ctx).size > 0 || into.fields.some((f) => {
+  if (claimedTags(held, claimed, ctx).size > 0) return true
+  for (const f of into.fields) {
     const own = from.fields.find((g) => g.name === f.name)
-    return own !== undefined && claimsTag(fieldValueType(own), fieldValueType(f), ctx, met)
-  })
+    if (own !== undefined && (yield* deeper(claimsTagOf(fieldValueType(own), fieldValueType(f), ctx, met)))) return true
+  }
+  return false
 }
 
 /** Is a Lean value of `held` one of `claimed` as it is: the same Lean type, and no tag that only `claimed` says ({@link claimsTag})? */

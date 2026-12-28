@@ -75,6 +75,16 @@ it("a declaration three references away from what refuses it, asked first", () =
   expect(valueCodec(typeTable(decls)).form(ref("t:m#Far"))).toEqual({ refused: "type Far has no codec: field next: type Farther has no codec: field next: type UsesBad has no codec: field inner: type BadField has no codec: field n: `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" })
 })
 
+it("the reason of a long chain keeps its beginning and its end, and does not grow with the chain (T-P6-476)", () => {
+  const chain = Array.from({ length: 3000 }, (_, at) => rec(`t:m#C${at}`, `C${at}`, field("next", at === 2999 ? { k: "bigint" } : ref(`t:m#C${at + 1}`))))
+  const why = (at: number): string => (valueCodec(typeTable(chain)).form(ref(`t:m#C${at}`)) as { readonly refused: string }).refused
+  expect(why(0)).toMatch(/^type C0 has no codec: field next: type C1 has no codec: .* … .*type C2999 has no codec: field next: `bigint` has no tsl-value\/0 encoding \(EL-COMP-009 §1\)$/)
+  expect(why(0).length).toBeLessThan(1100)
+  // Written out as long as it is short enough to read.
+  expect(why(2980)).not.toContain("…")
+  expect(why(2980).split("has no codec")).toHaveLength(21)
+})
+
 // --- form: one row per TsirType kind ----------------------------------------------------------
 
 type FormRow = readonly [name: string, ty: TsirType, expected: FormOutcome]

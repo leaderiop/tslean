@@ -1,5 +1,5 @@
-import { allFields, UNKNOWN_TYPE, alignFunctionParams, unaliased } from "@ts-lean/tsir"
-import type { Diagnostic, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { allFields, UNKNOWN_TYPE, alignFunctionParams, deeper, unaliased, walked } from "@ts-lean/tsir"
+import type { Diagnostic, TsirExpr, TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
 import { effectChannels } from "../../adapters/effect.ts"
 import { RelatedPairs, noteArgumentNarrowings } from "../../ownership/exact.ts"
 import type { ArgumentNarrowing } from "../../ownership/exact.ts"
@@ -94,7 +94,7 @@ function widerRecordClassFlows(ctx: LowerContext, node: Node): readonly (WiderRe
         const to = scratch.map(target, node) ?? elementwiseTarget(ctx, scratch, target, node) ?? signatureParts(ctx, scratch, target, node)
         const from = to === undefined ? undefined : scratch.map(part, node) ?? signatureParts(ctx, scratch, part, node)
         if (to === undefined || from === undefined) continue
-        const flow = widerRecordFlow(ctx, from, to, declarations(ctx.types), "", new RelatedPairs())
+        const flow = walked(widerRecordFlow(ctx, from, to, declarations(ctx.types), "", new RelatedPairs()))
         if (flow !== undefined) found.push({ ...flow, type: certain(() => ctx.adapter.typeText(part, node)) })
       }
     }
@@ -176,7 +176,7 @@ function signatureParts(ctx: LowerContext, scratch: DetachedMapper, type: Checke
  * (T-P6-70), one below it cannot: `below` is what a new walk finds from the fields, where the value's own pair can recur.
  * A function's arguments are narrowed too, from the target's parameter types to the value's (T-P6-95): refused whatever the
  * function does with them, since its type does not say whether it lets one out. */
-function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, path: string, pairs: RelatedPairs): WiderRecordFlow | undefined {
+function* widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, path: string, pairs: RelatedPairs): Walk<WiderRecordFlow | undefined> {
   const source = unaliased(from, decls)
   const target = unaliased(to, decls)
   if (!pairs.firstVisit(source, target)) return undefined
@@ -188,20 +188,20 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       // An Effect's success is the one place below a value where a union is rebuilt as a record, each variant in turn.
       if (record?.k === "union" && into?.k === "record") {
         for (const variant of record.variants) {
-          const flow = widerRecordFlow(ctx, { k: "ref", decl: variant.record }, target, decls, path, pairs)
+          const flow = (yield* deeper(widerRecordFlow(ctx, { k: "ref", decl: variant.record }, target, decls, path, pairs)))
           if (flow !== undefined) return flow
         }
       }
       // A union with a record member lands in another one (T-P6-108): its record is that one's.
       if (record?.k === "typeofUnion") {
         const member = record.members.find((m) => m.k === "ref" && decls.get(m.decl)?.k === "record")
-        return member === undefined ? undefined : widerRecordFlow(ctx, member, target, decls, path, pairs)
+        return member === undefined ? undefined : (yield* deeper(widerRecordFlow(ctx, member, target, decls, path, pairs)))
       }
       if (record?.k !== "record") return undefined
       if (into?.k === "union") {
         for (const variant of variantsForRecord(record, into, decls)) {
           // The variant's record names no class: the union's members do (T-P6-103).
-          const flow = droppedKey(record, variantClassesOf(ctx.types, into.id, variant.tag), path) ?? widerRecordFlow(ctx, source, { k: "ref", decl: variant.record }, decls, path, pairs)
+          const flow = droppedKey(record, variantClassesOf(ctx.types, into.id, variant.tag), path) ?? (yield* deeper(widerRecordFlow(ctx, source, { k: "ref", decl: variant.record }, decls, path, pairs)))
           if (flow !== undefined) return flow
         }
         return undefined
@@ -209,7 +209,7 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       // Into the record member of a union of primitive members (`string | Options`, T-P6-108), which is the record itself.
       if (into?.k === "typeofUnion") {
         const member = into.members.find((m) => m.k === "ref" && decls.get(m.decl)?.k === "record")
-        return member === undefined ? undefined : widerRecordFlow(ctx, source, member, decls, path, pairs)
+        return member === undefined ? undefined : (yield* deeper(widerRecordFlow(ctx, source, member, decls, path, pairs)))
       }
       const cls = recordClassOf(ctx.types, target.decl)
       const own = cls === undefined ? undefined : droppedKey(record, [cls], path)
@@ -218,21 +218,21 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       const walk = own === undefined ? pairs : new RelatedPairs()
       for (const field of into.fields) {
         const given = record.fields.find((f) => f.name === field.name)
-        const flow = given === undefined ? undefined : widerRecordFlow(ctx, given.type, field.type, decls, `${path}.${field.name}`, walk)
+        const flow = given === undefined ? undefined : (yield* deeper(widerRecordFlow(ctx, given.type, field.type, decls, `${path}.${field.name}`, walk)))
         if (flow !== undefined) return own === undefined ? flow : { ...own, below: flow }
       }
       return own
     }
     case "option":
-      return widerRecordFlow(ctx, source.k === "option" ? source.some : source, target.some, decls, path, pairs)
+      return yield* deeper(widerRecordFlow(ctx, source.k === "option" ? source.some : source, target.some, decls, path, pairs))
     case "array":
-      if (source.k === "array") return widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, pairs)
+      if (source.k === "array") return yield* deeper(widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, pairs))
       // A `Set` or a `Map` at an iterable (`elementwiseTarget`): its elements, or its `[key, value]` entries.
-      if (source.k === "set") return widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, pairs)
-      if (source.k === "map") return widerRecordFlow(ctx, { k: "tuple", elems: [source.key, source.value], readonly: true }, target.elem, decls, `${path}[]`, pairs)
+      if (source.k === "set") return yield* deeper(widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, pairs))
+      if (source.k === "map") return yield* deeper(widerRecordFlow(ctx, { k: "tuple", elems: [source.key, source.value], readonly: true }, target.elem, decls, `${path}[]`, pairs))
       if (source.k !== "tuple") return undefined
       for (const elem of source.elems) {
-        const flow = widerRecordFlow(ctx, elem, target.elem, decls, `${path}[]`, pairs)
+        const flow = (yield* deeper(widerRecordFlow(ctx, elem, target.elem, decls, `${path}[]`, pairs)))
         if (flow !== undefined) return flow
       }
       return undefined
@@ -240,27 +240,27 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       if (source.k !== "tuple") return undefined
       for (const [index, elem] of source.elems.entries()) {
         const into = target.elems[index]
-        const flow = into === undefined ? undefined : widerRecordFlow(ctx, elem, into, decls, `${path}[${index}]`, pairs)
+        const flow = into === undefined ? undefined : (yield* deeper(widerRecordFlow(ctx, elem, into, decls, `${path}[${index}]`, pairs)))
         if (flow !== undefined) return flow
       }
       return undefined
     case "set":
-      return source.k === "set" ? widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, pairs) : undefined
+      return source.k === "set" ? (yield* deeper(widerRecordFlow(ctx, source.elem, target.elem, decls, `${path}[]`, pairs))) : undefined
     case "map":
-      return source.k === "map" ? widerRecordFlow(ctx, source.value, target.value, decls, `${path}[]`, pairs) : undefined
+      return source.k === "map" ? (yield* deeper(widerRecordFlow(ctx, source.value, target.value, decls, `${path}[]`, pairs))) : undefined
     case "fn":
       if (source.k !== "fn") return undefined
       for (const pair of alignFunctionParams(source, target)) {
-        const flow = widerRecordFlow(ctx, pair.dst, pair.src, decls, `${path}${pair.label}`, pairs)
+        const flow = (yield* deeper(widerRecordFlow(ctx, pair.dst, pair.src, decls, `${path}${pair.label}`, pairs)))
         if (flow !== undefined) return flow
       }
-      return widerRecordFlow(ctx, source.result, target.result, decls, `${path}()`, pairs)
+      return yield* deeper(widerRecordFlow(ctx, source.result, target.result, decls, `${path}()`, pairs))
     case "lib": {
       // An Effect into another Effect type: the success value is the only channel converted. Any other library type's
       // arguments are no part a conversion rebuilds: an opaque one is passed as it is, or the translator refuses it.
       const given = effectChannels(source)?.[0]
       const into = effectChannels(target)?.[0]
-      return given === undefined || into === undefined ? undefined : widerRecordFlow(ctx, given, into, decls, `${path}(success)`, pairs)
+      return given === undefined || into === undefined ? undefined : (yield* deeper(widerRecordFlow(ctx, given, into, decls, `${path}(success)`, pairs)))
     }
     default:
       return undefined

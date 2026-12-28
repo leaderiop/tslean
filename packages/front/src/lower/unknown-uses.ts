@@ -1,10 +1,10 @@
-import { metAgain, typeKey, isUnknownType, mentionsUnknown, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
+import { metAgain, typeKey, isUnknownType, mentionsUnknown, pushAll, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
 import type { DeclTable } from "@ts-lean/tsir"
 
 import { typeCodeText } from "../types.ts"
-import { holdsUnknown } from "../unknown-holders.ts"
+import { holdsUnknown, partsDeclared, partsWithin } from "../unknown-holders.ts"
 import type { LowerContext } from "./context.ts"
 import type { Diagnostic, LocalId, SourceSpan, TsirExpr, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 
@@ -101,48 +101,39 @@ interface Met {
  * admitted, since the first shape that is not admitted ends the whole judgement. The same goes for the positions that must
  * hold no `unknown` value, which share one set. So each declaration is read once for either question, however many paths
  * lead to it (T-P6-348). */
-function admittedShape(type: TsirType, w: Walk, met: Met = { admitted: new Set(), free: new Set() }): boolean {
-  const shape = (t: TsirType): boolean => admittedShape(t, w, met)
+function admittedShape(type: TsirType, w: Walk): boolean {
+  const met: Met = { admitted: new Set(), free: new Set() }
   const holdsNone = (t: TsirType): boolean => !holdsUnknown(t, w.decls, met.free)
-  if (metAgain(type, met.admitted)) return true
-  switch (type.k) {
-    case "array":
-      return shape(type.elem)
-    case "option":
-      return shape(type.some)
-    case "tuple":
-      return type.elems.every(shape)
-    case "fn":
-      return type.throws === null ? type.params.every(shape) && shape(type.result) : holdsNone(type)
-    case "map":
-      // A string-keyed bag (`Record<string, unknown>`, T-P2-25's `map`) passed as it is; its keys hold no `unknown` value.
-      // Every read or update of it is a library row with no `unknown` form, refused at its use.
-      return holdsNone(type.key) && shape(type.value)
-    case "set":
-    case "lib":
-      return holdsNone(type)
-    case "ref": {
-      if (met.admitted.has(type.decl)) return true
-      met.admitted.add(type.decl)
-      const decl = typeTable(w.decls).decl(type.decl)
-      switch (decl?.k) {
-        case "record":
-          return decl.fields.every((f) => shape(f.type))
-        case "alias":
-          return shape(decl.target)
-        case "union":
-          return decl.variants.every((v) => shape({ k: "ref", decl: v.record }))
-        case "typeofUnion":
-          return decl.members.every(shape)
-        default:
-          // An enum, or an id the table does not resolve: neither holds an `unknown` value.
-          return true
-      }
+  const open = [type]
+  for (let at = open.pop(); at !== undefined; at = open.pop()) {
+    if (metAgain(at, met.admitted)) continue
+    switch (at.k) {
+      case "fn":
+        if (at.throws !== null && !holdsNone(at)) return false
+        if (at.throws === null) pushAll(open, partsWithin(at))
+        break
+      case "map":
+        // A string-keyed bag (`Record<string, unknown>`, T-P2-25's `map`) passed as it is; its keys hold no `unknown` value.
+        // Every read or update of it is a library row with no `unknown` form, refused at its use.
+        if (!holdsNone(at.key)) return false
+        open.push(at.value)
+        break
+      case "set":
+      case "lib":
+        if (!holdsNone(at)) return false
+        break
+      case "ref":
+        if (met.admitted.has(at.decl)) break
+        met.admitted.add(at.decl)
+        // An enum, or an id the table does not resolve, holds no `unknown` value.
+        pushAll(open, partsDeclared(typeTable(w.decls).decl(at.decl)))
+        break
+      default:
+        // A list, an option or a tuple of shapes; the carrier itself, or a type with nothing inside it.
+        pushAll(open, partsWithin(at))
     }
-    default:
-      // The carrier itself, or a type with nothing inside it.
-      return true
   }
+  return true
 }
 
 /** The value a read finds at a receiver of type `type`: the receiver itself, or the payload of one that may be `undefined`,

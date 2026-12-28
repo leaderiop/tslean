@@ -406,6 +406,13 @@ export interface ValueCodec {
   outside(v: TslValue, ty: TsirType): string | null
 }
 
+/** The longest reason that is written out. A record says why the record it holds has no codec, and so on to the end of the chain, so the texts
+ * of a chain of records together grow with the square of its length: 1,600 records made 100 MB of comments in the Lean file. */
+const WRITTEN_REASON = 1000
+
+/** `why`, or where it begins and how it ends, which is the reason itself. */
+const shortened = (why: string): string => (why.length > WRITTEN_REASON ? `${why.slice(0, WRITTEN_REASON / 2)} … ${why.slice(-WRITTEN_REASON / 2)}` : why)
+
 /** The refusal texts. They are byte-equal to the translator oracle's `Refused`
  * messages (`packages/translate/src/oracle.ts`), which T-VAL-05 makes reuse them. */
 export const FORM_REFUSALS = {
@@ -418,7 +425,7 @@ export const FORM_REFUSALS = {
   other: (what: string): string => `${what} typed \`unknown\` has no tsl-value/0 encoding: the model keeps only its \`typeof\` (\`TsLean.Unknown.other\`, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
   aliasRecursion: (name: string): string => `type alias ${name} is recursive through aliases only`,
-  noCodec: (name: string, why: string): string => `type ${name} has no codec: ${why}`,
+  noCodec: (name: string, why: string): string => `type ${name} has no codec: ${shortened(why)}`,
 } as const
 
 const NUMBER_KINDS: ReadonlySet<TslValue["k"]> = new Set(["int", "negZero", "frac", "nan", "posInf", "negInf"])

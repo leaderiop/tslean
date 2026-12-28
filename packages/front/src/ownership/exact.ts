@@ -1,4 +1,4 @@
-import { addReaching, alignFunctionParams, allFields, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, typeKey as keyOfType, metAgain } from "@ts-lean/tsir"
+import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, metAgain } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -208,14 +208,19 @@ function sameType(a: TsirType | undefined, b: TsirType | undefined): boolean {
  * two whose records declare the same fields in the same order, as `{ n?: T }` and `{ n?: T | undefined }` do, two records since
  * T-P6-277. What `JSON.stringify` or `Object.keys` reads of the value is then what it reads at its own type. Except of an
  * instance of a class, whose `toJSON` is no field: at another record nothing says that `JSON.stringify` calls it. */
-function sameKeys(from: TsirType | undefined, to: TsirType | undefined, ctx: Pick<Exactness, "deep" | "decls" | "classes">, pairs: RelatedPairs = new RelatedPairs()): boolean {
+const sameKeys = (from: TsirType | undefined, to: TsirType | undefined, ctx: Pick<Exactness, "deep" | "decls" | "classes">): boolean => walked(sameKeysOf(from, to, ctx, new RelatedPairs()))
+
+function* sameKeysOf(from: TsirType | undefined, to: TsirType | undefined, ctx: Pick<Exactness, "deep" | "decls" | "classes">, pairs: RelatedPairs): Walk<boolean> {
   if (from === undefined || to === undefined) return false
   const [a, b] = [unaliased(from, ctx.decls), unaliased(to, ctx.decls)]
   if (sameType(a, b)) return true
-  const each = (as: readonly TsirType[], bs: readonly TsirType[]): boolean => as.every((type, i) => sameKeys(type, bs[i], ctx, pairs))
-  if (a.k === "option" && b.k === "option") return a.none === b.none && each([a.some], [b.some])
-  if (a.k === "array" && b.k === "array") return each([a.elem], [b.elem])
-  if (a.k === "tuple" && b.k === "tuple") return each(a.elems, b.elems)
+  const each = function* (as: readonly TsirType[], bs: readonly (TsirType | undefined)[]): Walk<boolean> {
+    for (const [i, type] of as.entries()) if (!(yield* deeper(sameKeysOf(type, bs[i], ctx, pairs)))) return false
+    return true
+  }
+  if (a.k === "option" && b.k === "option") return a.none === b.none && (yield* each([a.some], [b.some]))
+  if (a.k === "array" && b.k === "array") return yield* each([a.elem], [b.elem])
+  if (a.k === "tuple" && b.k === "tuple") return yield* each(a.elems, b.elems)
   if (a.k !== "ref" || b.k !== "ref" || (ctx.deep && ctx.classes.has(a.decl))) return false
   // A pair met again is being compared above, and one part that differs makes the whole answer `false`.
   if (!pairs.firstVisit(a, b)) return true
@@ -223,15 +228,16 @@ function sameKeys(from: TsirType | undefined, to: TsirType | undefined, ctx: Pic
   if (source?.k === "record" && target?.k === "record") {
     const [keys, wanted] = [allFields(source), allFields(target)]
     if (keys.length !== wanted.length || !keys.every((field, i) => field.name === wanted[i]!.name && field.optional === wanted[i]!.optional)) return false
-    return !ctx.deep || each(keys.map((f) => f.type), wanted.map((f) => f.type))
+    return !ctx.deep || (yield* each(keys.map((f) => f.type), wanted.map((f) => f.type)))
   }
   if (source?.k === "union" && target?.k === "union") {
-    return source.tagField === target.tagField && source.variants.every(({ tag, record }) => {
+    const recordOfTag = (tag: TsirTag): TsirType | undefined => {
       const at = target.variants.find((variant) => variant.tag === tag)
-      return at !== undefined && sameKeys({ k: "ref", decl: record }, { k: "ref", decl: at.record }, ctx, pairs)
-    })
+      return at === undefined ? undefined : { k: "ref", decl: at.record }
+    }
+    return source.tagField === target.tagField && (yield* each(source.variants.map(({ record }) => ({ k: "ref", decl: record })), source.variants.map(({ tag }) => recordOfTag(tag))))
   }
-  return source?.k === "typeofUnion" && target?.k === "typeofUnion" && each(source.members, target.members)
+  return source?.k === "typeofUnion" && target?.k === "typeofUnion" && (yield* each(source.members, target.members))
 }
 
 /** What a flow check knows: the exact locals / functions for the shallow
@@ -819,9 +825,9 @@ export class RelatedPairs {
  * A walk relates a pair of types once at the value itself and once below it (T-P6-82): a recursive record met again below
  * the value has its missing field there too, where shallow exactness does not excuse it. */
 export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Widening | undefined {
-  const first = missingField(from, to, decls, new RelatedPairs(), "value")
+  const first = walked(missingField(from, to, decls, new RelatedPairs(), "value"))
   if (first === undefined || first.nested) return first
-  const below = missingField(from, to, decls, new RelatedPairs(), "passed")
+  const below = walked(missingField(from, to, decls, new RelatedPairs(), "passed"))
   return below === undefined ? first : { ...first, below: below.path }
 }
 
@@ -859,41 +865,41 @@ export function notePrototypeKeys(record: SourceSpan, keys: ReadonlySet<string>)
  * `inner` in `C`. A read of it finds the member in JavaScript, so no exactness of the value's own keys excuses it: a
  * fresh instance is refused as any other. The walk is `missingOnWidening`'s. */
 function inheritedOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
-  return missingField(from, to, decls, new RelatedPairs(), "prototype")?.path
+  return walked(missingField(from, to, decls, new RelatedPairs(), "prototype"))?.path
 }
 
 /** `missingOnWidening` for one pair of a walk. */
-function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): MissingField | undefined {
+function* missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): Walk<MissingField | undefined> {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
   if (typeKey(src) === typeKey(dst) || !pairs.firstVisit(src, dst, position)) return undefined
-  const below = (a: TsirType, b: TsirType, step: string): MissingField | undefined => {
-    const found = missingField(a, b, decls, pairs, inner(position))
+  const below = function* (a: TsirType, b: TsirType, step: string): Walk<MissingField | undefined> {
+    const found = yield* deeper(missingField(a, b, decls, pairs, inner(position)))
     return found === undefined ? undefined : { path: `${step}.${found.path}`, nested: true }
   }
-  if (src.k === "ref" && dst.k === "ref") return widenDeclaration(src, dst, decls, pairs, position)
-  if (src.k === "array" && dst.k === "array") return below(src.elem, dst.elem, "[]")
+  if (src.k === "ref" && dst.k === "ref") return yield* widenDeclaration(src, dst, decls, pairs, position)
+  if (src.k === "array" && dst.k === "array") return yield* below(src.elem, dst.elem, "[]")
   // A tuple lands in a tuple of the same arity member by member, or in an array in each member (T-FLOW-21: a `flatMap`
   // callback returning a tuple). The translator has no tuple conversion, so a member that needs one is refused here
   // rather than emitted as Lean that does not elaborate.
   if (src.k === "tuple" && (dst.k === "array" || (dst.k === "tuple" && dst.elems.length === src.elems.length))) {
     for (let i = 0; i < src.elems.length; i++) {
-      const found = below(src.elems[i] as TsirType, dst.k === "array" ? dst.elem : (dst.elems[i] as TsirType), "[]")
+      const found = yield* below(src.elems[i] as TsirType, dst.k === "array" ? dst.elem : (dst.elems[i] as TsirType), "[]")
       if (found !== undefined) return found
     }
     return undefined
   }
   if (src.k === "fn" && dst.k === "fn") {
     for (const pair of alignFunctionParams(src, dst)) {
-      const found = below(pair.dst, pair.src, pair.label)
+      const found = yield* below(pair.dst, pair.src, pair.label)
       if (found !== undefined) return found
     }
-    return below(src.result, dst.result, "(result)")
+    return yield* below(src.result, dst.result, "(result)")
   }
-  if (dst.k === "option" && src.k === "option") return missingField(src.some, dst.some, decls, pairs, position)
-  if (dst.k === "option") return missingField(src, dst.some, decls, pairs, position)
-  if (src.k === "option") return missingField(src.some, dst, decls, pairs, position)
+  if (dst.k === "option" && src.k === "option") return yield* deeper(missingField(src.some, dst.some, decls, pairs, position))
+  if (dst.k === "option") return yield* deeper(missingField(src, dst.some, decls, pairs, position))
+  if (src.k === "option") return yield* deeper(missingField(src.some, dst, decls, pairs, position))
   return undefined
 }
 
@@ -902,7 +908,7 @@ type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
 /** The target record's fields in order: one the source record lacks is a path when it is optional, one both have is related. A
  * constant is no field of its record, but its value has it, and the conversion writes it (T-P6-337): it is not missing. */
-function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): MissingField | undefined {
+function* widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): Walk<MissingField | undefined> {
   for (const slot of target.fields) {
     const own = source.fields.find((f) => f.name === slot.name)
     if (own === undefined) {
@@ -911,7 +917,7 @@ function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: Read
       if (counts && fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
       continue
     }
-    const found = missingField(fieldValueType(own), fieldValueType(slot), decls, pairs, inner(position))
+    const found = yield* deeper(missingField(fieldValueType(own), fieldValueType(slot), decls, pairs, inner(position)))
     if (found !== undefined) return { path: `${slot.name}.${found.path}`, nested: true }
   }
   return undefined
@@ -925,27 +931,27 @@ function tagOfRecord(record: RecordTypeDecl, tagField: string): TsirTag | undefi
 }
 
 /** A record (or each variant of a union) into another declaration. */
-function widenDeclaration(
+function* widenDeclaration(
   src: Extract<TsirType, { readonly k: "ref" }>,
   dst: Extract<TsirType, { readonly k: "ref" }>,
   decls: ReadonlyMap<string, TsirTypeDecl>,
   pairs: RelatedPairs,
   position: WalkPosition,
-): MissingField | undefined {
+): Walk<MissingField | undefined> {
   const source = decls.get(src.decl)
   const target = decls.get(dst.decl)
   if (source === undefined || target === undefined) return undefined
-  if (target.k === "record") return source.k === "record" ? widenRecord(source, target, decls, pairs, position) : undefined
+  if (target.k === "record") return source.k === "record" ? yield* widenRecord(source, target, decls, pairs, position) : undefined
   // The record member of a union of primitive members (`string | Options`, T-P6-108): a record of another declaration, alone
   // or as another such union's record member, is rebuilt as it.
   if (target.k === "typeofUnion") {
     const into = recordMemberOf(target, decls)
     const own = source.k === "record" ? source : source.k === "typeofUnion" ? recordMemberOf(source, decls) : undefined
-    return into === undefined || own === undefined || own.id === into.id ? undefined : widenRecord(own, into, decls, pairs, position)
+    return into === undefined || own === undefined || own.id === into.id ? undefined : yield* widenRecord(own, into, decls, pairs, position)
   }
   if (target.k !== "union") return undefined
   for (const [record, into] of variantInjections(source, target, decls)) {
-    const found = widenRecord(record, into, decls, pairs, position)
+    const found = yield* widenRecord(record, into, decls, pairs, position)
     if (found !== undefined) return found
   }
   return undefined
@@ -1041,20 +1047,25 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
  * With `bound`, `to` is only what a callee knows of the value, whose type stays its own (the constraint of a type parameter, T-P6-406):
  * a record that declares no field (`object`) then says nothing that a list, a function or a `Date` there could lose. */
 export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, origins: readonly Origin[] = [typeOrigin(from, decls)], bound = false): { readonly path: string; readonly kind: string } | undefined {
-  return nonRecordPart(from, to, decls, new RelatedPairs(), origins, bound)
+  return walked(nonRecordPart(from, to, decls, new RelatedPairs(), origins, bound))
+}
+
+interface NonRecord {
+  readonly path: string
+  readonly kind: string
 }
 
 /** `nonRecordFlow` for one pair of its walk. The walk goes down `origins`, what is known of the value, together with its type.
  * Each is a visit of the pair of its own: a recursive record met again below the value can hold there a key that the build above
  * excludes (T-P6-297). The walk ends, since each origin is asked of a pair once (`RelatedPairs.unasked`). */
-function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, given: readonly Origin[], bound: boolean): { readonly path: string; readonly kind: string } | undefined {
+function* nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, given: readonly Origin[], bound: boolean): Walk<NonRecord | undefined> {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
   const origins = pairs.unasked(src, dst, given, bound ? "bound" : undefined)
   if (origins === undefined) return undefined
-  const inner = (a: TsirType, b: TsirType, step: string, below: readonly Origin[] = [typeOrigin(a, decls)], known = bound): { readonly path: string; readonly kind: string } | undefined => {
-    const found = nonRecordPart(a, b, decls, pairs, below, known)
+  const inner = function* (a: TsirType, b: TsirType, step: string, below: readonly Origin[] = [typeOrigin(a, decls)], known = bound): Walk<NonRecord | undefined> {
+    const found = yield* deeper(nonRecordPart(a, b, decls, pairs, below, known))
     return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }
   }
   // One absence taken for the other: a cast (`x as S | null`) and a literal that spreads a value of a type parameter
@@ -1066,10 +1077,10 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   }
   if (dst.k === "option") {
     if (NIL_KINDS.has(src.k)) return undefined
-    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs, origins, bound)
+    return yield* deeper(nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs, origins, bound))
   }
   // An option narrowed away (`r!`, a checked `r !== undefined`): its payload.
-  if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs, origins, bound)
+  if (src.k === "option") return yield* deeper(nonRecordPart(src.some, dst, decls, pairs, origins, bound))
   const targetDecl = dst.k === "ref" ? decls.get(dst.decl) : undefined
   const sourceUnion = src.k === "ref" ? decls.get(src.decl) : undefined
   if (targetDecl?.k === "typeofUnion") {
@@ -1081,7 +1092,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     for (const member of sourceUnion?.k === "typeofUnion" ? sourceUnion.members : [src]) {
       const kind = memberKindOf(member, kindOf)
       if (kind !== "record" && targetDecl.members.some((m) => memberKindOf(m, kindOf) === kind && isDateMember(m) === isDateMember(member))) continue
-      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs, origins, bound)
+      const found = yield* deeper(nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs, origins, bound))
       if (found !== undefined) return found
     }
     return undefined
@@ -1091,7 +1102,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     // `mapRecordMember`): the ASSUMED projection of `x as Options`, as `x as string` is one, a wrong one a model failure.
     if (recordMemberOf(sourceUnion, decls)?.id === targetDecl.id) return undefined
     for (const member of sourceUnion.members) {
-      const found = nonRecordPart(member, dst, decls, pairs, origins, bound)
+      const found = yield* deeper(nonRecordPart(member, dst, decls, pairs, origins, bound))
       if (found !== undefined) return found
     }
     return undefined
@@ -1104,14 +1115,14 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     const sourceDecl = decls.get(src.decl)
     if (targetDecl.k === "union") {
       for (const [record, into] of sourceDecl === undefined ? [] : variantInjections(sourceDecl, targetDecl, decls)) {
-        const found = nonRecordPart({ k: "ref", decl: record.id }, { k: "ref", decl: into.id }, decls, pairs, variantOrigins(origins, sourceDecl, record, decls), bound)
+        const found = yield* deeper(nonRecordPart({ k: "ref", decl: record.id }, { k: "ref", decl: into.id }, decls, pairs, variantOrigins(origins, sourceDecl, record, decls), bound))
         if (found !== undefined) return found
       }
       return undefined
     }
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
-        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, variantOrigins(origins, sourceDecl, decls.get(variant.record), decls), bound)
+        const found = yield* deeper(nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, variantOrigins(origins, sourceDecl, decls.get(variant.record), decls), bound))
         if (found !== undefined) return found
       }
       return undefined
@@ -1123,7 +1134,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     if (nil !== undefined) return { path: nil, kind: NIL_KEY }
     for (const slot of targetDecl.fields) {
       const own = sourceDecl.fields.find((f) => f.name === slot.name)
-      const found = own === undefined ? undefined : inner(fieldValueType(own), fieldValueType(slot), slot.name, fieldOrigins(origins, slot.name, decls))
+      const found = own === undefined ? undefined : yield* inner(fieldValueType(own), fieldValueType(slot), slot.name, fieldOrigins(origins, slot.name, decls))
       if (found !== undefined) return found
     }
     return undefined
@@ -1135,28 +1146,28 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     const a = elems(src, count) ?? []
     const b = elems(dst, count) ?? []
     for (let i = 0; i < Math.min(a.length, b.length); i++) {
-      const found = inner(a[i] as TsirType, b[i] as TsirType, "[]", elementOrigins(origins, src.k === "tuple" ? i : undefined, a[i] as TsirType, decls))
+      const found = yield* inner(a[i] as TsirType, b[i] as TsirType, "[]", elementOrigins(origins, src.k === "tuple" ? i : undefined, a[i] as TsirType, decls))
       if (found !== undefined) return found
     }
     return undefined
   }
   if (src.k === "map" && dst.k === "map") {
     const entries = elementOrigins(origins, undefined, { k: "tuple", elems: [src.key, src.value], readonly: false }, decls)
-    return inner(src.key, dst.key, "(key)") ?? inner(src.value, dst.value, "(value)", elementOrigins(entries, 1, src.value, decls))
+    return (yield* inner(src.key, dst.key, "(key)")) ?? (yield* inner(src.value, dst.value, "(value)", elementOrigins(entries, 1, src.value, decls)))
   }
-  if (src.k === "set" && dst.k === "set") return inner(src.elem, dst.elem, "(element)")
+  if (src.k === "set" && dst.k === "set") return yield* inner(src.elem, dst.elem, "(element)")
   if (src.k === "fn" && dst.k === "fn") {
     // The place's caller passes its arguments to the value's parameters (a rest parameter aligned by element, T-CHK-25).
     // Those are the types of the value's own function, which reads the argument at them.
     for (const pair of alignFunctionParams(src, dst)) {
-      const found = inner(pair.dst, pair.src, pair.label, undefined, false)
+      const found = yield* inner(pair.dst, pair.src, pair.label, undefined, false)
       if (found !== undefined) return found
     }
-    return inner(src.result, dst.result, "(result)", resultOrigins(origins, src.result, decls))
+    return yield* inner(src.result, dst.result, "(result)", resultOrigins(origins, src.result, decls))
   }
   if (src.k === "lib" && dst.k === "lib" && src.model === dst.model) {
     for (let i = 0; i < Math.min(src.args.length, dst.args.length); i++) {
-      const found = inner(src.args[i] as TsirType, dst.args[i] as TsirType, `(type argument ${i + 1})`)
+      const found = yield* inner(src.args[i] as TsirType, dst.args[i] as TsirType, `(type argument ${i + 1})`)
       if (found !== undefined) return found
     }
   }
@@ -1273,10 +1284,11 @@ function keysOfType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): K
   const met = new Set<object>()
   let any = false
   let fn = false
-  const walk = (part: TsirType): void => {
-    if (metAgain(part, met)) return
+  const open = [type]
+  for (let part = open.pop(); part !== undefined; part = open.pop()) {
+    if (metAgain(part, met)) continue
     if (part.k === "ref") {
-      if (seen.has(part.decl)) return
+      if (seen.has(part.decl)) continue
       seen.add(part.decl)
       const decl = decls.get(part.decl)
       for (const field of decl?.k === "record" ? allFields(decl) : []) {
@@ -1287,9 +1299,8 @@ function keysOfType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): K
     }
     if (part.k === "opaque" || isUnknownType(part)) any = true
     if (part.k === "fn") fn = true
-    for (const inner of partsOf(part, decls)) walk(inner)
+    pushAll(open, partsOf(part, decls))
   }
-  walk(type)
   return { loose, tight, any, fn }
 }
 
@@ -1600,17 +1611,18 @@ function partsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): read
 export function holdsOpenRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
   const seen = new Set<string>()
   const met = new Set<object>()
-  const holds = (part: TsirType): boolean => {
-    if (metAgain(part, met)) return false
+  const open = [type]
+  for (let part = open.pop(); part !== undefined; part = open.pop()) {
+    if (metAgain(part, met)) continue
     if (part.k === "ref") {
-      if (seen.has(part.decl)) return false
+      if (seen.has(part.decl)) continue
       seen.add(part.decl)
       const decl = decls.get(part.decl)
       if (decl?.k === "record" && !decl.exact) return true
     }
-    return partsOf(part, decls).some(holds)
+    pushAll(open, partsOf(part, decls))
   }
-  return holds(type)
+  return false
 }
 
 /** The declared types of the locals of a body: its parameters, its bindings and those of its lambdas. */
@@ -1637,7 +1649,7 @@ export function localTypes(params: TsirFunction["params"], visit: (visitor: Tsir
  * open record (T-P6-178, `lower/expr.ts` `atOpenRecord`, `wholeAtOpenRecord`) and are none. */
 function narrowedOpenRecord(expr: TsirExpr, locals: Pick<ReadonlyMap<string, TsirType>, "get">, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
   for (const stored of storedTypes(expr, locals, decls)) {
-    const open = narrowedPart(stored, expr.type, decls, new RelatedPairs())
+    const open = walked(narrowedPart(stored, expr.type, decls, new RelatedPairs()))
     if (open !== undefined) return open
   }
   return undefined
@@ -1663,21 +1675,23 @@ interface KeyClaim {
   readonly says: "left out" | "valued"
 }
 
-function keyClaim(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean, pairs: RelatedPairs = new RelatedPairs()): KeyClaim | undefined {
+const keyClaim = (stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean): KeyClaim | undefined => walked(keyClaimed(stored, read, decls, deep, new RelatedPairs()))
+
+function* keyClaimed(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean, pairs: RelatedPairs): Walk<KeyClaim | undefined> {
   const own = recordMemberType(stored, decls) ?? presentPart(stored, decls)
   const to = recordMemberType(read, decls) ?? presentPart(read, decls)
   if (typeKey(own) === typeKey(to) || !pairs.firstVisit(own, to)) return undefined
-  const inside = (parts: readonly (readonly [TsirType, TsirType | undefined])[]): KeyClaim | undefined => {
+  const inside = function* (parts: readonly (readonly [TsirType, TsirType | undefined])[]): Walk<KeyClaim | undefined> {
     for (const [a, b] of deep ? parts : []) {
-      const found = b === undefined ? undefined : keyClaim(a, b, decls, deep, pairs)
+      const found = b === undefined ? undefined : yield* deeper(keyClaimed(a, b, decls, deep, pairs))
       if (found !== undefined) return found
     }
     return undefined
   }
   if (own.k !== "ref" || to.k !== "ref") {
-    if (own.k === "array" && to.k === "tuple") return inside(to.elems.map((elem) => [own.elem, elem]))
+    if (own.k === "array" && to.k === "tuple") return yield* inside(to.elems.map((elem) => [own.elem, elem]))
     const into = own.k === to.k ? partsOf(to, decls) : []
-    return inside(own.k === to.k ? partsOf(own, decls).map((part, i) => [part, into[i]]) : [])
+    return yield* inside(own.k === to.k ? partsOf(own, decls).map((part, i) => [part, into[i]]) : [])
   }
   const union = decls.get(own.decl)
   const held = recordsOf(own, decls)
@@ -1689,7 +1703,7 @@ function keyClaim(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, T
       const field = fields.find((f) => f.name === slot.name)
       if (field === undefined) return { key: slot.name, says: "left out" }
       if (!deep && field.optional && field.admitsUndefined !== true && (slot.admitsUndefined === true || isUnknownType(slot.type))) return { key: slot.name, says: "valued" }
-      const found = inside([[fieldValueType(slot), fieldValueType(field)]])
+      const found = yield* inside([[fieldValueType(slot), fieldValueType(field)]])
       if (found !== undefined) return found
     }
   }
@@ -1720,13 +1734,13 @@ function keepsItsKeys(expr: TsirExpr, to: TsirType, ctx: Exactness): boolean {
 }
 
 /** `narrowedOpenRecord` for one pair of its walk: the type a place is declared at, and the type it is read at. */
-function narrowedPart(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): RecordTypeDecl | undefined {
+function* narrowedPart(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): Walk<RecordTypeDecl | undefined> {
   const own = presentPart(stored, decls)
   const to = presentPart(read, decls)
   if (typeKey(own) === typeKey(to) || !pairs.firstVisit(own, to)) return undefined
-  const first = (parts: readonly (readonly [TsirType, TsirType])[]): RecordTypeDecl | undefined => {
+  const first = function* (parts: readonly (readonly [TsirType, TsirType])[]): Walk<RecordTypeDecl | undefined> {
     for (const [a, b] of parts) {
-      const found = narrowedPart(a, b, decls, pairs)
+      const found = yield* deeper(narrowedPart(a, b, decls, pairs))
       if (found !== undefined) return found
     }
     return undefined
@@ -1735,18 +1749,18 @@ function narrowedPart(stored: TsirType, read: TsirType, decls: ReadonlyMap<strin
     // The record of a union of primitive members is what a record is read from.
     const [held, into] = [own, to].map((side) => recordOf(recordMemberType(side, decls), decls) ?? decls.get(side.decl))
     if (held === undefined || into === undefined || held.id === into.id) return undefined
-    if (into.k === "union") return first(variantInjections(held, into, decls).map(([a, b]) => [{ k: "ref", decl: a.id }, { k: "ref", decl: b.id }]))
+    if (into.k === "union") return yield* first(variantInjections(held, into, decls).map(([a, b]) => [{ k: "ref", decl: a.id }, { k: "ref", decl: b.id }]))
     if (into.k !== "record") return undefined
-    if (held.k === "union") return first(variantInjections(into, held, decls).map(([a, b]) => [{ k: "ref", decl: b.id }, { k: "ref", decl: a.id }]))
+    if (held.k === "union") return yield* first(variantInjections(into, held, decls).map(([a, b]) => [{ k: "ref", decl: b.id }, { k: "ref", decl: a.id }]))
     if (held.k !== "record") return undefined
     if (!held.exact) return held
-    return first(held.fields.flatMap((field) => into.fields.filter((slot) => slot.name === field.name).map((slot) => [field.type, slot.type] as const)))
+    return yield* first(held.fields.flatMap((field) => into.fields.filter((slot) => slot.name === field.name).map((slot) => [field.type, slot.type] as const)))
   }
-  if (own.k === "array" && to.k === "tuple") return first(to.elems.map((elem) => [own.elem, elem] as const))
+  if (own.k === "array" && to.k === "tuple") return yield* first(to.elems.map((elem) => [own.elem, elem] as const))
   // Any other two types of one shape: part by part.
   if (own.k !== to.k || own.k === "ref") return undefined
   const into = partsOf(to, decls)
-  return first(partsOf(own, decls).flatMap((part, i) => (into[i] === undefined ? [] : [[part, into[i]] as const])))
+  return yield* first(partsOf(own, decls).flatMap((part, i) => (into[i] === undefined ? [] : [[part, into[i]] as const])))
 }
 
 /** The open record (records with no tag, T-P6-160) a value of `type` is, absent or not, alone or beside primitives. */
@@ -1946,7 +1960,7 @@ export function analyzeExactness(
         const open = narrowedOpenRecord(expr, locals, decls)
         if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6, T-P6-160)`)
         for (const [from, to] of holdsOpen ? retypedParts(expr, locals, known) : []) {
-          const claimed = nonRecordPart(from, to, known, new RelatedPairs(true), [typeOrigin(from, known)], false)
+          const claimed = walked(nonRecordPart(from, to, known, new RelatedPairs(true), [typeOrigin(from, known)], false))
           if (claimed !== undefined) report(`${describeValue(expr)} is read as ${describeType(to, decls)}${claimed.path === "" ? "" : ` at \`${claimed.path}\``}: ${NIL_KEY_REASON}; nothing checks that the value has no such key`)
         }
         const nil = nilKeyBuilt(expr, known)

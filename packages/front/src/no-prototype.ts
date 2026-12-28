@@ -22,6 +22,7 @@ import { builtinCallOf, canonicalModelId, isDateValueType } from "@ts-lean/tsir/
 import type { ReachedByName } from "./foreign-writes.ts"
 import type { LateRefusal } from "./lower/module.ts"
 import { effectOnlyCalls } from "./registry/effect.ts"
+import { partsDeclared, partsWithin } from "./unknown-holders.ts"
 import { writeCallOf } from "./value-sources.ts"
 
 /** `k in v` of an `unknown` value (`lowerInOfUnknown`): the object is the first operand. */
@@ -166,52 +167,57 @@ class Ways {
 
   /** Can a value of `type` be, or hold, a plain object with string keys or an `unknown` value? A part that several paths lead to
    * is asked about once (T-P6-382): a first `true` ends the walk. */
-  #canHold(type: TsirType, met: Set<string | object>): boolean {
-    if (metAgain(type, met)) return false
-    const holds = (t: TsirType): boolean => this.#canHold(t, met)
-    switch (type.k) {
-      case "num":
-      case "bigint":
-      case "str":
-      case "bool":
-      case "undef":
-      case "null":
-      case "void":
-      case "lit":
-      // A function: what it answers is in the answers of the calls of it.
-      case "fn":
-        return false
-      case "array":
-      case "set":
-        return holds(type.elem)
-      case "tuple":
-        return type.elems.some(holds)
-      case "option":
-        return holds(type.some)
-      case "map":
-        return type.plain === true || holds(type.key) || holds(type.value)
-      case "ref": {
-        if (met.has(type.decl)) return false
-        met.add(type.decl)
-        const resolved = this.#types.resolve(type)
-        if (resolved.k !== "decl") return resolved.k === "unresolved" || holds(resolved.ty)
-        const { decl } = resolved
-        if (decl.k === "record") return decl.fields.some((field) => holds(field.type))
-        if (decl.k === "union") return decl.variants.some((variant) => holds({ k: "ref", decl: variant.record }))
-        return decl.k === "typeofUnion" && decl.members.some(holds)
+  #canHold(type: TsirType): boolean {
+    const met = new Set<string | object>()
+    // What waits is in a list, so a chain of declarations may be as long as the program is.
+    const open = [type]
+    for (let at = open.pop(); at !== undefined; at = open.pop()) {
+      if (metAgain(at, met)) continue
+      switch (at.k) {
+        case "num":
+        case "bigint":
+        case "str":
+        case "bool":
+        case "undef":
+        case "null":
+        case "void":
+        case "lit":
+        // A function: what it answers is in the answers of the calls of it.
+        case "fn":
+          break
+        case "array":
+        case "set":
+        case "tuple":
+        case "option":
+          pushAll(open, partsWithin(at))
+          break
+        case "map":
+          if (at.plain === true) return true
+          pushAll(open, partsWithin(at))
+          break
+        case "ref": {
+          if (met.has(at.decl)) break
+          met.add(at.decl)
+          const resolved = this.#types.resolve(at)
+          if (resolved.k === "unresolved") return true
+          pushAll(open, resolved.k === "decl" ? partsDeclared(resolved.decl) : [resolved.ty])
+          break
+        }
+        case "lib":
+          // A computation holds what it gives and what it fails with; what it needs is given to it by whoever runs it.
+          if (at.model === EFFECT) pushAll(open, at.args.slice(0, 2))
+          else if (at.model !== NEVER) return true
+          break
+        default:
+          // A library value of unknown make holds anything; a `Date` holds one number.
+          if (!isDateValueType(at)) return true
       }
-      case "lib":
-        // A computation holds what it gives and what it fails with; what it needs is given to it by whoever runs it.
-        if (type.model === EFFECT) return type.args.slice(0, 2).some(holds)
-        return type.model !== NEVER
-      default:
-        // A library value of unknown make holds anything; a `Date` holds one number.
-        return !isDateValueType(type)
     }
+    return false
   }
   #holds(type: TsirType): boolean {
     let known = this.#carries.get(type)
-    if (known === undefined) this.#carries.set(type, (known = this.#canHold(type, new Set())))
+    if (known === undefined) this.#carries.set(type, (known = this.#canHold(type)))
     return known
   }
 

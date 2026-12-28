@@ -23,6 +23,7 @@
  * Pure over TSIR: no checker, no `node:` import. */
 import { allFields, fieldValueType, recordsOf, unaliased, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
 import { alignFunctionParams } from "../flows.ts"
+import { deeper, walked, type Walk } from "../graph.ts"
 import type { TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeId } from "../schema.ts"
 import { metAgain, partsOfType, sharedTypeIdentity, typeKey } from "../shared-types.ts"
 import { isUnknownType } from "../unknown.ts"
@@ -347,7 +348,12 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
   class Unknown extends Error {}
   /** The parts of a holder, nothing when no part says anything. */
   const parts = (texts: readonly string[], text: (joined: string) => string): string => (texts.every((t) => t === "") ? "" : text(texts.join(",")))
-  const says = (t: TsirType, shown: boolean): string => {
+  const each = function* (types: readonly TsirType[], shown: boolean): Walk<readonly string[]> {
+    const texts: string[] = []
+    for (const t of types) texts.push(yield* says(t, shown))
+    return texts
+  }
+  const says = function* (t: TsirType, shown: boolean): Walk<string> {
     // A type that is written once (T-P6-382) is a variable of the signature, which shows nothing of it: its digest says it all, when each
     // of its parts can be said.
     const once = sharedTypeIdentity(t)
@@ -359,35 +365,35 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
       case "null":
         return shown ? "" : "null"
       case "tuple":
-        return t.elems.length === 0 ? "[]" : parts(t.elems.map((e) => says(e, shown)), (joined) => `[${joined}]`)
+        return t.elems.length === 0 ? "[]" : parts(yield* each(t.elems, shown), (joined) => `[${joined}]`)
       case "array":
-        return parts([says(t.elem, shown)], (joined) => `[${joined}]`)
+        return parts(yield* each([t.elem], shown), (joined) => `[${joined}]`)
       case "set":
-        return parts([says(t.elem, shown)], (joined) => `set[${joined}]`)
+        return parts(yield* each([t.elem], shown), (joined) => `set[${joined}]`)
       case "map": {
         // A key is a scalar today, which says nothing (a nil as a key is refused, `TSL-E205`); the test writes one that does.
-        const held = [says(t.key, shown), says(t.value, shown)]
+        const held = yield* each([t.key, t.value], shown)
         return t.plain === true ? `plain[${held.join(",")}]` : parts(held, (joined) => `map[${joined}]`)
       }
       case "option": {
-        const some = says(t.some, shown)
+        const some = yield* says(t.some, shown)
         return t.none === "null" && !shown ? `null[${some}]` : parts([some], (joined) => `option[${joined}]`)
       }
       case "fn": {
-        const held = [...t.params.map((p) => says(p, shown)), says(t.result, shown), t.throws === null ? "" : says(t.throws, shown)]
+        const held = [...(yield* each([...t.params, t.result], shown)), t.throws === null ? "" : yield* says(t.throws, shown)]
         return t.rest === true ? `rest[${held.join(",")}]` : parts(held, (joined) => `fn[${joined}]`)
       }
       case "lib":
-        return `${JSON.stringify(t.model)}[${t.args.map((arg) => says(arg, false)).join(",")}]`
+        return `${JSON.stringify(t.model)}[${(yield* each(t.args, false)).join(",")}]`
       case "opaque":
         return isDateValueType(t) || isRegExpValueType(t) || isUnknownType(t) ? "" : JSON.stringify(t.origin)
       case "ref":
-        return declared(t.decl)
+        return yield* deeper(declared(t.decl))
       default:
         return ""
     }
   }
-  const declared = (id: string): string => {
+  const declared = function* (id: string): Walk<string> {
     const known = met.get(id)
     if (known === null) return ""
     if (known !== undefined) {
@@ -398,38 +404,45 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
     met.set(id, mark)
     const decl = types.decl(id)
     if (decl === undefined) throw new Unknown()
-    const text = declarationSays(decl)
+    const text = yield* declarationSays(decl)
     if (text !== "") return `\n${mark}=\n${text}`
     met.set(id, null)
     return ""
   }
-  const declarationSays = (decl: TsirTypeDecl): string => {
+  const declarationSays = function* (decl: TsirTypeDecl): Walk<string> {
     switch (decl.k) {
       case "enum":
         return ""
       case "alias":
-        return says(decl.target, false)
+        return yield* says(decl.target, false)
       case "typeofUnion":
-        return parts(decl.members.map((m) => says(m, false)), (joined) => `[${joined}]`)
+        return parts(yield* each(decl.members, false), (joined) => `[${joined}]`)
       // The value of a union has its tag; the record of the variant, what else it says.
-      case "union":
-        return parts(decl.variants.map((v) => { const own = recordSays(v.record, decl.tagField); return own === "" ? "" : `${JSON.stringify(v.tag)}:${own}` }), (joined) => `{${joined}}`)
+      case "union": {
+        const variants: string[] = []
+        for (const v of decl.variants) {
+          const own = yield* recordSays(v.record, decl.tagField)
+          variants.push(own === "" ? "" : `${JSON.stringify(v.tag)}:${own}`)
+        }
+        return parts(variants, (joined) => `{${joined}}`)
+      }
       case "record":
-        return recordSays(decl.id, null)
+        return yield* recordSays(decl.id, null)
     }
   }
   /** `told`: the tag that the union the record is met in has. */
-  const recordSays = (id: string, told: string | null): string => {
+  const recordSays = function* (id: string, told: string | null): Walk<string> {
     const record = types.decl(id)
     const tags = record?.k === "record" ? tagsOf(record, types, told) : undefined
     if (record?.k !== "record" || tags === undefined) throw new Unknown()
-    const fields = record.fields.flatMap((f) => { const text = says(f.type, false); return text === "" ? [] : [`${JSON.stringify(f.name)}:${text}`] })
+    const texts = yield* each(record.fields.map((f) => f.type), false)
+    const fields = record.fields.flatMap((f, i) => (texts[i] === "" ? [] : [`${JSON.stringify(f.name)}:${texts[i]}`]))
     return tags.length + fields.length === 0 ? "" : `{${[...tags.map(tagText), ...fields].join(",")}}`
   }
   try {
     // Numbered in the order the text has them, so that what says nothing changes no number.
     const order = new Map<string, number>()
-    return says(type, true).replace(/\n(\d+)(=?)\n/g, (_, mark: string, given: string) => (again.has(mark) ? `#${order.get(mark) ?? order.set(mark, order.size).get(mark)!}${given}` : ""))
+    return walked(says(type, true)).replace(/\n(\d+)(=?)\n/g, (_, mark: string, given: string) => (again.has(mark) ? `#${order.get(mark) ?? order.set(mark, order.size).get(mark)!}${given}` : ""))
   } catch (error) {
     if (error instanceof Unknown) return undefined
     throw error
@@ -600,13 +613,26 @@ interface Given {
  * whatever `x` is. It is the question `TSL-E305` asks at a flow site (`missingOnWidening` of the front end); an operand of an external
  * lands at none, but for those of `parameterTypes`. A required key counts as an optional one: a predicate claims it
  * (`xs.findLast((x): x is W => true)`). So does a constant of `to`, the tag of a union among them: the result says it, whatever the value holds. A type of which nothing is known is refused by what it says ({@link told}). */
-function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<string> = new Set()): boolean {
+function mayGainKey(given: Given, to: TsirType, types: TypeTable): boolean {
+  const seen = new Set<string>()
+  // What is still to ask stands in a list, so a chain of declarations may be as long as the program is.
+  const open: (readonly [Given, TsirType])[] = [[given, to]]
+  const later = (part: Given, at: TsirType): false => {
+    open.push([part, at])
+    return false
+  }
+  for (let next = open.pop(); next !== undefined; next = open.pop()) if (gainsKey(...next, types, seen, later)) return true
+  return false
+}
+
+/** {@link mayGainKey} of the value itself. `later` takes the parts that are to be asked too, and answers nothing yet. */
+function gainsKey(given: Given, to: TsirType, types: TypeTable, seen: Set<string>, later: (part: Given, at: TsirType) => false): boolean {
   const [from, into] = [types.resolve(given.type), types.resolve(to)]
   if (from.k === "unresolved" || into.k === "unresolved") return false
   const [src, dst] = [from.ty, into.ty]
-  const again = (type: TsirType, at: TsirType, expr?: TsirExpr): boolean => mayGainKey({ type, ...(expr === undefined ? {} : { expr }) }, at, types, seen)
-  if (src.k === "option") return mayGainKey({ ...given, type: src.some }, dst, types, seen)
-  if (dst.k === "option") return mayGainKey(given, dst.some, types, seen)
+  const again = (type: TsirType, at: TsirType, expr?: TsirExpr): boolean => later({ type, ...(expr === undefined ? {} : { expr }) }, at)
+  if (src.k === "option") return later({ ...given, type: src.some }, dst)
+  if (dst.k === "option") return later(given, dst.some)
   const written = given.expr?.k === "object" || given.expr?.k === "array" ? given.expr : undefined
   if (written === undefined) {
     if (sameType(src, dst)) return false
@@ -614,7 +640,7 @@ function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<stri
     if (seen.has(pair)) return false
     seen.add(pair)
   }
-  if (into.k === "decl" && into.decl.k === "typeofUnion") return into.decl.members.some((member) => mayGainKey(given, member, types, seen))
+  if (into.k === "decl" && into.decl.k === "typeofUnion") return into.decl.members.some((member) => later(given, member))
   if (from.k === "decl") {
     if (from.decl.k === "enum") return false
     if (from.decl.k === "typeofUnion") return from.decl.members.some((member) => again(member, dst))

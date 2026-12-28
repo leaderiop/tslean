@@ -1,4 +1,4 @@
-import { exprParts, metAgain, typeTable, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { exprParts, metAgain, pushAll, typeTable, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { builtinCallOf, readsVoid } from "@ts-lean/tsir/builtins"
 import { withChildren } from "./program.ts"
@@ -253,34 +253,28 @@ export function atKnownVoids(modules: readonly TsirModule[]): readonly TsirModul
 }
 
 /** Is there a `void` in a value of type `type`? */
-export function holdsVoid(type: TsirType, decls: Decls, seen: Set<string> = new Set(), met: Set<object> = new Set()): boolean {
-  if (metAgain(type, met)) return false
-  const inside = (t: TsirType): boolean => holdsVoid(t, decls, seen, met)
-  switch (type.k) {
-    case "void":
-      return true
-    case "array": case "set":
-      return inside(type.elem)
-    case "tuple":
-      return type.elems.some(inside)
-    case "option":
-      return inside(type.some)
-    case "map":
-      return inside(type.value)
-    case "ref": {
-      if (seen.has(type.decl)) return false
-      seen.add(type.decl)
-      const resolved = typeTable(decls).resolve(type)
-      if (resolved.k === "type") return inside(resolved.ty)
-      if (resolved.k !== "decl") return false
-      const { decl } = resolved
-      if (decl.k === "record") return decl.fields.some((f) => inside(f.type))
-      if (decl.k === "typeofUnion") return decl.members.some(inside)
-      return decl.k === "union" && decl.variants.some((v) => inside({ k: "ref", decl: v.record }))
-    }
-    default:
-      return false
+export function holdsVoid(type: TsirType, decls: Decls): boolean {
+  const met = new Set<object | string>()
+  // What waits is in a list, so a chain of declarations may be as long as the program is.
+  const open = [type]
+  for (let at = open.pop(); at !== undefined; at = open.pop()) {
+    if (metAgain(at, met)) continue
+    if (at.k === "void") return true
+    if (at.k === "array" || at.k === "set") open.push(at.elem)
+    else if (at.k === "tuple") pushAll(open, at.elems)
+    else if (at.k === "option") open.push(at.some)
+    else if (at.k === "map") open.push(at.value)
+    if (at.k !== "ref" || met.has(at.decl)) continue
+    met.add(at.decl)
+    const resolved = typeTable(decls).resolve(at)
+    if (resolved.k === "type") open.push(resolved.ty)
+    if (resolved.k !== "decl") continue
+    const { decl } = resolved
+    if (decl.k === "record") pushAll(open, decl.fields.map((f) => f.type))
+    else if (decl.k === "typeofUnion") pushAll(open, decl.members)
+    else if (decl.k === "union") pushAll(open, decl.variants.map((v): TsirType => ({ k: "ref", decl: v.record })))
   }
+  return false
 }
 
 /** What is wrong with the read of a `void`, for a refusal. */

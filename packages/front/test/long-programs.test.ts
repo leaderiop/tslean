@@ -94,7 +94,30 @@ export const some = [all].filter((x): x is N => x !== null).length`,
   },
 }
 
+/** `n` types, each of which has the next one in a field, in `hold`; the last one has `end`. */
+const chain = (name: string, n: number, end = "{ readonly v: number }", hold = (next: string): string => next): string =>
+  lines(n, (i) => `export interface ${name}${i} { readonly next: ${i === n - 1 ? end : hold(`${name}${i + 1}`)}; readonly k: number }`)
+/** Two such chains of 2,000 types with the same fields, and `f`, which takes a value of the first one for one of the second. */
+const both = (use: string, end?: string, hold?: (next: string) => string): string => chain("A", 2000, end, hold) + chain("B", 2000, end, hold) + use
+const CONVERTED = "export const f = (x: A0): B0 => x"
+/** Walks from a type to the types its declaration names, each of which had overflowed by 2,000 of them (T-P6-476). */
+const CHAINS: Readonly<Record<string, { readonly of: string; readonly emits: number }>> = {
+  "a value of the one is one of the other": { of: both(CONVERTED), emits: 4002 },
+  "each in a list": { of: both(CONVERTED, undefined, (next) => `readonly ${next}[]`), emits: 4002 },
+  "each in a tuple": { of: both(CONVERTED, undefined, (next) => `readonly [${next}, number]`), emits: 4002 },
+  "each answered by a function": { of: both(CONVERTED, undefined, (next) => `() => ${next}`), emits: 4002 },
+  "claimed by a type predicate": { of: both("const is = (x: A0): x is B0 => x.k > 0\nexport const f = (x: A0): B0 | undefined => is(x) ? x : undefined"), emits: 4003 },
+  "claimed of the elements of a list": { of: both("const is = (x: A0): x is B0 => x.k > 0\nexport const f = (xs: readonly A0[]): readonly B0[] => xs.filter(is)"), emits: 4003 },
+  "copied by a library function to a list of the other": { of: both("export const f = (xs: readonly A0[]): readonly B0[] => Array.from<B0>(xs)"), emits: 4002 },
+  "the last one holds an `unknown` value": { of: `${chain("A", 2000, "{ readonly v: unknown }")}export const f = (x: A0): number => x.k`, emits: 2002 },
+}
+
 describe("long programs", () => {
+  it.each(Object.entries(CHAINS))("2,000 types in each other, %s: no walk needs a stack as deep", async (_, { of, emits }) => {
+    const outcomes = await outcomesOnOneMegabyte(written(of))
+    expect({ emitted: outcomes.filter((d) => d.status === "emitted").length, refused: outcomes.filter((d) => d.status === "refused") }).toEqual({ emitted: emits, refused: [] })
+  }, 120_000)
+
   it.each(Object.entries(DEEP))("%s: the run ends, and what Lean cannot take is refused at its name", async (_, { of, refused }) => {
     const outcomes = await outcomesOnOneMegabyte(written(of))
     expect(outcomes.length).toBeGreaterThan(1)
