@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 46 |
+| `claimed` | 45 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 12 |
-| `done` | 718 |
+| `done` | 719 |
 | `dropped` | 24 |
 | **total** | **1005** |
 
@@ -933,7 +933,7 @@ Sizes: S = 447, M = 405, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-457](phases/P6-generality/tasks/T-P6-457-roots-in-a-known-form.md) | `Object`, `Reflect` and the global object are harmless only in a form the scan knows in full; `const { keys } = Object` is accepted again | front | S | ★ | T-P6-321, T-P6-441, T-P6-449 |  | `done` | obj-O1 |
 | [T-P6-458](phases/P6-generality/tasks/T-P6-458-equal-recursive-types.md) | A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports | translate | M |  | T-P6-413 |  | `claimed` | obj-O5 |
 | [T-P6-459](phases/P6-generality/tasks/T-P6-459-left-out-without-a-word.md) | `analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it | evidence | S | ★ | — |  | `review` | obj-O7 |
-| [T-P6-460](phases/P6-generality/tasks/T-P6-460-a-refusal-of-the-landing-says-why.md) | Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-460](phases/P6-generality/tasks/T-P6-460-a-refusal-of-the-landing-says-why.md) | Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-461](phases/P6-generality/tasks/T-P6-461-function-through-two-keys.md) | Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time | front | M | ★ | T-P6-455, T-P6-457 |  | `claimed` | obj-O6 |
 | [T-P6-462](phases/P6-generality/tasks/T-P6-462-literal-at-a-union.md) | An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program | front | S |  | T-P6-438 |  | `claimed` | obj-O5 |
 | [T-P6-463](phases/P6-generality/tasks/T-P6-463-names-in-the-solvers-model.md) | `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug | smt | S |  | T-P6-448 |  | `review` | obj-O7 |
