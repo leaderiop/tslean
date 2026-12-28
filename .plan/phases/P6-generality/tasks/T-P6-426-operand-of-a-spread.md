@@ -43,6 +43,8 @@ touches:
   - "packages/translate/test/tuples.test.ts"
   - "packages/translate/test/fixtures/tuples/refused.ts"
   - "packages/translate/test/recorded/requests/translate/name-capture.json"
+  - "packages/translate/test/recorded/**"
+  - "spec/changes/CCR-EL-463.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
