@@ -80,3 +80,9 @@ Run on bee13f23a: accepted, `true` in Lean and `false` in Node. So is the mirror
 - Outputs: `node scripts/compare-outputs.mjs --base e335574f8 --head f060e9670` → 1 of 647 programs changed, `unsound-programs`, which has the new file `t451.ts`. In its recording each of the 1,897 outcomes and declarations of before is byte-identical. No accepted program is lost. `node scripts/record-tsir.mjs --check` → 430 recordings are what the front end gives.
 - Not run: the whole suites, the gate, `pnpm check`.
 - Next: review by a4acaf9379d5cf3d7, then a gate of its own. The trains read the same site: there `site.rule === "self" && site.path.endsWith(".l")` becomes `site.choosing === true`.
+
+### 2026-12-28T01:20Z · obj-O1-rev-430 · the review of a4acaf9379d5cf3d7, as reported to me: approved at f060e9670
+- 4,598 generated functions (ten neutral names, `l`, `a.l`, `.l`, `l.l`, `stmt[0].l`): 412 false on main, 0 on the head. Each name is accepted or refused exactly like `f` (1,194 compared). 56 functions that were right on main by chance are refused now, as the same ones named `f` always were.
+- Two entries of the search that stood on reading are run by the reviewer. `startsWith(`${name}__`)` in `module-init.ts`: 85 programs with a sibling `go__x` or `go__num`, the reader refused in all. An instance beside a written name (`f` at `number` and `f__num`, a class `C__num`): the generic is refused (TSL-E122), and no call reaches the wrong one.
+- The reviewer made no mutants and did not run the 7 mutants or the suites again. The code is that of f060e9670; only this file changed after it.
+- Next: a gate of its own.
