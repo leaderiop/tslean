@@ -26,7 +26,7 @@ touches:
   - "spec/components/013-tsl-report.md"
 kpis: []
 adrs: []
-evidence: ["commit 112d2309d", "commit 8f3bd3eb9", "commit 244c915b2"]
+evidence: []
 ccr: CCR-EL-470
 ---
 
