@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** The table of the gate before a merge (T-P6-385). It asks this repository which files there are; the runner is tested in the other files of the gate. */
 
@@ -62,9 +62,9 @@ describe("the table (T-P6-385)", () => {
       const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))
       expect(rows.length, step).toBe(1)
       const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
-      // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs.
+      // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs; the proofs also for one of the front end or the translator.
       if (step.startsWith("88") || step.startsWith("89")) {
-        expect(left.filter((file) => !/^(?:packages\/\w+\/src|lean)\//.test(file)), step).toEqual([])
+        expect(left.filter((file) => !(step.startsWith("88") ? /^(?:packages\/\w+\/src|lean)\// : /^(?:packages\/(?!front|translate)\w+\/src|lean)\//).test(file)), step).toEqual([])
         expect(rows[0]!.why, step).toContain("sentinel")
         continue
       }
@@ -116,6 +116,32 @@ describe("the table (T-P6-385)", () => {
     expect(names("fixtures/README.md")).toEqual([])
   })
 
+  it("the proofs about the foreign projects are asked for by the front end and the translator, not by a document (T-P6-494)", () => {
+    for (const file of ["packages/front/src/extract.ts", "packages/translate/src/convert.ts"]) {
+      const { check } = pick([file]).find(({ check: { name } }) => name === "generality-proofs")!
+      expect((check.run as string[][]).flat(), file).toContain("89-generality-proofs")
+      // Beside the others, and what it needs is built before it.
+      expect(["first" in check, "last" in check, "compiles" in check, check.builds], file).toEqual([false, false, false, true])
+    }
+    for (const file of ["docs/cli.md", "packages/front/test/a.test.ts"]) expect(names(file), file).not.toContain("generality-proofs")
+  })
+
+  it("a changed test file starts the rows that hold a list against the test files (red 987b2fbe8, T-P6-494)", () => {
+    for (const file of ["tests/mutation-incremental.test.ts", "packages/translate/test/a.test.ts", "features/a.steps.test.ts"]) expect(names(file), file).toContain("test-lists")
+    expect(names("scripts/gate.mjs")).not.toContain("test-lists")
+    const [command] = commandsOf("test-lists", "tests/mutation-incremental.test.ts")
+    expect(command).toContain("tests/run-check.test.ts")
+    const rows = new RegExp(command!.at(-1)!)
+    expect(command!.at(-2)).toBe("-t")
+    expect("a test file that starts Stryker, a ledger run, an enumeration or a DRT mutant run is listed, and every listed file does").toMatch(rows)
+  })
+
+  it("a row chosen by its name is there: vitest says nothing of a name that no test has", () => {
+    const has = (file: string, name: string): boolean => new RegExp(`\\b(?:it|test)(?:\\.each\\([^]*?\\))?\\("[^"\\n]*(?:${name})`).test(readFileSync(path.join(ROOT, file), "utf8"))
+    for (const [file, rows] of TEST_LISTERS) for (const row of rows) expect(has(file, row), `${file}: ${row}`).toBe(true)
+    expect(has("tests/run-check.test.ts", "no such row")).toBe(false)
+  })
+
   it("a pattern is the whole path: no other folder, no deeper one, no other character for a dot", () => {
     for (const file of ["old/packages/front/src/a.ts", "stryker.config.d/a.mjs", "tests-old/gate.test.ts", "fixtures/READMEXmd", "packages/front/srcs/a.ts"]) expect(unknownPaths([file]), file).toEqual([file])
   })
@@ -126,7 +152,7 @@ describe("the table (T-P6-385)", () => {
     expect(withCli).toContain("cli-suite")
     expect(withCli).not.toContain("digest")
     expect(withCli).not.toContain("cli-pins")
-    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "gate-readers", "smt-suite"])
+    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "test-lists", "gate-readers", "smt-suite"])
   })
 
   it("a check whose step builds what lean-build leaves out is marked: two such never build at once (T-P6-499)", () => {
@@ -145,7 +171,7 @@ describe("the table (T-P6-385)", () => {
   }
 
   it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
-    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "lean-build", "gate-readers", "cli-suite"])
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "cli-suite"])
     const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
     expect(suites.length).toBe(6)
     for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])

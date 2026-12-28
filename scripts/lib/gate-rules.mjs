@@ -10,6 +10,7 @@
  * - `run`: its commands, or a function that makes them of `{ paths, tasks, everything }`: the paths are those that asked for it, and
  *   `everything` says that one no row knows asked for all.
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
+ * - `last`: it judges what the others have written down, so it runs after them, when all are green (T-P6-494).
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27). The order of the
  *   checks, nothing else.
  * - `within`: another check that contains this one, so it does not run beside it.
@@ -119,6 +120,20 @@ export const RUN_UNDER_ANOTHER_NAME = new Map([
   ["gate-readers", "scripts/check-gate-readers.mjs"],
 ])
 
+/**
+ * The tests of long files that judge the other test files, by a list of them (T-P6-494; red 987b2fbe8: tests/run-check). By their names, which
+ * tests/gate-table.test.ts looks for. `scripts/check-gate-readers.mjs` is red when a test lists the test files and no check starts it.
+ */
+export const TEST_LISTERS = new Map([
+  ["tests/run-check.test.ts", ["every listed step and test file exists", "is listed, and every listed file does", "pins the local profile"]],
+  ["tests/check-plan.test.ts", ["no live text cites it"]],
+  ["tests/gate-readers.test.ts", ["each named reader is a test file", "each test file is run by a check of the gate"]],
+  ["tests/gate-table.test.ts", ["each named test file and check-step is there"]],
+  ["tests/stryker-lean-skip.test.ts", ["on the repository: a probe-only translate file is kept"]],
+  ["tests/recorded-tsir-shares.test.ts", ["each recording is one that is asked for"]],
+  ["tests/feature-runners.test.ts", ["each scenario of a feature that has a runner runs in exactly one file"]],
+])
+
 const readersOf = (table) => ({ paths }) => {
   const files = runnable([...new Set(table.filter(([pattern]) => paths.some((file) => matchesAny([pattern], file))).flatMap(([, tests]) => tests))])
   return files.length === 0 ? [] : [queued(vitest(...files))]
@@ -222,6 +237,11 @@ export const CHECKS = [
     run: [vitest("tests/suite-record.test.ts", "packages/front/test/receiver-mutation.test.ts", "packages/front/test/adapter-effect.test.ts", "packages/front/test/ownership-integration.test.ts", "-t", "names .plan/ or .tasks/ outside a comment|is set by no production source|enforcement has no switch")],
     why: "Single tests that read every source, in files too long to run whole here (red ffeb83b91 and c66ee8e08: suite-record; red f493a8ad4: receiver-mutation).",
   },
+  {
+    name: "test-lists", first: true, seconds: 10, when: ["tests/", "packages/*/test/", "features/"], reads: CODE,
+    run: [vitest(...TEST_LISTERS.keys(), "-t", [...TEST_LISTERS.values()].flat().join("|"))],
+    why: "The tests that hold a list against the test files there are, or against their text (red 987b2fbe8: a changed test file and tests/run-check).",
+  },
   // --- before the first Lean run ---
   {
     name: "lean-build", seconds: 50, when: ["lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/check-lean-axioms.mjs"], reads: ["packages/cli/src/lean/"],
@@ -275,7 +295,7 @@ export const CHECKS = [
     ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, GOLDENS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs"], `The committed census of the foreign projects is what the pipeline gives now. ${LEFT_TO_THE_SENTINEL}`],
-    ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/"], `The proofs about the foreign projects hold for what the pipeline emits now. ${LEFT_TO_THE_SENTINEL}`],
+    ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/", FRONT, TRANSLATE], `The proofs about the foreign projects hold for what the pipeline emits now (T-P6-461 would have landed without the five of tempo). ${LEFT_TO_THE_SENTINEL}`],
     ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, GOLDENS, ...FIRST_GOLDENS, "fixtures/corpus/", "fixtures/ownership/", "fixtures/test262/", "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
@@ -304,9 +324,9 @@ export const CHECKS = [
     why: "The proofs about what the first extractor emits, and the library they stand on. No other check runs them; the extractor and the programs have no rule and ask for everything.",
   },
   {
-    name: "gate-readers", seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
-    run: [["node", "scripts/check-gate-readers.mjs", "--any"]],
-    why: "Every recorded reader of a data file is one that this table chooses. The full check asks it again after its tests, with a record of each.",
+    name: "gate-readers", last: true, seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
+    run: ({ paths }) => [["node", "scripts/check-gate-readers.mjs", "--any", ...paths.filter((file) => file.endsWith(".test.ts") && existsSync(file))]],
+    why: "Every recorded reader of a data file is one that this table chooses, and so is every test that lists the test files. The suites before it have just measured the changed tests; what has no record yet it measures itself. The full check asks again, with a record of each.",
   },
   {
     name: "support-readers", seconds: 60, builds: true, when: ["packages/*/test/support/", "packages/drt/test/unknown-lean.ts"], reads: CODE,

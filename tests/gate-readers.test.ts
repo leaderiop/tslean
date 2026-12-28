@@ -4,7 +4,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
 import { testFiles } from "../scripts/lib/test-record.mjs"
-import { chosenFor, leftOut, NAMES_ONLY, speaksForTree } from "../scripts/check-gate-readers.mjs"
+import { chosenFor, leftOut, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
@@ -152,6 +152,52 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(from(null)).toBe(false)
     expect(speaksForTree({ commit: `${commit} with changes`, looks }, here, () => here)).toBe(false)
     expect(speaksForTree({ fits: true, commit: null, looks }, here, () => null)).toBe(true)
+  })
+
+  it("a changed test needs a record of this tree; one that can have none is named with its reason (T-P6-494)", () => {
+    const files = ["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts", "tests/d.test.ts", "tests/e.test.ts"]
+    const records = new Map([
+      ["tests/a.test.ts", { fits: true, none: null }],
+      ["tests/b.test.ts", { fits: true, none: "asked git about this repository" }],
+      ["tests/c.test.ts", { none: null }], // of another tree
+    ])
+    const never = new Map([["tests/e.test.ts", "it is in the list of known failures"]])
+    expect(unmeasured([...files, "tests/heavy.test.ts"], files, records, never)).toEqual({
+      missing: ["tests/c.test.ts", "tests/d.test.ts"],
+      excused: [["tests/b.test.ts", "asked git about this repository"], ["tests/e.test.ts", "it is in the list of known failures"], ["tests/heavy.test.ts", "no run of this check profile has it"]],
+    })
+    expect(unmeasured([], files, records)).toEqual({ missing: [], excused: [] })
+  })
+
+  it("the gate hands it the changed test files that are there, and nothing for a change that brings none", () => {
+    const { run } = CHECKS.find(({ name }) => name === "gate-readers")! as { run: (asked: { paths: string[] }) => string[][] }
+    const command = ["node", "scripts/check-gate-readers.mjs", "--any"]
+    expect(run({ paths: ["tests/gate.test.ts", "tests/gone.test.ts", "tests/support/gate-world.ts"] })).toEqual([[...command, "tests/gate.test.ts"]])
+    expect(run({ paths: ["scripts/lib/gate-rules.mjs"] })).toEqual([command])
+  })
+
+  it("says which row to change", () => {
+    expect(rowFor("stryker.config.gate.mjs")).toBe('the row "stryker.config*" of DATA_READERS')
+    expect(rowFor("spec/process/a.md")).toBe('the row "spec/process/" of DOCUMENT_READERS')
+    expect(rowFor("docs/cli.md")).toContain("a new row of DATA_READERS")
+  })
+
+  it("names a test that lists the test files and that no check starts when one of them changes (T-P6-494)", () => {
+    const tests = ["a", "b", "c", "d"].map((name) => `tests/${name}.test.ts`)
+    const smt = ["a", "b", "c"].map((name) => `packages/smt/test/${name}.test.ts`)
+    const files = [...tests, ...smt]
+    const left = (looks: string[], test = "tests/a.test.ts") => listers(files, read({ [test]: [test, ...looks] }))
+    expect(left([...tests, ...smt])).toEqual([{ test: "tests/a.test.ts", folders: ["tests", "packages/smt/test"] }])
+    expect(left(tests.slice(1, 3)), "two of the three others").toEqual([{ test: "tests/a.test.ts", folders: ["tests"] }])
+    expect(left(tests.slice(1, 2)), "one of the three others").toEqual([])
+    expect(left(smt, "packages/smt/test/a.test.ts"), "its own suite runs it").toEqual([])
+    expect(left(files, "tests/run-check.test.ts"), "it has a row").toEqual([])
+    const without = CHECKS.filter(({ name }) => name !== "test-lists")
+    expect(listers(files, read({ "tests/run-check.test.ts": tests }), { choose: (paths: string[]) => pick(paths, without) })).toEqual([{ test: "tests/run-check.test.ts", folders: ["tests"] }])
+    for (const [file, why] of LISTS_ELSEWHERE) {
+      expect(left(files, file), file).toEqual([])
+      expect([existsSync(path.join(ROOT, file)), why.length > 10], file).toEqual([true, true])
+    }
   })
 
   it("without records it says that it compared nothing, and is no failure", () => {

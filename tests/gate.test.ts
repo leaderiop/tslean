@@ -37,6 +37,18 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(lines.indexOf("start asks-lean")).toBeLessThan(lines.indexOf("end compiles-3"))
   })
 
+  it("runs what judges the records of the others after all of them, and not when one is red (T-P6-494)", () => {
+    const { dir, gate, ran } = world({ "a/x": "1", "last/x": "1" })
+    writeFileSync(path.join(dir, "red-a"), "")
+    expect(gate().status).toBe(1)
+    expect(started(ran())).not.toContain("judges")
+    rmSync(path.join(dir, "red-a"))
+    expect(gate().status).toBe(0)
+    const lines = ran()
+    expect(lines.indexOf("start judges")).toBeGreaterThan(lines.indexOf("end a"))
+    expect(lines).toContain("end a")
+  })
+
   it("stands in the queue with three checks at a time, and those that need no place there do not wait behind them", () => {
     const { gate, ran, after } = world({ "q/x": "1" })
     const together = ["queued-1", "queued-2", "queued-3", "free"]
@@ -118,7 +130,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "free", "made", "front-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "judges", "free", "made", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("all-shared")
