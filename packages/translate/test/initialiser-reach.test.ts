@@ -2,8 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, expect, it } from "vitest"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/index.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-OUT-16, T-P6-410: what the initialiser of a constant reaches while the module loads, through what it calls and passes on. */
 const dirs: string[] = []
@@ -27,7 +29,7 @@ it.each(Object.entries(PROGRAMS))("%s", async (_, [reached, source]) => {
   dirs.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
-  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   const { detail } = translate(program.modules).declarations.get("v:index.ts#C") as { readonly detail?: string }
   const said = /it reaches (`\w+`), declared after it in the module.*a ReferenceError(?:; (reached through `\w+`))?\)/.exec(detail ?? "")
   expect(said === null ? null : said.slice(1).filter((part) => part !== undefined).join("; ")).toBe(reached)
