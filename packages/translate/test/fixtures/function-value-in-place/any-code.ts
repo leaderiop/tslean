@@ -46,10 +46,9 @@ export function optionLeftOpen(hs: readonly Unary[], v: number): number {
   return r
 }
 
-const steps: readonly Unary[] = [increment]
-const steps2: readonly Unary[] = [increment, increment]
-
 export function prefixMapToRead(v: number): number {
+  const steps: readonly Unary[] = [increment]
+  const steps2: readonly Unary[] = [increment, increment]
   return applyAll(steps.map((g) => steps2[v] ?? g), v)
 }
 
