@@ -22,6 +22,7 @@ touches:
   - "packages/cli/src/pipeline/locate.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/axiom-audit.test.ts"
+  - "packages/cli/test/fixtures/lean/**"
   - "packages/cli/test/lean-audit.test.ts"
   - "packages/cli/test/missing-lean-import.test.ts"
   - "proof/TsLeanProofs/SimplifyPolicy.lean"
