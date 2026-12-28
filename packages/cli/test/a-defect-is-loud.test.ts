@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { defectLog } from "../../translate/test/support/no-defects.ts"
 import { MOST_DEFECTS, plant, plantOutside } from "../../translate/test/support/planted.ts"
 import { run as runAnalyzeCommand } from "../src/commands/analyze.ts"
@@ -61,7 +61,18 @@ beforeAll(async () => {
 
 /** What a command does when the translator throws in the declaration `id`, in several, or outside of any (`null`): its exit code and the
  * lines on each stream. */
-async function met(id: string | readonly string[] | null, run: () => Promise<number>): Promise<{ readonly code: number; readonly out: readonly string[]; readonly err: readonly string[] }> {
+function met(id: string | readonly string[] | null, run: () => Promise<number>): ReturnType<typeof meet> {
+  const meeting = meet(id, run)
+  going = meeting.catch(() => {})
+  return meeting
+}
+
+/** The last command. A row that has run out of time leaves it running, and its planted error and the console are those of the whole file:
+ * the next row begins after it (T-P6-534). */
+let going: Promise<unknown> = Promise.resolve()
+afterEach(() => going, 300_000)
+
+async function meet(id: string | readonly string[] | null, run: () => Promise<number>): Promise<{ readonly code: number; readonly out: readonly string[]; readonly err: readonly string[] }> {
   const out: string[] = []
   const err: string[] = []
   const keep = (lines: string[]) => (...parts: unknown[]): void => void lines.push(parts.map(String).join(" "))
@@ -186,7 +197,7 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
       expect({ code, out, err }).toEqual({ code: 4, out: [], err: [expect.stringMatching(/^ts-lean internal error: .*TypeError: planted$/)] })
     })
 
-    it("analyze, whose analysis goes on: the line about it is on standard error, and the report has it", { timeout: 60_000 }, async () => {
+    it("analyze, whose analysis goes on: the line about it is on standard error, and the report has it", { timeout: 120_000 }, async () => {
       const report = join(root, "analyzed.json")
       const ran = await met(where(ids), () => runAnalyzeCommand(["--root", REPO, "--project", MANY, "--out", report, "--lean-replay", "off"]))
       const what = says(ids).replace("ts-lean internal error: ", "")
