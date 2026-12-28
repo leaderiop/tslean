@@ -159,7 +159,7 @@
     {
       "id": "a:unwritten.SignatureHistory.1",
       "k": "external",
-      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the class `SignatureHistory` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, no code that is not verified writes what it is given. One write (`SignatureHistory.m = f`, `SignatureHistory.prototype.m = f`) breaks every claim about a declaration that calls a member of it",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the class `SignatureHistory` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, no code that is not verified writes what it is given. It is handed to `succeed` of the package effect, which is assumed not to write it; and to `use` of the package effect, which is assumed not to write it. One write (`SignatureHistory.m = f`, `SignatureHistory.prototype.m = f`) breaks every claim about a declaration that calls a member of it",
       "span": {
         "column": 35,
         "end": 1725,
