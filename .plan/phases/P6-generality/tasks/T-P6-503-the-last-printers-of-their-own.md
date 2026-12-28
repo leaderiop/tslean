@@ -3,9 +3,9 @@ id: T-P6-503
 title: "11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-28T13:53Z
 size: M
 priority: critical-path
 depends_on: [T-P6-427]
