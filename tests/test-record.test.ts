@@ -743,7 +743,7 @@ describe("the judgement", () => {
 })
 
 describe.runIf(linux)("whole measurements in a small repository", () => {
-  const settings = { isolate: false, pool: "threads", testTimeout: 30_000 }
+  const settings = { isolate: false, pool: "forks", testTimeout: 30_000 }
 
   it("a pattern that names one file, one that names none, and one that leaves files out", async () => {
     for (const name of ["a", "b", "c", "slow.b"]) put(`tests/${name}.test.ts`, "")
@@ -761,7 +761,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   beforeEach(() => {
     symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))
     put("package.json", '{ "type": "module" }\n')
-    put("vitest.config.ts", 'export default { test: { isolate: false, pool: "threads", projects: [{ test: { name: "unit", include: ["tests/*.test.ts"], exclude: [], testTimeout: 30000 } }] } }\n')
+    put("vitest.config.ts", 'export default { test: { isolate: false, pool: "forks", projects: [{ test: { name: "unit", include: ["tests/*.test.ts"], exclude: [], testTimeout: 30000 } }] } }\n')
     put("data/in.txt", "7\n")
     put("data/other.txt", "8\n")
     put("src/a.ts", 'import { b } from "./b.ts"\nexport const a = b\n')
@@ -772,6 +772,39 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     git("add", "-A")
     git("commit", "-qm", "1")
   })
+
+  it.each([["alone", () => null], ["under the tracer", () => tracer]] as const)("a test that never ends is ended at the limit, or when the check is stopped, with the worker that runs it: %s", async (_, traced) => {
+    test("hangs", '  fs.writeFileSync("../worker.pid", String(process.pid))\n  for (;;) {}')
+    const pid = path.join(root, "../worker.pid")
+    const ends = async (run: Promise<{ green: boolean }>) => {
+      expect(await run).toMatchObject({ green: false })
+      if (!existsSync(pid)) return false
+      const worker = Number(readFileSync(pid, "utf8"))
+      expect(worker).not.toBe(process.pid)
+      // The kernel needs a moment behind the signal.
+      try {
+        await vi.waitFor(() => expect(existsSync(`/proc/${worker}/exe`)).toBe(false), 10_000)
+      } finally {
+        rmSync(pid)
+        // It is this one, still in the folder of this test: a red row leaves no endless loop behind.
+        if (existsSync(`/proc/${worker}/exe`) && realpathSync(`/proc/${worker}/cwd`) === root) process.kill(worker, "SIGKILL")
+      }
+      return true
+    }
+    const alone = (how: object) => runAlone({ root, file: "tests/hangs.test.ts", settings, tracer: traced(), ...how })
+    // On a busy machine the test may not have begun at a short limit: that says nothing, and the next one is longer.
+    let shown = false
+    for (const limitMs of [3000, 12_000, 60_000]) {
+      shown = await ends(alone({ limitMs }))
+      if (shown) break
+    }
+    expect(shown).toBe(true)
+    const stop = new AbortController()
+    const run = alone({ signal: stop.signal })
+    await vi.waitFor(() => expect(existsSync(pid) && readFileSync(pid, "utf8")).toBeTruthy(), 60_000)
+    stop.abort()
+    expect(await ends(run)).toBe(true)
+  }, 180_000)
 
   it("the test, what it imports and what its child process reads are on the list, and nothing else of the repository's code", async () => {
     const temporary = path.join(dir, "temporary")

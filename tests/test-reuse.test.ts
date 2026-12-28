@@ -87,6 +87,9 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(readRecord(store, LEAF)).toBeNull()
     await one.settle(null)
     expect(readRecord(store, LEAF)).toBeNull()
+    // The process that ran it died: vitest reports the file as passed, with no test that ran.
+    await one.settle(green({ [LEAF]: { counts: { passed: 0, failed: 0, skipped: 1 } } }))
+    expect(readRecord(store, LEAF)).toBeNull()
     await one.settle(green())
     const two = await start(only)
     expect(two.vitest).toEqual([LEAF])
@@ -222,7 +225,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const line = (name: string) => `  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "${name}")\n  for (let turn = 0; turn < 200 && fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8").length < 3; turn++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)\n  expect(fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8")).toHaveLength(3)`
     for (const name of ["a", "b"]) test(`features/${name}.test.ts`, line(name))
     test(LEAF, line("u"))
-    put("vitest.config.ts", 'const of = (name, include) => ({ test: { name, include: [include], exclude: [], testTimeout: 30000 } })\nexport default { test: { isolate: false, pool: "threads", projects: [of("gherkin", "features/*.test.ts"), of("unit", "packages/p/test/leaf.test.ts")] } }\n')
+    put("vitest.config.ts", 'const of = (name, include) => ({ test: { name, include: [include], exclude: [], testTimeout: 30000 } })\nexport default { test: { isolate: false, pool: "forks", projects: [of("gherkin", "features/*.test.ts"), of("unit", "packages/p/test/leaf.test.ts")] } }\n')
     expect((await start({ jobs: 3 })).alone.size).toBe(3)
   })
 

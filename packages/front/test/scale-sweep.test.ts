@@ -50,8 +50,8 @@ interface Run {
 
 /** The CPU time of the calling thread in ms (`process.threadCpuUsage`: Node 23.9 and 22.19).
  * Unlike the wall clock it counts neither the time the thread waits for a core nor the time it waits for the checker
- * process, so other processes change it little; unlike `process.cpuUsage` it does not count the other test files vitest
- * runs in sibling threads of this process. An older runtime that `engines` still admits has only the wall clock. */
+ * process, so other processes change it little; unlike `process.cpuUsage` it does not count the threads V8
+ * uses to compile and to collect. An older runtime that `engines` still admits has only the wall clock. */
 const threadCpuUsage = (process as unknown as { readonly threadCpuUsage?: () => { readonly user: number; readonly system: number } }).threadCpuUsage
 const HAS_THREAD_CPU = typeof threadCpuUsage === "function"
 const threadCpu = (): number => {

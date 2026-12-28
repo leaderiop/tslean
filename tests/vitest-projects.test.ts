@@ -18,7 +18,9 @@ import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCL
  *  (e) every project of the RESOLVED config has an explicit testTimeout and hookTimeout, none of them
  *      vitest's 5000 ms default, and the TIMEOUTS table has exactly one entry per project (T-TRK-06);
  *  (f) every stress test exists, and it runs exactly as a unit file does: the project only names it (T-P6-376). With (b)+(c), a
- *      run that names no project has every test file once, and so do the two parts of a suite together.
+ *      run that names no project has every test file once, and so do the two parts of a suite together;
+ *  (g) no project runs on threads: the workers would share the memory of one process, and each child that a test starts would hold
+ *      them all up (T-P6-564). That holds for `unit` too: the checker of the front end is a child, which (d) does not see.
  */
 
 // Built from pieces so that this file does not match its own rule. The module counts where it is taken: the front end has its name in a list (T-P6-522).
@@ -139,6 +141,11 @@ describe("vitest project classification", () => {
     // Named so, but they sweep nothing and take seconds: they stay in the part every merge waits for. A new file joins one of the two lists.
     const ordinary = ["packages/front/test/comments-and-checker-panic.test.ts", "packages/translate/test/comments-and-checker-panic.test.ts"]
     expect(named).toEqual([...STRESS_TESTS, ...ordinary].sort())
+  })
+
+  it("(g) every project runs its files in processes, not in threads of one process", () => {
+    const pools = (config.test!.projects as { readonly test: { readonly name: string; readonly pool?: string } }[]).map(({ test }) => [test.name, test.pool ?? config.test!.pool])
+    expect(pools).toEqual(PROJECT_DEFINITIONS.map(({ name }) => [name, "forks"]))
   })
 
   it("(e) the TIMEOUTS table has a key for each project and no other", () => {

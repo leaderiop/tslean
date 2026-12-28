@@ -489,8 +489,7 @@ process.exit(9)
 
 // --- T-PS-18: the signal listener lives only as long as the pass needs it ---
 //
-// Every test runs a host in a child process (the test pool's worker threads
-// never install the listener: signals reach the main thread only).
+// Every test runs a host in a child process: its listeners are those of the pass alone, not also those of vitest's worker.
 
 describe("the spec pass's signal listener is installed only while the pass needs it (T-PS-18)", () => {
   it("installed while the directory exists, gone once the extraction has resolved: the host's listener counts are unchanged", async () => {

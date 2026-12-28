@@ -341,7 +341,7 @@ describe("a form the front end does not write", () => {
     expect(run.status).toBe(0)
   })
   it("emits every part of a concatenation in order, also when they are more than the arguments of a call", { timeout: 120000 }, () => {
-    // A plain Node process fails at about 126000 arguments; a thread of vitest has four times its stack.
+    // A plain Node process, as the workers of vitest are, fails at about 126000 arguments; a thread has four times its stack.
     const MANY = 600000
     expect(() => Math.max(...range(MANY))).toThrow(RangeError)
     const many = (parts: readonly TsirExpr[]): TsirExpr => e("strConcat", STR, { parts })

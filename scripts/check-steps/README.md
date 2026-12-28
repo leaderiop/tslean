@@ -63,8 +63,8 @@ All optional. Defaults are chosen for a shared 12-core machine.
 | Variable | Default | Effect |
 |---|---|---|
 | `TSL_VITEST_SERIAL=1` | off | Every vitest project runs its files one at a time (the behaviour before T-TRK-02). Use it to debug an order-dependent file. |
-| `TSL_VITEST_WORKERS` | `4`; an admitted run: its share of the cores (below) | Worker threads of the `unit` project (Lean-free files) and, unless `TSL_VITEST_SPAWN_WORKERS` differs, of the `spawning` project too: one shared pool. Clamped to 4–16. An admitted run lowers a larger value to its share. |
-| `TSL_VITEST_SPAWN_WORKERS` | same as `TSL_VITEST_WORKERS` | Worker threads of the `spawning` project (files that start lake, lean, the CLI or tsl-oracle). A different value is allowed, but vitest then runs the two projects one after the other (spawning first), which is slower: measured 425 s with 2 against 285 s shared at load 9. |
+| `TSL_VITEST_WORKERS` | `4`; an admitted run: its share of the cores (below) | Worker processes of the `unit` project (Lean-free files) and, unless `TSL_VITEST_SPAWN_WORKERS` differs, of the `spawning` project too: one shared pool. Clamped to 4–16. An admitted run lowers a larger value to its share. |
+| `TSL_VITEST_SPAWN_WORKERS` | same as `TSL_VITEST_WORKERS` | Worker processes of the `spawning` project (files that start lake, lean, the CLI or tsl-oracle). A different value is allowed, but vitest then runs the two projects one after the other (spawning first), which is slower: measured 425 s with 2 against 285 s shared at load 9. |
 | `TSL_CHECK_JOBS` | `min(4, cores/3)` | Width of the in-process pools (the `check(...)` fixtures of `run-check`, the 47 fixtures of step 14). `1` restores the serial loop. |
 | `TSL_SLOTS` | `floor(cores/4)`, at least 1 | Capacity of the machine-wide semaphore taken for the heavy phase of a partial run (`--step`, `--vitest-only`). The full check takes the one full slot of the heavy-run queue instead. `0` or a non-integer is rejected. |
 | `TSL_SLOT_WAIT_MIN` | `120` | Minutes the heavy phase waits for a slot before failing with exit 6 (the message names the holders). |

@@ -70,8 +70,7 @@ function topLevel(n: number): TsirModule {
 
 /** The CPU time of the calling thread in ms, where the runtime has it (`process.threadCpuUsage`: Node 23.9, also in the
  * Node 22 line; the 22.23 and 26.13 of this machine both have it). Unlike the wall clock it does not count the time the
- * thread waits for a core on a loaded machine; unlike `process.cpuUsage` it counts neither the
- * other test files vitest runs in sibling worker threads of the same process (`pool: "threads"`) nor V8's concurrent GC
+ * thread waits for a core on a loaded machine; unlike `process.cpuUsage` it does not count V8's concurrent GC
  * and compiler helper threads. Without it (an older runtime: `engines` admits Node 22.12) the ratio falls back to the wall
  * clock, still as a median of interleaved runs. */
 const threadCpuUsage = (process as unknown as { readonly threadCpuUsage?: () => { readonly user: number; readonly system: number } }).threadCpuUsage

@@ -26,9 +26,13 @@ import { STRESS_TESTS } from "./scripts/lib/stress-lane.mjs"
  * every test file is in exactly one project, and a file outside the list that
  * reaches a child-process API must be added to the list.
  *
- * `isolate: false` and `pool: "threads"` are kept everywhere. Scenario isolation
- * comes from WorldLive (fresh Ref per Scenario), not from vitest module isolation
- * (qadi measured this shape at 8s -> 1.1s); threads avoid the forks-pool IPC cost.
+ * `isolate: false` is kept everywhere. Scenario isolation comes from WorldLive (fresh Ref per Scenario), not from
+ * vitest module isolation (qadi measured this shape at 8s -> 1.1s).
+ *
+ * `pool: "forks"`: each worker is a process of its own (T-P6-564). As threads all workers share the memory of one process, 4.3 GB
+ * in a full check. To start a child copies the page tables of all of it, 0.45 s in place of 0.03 s, and every other worker stands
+ * still meanwhile. In a process `process.env.TZ` and `process.exitCode` are the worker's own and hold for its next files: take them
+ * back. Its stack is a quarter of a thread's, as large as that of the command line.
  */
 export const TEST_INCLUDE = ["features/**/*.steps.test.ts", "tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]
 export const GHERKIN_INCLUDE = ["features/**/*.steps.test.ts"]
@@ -654,7 +658,7 @@ const NO_DEFECTS = path.join(import.meta.dirname, "packages/translate/test/suppo
 export default defineConfig({
   test: {
     isolate: false,
-    pool: "threads",
+    pool: "forks",
     sequence: { sequencer: LongestFirstSequencer },
     projects: PROJECT_DEFINITIONS.map((definition) => ({
       extends: true,

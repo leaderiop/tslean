@@ -63,7 +63,7 @@ export const ALL = [DATA, LEAF, LEAN, GIT, PACKAGE]
 
 const write = () => {
   put("package.json", '{ "type": "module" }\n')
-  put("vitest.config.ts", 'export default { test: { isolate: false, pool: "threads", projects: [{ test: { name: "unit", include: ["packages/*/test/*.test.ts"], exclude: [], testTimeout: 30000, hookTimeout: 30000 } }] } }\n')
+  put("vitest.config.ts", 'export default { test: { isolate: false, pool: "forks", projects: [{ test: { name: "unit", include: ["packages/*/test/*.test.ts"], exclude: [], testTimeout: 30000, hookTimeout: 30000 } }] } }\n')
   put("node_modules/.pnpm/lock.yaml", "")
   put("node_modules/dep/package.json", '{ "name": "dep", "type": "module", "exports": "./index.js" }')
   put("node_modules/dep/index.js", "export const seven = 7\n")

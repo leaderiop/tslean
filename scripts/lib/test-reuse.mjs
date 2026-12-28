@@ -321,7 +321,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     settle: async (results) => {
       // Not red twice: a run alone is no measure for this file until it changes.
       for (const file of redAlone) {
-        if (results?.get(file)?.green !== true) continue
+        // A file whose worker died is "passed" in the report of vitest, without a test that ran.
+        if (results?.get(file)?.green !== true || !(results.get(file).counts.passed > 0)) continue
         writeRecord(directory, withInputs({ file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest", key: null, looks: [file], lists: [], ...declaredMark(file, declared) }, keyOf))
       }
       return red.map((file) => `${file} is red: it failed alone, see above`)

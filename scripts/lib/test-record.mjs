@@ -36,7 +36,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { harmSince, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
+import { harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -595,11 +595,21 @@ export function buildTracer(dir) {
 
 const HARD_LIMIT_MS = 30 * 60_000
 
-const finished = (command, args, options) =>
+/** The limit and `signal` end the whole tree: vitest's workers are processes (T-P6-564), and one whose test hangs would go on without the program that started it. */
+const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, ...options }) =>
   new Promise((resolve) => {
-    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, timeout: HARD_LIMIT_MS, killSignal: "SIGKILL" }, (error, stdout, stderr) =>
-      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() }))
+    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28 }, (error, stdout, stderr) => {
+      clearTimeout(timer)
+      signal?.removeEventListener("abort", end)
+      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() })
+    })
+    const end = () => {
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) killTree(child.pid)
+    }
+    const timer = setTimeout(end, limitMs)
     const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
+    if (signal?.aborted) end()
+    else signal?.addEventListener("abort", end, { once: true })
   })
 
 /**
@@ -609,7 +619,7 @@ const finished = (command, args, options) =>
  * and without them most of the time of a run is Lean. `wrap` puts a
  * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
  */
-export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal }) {
+export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal, limitMs }) {
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
   try {
     const log = path.join(own, "trace.log")
@@ -626,7 +636,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     const startedAt = Date.now()
     const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, "test-record-run.mjs"), file, JSON.stringify(settings)]
     const ended = noteLive(file, env[LIVE_DIR])
-    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
+    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, limitMs, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
     ended()
     let counts = null
     let retried = 0
