@@ -26,7 +26,7 @@ Cases:
 - T-P6-311 — Each assumption text has a counterexample test: the text must be false of the program that breaks the claim
 - T-P6-313 — The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write
 - T-P6-314 — The three scored libraries are compared with Node, and the report says how many declarations were
-- T-P6-578 — An answer of a TypeScript process that was ended from outside is no answer (critical path)
+- T-P6-578 — An answer of a TypeScript process that was ended from outside is no answer
 - T-P6-316 — Gate 0: no known false statement is open
 - T-P6-352 — The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement
 - T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws
