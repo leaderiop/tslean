@@ -96,9 +96,16 @@ export async function measureFile({ views, declared = DECLARED, ...options }) {
 /** The mark of a record that this file made, for one that is written without a measurement. */
 export const declaredMark = (file, declared = DECLARED) => (Object.hasOwn(declared, file) ? { declared: VERSION } : {})
 
-/** The list of a file that is declared with `reads`: every path that is there now, and every folder. Throws when a declared path is not there. */
-export function declaredList(root, tree, file, { reads }, env = process.env) {
-  const looks = new Set([...staticImports(tree, file), ...outside(), ...programs(root, env)])
+/** The files of the repository that vitest loads before each test file of a project (`setupFiles`), from its settings. A package among them is in every key. */
+const setupOf = (root, { setupFiles = [] } = {}) => [setupFiles].flat().map((name) => path.relative(root, path.resolve(root, name))).filter((name) => !name.startsWith("..") && existsSync(path.join(root, name)))
+
+/**
+ * The list of a file that is declared with `reads`: every path that is there now, and every folder; and what vitest loads for it by its `settings`, which no declaration
+ * has to name (T-P6-519). Throws when a declared path is not there.
+ */
+export function declaredList(root, tree, file, { reads }, env = process.env, settings = {}) {
+  const looks = new Set([file, ...setupOf(root, settings)].flatMap((loaded) => [...staticImports(tree, loaded)]))
+  for (const name of [...outside(), ...programs(root, env)]) looks.add(name)
   const lists = new Set([""])
   const whole = (dir) => {
     lists.add(dir)
@@ -228,7 +235,7 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const startedAt = Date.now()
   const before = worktree(root)
   const names = before.names("")
-  const list = declaredList(root, before, file, declared, env)
+  const list = declaredList(root, before, file, declared, env, settings)
   const inView = async (how, clock) => {
     const view = views.view(file, list, { alone: true, ...how })
     try {

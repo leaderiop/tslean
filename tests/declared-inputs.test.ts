@@ -128,6 +128,21 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(shape(await start(leaf)).vitest).toEqual([LEAF])
   })
 
+  it("has the setup files of the settings, with what they import, and no declaration names them (T-P6-519)", async () => {
+    const config = readFileSync(path.join(root, "vitest.config.ts"), "utf8")
+    const projects = config.split("exclude: []")
+    expect(projects.length, "each project has the same setup").toBeGreaterThan(1)
+    put("vitest.config.ts", projects.join('setupFiles: ["packages/q/setup.ts"], exclude: []'))
+    put("packages/q/setup.ts", 'import { afterEach } from "vitest"\nimport { hook } from "./hook.ts"\nafterEach(hook)\n')
+    put("packages/q/hook.ts", "export const hook = () => {}\n")
+    const how = at(DATA, list(FIXTURES))
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [DATA] })
+    expect(readRecord(store, DATA)?.looks).toEqual(expect.arrayContaining(["packages/q/setup.ts", "packages/q/hook.ts"]))
+    expect(shape(await start(how)).reused).toEqual([DATA])
+    put("packages/q/hook.ts", 'export const hook = () => { throw new Error("planted") }\n')
+    expect(shape(await start(how))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+  })
+
   it("holds the programs started by name: another git, also one that is found before the known one, makes the file run", async () => {
     const first = path.join(path.dirname(root), "first")
     mkdirSync(first)
