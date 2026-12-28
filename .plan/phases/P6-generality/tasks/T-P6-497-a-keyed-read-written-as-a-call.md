@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/fixtures/module-statements-proxy/**"
   - "packages/translate/test/module-statements.test.ts"
   - "packages/front/src/lower/syntax-shape.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/recorded/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/**"

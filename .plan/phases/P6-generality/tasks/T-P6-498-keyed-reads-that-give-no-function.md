@@ -3,9 +3,9 @@ id: T-P6-498
 title: "A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-28T13:18Z
 size: M
 priority: critical-path
 depends_on: [T-P6-461, T-P6-497]
@@ -15,11 +15,24 @@ touches:
   - "packages/front/src/lower/function-through-a-key.ts"
   - "packages/front/test/support/function-keys.ts"
   - "packages/front/test/function-through-a-key.test.ts"
+  - "packages/front/src/lower/visible-calls.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/keyed-reads.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/panic-survivors.test.ts"
+  - "packages/front/test/regexp-constants.test.ts"
+  - "packages/cli/src/tsl-c3.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/translate/test/recorded/**"
+  - "scripts/tsl-census-generality.mjs"
+  - "spec/components/013-tsl-report.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/**"
 kpis: [TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []
+ccr: CCR-EL-508
 ---
 
 # T-P6-498 — Reads under a key that can not give Function
@@ -85,3 +98,9 @@ The attack of a868d9042a7000864 broke the forms of "What looks sound" as they we
 - [ ] tempo is counted before and after (51 lost in each config, 28 lines bring them back)
 
 ## Handoff notes
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T13:18Z · obj-O6 · todo → claimed
+- The first slice, a stated condition with a filter for visible calls (CCR-EL-508, CCR-EL-509), is on `tsl/O6-keyed-reads-entry`, on top of T-P6-497 and T-P6-461. They are not done yet; the coordinator ordered that the three land together, with step 89 green. The claim comes late: the work began before it.
