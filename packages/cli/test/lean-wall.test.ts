@@ -53,7 +53,7 @@ const instead = (script: string): void => {
 }
 
 describe("the wall", () => {
-  it("shows only what it is given: no variable, no home, no temporary file of others, no service, no network, no process", () => {
+  it("shows only what it is given: no variable, no home, no temporary file of others, no service, no network, no process, no terminal", () => {
     const [shown, hidden] = [folder(), folder()]
     put(shown, { a: "A" })
     put(hidden, { b: "B" })
@@ -67,14 +67,17 @@ describe("the wall", () => {
       echo "net $(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ' | tr '\\n' ' ')"
       echo "keys $(cat /proc/keys | wc -c)"
       echo "pids $(ls /proc | grep -c '^[0-9]')"
+      read -r pid name state parent group session rest < /proc/self/stat; echo "session $session"
       echo "secret $(cat /proc/*/environ 2>/dev/null | tr '\\0' '\\n' | grep -c s3cret)"
       echo "a $(cat '${shown}/a') b $(cat '${hidden}/b' 2>/dev/null)"
       cd /; for each in *; do [ -d "$each" ] && (: > "$each/${name}"); done 2>/dev/null; ls -d /*/${name}`, { reads: [shown], env: { GIVEN: "1" } }).split("\n")
     expect(seen[0]).toMatch(/^env GIVEN HOME LANG (?:OLDPWD )?PATH PWD (?:SHLVL )?TMPDIR (?:_ )?$/)
     expect(seen.slice(1, 6)).toEqual(["home /home/build 0", "tmp 0", "run 0", "net lo ", "keys 0"])
     expect(Number(seen[6]!.split(" ")[1])).toBeLessThan(10)
+    // 0 is a session from outside: with it a program behind the wall could type into the terminal of the one who called.
+    expect(seen[7]).toMatch(/^session [1-9]/)
     // `/dev` and `/tmp` are of the wall alone, and gone with it.
-    expect(seen.slice(7)).toEqual(["secret 0", "a A b ", `/dev/${name}`, `/tmp/${name}`])
+    expect(seen.slice(8)).toEqual(["secret 0", "a A b ", `/dev/${name}`, `/tmp/${name}`])
     expect(["/dev", "/tmp"].filter((dir) => exists(`${dir}/${name}`))).toEqual([])
   })
 
