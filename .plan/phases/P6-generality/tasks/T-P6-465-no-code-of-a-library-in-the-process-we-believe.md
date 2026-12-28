@@ -47,6 +47,7 @@ touches:
   - "spec/README.md"
   - "spec/changes/CCR-EL-492.md"
   - "spec/components/013-tsl-report.md"
+  - "tests/blocking-calls-guard.test.ts"
   - "tests/pipe-11-lean-run.test.ts"
   - "tests/pipe-12-lean-scripts.test.ts"
   - "tests/step-record.test.ts"
