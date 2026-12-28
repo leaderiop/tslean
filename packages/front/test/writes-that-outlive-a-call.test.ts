@@ -18,7 +18,8 @@ let total = 0
 const cache: { n: number } = { n: 0 }
 const list: number[] = [0]
 `
-/** Name, and the body of a function of `x: number` that gives a number. */
+/** Name, and the body of a function of `x: number` that gives a number. The front end refuses each of them today, so these rows are no check
+ * of the flag (that is `tsir-walk.test.ts`): they turn red when one is let in without it. */
 const LEAKS = {
   aVariable: "total = total + x; return total",
   aVariableCompound: "total += x; return x",

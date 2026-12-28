@@ -310,6 +310,9 @@ limits: an `async` function that needs nearly the whole `--timeout` can be
 reported so beside a harmless timer (a longer `--timeout` ends that), and a
 block by an `unref()`ed timer is not seen while an `async` case waits. A module
 whose functions change its own state gets a fresh worker for each call.
+Known limit: nobody looks inside a function that the program declares and does
+not define (`declare function`, a package). When it keeps state between calls,
+later cases of the module may see it, and each case is not judged alone.
 
 `ts-lean drt` fails the gate for a module that leaves a runner fault: a
 divergence of kind `fault` whose reason names the message (EL-COMP-009 §8.3),
