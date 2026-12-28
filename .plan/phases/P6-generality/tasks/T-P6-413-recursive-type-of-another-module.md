@@ -170,6 +170,13 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 - **Steps** 12, 70, 82, 83, 84, 85, the typecheck and the registries, links and CCR checks: exit 0.
 - **Not run:** `pnpm check`, a whole package suite (it waits in the queue for the second landing), the DRT mutation run, Stryker.
 
+### 2026-12-28T00:20Z — obj-O1-rev-262 — second review, approved in code
+- **The loss is gone.** The two programs of the first review (H: `m.ts` calls `use.ts`, which has `import type` of a recursive type of `m.ts`; K: the type sits in a type of `use.ts`) are accepted whole and equal Node in real Lean. Both were accepted in part on main and refused on the earlier head.
+- **Tried besides:** five new programs on such a cycle, on this head and on 70b9315de: a recursive union, generics with a third module, a record of records, a type taken from a constant, a class of errors. Nothing that main accepts is refused here; what is new here (the union, a recursive record given to the other module) equals Node. A recursive interface with a field of a type taken from a constant (`(typeof KINDS)[number]`) stays refused `TSL-E118` in the other module, as on main.
+- **Read:** the front end is line for line that of the first review. In the translator a module of `Shapes.lean` comes after those that its types name, and `Shapes.lean` needs no other generated module. The changed assertions of `generic-recursive-interfaces` ask for more than before: the reference itself, and that each reference names an emitted declaration.
+- **Mutants:** 7 of this review in `program.ts` and `translation.ts`, all killed. Run: `types-of-a-module-cycle`, `generic-recursive-interfaces`, `cross-module-ref` and the DRT of the cycle, green.
+- **Not repeated:** compare-outputs, the censuses, `record-tsir --check` (numbers of obj-O5). **Open before the merge:** the suites of front, translate and cli in the queue, and the gate.
+
 ### 2026-12-28T00:33Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the second fixture folder of the front test, the recordings themselves, and the mutation scope, where the new source file goes.
 
