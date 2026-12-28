@@ -315,7 +315,9 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
     // The same fields under another name: one Lean type, so nothing is converted.
     expect(textOf(lines.join("\n"), "claimedSame").length).toBeLessThan(2000)
     expect(shapesOf(mod).length).toBeLessThan(300_000)
-    expect(lines.join("\n").length).toBeLessThan(440_000)
+    // Each codec of a record is about 41,000 characters: `Holder` has the structural one as well, for its string-keyed `rec` (T-P6-430).
+    expect(count(lines.join("\n"), "def encS_Record_Holder ")).toBe(1)
+    expect(lines.join("\n").length).toBeLessThan(480_000)
   })
 
   it("an alias in the group of a recursive record is read once, whatever its type repeats, and one that holds itself is not followed", () => {
