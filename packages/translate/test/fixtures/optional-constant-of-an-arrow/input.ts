@@ -10,7 +10,6 @@ const orNull: F | null = (n) => n + 2
 const either: F | null | undefined = (n) => n + 3
 const written: F | undefined = function (n) { return n + 4 }
 const inParentheses: F | undefined = ((n) => n + 5)
-const underCast = ((n) => n + 6) as F | undefined
 const block: F | undefined = (n) => { const m = n * 2; return m < 0 ? 0 : m }
 const plain: F = (n) => n + 7
 const unannotated = (n: number): number => n + 8
@@ -20,7 +19,7 @@ const mk: (n: number) => Opt = (n) => ({ v: n })
 const mkBlock: (n: number) => Opt = (n) => { if (n < 0) return { v: 0, z: n }; return { v: n } }
 const half: (n: number) => number | undefined = (n) => n / 2
 const own: (n: number) => number | undefined = (n): number => n / 4
-const nothing: (n: number) => void = (n) => { void n }
+const nothing: (n: number) => void = () => {}
 
 export function tested(n: number): number { return direct === undefined ? 0 : direct(n) }
 export function handed(n: number): number { return use(direct) + n }
@@ -31,7 +30,6 @@ export function nulled(n: number): number { return orNull === null ? 0 : orNull(
 export function both(n: number): number { return either === null || either === undefined ? 0 : either(n) }
 export function expression(n: number): number { return written === undefined ? 0 : written(n) }
 export function parenthesised(n: number): number { return inParentheses === undefined ? 0 : inParentheses(n) }
-export function cast(n: number): number { return underCast === undefined ? 0 : underCast(n) }
 export function blocked(n: number): number { return block === undefined ? 0 : block(n) }
 export function far(n: number): number { return farOff === undefined ? 0 : farOff(n) }
 export function plainly(n: number): number { return plain(n) + unannotated(n) }

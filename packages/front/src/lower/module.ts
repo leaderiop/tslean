@@ -66,10 +66,9 @@ function annotationOf(ctx: LowerContext, declaration: Node): TsirType | undefine
  * (`const mk: (n: number) => Opt = (n) => ({ v: n })`, T-P6-353), so that each `return` lands there; else the inferred one. A
  * declared `void` says nothing about the value. */
 function unannotatedResult(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const inferred = returnTypeAt(ctx, node)
   const parent = certain(() => ctx.adapter.parentOf(node))
   const declared = parent?.kind === SyntaxKind.VariableDeclaration ? annotationOf(ctx, parent) : undefined
-  return declared?.k !== "fn" || declared.result.k === "void" || "code" in inferred ? inferred : declared.result
+  return declared?.k !== "fn" || declared.result.k === "void" ? returnTypeAt(ctx, node) : declared.result
 }
 
 /** The inferred return type of a function-like node (its own signature's). */

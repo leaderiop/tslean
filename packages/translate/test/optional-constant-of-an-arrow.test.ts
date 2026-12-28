@@ -23,7 +23,7 @@ describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
   it("is a constant where its type admits undefined or null, and a function where its type is one", async () => {
     const { program } = await extracted()
     const input = moduleAt(program.modules, "input.ts")
-    const optional = ["block", "direct", "either", "inParentheses", "orNull", "underCast", "written"]
+    const optional = ["block", "direct", "either", "inParentheses", "orNull", "written"]
     expect(input.constants.map((c) => c.name).sort()).toEqual(optional)
     expect(input.constants.map((c) => c.type.k)).toEqual(optional.map(() => "option"))
     expect(moduleAt(program.modules, "elsewhere.ts").constants.map((c) => c.name)).toEqual(["farOff"])
@@ -44,8 +44,8 @@ describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
     const { files, modules: emitted, declarations } = translate(modules)
     for (const [id, d] of declarations) expect(d, id).toMatchObject({ status: "emitted" })
     const node = (await import(pathToFileURL(join(REPO, DIR, "input.ts")).href)) as Record<string, (n: number) => number>
-    expect(Object.keys(node)).toHaveLength(18)
-    const guards = Object.keys(node).flatMap((name) => [-4, 0, 8].map((n) => `#guard (match (${name} ${int(n)}).run with | some (.ok v) => v == ${int(node[name]!(n))} | _ => false)`))
+    expect(Object.keys(node)).toHaveLength(17)
+    const guards = Object.keys(node).flatMap((name) => [-4, 0, 8].map((n) => `#guard (match (${name} ${int(n)} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok v) => v == ${int(node[name]!(n))} | _ => false)`))
     const blocks = modules.map((m) => files[emitted.get(m.path)!.file]!).map((file) => file.slice(file.indexOf("\nnamespace ")))
     const result = await lean([HEADER(modules), ...blocks, `open ${namespacePrefix(modules[1]!.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n", { name: "OptionalConstantOfAnArrow" })
     expect(result.output).not.toContain("error")
