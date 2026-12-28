@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
@@ -36,7 +36,7 @@ ${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(
     *stops*) kill -STOP $$ ;;
     *sleeps*) sleep 1.5; echo "$ok" ;;
     *leaves*) sleep 0.6; exit 3 ;;
-    *answers-behind*) sleep 5 & echo "$ok"; exit 3 ;;
+    *answers-behind*) setsid sleep 5 & sleep 0.3; echo "$ok"; exit 3 ;;
     *answers-last*) echo "$ok"; exit 3 ;;
     *uses200*) spin 200; echo "$ok" ;;
     *dozes*) sleep 0.6; exit 3 ;;
@@ -366,10 +366,13 @@ describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-CO
       expect(await askHeld(["answers-last", "b"], budget)).toMatchObject({ answers: [{ k: "ok" }, { k: "ok" }], next: [{ k: "ok" }], restarts: 0 })
     }, 20000)
 
-    it("what it left behind has its pipe too: the wait for the rest has an end", async () => {
+    // In a group of its own, since the group of the oracle is ended with it.
+    it.runIf(readdirSync("/usr/bin").includes("setsid"))("what it left behind has its pipe too: the wait for the rest has an end", async () => {
       const from = performance.now()
       expect(await askHeld(["answers-behind", "b"])).toMatchObject({ answers: [{ k: "ok" }, { k: "crash" }], restarts: 1 })
-      expect(performance.now() - from).toBeLessThan(4500)
+      const took = performance.now() - from
+      expect(took, "nothing had the pipe").toBeGreaterThan(1900)
+      expect(took).toBeLessThan(4500)
     }, 20000)
   })
 
