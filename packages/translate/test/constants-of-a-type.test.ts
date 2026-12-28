@@ -36,7 +36,7 @@ describe("the constants of a type (T-P6-279)", () => {
 
   it("a constant that a type predicate says is read where the stored value has it, and is never made up", { timeout: 600000 }, async () => {
     const path = `${DIR}/claims.ts`
-    const { program, outcomes } = await recorded(`${DIR}/claims.json`)
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.claims.json`)
     expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
     const mod = program.modules.find((m) => m.path === path)!
     const names = functionsOf("claims")

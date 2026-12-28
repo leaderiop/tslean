@@ -1,4 +1,4 @@
 [
-  {"tsconfig":"packages/translate/test/fixtures/constants-of-a-type/claims.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constants-of-a-type/tsconfig.claims.json"},
   {"tsconfig":"packages/translate/test/fixtures/constants-of-a-type/tsconfig.json"}
 ]

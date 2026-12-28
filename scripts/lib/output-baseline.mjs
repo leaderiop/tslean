@@ -368,6 +368,8 @@ const NO_ANSWER = "no answer"
 function failureOf(stage, answer, limit) {
   if (answer.unfinished === true) return { failed: ENDLESS, words: `${stage} does not end within ${limit} s of processor time` }
   if (answer.died !== undefined) return { failed: NO_ANSWER, words: `${stage} ends its process (${answer.died})` }
+  // What else the translator made beside its own error is not looked at.
+  if (answer.defect === true) return { failed: NO_ANSWER, words: `${stage} gives an error of its own beside its result: ${answer.threw}` }
   if (answer.threw !== undefined) return { failed: answer.unsteady === true ? NO_ANSWER : THROWS, words: `${stage} throws ${answer.threw}` }
   return null
 }
@@ -450,6 +452,8 @@ async function outputsOf(side, programs, context) {
  * Compares the output of every program at `base` with that of the worktree at `root`, or of the commit `head`.
  * `stage` "front" or "translate" compares the output of one package only. A program of `notCompared` has a side with no answer, one of
  * `unfinished` does not end on either side: whether it changed is not known. One of `throwing` throws the same error on both sides.
+ * One of `added` has only the side after: `why` says in words what it gave in place of a result, or is null; `answered` is false when
+ * that is no answer, and `ended` is false when it has no end.
  */
 export async function compareOutputs({ root, base, head = null, filters = [], stage = null, parts, fresh = false, limits = LIMITS, hangs = hangsAfter, store = storeDirectory(), log = () => {} }) {
   const children = new Set()
@@ -500,7 +504,11 @@ export async function compareOutputs({ root, base, head = null, filters = [], st
     return {
       programs: now.length,
       changed,
-      added: now.filter((program) => !was.results.has(program)),
+      added: now.filter((program) => !was.results.has(program)).map((program) => {
+        const stages = context.stages.map((name) => is.results.get(program)[name])
+        const failure = stages.find(({ failed }) => failed !== undefined)
+        return { program, why: failure === undefined ? null : failureText(failure), answered: failure?.failed !== NO_ANSWER, ended: failure?.failed !== ENDLESS }
+      }),
       removed: old.filter((program) => !is.results.has(program)),
       notCompared,
       unfinished: failedOnBoth[ENDLESS],

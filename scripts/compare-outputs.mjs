@@ -18,10 +18,11 @@
  *
  * Exit 0: every program both sides have was compared, and none changed. 1: some did, each is listed. 3: none of those compared did,
  * but some do not end on either side, so nothing is known of them: compare them by hand. 2: no comparison, or one
- * that cannot be trusted: a stored result was wrong, or a program gave no answer on a side (its process died or hung twice, or it
- * threw two different errors). A program only one side has is counted as new or gone and is no change. One that throws
- * the same error on both sides was compared: the error is its answer. Whatever the exit code, each program that does not end or throws
- * is named. The last line is for the handoff.
+ * that cannot be trusted: a stored result was wrong, or a program gave no answer on a side (its process died or hung twice, it threw
+ * two different errors, or the translator gave an error of its own beside its result). A program only one side has is no change; a new
+ * one without an end is 3 and one without an answer 2, like the others. One that throws the same error on both sides was compared: the
+ * error is its answer. Whatever the exit code, each program that is new or gone, does not end or throws is named. The last line is for
+ * the handoff.
  */
 import os from "node:os"
 import { pathToFileURL } from "node:url"
@@ -84,10 +85,10 @@ const kindsOf = ({ parts }) => [...new Set(parts.map(({ kind }) => kind))]
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`
 
 /** What the command says to a script: the header names each code. */
-export function exitCode({ unlike, notCompared, changed, unfinished }) {
-  if (unlike.length + notCompared.length > 0) return 2
+export function exitCode({ unlike, notCompared, changed, added, unfinished }) {
+  if (unlike.length + notCompared.length > 0 || added.some(({ answered }) => !answered)) return 2
   if (changed.length > 0) return 1
-  return unfinished.length > 0 ? 3 : 0
+  return unfinished.length > 0 || added.some(({ ended }) => !ended) ? 3 : 0
 }
 
 export function report(result, { base, head, lines }) {
@@ -99,6 +100,8 @@ export function report(result, { base, head, lines }) {
   for (const { program, stage, before, after } of result.notCompared) out.push(`NOT COMPARED, no answer: ${program} (${stage})`, ...[["before", before], ["after", after]].map(([name, failure]) => short(`    ${name}: ${failure ?? "an answer"}`)))
   for (const { program, stage } of result.unfinished) out.push(`NOT COMPARED, no end on both sides: ${program} (${stage})`)
   for (const { program, stage } of result.throwing) out.push(`the same error on both sides, no output: ${program} (${stage})`)
+  for (const { program, why } of result.added) out.push(short(`new: ${program}${why === null ? "" : `, no output: ${why}`}`))
+  for (const program of result.removed) out.push(`gone: ${program}`)
   for (const program of result.unsteady) out.push(`not the same answer twice, not stored: ${program}`)
   for (const program of result.unlike) out.push(`THE STORE WAS WRONG, and is corrected: ${program}`)
   const count = (kind) => result.changed.filter((entry) => kindsOf(entry).includes(kind)).length

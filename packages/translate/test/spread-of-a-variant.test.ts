@@ -28,7 +28,7 @@ describe("the spread of a record whose type says the tag (T-P6-341)", () => {
   })
 
   it("the spread of a tagged union beside another property is refused, and says to test the tag first: Lean rejected the module", async () => {
-    const { program } = await recorded(`${DIR}/refused.json`)
+    const { program } = await recorded(`${DIR}/tsconfig.refused.json`)
     const refused = [...translate(program.modules).declarations].flatMap(([id, d]) => (d.status === "refused" ? [[id.slice(id.indexOf("#") + 1), d.code, d.detail]] : []))
     const why = "the spread of a value of the union `X` beside other properties has no emission: test its `a` first, and spread the variant"
     expect(refused).toEqual(["added", "annotated", "replaced", "retagged"].map((fn) => [fn, "TSL-E500", why]))

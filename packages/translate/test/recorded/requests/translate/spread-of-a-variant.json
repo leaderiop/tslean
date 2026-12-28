@@ -1,4 +1,4 @@
 [
-  {"tsconfig":"packages/translate/test/fixtures/spread-of-a-variant/refused.json"},
-  {"tsconfig":"packages/translate/test/fixtures/spread-of-a-variant/tsconfig.json"}
+  {"tsconfig":"packages/translate/test/fixtures/spread-of-a-variant/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/spread-of-a-variant/tsconfig.refused.json"}
 ]

@@ -122,34 +122,55 @@ function lines(result) {
 
 const keep = (text) => writeBlob(store, text)
 
+/** What this file does with a result, once the program has given it. An error in here is no answer of the program: the result it had would
+ * not be looked at, and the same error on both sides would read as the same answer. */
+function writing(work) {
+  try {
+    return work()
+  } catch (error) {
+    throw error instanceof Unknown ? error : new Unknown(`writing its result ends with ${error instanceof Error ? `${error.name}: ${error.message}` : typeof error}`)
+  }
+}
+
+/** An error the translator kept beside the rest of its result, which nobody looks at then. */
+class Defect {
+  constructor(error) {
+    this.error = error
+  }
+}
+
 const stages = {
   async front({ program: tsconfig }) {
     const { extractProgram } = await import(path.join(root, "packages/front/src/extract.ts"))
     const { toCanonicalJson, withContentHash } = await import(path.join(root, "packages/tsir/src/index.ts"))
     let opened = { errors: [], sourceFiles: [] }
     const { program, ...rest } = await extractProgram(tsconfig, { repoRoot: root, onLoaded: (project) => void (opened = project) })
-    const text = toCanonicalJson(program)
-    const tsir = text.includes(escapedRoot) ? toCanonicalJson(withContentHash(JSON.parse(neutral(text)))) : text
-    return {
-      text: keep(tsir),
-      outcome: keep(neutral(lines({ projectErrors: opened.errors, ...rest }).join("\n"))),
-      read: opened.sourceFiles.map((file) => path.relative(root, file.fileName)),
-    }
+    return writing(() => {
+      const text = toCanonicalJson(program)
+      const tsir = text.includes(escapedRoot) ? toCanonicalJson(withContentHash(JSON.parse(neutral(text)))) : text
+      return {
+        text: keep(tsir),
+        outcome: keep(neutral(lines({ projectErrors: opened.errors, ...rest }).join("\n"))),
+        read: opened.sourceFiles.map((file) => path.relative(root, file.fileName)),
+      }
+    })
   },
   async translate({ tsir }) {
     const { translate } = await import(path.join(root, "packages/translate/src/index.ts"))
     const { decodeTsirProgram } = await import(path.join(root, "packages/tsir/src/index.ts"))
     const { files, defects = [], ...rest } = translate(decodeTsirProgram(JSON.parse(readBlob(store, tsir))).modules)
     // An error of the translator itself is no answer to keep: it can depend on the stack that is left (T-P6-464).
-    if (defects.length > 0) throw defects[0].error
-    return { text: keep(spell(files)), outcome: keep(lines(rest).join("\n")) }
+    if (defects.length > 0) throw new Defect(defects[0].error)
+    return writing(() => ({ text: keep(spell(files)), outcome: keep(lines(rest).join("\n")) }))
   },
 }
 
 /** Anything can be thrown. */
 function failure(error) {
+  if (error instanceof Defect) return { ...failure(error.error), defect: true }
+  if (error instanceof Unknown) return { unknown: error.message }
   try {
-    return error instanceof Unknown ? { unknown: error.message } : { threw: neutral(spell(error)) }
+    return { threw: writing(() => neutral(spell(error))) }
   } catch (unknown) {
     return { unknown: unknown.message }
   }

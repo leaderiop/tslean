@@ -208,7 +208,23 @@ describe("what is reported", () => {
   it("a program only one side has is no change", async () => {
     fixture("fixtures/d", "d\n")
     rmSync(path.join(root, C), { recursive: true })
-    expect(await compare()).toMatchObject({ programs: 3, changed: [], added: ["fixtures/d/tsconfig.json"], removed: [`${C}/tsconfig.json`] })
+    const result = await compare()
+    expect(result).toMatchObject({ programs: 3, changed: [], added: [{ program: "fixtures/d/tsconfig.json", why: null }], removed: [`${C}/tsconfig.json`] })
+    expect(exitCode(result)).toBe(0)
+    expect(report(result, { base: "1", head: null, lines: 3 }).split("\n").slice(0, -1)).toEqual(["new: fixtures/d/tsconfig.json", `gone: ${C}/tsconfig.json`])
+  })
+
+  it.each([
+    ["dies", "die", 2, "front ends its process (its process ended with 7: )"],
+    ["has an error of the translator beside its result", "defect", 2, 'translate gives an error of its own beside its result: Error {"name":"Error","message":"a defect"}'],
+    ["has no end", "loop", 3, "front does not end within 0.5 s of processor time"],
+    ["throws", "throw", 0, 'front throws TypeError {"name":"TypeError","message":"no answer in <root>"}'],
+  ])("a new program that %s is named with what became of it (T-P6-562)", async (_what, how, code, why) => {
+    fixture("fixtures/d", `!${how}\n`)
+    const result = await compare({ filters: ["fixtures/d"], limits: { front: how === "loop" ? 0.5 : 30, translate: 30 } })
+    expect(result.added).toMatchObject([{ program: "fixtures/d/tsconfig.json", why }])
+    expect(exitCode(result)).toBe(code)
+    expect(report(result, { base: "1", head: null, lines: 3 }).split("\n")[0]).toBe(`new: fixtures/d/tsconfig.json, no output: ${why}`)
   })
 
   it("two commits, whatever the worktree holds", async () => {
@@ -447,9 +463,16 @@ describe("a result that cannot be trusted is not stored", () => {
     expect(await ran()).toEqual([0, 0])
   })
 
-  it("a translation with an error of the translator is no answer: the error is (T-P6-464)", async () => {
+  it("a translation with an error of the translator is not compared: what it made beside the error is not looked at (T-P6-562)", async () => {
+    const why = 'translate gives an error of its own beside its result: Error {"name":"Error","message":"a defect"}'
     edit(`${A}/input.ts`, "a cat", "!defect")
-    expect((await compare()).changed[0]?.parts.slice(-2).map(({ kind, name, to }) => [kind, name, to])).toEqual([["outcome", "translate", 'translate throws Error {"name":"Error","message":"a defect"}'], ["Lean", "translate", null]])
+    expect((await compare()).notCompared).toEqual([{ program: `${A}/tsconfig.json`, stage: "translate", before: null, after: why }])
+    commit()
+    // The outcome beside it changes, and nobody would say so.
+    edit("packages/translate/src/index.ts", "zero: -0", "zero: 0")
+    const result = await compare({ filters: [A] })
+    expect(result).toMatchObject({ changed: [], throwing: [], notCompared: [{ before: why, after: why }] })
+    expect(exitCode(result)).toBe(2)
   })
 
   const DIED = "front ends its process (its process ended with 7: )"
@@ -592,11 +615,12 @@ describe("the outcome holds every value in full", () => {
   const chain = (depth: number, end: string) => `(() => { let x = ${end}; for (let i = 0; i < ${depth}; i++) x = [x, x]; return x })()`
 
   it("a chain of 40 pairs has an end, is compared, and a change at its end is found (T-P6-562)", async () => {
+    const limits = { front: 5, translate: 5 }
     fixture(A, `!value ${chain(40, '"here"')}\n`)
     commit()
-    expect(await compare({ stage: "front", filters: [A] })).toMatchObject({ changed: [], unfinished: [] })
+    expect(await compare({ stage: "front", filters: [A], limits })).toMatchObject({ changed: [], unfinished: [] })
     fixture(A, `!value ${chain(40, '"gone"')}\n`)
-    const result = await compare({ stage: "front", filters: [A] })
+    const result = await compare({ stage: "front", filters: [A], limits })
     expect(result.unfinished).toEqual([])
     expect(outcomes(result)).toHaveLength(1)
     expect(outcomes(result)[0]?.[1]?.length).toBeLessThan(40_000)
@@ -654,6 +678,12 @@ describe("the outcome holds every value in full", () => {
     edit(`${A}/input.ts`, "a cat", `!${how}`)
     await expect(compare({ stage: "front", filters: [A] })).rejects.toThrow(`${A}/tsconfig.json (front): its result holds ${what}`)
   })
+
+  it.each(["value", "raise"])("a result too deep to be written stops the comparison, and is no error of the program: %s (T-P6-562)", async (how) => {
+    fixture(A, `!${how} (() => { let x = 0; for (let i = 0; i < 1e5; i++) x = [x]; return x })()\n`)
+    commit()
+    await expect(compare({ stage: "front", filters: [A] })).rejects.toThrow(`${A}/tsconfig.json (front): writing its result ends with RangeError: Maximum call stack size exceeded`)
+  })
 })
 
 describe("the command", () => {
@@ -693,6 +723,9 @@ describe("the command", () => {
     expect(exitCode({ ...result, changed: [{ program: "a", parts: [] }] })).toBe(1)
     expect(exitCode({ ...result, notCompared: [{ program: "a", stage: "front", before: null, after: null }] })).toBe(2)
     expect(exitCode({ ...result, unlike: ["a (front)"] })).toBe(2)
+    const fresh = { program: "d", why: "front does not end", answered: true, ended: false }
+    expect(exitCode({ ...result, changed: [{ program: "a", parts: [] }], added: [fresh] })).toBe(1)
+    expect(exitCode({ ...result, changed: [{ program: "a", parts: [] }], added: [{ ...fresh, answered: false, ended: true }] })).toBe(2)
   })
 
   it("compares with the commit the branch started from, says what changed, and ends with one line", () => {
@@ -759,6 +792,19 @@ describe("its parts", () => {
   it("a program is a tsconfig of a fixture directory", () => {
     const files = ["packages/a/test/fixtures/x/tsconfig.json", "packages/a/test/fixtures/x/tsconfig.other.json", "fixtures/tsconfig.json", "packages/a/tsconfig.json", "packages/a/test/fixtures/x/node_modules/p/tsconfig.json", "fixtures/x/not-a-tsconfig.json"]
     expect(programsOf(new Map(files.map((file) => [file, ""])))).toEqual([files[2], files[0], files[1]])
+  })
+
+  // One by another name is a program that tests extract and no comparison sees (T-P6-562).
+  it("every configuration of the compiler in a fixture directory of this repository is a program", () => {
+    const files = outputOf("git", ["ls-files", "-z", "--", "fixtures/*.json", "packages/*/test/fixtures/*.json"]).split("\0").filter((file) => file !== "" && !file.includes("/node_modules/"))
+    const holds = (file: string) => {
+      const text = readFileSync(file, "utf8")
+      // A configuration may have comments, which are no JSON.
+      return /^\s*"(?:compilerOptions|extends)"\s*:/m.test(text) || /^\s*\{\s*"(?:compilerOptions|extends|files|include)"\s*:/.test(text)
+    }
+    const programs = programsOf(new Map(files.map((file) => [file, ""])))
+    expect(programs.length).toBeGreaterThan(700)
+    expect(files.filter((file) => holds(file) && !programs.includes(file))).toEqual([])
   })
 
   it("the directory a file is read with", () => {
