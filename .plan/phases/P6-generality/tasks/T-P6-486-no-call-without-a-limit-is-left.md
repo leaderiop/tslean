@@ -3,7 +3,7 @@ id: T-P6-486
 title: "The calls without a limit in the 27 test files that no open branch changes"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T09:52Z
 size: M
@@ -46,10 +46,10 @@ T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`), the 
 7. At each call, look for a limit inside a `catch` that has an answer of its own: there a command that was killed at its limit passes for an answer. One is known, from the review of T-P6-483, and is no longer in `LEFT` once that task has landed: `running` in `packages/cli/test/helper-ends.test.ts` takes every failure of `ps` for "not running", which is what its rows want to hear.
 
 ## Acceptance criteria
-- [ ] The 27 files are no longer in `LEFT`, and no number of the others is raised
-- [ ] A command that has to succeed throws for any other exit code, and when it is killed
-- [ ] In these files no command that was killed at its limit passes for an answer inside a `catch`
-- [ ] The guard refuses an additional call in a file of the list too
+- [x] The 27 files are no longer in `LEFT`, and no number of the others is raised
+- [x] A command that has to succeed throws for any other exit code, and when it is killed
+- [x] In these files no command that was killed at its limit passes for an answer inside a `catch`
+- [x] The guard refuses an additional call in a file of the list too
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -65,3 +65,9 @@ T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`), the 
 - Tests: all changed files that start no Stryker are green, also `mutation-gate` and the 25 rows of `mutation-incremental` that start none (with `TSL_CHECK_PROFILE=local`). Two rows of `run-check-known-failures` were red on the way, because they read the old field; repaired. Two mutants of `outputOf` killed.
 - **Not run:** `mutation-ledger`, `mutation-runner`, `mutation-timeouts` and four rows of `mutation-incremental`. They start Stryker, which D-21 defers. Their types were compared with main: no new error. The rest of their change was read only.
 - Open: the two key scripts, which come before the tests that expect a reused result, and 44 files that open branches change.
+
+### 2026-12-28T10:04Z · obj-O3-rev-409 · review → done
+- **Head reviewed:** f0754e3d4; its code commit da36ec72f is equal to 4ec297f90 (range-diff), and the last commit changes a comment.
+- Read each converted call: environment, input, folder and expected exit code are as before. What keeps `spawnSync` or `execFileSync` has a limit and SIGKILL. `outputOf` throws for every end but exit code 0. No `catch` of these files takes a killed command for an answer.
+- Ran: `blocking-calls-guard`, `run-command`, `check-extract-callers`, `oracle-process`, 60 green.
+- **Not run, by the author or by me:** `mutation-ledger`, `mutation-runner`, `mutation-timeouts` and the four Stryker rows of `mutation-incremental` (D-21). They load, 182 tests are collected, and their change was read only. The first run after D-21 ends looks at them.
