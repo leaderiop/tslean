@@ -70,7 +70,9 @@ From T-P6-513 on `verify --project` removes what an earlier run compiled in the 
 - [ ] tempo and qadi with `--project`: the second run meets the goal in both times, the first is not slower; three measurements each, before and after, at the same load
 - [ ] Rows with `--project`: a changed source, a changed option, another TsLean and a changed import each give a new build; a compiled file in the workspace of the project, with a trace that fits, is not used
 - [ ] Rows for the entry (the coordinator, 2026-12-28): a changed dependency, a changed or broken entry, two runs at once, a run stopped in the middle; each gives a build or a right use, never a wrong one
-- [ ] A row: the build of a package sees nothing that its key does not cover, another package of the same run and its own real path included
+- [ ] A row: a build sees what its key covers, the machine, time and chance, and nothing of the project or its path: a package whose code writes `/proc/1/cmdline`, `mountinfo` and the mode of its own source into a definition gives the same text for two projects at two paths, but for the name of the folder of the run
+- [ ] A row: `R` gives another definition in each build and always the same `.hash`; when its entry is made again, `P` is built again
+- [ ] Rows: a compiled file of a module that the package does not have, a link, an entry under the name of another key: no entry is written, and none is used
 - [ ] Rows: a run that trusts foreign code without a wall writes no entry and empties the store; a run beside it takes nothing from it
 - [ ] A row: the store stays under its bound, and the entry used longest ago goes first
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -106,3 +108,17 @@ Built on T-P6-472. Status stays `todo` until that is done. a23725fad9c9aea9e or 
 **Questions for the reader**
 - Is there anything besides `/usr`, time and chance that a build can see and the key does not cover?
 - Point 5: is it right that Lake has the last word after a hit, or do you see a way in which its trace lets an entry of one package change what another one means?
+
+### 2026-12-28T22:04Z · obj-O1 · the design after the reading by a868d9042a7000864
+He would build it, and broke both points that I asked about. **Point 2, tried by him:** `P` proves `claim`, which is `1 = 1` in `R`. With `R.olean` replaced by one from `1 = 2`, and `R.olean.hash` and `R.trace` kept, `lake build P` builds nothing and says success: Lake believes the `.hash` file, and the code of `R` can write that. **Point 1, tried by him:** `/proc/1/cmdline` and `mountinfo` name the real paths, and `stat` shows the mode of the user's file. These points take the place of those above:
+
+1. **The key of `P` takes the content of what it is built on**: for each package that it sees, the SHA-256 of the list of the files that lay there, compiled ones included, not the key of that package. TsLean counts in the same way: its sources and its compiled files.
+2. **The rule now reads:** a build sees what its key covers, the machine, time and chance, and nothing of the project or its path.
+   - Everything is mounted from the folder of the run, whose name is chance: copies of the packages, and of those modules of TsLean that are needed. All copies have one mode and one time. The toolchain is mounted at a fixed place too.
+   - `bwrap` reads its arguments from a descriptor (`--args`), so its command line names no path.
+   - The machine: `/usr` and the other folders of the system, the kernel, the processors, the limits, the number of the user and the name of the host. None of it is in the key; this is open and said so.
+3. **An entry is written only by a build that began with an empty build folder.** When Lake wants to build anything after a hit, the copy is thrown away and the package is built from empty.
+4. **Only what belongs there.** A build folder may hold files of the modules that the package has, by its sources, and nothing else; otherwise there is no entry, and at a hit no use. The code may write `.lake/build` only. If Lake needs more of `.lake`, everything but `build` is removed before the next call: `package-overrides.json` there gives packages other folders.
+5. The hashes are taken from the copies, not from the files of the user, which can change in between. The arguments and the environment of Lake belong to the text that is hashed. The list names its own key, and is not used under another name. A toolchain that is no release of Lean as `elan` installed it, by its folder and without a link, has no store.
+
+By reading, the replay would likely have refused his `P`; the store may not rest on that alone, and a run that takes from it must say what a fresh one says.
