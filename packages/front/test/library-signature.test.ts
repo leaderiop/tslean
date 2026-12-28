@@ -145,6 +145,34 @@ interface ErrorConstructor { new (n: number): Error }
     expect(await outcomes({ ...files, "own.d.ts": added })).toEqual(plain)
   })
 
+  it("a value whose elements an added iterator types: what a function of the library takes, and a spread", async () => {
+    const e = await project({
+      "own.d.ts": `
+interface ReadonlyArray<T> { [Symbol.iterator](): ArrayIterator<string> }
+interface ReadonlySet<T> { [Symbol.iterator](): SetIterator<string> }
+interface String { [Symbol.iterator](): StringIterator<number> }
+`,
+      "a.ts": [
+        "export const list = (s: readonly number[]): readonly string[] => Array.from(s)",
+        "export const either = (s: 'ab' | 'c'): readonly number[] => [...s]",
+        "export const bound = <T extends readonly number[]>(s: T): readonly string[] => Array.from(s)",
+        "export const usesBound = (s: readonly number[]): readonly string[] => bound(s)",
+        "export const text = (s: string): readonly number[] => Array.from(s)",
+        "export const letters = (s: string): readonly number[] => [...s]",
+        "export const set = (s: ReadonlySet<number>): readonly string[] => [...s]",
+        "export const other = (s: Set<number>): readonly number[] => [...s]",
+        "export const count = (s: ReadonlySet<number>): number => Math.max(s.size, s.has(1) ? 1 : 0)",
+        "export const own = (s: ReadonlySet<number>): boolean => count(s) > 0",
+        "export const all = (...xs: readonly string[]): number => xs.length",
+        "export const spread = (s: readonly number[]): number => all(...s)",
+        "",
+      ].join("\n"),
+    })
+    const by = e.program.diagnostics.filter((d) => d.code === "TSL-E214").map((d) => `${d.span.line} ${/typed by an iterator that (.+) adds to the library's/.exec(d.message)?.[1]}`)
+    expect([...new Set(by)].sort()).toEqual(["1", "12", "2", "3", "5", "6", "7"].map((line) => `${line} own.d.ts`))
+    expect(e.outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)).toEqual(["other", "count", "own", "all"].map((name) => `v:a.ts#${name}`))
+  })
+
   it("an added member of a new name has no value, as before", async () => {
     expect(
       await outcomes({

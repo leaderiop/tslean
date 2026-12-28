@@ -634,7 +634,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
   "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
-  "library-signature": ["typeAt", "propertyNamed"],
+  "library-signature": ["typeAt", "propertyNamed", "baseConstraint"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

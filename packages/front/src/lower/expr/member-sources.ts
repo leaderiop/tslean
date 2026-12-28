@@ -2,7 +2,7 @@ import { allFields, recordsOf, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declarationPackage, isEsLibraryPath } from "../../origin.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
-import type { MemberDeclaration, Node, SymbolRef } from "../../tsapi.ts"
+import type { CheckerAdapter, MemberDeclaration, Node, SymbolRef } from "../../tsapi.ts"
 import { declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { refuseExpr } from "../context.ts"
@@ -158,6 +158,43 @@ export function refuseForeignOverload(ctx: LowerContext, node: Node, called: rea
 export function refuseForeignCallee(ctx: LowerContext, node: Node, callee: Node, name: string): Diagnostic | undefined {
   const at = callee.kind === SyntaxKind.PropertyAccessExpression ? (callee as unknown as { readonly name: Node }).name : callee
   return refuseForeignOverload(ctx, node, [certain(() => ctx.adapter.symbolAt(at))], name)
+}
+
+/** The file that adds an iterator to each type of the library that was asked for, by the type's symbol, or as `string`. */
+const ADDED_ITERATORS = new WeakMap<CheckerAdapter, Map<number | "string", string | undefined>>()
+
+/** A value of a type of the library whose elements the checker takes from an iterator that the program or a package adds, refused, located
+ * (T-P6-544). After `interface ReadonlyArray<T> { [Symbol.iterator](): ArrayIterator<string> }` it types `Array.from(xs)`, and a spread, of
+ * a list of numbers as a list of strings, by the library's own signature. `node`: what a function of the library takes, or a spread. */
+export function refuseAddedIterator(ctx: LowerContext, node: Node): Diagnostic | undefined {
+  const type = certain(() => ctx.adapter.typeAt(node))
+  const path = type === undefined ? undefined : addedIterator(ctx, type)
+  if (path === undefined) return undefined
+  return refuseExpr(ctx, "TSL-E214", node, `the elements of this value are typed by an iterator that ${writerOf(ctx, path)} adds to the library's: the library's iterator runs, and nothing says that it gives what the added declaration claims`)
+}
+
+function addedIterator(ctx: LowerContext, type: CheckerType): string | undefined {
+  const { adapter } = ctx
+  const parts = certain(() => adapter.unionParts(type))
+  if (parts.length > 1) return parts.map((part) => addedIterator(ctx, part)).find((path) => path !== undefined)
+  const facts = adapter.typeFacts(type)
+  if (facts.has("typeParameter")) {
+    const constraint = certain(() => adapter.baseConstraint(type))
+    return constraint === undefined ? undefined : addedIterator(ctx, constraint)
+  }
+  const isText = facts.has("stringLike")
+  if (!isText && !facts.has("object")) return undefined
+  const symbol = isText ? undefined : certain(() => adapter.typeSymbol(type))
+  if (symbol !== undefined && !adapter.isLibraryType(symbol)) return undefined
+  const known = ADDED_ITERATORS.get(adapter) ?? new Map<number | "string", string | undefined>()
+  ADDED_ITERATORS.set(adapter, known)
+  // A tuple has no symbol of its own: it is asked for each time.
+  const key = isText ? "string" : symbol === undefined ? undefined : adapter.symbolId(symbol)
+  if (key !== undefined && known.has(key)) return known.get(key)
+  const iterator = certain(() => adapter.properties(type)).find((member) => adapter.symbolName(member).startsWith("__@iterator@"))
+  const added = iterator === undefined ? undefined : adapter.declarationPaths(iterator).find((path) => !isEsLibraryPath(path))
+  if (key !== undefined) known.set(key, added)
+  return added
 }
 
 /** Who wrote the file at `path`, for a message: a package by its name, a file of the program by its path in the repository. */

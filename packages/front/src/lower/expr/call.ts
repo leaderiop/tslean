@@ -23,7 +23,7 @@ import { libConstUndefined } from "./lib-const.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, isDiagnostic, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { refuseForeignCallee } from "./member-sources.ts"
+import { refuseAddedIterator, refuseForeignCallee } from "./member-sources.ts"
 import { lowerMathKeyedCall } from "./math-call.ts"
 import { errorClassConstructorOrigin, esConstructorOrigin, esGlobalFunctionOrigin, esGlobalName } from "./origins.ts"
 import { provenPresent } from "./present.ts"
@@ -163,6 +163,8 @@ export function lowerCall(ctx: LowerContext, node: Node): Lowered {
       for (const arg of view.arguments) {
         const lowered = lowerExpr(ctx, arg)
         if (isDiagnostic(lowered)) return lowered
+        const added = origin?.k === "lib" ? refuseAddedIterator(ctx, arg) : undefined
+        if (added !== undefined) return added
         args.push(lowered)
       }
     } finally {

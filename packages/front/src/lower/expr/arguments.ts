@@ -11,6 +11,7 @@ import type { LowerContext } from "../context.ts"
 import { libConstUndefined } from "./lib-const.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
+import { refuseAddedIterator } from "./member-sources.ts"
 
 /* What a call is given: its callee, its lowered arguments, and the list a rest parameter takes. */
 
@@ -71,9 +72,12 @@ export function lowerRestArguments(ctx: LowerContext, node: Node, argumentNodes:
   const decls = declarations(ctx.types)
   for (const arg of argumentNodes.slice(rest.fixed)) {
     if (arg.kind === SyntaxKind.SpreadElement) {
-      const lowered = lowerExpr(ctx, (arg as unknown as { expression: Node }).expression)
+      const expression = (arg as unknown as { expression: Node }).expression
+      const lowered = lowerExpr(ctx, expression)
       if (isDiagnostic(lowered)) return lowered
       if (!GIVES_A_LIST.has(baseTypeOf(lowered.type, decls).k)) return refuseExpr(ctx, "TSL-E214", arg, `a spread argument of ${calleeText} that is not an array, a Set, a Map or a string: nothing else is packed into the rest parameter`)
+      const added = refuseAddedIterator(ctx, expression)
+      if (added !== undefined) return added
       items.push({ k: "spread", value: lowered })
       continue
     }

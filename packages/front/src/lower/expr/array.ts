@@ -10,6 +10,7 @@ import { iterableListType, landedListType, landsIf, unknownListType } from "./la
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, isDiagnostic, refuseType, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
+import { refuseAddedIterator } from "./member-sources.ts"
 import { useOf } from "./syntax.ts"
 import { presentType, typeofUnionDeclOf } from "./type-facts.ts"
 import { widerRecordClassValue } from "./wider-record.ts"
@@ -24,6 +25,8 @@ export function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
       const expression = (element as unknown as { expression: Node }).expression
       const lowered = lowerExpr(ctx, expression)
       if (isDiagnostic(lowered)) return lowered
+      const added = refuseAddedIterator(ctx, expression)
+      if (added !== undefined) return added
       items.push({ k: "spread", value: lowered })
       continue
     }
