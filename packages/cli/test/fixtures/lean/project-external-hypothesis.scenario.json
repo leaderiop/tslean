@@ -93,15 +93,17 @@
       "op": "inspect",
       "workspace": "workspace",
       "program": {
-        "name": "introspection",
-        "file": "Introspect.lean",
-        "sha256": "435abbd82ded61ef2b2543c5ae7fedce515d7a2d89d80da5b07eca2e29df143b"
+        "name": "verdict",
+        "file": "Verdict.lean",
+        "sha256": "8663f4db066eda812644826f33dff7b246278225ee900acfa24f3d95a4fd6da6"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
         "lines": [],
         "report": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}",
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}",
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
           "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"self\",\"constant\":\"ProjProofs.Bundle\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.Bundle\"}],\"line\":15,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.Bundle.ev\",\"reaches\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"ProjProofs.Bundle → ∀ (n : TsLean.JsNum), ProjProofs.EV n = pure true\"}",
           "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"self\",\"constant\":\"ProjProofs.JsEvery\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.JsEvery\"}],\"line\":18,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.JsEvery.ev\",\"reaches\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"∀ [self : ProjProofs.JsEvery] (n : TsLean.JsNum), ProjProofs.EV n = pure true\"}",
@@ -118,40 +120,6 @@
           "TSL_HYP {\"constant\":\"ProjProofs.JsEvery\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":17,\"module\":\"ProjProofs\"}",
           "TSL_HYP {\"constant\":\"_private.ProjProofs.0.ProjProofs.Hidden\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":9,\"module\":\"ProjProofs\"}",
           "TSL_DECL {\"deps\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"lean\":\"TsLeanProject.Index.clamp\",\"opaques\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\",\"reasons\":[\"outside\"]}],\"reasons\":[\"outside\"]}}"
-        ]
-      }
-    },
-    {
-      "op": "inspect",
-      "workspace": "workspace",
-      "program": {
-        "name": "audit",
-        "file": "KernelAudit.lean",
-        "sha256": "9b42c066a2bee9a196ac4de6a22aa465738843e7c81280e3ef56d6e660977891"
-      },
-      "result": {
-        "exit": 0,
-        "diagnostics": [],
-        "lines": [],
-        "report": [
-          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
-        ]
-      }
-    },
-    {
-      "op": "inspect",
-      "workspace": "workspace",
-      "program": {
-        "name": "audit",
-        "file": "KernelAudit.lean",
-        "sha256": "6baf15cff00b698cca58de750dadbad960302f8378cc2585b323ea4db8aed5e9"
-      },
-      "result": {
-        "exit": 0,
-        "diagnostics": [],
-        "lines": [],
-        "report": [
-          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     }

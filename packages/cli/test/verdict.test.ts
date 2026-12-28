@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanInspection, LeanProgram, LeanToolchain } from "../src/lean/index.ts"
-import { auditAndIntrospect, auditLibrary, introspect } from "../src/lean/judge.ts"
+import { auditAndIntrospect, verdictProgram, auditLibrary, introspect } from "../src/lean/judge.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
 import { step } from "../src/pipeline/steps.ts"
 import { corpusTarget } from "../src/pipeline/target.ts"
@@ -226,6 +226,15 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
       expect(found.map((f) => ("module" in f ? [f.decl, f.module] : f))).toEqual([[`${module}.bad`, module]])
     }
     expect(evidence.steps[3]!.status).toBe("fail")
+  })
+
+  it.each([
+    ["an axiom, found before the replay", "PrfBadAxiom", ["TSL_AUDIT"]],
+    ["a declaration that the kernel refuses", "PrfBadKernel", ["TSL_AUDIT", "TSL_AUDIT_SUMMARY"]],
+  ])("%s: the program ends there, and no theorem is read", (_, proofs, lines) => {
+    const run = lean.inspect(dir, { name: "verdict", file: "Verdict.lean", text: verdictProgram({ root: "GenClean", proofs, corpusNames: [] }) })
+    expect(run.exit).toBe(0)
+    expect([...new Set(run.report!.map((line) => line.split(" ")[0]!))]).toEqual(lines)
   })
 
   it("the same name in both libraries: each is audited alone and is clean, and the introspection cannot load them together", async () => {

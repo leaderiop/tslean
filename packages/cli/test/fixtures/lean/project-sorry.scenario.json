@@ -65,9 +65,38 @@
       "op": "inspect",
       "workspace": "workspace",
       "program": {
+        "name": "verdict",
+        "file": "Verdict.lean",
+        "sha256": "b487064a991064f4a23ac0279583daf709edd1a4153b026624754a3b7fbf09fe"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [],
+        "report": [
+          "TSL_AUDIT {\"decl\":\"ProjProofs.bogus\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_decide_native._native.decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_native._native.native_decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":null,\"detail\":\"Lean.Compiler.implementedByAttr (1 entry): @[implemented_by]: compiled code differs from the kernel definition\",\"kind\":\"extension\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_axiom\",\"detail\":\"ProjProofs.bogus\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.uses_bad\",\"detail\":\"ProjProofs.bogus\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_decide_native\",\"detail\":\"ProjProofs.by_decide_native._native.decide.ax_1_1\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_implemented_by\",\"detail\":\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_native\",\"detail\":\"ProjProofs.by_native._native.native_decide.ax_1_1\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_decidable_hack\",\"detail\":\"sorryAx\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.double_two_claimed\",\"detail\":\"sorryAx\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.fakeDec\",\"detail\":\"sorryAx\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}"
+        ]
+      }
+    },
+    {
+      "op": "inspect",
+      "workspace": "workspace",
+      "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "5c1964828c34e45685807d63c8a92f44fca908e649b8a74a35e7cf7a331f893b"
+        "sha256": "9a9c41c59ee3e361bf86e76abd4139d3b5b2352538c904737483eefc416f97ad"
       },
       "result": {
         "exit": 0,
@@ -93,7 +122,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "9b42c066a2bee9a196ac4de6a22aa465738843e7c81280e3ef56d6e660977891"
+        "sha256": "3fb7635c1cdc96cfb4463d7a8d79b14796ad289eb2471e2e86cc5327d9426588"
       },
       "result": {
         "exit": 0,
@@ -110,7 +139,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "6baf15cff00b698cca58de750dadbad960302f8378cc2585b323ea4db8aed5e9"
+        "sha256": "2f1febd6f3eb8ba529a3e8965cd3273d57ab39448537566f55c3135d204277fc"
       },
       "result": {
         "exit": 0,
