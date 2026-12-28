@@ -123,7 +123,9 @@ Cases:
 - T-P6-482 — a full temporary folder is named before a check starts, and never looks like a red test
 - T-P6-483 — a command that hangs in a test ends red: each blocking call has a limit, and a guard refuses a bare one
 - T-P6-486 — the calls of 27 test files that no open branch changes have a limit too
-- T-P6-495 — the 113 calls that are left, in 44 files, have a limit too, and the list of the guard is empty
+- T-P6-506 — the word that each command of a test gets is in no key of a recorded result
+- T-P6-507 — the 35 calls of fifteen listed test files that no open branch changes have a limit too
+- T-P6-495 — the 64 calls that are left, in 25 files, have a limit too, and the list of the guard is empty
 - T-P6-493 — a check runs only what has changed: an unchanged commit in less than 60 s
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
