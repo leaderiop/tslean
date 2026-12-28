@@ -26,14 +26,13 @@ interface Program {
 }
 
 describe("a key that the source does not fix can be any name", () => {
-  it.each(KEY_ROWS.map((row) => [row.name, row] as const))("%s", async (_, { text, script, imports, node, decl, status }) => {
+  it.each(KEY_ROWS.map((row) => [row.name, row] as const))("%s", async (_, { text, imports, node, decl, status }) => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-computed-key-"))
     scratch.push(dir)
     const file = join(dir, "src", "a.ts")
     writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
     mkdirSync(join(dir, "src"))
     writeFileSync(file, text)
-    if (script !== undefined) writeFileSync(join(dir, "src", "script.ts"), script)
     if (imports === true) {
       const run = `const { evil, read } = await import(process.argv[1]); evil(process.argv[1]); process.on("exit", () => console.log(read()))`
       expect(outputOf(process.execPath, ["--input-type=module", "--eval", run, pathToFileURL(file).href]).trim()).toBe(String(node))

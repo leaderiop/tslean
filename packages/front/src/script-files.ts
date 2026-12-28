@@ -1,5 +1,5 @@
 import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
-import { SyntaxKind, isTypeNode } from "./tsapi.ts"
+import { SyntaxKind, certain, isEsLibraryPath, isTypeNode } from "./tsapi.ts"
 
 /**
  * The names that files without import and export give each other (T-P6-563, ADR-EL-006).
@@ -28,6 +28,7 @@ const seen = (node: Node): Children => node as Children
 /** What declares a name that has a value. A class and an enum are a type too. */
 const DECLARES_VALUE: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.VariableDeclaration, SyntaxKind.BindingElement, SyntaxKind.FunctionDeclaration, SyntaxKind.ClassDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.ModuleDeclaration,
+  SyntaxKind.ImportEqualsDeclaration,
 ])
 
 /** Below `declare` nothing runs, and a use of it is refused as one of a declaration file is. */
@@ -76,17 +77,19 @@ export function sharedNames(files: ReadonlyArray<SourceFile>, adapter: CheckerAd
   return files.flatMap((file) => {
     const found = new Map<string, SharedName>()
     const uses = usesOf(file, names)
-    const symbols = adapter.symbolsAt(uses)
+    // A panic of the checker is no answer: read as one, it would leave a use out in silence.
+    const symbols = certain(() => adapter.symbolsAt(uses))
     uses.forEach((node, index) => {
       const name = seen(node).text!
       // `{ G }` names a property, and the value is another symbol.
-      const symbol = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(node.parent) : symbols[index]
+      const symbol = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => adapter.shorthandValueSymbol(node.parent)) : symbols[index]
       if (symbol === undefined || found.has(name)) return
-      const declarations = adapter.declarationsOf(symbol).filter(({ kind }) => DECLARES_VALUE.has(kind))
-      const fileOf = (declaration: Node): SourceFile => adapter.sourceFileOf(declaration)!
+      const declarations = certain(() => adapter.declarationsOf(symbol)).filter(({ kind }) => DECLARES_VALUE.has(kind))
+      const fileOf = (declaration: Node): SourceFile => certain(() => adapter.sourceFileOf(declaration))!
       const running = declarations.filter((declaration) => isScript(fileOf(declaration)) && !isAmbient(declaration)).map((declaration) => fileOf(declaration).fileName)
       const elsewhere = running.find((other) => other !== file.fileName)
-      const also = running.length === 0 ? undefined : declarations.map((declaration) => fileOf(declaration).fileName).find((other) => other !== file.fileName)
+      // The library's name is lowered as the library's. What the program itself only declares (`declare global`) adds a type to the value.
+      const also = elsewhere ?? declarations.map((declaration) => fileOf(declaration).fileName).find((other) => isEsLibraryPath(other) || other.includes("/node_modules/"))
       const place = { file: file.fileName, name, pos: node.getStart(file), end: node.end }
       if (running.includes(file.fileName)) {
         if (also !== undefined) found.set(name, { ...place, declaredIn: file.fileName, also })

@@ -578,7 +578,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       },
       (file) => program.getSourceFileMetadata(file)?.packageJsonType,
     )
-    const running = program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)).flatMap((name) => program.getSourceFile(name) ?? [])
+    const running = program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)).flatMap((name) => fetched.get(name) ?? program.getSourceFile(name) ?? [])
     const loaded: LoadedProject = {
       program,
       adapter,

@@ -309,8 +309,6 @@ const WRITES: Readonly<Record<string, string>> = {
 export interface KeyRow {
   readonly name: string
   readonly text: string
-  /** A second file, a script, whose names the program sees. */
-  readonly script?: string
   /** `evil` is given the address of its module, which it imports: Node runs the program in a process of its own. */
   readonly imports?: true
   /** What `read` gives in Node after `go(evil)`: 2 where the program changed it. Absent: judged only. */
@@ -348,8 +346,6 @@ export const KEY_ROWS: readonly KeyRow[] = [
   ...rows(ASKED, (body) => taken(body).replace(/^(const go|export const use) .*\n/gm, ""), { node: 1, status: "extracted" }, "only tested: "),
   ...rows(FUNCTION, building, { imports: true, node: 2, status: "refused" }, "Function by a key, "),
   // Judged only: Node loads the two as modules, which do not share their names.
-  ...rows({ "the variable of a script, which another file assigns": KEYED.replace("KEY", "shared") }, program, { script: "let shared: any = 0\n", status: "refused" }),
-  ...rows({ "the constant of a script": KEYED.replace("KEY", "shared") }, program, { script: 'const shared = "v"\n', status: "extracted" }, "harmless: "),
   // Judged only: Node refuses a `namespace`, and the compiler of the tests keeps its variables apart from its members, which tsc does not.
   ...rows(NAMESPACES, program, { status: "refused" }, "the key is "),
   ...rows(CHOOSERS, chosen, { status: "refused" }, "Array.from by "),

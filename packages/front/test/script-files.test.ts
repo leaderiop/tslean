@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-563 (ADR-EL-006): what a file without import and export declares is global for the checker and local for Node. */
@@ -59,6 +60,7 @@ describe("a name of a file without import and export, used in another file", () 
     ["a class", { "g.ts": "class C { readonly v: number = 1 }\n", "a.ts": f("new C().v") }, used("C"), "ReferenceError"],
     ["a class that is extended", { "g.ts": "class C { readonly v: number = 1 }\n", "a.ts": f("new D().v", "class D extends C {}\n") }, used("C"), "ReferenceError"],
     ["a name of a pattern", { "g.ts": "const { G } = { G: 1 }\n", "a.ts": f("G") }, used("G"), "ReferenceError"],
+    ["a name for a member of a namespace", { "g.ts": "namespace N { export const v: number = 1 }\nimport X = N.v\n", "a.ts": f("X") }, used("X"), "ReferenceError"],
     ["an enum", { "g.ts": "enum E { A = 1 }\n", "a.ts": f("E.A") }, used("E"), "ReferenceError"],
   ])("%s", (_name, files, error, node, options) => {
     const root = projectOf(files, options)
@@ -82,6 +84,39 @@ describe("a name of a file without import and export, used in another file", () 
   })
 })
 
+it("a panic of the checker at any read of the rule is not taken for no use", () => {
+  const root = projectOf({ "g.ts": G, "a.ts": f("h({ G })", "const h = (x: { G: number }): number => x.G\n") })
+  let reads = 0
+  const panicAt = (at: number): void => {
+    reads = 0
+    probeNativeReads(() => {
+      if ((new Error().stack ?? "").includes("/src/script-files.ts") && ++reads === at) throw new Error("injected checker panic")
+    })
+  }
+  try {
+    panicAt(0)
+    expect(errorsOf(root)).toEqual([used("G", 2)])
+    const all = reads
+    expect(all).toBeGreaterThan(2)
+    for (let at = 1; at <= all; at++) {
+      panicAt(at)
+      expect(() => errorsOf(root), `read ${at} of ${all}`).toThrow("panic")
+    }
+  } finally {
+    probeNativeReads(undefined)
+  }
+})
+
+describe("what the rule does not see is not extracted", () => {
+  it.each<[string, Files]>([
+    ["a key of globalThis", { "g.ts": "var G: number = 1\n", "a.ts": f('globalThis["G"]') }],
+    ["a pattern of globalThis", { "g.ts": "var G: number = 1\n", "a.ts": f("G", "const { G } = globalThis\n") }],
+  ])("%s", async (_name, files) => {
+    const { outcomes } = await extractProgram("tsconfig.json", { repoRoot: projectOf(files) })
+    expect(outcomes.find(({ decl }) => (decl as string).endsWith("a.ts#f"))?.status).toBe("refused")
+  })
+})
+
 describe("a name that is declared elsewhere too, used in its own file", () => {
   const own = (name: string, also: string): string => `TSL-E011 g.ts:2 "${name}" is declared in g.ts and also in ${also}`
   it.each<[string, Files, string]>([
@@ -102,6 +137,7 @@ describe("no value is shared", () => {
     ["the type of a value", { "g.ts": "const G = 1\n", "a.ts": f("h(1)", "const h = (x: typeof G): number => x\n") }, "1"],
     ["a class as a type", { "g.ts": "class C { readonly v: number = 1 }\n", "a.ts": f("h({ v: 2 })", "const h = (x: C): number => x.v\n") }, "2"],
     ["a class that is implemented", { "g.ts": "class C { readonly v: number = 1 }\n", "a.ts": f("new D().v", "class D implements C { readonly v: number = 2 }\n") }, "2"],
+    ["a variable that the program declares too", { "g.ts": "var G: number = 1\nfunction q(): number { return G }\n", "d.d.ts": "declare var G: number\n", "a.ts": f("1") }, "1"],
     ["a global of the library in such a file", { "g.ts": 'function q(): number { return parseInt("7") }\n', "a.ts": f("1") }, "1"],
   ])("%s", async (_name, files, node) => {
     const root = projectOf(files)
