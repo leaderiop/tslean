@@ -391,24 +391,46 @@ function sharedSettings(tree) {
  */
 export function sharedPart(root, env = process.env) {
   if (env.TSL_LAKE) throw new Error("TSL_LAKE names another lake")
-  return sha256(JSON.stringify({
+  return partsText({
     scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
-    installed: installedPackages(root),
+    packages: installedPackages(root),
     // The run is started with this Node; the programs a test starts by name get the one of the PATH.
     tools: [process.versions, toolVersions(root, runEnvironment(env))],
     // What is installed says what a test meets. A lockfile that asks for something else is a change nobody has installed yet.
     lockfile: worktree(root).state("pnpm-lock.yaml"),
     machine: machine(),
-    env: environment(root, runEnvironment(env)),
-  }))
+    environment: environment(root, runEnvironment(env)),
+  })
 }
+
+/** One line for each part, its name and a hash: so a log can say which one is another than before. */
+const partsText = (parts) => Object.entries(parts).map(([name, value]) => `${name} ${sha256(JSON.stringify(value))}`).join("\n")
+
+/** The names of the parts that are not the same in two texts of `sharedPart`. */
+export const changedParts = (before, after) => after.split("\n").filter((line) => !before.split("\n").includes(line)).map((line) => `the ${line.split(" ")[0]}`)
 
 /** The settings files with their texts. A check reads the settings of its runs once, so the keys it writes hold the texts of that time. */
 export const settingsOf = (tree) => sharedSettings(tree).map((file) => [file, tree.text(file)])
 
-/** Makes keys over one tree: `keyOf(record)` for each of many records. */
+/** Characters of the mark of one input. */
+const MARK = 4
+
+/**
+ * Makes keys over one tree: `keyOf(record)` for each of many records. `keyOf.marks(record)` says the same input by input, for `whyNoRecord`: a short mark of
+ * each look and list, in their order. A mark can miss a change, so it is for the log only and decides nothing.
+ */
 export function keyMaker(tree, shared, settings = settingsOf(tree)) {
-  return ({ file, looks, lists }) => {
+  const known = new Map()
+  const mark = (name, state) => {
+    if (!known.has(name)) known.set(name, createHash("sha1").update(state()).digest("base64").slice(0, MARK))
+    return known.get(name)
+  }
+  const marks = ({ file, looks, lists }) => ({
+    shared,
+    settings: sha256(JSON.stringify(settings.map(([, text]) => text === null ? null : settingsText(text, file)))),
+    inputs: [...looks.map((name) => mark(name, () => tree.state(name))), ...lists.map((name) => mark(`${name}/`, () => tree.names(name)))].join(""),
+  })
+  const keyOf = ({ file, looks, lists }) => {
     const hash = createHash("sha256")
     hash.update(JSON.stringify([shared, file, settings.map(([name, text]) => [name, text === null ? null : sha256(settingsText(text, file))])]))
     for (const name of looks) hash.update(`${name}\0${tree.state(name)}\0`)
@@ -416,6 +438,21 @@ export function keyMaker(tree, shared, settings = settingsOf(tree)) {
     for (const name of lists) hash.update(`${name}\0${tree.names(name)}\0`)
     return hash.digest("hex")
   }
+  return Object.assign(keyOf, { marks })
+}
+
+/** Why no record of a file counts, for the log: the first input that is not as it was in the newest one, `known`, and how many more there are. */
+export function whyNoRecord(known, keyOf) {
+  if (known === undefined) return "it has no record"
+  const { marks, looks, lists } = known
+  if (marks === undefined) return "its record does not say what changed"
+  const now = keyOf.marks(known)
+  const changed = [
+    ...changedParts(marks.shared, now.shared),
+    ...(marks.settings === now.settings ? [] : ["the settings"]),
+    ...[...looks, ...lists.map((name) => `${name}/`)].filter((_, at) => marks.inputs.slice(at * MARK, (at + 1) * MARK) !== now.inputs.slice(at * MARK, (at + 1) * MARK)),
+  ]
+  return changed.length === 0 ? "its record cannot be read, or an input changed that has the same mark" : `${changed[0]} changed${changed.length === 1 ? "" : `, and ${changed.length - 1} more`}`
 }
 
 /** The names of `record` whose state is not the same in two trees, `"settings"` for the shared files; empty when the keys are equal. */
@@ -477,7 +514,7 @@ export function readRecords(dir, file, now = Date.now()) {
   }
   return [...newest.values()].sort((a, b) => b.endedAt - a.endedAt).slice(0, MAX_LISTS).flatMap((record) => {
     const list = readWhole(path.join(folder, `${record.list}.json`))
-    return list === null || list.file !== file ? [] : [{ ...record, looks: list.looks, lists: list.lists }]
+    return list === null || list.file !== file ? [] : [{ ...record, looks: list.looks, lists: list.lists, marks: list.marks }]
   })
 }
 
@@ -503,13 +540,13 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
 }
 
 /** Keeps a green record, or one that says why there is no key. */
-export function writeRecord(dir, { looks, lists, harmed, ...rest }) {
+export function writeRecord(dir, { looks, lists, marks, harmed, ...rest }) {
   if (harmed !== undefined) return
   const folder = folderOf(dir, rest.file)
   mkdirSync(folder, { recursive: true })
   const list = listHash({ looks, lists })
   // Written again each time: its age is that of its newest record.
-  writeWhole(path.join(folder, `${list}.json`), { file: rest.file, looks, lists })
+  writeWhole(path.join(folder, `${list}.json`), { file: rest.file, looks, lists, marks })
   writeWhole(path.join(folder, `${list}.${rest.key ?? NO_KEY}.json`), { ...rest, list })
 }
 
@@ -774,7 +811,8 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   // What the translation of the shared modules looked at, in place of this run.
   const { looks, lists } = completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists] } : log)
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
-  const key = keyMaker(tree, shared, texts)({ file, looks, lists })
+  const keyOf = keyMaker(tree, shared, texts)
+  const key = keyOf({ file, looks, lists })
   const built = await builtFromSources(root, tree, log.looks, env, signal)
   const changed = changedDuring(root, tree, { looks, lists, installed: log.installed, seen: log.seen }, run.startedAt, ignores)
   const none = [
@@ -784,7 +822,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)
-  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists }
+  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }) }
   const harmed = harm() // the last question: every run is over
   return { ...record, key: record.none === null ? key : null, ...(harmed === null ? {} : { harmed }) }
 }
