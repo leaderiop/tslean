@@ -23,6 +23,8 @@ touches:
   - "scripts/lib/last-words.mjs"
   - "tests/last-words.test.ts"
   - "tests/drt-mutation-fresh.test.ts"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
