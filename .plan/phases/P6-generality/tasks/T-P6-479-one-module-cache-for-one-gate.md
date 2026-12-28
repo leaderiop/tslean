@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: [T-P6-477]
 human_gate: null
 touches:
+  - "scripts/lib/test-record-trace.c"
+  - "tests/test-reuse-answers.test.ts"
   - "tests/support/reuse-repository.ts"
   - "tests/test-reuse-during.test.ts"
   - "tests/memory-scope.test.ts"
