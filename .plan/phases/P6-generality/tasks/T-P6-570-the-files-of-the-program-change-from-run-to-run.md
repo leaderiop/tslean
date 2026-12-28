@@ -3,9 +3,9 @@ id: T-P6-570
 title: "Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-a091
+claimed_at: 2026-12-28T21:55Z
 size: M
 priority: critical-path
 depends_on: []
