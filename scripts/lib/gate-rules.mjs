@@ -587,7 +587,7 @@ export function leftToTheSentinel(paths, jobs) {
 }
 
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
-export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS, ".agents/", ".harness/", "AI-VISION.md", "PRD.md", "THIRD_PARTY_NOTICES.md", "VISION.md", "LICENSE"]
+export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "fixtures/provenance/", "scripts/check-steps/README.md", CONFIG_ROWS, ".agents/", ".harness/", "AI-VISION.md", "PRD.md", "THIRD_PARTY_NOTICES.md", "VISION.md", "LICENSE"]
 
 const strip = (script) => ["node", "--experimental-strip-types", script]
 const CORPUS_CODE = [TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/"]

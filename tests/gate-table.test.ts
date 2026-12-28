@@ -20,7 +20,7 @@ const FIRST = ["documents", "plan-state", "static-steps", "guards", "source-read
 describe("the table (T-P6-385)", () => {
   it("every change runs the quick checks, and a change of the plan, of the evidence or of a row of the test lists nothing more", () => {
     expect(names()).toEqual(FIRST)
-    expect(names(".harness/02-spec-writing/README.md", ".plan/TRACKER.md", ".tasks/decisions/D-1.md", "docs/a.md", ".reports/tsl/x.json", "fixtures/README.md", CONFIG_ROWS)).toEqual(FIRST)
+    expect(names(".harness/02-spec-writing/README.md", ".plan/TRACKER.md", ".tasks/decisions/D-1.md", "docs/a.md", ".reports/tsl/x.json", "fixtures/README.md", "fixtures/provenance/apps_a.ts.md", CONFIG_ROWS)).toEqual(FIRST)
   })
 
   it("a path no rule knows asks for every check, also beside a known one", () => {
@@ -74,7 +74,7 @@ describe("the table (T-P6-385)", () => {
       expect(files.length, step).toBeGreaterThan(5)
       const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))
       expect(rows.length, step).toBe(1)
-      const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
+      const left = files.filter((file) => file !== "fixtures/README.md" && !file.startsWith("fixtures/provenance/") && !pick([file]).some(({ check }) => check === rows[0]))
       // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs, and for one of the front end or the translator; the census also for one of the TSIR, the command line or the Lean library.
       if (step.startsWith("88") || step.startsWith("89")) {
         const sentinels = step.startsWith("89") ? /^(?:packages\/(?!front|translate)\w+\/src|lean)\// : /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean(?:\.lean$|\/(?:Lib\/|[^/]+\.lean$))))\//
@@ -126,10 +126,11 @@ describe("the table (T-P6-385)", () => {
     expect(names).not.toContain("front-suite")
   })
 
-  it("a row about a fixture that deviates asks for the checks of the report, a row of the README for nothing more (T-P6-439)", () => {
+  it("a row about a fixture that deviates asks for the checks of the report, its row of provenance for nothing more (T-P6-439, T-P6-456)", () => {
     const names = (file: string) => pick([file]).filter(({ check }) => check.when !== ALWAYS).map(({ check }) => check.name)
     expect(names("fixtures/DEVIATIONS.md")).toEqual(["lean-build", "digest", "report-claims", "data-readers"])
     expect(names("fixtures/README.md")).toEqual([])
+    expect(names("fixtures/provenance/apps_a.ts.md")).toEqual([])
   })
 
   it("the proofs about the foreign projects are asked for by the front end and the translator, not by a document (T-P6-494)", () => {
