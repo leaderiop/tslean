@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached, memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-334: a callback whose result the place of the call fixes is judged as with that type argument written; what has no place stays refused.
  * `packages/translate/test/empty-list-below-an-operator.test.ts` runs what is admitted. */
@@ -118,7 +119,7 @@ export function besideText(fs: readonly F[]): number { return oneOrMore(fs) }
       writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "callees", version: "1.0.0", types: "index.d.ts" }))
       writeFileSync(join(pkg, "index.d.ts"), PACKAGE)
       writeFileSync(join(dir, "input.ts"), INPUT)
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", target: "es2022", types: [] }, files: ["input.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", target: "es2022", types: [] }, files: ["input.ts"] }))
       return await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     } finally {
       rmSync(dir, { recursive: true, force: true })
