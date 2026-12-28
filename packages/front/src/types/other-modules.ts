@@ -229,13 +229,9 @@ function stayingDeclarations(decls: ReadonlyMap<string, TsirTypeDecl>): Readonly
       else users.push(id)
     }
   }
-  const staying = new Set<string>()
-  const pending = [...decls.keys()].filter((id) => isRecursive(decls, groups, id))
-  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
-    if (staying.has(id)) continue
-    staying.add(id)
-    pending.push(...(usedBy.get(id) ?? []))
-  }
+  const staying = new Set([...decls.keys()].filter((id) => isRecursive(decls, groups, id)))
+  // A set also visits what is added to it on the way, once.
+  for (const id of staying) for (const user of usedBy.get(id) ?? []) staying.add(user)
   return staying
 }
 
@@ -244,18 +240,13 @@ function reachedFrom(ctx: TypeMapContext, file: SourceFile, reach: Reach): Reado
   const reached = programModules(ctx.adapter).reached[reach]
   const known = reached.get(file)
   if (known !== undefined) return known
-  const found = new Set<SourceFile>()
   // The type of a value (`typeof x`, a class field without a type) is that of an expression, which may lead through any import.
   const named = (from: SourceFile): Iterable<SourceFile> => {
     const imports = importsOf(ctx, from)
     return reach === "types" && imports.valueTypes ? reachedFrom(ctx, from, "module") : imports[reach]
   }
-  const pending = [...named(file)]
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (found.has(next)) continue
-    found.add(next)
-    pending.push(...named(next))
-  }
+  const found = new Set(named(file))
+  for (const module of found) for (const next of named(module)) found.add(next)
   reached.set(file, found)
   return found
 }

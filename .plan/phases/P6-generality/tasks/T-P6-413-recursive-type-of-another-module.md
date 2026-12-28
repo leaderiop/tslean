@@ -180,6 +180,10 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 ### 2026-12-28T00:33Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the second fixture folder of the front test, the recordings themselves, and the mutation scope, where the new source file goes.
 
+### 2026-12-28T00:33Z · obj-O5 · on main a6dd9e483, before the gate
+- **Rebased** over the second landing (T-P6-433, 442, 440, 431, 446): `git range-diff` shows a change only in `spec/README.md` (1.454 now) and in this file.
+- **The first run of `gate.mjs` was red and right**, in three places that no targeted run had asked: `packages/tsir/test/spread-calls.test.ts` (`pending.push(...x)` twice in `other-modules.ts`, over lists as long as the program: both walks now go through a growing `Set`, with the same result), `.plan/mutation-scope.json` (`types/other-modules.ts` is in `front-core`), and `touches`.
+
 ### 2026-12-28T00:34Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test that pins the mutation scope.
 
