@@ -44,6 +44,8 @@ ccr: null
 
 > **Filed 2026-12-28T00:17Z under PROTOCOL §16** by obj-O3-375, on the coordinator's order.
 
+> **NEVER OUTSIDE THE CLOSED BOX, by anybody, also not later** (coordinator's order, 2026-12-28): a mutant that drops or weakens the test "is this process mine?", `TracerPid` in `end_all` of `scripts/lib/test-record-trace.c` or the mark in `marked` of `scripts/lib/leftovers.mjs`. It would end every process of this user that it can see. A worktree of its own is not safe either. In the box it waits for the owner's answer, as all mutants of this task.
+
 ## Goal
 A test file that leaves a process alive is red within seconds, and the message names the file and the process.
 
