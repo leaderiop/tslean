@@ -49,7 +49,8 @@ Tried on main at 87e5b9e52 with the real command and `--lake-root`. The source s
 ## Instructions
 1. Each run makes a workspace of ours: a copy of what the build of each package may read, and a manifest that we write. The list of the packages comes from the manifest of the user; TsLean is the repository of `--root`, built, as with `--project`. A missing manifest and a package that is not there are refused by name; nothing is fetched.
 2. The copy is checked after copying: no link that leads out of the package, no special file, no compiled file under any name (`.olean`, `.ilean`, `.c`, `.trace`, a shared library), also outside `.lake`. A package that needs such a file, or a `srcDir` outside itself, is refused by name.
-3. Two packages of one name are refused, and so is a package, a library or a module that has a name of ours: TsLean, the generated root or another library of the repository, or a name below one of them. Building from the source does not close that: a library `TsLeanCorpus.Apps.X` of the user has a source, only not the one that was translated (found by a868d9042a7000864 in the review of T-P6-513, by reading; whether it is false today is being tried).
+3. **Before Lake runs:** a module name that two sources can answer is refused by name, with both files: the libraries of the user, the packages it requires, the generated root, TsLean and the other libraries of the repository. So are two packages of one name. Building from the source does not close that: a library `TsLeanCorpus.Apps.NumberGuardErasure` of the user has a source, only not the one that was translated (found by a868d9042a7000864 in the review of T-P6-513, by reading; whether it is false today is being tried).
+   **After the build, in any case:** the audit checks for each module that it loaded outside the toolchain that its compiled file is the one we expect: in the build folder of the one package of our workspace that has its source. Any other file, or a module without such a source, fails the audit by name. This half holds against ways that nobody thought of.
 4. The files of the user are never written.
 5. What stays open until T-P6-472, said here and in the report: Lean code of a package runs while it is built. Without the wall it can write wherever the user can, into the copies of other packages and into our own library too. Its row belongs to T-P6-472.
 6. The docs name mathlib under the known limits.
@@ -58,6 +59,7 @@ Tried on main at 87e5b9e52 with the real command and `--lake-root`. The source s
 - [x] The study, sent to the coordinator and agreed on 2026-12-28
 - [ ] Rows by the real command, red before: the library's own package, a package by path outside the folder, a compiled file whose source belongs to no library
 - [ ] Rows: each refusal of 1 to 3, by name
+- [ ] Rows for the check after the build: a loaded module whose compiled file is not the expected one, and one without a source, with the refusal before Lake taken out
 - [ ] A row that compares the whole folder of the user before and after a run
 - [ ] The time of a run with a real library of ours at `--lake-root`, before and after: what the store of T-P6-517 must bring
 - [ ] The entry `b:compiled-before` of T-P6-513 goes; the report says what 5 says
