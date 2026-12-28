@@ -8,6 +8,7 @@ import { extractProgram } from "../src/extract.ts"
 import { analyzeExactness } from "../src/ownership/exact.ts"
 import { programFreshResults, programWritableResults } from "../src/ownership/local.ts"
 import { analyzeParamOwnership } from "../src/ownership/params.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-410: what one declaration is told of the next goes through a chain of them in whatever order they are declared. Each program is a
  * chain of `N` with one fact at its end; written callers last, one round over the declarations finds it everywhere. */
@@ -40,7 +41,7 @@ const CHAINS: Readonly<Record<string, { readonly rest: readonly string[]; readon
 async function extracted(source: string): ReturnType<typeof extractProgram> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-order-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
   return extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
 }

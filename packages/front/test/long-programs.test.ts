@@ -6,6 +6,7 @@ import type { TsirProgram } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
 import { extractProgram } from "../src/extract.ts"
 import { callsMade } from "./support/calls-made.ts"
+import { programConfig } from "./support/program-config.ts"
 import { outcomesOnOneMegabyte } from "./support/program-worker.ts"
 
 /** T-P6-410: a program twice as long costs twice as much, and no walk over it needs a stack as deep as it is long. */
@@ -18,7 +19,7 @@ afterAll(() => {
 function written(source: string): string {
   const dir = mkdtempSync(join(tmpdir(), "tslean-long-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
   return dir
 }
