@@ -76,6 +76,7 @@ const HARD = "(declare-const x (_ BitVec 32))\n(declare-const y (_ BitVec 32))\n
 // test that asserts "the previous script's limit does not bind this check"
 // also asserts that MEDIUM itself cannot be solved under that limit, so the
 // test still fails if the limit leaks.
+// The limits are 20 ms and not 1 (T-P6-470): Z3 loses a limit that ends before its search has begun, in 4 of 500 checks with 1 ms.
 const MEDIUM = "(declare-const x (_ BitVec 24))\n(declare-const y (_ BitVec 24))\n(assert (bvugt x #x000001))\n(assert (bvugt y #x000001))\n(assert (= (bvmul ((_ zero_extend 24) x) ((_ zero_extend 24) y)) #x000000ff800f))"
 const valueOf = (model: string | undefined, name: string): string => new RegExp(`define-fun ${name} \\(\\) \\w+\\s+([^\\n]+)\\)`).exec(model ?? "")?.[1]?.trim() ?? ""
 
@@ -99,14 +100,14 @@ describe("runCheck isolation of global parameters and interrupted checks", () =>
   }, 200_000)
 
   it("a timed-out check leaves the next check able to answer (sequential and concurrent)", async () => {
-    const a = await runCheck(HARD, 1)
+    const a = await runCheck(HARD, 20)
     const b = await runCheck("(declare-const z Int)\n(assert (= z 41))")
     expect(a.status).toBe("unknown")
     expect(b.status).toBe("sat")
     expect(valueOf(b.model, "z")).toBe("41")
     const c = await runCheck(MEDIUM, 120_000)
     expect(c.status).toBe("sat")
-    const [d, e] = await Promise.all([runCheck(HARD, 1), runCheck("(declare-const z Int)\n(assert (= z 42))")])
+    const [d, e] = await Promise.all([runCheck(HARD, 20), runCheck("(declare-const z Int)\n(assert (= z 42))")])
     expect(d.status).toBe("unknown")
     expect(e.status).toBe("sat")
     expect(valueOf(e.model, "z")).toBe("42")
@@ -114,8 +115,8 @@ describe("runCheck isolation of global parameters and interrupted checks", () =>
 
   it("a script that sets a short timeout at its end does not bind the next check", async () => {
     // The limit binds MEDIUM: were it to leak, b could not be sat.
-    expect((await runCheck(`${MEDIUM}\n(set-option :timeout 1)`)).status).toBe("unknown")
-    const a = await runCheck(`${HARD}\n(set-option :timeout 1)`)
+    expect((await runCheck(`${MEDIUM}\n(set-option :timeout 20)`)).status).toBe("unknown")
+    const a = await runCheck(`${HARD}\n(set-option :timeout 20)`)
     const b = await runCheck(MEDIUM, 120_000)
     expect(a.status).not.toBe("sat")
     expect(b.status).toBe("sat")
