@@ -14,6 +14,11 @@ touches:
   - "scripts/heavy.mjs"
   - "scripts/gate.mjs"
   - "scripts/lib/temporary-room.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/memory-scope.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/heavy-guards.test.ts"
+  - "tests/heavy-queue.test.ts"
   - "tests/temporary-room.test.ts"
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"
@@ -38,10 +43,12 @@ On 2026-12-28 about 08:58 no command could write to `/tmp`: it had no free file 
 2. Below 5 % of either, nothing starts: a message with the folder, which of the two is short and how much is left, and an exit code that no reader takes for a red test.
 3. A file system that has no fixed number of entries gives 0 for it (btrfs): that is no lack.
 4. Nothing is deleted.
+5. (Added on 2026-12-28 at 10:04 on the coordinator's order: the guard of the same queue.) What scopes of low weight use counts as free for the start of a run, because they give way: a `CPUWeight` of at most a fifth of the run's own, beside the scope of the run. The guard of the memory stays as it is. `heavy.mjs --status` prints both numbers.
 
 ## Acceptance criteria
 - [ ] Rows: short of entries, short of space, enough of both, no fixed number of entries, a second file system
 - [ ] `heavy.mjs` and `gate.mjs` start nothing in the first two, and the exit code is not that of a red test
+- [ ] Rows with made-up groups for instruction 5, and one try on the real machine
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
