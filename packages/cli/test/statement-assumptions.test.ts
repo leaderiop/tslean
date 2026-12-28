@@ -97,6 +97,8 @@ theorem definition_a (h : Near one) : True := trivial
 theorem definition_b (h : Near (.int 2)) : True := trivial
 theorem variable_a (a : Nat) (n : JsNum) (h : a = a → safe n = pure true) : True := trivial
 theorem variable_b (n : JsNum) (a : Int) (h : a = a → safe n = pure true) : True := trivial
+theorem type_a (f : (n : Nat) → Fin (n + 1)) (h : f 0 = f 0 → safe one = pure true) : True := trivial
+theorem type_b (f : Nat → Fin (0 + 1)) (h : f 0 = f 0 → safe one = pure true) : True := trivial
 theorem two_in_one (h : A.safe (ε := Nat) one = pure true) (k : A.safe (ε := Unit) one = pure true) : True := trivial
 theorem inside_one : (A.safe (ε := Nat) one = pure true → 1 = 1) ∧ (A.safe (ε := Bool) one = pure true → 1 = 1) := ⟨fun _ => rfl, fun _ => rfl⟩
 theorem same_a (n : JsNum) (a : Nat) (h : a = a → safe n = pure true) : True := trivial
@@ -281,7 +283,7 @@ describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () 
     const ids = (name: string): readonly string[] => theorem(name).hypotheses.filter((h) => h.kind === "external").map((h) => h.register!)
     const entry = (id: string) => report.assumptions.filter((a) => a.id === id)
     // Printed alike, and not the same.
-    for (const names of [["deep_a", "deep_b", "deep_c"], ["implicit_a", "implicit_b"], ["definition_a", "definition_b"], ["variable_a", "variable_b"]]) {
+    for (const names of [["deep_a", "deep_b", "deep_c"], ["implicit_a", "implicit_b"], ["definition_a", "definition_b"], ["variable_a", "variable_b"], ["type_a", "type_b"]]) {
       const found = names.flatMap(ids)
       expect(found, names[0]).toHaveLength(names.length)
       expect(new Set(found).size, names[0]).toBe(names.length)
