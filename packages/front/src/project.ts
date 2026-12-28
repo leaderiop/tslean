@@ -547,12 +547,13 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const javaScriptErrors = uncheckedJavaScriptErrors(program, options, tsconfig, repoRoot)
     const uncheckedSources = noCheckErrors(sourceFiles, repoRoot)
     const shown = (path: string): string => relativeToRoot(slash(path), slash(repoRoot)) ?? fromRootParent(path, repoRoot)
+    const fetched = new Map(sourceFiles.map((file) => [file.fileName, file]))
     const findings = importFindings(
       {
-        importsOf: (file) => opened.importTargets(file) ?? [],
+        importsOf: (file) => opened.importTargets(file, fetched.get(file)) ?? [],
         own: sourceFiles.filter((file) => !file.isDeclarationFile).map((file) => file.fileName),
         running: program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)),
-        isScript: (file) => program.getSourceFile(file)?.externalModuleIndicator === undefined,
+        isScript: (file) => (fetched.get(file) ?? program.getSourceFile(file))?.externalModuleIndicator === undefined,
         realPath,
         inRoot: (path) => relativeToRoot(slash(path), slash(repoRoot)) ?? relativeToRoot(slash(path), realPath(repoRoot)),
         // ModuleKind.CommonJS

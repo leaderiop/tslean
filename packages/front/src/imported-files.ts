@@ -68,7 +68,8 @@ interface Read {
 
 /** What a message calls a file that the checker does not name. */
 const NO_NAME = "a file without import and export"
-export const nameOfTarget = ({ target }: ImportTarget, shown: (path: string) => string): string => (target === undefined ? NO_NAME : shown(target))
+export const nameOfTarget = ({ target, unnamed }: ImportTarget, shown: (path: string) => string): string =>
+  target !== undefined ? shown(target) : unnamed === true ? "a file that the checker does not name" : NO_NAME
 
 /** The folder with the package.json that `path` belongs to. */
 function packageOf(path: string): string {
@@ -154,7 +155,13 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
   for (const file of own) {
     for (const at of importsOf(file)) {
       if (at.form === "type") continue
-      const { target, text } = at
+      const { target, text, unnamed } = at
+      if (unnamed === true) {
+        const { answer } = nodeFile(file, text, "require")
+        const says = answer.is === "file" ? `Node loads ${shown(answer.path)}${answer.query}` : answer.is === "builtin" ? "Node loads its own module" : answer.is === "unknown" ? answer.why : "Node finds no file"
+        findings.push({ file, at, differs: false, says })
+        continue
+      }
       const read = readOf(target)
       const all = kindsOf(file, at.form, toCommonJs, typeOf).flatMap((kind) => {
         const { answer, otherwise } = nodeFile(file, text, kind)

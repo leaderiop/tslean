@@ -1018,8 +1018,8 @@ export interface OpenedProject {
   readonly adapter: CheckerAdapter
   readonly rootFiles: ReadonlyArray<string>
   /** What each import of a file means, in the order of the text (`import`, `export … from`, `import()`, an import type);
-   * `undefined` when the program does not hold the file. */
-  importTargets(fileName: string): ReadonlyArray<ImportTarget> | undefined
+   * `undefined` when the program does not hold the file. `file` is the file itself, for a caller that has it. */
+  importTargets(fileName: string, file?: SourceFile): ReadonlyArray<ImportTarget> | undefined
 }
 
 /** One import: its text, its place, and the file (or the ambient declarations) that the checker found; without `target` it found none. */
@@ -1028,6 +1028,8 @@ export interface ImportTarget {
   readonly pos: number
   readonly end: number
   readonly target?: string
+  /** The checker read a file, and does not say which: a plain `require` of a module that exports one value of its own. */
+  readonly unnamed?: boolean
   /** What loads it: `import … from` and `export … from`, `import()`, `require`, or nothing, because only types are asked for. */
   readonly form: "static" | "dynamic" | "require" | "type"
 }
@@ -1131,17 +1133,20 @@ function openedProject(project: Project): OpenedProject {
     program: project.program,
     adapter: checkerAdapter(project.checker),
     rootFiles: project.rootFiles,
-    importTargets(fileName) {
-      const file = project.program.getSourceFile(fileName)
+    importTargets(fileName, file = project.program.getSourceFile(fileName)) {
       if (file === undefined) return undefined
       const imports = [...file.imports]
       const symbols = imports.length === 0 ? [] : project.checker.getSymbolAtLocation(imports)
       return imports.map((node, index): ImportTarget => {
-        const declarations = symbols[index]?.declarations ?? []
+        const form = formOf(node)
+        // The checker gives a plain `require("./a.ts")` no symbol. Its type is the module, unless that exports one value of its own.
+        const call = form === "require" && symbols[index] === undefined && node.parent.kind === SyntaxKind.CallExpression ? node.parent : undefined
+        const declared = call === undefined ? undefined : project.checker.getTypeAtLocation(call)?.getSymbol()?.declarations.filter(({ kind }) => kind === SyntaxKind.SourceFile)
+        const declarations = symbols[index]?.declarations ?? declared ?? []
         // An augmentation of the module declares it too, from another file.
         const module = declarations.find((declaration) => declaration.kind === SyntaxKind.SourceFile)
         const target = module !== undefined ? nameOf(module.path) : declarations.map((declaration) => declaration.path).join(", ")
-        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), form: formOf(node) }
+        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), ...(call !== undefined && target === "" ? { unnamed: true } : {}), form }
       })
     },
   }

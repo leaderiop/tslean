@@ -226,6 +226,30 @@ describe("whether Node loads the file cannot be known: one entry, and the projec
   })
 })
 
+describe("a plain require in checked JavaScript, for which the checker has no symbol", () => {
+  const options = { allowJs: true, checkJs: true }
+  const required = (text: string): Files => ({ "a.ts": v(1), "tsconfig.json": programConfig({ compilerOptions: { target: "esnext", module: "nodenext", strict: true, noEmit: true, types: [], allowImportingTsExtensions: true, ...options }, include: ["*"] }), "b.cjs": text })
+
+  it("of the file that Node loads: nothing is said", async () => {
+    for (const text of ['require("./a.ts")\n', 'exports.go = () => require("./a.ts").v()\n', 'const { v } = require("./a.ts")\nexports.w = v\n']) {
+      const root = projectOf({ files: required(text) })
+      expect(errorsOf(root), text).toEqual([])
+      expect(await entryOf(root), text).toEqual([])
+    }
+  })
+
+  it("of another file: the project is refused", () => {
+    const files = { "package.json": pkg({ imports: { "#v": { types: "./v1.ts", default: "./v2.ts" } } }), "v1.ts": v(1), "v2.ts": v(2), ...required('exports.go = () => require("#v").v()\n') }
+    expect(errorsOf(projectOf({ files }))).toEqual(['TSL-E010 b.cjs:1 "#v" is v1.ts for the checker, and Node loads v2.ts.'])
+  })
+
+  it("of a module that exports one value: the entry names it", async () => {
+    const root = projectOf({ files: { "x.cjs": "module.exports = 5\n", ...required('exports.go = () => require("./x.cjs")\n') } })
+    expect(errorsOf(root)).toEqual([])
+    expect(await entryOf(root)).toEqual(['"./x.cjs" is a file that the checker does not name: Node loads x.cjs'])
+  })
+})
+
 describe("Node loads the file that the checker read: nothing is said", () => {
   it.each<[string, Project]>([
     ["by its path", { files: { "v.ts": v(1), "a.ts": from("./v.ts") } }],
