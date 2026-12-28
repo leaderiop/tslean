@@ -388,7 +388,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate("--list").out).toMatch(/missing +a:[^\n]*\n[^\n]*\n +it was interrupted/)
   })
 
-  it("the front suite: whole when `heavy.mjs --parts` says so, else its first part, and the merge does not wait for the stress part", () => {
+  it("the front suite: whole when `heavy.mjs --parts` says so, else its first part, and the merge does not wait for the stress part", async () => {
     const { dir, work, gate, ran, commit } = world({ "front/x": "1", ...DONE })
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("whole")
@@ -397,12 +397,15 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate().status).toBe(0)
     expect(ran()).toEqual([])
     commit(work, { "front/x": "2" })
+    writeFileSync(path.join(dir, "hold-stress"), "")
     const parts = gate()
     expect(parts.status).toBe(0)
     expect(parts.out).toContain("--wait")
-    expect(started(ran())).toEqual(expect.arrayContaining(["first", "stress"]))
+    await until(() => readFileSync(path.join(dir, "ran.txt"), "utf8").includes("start stress\n"))
+    expect(started(ran())).toContain("first")
     const merged = gate("--merge")
     expect(merged.out).toContain("MERGED T-P0-01")
+    rmSync(path.join(dir, "hold-stress"))
     expect(gate("--wait")).toEqual({ status: 0, out: expect.stringContaining("green front-stress") })
   })
 
@@ -828,6 +831,8 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     ["a line that was moved and later lost stands under the commit that lost it", "a/f", ["1", "2", "3", "4", "5"], ["1", "mine", "2", "3", "4", "5"], [["moves", ["1", "2", "3", "4", "mine", "5"]], ["loses", ["1", "2", "3", "4", "5"]]], /a\/f: missing since \S+ T-P0-02: loses\n +\| mine\n/],
     ["the second copy of a line is back, beside another change", "a/f", ["same", "1", "2", "same", "3", "4", "v=old"], ["same", "1", "2", "3", "4", "v=new"], [["two", ["same", "1", "2", "same", "3", "4", "v=other"]]], /a\/f: missing since \S+ T-P0-02: two\n +\| v=new\n +a\/f: there again since \S+ T-P0-02: two\n +\| same \[2 times, 1 after the landing\]\n/],
     ["one of two copies is missing", "a/f", ["1", "2"], ["same", "1", "2", "same"], [["two", ["same", "1", "2"]]], /a\/f: missing since \S+ T-P0-02: two\n +\| same \[1 of 2 are there\]\n/],
+    ["two copies that two commits lost stand under the last of them", "a/f", ["1", "2", "3"], ["same", "1", "2", "same", "3"], [["one", ["1", "2", "same", "3"]], ["both", ["1", "2", "3"]]], /a\/f: missing since \S+ T-P0-02: both\n +\| same\n/],
+    ["a blank line that the landing took out is back, beside another change", "a/f", ["1", "", "2", "3", "4", "v=1"], ["1", "2", "3", "4", "v=2"], [["two", ["1", "", "2", "3", "4", "v=3"]]], /a\/f: missing since \S+ T-P0-02: two\n +\| v=2\n +a\/f: and changes this list cannot name: [^\n]*\n/],
     ["a line that was taken out and put back is there", "a/f", ["1", "2", "3", "4"], ["1", "mine", "2", "3", "v", "4"], [["out", ["1", "2", "3", "v", "4"]], ["back", ["1", "mine", "2", "3", "v", "4"]], ["other", ["1", "mine", "2", "3", "w", "4"]]], /a\/f: missing since \S+ T-P0-02: other\n +\| v\n/],
     ["a blank line has no number of its own, and that is said", "a/f", ["1", "2", "3", "4", "v=1"], ["1", "", "2", "3", "4", "v=2"], [["two", ["1", "2", "3", "4", "v=3"]]], /a\/f: missing since \S+ T-P0-02: two\n +\| v=2\n +a\/f: and changes this list cannot name: [^\n]*\n/],
     ["a blank line alone names who changed the file", "a/f", ["1", "2"], ["1", "", "2"], [["two", ["1", "2"]]], /a\/f: this list cannot name what differs [^\n]*; changed since by \S+ T-P0-02: two\n/],
