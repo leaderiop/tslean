@@ -60,10 +60,14 @@ ccr: null
 - [ ] The rows of instruction 1, each red without its rule
 - [ ] No start of the command line with the same arguments twice in `analyze-lean-replay.test.ts`, except where two runs are compared; no row analyses the whole corpus to look at the bench
 - [ ] What each removed start proved is named in the handoff with the row that still proves it
-- [ ] Processor seconds and wall time of both files before and after, on a quiet computer
 - [ ] Two reports of `analyze` over the whole corpus are compared byte for byte once a day, with the real oracle: step 90 does it in the check that reuses nothing, and no other check pays for it
 - [ ] The extraction of a program with four times as many modules takes less than five times the steps to name the origins in it; the row is red on the old code, and all recordings are what the front end gives
 - [ ] No limit of time is higher than before
+
+**Moved to T-P6-526 on 2026-12-28, by the coordinator's decision,** word for word: "Processor seconds and wall time of both files before and after, on a quiet computer". So `done` here says nothing about a saving measured in quiet.
+What is known so far was measured on a shared machine and is no answer to it:
+- `unsound-programs`, its setup: the 470 single modules 94 s before and 40 s after, 78 and 31 processor seconds. The kept Lean answers: about 26 of 163 processor seconds less, no wall time.
+- `analyze-lean-replay`: no number for the whole file before the change. After it 191 s at a load of about 50, with the two forms that the review brought back. Its row over the corpus alone takes 6.4 s before and after, when no oracle has to be built; when one has to, the row took 20.5 s before, and after the change it builds none.
 
 ## Out of scope
 - Recorded TSIR for the unsound programs: refused in T-P6-397, since these programs change too often

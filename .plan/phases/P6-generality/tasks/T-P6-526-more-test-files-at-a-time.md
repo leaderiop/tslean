@@ -52,9 +52,14 @@ Why: after one comment line in the front end 383 files ran 4,266 s, 8 at a time,
 - [ ] Two full checks of one commit on a quiet computer: the second takes less than 60 s, or the handoff names what holds it above
 - [ ] The same line in the same file before T-P6-519 and after it: wall time and processor seconds of both, both lower
 - [ ] After T-P6-371: the runs that the lower-panic files make twice are gone with the same faults planted, and the number of files the change concerns is written down with the imports that bring them in
+- [ ] Processor seconds and wall time of both files before and after, on a quiet computer
+
+The last criterion comes from T-P6-531, moved on 2026-12-28 by the coordinator's decision; "both files" are `unsound-programs.test.ts` and `analyze-lean-replay.test.ts`. What is known so far was measured on a shared machine and is no answer to it:
+- `unsound-programs`, its setup: the 470 single modules 94 s before and 40 s after, 78 and 31 processor seconds. The kept Lean answers: about 26 of 163 processor seconds less, no wall time.
+- `analyze-lean-replay`: no number for the whole file before the change. After it 191 s at a load of about 50, with the two forms that the review brought back. Its row over the corpus alone takes 6.4 s before and after, when no oracle has to be built; when one has to, the row took 20.5 s before, and after the change it builds none.
 
 ## Out of scope
-- `unsound-programs` and `analyze-lean-replay`: T-P6-531
+- What is changed in `unsound-programs` and `analyze-lean-replay`: T-P6-531. Here is only their measurement
 - Records that count by their results: T-P6-520
 
 ## Handoff log
