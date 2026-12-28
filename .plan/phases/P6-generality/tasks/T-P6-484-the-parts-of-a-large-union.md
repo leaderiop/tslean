@@ -3,7 +3,7 @@ id: T-P6-484
 title: "Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-28T08:04Z
 size: S
@@ -12,8 +12,23 @@ depends_on: [T-P6-476]
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
-  - "packages/front/src/lower/expr/binary.ts"
-  - "packages/front/test/large-unions.test.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/front/src/no-prototype.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/src/types/classes.ts"
+  - "packages/front/src/types/context.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/src/unknown-holders.ts"
+  - "packages/front/test/fixtures/generic-ring/**"
+  - "packages/front/test/generic-recursive-interfaces.test.ts"
+  - "packages/front/test/long-programs.test.ts"
+  - "packages/front/test/no-prototype.test.ts"
+  - "packages/front/test/tsapi.test.ts"
+  - "packages/front/test/type-map-checkpoint.test.ts"
+  - "packages/translate/src/dead-functions.ts"
+  - "packages/translate/test/recursive-function-given-to-another.test.ts"
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/test/arbitrary.test.ts"
 kpis: [TSL-S8]
@@ -53,13 +68,56 @@ Measured at 850e74bb5 on a busy machine: one union of n records, one function th
 3. The generator as in T-P6-476.
 
 ## Acceptance criteria
-- [ ] `switch` over 1,600 members takes about four times as long as over 400
-- [ ] `if` for each member: the ratio to `tsc` before and after
-- [ ] A row that counts the requests, red before
-- [ ] The generator passes 3,200 records, and gives the same values for the same seed
-- [ ] No outcome, TSIR or Lean text of a recorded program changes
+- [x] `switch` over 1,600 members takes about four times as long as over 400: 3.7 s against 1.8 s (45 s against 4.4 s before)
+- [x] `if` for each member: the ratio to `tsc` before and after: at 400 members 4.6 (38 s to 8.2 s) and 4.2 (43 s to 10 s), so not repaired
+- [x] A row that counts the requests, red before: `tsapi.test.ts`, 4 instead of 2; the steps are counted in `long-programs.test.ts`
+- [ ] The generator passes 3,200 records, and gives the same values for the same seed (in part: 10,000 pass through a list or an optional field; where each record requires the next, 3,200 still overflow inside fast-check; the values are the same)
+- [x] No outcome, TSIR or Lean text of a recorded program changes: 0 of 671
 
 ## Out of scope
 - How long TypeScript itself takes for a chain of guards.
 
 ## Handoff notes
+
+### 2026-12-28T09:32Z · obj-O7 · claimed → review, 4003ef45b on `tsl/O7-many-guards`
+Two commits on T-P6-476 (850e74bb5). The second is the coordinator's addition of today: chains of classes and of generic boxes, found by the review of T-P6-476. All times below are from a busy machine; the counts are not.
+
+**A large union.** The members of a union are fetched once for a checker. A contained panic is not kept.
+
+| `switch` over n members | before | now |
+| --- | --- | --- |
+| 400 | 4.4 s | 1.8 s |
+| 800 | 16 s | 2.3 s |
+| 1,600 | 45 s | 3.7 s |
+| 3,200 | | 7.4 s |
+
+**One `if` for each member is not repaired.** Extraction takes about four times what `tsc` takes, before and after: at 400 members 38 s to 8.2 s before, 43 s to 10 s now. TypeScript goes through all guards above for each expression it is asked about. Instruction 2 (do not ask for the type of a comparison) was tried and taken out: with it, 200 guards were no faster in three pairs of runs, because the next read pays instead.
+
+**Chains of classes and generic boxes.** The cause was not the type checker but walks of ours over all declarations, or all statements of the file, for each class or instance:
+- the cycles of all types, for each instance of a generic type; now only what leads to the new one is looked at (`cycleOf`)
+- the top level of the file, for each type that is a class, for each class shape and for each merged class (three places)
+- whether a type holds a function (`dead-functions.ts`), an `unknown` value (`unknown-holders.ts`) or an object without a prototype (`no-prototype.ts`), for each parameter and local
+
+| extraction | 800 | 1,600 | 3,200 |
+| --- | --- | --- | --- |
+| classes that hold the next one: before | 3.7 s | | (2,400: 15 s) |
+| now | 2.5 s | 5.2 s | 12 s |
+| instances of a generic type: before | 2.0 s | 7.2 s | |
+| now | 1.1 s | 1.7 s | 3.0 s |
+
+In steps, four times as many classes take 3.9 times as many (5.7 before), and the generic row was 6.5 before.
+
+**The generator of test values.** A chain of 10,000 records through a list or an optional field passes; 3,200 overflowed. **3,200 records that each require the next still overflow**, inside fast-check, which builds the value on the stack; 2,000 pass. So the criterion of 3,200 is met for the first two kinds only. The same values for the same seed: 201 types of the recorded programs, 5 values each, equal before and after.
+
+**Checks.**
+- `compare-outputs` against 850e74bb5: 0 of 671 programs changed; one is new, the fixture `generic-ring`.
+- Before the second commit: 1,009 targeted tests passed. After it: the files of the changed parts, 422 passed, and the new rows.
+- The review (a1633c41cdf09db76) approved the code at this head: 2,400 random small programs and six long ones are the same byte for byte.
+- **Not run yet, because landing 3 has the machine:** the wide tests on this head, and the quick checks. Those of the first commit were red only for the change record CCR-EL-500 of T-P6-476, which needs T-P6-453 in the base.
+- To land it is rebased with or after T-P6-410, T-P6-435 and T-P6-476.
+
+**Mutants.** 23 by hand, 20 killed, six of them only after a row was added. Three live: one widens `cycleOf` to all that `id` leads to, which `nonPositiveDeclarations` then sorts out again; one leaves an old entry in the index of who mentions a declaration, which no row sees; one does not count the removal of a declaration as a change, which can make no other type hold an `unknown` value.
+
+**Found on the way.**
+- A refused instance of a generic type leaves the types of its ring in the program: T-P6-488.
+- A chain of n classes that each extend the one before costs n × n, because each has all fields of those above: 100 take 3 s, 200 take 11 s.
