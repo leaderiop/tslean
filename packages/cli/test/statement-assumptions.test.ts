@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import type { LeanToolchain } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 
 /* T-P6-454: what a theorem assumes of an external, wherever its statement holds it. Every theorem below is true in Lean
@@ -67,6 +68,11 @@ class Law (α : Type) where
 instance : Law Nat := ⟨fun _ => Total → via one = pure true⟩
 `
 
+/** `Twice14` unfolds to 2^14 claims that only mention the external: more than the walk unfolds. */
+const TWICE = `def Twice0 : Prop := Reads one
+theorem twice0 : Twice0 := rfl
+${Array.from({ length: 14 }, (_, k) => `def Twice${k + 1} : Prop := Twice${k} ∧ Twice${k}\ntheorem twice${k + 1} : Twice${k + 1} := ⟨twice${k}, twice${k}⟩\n`).join("")}`
+
 type Row = {
   /** The theorem, without its name. */
   readonly lean: string
@@ -122,6 +128,15 @@ const ROWS: Readonly<Record<string, Row>> = {
   type_of_the_toolchain: { lean: ": Nonempty (Total → { b : Bool // via one = pure b }) := ⟨fun h => ⟨true, use h one⟩⟩", assumes: [[SAFE]] },
   predicate_as_an_input: { lean: "(p : Prop → Prop) (a : p Total) : p Total := a", assumes: [[SAFE], [SAFE]] },
   proof_as_an_argument: { lean: "(f : Total → Nat) (h : Total) : f h = f h := rfl", assumes: [[SAFE], [SAFE]] },
+  left_of_and: { lean: ": (Total → via one = pure true) ∧ 1 = 1 := ⟨fun h => use h one, rfl⟩", assumes: [[SAFE]] },
+  left_of_or: { lean: ": (Total → via one = pure true) ∨ 1 = 2 := .inl fun h => use h one", assumes: [[SAFE]] },
+  right_of_or: { lean: ": 1 = 2 ∨ (Total → via one = pure true) := .inr fun h => use h one", assumes: [[SAFE]] },
+  left_of_an_equation: { lean: ": (open Classical in if Total then 1 else 1) = 1 := by simp", assumes: [[SAFE]] },
+  right_of_an_equation: { lean: ": 1 = (open Classical in if Total then 1 else 1) := by simp", assumes: [[SAFE]] },
+  let_in_a_value: { lean: ": 1 = (open Classical in let t := (if Total then 1 else 1); t) := by simp", assumes: [[SAFE]] },
+  function_of_a_proof: { lean: ": (fun (_ : Total) => 1) = fun _ => 1 := rfl", assumes: [[SAFE]] },
+  structure_built_in_place: { lean: "(h : Total) : (World.mk 1 h).size = 1 := rfl", assumes: [[SAFE], [SAFE]] },
+  named_proof_as_an_argument: { lean: ": (⟨1, use⟩ : { _n : Nat // ∀ _ : Total, ∀ n, via n = pure true }).1 = 1 := rfl", assumes: [[SAFE]] },
   // Only mentioned in what is proven: no assumption, and still named.
   mentioned: { lean: "(n : JsNum) : via n = via n := rfl", assumes: [], reaches: [SAFE] },
   mentioned_through_a_definition: { lean: "(n : JsNum) : Reads n ∧ (Reads one ∨ 1 = 2) := ⟨rfl, .inl rfl⟩", assumes: [], reaches: [SAFE] },
@@ -131,7 +146,8 @@ const ROWS: Readonly<Record<string, Row>> = {
 }
 
 type Theorem = { name: string; status: string; axioms: string[]; about: string[]; externals: string[]; assumptions: string[]; hypotheses: { binder: string; kind: string; constant: string | null; externals: string[]; type: string; register: string | null }[] }
-type Document = { verdict: string; steps: { step: string; status: string }[]; theorems: Theorem[]; assumptions: { id: string; kind: string; statement: string }[] }
+type Declaration = { id: string; deps: string[]; opaques: string[] }
+type Document = { declarations: Declaration[]; verdict: string; steps: { step: string; status: string }[]; theorems: Theorem[]; assumptions: { id: string; kind: string; statement: string }[] }
 
 let report: Document
 let printed = ""
@@ -139,9 +155,24 @@ beforeAll(async () => {
   const dir = tempDir("tsl-statement-")
   const proofDir = join(dir, "proofs")
   mkdirSync(proofDir)
-  writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
+  writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${TWICE}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
   const out = join(dir, "report.json")
-  const run = await verifyInProcess(["--project", join(tsProject({ "a.ts": TS }), "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
+  // The generated library holds a private definition between `viaSafe` and `safe` (the translator writes none today):
+  // Lean names it `_private.…`, so a search by name stops there.
+  const real = processToolchain(resolveLake())
+  const toolchain: LeanToolchain = {
+    ...real,
+    buildAsync: (workspace, targets, o) => {
+      const file = join(workspace, "TsLeanProject/A.lean")
+      const text = readFileSync(file, "utf8")
+      const at = text.indexOf("def viaSafe ")
+      if (at >= 0 && !text.includes("private def")) {
+        writeFileSync(file, `${text.slice(0, at)}private def between {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε Bool := TsLeanProject.A.safe n\n${text.slice(at).replace("← TsLeanProject.A.safe n", "← between n")}`)
+      }
+      return real.buildAsync!(workspace, targets, o)
+    },
+  }
+  const run = await verifyInProcess(["--project", join(tsProject({ "a.ts": TS }), "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], toolchain)
   printed = run.stdout
   report = JSON.parse(readFileSync(out, "utf8")) as Document
 }, 600000)
@@ -158,6 +189,23 @@ describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () 
     expect(report.verdict).toBe("pass")
     expect(Object.keys(ROWS).map((name) => [name, theorem(name).status])).toEqual(Object.keys(ROWS).map((name) => [name, "PROVEN"]))
     expect(validateReport(report)).toEqual([])
+  })
+
+  it("what a declaration reaches goes through a private definition of the generated library", () => {
+    const row = report.declarations.find((d) => d.id === "v:a.ts#viaSafe")!
+    expect(row.deps).toContain("v:a.ts#safe")
+    expect(row.opaques).toEqual([SAFE])
+  })
+
+  it("a statement too large to be walked to its end counts as assuming, and the register names where the walk stopped", () => {
+    expect(theorem("twice3").hypotheses).toEqual([])
+    const t = theorem("twice14")
+    expect(t.externals).toEqual([SAFE])
+    expect(t.hypotheses.length).toBeGreaterThan(0)
+    for (const h of t.hypotheses) {
+      expect([h.kind, h.externals]).toEqual(["external", [SAFE]])
+      expect(report.assumptions.find((a) => a.id === h.register)!.statement).toMatch(/it may be inside HidProofs\.Twice\d+ \(not followed\)$/)
+    }
   })
 
   it.each(Object.entries(ROWS))("%s", (name, row) => {

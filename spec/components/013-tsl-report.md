@@ -395,8 +395,8 @@ sides of `∧` and `∨`, the body of an `∃`, and a value that a claim is abou
 A program in a value (a function of the generated library or of `TsLean`)
 computes with the external; that is no assumption. Every other place counts as
 one: the type of an input or of a bound variable, the left of `→`, both sides
-of `↔`, whatever stands under `¬`, a proposition, a type or a proof inside a
-value (`if Total then 1 else 2`). So an entry too many is possible, a missing
+of `↔`, whatever stands under `¬`, a proposition inside a value
+(`if Total then 1 else 2`). So an entry too many is possible, a missing
 one is not. An inductive predicate or a structure that is claimed is not
 followed into its constructors; its entry names it: "it may be inside `C` (not
 followed)". The same holds of a statement whose walk does not end.

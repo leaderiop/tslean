@@ -189,9 +189,8 @@ def bound (o : Opaques) (n : Name) (t : Expr) : Walk Unit := do
 partial def value (o : Opaques) (e : Expr) : Walk Unit := do
   let e := e.consumeMData.headBeta
   if !o.hits e then return
-  -- A proposition, a type or a proof inside a value: \`if Total then …\`, \`fun (h : Total) => …\`.
-  if (← isProp e) || (← isType e) then return ← assume o \`_ e
-  if ← isProof e then return ← assume o \`_ (← inferType e)
+  -- A proposition inside a value: \`if Total then …\`.
+  if ← isProp e then return ← assume o \`_ e
   match e with
   | .lam n d b bi =>
     bound o n d
