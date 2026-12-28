@@ -46,7 +46,7 @@ beforeEach(() => {
   put("src/cli.ts", "")
   put("fixtures/apps/.keep", "")
   put("known.json", "[]")
-  put("lake", "#!/bin/sh\nexit 0\n", 0o755)
+  put("stand-in-for-lake", "#!/bin/sh\nexit 0\n", 0o755)
   put(JUDGED, "")
   mkdirSync(path.join(root, "scripts/check-steps"), { recursive: true })
   vitest()
@@ -58,7 +58,7 @@ const check = (extra: Record<string, string> = {}) => {
     cwd: root, encoding: "utf8", timeout: 100_000, killSignal: "SIGKILL",
     env: {
       ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "local", TSL_CHECK_FRESH: "", TSL_CHECK_JOBS: "4", TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000",
-      TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_LAKE: path.join(root, "lake"), TSL_KNOWN_FAILURES_FILE: "known.json", XDG_CACHE_HOME: path.join(dir, "cache"), ...extra,
+      TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_LAKE: path.join(root, "stand-in-for-lake"), TSL_KNOWN_FAILURES_FILE: "known.json", XDG_CACHE_HOME: path.join(dir, "cache"), ...extra,
     },
   })
   return { status, out: `${stdout}${stderr}`, log: existsSync(path.join(dir, "log")) ? readFileSync(path.join(dir, "log"), "utf8").trim().split("\n") : [] }
