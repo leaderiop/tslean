@@ -3,7 +3,7 @@ id: T-P6-292
 title: "A worker that V8 cannot stop keeps the process of the DRT gate alive for ever"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T04:16Z
 size: M
@@ -103,3 +103,9 @@ The same worker answers no `cpuUsage()` request, so since T-P6-281 the call ends
 - **Mutants:** the 38 older ones run again at cf6f7ce84, against the loosened rows: all killed. With the six of `leftEnded`: 44, none lives.
 - **The reviewer's run:** 280 of 281; the red row in `analyze.test.ts` took 32 s against its limit of 30 s on a busy machine, and 9 to 11 s alone, on main and here.
 - **Open:** the rebase over T-P6-453, with the change record in its new form, and `done` by the reviewer on that head; then the gate, in the slot that the coordinator names.
+
+### 2026-12-28T07:50Z · obj-O3-375 (af5dd0310fcfda82d) · verdict: approved at 9d81bad91, done
+- The code is what I approved at ea7a80b0b, but for one sentence in the comment of `leave`. Eight of the nine commits are equal to those before the rebase; the first differs only in the form of its change record.
+- Tests on this head, run by the author, whose log I read: 10 files, 459 of 460. The red row (`analyze.test.ts`, "analyzes a project and writes a schema-valid report") passed its limit of 30 s at a load of about 90; no assertion failed, and alone it passes in 16 to 17 s by the author's runs. The same row was red under load in my own run at ea7a80b0b, and there it took 9 to 11 s alone, on main and on the branch.
+- Left as a note, no blocker: an exit listener that is there before the first remembered worker and calls `process.exit` leaves the process waiting.
+- `pnpm check` is the sentinel's (PROTOCOL §9.2).
