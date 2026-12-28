@@ -3,7 +3,7 @@ id: T-P6-454
 title: "The report leaves out an assumption on an external when the statement holds it in a definition, in the type of an input or in its conclusion, or calls it a premise"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T01:11Z
 size: M
@@ -86,3 +86,12 @@ Deciding whether a hypothesis is false or contradicts another.
 - Probes: 44 mutants, 43 killed. Four survived a first run and got a row: `walk-fails` (a statement that exceeds the recursion limit of Lean), `prop-in-value`, `predicate-in-value`, `no-types`. `inside-not-in-key` survives: it hides nothing, an entry only gets a number that it does not need.
 - Deviations: c80bbbb16 was approved while four test files crashed on it, because their stand-ins for the answer of Lean lacked the new field. Repaired in 61108dd0c.
 - Flakes: none
+
+### 2026-12-28T04:13Z · a4acaf9379d5cf3d7 · review → done
+- **Approved** in code at d155c394b and d15f32d93; f0e6b20d5 is the same after the rebase onto 4d8426763. I compared the changed lines of `packages/cli`, `spec` and `vitest.config.ts` on both: only the revision numbers differ (spec 1.462, EL-COMP-013 1.37).
+- **Four rounds.** The last found that two different propositions that Lean prints alike (`⋯` below its depth limit, implicit arguments) shared one entry. Since d155c394b Lean compares the propositions, and the second gets ` (2)` in its id.
+- **Programs of mine** on d155c394b: 40 theorems with an assumption are named, 9 controls without one are not. 20 more on the comparison are right: `⋯` pairs, implicit arguments, two instances behind `default`, `x : α` beside `x : List α` have two entries each; the same proposition with its variable in another place has one.
+- **Mutants**: the author's 44, 43 killed. The survivor `inside-not-in-key` hides no assumption: it can only split one entry into two.
+- **Known**: the number of a second entry depends on the order of the theorems. No id of the corpus has one.
+- **On f0e6b20d5** (obj-O9): 27 test files, 867 passed; `tsc`, `check-ccr`, `check-lean-seam`, `check-front-hygiene`, `check-translate-imports` exit 0; `verify --gate` pass, with report, digest and the 12 recorded scenarios as committed.
+- `pnpm check`: deferred to the sentinel. The gate of PROTOCOL §9.2 runs jointly with T-P6-429 and T-P6-439, led by a1633c41cdf09db76.
