@@ -155,6 +155,7 @@
     "a:unwritten.transfer.1": "external",
     "b:model-fault": "model-boundary",
     "b:proof-library-build": "model-boundary",
+    "c:callers": "caller-input",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
     "s:apps/matcher-union.ts#eq.ref": "input-domain",
     "s:apps/matcher-union.ts#neq.ref": "input-domain",
@@ -165,9 +166,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1896022,
+    "bytes": 2119187,
     "format": "tsl-report/1",
-    "sha256": "2162dbf85ce254bf6a605ab9981d6eb097f9134b39cc509903c62a9890c38f5f"
+    "sha256": "c4858a087ac876c1ea104b2bd7a62e888b06d527c05d3e4d4b782b02fb4e685d"
   },
   "steps": {
     "audit": "pass",
