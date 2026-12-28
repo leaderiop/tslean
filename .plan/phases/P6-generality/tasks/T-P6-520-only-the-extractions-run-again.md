@@ -15,12 +15,10 @@ touches:
   - "packages/translate/test/support/recorded-program.ts"
   - "scripts/lib/test-record-trace.c"
   - "scripts/record-tsir.mjs"
-  - "packages/front/test/overload-function-types.test.ts"
-  - "packages/translate/test/support/recorded-program.ts"
-  - "scripts/lib/test-record-trace.c"
-  - "scripts/record-tsir.mjs"
   - "packages/cli/src/pipeline/extract.ts"
   - "packages/front/src/extract.ts"
+  - "scripts/check-extract-callers.mjs"
+  - "tests/check-extract-callers.test.ts"
   - "scripts/lib/noted-extractions.mjs"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
@@ -75,6 +73,8 @@ Until 50 real changes have been compared, nothing is skipped: the output says "w
 
 ## Known limit
 A change that makes the front end slower or hungrier with the same output: the tests that keep their record do not notice it. What notices it: `scale-sweep.test.ts`, which looks at the front end itself, and the daily check without reuse.
+
+A module behind the door that leaves something, a table or a counter, in a module that the test also takes itself: the imports do not show it. For this reason only `write.ts` may be taken beside the doors.
 
 ## Acceptance criteria
 - [ ] The design is approved by the reviewer before the first commit of code
@@ -153,6 +153,12 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - A file is asked only when its noted extractions took less than half of its run; a note without a time counts as over it. A file that is not asked runs, so the rule can cost only time. The reason: the seven files over it use 335 processor seconds and would need 222 more programs, 234 s of extraction.
 - The red run of `cross-module-ref` in the count: cause unknown, not "the load". The next red one is kept with its output.
 
-### 2026-12-28T17:20Z · obj-O3-rev-409 · the rule about half of the run is approved by obj-O3-375
-- A file is asked only when its noted extractions took less than half of its run; a note without a time counts as over it. A file that is not asked runs, so the rule can cost only time. The reason: the seven files over it use 335 processor seconds and would need 222 more programs, 234 s of extraction.
-- The red run of `cross-module-ref` in the count: cause unknown, not "the load". The next red one is kept with its output.
+### 2026-12-28T22:45Z · obj-O3-rev-409 · what a test may take beside the doors, and two traps of the record tool; branch `tsl/T-P6-520-on-main`
+- **The rule is looser than in the design, for the shadow mode only** (yes of obj-O3-375, with conditions). The design let a test take nothing of the front end but the doors. Now it may also take `write.ts`, and runs when `write.ts` or what it imports changed. Any other module makes the test run: the registry loads its areas by a computed `import()`, which a reader of imports does not see.
+- **The strict rule is asked beside it** (`allowed: new Set()`), and the report of the shadow mode shall name both for each file. One wrong "would count" of the looser rule: back to the strict one. A repair starts the 50 again.
+- **A missing tool was a trap.** The versions of lake and z3 are part of each key, so `test-record.mjs keys` without elan's folder in the PATH called every file changed, with exit 0. It now ends with 2 and names the tool; so does the check, and the gate refuses with 3.
+- **Why the files of `features/` left no record:** a suite with a record for each file was only `packages/<pkg>` for the queue, so `vitest run features/` ran as plain vitest. It is a suite now. A check that runs everything anew writes no records either.
+- **The untyped door:** `noted-extractions.mjs` repeats a request through the door that the test used. It called it by a computed name, which the guard on `extractProgram` did not see. The name is written out now, and the module and its test are two new entries of that guard, accepted by the coordinator. If the module ever uses the answer for anything but the comparison, its entry falls.
+- **That guard now sees a computed name** (the coordinator's condition): `front[name]`, a computed key or `...rest` in a pattern, `Object.values(front)`, also when the module is imported by a computed path beside a path of the front. Twelve rows for what it finds, four for what it leaves. It finds the old call, and no other place in the repository. It does not see a module object that is given to another function.
+- **Tests:** the 39 files that the changed scripts reach, and vitest-projects, ran on bbd68ace1: 1,823 rows green, 3 red, all from this change. The two red files and those of the repairs are green since; the others run again after the rebase.
+- **Left:** the look-up with kept answers, the list with its guard for console, time, counts and interrupts, the shadow mode (50 changes, and by the coordinator's word a day of landings without a miss), the control with unchanged sources, the review of the code.
