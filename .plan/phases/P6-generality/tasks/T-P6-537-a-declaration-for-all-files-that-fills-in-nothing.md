@@ -35,7 +35,7 @@ Measured on `examples/nextjs-newsroom` of qadi (2026-12-28, a copy with `allowJs
 | | extracted | refused | calls that are not shown |
 | --- | --- | --- | --- |
 | main at d36611994 | 30 | 241 | no such rule |
-| T-P6-498 without this rule for all files (402a56d45) | 28 | 243 | 138 |
+| T-P6-498 before its last repair, when only a merged interface counted (402a56d45) | 28 | 243 | 138 |
 | T-P6-498 as approved (7e21b1eb6) | 28 | 243 | 153 |
 
 The 15 calls more cost no declaration there, because the other 138 already refuse the same two constants. In a project whose only calls that are not shown are methods of packages it costs declarations. Three files count there: `src/server/processGlobal.ts` and `src/server/runtime.ts` (`declare global { var … }`), and `.next/types/routes.d.ts`, which Next generates.
