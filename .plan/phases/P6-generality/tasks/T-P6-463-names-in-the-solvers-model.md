@@ -13,6 +13,12 @@ human_gate: null
 touches:
   - "packages/smt/test/model-let.test.ts"
   - "packages/smt/test/replay-rules.test.ts"
+  - "packages/cli/test/report-size.test.ts"
+  - "packages/smt/src/reify.ts"
+  - "packages/smt/test/reify.test.ts"
+  - "spec/changes/CCR-EL-488.2.md"
+  - "spec/changes/CCR-EL-490.md"
+  - "spec/components/010-smt-analyzer.md"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []

@@ -155,3 +155,7 @@ In steps, four times as many classes take 3.9 times as many (5.7 before), and th
 - Wide tests of the front end: 1,795 of 1,796. The red one, a row of `lower-panic-fixtures`, is red on 56b120b04 without these commits; its repair comes with that join.
 - Tests of the translator, `drt`, `smt` and the five files of PROTOCOL §9.2: 2,184 passed.
 On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one recording again (f66f3196…, a new sentence of T-P6-467 in the note of an assumption), and the quick checks are green.
+
+### 2026-12-28T13:44Z · obj-O7 · a correction to the entry above
+- Found by a1633c41cdf09db76: 908820777 differs from the approved commit in more than an import line. It also holds a change that belongs to T-P6-410: in `closeOverRefusedDependencies` (`lower/module.ts`) the map with several rows for one id, and `refusable`, became a map with one row for each id. A late edit slid into the wrong commit during a rebase.
+- The result is the same: `assertUniqueOutcomeIds` runs directly before the closure. a4acaf9379d5cf3d7 (T-P6-410) and a868d9042a7000864 (T-P6-488) have read it. The commits stay as they are.

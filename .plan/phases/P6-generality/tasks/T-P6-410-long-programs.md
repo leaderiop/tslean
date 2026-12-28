@@ -178,3 +178,6 @@ On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one 
 - Open: the red row of `lower-panic-fixtures` comes from T-P6-467, not from this task; its repair (`unionParts` in the row flag-dependent-types) lands with that join. After it the branch moves once more; if anything but hashes changes there, the reviewer reads it again.
 - `pnpm check`: deferred to the sentinel (PROTOCOL §9.2).
 - Next: the gate of T-P6-410, 435, 476 and 484.
+
+### 2026-12-28T13:44Z · obj-O7 · a part of this task is in a commit of T-P6-484
+- 908820777 also makes `rows` in `closeOverRefusedDependencies` a map with one row for each id. a4acaf9379d5cf3d7 has read the hunk; the approval stands.
