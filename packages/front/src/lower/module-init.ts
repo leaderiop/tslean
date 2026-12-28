@@ -2104,6 +2104,11 @@ class ModuleInitAnalysis {
   private wholeCounts(module: string, value: Node): boolean {
     const members = this.membersShown(value)
     if (members === undefined) return hasSomeLoader(module)
+    // These members are the whole object again: `p.default` of a namespace, `test.test`. No other member is, on Node 22.22.0 and 26.13.0.
+    if (members.some((member) => member === "default" || (isNodeTest(module) && (member === "it" || member === "test")))) {
+      const read = outerOf(value).parent!
+      return read.kind === SyntaxKind.VariableDeclaration ? hasSomeLoader(module) : this.wholeCounts(module, read)
+    }
     return members.some((member) => (isNodeTest(module) ? LOADING_MEMBERS_OF_TEST.has(member) : memberCounts(module, member)))
   }
 
@@ -2115,8 +2120,7 @@ class ModuleInitAnalysis {
   /** The members that the source reads off the value, where it goes nowhere else: `v.m`, `v["m"]`, a pattern that names each member, a call of
    * the value, a question about it. `undefined`: any member. */
   private membersShown(value: Node): readonly string[] | undefined {
-    let at = value
-    while (at.parent !== undefined && (isWrapper(at.parent) || at.parent.kind === SyntaxKind.AwaitExpression)) at = at.parent
+    const at = outerOf(value)
     const parent = at.parent
     if (parent === undefined || parent.kind === SyntaxKind.ExpressionStatement || parent.kind === SyntaxKind.TypeOfExpression || parent.kind === SyntaxKind.VoidExpression || comparedOnly(at)) return []
     const view = parent as unknown as { readonly expression?: Node; readonly argumentExpression?: Node; readonly name?: Node }
@@ -3179,6 +3183,13 @@ function moduleOfNode(declaration: Node): string | undefined {
 }
 
 const isNodeTest = (module: string | undefined): boolean => module === "node:test" || module === "test"
+
+/** The expression with the casts, brackets and `await` around it. */
+function outerOf(value: Node): Node {
+  let at = value
+  while (at.parent !== undefined && (isWrapper(at.parent) || at.parent.kind === SyntaxKind.AwaitExpression)) at = at.parent
+  return at
+}
 
 /** What a member is read from. */
 const ownerOf = (access: Node): Node => strip((access as unknown as { readonly expression?: Node }).expression ?? access)
