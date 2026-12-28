@@ -1,6 +1,6 @@
 ---
 id: T-P6-517
-title: 'A package at `--lake-root` that did not change is not built again: a store of our own, one entry for each package, written only behind the wall'
+title: 'What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall'
 phase: P6
 lane: process
 status: todo
@@ -24,17 +24,28 @@ evidence: []
 ccr: CCR-EL-512
 ---
 
-# T-P6-517 — A package at `--lake-root` that did not change is not built again
+# T-P6-517 — What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`
 
 > **Filed 2026-12-28T14:17Z under PROTOCOL §16** (O1) by obj-O1, on the coordinator's order, from the study of T-P6-515.
 
 ## Goal
-A second run at `--lake-root` builds only what changed, and what it takes from an earlier run was made by us from the same content.
+A second run builds only what changed, at `--lake-root` and with `--project`, and what it takes from an earlier run was made by us from the same content.
+
+For `--project` (the coordinator, 2026-12-28): the second run on tempo is back to 38 s or less and the first is not slower, measured three times each, before and after, at the same load.
 
 ## Why
 From T-P6-515 on each run builds every package from its sources. T-P6-515 measures what that costs with a real library of ours.
 
+From T-P6-513 on `verify --project` removes what an earlier run compiled in the generated workspace, so a second run builds the generated modules and the proofs again. tempo with `TempoProofs`, two runs in one workspace, measured on 2026-12-28, wall time in s with user processor time in brackets, one measurement each at a load of about 55:
+
+| | first run | second run |
+|---|---|---|
+| main 9e79aae90 | 76.9 (86.6) | 37.6 (30.0) |
+| T-P6-513, 9da55b087 | 61.6 (83.8) | 62.4 (84.6) |
+
 ## The store
+- The rule (a868d9042a7000864, the reviewer of T-P6-513): "a stored file may be used only if this tool made it from the same sources, outside the reach of the project's own code. A file in the project's workspace never counts, whatever its trace says."
+- The generated library and the proof library of `--project` have an entry each, like a package. For every entry the key covers the sources, the Lean version, TsLean, the options, and everything that is imported.
 - One entry for each package, with its whole build folder. The key is SHA-256 over the files of the package, the keys of the packages it requires, and the toolchain with its platform.
 - It lies in the cache folder of the user, outside every project; no setting and no variable of a project moves it.
 - An entry is written only after a build behind the wall of T-P6-472 that could write to that package alone, with the packages it requires read-only. So the code of a package can spoil its own entry only, and that entry has the content of the package in its key.
@@ -52,6 +63,8 @@ From T-P6-515 on each run builds every package from its sources. T-P6-515 measur
 - [ ] Rows: code of a package that writes into the store, or into the build folder of another package, changes no entry of another package
 - [ ] A row: without a wall the store is neither read nor written
 - [ ] The time of a first and of a second run, before and after, on the library that T-P6-515 measured
+- [ ] tempo with `--project`: second run 38 s or less, first run not slower; three measurements each, before and after, at the same load
+- [ ] Rows with `--project`: a changed source, a changed option, another TsLean and a changed import each give a new build; a compiled file in the workspace of the project, with a trace that fits, is not used
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log

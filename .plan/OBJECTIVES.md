@@ -12,7 +12,7 @@ Cases:
 - T-P6-513 — A result rests only on compiled files that this run made: shipped ones prove a false statement on main (before T-P6-472)
 - T-P6-515 — A run with `--lake-root` builds every package from its sources in a folder of its own (after T-P6-513, before T-P6-472)
 - T-P6-472 — The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find
-- T-P6-517 — A package at `--lake-root` that did not change is not built again: a store of our own, written only behind the wall (after T-P6-472)
+- T-P6-517 — What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, written only behind the wall (after T-P6-472)
 - T-P6-474 — The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved
 - T-P6-491 — The packages of a workspace are fetched without running them, and their configuration is read behind the wall (after T-P6-472)
 - T-P6-262 — A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module
