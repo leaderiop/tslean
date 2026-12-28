@@ -3,7 +3,7 @@ id: T-P6-434
 title: 'One corpus function per question to an `unknown` value, so that Node and Lean are compared on each'
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-27T21:31Z
 size: M
@@ -56,10 +56,10 @@ The review of T-P6-412 put 28 defects into the model of `unknown`. 7 of them wer
 4. Goldens, the Lean corpus, the reports and the digest are made again after T-P6-412 and T-P6-421 are on main: the entries `a:prototype.<name>.<n>` are in the goldens then.
 
 ## Acceptance criteria
-- [ ] The PR profile of the module: no divergence
-- [ ] Each of the 34 defects is found by it
-- [ ] The new mutants run in `scripts/drt-mutation.mjs`: none survives without a stated reason
-- [ ] The goldens and the corpus `--check` → exit 0
+- [x] The PR profile of the module: no divergence
+- [x] Each of the 34 defects is found by it
+- [x] The new mutants run in `scripts/drt-mutation.mjs`: none survives without a stated reason
+- [x] The goldens and the corpus `--check` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -67,3 +67,13 @@ The review of T-P6-412 put 28 defects into the model of `unknown`. 7 of them wer
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T05:00Z · obj-O9 · ready for review
+- Did: `fixtures/apps/unknown-questions.ts`, 30 exported functions, one for each question that TSLean accepts of an `unknown`. The questions its header calls refused are refused today (tried with `extract`). 32 of the 34 defects are new permanent mutants in `scripts/drt-mutation.mjs`; the other two are there since T-P6-412.
+- Branch: `tsl/T-P6-434`, head 3e82f900c75432a9c67b58efcca102d261d26753, tree 31a0c9812c40399a4ddfa7ac1eb3e0c3cc781716.
+- PR profile: the module 30 of 30 compared, the corpus 203 of 203, no divergence. No number of an older function changed. In the module 150 of 6,000 cases are outside the model: 143 `unsupported` (`anyValue`, `isIn`), 7 fractions (`isNumber`).
+- The 34 defects: the module finds each. In the mutation run `json-predicates` caught three first (`typeof [] is "array"`, `Array.isArray([]) is false`, `includes` by contents); with this module alone each of the three is found too, on the model library of today.
+- Mutation report: `--scope program`, 171 mutants run, 510 results kept that only a shared input made older. 681 mutants: 640 killed, 15 more by the nightly count, 34 equivalent with a reason, 5 seen only as cases without an answer, 2 unreachable, none survives. Those last two numbers are the ceilings, unchanged. The complete run is not done.
+- Acceptance: 47 test files that walk over all goldens or read the reports → 2,548 passed, 3 failed. Two waited for the new mutation report, one (`version.test.ts`) needed the pattern that `form-migration.test.ts` has. After the repair these files and three others → 286 passed. `gen-tsir-goldens --check`, `translate --check`, `tsc`, `check-front-hygiene` → exit 0. No whole suite: the gate runs them.
+- Next: `tsl/T-P6-429-on-454` adds `stops` to each row of the corpus report. Whichever lands second makes the report and the digest again.
+- Flakes: none
