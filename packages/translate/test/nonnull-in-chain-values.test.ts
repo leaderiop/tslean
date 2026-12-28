@@ -112,6 +112,7 @@ describe("a `!` inside an optional chain (T-P6-308)", () => {
     const guards = Object.entries(ROWS).flatMap(([name, calls]) => {
       const f = mod.functions.find((each) => each.name === name)!
       return calls.map((args) => {
+        expect(args.length, name).toBeLessThanOrEqual(f.params.length)
         const call = `(${[name, ...f.params.map(({ type }, i) => term(args[i], type))].join(" ")} : JsResult TslValue _)`
         let value: unknown
         try {
