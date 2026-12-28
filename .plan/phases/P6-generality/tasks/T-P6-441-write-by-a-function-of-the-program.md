@@ -26,6 +26,7 @@ touches:
   - "packages/cli/test/function-input-register.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
   - "packages/translate/test/reads-across-foreign-code.test.ts"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/recorded/**"
@@ -90,3 +91,6 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 
 ### 2026-12-28T00:14Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: the 41 writers of the reviewer, each a module of its own. The branch stands on T-P6-449.
+
+### 2026-12-28T01:11Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- `touches`: the comparison with Node counts only for the TSIR it ran on. The new text changes the hash of two modules, so `ts-lean drt --profile pr` runs again; without it 13 theorems count as never compared.
