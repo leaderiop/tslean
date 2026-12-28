@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import { OPTION_CLASSES, optionProblems } from "../src/compiler-options.ts"
 import { extractProgram } from "../src/extract.ts"
 import { STRICT_FAMILY_FLAGS, withProject } from "../src/project.ts"
@@ -44,7 +44,7 @@ async function outcomeOf(files: Files, options: Options): Promise<string> {
 describe("the table holds every option of the pinned TypeScript and no other", () => {
   const typescript = dirname(createRequire(import.meta.url).resolve("typescript/package.json"))
   const declared = [...readFileSync(join(typescript, "dist/api/compilerOptions.d.ts"), "utf8").matchAll(/^ {4}(\w+)\?: /gm)].map((m) => m[1]!)
-  const listed = [...execFileSync(process.execPath, [join(typescript, "bin/tsc"), "--all", "--pretty", "false"], { encoding: "utf8" }).matchAll(/^\s*--(\w+)/gm)].map((m) => m[1]!)
+  const listed = [...outputOf(process.execPath, [join(typescript, "bin/tsc"), "--all", "--pretty", "false"]).matchAll(/^\s*--(\w+)/gm)].map((m) => m[1]!)
   // Not options: the loader finds them among the options because TypeScript puts them there.
   const own = ["configFilePath", "pathsBasePath"]
 

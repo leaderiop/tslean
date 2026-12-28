@@ -4,6 +4,7 @@
     "packages/front/src/adapters/node-resolve.ts",
     "packages/front/src/builtin-at.ts",
     "packages/front/src/callback-arguments.ts",
+    "packages/front/src/compiler-options.ts",
     "packages/front/src/effects.ts",
     "packages/front/src/external-reads.ts",
     "packages/front/src/foreign-reach.ts",
