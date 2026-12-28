@@ -1,0 +1,59 @@
+---
+id: T-P6-498
+title: "A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-461, T-P6-497]
+human_gate: null
+touches:
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/function-through-a-key.ts"
+  - "packages/front/test/support/function-keys.ts"
+  - "packages/front/test/function-through-a-key.test.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/changes/**"
+kpis: [TSL-S1]
+adrs: [ADR-EL-005]
+evidence: []
+---
+
+# T-P6-498 — Reads under a key that can not give Function
+
+> **Filed 2026-12-28T11:20Z under PROTOCOL §16** by obj-O6, on the coordinator's order: the price of T-P6-461 in qadi.
+
+## Goal
+Fewer real programs lose their module state to T-P6-461, and no false result comes in. A type is no reason: `op as Op` says anything.
+
+## Why
+T-P6-461 refuses the whole module state of a program for one read whose value goes on. In qadi (core, one program, 117 extracted) that takes 14, and **31 reads** cause it, on 29 lines of 19 files. All must go before one of the 14 comes back:
+
+| what is read | reads |
+| --- | --- |
+| a table that a `const` of the module writes as a literal (`VERDICT_OF[op]`, `FLIP[p]`, `NONE[d.port]`) | 10 |
+| a list, by an index (`children[i]`) | 5 |
+| an object tested just before by `Object.hasOwn(value, self.field)` | 1 |
+| another object or dictionary, under a name | 15 |
+
+With the ways out of today (`.at(i)`, a `Map`) 29 changed lines bring the 14 back. The copy type-checks, but four places need `any`, and two that are extracted today are lost, for they read a `Map` now (`exceedsJsonDepth`, `DECISIVE_EFFECT_BY_COMBINING`).
+
+## What looks sound
+1. **`Object.hasOwn(o, k) ? o[k] : …`.** Function comes out of a key by inheritance: `constructor` of a function is found on `Function.prototype`. No other object owns it. Counted in Node: from what syntax makes and from 133 global names (without `Function`, the global object and `process`) 1,445 objects are reached by own data members alone, and none of them owns one of the four function constructors. `Function.prototype` itself does, so whoever can hold it (`Object.getPrototypeOf(f)`, `__proto__`) and the global object stay a matter of the names that are judged already. To decide: `o` and `k` must be the same values in the test and in the read (two `const`, nothing between them), an accessor and a `Proxy` count as they do for `o.name`.
+2. **A table that the source writes.** `const T = { … }` of the module gives, under any key, what it holds or a member of `Object.prototype`; `constructor` is `Object` there, not Function. That needs: nobody gives `T` another prototype (`Object.setPrototypeOf`, `__proto__`), and what the table holds is judged where it is written.
+3. **An index that was tested**, `typeof i === "number"`: a number names no such member. (A number that the program computes is accepted already.)
+
+None of them alone brings back qadi's 14: together they cover 16 of the 31 reads. The other 15 a user has to write anew, and the first form is a better way out for them than a `Map`.
+
+## Also
+The refusal names the first read only. Whoever has 31 finds them one by one: say how many there are, and name the next ones.
+
+## Acceptance criteria
+- [ ] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result; a form that does not hold is not accepted, and the reason stands here
+- [ ] The refusal says how many reads there are, and names the first form as a way out
+- [ ] qadi and tempo are counted before and after
+
+## Handoff notes
