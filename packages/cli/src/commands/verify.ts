@@ -84,8 +84,8 @@ export function lakeTimeoutSeconds(explicit: number | undefined, env: Readonly<R
   if (parsed === null) throw new Error(`${LAKE_TIMEOUT_ENV} must be a positive number of seconds, got ${JSON.stringify(fromEnv)}`)
   return parsed
 }
-/** The opaque externals of a generated library (`<Root>.External.`). */
-const externalPrefix = (root: string): string => `${root}.External.`
+/** An opaque external of a generated library without `<Root>.External.`; any other opaque constant has its full name. */
+const externalName = (constant: string): string => constant.replace(/^[^.]+\.External\.(?=ext_)/, "")
 
 export interface VerifyArgs {
   root: string
@@ -408,7 +408,6 @@ export interface BuildContext {
 
 export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]): unknown {
   const layout = ctx.layout ?? CORPUS.layout
-  const EXTERNAL_PREFIX = externalPrefix(layout.leanRoot)
   const index = indexMaps(ctx.maps, ctx.leanModules)
   const buildPassed = steps.find((s) => s.step === "build")?.status === "pass"
   /** The build of one translated declaration: its module's, and for a built module what the environment holds. */
@@ -577,7 +576,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       addRegister({
         id,
         kind: "external-hypothesis",
-        statement: `a hypothesis on opaque external(s) ${h.externals.map((e) => (e.startsWith(EXTERNAL_PREFIX) ? e.slice(EXTERNAL_PREFIX.length) : e)).join(", ")}: ${h.type}${h.inside === undefined ? "" : `; it may be inside ${h.inside} (not followed)`}`,
+        statement: `a hypothesis on opaque external(s) ${h.externals.map(externalName).join(", ")}: ${h.type}${h.inside === undefined ? "" : `; it may be inside ${h.inside} (not followed)`}`,
         scope: "theorem",
         source: def === undefined ? null : { file: moduleFile(def.module), line: def.line, column: 1 },
       }, null, [])
@@ -847,6 +846,14 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     const lemmas = theorems.filter((t) => !printed.has(t.name))
     if (lemmas.length > 0) lines.push("  about no declaration above:")
     for (const t of lemmas) lines.push(rowOf.get(t.name)!)
+  }
+  // What a theorem rests on beside the model, or may: in gate mode too. A condition inside a value is no assumption (EL-COMP-013 §3), so
+  // a constant that is only mentioned is named as well.
+  for (const t of report.theorems as readonly { readonly name: string; readonly externals: readonly string[]; readonly hypotheses: readonly { readonly externals: readonly string[] }[] }[]) {
+    const assumed = new Set(t.hypotheses.flatMap((h) => h.externals))
+    const mentioned = t.externals.filter((e) => !assumed.has(e))
+    if (assumed.size > 0) lines.push(`verify: theorem ${t.name} assumes something of ${[...assumed].sort(byString).map(externalName).join(", ")}, which the model does not define`)
+    if (mentioned.length > 0) lines.push(`verify: theorem ${t.name} mentions ${mentioned.map(externalName).join(", ")}, which the model does not define; no assumption about it was found in the statement`)
   }
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {

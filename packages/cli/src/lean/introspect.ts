@@ -110,6 +110,9 @@ structure Opaques where
   untrusted : Name → Bool
   /-- The constants outside the toolchain that reach an opaque constant there, or are one. -/
   reaching : NameSet
+  /-- The variables that an \`∃\` binds over a claim that reaches an opaque constant, with the constants of that claim:
+  such a variable can be a name for what the opaque constant answers (\`∃ r, safe n = r ∧ (r = pure true → …)\`). -/
+  named : Std.HashMap FVarId (Array Name) := {}
 
 def opaquesIn (env : Environment) (untrusted : Name → Bool) : Opaques := Id.run do
   let mut usedBy : Std.HashMap Name (List Name) := {}
@@ -130,7 +133,11 @@ def opaquesIn (env : Environment) (untrusted : Name → Bool) : Opaques := Id.ru
       work := usedBy.getD n [] ++ work
   return { untrusted, reaching }
 
-def Opaques.hits (o : Opaques) (e : Expr) : Bool := e.getUsedConstants.any o.reaching.contains
+/-- What \`e\` leads to: its constants, and those that its variables can stand for. -/
+def Opaques.roots (o : Opaques) (e : Expr) : Array Name :=
+  (collectFVars {} e).fvarIds.foldl (fun acc x => acc ++ o.named.getD x #[]) e.getUsedConstants
+
+def Opaques.hits (o : Opaques) (e : Expr) : Bool := (o.roots e).any o.reaching.contains
 
 /-- Every opaque constant that \`roots\` reach, through any constant outside the toolchain. -/
 partial def opaquesOf (env : Environment) (o : Opaques) (roots : Array Name) : Array Name := Id.run do
@@ -162,7 +169,7 @@ structure Assumed where
 def assumed (o : Opaques) (binder : Name) (t : Expr) (inside : Option Name := none) : MetaM Assumed := do
   let env ← getEnv
   let constant := t.getAppFn.constName?.filter (inProofLib env)
-  return { binder := binder.eraseMacroScopes.toString, constant, externals := opaquesOf env o t.getUsedConstants, type := toString (← ppExpr t), inside }
+  return { binder := binder.eraseMacroScopes.toString, constant, externals := opaquesOf env o (o.roots t), type := toString (← ppExpr t), inside }
 
 /-! What a statement assumes of an opaque constant below its own binders (T-P6-454). \`claimed\` walks what the
 statement proves, \`value\` a value in it. An opaque constant is only mentioned there as long as every step is one of
@@ -189,8 +196,8 @@ def bound (o : Opaques) (n : Name) (t : Expr) : Walk Unit := do
 partial def value (o : Opaques) (e : Expr) : Walk Unit := do
   let e := e.consumeMData.headBeta
   if !o.hits e then return
-  -- A proposition inside a value: \`if Total then …\`.
-  if ← isProp e then return ← assume o \`_ e
+  -- A proposition or a predicate inside a value: \`if Total then …\`.
+  if ← isPropFormerType (← inferType e) then return ← assume o \`_ e
   match e with
   | .lam n d b bi =>
     bound o n d
@@ -214,35 +221,53 @@ partial def value (o : Opaques) (e : Expr) : Walk Unit := do
       if let some p := (← getEnv).getProjectionFnInfo? c then return ← (e.getAppArgs.drop p.numParams).forM (value o)
     else if !f.isFVar then
       if e.isApp then value o f else return ← assume o \`_ e
-    e.getAppArgs.forM (value o)
+    for a in e.getAppArgs do
+      -- What decides a proposition says nothing that the proposition, an argument too, does not.
+      if o.hits a && !(← inferType a).getAppFn.isConstOf \`\`Decidable then value o a
 
-partial def claimed (o : Opaques) (e : Expr) : Walk Unit := do
+/-- The relations between two values, with the number of their arguments: to claim one of a value assumes nothing of it. -/
+def relations : List (Name × Nat) :=
+  [(\`\`Eq, 3), (\`\`Ne, 3), (\`\`LE.le, 4), (\`\`LT.lt, 4), (\`\`GE.ge, 4), (\`\`GT.gt, 4)]
+
+/-- \`from?\`: the definition whose unfolding \`e\` is, which is what a reader finds in the source. -/
+partial def claimed (o : Opaques) (e : Expr) (from? : Option (Name × Expr) := none) : Walk Unit := do
   let e := e.consumeMData.headBeta
   if !o.hits e then return
+  let other (c : Option Name) : Walk Unit := match from? with
+    | some (d, whole) => assume o \`_ whole d
+    | none => assume o \`_ e c
   match e with
   | .forallE n d b bi =>
     bound o n d
     withLocalDecl n bi d fun x => claimed o (b.instantiate1 x)
-  | .letE _ _ v b _ => claimed o (b.instantiate1 v)
+  | .letE _ _ v b _ => claimed o (b.instantiate1 v) from?
   | _ =>
-    let f := e.getAppFn
-    let args := e.getAppArgs
-    let some c := f.constName? | if f.isFVar then return ← args.forM (value o) else return ← assume o \`_ e
-    match c, args with
+    let some c := e.getAppFn.constName? | other none
+    match c, e.getAppArgs with
     | \`\`And, #[a, b] => claimed o a; claimed o b
-    | \`\`Or, #[a, b] => claimed o a; claimed o b
-    -- The sides are looked at themselves, so their type says nothing more.
-    | \`\`Eq, #[_, a, b] => value o a; value o b
+    -- One side of \`∨\` is claimed only where the other fails: \`¬ Total ∨ claim\`.
+    | \`\`Or, #[a, b] => bound o \`_ a; bound o \`_ b
     | \`\`Exists, #[t, .lam n d b bi] =>
       bound o n t
-      withLocalDecl n bi d fun x => claimed o (b.instantiate1 x)
-    | _, _ =>
-      if !o.untrusted c then return ← args.forM (value o)
-      if let some (.opaqueInfo _) := (← getEnv).find? c then return ← args.forM (value o)
-      match ← unfolded? o c e with
-      | some v => claimed o v
-      -- An inductive predicate or a structure: a constructor may hold the assumption.
-      | none => assume o \`_ e c
+      withLocalDecl n bi d fun x => do
+        let body := b.instantiate1 x
+        let o := if o.hits body then { o with named := o.named.insert x.fvarId! (o.roots body) } else o
+        claimed o body
+    | _, args =>
+      if !o.untrusted c then
+        let env ← getEnv
+        -- An order of the proof library is a definition of its own.
+        let own := args[1:args.size - 2].any fun a => a.getUsedConstants.any (inProofLib env)
+        if relations.contains (c, args.size) && !own then
+          value o args[args.size - 2]!
+          value o args[args.size - 1]!
+        else other c
+      else if let some (.opaqueInfo _) := (← getEnv).find? c then args.forM (value o)
+      else match ← unfolded? o c e with
+        -- An auxiliary definition (\`f.match_1\`) is not in the source.
+        | some v => claimed o v (if from?.isSome && c.isInternalDetail then from? else some (c, e))
+        -- An inductive predicate or a structure: a constructor may hold the assumption.
+        | none => other c
 
 /-- The assumptions on opaque constants that \`body\`, the statement below its binders, holds. A walk that fails has not
 seen everything, so the whole of \`body\` counts. -/

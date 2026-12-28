@@ -390,19 +390,28 @@ constant that the statement reaches is assumed, unless it is certainly only
 mentioned in what the theorem proves.
 
 It is only mentioned (`safe n = safe n`) where the way to it, from the
-conclusion, goes through these alone: the body of a `∀` or of a `let`, the
-sides of `∧` and `∨`, the body of an `∃`, and a value that a claim is about.
-A program in a value (a function of the generated library or of `TsLean`)
-computes with the external; that is no assumption. Every other place counts as
-one: the type of an input or of a bound variable, the left of `→`, both sides
-of `↔`, whatever stands under `¬`, a proposition inside a value
-(`if Total then 1 else 2`). So an entry too many is possible, a missing
-one is not. An inductive predicate or a structure that is claimed is not
-followed into its constructors; its entry names it: "it may be inside `C` (not
-followed)". The same holds of a statement whose walk does not end.
+conclusion, goes through these alone: the body of a `∀`, of an `∃` or of a
+`let`, the sides of `∧`, and the two values of `=`, `≠`, `≤` or `<`. Every
+other place counts as one that assumes: the type of an input or of a bound
+variable, the left of `→`, either side of `∨` (`¬ Total ∨ claim` is
+`Total → claim`), whatever stands under `¬` or `↔`, a proposition inside a value
+(`if Total then 1 else 2`), and a claim made by anything else, such as a
+`match` or `if` on what the external answers. A variable that an `∃` binds over
+a claim about the external stands for it: `∃ r, safe n = r ∧ (r = pure true → …)`
+assumes. So an entry too many is possible, a missing one is not. What the walk
+does not follow (an inductive predicate, a structure, a predicate of the
+toolchain) is named by its entry: "it may be inside `C` (not followed)". The
+same holds of a statement whose walk does not end.
+
+A value is computed, not assumed. A condition written as data
+(`(!a || b) = true`, `(bif a then m else n) = k`) is therefore no entry, and
+a reader finds it only in `externals` and in the printed line below.
 
 `externals` lists every opaque constant the statement reaches, assumed or only
-mentioned.
+mentioned. The printed report has a line for each theorem that reaches one, in
+gate mode too: `theorem T assumes something of E, which the model does not
+define`, and `theorem T mentions E, which the model does not define; no
+assumption about it was found in the statement`.
 
 **An external is a function of its operands (T-P6-89).** The Lean constant of
 an external is applied to the call's operands (the receiver first), so two

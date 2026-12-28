@@ -52,6 +52,13 @@ def ClaimOfClaim : Prop := 1 = 1 ∧ Claim
 def Reads (n : JsNum) : Prop := via n = via n
 noncomputable def chosen : Nat := open Classical in if Total then 1 else 2
 opaque secret : Nat
+noncomputable def ByIf : Prop := open Classical in if 1 = 1 then (Total → via one = pure true) else True
+def ByMatch : Nat → Prop
+  | 0 => 1 = 1
+  | _ => True
+structure Ordered where
+  answer : JsResult Unit Bool
+instance : LE Ordered := ⟨fun a b => a.answer = pure true → a.answer = pure true⟩
 inductive IfTrue (r : JsResult Unit Bool) : Prop where
   | intro : (r = pure true → r = pure true) → IfTrue r
 structure Box (p : Prop) : Prop where
@@ -111,7 +118,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   exists_in_the_conclusion: { lean: ": ∃ n : JsNum, Total → via n = pure true := ⟨one, fun h => use h one⟩", assumes: [[SAFE]] },
   exists_in_a_hypothesis: { lean: "(h : ∃ _n : JsNum, Total) (n : JsNum) : via n = pure true := h.elim fun _ t => use t n", assumes: [[SAFE]] },
   negation: { lean: ": ¬ (Total ∧ via one ≠ pure true) := fun h => h.2 (use h.1 one)", assumes: [[SAFE]] },
-  either_way: { lean: ": Total ↔ PrivateTotal := Iff.rfl", assumes: [[SAFE], [SAFE]] },
+  either_way: { lean: ": Total ↔ PrivateTotal := Iff.rfl", assumes: [[SAFE]], inside: "Iff" },
   under_two_binders: { lean: "(n : JsNum) : ∀ m : JsNum, m = n → ∀ k : Nat, k = 0 → Total → via n = pure true := fun _ _ _ _ h => use h n", assumes: [[SAFE]], premises: ["a", "a"] },
   inductive_in_the_conclusion: { lean: ": Holds := .intro fun h => use h one", assumes: [[SAFE]], inside: "HidProofs.Holds" },
   structure_in_the_conclusion: { lean: ": Both := ⟨rfl, fun h => use h one⟩", assumes: [[SAFE]], inside: "HidProofs.Both" },
@@ -137,11 +144,31 @@ const ROWS: Readonly<Record<string, Row>> = {
   function_of_a_proof: { lean: ": (fun (_ : Total) => 1) = fun _ => 1 := rfl", assumes: [[SAFE]] },
   structure_built_in_place: { lean: "(h : Total) : (World.mk 1 h).size = 1 := rfl", assumes: [[SAFE], [SAFE]] },
   named_proof_as_an_argument: { lean: ": (⟨1, use⟩ : { _n : Nat // ∀ _ : Total, ∀ n, via n = pure true }).1 = 1 := rfl", assumes: [[SAFE]] },
+  // An implication in other clothes.
+  not_or: { lean: "(n : JsNum) : ¬ (via n = pure true) ∨ via n = pure true := (Classical.em (via n = pure true)).symm", assumes: [[SAFE], [SAFE]] },
+  or_nothing_else: { lean: "(n : JsNum) : safe n = pure false ∨ n = n := .inr rfl", assumes: [[SAFE]] },
+  if_in_a_definition: { lean: ": ByIf := by unfold ByIf; split; exact fun h => use h one; trivial", assumes: [[SAFE]], inside: "HidProofs.ByIf" },
+  match_on_the_external: { lean: ": ByMatch secret := by unfold ByMatch; split <;> trivial", assumes: [["HidProofs.secret"]], inside: "HidProofs.ByMatch" },
+  decided_implication: { lean: ": (open Classical in decide (Total → via one = pure true)) = true := by simpa using fun h => use h one", assumes: [[SAFE]] },
+  cond_as_the_claim: { lean: ": cond (secret == 0) (1 = 1) True := by cases h : (secret == 0) <;> trivial", assumes: [["HidProofs.secret"]], inside: "cond" },
+  relation_over_a_list: { lean: ": List.Pairwise (fun a _ => a = a) (List.replicate secret 1) := by simp", assumes: [["HidProofs.secret"]], inside: "List.Pairwise" },
+  own_order: { lean: ": (⟨via one⟩ : Ordered) ≤ ⟨pure true⟩ := id", assumes: [[SAFE]], inside: "LE.le" },
+  // A name for what the external answers.
+  exists_a_function: { lean: ": ∃ f, f = via ∧ ((∀ n, f n = pure true) → 1 = 1) := ⟨_, rfl, fun _ => rfl⟩", assumes: [[SAFE]] },
+  exists_an_answer: { lean: "(n : JsNum) : ∃ r, via n = r ∧ (r = pure true → safe n = pure true) := ⟨_, rfl, id⟩", assumes: [[SAFE]] },
+  exists_an_answer_named_later: { lean: "(n : JsNum) : ∃ r, (r = pure true → 1 = 1) ∧ via n = r := ⟨_, fun _ => rfl, rfl⟩", assumes: [[SAFE]] },
+  exists_twice: { lean: ": ∃ k : Nat, (∃ j, j = secret ∧ k = j) ∧ (k = 0 → 1 = 1) := ⟨_, ⟨_, rfl, rfl⟩, fun _ => rfl⟩", assumes: [["HidProofs.secret"]] },
+  exists_a_case: { lean: "(n : JsNum) : ∃ b : Bool, (b = true → safe n = pure false) ∧ (b = false → n = n) := ⟨false, nofun, fun _ => rfl⟩", assumes: [[SAFE], [SAFE]] },
+  // A condition written as data is no assumption (EL-COMP-013 §3): the external is named as mentioned.
+  condition_as_data: { lean: ": ((!(secret == 0)) || 1 == 1) = true := by simp", assumes: [], reaches: ["HidProofs.secret"] },
+  choice_as_data: { lean: ": (bif secret == 0 then 1 else 1) = 1 := by simp", assumes: [], reaches: ["HidProofs.secret"] },
   // Only mentioned in what is proven: no assumption, and still named.
   mentioned: { lean: "(n : JsNum) : via n = via n := rfl", assumes: [], reaches: [SAFE] },
-  mentioned_through_a_definition: { lean: "(n : JsNum) : Reads n ∧ (Reads one ∨ 1 = 2) := ⟨rfl, .inl rfl⟩", assumes: [], reaches: [SAFE] },
+  mentioned_through_a_definition: { lean: "(n : JsNum) : Reads n ∧ (1 = 1 ∧ Reads one) := ⟨rfl, rfl, rfl⟩", assumes: [], reaches: [SAFE] },
   mentioned_under_exists: { lean: ": ∃ n : JsNum, via n = via one := ⟨one, rfl⟩", assumes: [], reaches: [SAFE] },
   mentioned_in_a_list: { lean: "(xs : List JsNum) : xs.map (fun x => via x) = xs.map via := rfl", assumes: [], reaches: [SAFE] },
+  mentioned_in_an_order: { lean: ": secret ≤ secret + 1 := Nat.le_succ _", assumes: [], reaches: ["HidProofs.secret"] },
+  mentioned_as_an_answer: { lean: "(n : JsNum) : ∃ r, safe n = r := ⟨_, rfl⟩", assumes: [], reaches: [SAFE] },
   library_mentioned: { lean: ": JsVoid.dropped = JsVoid.dropped := rfl", assumes: [], reaches: [VOID] },
 }
 
@@ -179,7 +206,7 @@ beforeAll(async () => {
 
 const theorem = (name: string): Theorem => {
   const t = report.theorems.find((x) => x.name === `HidProofs.${name}`)
-  if (t === undefined) throw new Error(`no theorem ${name}: ${printed}`)
+  if (t === undefined) throw new Error(`no theorem ${name}`)
   return t
 }
 
@@ -218,6 +245,14 @@ describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () 
     expect(t.assumptions.filter((a) => a.startsWith("h:"))).toEqual(registered)
     // Whatever the statement reaches is named, assumed or not.
     expect(t.externals).toEqual(row.reaches ?? [...new Set(row.assumes.flat())].sort())
+    // A reader of the printed report sees both.
+    const short = (e: string): string => e.replace("TsLeanProject.External.", "")
+    const assumed = [...new Set(row.assumes.flat())].sort()
+    const only = t.externals.filter((e) => !assumed.includes(e))
+    expect(printed.split("\n").filter((l) => l.startsWith(`verify: theorem HidProofs.${name} `))).toEqual([
+      ...(assumed.length === 0 ? [] : [`verify: theorem HidProofs.${name} assumes something of ${assumed.map(short).join(", ")}, which the model does not define`]),
+      ...(only.length === 0 ? [] : [`verify: theorem HidProofs.${name} mentions ${only.map(short).join(", ")}, which the model does not define; no assumption about it was found in the statement`]),
+    ])
     if (row.inside !== undefined) expect(report.assumptions.find((a) => a.id === registered[0])!.statement).toContain(`${row.inside} (not followed)`)
   })
 })

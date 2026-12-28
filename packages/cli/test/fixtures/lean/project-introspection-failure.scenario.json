@@ -41,28 +41,28 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "bc0eb02f98d446d4135351c92c1494357aeafaa2e5fbe116b96e64f8337ef630"
+        "sha256": "5d06626afd93d86509d8cdf5c8ca437ffa11a7a91de18c8cd8cffbb71ecb8a41"
       },
       "result": {
         "exit": 1,
         "diagnostics": [
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 447,
+            "line": 472,
             "column": 4,
             "severity": "error",
             "message": "`TslVerifyIntrospect.run` has already been declared"
           },
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 521,
+            "line": 546,
             "column": 0,
             "severity": "error",
             "message": "Type mismatch\n  run\nhas type\n  Nat\nbut is expected to have type\n  CommandElabM Unit"
           },
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 525,
+            "line": 550,
             "column": 0,
             "severity": "error",
             "message": "elaboration function for `TslVerifyIntrospect.«command#tsl_verify_introspect»` has not been implemented"
