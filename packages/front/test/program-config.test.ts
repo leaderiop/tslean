@@ -48,17 +48,31 @@ const OWN_CONFIG: Readonly<Record<string, string>> = {
   "program-config.test.ts": "it tests the helper",
   "support/program-config.ts": "the helper",
   "support/specs-fixture.ts": "a committed fixture with one more file",
+  "write.test.ts": "a TSIR document, no configuration",
 }
-/** Does a test write the text of a configuration by itself, or name one of the two options? One that only extends another has the options of
- * that one. */
+/** The text without its calls of `programConfig`. */
+function withoutHelper(text: string): string {
+  let out = text
+  for (let at = out.indexOf("programConfig("); at >= 0; at = out.indexOf("programConfig(")) {
+    let depth = 0
+    let end = at + "programConfig".length
+    for (; end < out.length; end++) if (out[end] === "(") depth++
+      else if (out[end] === ")" && --depth === 0) break
+    out = out.slice(0, at) + out.slice(end + 1)
+  }
+  return out
+}
+/** Does a test write a configuration by itself, or name one of the two options? Outside the calls of the helper, `compilerOptions` may be a
+ * variable, a member that is read, a type, or part of a TSIR document; else it is written. One that only extends another has the options of
+ * that one. NOT SEEN: a configuration that names no `compilerOptions` (one read from a file and changed, say) and is written through a
+ * variable, or to a file whose name is not `tsconfig….json`. */
 const writesItsOwn = (text: string): boolean =>
+  /\bskip(?:Default)?LibCheck\b/.test(text) ||
   [
-    /JSON\.stringify\(\s*\{[^}]*\bcompilerOptions\b/,
+    /(?<!\.|\b(?:const|let)\s)\bcompilerOptions\b(?!\s*:\s*(?:object|Readonly<|Record<)|: \{\}, typescriptVersion)/,
     /tsconfig[\w.]*\.json["'`]?\)?\s*[,:]\s*(?:`\$\{)?JSON\.stringify\((?!\{ extends: )/,
     /writeFileSync\(tsconfig\w*,\s*(?:`\$\{)?JSON\.stringify\(/,
-    /["'`]\{\s*"compilerOptions"/,
-    /\bskip(?:Default)?LibCheck\b/,
-  ].some((form) => form.test(text))
+  ].some((form) => form.test(withoutHelper(text)))
 
 describe("a test of the front end that writes a `tsconfig.json` uses `programConfig`", () => {
   it.each([
@@ -67,6 +81,14 @@ describe("a test of the front end that writes a `tsconfig.json` uses `programCon
     'writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(options))',
     "writeFileSync(tsconfigPath, `${JSON.stringify(options)}`)",
     "const TEXT = '{ \"compilerOptions\": {} }'",
+    'const config = { compilerOptions: { strict: true } }\nconst text = JSON.stringify(config)\nwriteFileSync(join(dir, "tsconfig.json"), text)',
+    'JSON.stringify({ references: [{ path: "x" }], compilerOptions: { strict: true } })',
+    'JSON.stringify({ watchOptions: {}, compilerOptions })',
+    '`{ "include": ["a.ts"], "compilerOptions": { "strict": true } }`',
+    'const CONFIG = "project.json"\nwriteFileSync(join(dir, CONFIG), json({ compilerOptions: { strict: true } }))',
+    'writeFileSync(join(dir, "jsconfig.json"), JSON.stringify({ "compilerOptions": { checkJs: true } }))',
+    // The helper once, and another configuration by hand.
+    'write(programConfig({ compilerOptions: { lib: lib(1) } }))\nwrite(JSON.stringify({ compilerOptions: {} }))',
     "programConfig({ compilerOptions: { skipLibCheck: true } })",
   ])("the guard sees %s", (text) => {
     expect(writesItsOwn(text)).toBe(true)
@@ -75,6 +97,9 @@ describe("a test of the front end that writes a `tsconfig.json` uses `programCon
   it.each([
     'writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true } }))',
     '"app/tsconfig.json": JSON.stringify({ extends: "../tsconfig.base.json", include: ["a.ts"] })',
+    'const compilerOptions = { strict: true }\nconst text = programConfig({ include: ["a.ts"], compilerOptions })\nexpect(read.compilerOptions).toEqual({})',
+    'function project(source: string, compilerOptions: Record<string, unknown>): string { return programConfig({ compilerOptions: { ...compilerOptions } }) }',
+    'const program = { project: { tsconfig: "t", compilerOptions: {}, typescriptVersion: "7" }, modules: [] }',
     'extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })',
   ])("the guard lets pass %s", (text) => {
     expect(writesItsOwn(text)).toBe(false)

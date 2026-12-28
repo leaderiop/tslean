@@ -130,7 +130,7 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 7. A guard: a test of the front end that writes its own `tsconfig.json` without the shared helper turns red, but for a short list with reasons. At least one test checks the library in full. The files that had `skipLibCheck` move too.
 
 ## Acceptance criteria
-- [ ] The same rows as before in every file, by name (the same NUMBER in every file; the names were not compared)
+- [x] The same rows as before in every file, by name (compared by the reviewer: one renamed on purpose)
 - [x] The comparison of instruction 3, with the number of programs
 - [x] A row for two directories in one process, for the same project twice, and for a changed file; `TSL_TEST_FRESH=1` still gives each its own process
 - [ ] Hand mutants of the changed lines of `kept-checker.ts`, when the owner has answered about them
@@ -152,3 +152,9 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 - **Processor seconds**, each file alone with the tracer, whole process tree, busy machine: 71 files 1,048 → 716, and `module-state-doubt` 162 → 30. The largest: `module-state-chosen-this` 110 → 49, `internal-error-sweep` 106 → 40, `alias-chains` 92 → 47, `generic-union-mapped-once` 78 → 17, `ts-nocheck` 37 → 9, `kept-functions` 37 → 19, `mutation-specs-effects-specs` 26 → 7. Five files looked dearer; measured again three times in turn they are not. Most small files do not change.
 - **Tests:** on the base before the rebase all moved files green, 2,886 and 2,511 rows in two runs (one row was red first: that file runs a panic sweep, which takes the kept process itself, so it does not call `shareChecker`). Five files with `TSL_TEST_FRESH=1`: 213 rows. After the rebase: types, `sweep-program-reuse`, `program-config`, `module-state-doubt`. The others have not run on this head.
 - **Open:** the hand mutants of `kept-checker.ts` (the owner's answer).
+
+### 2026-12-28T07:57Z · obj-O3-375 · review → review (the guard, on the reviewer's finding)
+- **Found by the reviewer:** the guard saw a configuration only where it is written in the call of `JSON.stringify`; 12 of 16 other forms passed.
+- **Now:** the balanced calls of `programConfig(…)` are taken out of the text, and any other written `compilerOptions` is red. So a file that uses the helper once and writes another configuration by hand is seen too. The forms of the review are rows. What is still not seen stands in the comment. `write.test.ts` came onto the list: a TSIR document.
+- **By the reviewer:** all rows compared by name (14,528 before, 14,548 after; one renamed on purpose, 21 new).
+- `program-config.test.ts`: 26 of 26; types.
