@@ -121,7 +121,8 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     if (converted instanceof TranslatorRefusal) throw converted
     // `d!` of a constant that is there by its definition assumes nothing (T-P6-353).
     const present = converted.k === "unwrap" && expr.k === "var" ? presentFunction(String(expr.ref), ctx) : undefined
-    const landed = present !== undefined && converted.k === "unwrap" ? applyConversion(present, converted.then, ctx) : applyConversion(typed, converted, ctx)
+    const [source, step] = present !== undefined && converted.k === "unwrap" ? [present, converted.then] : [typed, converted]
+    const landed = applyConversion(source, step, ctx)
     // A callback of a library call that only throws names no result type, and the row's result has it: it is written at its own
     // parameters and the result it lands at (T-P6-190).
     if (override.calling === false && onlyThrows(expr, ctx)) return ascribed(landed, resultOf(expr.type, to, ctx), ctx)
