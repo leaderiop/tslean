@@ -11,6 +11,10 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "docs/cli.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "fixtures/golden/tsir/apps__volume-quote.tsir.json"
+  - "packages/translate/test/recorded/**"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/drt/pr.json"
