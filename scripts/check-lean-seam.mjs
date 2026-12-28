@@ -36,7 +36,8 @@
  *            alone. That Lean rejects a text is said with `expectRejected`
  *            (`packages/translate/test/support/rejected.ts`), which asks for the
  *            error: a module that is not there gives "not 0" too (T-P6-428).
- *            The code is read by its name, `status`.
+ *            The code is read by its name, `status` or `exit`: one that is
+ *            copied to another name first is not seen.
  *
  * L6, L7 and L8 use TypeScript's parser (`lib/module-loads.mjs`), and a file with a
  * syntax error stops them; the other

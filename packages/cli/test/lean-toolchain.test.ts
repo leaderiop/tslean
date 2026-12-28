@@ -597,7 +597,8 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(gate(tree({ "packages/translate/test/t.test.ts": `${text}\n` })).stderr).not.toContain("L7")
   })
   const PROBE = { "packages/translate/test/support/lean-probe.ts": `import { x } from "../../../cli/src/lean/start.ts"\n` }
-  const BARE = ["expect(r.status).not.toBe(0)", "expect((await lean(t)).status, t).not.toEqual(0)", "expect(status).not.toStrictEqual(0)", "expect(r.status).toBe(1)", "expect(r.status !== 0).toBe(true)", "expect(0 === r.status).toBe(false)", "expect(r.status).toBeGreaterThan(0)", "expect(r).toMatchObject({ status: 1 })", "expect(r).not.toMatchObject({ status: 0 })", "expect(r.status)\n  .not // no\n  .toBe(0)"]
+  const BARE = ["expect(r.status).not.toBe(0)", "expect((await lean(t)).status, t).not.toEqual(0)", "expect(status).not.toStrictEqual(0)", "expect(r.status).toBe(1)", "expect(r.status !== 0).toBe(true)", "expect(0 === r.status).toBe(false)", "expect(r.status).toBeGreaterThan(0)", "expect(r).toMatchObject({ status: 1 })", "expect(r).not.toMatchObject({ status: 0 })", "expect(r.status)\n  .not // no\n  .toBe(0)",
+    "expect.soft(r.status).not.toBe(0)", "expect(r.status).toBeTruthy()", "expect(r.status).not.toBeFalsy()", `expect(r["status"]).not.toBe(0)`, `expect(r).toHaveProperty("status", 1)`, "expect(run.exit).not.toBe(0)", "expect(run).toMatchObject({ exit: 1 })", "expect(r).toMatchObject({ status: 1, output: expect.any(String) })"]
   it.each(BARE)("L8: where a test can start Lean this is refused: %s", (text) => {
     const files = { ...PROBE, "packages/drt/test/t.test.ts": `import "../../translate/test/support/lean-probe.ts"\n${text}\n`, "tests/t.test.ts": `import { lean } from "../packages/translate/test/support/lean-probe.ts"\n${text}\n` }
     const { code, stderr } = gate(tree(files))
@@ -606,7 +607,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     // The same text where no Lean starts is another program's exit code.
     expect(gate(tree({ "packages/drt/test/t.test.ts": `${text}\n`, "tests/t.test.ts": `${text}\n` })).stderr).not.toContain("L8")
   })
-  it.each(["expect(r.status).toBe(0)", "expect(r.status).not.toBeNull()", "expect(r.status).toBe(3)", `expect(r).toEqual({ status: 1, output: "x" })`, `expect(r.status).not.toBe("refused")`, "// expect(r.status).not.toBe(0)", "expectRejected(r, FALSE_GUARD)"])("L8: this is not refused: %s", (text) => {
+  it.each(["expect(r.status).toBe(0)", "expect(r.status).not.toBeNull()", "expect(r.status).toBe(3)", `expect(r).toEqual({ status: 1, output: "x" })`, `expect(r.status).not.toBe("refused")`, "// expect(r.status).not.toBe(0)", "expectRejected(r, FALSE_GUARD)", "expect(r.output).toBeTruthy()", "expect(r.status).toBeFalsy()", `expect(r).toHaveProperty("status", 0)`, `expect(r).toHaveProperty("status")`, "expect(run.exit).toBe(0)", `expect(r).toMatchObject({ status: 1, output: expect.stringContaining("Type mismatch") })`])("L8: this is not refused: %s", (text) => {
     expect(gate(tree({ ...PROBE, "packages/drt/test/t.test.ts": `import "../../translate/test/support/lean-probe.ts"\n${text}\n` })).stderr).not.toContain("L8")
   })
   it("a file with a syntax error stops the gate, with its name and line", () => {

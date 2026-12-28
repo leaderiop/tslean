@@ -56,7 +56,6 @@ describe("a test of an element that only the library's declaration types (T-P6-3
     // The same proof does not elaborate where the element may be `undefined`, as Node says.
     expect(input.maybe()).toBe(false)
     const open = await lean([text, neverFalse("maybe", "", "maybe", externalOf("maybe"))].join("\n"), { name: "ClaimedElementMaybe", runTimeoutMs: 600000 })
-    expect(open.output).toContain("error")
     expectRejected(open, "unsolved goals")
   })
 })

@@ -73,3 +73,12 @@ Counted at the tip of T-P6-415 by a pattern (the enclosing test has `status … 
 - Type check, seam gate and spec checks → exit 0. `pnpm check`: not run (PROTOCOL §9.2).
 - **At the merge:** `spec/README.md` 1.455 and EL-PROC-02 1.127 are taken for the present stack; the numbers move with the landing. T-P6-419 adds texts too (`axiom-audit`, `cli`), which L8 judges on the merged tree.
 - Next: rebase once after landing 3, then the review.
+
+### 2026-12-28T03:00Z — obj-O2 — status: review
+- The three points of the interim review (a23725fad9c9aea9e):
+  1. `expectRejected` refuses an output with a panic (`PANIC at`, `Error: index out of bounds`, `backtrace:`): Lean goes on with a default value then. Two rows with recorded text, two in the real Lean.
+  2. L8 also sees `expect.soft`, `toBeTruthy` and `not.toBeFalsy`, `r["status"]`, `toHaveProperty("status", 1)`, the name `exit`, and an object whose `output` is `expect.any(…)`. That a copy under another name is not seen stands in the rule's text now. No place in the repository broke the wider rule.
+  3. `claimed-module-function.test.ts` names the four `unsolved goals`.
+- Two `toContain("error")` that said nothing beside `expectRejected` are gone.
+- The files of these changes, and the 8 whose guards call something that can panic: 13 files → 252 of 252 passed. Type check, seam gate and spec checks → exit 0.
+- Next: rebase once after landing 3, then the final review.

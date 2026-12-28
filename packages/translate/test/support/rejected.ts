@@ -7,6 +7,9 @@ export const FALSE_GUARD = "did not evaluate to `true`"
 /** What Lean says of a `#guard` it does not run, because the text before it has an error. A control that means that error names both. */
 export const NOT_RUN = "cannot evaluate code because"
 
+/** What Lean prints when the evaluation of a guard stops; it goes on with a default value, so what the guard says then is no answer. */
+const PANIC = /^(?:PANIC at |Error: index out of bounds|backtrace:)/m
+
 interface LeanError {
   readonly file: string
   readonly message: string
@@ -29,7 +32,7 @@ function errorsOf(output: string): readonly LeanError[] {
 /**
  * The control of a probe: Lean rejects the probed text, for the reason the test means (T-P6-428). Each error lies in the probed
  * file and holds one of the texts of `reason`, and each of those is found. So a module that is not there, a name that was changed
- * or a line that does not parse fails the test, where "the exit code is not 0" would take it for the rejection.
+ * a line that does not parse or a guard whose evaluation panics fails the test, where "the exit code is not 0" would take it for the rejection.
  * `times`: how many errors there are, when the text holds more than one false claim.
  */
 export function expectRejected(outcome: LeanOutcome, reason: string | RegExp | readonly (string | RegExp)[], options: { readonly times?: number; readonly about?: string } = {}): void {
@@ -38,6 +41,7 @@ export function expectRejected(outcome: LeanOutcome, reason: string | RegExp | r
   const errors = errorsOf(outcome.output)
   const about = `${options.about === undefined ? "" : `${options.about}\n`}${outcome.output}`
   expect(outcome.status, about).toBe(1)
+  expect(PANIC.test(outcome.output), `an evaluation that panicked\n${about}`).toBe(false)
   expect(errors.filter(({ file }) => !/^<([^/>]+)>\/\1\.lean$/.test(file)), `errors outside the probed text\n${about}`).toEqual([])
   expect(errors.filter(({ message }) => !reasons.some((wanted) => says(message, wanted))), `errors of another reason than ${reasons.join(" or ")}\n${about}`).toEqual([])
   expect(reasons.filter((wanted) => !errors.some(({ message }) => says(message, wanted))), `reasons that Lean did not give\n${about}`).toEqual([])

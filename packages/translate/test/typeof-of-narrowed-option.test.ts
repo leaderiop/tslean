@@ -166,7 +166,6 @@ describe("a type test of an option a type predicate narrowed (T-P6-179)", () => 
   it("control: a guard claiming the claimed type's answer is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "localNull", args: [3], fails: false }, true, e)]), { name: "TypeofOfNarrowedOptionControl" })
-    expect(outcome.output).toContain("error")
     expectRejected(outcome, FALSE_GUARD)
   })
 })

@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { holdsVoid } from "../src/void-values.ts"
 import { HEADER, REPO, lean, provedNames } from "./support/lean-probe.ts"
+import { expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -124,5 +125,7 @@ describe("a function of the module, read or called at another type than it is de
     // What is proved is what Node does.
     expect(proved).toEqual(proofs.map((p) => p.name).filter((name) => asked[name]!((x) => JSON.stringify(x) ?? "undefined")))
     expect(proved).toEqual(["askedOne"])
+    // The four others are not proved because the proof is left open.
+    expectRejected(outcome, "unsolved goals", { times: 4 })
   })
 })

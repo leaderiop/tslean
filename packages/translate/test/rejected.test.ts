@@ -23,6 +23,8 @@ describe("expectRejected", () => {
     ["no error at all", failed("error: something\n"), FALSE_GUARD],
     ["success", failed(guard(9), 0), FALSE_GUARD],
     ["no exit code", failed(guard(9), null), FALSE_GUARD],
+    ["a guard whose index is out of bounds", failed(`${guard(9)}Error: index out of bounds\n`), FALSE_GUARD],
+    ["a guard that panics", failed(`${guard(9)}PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none\n`), FALSE_GUARD],
     ["one of two reasons", failed(guard(9)), [FALSE_GUARD, "Type mismatch"]],
   ] as const)("refuses %s", (_, outcome, reason) => {
     expect(() => expectRejected(outcome, reason)).toThrow()
@@ -30,11 +32,11 @@ describe("expectRejected", () => {
   it("refuses another number of errors, and says what the control was about", () => {
     expect(() => expectRejected(failed(guard(9)), FALSE_GUARD, { times: 2, about: "row 7" })).toThrow(/row 7/)
   })
-  it("in the real Lean: a false guard is accepted; the same beside a misspelled import, or with a name that is not there, is not", { timeout: 600000 }, async () => {
+  it("in the real Lean: a false guard is accepted; the same beside a misspelled import, or with a name that is not there, or with a panic, is not", { timeout: 600000 }, async () => {
     const wrong = "#guard (1 : Nat) = 2\n"
     expectRejected(await lean(`import TsLean\n#check oen\n`), "Unknown identifier `oen`", { times: 1 })
     expectRejected(await lean(`import TsLean\n${wrong}`), FALSE_GUARD, { times: 1 })
-    for (const text of [`import TsLean\nimport TsLeen\n${wrong}`, `import TsLean\n#guard oen = 2\n`, `import TsLean\n#check oen\n${wrong}`]) {
+    for (const text of [`import TsLean\nimport TsLeen\n${wrong}`, `import TsLean\n#guard oen = 2\n`, `import TsLean\n#check oen\n${wrong}`, `import TsLean\n#guard (#[1, 2, 3] : Array Nat)[7]! == 3\n`, `import TsLean\n#guard (none : Option Nat).get! == 3\n`]) {
       const outcome = await lean(text)
       expect(outcome.output).toContain("error")
       expect(() => expectRejected(outcome, FALSE_GUARD)).toThrow()

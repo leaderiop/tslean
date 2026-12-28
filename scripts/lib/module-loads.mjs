@@ -80,11 +80,15 @@ function loadsOf(source) {
 
 const NUMBERS = new Set([K.NumericLiteral, K.PrefixUnaryExpression])
 const COMPARES = new Set([K.EqualsEqualsToken, K.EqualsEqualsEqualsToken, K.ExclamationEqualsToken, K.ExclamationEqualsEqualsToken, K.LessThanToken, K.GreaterThanToken, K.LessThanEqualsToken, K.GreaterThanEqualsToken])
-const isStatus = (node) => (node?.kind === K.Identifier && node.text === "status") || (node?.kind === K.PropertyAccessExpression && node.name.text === "status")
+const CODES = new Set(["status", "exit"])
+const isStatus = (node) => CODES.has(nameOf(node))
+/** `expect.any(…)`, `expect.anything()`: whatever there is. */
+const isAnything = (node) => node?.kind === K.CallExpression && /^any(?:thing)?$/.test(nameOf(bare(node.expression)) ?? "")
 
-/** The places in the source file where an exit code (`status`) is only expected to be 1, or not to be a number:
- * `expect(x.status).not.toBe(0)`, `expect(x.status).toBe(1)`, `expect(x.status !== 0)…`, `expect(x).toMatchObject({ status: 1 })`.
- * Another code (Lean gives none) says which program ended how, and an object with the whole `output` says it too. */
+/** The places in the source file where an exit code (`status`, `exit`) is only expected to be 1, or not to be a number:
+ * `expect(x.status).not.toBe(0)`, `expect(x.status).toBeTruthy()`, `expect(x.status).toBe(1)`, `expect(x.status !== 0)…`, `expect(x).toMatchObject({ status: 1 })`.
+ * Another code (Lean gives none) says which program ended how, and an object with the whole `output` says it too.
+ * The code is known by its name: a copy (`const c = x.status`, `{ status: c }`, `xs.map((x) => x.status)`) is not seen. */
 export function bareFailures(source) {
   const places = []
   /** The argument of the `expect(…)` that a matcher is called on, and whether `.not` stands between. */
@@ -92,7 +96,7 @@ export function bareFailures(source) {
     let negated = false
     for (let node = callee.expression; node !== undefined; node = node.expression) {
       if (node.kind === K.PropertyAccessExpression && node.name.text === "not") negated = true
-      if (node.kind === K.CallExpression) return nameOf(bare(node.expression)) === "expect" ? { value: bare(node.arguments[0]), negated } : null
+      if (node.kind === K.CallExpression) return /^expect(?:\.(?:soft|poll))?$/.test(bare(node.expression).getText(source)) ? { value: bare(node.arguments[0]), negated } : null
     }
     return null
   }
@@ -101,11 +105,14 @@ export function bareFailures(source) {
     const found = expected(node.expression)
     if (found === null || found.value === undefined) return
     const to = bare(node.arguments[0])
+    const matcher = node.expression.name.text
     const bareCode = (code) => NUMBERS.has(code?.kind) && (found.negated || code.text === "1")
     let wrong = isStatus(found.value) && bareCode(to)
-    if (isStatus(found.value) && /^toBe(?:Greater|Less)Than/.test(node.expression.name.text)) wrong ||= NUMBERS.has(to?.kind)
+    if (isStatus(found.value) && /^toBe(?:Greater|Less)Than/.test(matcher)) wrong ||= NUMBERS.has(to?.kind)
+    if (isStatus(found.value)) wrong ||= matcher === (found.negated ? "toBeFalsy" : "toBeTruthy")
+    if (matcher === "toHaveProperty" && CODES.has(textOf(to))) wrong ||= bareCode(bare(node.arguments[1]))
     if (found.value.kind === K.BinaryExpression && COMPARES.has(found.value.operatorToken.kind)) wrong ||= [found.value.left, found.value.right].some((side) => isStatus(bare(side))) && [found.value.left, found.value.right].some((side) => NUMBERS.has(bare(side).kind))
-    if (to?.kind === K.ObjectLiteralExpression && !to.properties.some((one) => one.name?.text === "output")) wrong ||= to.properties.some((one) => one.kind === K.PropertyAssignment && one.name.text === "status" && bareCode(bare(one.initializer)))
+    if (to?.kind === K.ObjectLiteralExpression && !to.properties.some((one) => one.name?.text === "output" && !isAnything(bare(one.initializer)))) wrong ||= to.properties.some((one) => one.kind === K.PropertyAssignment && CODES.has(one.name.text) && bareCode(bare(one.initializer)))
     if (wrong) places.push(node.getStart(source))
   })
   return places
