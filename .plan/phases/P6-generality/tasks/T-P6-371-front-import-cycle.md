@@ -115,6 +115,20 @@ touches:
   - "tests/mutation-scope.test.ts"
   - "tests/support/import-layers.ts"
   - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "packages/front/src/callback-arguments.ts"
+  - "packages/front/src/foreign-reach.ts"
+  - "packages/front/src/foreign-writes.ts"
+  - "packages/front/src/function-sources.ts"
+  - "packages/front/src/lower/expr/callback-place.ts"
+  - "packages/front/src/lower/expr/own-parameters.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/no-prototype.ts"
+  - "packages/front/src/object-names.ts"
+  - "packages/front/src/tsir-completion.ts"
+  - "packages/front/src/types/other-modules.ts"
+  - "packages/front/src/types/union-aliases.ts"
+  - "packages/front/test/object-names.test.ts"
+  - "spec/changes/CCR-EL-437.md"
 kpis: []
 adrs: []
 evidence: []
