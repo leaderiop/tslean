@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
@@ -238,5 +239,35 @@ writeFileSync("made/list", text)
     expect(out).toContain("main has another package.json than this worktree is installed with")
     expect(status).toBe(3)
     expect(started(made.ran())).toEqual([])
+  })
+
+  it("what is asked after the landing cannot run: the landing is reported all the same, with the way back and who went out", async () => {
+    const [one, two, three]: Branch[] = [{ task: "T-P0-02", commits: [{ "a/bad": "1" }] }, { task: "T-P0-03", commits: [{ "b/bad": "1" }] }, { task: "T-P0-04", commits: [{ "q/x": "1" }] }]
+    const made = joint([one!, two!, three!])
+    const [notes, hold] = [path.join(made.dir, "ran.txt"), (name: string) => path.join(made.dir, `hold-${name}`)]
+    writeFileSync(hold("b"), "")
+    const child = spawn("node", ["scripts/gate-together.mjs", "--merge", ...[one, two, three].map((branch) => branchOf(branch!.task))], { cwd: made.joint, env: { ...process.env, GATE_NOTES: made.dir } })
+    let out = ""
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", (data: Buffer) => (out += data.toString()))
+    const ended = new Promise((resolve) => child.on("close", resolve))
+    const lines = () => (existsSync(notes) ? readFileSync(notes, "utf8").trim().split("\n") : [])
+    const count = (line: string) => lines().filter((each) => each === line).length
+    /** Each check is held in its next run before the other one goes on, so that every step is seen. */
+    const pass = async (from: string, to: string, times: number) => {
+      writeFileSync(hold(to), "")
+      rmSync(hold(from))
+      await until(() => count(`start ${to}`) === times)
+    }
+    await until(() => count("end a") === 1 && count("start b") === 1)
+    await pass("b", "a", 2) // a is asked again
+    await pass("a", "b", 2) // and b
+    await pass("b", "a", 3) // both are out, the third has landed, and a is asked on main
+    expect(made.landed().at(-1)).toBe(trackers("T-P0-04"))
+    writeFileSync(path.join(made.joint, "stray"), "an edit that the next question refuses\n")
+    rmSync(hold("a"))
+    const code = await ended
+    expect(out).toContain("T-P0-04  git revert --no-edit ")
+    expect(out).toMatch(/OUT {2}T-P0-02[^]*OUT {2}T-P0-03/)
+    expect(code, "3 says that nothing landed").toBe(1)
   })
 })

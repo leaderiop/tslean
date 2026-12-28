@@ -101,7 +101,7 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     const made = joint([half, b, other])
     const { status, out } = land(made, half, b, other)
     expect(status).toBe(1)
-    expect(out).toMatch(new RegExp(`OUT ${C}: a is red with it and green without it`))
+    expect(out).toMatch(new RegExp(`OUT ${C}: a is red with it and green on the tree that ends with`))
     expect(out).toMatch(new RegExp(`OUT +${C} [^\\n]*a is red only with these two together, ${A} and this one\\. This one is not at fault alone`))
     expect(git(made.joint, "rev-parse", "tsl/together^{tree}")).not.toBe(git(made.joint, "rev-parse", `${branchOf(C)}^{tree}`))
     expect(made.landed().at(-1)).toBe(trackers(A, B))
@@ -195,6 +195,24 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(git(made.joint, "log", "--reverse", "--format=%H", "HEAD", "--not", `${theirs}^`).split("\n")[0], "they stand on it").toBe(theirs)
     if (merge) expect(made.landed().at(-1)).toBe(trackers(A, B))
     else expect(git(made.primary, "rev-parse", "main")).toBe(theirs)
+  })
+
+  it("main gains a commit of a branch while the merge waits for its lock: no range is printed that would take back something else", async () => {
+    const made = joint([a, b])
+    const lock = path.join(made.primary, ".git/tsl-main.lock")
+    mkdirSync(lock)
+    const child = made.startTogether("--merge", ...all(a, b))
+    let out = ""
+    child.stdout!.on("data", (data: Buffer) => (out += data.toString()))
+    const ended = new Promise((resolve) => child.on("close", resolve))
+    await until(() => out.includes("waiting for the lock of"))
+    git(made.primary, "cherry-pick", `main..${branchOf(b.task)}~1`)
+    const theirs = git(made.primary, "rev-parse", "main")
+    rmSync(lock, { recursive: true })
+    expect(await ended).toBe(0)
+    expect(git(made.joint, "merge-base", "HEAD", theirs)).toBe(theirs)
+    expect(out).toMatch(new RegExp(`LANDED[^]*${A}  main had some[^]*${B}  main had some`))
+    expect(out).not.toContain("git revert")
   })
 
   it("the stress part of the front suite: red before the landing it takes its branch out, red after it main is red", () => {

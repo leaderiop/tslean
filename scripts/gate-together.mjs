@@ -25,7 +25,7 @@
  * main is never locked while they are judged. Code that reaches it meanwhile, a repair above all, lands first, and they are stacked again on top.
  *
  * `--without <commit>` and `--whole-front` are those of scripts/gate.mjs. Exit codes: 0 all are green, or landed; 1 a branch went out, and the others
- * are green or landed; 2 usage; 3 refused, nothing landed; 128 and its number for a signal.
+ * are green or landed; 2 usage; 3 refused, nothing landed (or the message says that they have); 128 and its number for a signal.
  */
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -345,7 +345,8 @@ async function blame(question, layers) {
     ;[green, bad] = [bad, last] // red once only: the fault is above it
   }
   if (bad === 0 && (await red(0)) && (await red(0))) refuse(`${check} is red on main alone: that is a red main (PROTOCOL §9.2 rule 5) and none of these branches: ${path.join(records, `${check}.log`)}`)
-  return { at: suspects[bad], below: suspects.slice(0, bad), why: `${check} is red with it and green without it` }
+  // Only what was asked: a branch between the two that the table does not know can be the cause.
+  return { at: suspects[bad], below: suspects.slice(0, bad), why: `${check} is red with it and green on ${bad === 0 ? "main" : `the tree that ends with ${layers[suspects[bad - 1]].name}`}` }
 }
 
 /** What was red in the gate and green alone, with the tree: once is a flake, twice would go on for ever. */
@@ -381,50 +382,67 @@ async function judgeRed(layers, out) {
 
 /**
  * What the reviewer of a branch that went out has to know, asked at the end, when nobody waits. Named because nobody else changes what the check reads: is it
- * red on main too? Found by halving, with others below it: is it red without those, or are they wrong only together?
+ * red on main too? Found by halving, with others below it: is it red without those, or are they wrong only together? What cannot be asked is said at that
+ * branch: the others may be on main already.
  */
 async function explain(out, values) {
   const joint = git("rev-parse", JOINT)
   for (const entry of out.filter(({ question }) => question !== undefined)) {
-    const { question, log, main, below } = entry
-    const { check } = question
-    await atRest()
-    if (below === null) {
-      if (await redAlone(question, git("rev-parse", "main"), `main: is ${entry.name} at fault?`)) entry.why = `${check} is red on main alone too, which says nothing against this branch: a red main (PROTOCOL §9.2 rule 5)\n    log: ${path.join(records, `${check}.log`)}`
-      continue
+    try {
+      await explainOne(entry, values)
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error
+      entry.why += `\n    nobody could ask whether it is red alone: ${error.message}`
     }
-    const own = below.filter(({ name }) => entry.after.includes(name))
-    const others = below.filter((layer) => !own.includes(layer))
-    if (others.length === 0) continue
-    const alone = [main]
-    for (const each of [...own, entry]) {
-      const made = await layer(each, alone, values)
-      if (made.out !== undefined) break
-      alone.push(made)
-    }
-    const names = others.map(({ name }) => name).join(", ")
-    if (alone.length < own.length + 2) entry.why = `${check} is red with it on top of ${names}, and green without it. Without those it could not be put onto main, so nobody asked whether it is red alone\n    log: ${log}`
-    else if (await redAlone(question, alone.at(-1).head, `${entry.name} without ${names}: is it at fault alone?`)) entry.why = `${check} is red with it, also without the others\n    log: ${log}`
-    else entry.why = `${check} is red only with ${others.length === 1 ? `these two together, ${names} and this one` : `this one and one or more of ${names} together`}. This one is not at fault alone; it goes because it is the later one\n    log: ${log}`
   }
   await atRest()
   git("switch", "-q", "-C", JOINT, joint)
 }
 
+async function explainOne(entry, values) {
+  const { question, log, main, below } = entry
+  const { check } = question
+  await atRest()
+  if (below === null) {
+    if (await redAlone(question, git("rev-parse", "main"), `main: is ${entry.name} at fault?`)) entry.why = `${check} is red on main alone too, which says nothing against this branch: a red main (PROTOCOL §9.2 rule 5)\n    log: ${path.join(records, `${check}.log`)}`
+    return
+  }
+  const own = below.filter(({ name }) => entry.after.includes(name))
+  const others = below.filter((layer) => !own.includes(layer))
+  if (others.length === 0) return
+  const alone = [main]
+  for (const each of [...own, entry]) {
+    const made = await layer(each, alone, values)
+    if (made.out !== undefined) break
+    alone.push(made)
+  }
+  const names = others.map(({ name }) => name).join(", ")
+  if (alone.length < own.length + 2) entry.why = `${check} is red with it on top of ${names}, and green without it. Without those it could not be put onto main, so nobody asked whether it is red alone\n    log: ${log}`
+  else if (await redAlone(question, alone.at(-1).head, `${entry.name} without ${names}: is it at fault alone?`)) entry.why = `${check} is red with it, also without the others\n    log: ${log}`
+  else entry.why = `${check} is red only with ${others.length === 1 ? `these two together, ${names} and this one` : `this one and one or more of ${names} together`}. This one is not at fault alone; it goes because it is the later one\n    log: ${log}`
+}
+
 // --- all of it -----------------------------------------------------------------
 
-/** Lands the stack: `[{ name, range }]` as it is on main then, or null when main moved and all begins again. */
+/** The commits of a range as a rebase leaves them, oldest first. */
+const marksOf = (...range) => git("log", "--reverse", "--topo-order", "--format=%at %s", ...range).split("\n")
+
+/** Lands the stack: `[{ name, range }]` as it is on main then, or null when main moved and all begins again. No `range` when they cannot be told apart there. */
 async function land(layers, values) {
-  const counts = layers.slice(1).map(({ head }, at) => Number(git("rev-list", "--count", `${layers[at].head}..${head}`)))
+  const marks = layers.slice(1).map(({ head }, at) => marksOf(`${layers[at].head}..${head}`))
+  const total = marks.flat().length
   const code = await gate("--merge", "--for", `${me.pid}:${me.started}`, ...taskFlags(layers), ...values.without.flatMap((id) => ["--without", id]), ...(values["whole-front"] ? ["--whole-front"] : []))
   const main = git("rev-parse", "main")
   if (code !== 0) {
     if (git("merge-base", "HEAD", main) === git("rev-parse", "HEAD")) refuse("they are on main, but something after that failed: read above")
     return main === layers[0].head ? refuse("scripts/gate.mjs --merge refused: read above") : null
   }
-  const commits = git("rev-list", "--reverse", "--topo-order", "HEAD").split("\n").slice(-counts.reduce((sum, count) => sum + count, 0))
+  const commits = git("rev-list", "--reverse", "--topo-order", "HEAD").split("\n").slice(-total)
+  // The merge can rebase once more, and leaves out what main has by then.
+  const known = JSON.stringify(marksOf("HEAD").slice(-total)) === JSON.stringify(marks.flat())
   return layers.slice(1).map(({ name }, at) => {
-    const own = commits.splice(0, counts[at])
+    if (!known) return { name }
+    const own = commits.splice(0, marks[at].length)
     return { name, range: `${own[0].slice(0, 12)}^..${own.at(-1).slice(0, 12)}` }
   })
 }
@@ -474,11 +492,12 @@ async function together(values) {
     await atRest()
   }
   if (layers.length > 1 && !values.merge) say(`GREEN together: ${layers.slice(1).map(({ name }) => name).join(", ")}. The same command with --merge lands them`)
+  // First of all: whatever fails below, they are on main.
+  if (landed.length > 0) console.log(`\nLANDED. Each can be taken back alone:\n${landed.map(({ name, range }) => `  ${name}  ${range === undefined ? "main had some of these commits already: look for its own with git log" : `git revert --no-edit ${range}`}`).join("\n")}`)
   await atRest()
   const stress = stressRecord()
   const redMain = landed.length > 0 && stress?.ok === false && affecting(rowOf("front-stress"), changedPaths(root, stress.tree, treeOf("HEAD"))).length === 0
   await explain(out, values)
-  if (landed.length > 0) console.log(`\nEach can be taken back alone:\n${landed.map(({ name, range }) => `  ${name}  git revert --no-edit ${range}`).join("\n")}`)
   if (out.length > 0) console.log(`\nWent out, tell their reviewers:\n${out.map(({ name, branch, why }) => `  OUT  ${name} (${branch}): ${why}`).join("\n")}`)
   if (redMain) say(`RED: the stress part of the front suite, and so is main (PROTOCOL §9.2 rule 5): ${path.join(records, "front-stress.log")}`)
   process.exitCode = out.length > 0 || redMain ? 1 : 0

@@ -248,7 +248,8 @@ export function joint(branches: readonly Branch[]): Joint {
       return { status, out: stdout + stderr }
     },
     startTogether: (...args) => {
-      const child = spawn("node", command(args), { cwd: own, stdio: "ignore", env })
+      const child = spawn("node", command(args), { cwd: own, stdio: ["ignore", "pipe", "ignore"], env })
+      child.stdout.resume() // nobody has to read it
       children.push(child)
       return child
     },
