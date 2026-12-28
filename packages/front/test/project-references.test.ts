@@ -140,8 +140,8 @@ describe("a project with references that are in order is extracted as before", (
     expect(open(projectOf(files))).toMatchObject({ errors: [], files: ["a.ts", "sub/b.ts"] })
   })
 
-  it("projects that reference each other end in the error of TypeScript, and in no loop", () => {
-    expect(errorsOf({ "sub/tsconfig.json": inner({ references: [{ path: ".." }] }) }).length).toBeLessThan(5)
+  it("and projects that reference each other", () => {
+    expect(open(projectOf({ "sub/tsconfig.json": inner({ references: [{ path: ".." }] }) }))).toMatchObject({ errors: [], files: ["a.ts", "sub/b.ts"] })
   })
 })
 
@@ -204,6 +204,8 @@ describe("an import has to mean the same file with the options of both projects"
     const { errors, messages } = open(projectOf({ "sub/tsconfig.json": inner({ options: { target: "es2021" } }) }))
     expect(errors).toEqual(["TSL-E002 tsconfig.json:1"])
     expect(messages[0]).toMatch(/\/sub\/tsconfig\.json/)
+    // The one that `JSON.parse` would drop.
+    expect(errorsOf({ "sub/tsconfig.json": inner({ options: { target: "es2021" } }), "tsconfig.json": outer().replace(/}$/, ', "references": [] }') })).toEqual(errors)
   })
 })
 

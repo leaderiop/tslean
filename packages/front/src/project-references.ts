@@ -51,11 +51,14 @@ export function mayHaveReferences(tsconfig: string): boolean {
   return /"references"\s*:|\\|[\0\ufffd]/i.test(withoutComments(readFileSync(tsconfig, "utf8")))
 }
 
-/** The configurations that `tsconfig` names in `references`; `undefined` when it cannot be read. */
+/** The configurations that `tsconfig` names in `references`; `undefined` when it cannot be read. The entry can stand there twice, and
+ * then all of them count: each gets a name of its own, because `JSON.parse` keeps only the last of two. */
 function referencesOf(tsconfig: string): ReadonlyArray<string> | undefined {
   try {
     const text = withoutComments(readFileSync(tsconfig, "utf8").replace(/^\ufeff/, "")).replace(/("(?:\\[^]|[^"\\])*")|,(?=\s*[}\]])/g, (_, literal: string | undefined) => literal ?? "")
-    const { references = [] } = JSON.parse(text) as { readonly references?: ReadonlyArray<{ readonly path: string }> }
+    let entries = 0
+    const config = JSON.parse(text.replace(/"references"(?=\s*:)/gi, () => `"references ${entries++}"`)) as Readonly<Record<string, unknown>>
+    const references = Object.entries(config).flatMap(([name, value]) => (/^references \d+$/.test(name) ? (value as ReadonlyArray<{ readonly path: string }>) : []))
     return references.map(({ path }) => {
       const target = resolve(dirname(tsconfig), path)
       return /\.json$/i.test(target) ? target : join(target, "tsconfig.json")
