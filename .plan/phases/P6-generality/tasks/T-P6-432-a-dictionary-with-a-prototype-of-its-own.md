@@ -96,8 +96,9 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 
 ### 2026-12-28T01:14Z · obj-O7-rev-421 · done → done, what the gate's guards found
 - The first run of the gate was red in `source-readers` and `guards`; the tests I had run did not read them. Four causes, repaired on this branch by me, the reviewer:
-  - `no-prototype.ts` kept a list of array methods and compared a form id. It reads both from the catalogue now (`facts.callbacks`, the reference of the row). So `findLast`, `findLastIndex`, `sort` and `toSorted` are in the exemption too: each hands its callback an entry of the same list.
+  - `no-prototype.ts` kept a list of array methods and compared a form id. It reads both from the catalogue now (`facts.callbacks`, the reference of the row). So the first parameter of a comparator of `sort` and `toSorted` is in the exemption too: it is an entry of the same list. `findIndex`, `flatMap`, `findLast` and `findLastIndex` are calls without a form (`extCall`), before and now, and keep an entry they do not need.
   - `no-prototype.ts` asks the Effect registry (`effectOnlyCalls`): it is a core seam, in the closed list of `tests/t-p5-08-adapter-boundary.test.ts`, BEH-EL-025, INV-EL-021 and the traceability.
   - `no-prototype-package.test.ts` extracted in a `beforeAll`; it does so inside its tests.
   - `unknown-codec.test.ts` of T-P6-412 starts Lean and was missing in `SPAWNING_TESTS`.
 - `typecheck:packages` exit 0; 10 test files, 340 tests, green.
+- **The change of `no-prototype.ts` has another reader**, a868d9042a7000864 (obj-O1-rev-430): yes to 8b4092e0e. 38 functions with the file before and after it: two answers differ, the first parameter in a comparator of `sort` and of `toSorted`, and both are right on Node. Of the 151 rows of the catalogue with an element first, only the methods of an array can have `Object.entries(d)` as the receiver. The rows `ownInSort` and `ownOfSecond` are added on their advice.

@@ -43,6 +43,7 @@ export const ownInLoop = (d: D): number => { let n = 0; for (const e of Object.e
 export const ownInCallback = (d: D): readonly number[] => Object.entries(d).map(([k]) => d[k] ?? 0)
 export const ownInTwo = (d: D, e: D): number =>
   Object.entries(d).reduce((n, p) => n + p[1], 0) + Object.entries(d).filter(([k]) => d[k] === 1).length + Object.entries(e).filter(([k]) => e[k] === 1).length
+export const ownInSort = (d: D): readonly number[] => Object.entries(d).toSorted((a, b) => (d[a[0]] ?? 0) - b[1]).map((e) => e[1])
 export const sizeOf = (m: ReadonlyMap<string, D>): number => m.size
 export const firstOf = (ds: readonly D[]): number => (ds[0] === undefined ? 0 : 1)
 export const besideOne = (b: Bag): number => b.n
@@ -59,6 +60,8 @@ export const changedEntry = (d: D): number => { let n = 0; for (let p of Object.
 export const folded = (d: D): number =>
   Object.entries(d).reduce((a, p) => [a[0] + "x", a[1] + p[1] + (d[a[0]] ?? 0)] as const, ["", 0] as readonly [string, number])[1]
 export const deepOwn = (d: Readonly<Record<string, D>>): readonly number[] => Object.entries(d).map(([k]) => d[k]?.["x"] ?? 0)
+/* An own key too, of the second parameter: an entry that is not needed. */
+export const ownOfSecond = (d: D): readonly number[] => Object.entries(d).toSorted((a, b) => a[1] - (d[b[0]] ?? 0)).map((e) => e[1])
 
 /* Refused before a prototype is asked. */
 export const taken = (d: D): number => { const { x } = d; return x ?? 0 }

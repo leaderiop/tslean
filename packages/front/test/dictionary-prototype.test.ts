@@ -71,7 +71,11 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
     }
   })
   it("no other declaration has an entry", () => {
-    expect([...new Set(entries().map((a) => a.id.split(".")[1]))].sort()).toEqual([...rows.map(([name]) => name), "both"].sort())
+    expect([...new Set(entries().map((a) => a.id.split(".")[1]))].sort()).toEqual([...rows.map(([name]) => name), "both", "ownOfSecond"].sort())
+  })
+  it("in a comparator of the entries, the key of the first parameter has none; that of the second has one, which nothing breaks", () => {
+    for (const call of [input.ownInSort, input.ownOfSecond]) for (const d of [NONE(), FROM()]) expect(call(withOwn(d, { b: 2, a: 1 }))).toEqual([1, 2])
+    expect([entries("ownInSort").length, entries("ownOfSecond").length]).toEqual([0, 1])
   })
   it("the whole text, with each read by key", () => {
     const [note] = entries("twice").map((a) => a.note)
