@@ -127,10 +127,10 @@ const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...names
 const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
 const suite = (name, ...flags) => queued(vitest(`packages/${name}`), ...flags)
 /** Of these test files, those that are there and that this check profile runs. */
-const runnable = (files) => files.filter((file) => file.endsWith(".test.ts") && existsSync(file) && !excludedTests(checkProfile()).includes(file))
+export const runnable = (files) => files.filter((file) => file.endsWith(".test.ts") && existsSync(file) && !excludedTests(checkProfile()).includes(file))
 
 /** `--tests-only` holds the run against the whole list of known failures: without their test files it is never green. */
-const withKnownFailures = (files) => [...new Set([...files, ...JSON.parse(readFileSync("tests/known-failures.json", "utf8")).map(({ id }) => id.split(" > ")[0])])]
+export const withKnownFailures = (files) => [...new Set([...files, ...JSON.parse(readFileSync("tests/known-failures.json", "utf8")).map(({ id }) => id.split(" > ")[0])])]
 
 /** Each package by name: a new one has no suite in this table yet, so it asks for everything. */
 const PACKAGES = ["cli", "drt", "front", "smt", "translate", "tsir"]
@@ -151,17 +151,19 @@ const THROUGH_THE_CORPUS = "It sees the source of packages/front and packages/tr
 const LEFT_TO_THE_SENTINEL = "Of a change elsewhere the sentinel runs it, on every check of main, and nothing is pushed before that is green."
 
 /** The tests that read what is in scripts/ or how vitest is set up, by name. Every other one names its script. */
-const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "longest-first-order", "pipe-11-lean-run"].map((name) => `tests/${name}.test.ts`)
+export const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "longest-first-order", "pipe-11-lean-run"].map((name) => `tests/${name}.test.ts`)
 
 /**
  * The test files, of every package, that reach one of the changed files of scripts/, tests/ or a package's test/support/: they name it, or
  * one of these that imports it, or one that names one of those in its code. Of the tests with a record (T-P6-375) this misses only those that
  * read the whole repository.
+ *
+ * `through`: which of the scripts and helpers may stand between a file and its test. All of them, if it is left out.
  */
-export function testsNaming(files) {
+export function testsNaming(files, through = () => true) {
   const code = (file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
   // This table names scripts as the commands of its checks, not as something it reads.
-  const scripts = new Map(globSync(["scripts/**/*.{mjs,mts,ts}", "packages/*/test/support/*.ts"]).filter((file) => !file.endsWith("gate-rules.mjs")).map((file) => [file, code(file)]))
+  const scripts = new Map(globSync(["scripts/**/*.{mjs,mts,ts}", "{tests,packages/*/test}/support/**/*.{mjs,mts,ts}"]).filter((file) => !file.endsWith("gate-rules.mjs") && through(file)).map((file) => [file, code(file)]))
   const imports = new Map([...scripts].map(([file, text]) => [file, [...text.matchAll(/(?:\bfrom|\bimport|\bimport\()\s*"(\.[^"]+)"/g)].map(([, to]) => path.posix.join(path.posix.dirname(file), to))]))
   const withImporters = (found) => {
     for (let size = -1; size !== found.size; ) {

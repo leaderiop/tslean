@@ -191,6 +191,8 @@ describe("the table (T-P6-385)", () => {
     expect(of("packages/cli/test/report.test.ts")).not.toContain("packages/cli/test/report-wide.test.ts")
     // run-check.mjs names the reporter; no test does.
     expect(of("scripts/lib/vitest-error-reporter.mjs")).toContain("tests/run-check.test.ts")
+    // Only a helper of tests/support/ names it (T-P6-551).
+    expect(of("scripts/hand-mutants.mjs")).toEqual(expect.arrayContaining(["tests/hand-mutants.test.ts", "tests/hand-mutants-answers.test.ts", "tests/hand-mutants-file.test.ts"]))
     // The census imports a module that imports the pin.
     expect(of("scripts/qadi-pin.mjs")).toContain("tests/census-generality-fresh.test.ts")
     expect(of("tests/fixtures/mutation-policy/a/input.json")).toContain("tests/mutation-gate.test.ts")

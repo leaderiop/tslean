@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest"
+import { answer, readersOf } from "../scripts/affected-tests.mjs"
+
+/** The tests that the author of a changed script runs (T-P6-551). It asks this repository, as tests/gate-table.test.ts does. */
+describe("scripts/affected-tests.mjs", () => {
+  /** What T-P6-532 changed when nobody ran the test that copies the runner of a mutant. */
+  const CHANGED = ["scripts/hand-mutants.mjs", "scripts/lib/output-baseline.mjs", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/last-words.mjs"]
+
+  it("names the test of each script T-P6-532 changed, also with the files in the change that make vitest name every test", () => {
+    const { files, lines } = answer([...CHANGED, "package.json", "vitest.config.ts"])
+    expect(files).toEqual(expect.arrayContaining(["tests/drt-mutation-key.test.ts", "tests/last-words.test.ts", "tests/compare-outputs.test.ts", "tests/hand-mutants.test.ts"]))
+    expect(files.length).toBeLessThan(30)
+    expect(lines).toContain("not answered here (the suites of the packages, PROTOCOL §7, and the gate): package.json vitest.config.ts")
+  })
+
+  it("a test that reaches a script only through another one is told apart, counted, and run with `--all` alone", () => {
+    const file = "scripts/lib/drt-mutant-run.mjs"
+    const { near, far } = readersOf(file)
+    expect(near).toContain("tests/drt-mutation-key.test.ts")
+    expect(far).toContain("tests/drt-mutation-fresh.test.ts")
+    expect(near.filter((test: string) => far.includes(test))).toEqual([])
+    expect(answer([file]).files).not.toContain("tests/drt-mutation-fresh.test.ts")
+    expect(answer([file]).lines.at(-1)).toMatch(new RegExp(`; ${far.length} more through another script are left to the gate`))
+    expect(answer([file], true).files).toContain("tests/drt-mutation-fresh.test.ts")
+  })
+
+  it("a script that no test names is said to have none, and a changed test is run", () => {
+    // In two halves, or this file would name it.
+    const { files, lines } = answer([`scripts/${"nob"}ody.mjs`, "tests/last-words.test.ts", "tests/gone.test.ts"])
+    expect(lines[1]).toMatch(/^ {2}NO TEST NAMES IT/)
+    expect(files).toContain("tests/last-words.test.ts")
+    expect(lines).toContain("left out, gone or not run by this profile (D-21): tests/gone.test.ts")
+  })
+
+  it("a change of the plan or of a package's source asks for nothing here", () => {
+    expect(answer([".plan/TRACKER.md", "packages/cli/src/main.ts"])).toMatchObject({ files: [], lines: ["not answered here (the suites of the packages, PROTOCOL §7, and the gate): packages/cli/src/main.ts", expect.stringMatching(/^affected-tests: 0 /)] })
+  })
+})
