@@ -3,7 +3,7 @@ id: T-P6-493
 title: "A check of an unchanged commit still takes 305 seconds"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T09:37Z
 size: M
@@ -104,8 +104,8 @@ Measured by the coordinator at b37204072, twice (`~/.local/state/tslean-sentinel
 6. `tests/gate.test.ts` is split, so that it is no longer the longest file; first measure what its 133 tests spend their time on.
 
 ## Acceptance criteria
-- [ ] Two full checks of one commit on a quiet computer: the second takes less than 60 s
-- [ ] A check after a change of code takes at least 80 s less than 470 s
+- [ ] Two full checks of one commit on a quiet computer: the second takes less time and fewer processor seconds than 305 s and 1,615. *Before 2026-12-28: "the second takes less than 60 s". Missed with 102 s; moved to T-P6-519 on the coordinator's order.*
+- [ ] A check after a small change of the front end is measured: wall time, processor seconds, files that ran. *Before 2026-12-28: "A check after a change of code takes at least 80 s less than 470 s". Not shown: the 470 s came from another change; moved to T-P6-519 on the coordinator's order.*
 - [ ] A table: each of the 18 files, why it had no record, and what it has now
 - [ ] For each file that gets a record: a change of each kind of thing its answer depends on makes it run again
 - [ ] A red unsound program still makes the full check, the step alone and a gate red
@@ -117,3 +117,42 @@ Measured by the coordinator at b37204072, twice (`~/.local/state/tslean-sentinel
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T14:35Z · obj-O3-rev-409 · claimed → review
+- **Tree:** `tsl/T-P6-493-only-what-changed`, T-P6-506 (three commits) and one commit of T-P6-499 are in it; the gate names all three tasks.
+- **The unsound programs** run once in a full check: step 89 names its test file (`judgedBy`), and is red when the tests did not find it green (excluded, a known failure, no test that ran, no report). `--step` and a gate still run it.
+- **Steps side by side** (`scripts/lib/step-lanes.mjs`, `lane` in the module): beside the Lake builds 15 steps and the older chain, beside the tests 8 steps. A system-call trace of each: none but the Lake steps writes a file of the worktree, and none beside the builds reads one. `extraction-dashboard` asks for the folder `.lake/build/lib` and reads nothing in it; `verification-report` looks at `.lake/config`. A red step ends all that runs beside it.
+- **`gate.test.ts`** is five files, the same 133 tests.
+- **The files that never had a record:**
+
+  | File | Why | Now |
+  |---|---|---|
+  | gate, gate-merge, gate-main-moved, gate-landed-before, gate-together, gate-together-made, check-slots, with-main-lock | `ps` reads /proc/stat, the gate asks how full the disk is | waived, a key |
+  | pipe-11-lean-run | red alone once | a key |
+  | heavy-guards | its own clock and the moved one called each other | repaired in `test-record-clock.mjs`, a key |
+  | solver-memory | `--input-type` is refused in the threads of Z3 | its program is a file, a key |
+  | declared-inputs | its list left out the declared files | the list has them, a key |
+  | suite-record | the moved date: records are dropped by the time of their files (`k.json`), 2 of 2 red so, 5 of 5 green under the right date; one row asked git about this repository | right date only, the row is in `gates-on-the-repository`, a key |
+  | memory-scope | asks the user's systemd, whose state is in no key | runs in every check |
+  | check-plan, gates-on-the-repository, gate-table, run-check, mutation-guard-census, census-generality, mutation-scope | ask this repository's git | run in every check |
+  | evaluate-decision.differential | a known failure | runs in every check |
+
+- **Found on the way:** the tracer took a program that was searched along PATH and not found for one that was there; the full check started vitest through pnpm, which asks its registry once a day.
+- **New rule from the review:** a file with a skipped test has no record, and a record with one, or without counts, is not reused. Nobody can waive it.
+- **Seen red without the repair:** the three rows for a red step, the two rows for a skipped test, the row for such a record, the row for the tracer.
+- **memory-scope was red alone and ran twice in each check.** `writeRecord` of `suite-record.mjs` compared the times of files with the clock of the process; in a recorded run that is 1,000 days ahead, so the record just written was dropped. Seen red with that date alone, green after the repair. It still has no key, for the reasons in the table. Before that a rebase had broken it without a conflict: T-P6-465 asks `lean` for its version, so its stand-ins have a `lean` too; seen red without it.
+- **Two full checks were red on the way:** 82-lean-seam read the word `lake` in `check-order.test.ts` (the stand-in has another name now), and `gate-readers.test.ts` wants the names in `mustPass` as literals (`judgeCheckStep`). Both are among the quick checks; I had not run them on the exact head.
+- **The filling run** on 279673eb1 was green (profile `ci`, nothing reused, beside other work, so its time does not count): 1,039 of 1,042 files alone; the only failures are the three known ones of evaluate-decision.
+- **The times**, on 5b6e18581, quiet of our own runs, both green:
+
+  | | nothing changed | one comment line in `packages/front/src/lower/expr/call.ts` |
+  |---|---|---|
+  | wall time | 102 s (before: 305) | 689 s |
+  | of it in the queue | 20 s | 21 s |
+  | processor seconds | 248 (before: 1,615) | 6,176 |
+  | files reused, alone, in vitest | 1,027, 2, 13 | 648, 383, 11 |
+  | steps reused | 8 | 2 |
+
+  The 305 s were measured after landing 3, on a quiet computer, with the same commit repeated: like with like. The 470 s are not: 182 files ran alone there (1,140 s added up), 383 here (4,266 s). How the 1,615 were measured I do not know; mine are from `/usr/bin/time`. The times are from before the repair of memory-scope.
+- **Both goals of time are open** and are in T-P6-519, on the coordinator's order: under 60 s is missed, and the gain after a change of code is not shown.
+- **Lands alone or last in a gate:** the record scripts change, so every record ends once.
