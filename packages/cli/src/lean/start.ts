@@ -16,11 +16,17 @@ export type { Lakefile } from "./lakefile.ts"
 /** How long lake may go on after the limit of the caller, in seconds: then nobody is left who waits for it. */
 const SPARE_S = 5
 
-/** The shell between `timeout` and lake. On SIGTERM it kills the whole process group, also what ignores SIGTERM. When lake ends, so
- * does what it left in the group (with its output still open, the caller would wait for that). The shell exits with lake's code, and
+/** The shell that leads the process group of the call, with lake as its child. On SIGTERM it kills the whole group, also what ignores
+ * SIGTERM. Beside lake it starts a second shell that does the same after the limit, whoever is left, also when the first one is gone.
+ * When lake ends, so does what it left in the group (with its output still open, the caller would wait for that), and the second shell
+ * with its `sleep`. No `timeout` stands here: when it leads the group, it gets that signal too, and only GNU's answers with the code of
+ * its child then; the one of Ubuntu 26.04 (uutils) answers 143 (T-P6-516). The shell exits with lake's code, and
  * with 128 + n for a lake that signal n ended; a code above 128 is no answer, and the call throws (`adapter.ts`). What calls
  * `setsid` leaves the group and is not ended, here as under the watchdog of `index.ts`. */
 const LEAD = `trap 'kill -s KILL 0' TERM
+sleep=$1 limit=$2
+shift 2
+("$sleep" "$limit" && kill -s KILL 0) </dev/null >/dev/null 2>&1 &
 "$@" &
 wait $!
 code=$?
@@ -30,21 +36,20 @@ exit $code`
 
 /** The two programs of Linux that replace the watchdog, or `null` where one of them is missing. */
 function programs(): readonly [string, string] | null {
-  const [setpriv, timeout] = [findProgram("setpriv"), findProgram("timeout")]
-  return setpriv === null || timeout === null ? null : [setpriv, timeout]
+  const [setpriv, sleep] = [findProgram("setpriv"), findProgram("sleep")]
+  return setpriv === null || sleep === null ? null : [setpriv, sleep]
 }
 
-/** Lake with a time limit. The kernel sends SIGTERM to `timeout`, which leads the process group of the call, when the thread that
- * started it is gone, whatever ended it; `timeout` passes it on, and {@link LEAD} ends the group. `timeout` does the same a little
- * after `timeoutMs`, whoever is left. Where these programs are missing (no Linux), lake starts plainly and only the limit of the
- * caller holds, as before T-P6-391. The limit is not optional: without one a blocking call would lead no group of its own. */
+/** Lake with a time limit. The kernel sends SIGTERM to the shell of {@link LEAD} when the thread that started it is gone, whatever ended
+ * that, and the shell ends the group. The group also ends a little after `timeoutMs`, whoever is left. Where these programs are missing
+ * (no Linux), lake starts plainly and only the limit of the caller holds, as before T-P6-391. The limit is not optional: without one a blocking call would lead no group of its own. */
 export function boundedToolchain(lake: LakeBinary, options: { readonly timeoutMs: number; readonly maxBuffer?: number }): LeanStarter {
   const guard: Guard = {
     start(command, args) {
       const found = host.platform === "linux" ? programs() : null
       if (found === null) return null
-      const [setpriv, timeout] = found
-      return { command: setpriv, args: ["--pdeathsig", "TERM", timeout, String(Math.ceil(options.timeoutMs / 1000) + SPARE_S), "/bin/sh", "-c", LEAD, "tsl-lean-start", command, ...args] }
+      const [setpriv, sleep] = found
+      return { command: setpriv, args: ["--pdeathsig", "TERM", "/bin/sh", "-c", LEAD, "tsl-lean-start", sleep, String(Math.ceil(options.timeoutMs / 1000) + SPARE_S), command, ...args] }
     },
     ended(pid) {
       if (pid !== undefined && pid !== 0) killGroup(pid, "SIGKILL")

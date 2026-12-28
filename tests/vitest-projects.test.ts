@@ -28,10 +28,15 @@ const CHILD_PROCESS_API = new RegExp(
 
 const allTestFiles = (): string[] => TEST_INCLUDE.flatMap((glob) => globSync(glob)).filter((file) => !file.split(path.sep).includes("node_modules")).sort()
 
-const projectsOf = (file: string): string[] =>
-  PROJECT_DEFINITIONS.filter(
-    (project) => project.include.some((glob) => path.matchesGlob(file, glob)) && !project.exclude.some((glob) => path.matchesGlob(file, glob)),
-  ).map((project) => project.name)
+/** Whether one of `globs` matches a file. Nearly all of them are plain names; each through `matchesGlob` for each file took most of the 30 s. */
+function matcher(globs: readonly string[]): (file: string) => boolean {
+  const isPattern = (glob: string): boolean => /[^\w./@-]/.test(glob)
+  const names = new Set(globs.filter((glob) => !isPattern(glob)))
+  const patterns = globs.filter(isPattern)
+  return (file) => names.has(file) || patterns.some((glob) => path.matchesGlob(file, glob))
+}
+const PROJECTS = PROJECT_DEFINITIONS.map(({ name, include, exclude }) => ({ name, includes: matcher(include), excludes: matcher(exclude) }))
+const projectsOf = (file: string): string[] => PROJECTS.filter(({ includes, excludes }) => includes(file) && !excludes(file)).map(({ name }) => name)
 
 function resolveRelative(from: string, specifier: string): string | undefined {
   const base = path.join(path.dirname(from), specifier)

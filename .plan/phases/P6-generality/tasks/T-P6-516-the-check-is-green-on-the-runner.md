@@ -46,7 +46,9 @@ The last green run is 52002241770 (2026-12-26), on the same image. Since then:
 5. Our tools work on a plain Ubuntu: CI does not install the GNU ones.
 
 ## Proposal, not built here: who runs the pinned Node before a push
-Nobody does: each local check runs on the Node of the machine, so a row that is wrong on 22.22.0 is first seen on the runner, after the push. `check` itself runs on the pinned version, so the gap is one of time, not of cover. To be written with the numbers of this task.
+Nobody does: each local check runs on the Node of the machine, so a row that is wrong on 22.22.0 is first seen on the runner, after the push. `check` on GitHub runs every test on the pinned version, so nothing stays unseen, it is only seen late; a nightly run would see it later still, and would need a list of "files that depend on the version", which nobody can write beforehand: neither of the two rows here looked like one.
+
+Proposed: before its push the sentinel runs, under the pinned Node, the test files that were added or changed since the last pushed commit, and nothing else. Both rows would have been found so if they came with a new or changed file, as `compile-cache.test.ts` did (T-P6-405). The four files of this task took 38 s under 22.22.0 in a container, with two workers. What it does not see: a change of the sources that breaks an old test only on 22.22.0; that stays with `check`. Not proposed: the whole local check on 22.22.0, because the results that are kept from runs on 26 could perhaps not be used for it (not checked).
 
 ## Acceptance criteria
 - [ ] Rows, red before: a `timeout` that answers 143 stands first in the PATH, and lake's code arrives; the shell is killed, and the limit still ends lake and what it started; no `sleep` is left after a normal end
@@ -60,3 +62,9 @@ Nobody does: each local check runs on the Node of the machine, so a row that is 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T14:17Z · a091-successor · claimed, ready for a first reading
+- Did: `start.ts`: `setpriv` starts the shell, which leads the group and keeps the limit with a second shell and `sleep`; no `timeout`. Three rows in `helper-ends`. `built-ins-that-cannot-throw`: `Math.f16round` is not run on Node 22, and a row says that it is missing there and only there. `compile-cache`: Node 26 keeps the program text in its entries, 22.22.0 does not; there one byte in the middle of each entry is changed. `vitest-projects`: plain names are looked up, only patterns are matched.
+- Acceptance: the three rows are red on main's `start.ts` (143; no `sleep`; lake goes on without a limit) and green on this one. Ubuntu 26.04 in a container, uutils 0.10.0, dash, Node 22.22.0: 200 of 200 starts give lake's code, no `sleep` left; the four test files 164 of 164. Here, Node 26.13.0 and 22.22.0: `vitest-projects`, `compile-cache` and `built-ins` 118 of 118 each, before the row about the missing member was added. `vitest-projects` (b)+(c): 8,467 ms before, 35 ms after. `tsc -p packages/tsconfig.json` clean.
+- Not run: `89-unsound-programs` on this head (stopped for the timed run of T-P6-493), any gate, the trial on GitHub. After the last run the row about the `sleep` was changed so that its fake lake is also ended when the row fails.
+- Open: `solver-memory`, which the trial measures.
