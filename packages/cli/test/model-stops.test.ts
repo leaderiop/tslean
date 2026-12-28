@@ -56,6 +56,10 @@ const CASES: readonly Case[] = [
   // Of a destructured parameter the source has only the names inside it.
   { name: "destructured", source: "export const destructured = ({ f }: { readonly f: () => string }): string => f()", stops: [["f", ["given"]]] },
   { name: "destructuredHanded", source: "export const destructuredHanded = (xs: readonly string[], { f }: { readonly f: (x: string) => string }): string[] => xs.map(f)", stops: [["parameter 2", ["given"]]] },
+  // The number counts what TypeScript has: before them Lean is given the time zone.
+  { name: "datedHanded", source: "export const datedHanded = (s: string, { f }: { readonly f: (n: number) => string }): string[] => [Date.parse(s)].map(f)", stops: [["Date.parse", ["unsupported"]], ["parameter 2", ["given"]]] },
+  { name: "silent", source: "export const silent = (a: string): void => { a.length }", stops: [] },
+  { name: "tellsVoid", source: "export const tellsVoid = (f: (a: string) => void, a: string): void => f(a)", stops: [["f", ["given"]]] },
   // The host's time zone is an instance that Lean is given: a total function, not one of the program.
   { name: "dated", source: "export const dated = (a: string): number => Date.parse(a)", stops: [["Date.parse", ["unsupported"]]] },
   // None of these can stop.

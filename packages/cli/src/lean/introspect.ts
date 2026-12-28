@@ -57,7 +57,6 @@ def proofLib? : Option Name := ${proofLib === null ? "none" : `some ${lit(proofL
 def corpusPrefix : Name := ${lit(root)}.toName
 def libPrefix : Name := \`TsLean
 def modelError : Name := \`TsLean.ModelError
-def jsResult : Name := \`TsLean.JsResult
 def jsFault : Name := \`TsLean.JsFault
 
 /-- Declared in a module of the proof library (private declarations and
@@ -349,7 +348,7 @@ def inLibraries (env : Environment) (n : Name) : Bool :=
   (moduleOf env n).any fun m => corpusPrefix.isPrefixOf m || libPrefix.isPrefixOf m
 
 /-- Can a value of the type \`e\` stop the model when it is used: is there a
-\`JsResult\` in it, the type of what a function of the program gives, or a fault?
+fault in it? There is one in \`JsResult\`, the type of what a function of the program gives.
 The definitions and the fields of the types it names are followed. A function
 with any other result is total in Lean (the offsets of a time zone). \`none\`: a
 type on the way has no definition. -/
@@ -364,7 +363,7 @@ partial def canHoldStop (env : Environment) (e : Expr) : Option Bool := Id.run d
       work := rest
       if seen.contains n then continue
       seen := seen.insert n
-      if n == jsResult || n == jsFault then return some true
+      if n == jsFault then return some true
       if !inLibraries env n then continue
       match env.find? n with
       | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ work

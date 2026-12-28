@@ -100,7 +100,7 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: 2, error: null },
-      decls: modules.flatMap((m) => m.functions.map((f) => ({ lean: lean(f.id), present: true, deps: [], fault: false, opaques: [] }))),
+      decls: modules.flatMap((m) => m.functions.map((f) => ({ lean: lean(f.id), present: true, deps: [], stops: { reasons: [], operations: [], given: [], later: false }, opaques: [] }))),
       hypotheses: [],
       theorems: [theorem("TsLeanProofs.Probe.a_at", "v:src/a.ts#at"), theorem("TsLeanProofs.Probe.b_at", "v:src/b.ts#at")],
     },
