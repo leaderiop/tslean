@@ -3,9 +3,9 @@ id: T-P6-436
 title: "95 % of the calls the tracer looks at say what its log already holds, and it resolves their paths again each time: it skips a call it has recorded, as long as no name has changed since"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-28T03:30Z
 size: M
 priority: normal
 depends_on: [T-P6-420]
