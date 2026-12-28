@@ -8,7 +8,7 @@
  *
  * For each file it prints two lists. The first holds the tests that name the file, or a helper in a support folder that names it: `--run` runs these,
  * the changed test files, and the few that read the whole of scripts/. The second holds the tests that reach it only through another script: the gate runs
- * them (`script-tests`), and `--run --all` does. The run is the one of the gate, in the heavy queue, with the records of the full check.
+ * them (`script-tests`), and `--run --all` does. When a file has no test in the first list, `--run` runs its second one. The run is the one of the gate, in the heavy queue, with the records of the full check.
  *
  * It goes by the names that stand in the code, so it also sees a test that starts a script as a program or copies it, where no import says so.
  * What it does not see: a name that is put together from pieces, and a test that reads a folder and does not say which file it means.
@@ -17,7 +17,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
-import { READ_THE_FOLDER, runnable, testsNaming, withKnownFailures } from "./lib/gate-rules.mjs"
+import { READ_THE_FOLDER, runnable, testsThatName, withKnownFailures } from "./lib/gate-rules.mjs"
 
 const isHelper = (file) => /^(?:tests|packages\/[^/]+\/test)\/support\//.test(file)
 const isTest = (file) => file.endsWith(".test.ts")
@@ -32,9 +32,8 @@ export function sorted(files) {
 
 /** The tests of one file: `near` name it, or a helper that does; `far` reach it through another script. */
 export function readersOf(file) {
-  const but = (files, others) => files.filter((test) => !others.includes(test))
-  const near = but(testsNaming([file], isHelper), READ_THE_FOLDER)
-  return { near, far: but(testsNaming([file]), [...READ_THE_FOLDER, ...near]) }
+  const near = testsThatName([file], isHelper)
+  return { near, far: testsThatName([file]).filter((test) => !near.includes(test)) }
 }
 
 function changed() {
@@ -46,14 +45,17 @@ function changed() {
 /** What to say of these changed files, and the test files to run. */
 export function answer(changes, all = false) {
   const { tests, known, other } = sorted(changes)
-  const [near, far, lines] = [new Set(tests), new Set(), []]
+  const [near, far, lines, asked] = [new Set(tests), new Set(), [], []]
   for (const file of known) {
     const readers = readersOf(file)
     lines.push(file)
     if (readers.near.length + readers.far.length === 0) lines.push("  NO TEST NAMES IT: none looks at it, or its name is put together from pieces")
     if (readers.near.length > 0) lines.push(`  ${readers.near.length} name it: ${readers.near.join(" ")}`)
-    if (readers.far.length > 0) lines.push(`  ${readers.far.length} reach it through another script: ${readers.far.join(" ")}`)
-    for (const test of readers.near) near.add(test)
+    if (readers.far.length > 0) lines.push(`  ${readers.far.length} reach it through another script${readers.near.length === 0 ? ", and none names it, so these are run" : ""}: ${readers.far.join(" ")}`)
+    // Green has to mean that something looked at the change.
+    const run = readers.near.length > 0 ? readers.near : readers.far
+    asked.push([file, run.length])
+    for (const test of run) near.add(test)
     for (const test of readers.far) far.add(test)
   }
   if (tests.length > 0) lines.push(`changed tests: ${tests.join(" ")}`)
@@ -62,6 +64,8 @@ export function answer(changes, all = false) {
   const files = runnable(wanted).sort()
   const left = wanted.filter((file) => !files.includes(file))
   if (left.length > 0) lines.push(`left out, gone or not run by this profile (D-21): ${left.join(" ")}`)
+  const most = asked.sort(([, a], [, b]) => b - a)[0]
+  if (most !== undefined && most[1] > 40) lines.push(`most are for ${most[0]}: ${most[1]}`)
   lines.push(`affected-tests: ${files.length} test file(s)${all ? "" : `; ${[...far].filter((file) => !near.has(file)).length} more through another script are left to the gate (--all)`}`)
   return { lines, files }
 }

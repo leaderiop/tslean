@@ -24,6 +24,15 @@ describe("scripts/affected-tests.mjs", () => {
     expect(answer([file], true).files).toContain("tests/drt-mutation-fresh.test.ts")
   })
 
+  it("a script that no test names, but some reach, has these run: green means that something looked at it", () => {
+    // The names in two halves, or this file would be one that names them.
+    const { files, lines } = answer([`scripts/maintenance-${"dash"}board.mjs`])
+    expect(files).toContain("tests/pipe-12-lean-scripts.test.ts")
+    expect(lines[1]).toMatch(/^ {2}\d+ reach it through another script, and none names it, so these are run: /)
+    // One of the four files that read the whole folder names this script as well.
+    expect(readersOf(`scripts/lib/lean-${"ru"}n.mjs`).near).toEqual(["tests/pipe-11-lean-run.test.ts"])
+  })
+
   it("a script that no test names is said to have none, and a changed test is run", () => {
     // In two halves, or this file would name it.
     const { files, lines } = answer([`scripts/${"nob"}ody.mjs`, "tests/last-words.test.ts", "tests/gone.test.ts"])

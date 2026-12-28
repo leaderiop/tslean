@@ -156,11 +156,11 @@ export const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "lon
 /**
  * The test files, of every package, that reach one of the changed files of scripts/, tests/ or a package's test/support/: they name it, or
  * one of these that imports it, or one that names one of those in its code. Of the tests with a record (T-P6-375) this misses only those that
- * read the whole repository.
+ * read the whole repository, or the whole of scripts/ (`READ_THE_FOLDER`).
  *
  * `through`: which of the scripts and helpers may stand between a file and its test. All of them, if it is left out.
  */
-export function testsNaming(files, through = () => true) {
+export function testsThatName(files, through = () => true) {
   const code = (file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
   // This table names scripts as the commands of its checks, not as something it reads.
   const scripts = new Map(globSync(["scripts/**/*.{mjs,mts,ts}", "{tests,packages/*/test}/support/**/*.{mjs,mts,ts}"]).filter((file) => !file.endsWith("gate-rules.mjs") && through(file)).map((file) => [file, code(file)]))
@@ -176,12 +176,14 @@ export function testsNaming(files, through = () => true) {
   const near = [...withImporters(new Set(files.map(own)))].map((file) => path.basename(file))
   const reached = withImporters(new Set([...files.map(own), ...[...scripts].filter(([file, text]) => near.includes(path.basename(file)) || near.some((name) => text.includes(name))).map(([file]) => file)]))
   const names = [...reached].map((file) => path.basename(file))
-  const tests = globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).filter((file) => {
+  return globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).filter((file) => {
     const text = code(file)
     return names.some((name) => text.includes(name))
-  })
-  return [...new Set([...READ_THE_FOLDER, ...tests])].sort()
+  }).sort()
 }
+
+/** Those and the tests that read the whole of scripts/, for the gate. */
+export const testsNaming = (files) => [...new Set([...READ_THE_FOLDER, ...testsThatName(files)])].sort()
 
 export const FRONT_SUITE = { whole: [suite("front")], first: [suite("front", "--part", "first")], stress: [suite("front", "--part", "stress")] }
 
