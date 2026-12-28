@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
-      "leanLine": 94,
+      "leanLine": 53,
       "spanSource": "tsir",
       "ts": {
         "column": 11,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
-      "leanLine": 88,
+      "leanLine": 47,
       "spanSource": "tsir",
       "ts": {
         "column": 7,
@@ -31,7 +31,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsGteLtNeq",
-      "leanLine": 92,
+      "leanLine": 51,
       "spanSource": "tsir",
       "ts": {
         "column": 14,
@@ -45,7 +45,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Enum_EnumEqEveryMatchExistsGteLtNeqSomeMatch",
-      "leanLine": 90,
+      "leanLine": 49,
       "spanSource": "tsir",
       "ts": {
         "column": 14,
@@ -73,7 +73,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch",
-      "leanLine": 41,
+      "leanLine": 40,
       "spanSource": "tsir",
       "ts": {
         "column": 5,
@@ -157,7 +157,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch",
-      "leanLine": 39,
+      "leanLine": 38,
       "spanSource": "tsir",
       "ts": {
         "column": 5,
@@ -241,7 +241,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_Matcher",
-      "leanLine": 44,
+      "leanLine": 42,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -269,7 +269,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.eq",
-      "leanLine": 266,
+      "leanLine": 225,
       "spanSource": "tsir",
       "ts": {
         "column": 19,
@@ -283,7 +283,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.everyMatch",
-      "leanLine": 269,
+      "leanLine": 228,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -297,7 +297,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.fieldMatch",
-      "leanLine": 275,
+      "leanLine": 234,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -311,7 +311,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.fieldMatchField",
-      "leanLine": 278,
+      "leanLine": 237,
       "spanSource": "tsir",
       "ts": {
         "column": 32,
@@ -325,7 +325,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.gte",
-      "leanLine": 285,
+      "leanLine": 244,
       "spanSource": "tsir",
       "ts": {
         "column": 20,
@@ -339,7 +339,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher",
-      "leanLine": 288,
+      "leanLine": 247,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -353,7 +353,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.lt",
-      "leanLine": 300,
+      "leanLine": 259,
       "spanSource": "tsir",
       "ts": {
         "column": 19,
@@ -367,7 +367,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.matcherDepth",
-      "leanLine": 303,
+      "leanLine": 262,
       "spanSource": "tsir",
       "ts": {
         "column": 29,
@@ -381,7 +381,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.matcherKind",
-      "leanLine": 325,
+      "leanLine": 284,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -395,7 +395,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.neq",
-      "leanLine": 365,
+      "leanLine": 324,
       "spanSource": "tsir",
       "ts": {
         "column": 20,
@@ -409,7 +409,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.someMatch",
-      "leanLine": 368,
+      "leanLine": 327,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -423,7 +423,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.MatcherUnion.«exists»",
-      "leanLine": 272,
+      "leanLine": 231,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
