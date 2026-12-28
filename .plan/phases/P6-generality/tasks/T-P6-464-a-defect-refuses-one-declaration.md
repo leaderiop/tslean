@@ -3,9 +3,9 @@ id: T-P6-464
 title: "A defect of the translator in one declaration ends the run for the whole program"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-28T04:52Z
 size: M
 priority: normal
 depends_on: [T-P6-462]
@@ -13,16 +13,34 @@ human_gate: null
 touches:
   - "packages/translate/src/translation.ts"
   - "packages/translate/src/refusal.ts"
+  - "packages/translate/src/defects.ts"
+  - "packages/translate/src/index.ts"
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/lean-names.ts"
   - "packages/translate/test/emission-throw-sweep.test.ts"
   - "packages/translate/test/a-defect-refuses-one-declaration.test.ts"
   - "packages/translate/test/support/**"
-  - "packages/cli/src/**"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/src/commands/translate.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/src/pipeline/defects.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/pipeline/oracle-build.ts"
   - "packages/cli/test/**"
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/gen-loop-examples.mjs"
+  - "scripts/check-corpus-sourcemaps.mjs"
+  - "scripts/tsl-census-e2e.mjs"
+  - "scripts/tsl-census-generality.mjs"
+  - "scripts/lib/output-worker.mjs"
+  - "tests/compare-outputs.test.ts"
+  - "docs/getting-started.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
