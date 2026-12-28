@@ -51,7 +51,7 @@ interface ReadonlyArray<T> {
   map(f: (x: T) => number): readonly string[]
   concat(...x: string[]): number
 }
-interface Math { max(...n: number[]): string; trunc(x: number, y?: number): string; round(x: number, y?: number): string; floor(...n: number[]): string }
+interface Math { max(...n: number[]): string; trunc(x: number, y?: number): string; round(x: number, y?: number): string; sqrt(...n: number[]): string }
 interface JSON { stringify(x: number): number }
 interface NumberConstructor { isFinite(x: unknown): x is string }
 interface ObjectConstructor { fromEntries(o: readonly (readonly [string, number])[]): Record<string, string> }
@@ -85,7 +85,7 @@ describe("a call of a library function that an added declaration types is refuse
         "export const made = (): Map<string, number> => new Map('ab')",
         "export const failed = (n: number): Error => new Error(n)",
         // The checker names the declaration of `Math.min`, which is the library's, and gives the result of both.
-        "export const partly = (n: number, k: 'min' | 'floor'): number | string => Math[k](n)",
+        "export const partly = (n: number, k: 'min' | 'sqrt'): number | string => Math[k](n)",
         // As above, of `String#concat`; a call on a receiver of several types is refused without an added declaration too.
         "export const either = (s: string | readonly string[]): string | number => s.concat('a')",
         "export const uses = (m: ReadonlyMap<string, number>): number => get(m)",
