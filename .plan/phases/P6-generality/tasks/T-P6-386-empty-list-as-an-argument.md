@@ -32,6 +32,7 @@ touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/flatmap-result.test.ts"
+  - "spec/changes/CCR-EL-445.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

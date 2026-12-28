@@ -51,6 +51,7 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "spec/changes/CCR-EL-443.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

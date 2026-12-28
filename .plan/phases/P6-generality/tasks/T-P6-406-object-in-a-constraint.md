@@ -23,6 +23,7 @@ touches:
   - "vitest.config.ts"
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/changes/CCR-EL-442.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

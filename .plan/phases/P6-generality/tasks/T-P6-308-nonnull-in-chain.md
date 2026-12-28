@@ -31,6 +31,9 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
+  - "packages/translate/src/operations.ts"
+  - "packages/translate/test/operations.test.ts"
+  - "spec/changes/CCR-EL-441.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

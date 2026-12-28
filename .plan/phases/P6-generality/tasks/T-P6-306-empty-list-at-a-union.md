@@ -21,6 +21,7 @@ touches:
   - "spec/components/009-discriminated-unions.md"
   - "vitest.config.ts"
   - "packages/translate/test/recorded/**"
+  - "spec/changes/CCR-EL-451.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

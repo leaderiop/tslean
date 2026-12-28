@@ -24,6 +24,7 @@ touches:
   - "spec/components/016-construct-coverage.md"
   - "fixtures/README.md"
   - "vitest.config.ts"
+  - "spec/changes/CCR-EL-487.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

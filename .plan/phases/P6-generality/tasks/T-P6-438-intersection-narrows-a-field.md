@@ -29,6 +29,7 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/translate/test/support/runs-as-node.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "spec/changes/CCR-EL-469.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
