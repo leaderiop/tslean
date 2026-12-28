@@ -13,6 +13,11 @@ human_gate: null
 touches:
   - "packages/cli/src/lean/audit.ts"
   - "packages/cli/src/lean/compiled.ts"
+  - "scripts/check-lean-seam.mjs"
+  - "packages/cli/src/lean/recording.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/src/lean/start.ts"
+  - "packages/cli/src/lean/adapter.ts"
   - "packages/cli/src/lean/diagnostics.ts"
   - "packages/cli/src/lean/discovery.ts"
   - "packages/cli/src/lean/helper-watch.ts"
