@@ -10,8 +10,8 @@ import { constantsOf, tagTerm } from "../unions.ts"
 import { fieldNames, fieldTypeOf, initialiserOf, localType, presentType, recordDecl } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
 import { elementNarrowing, kindOfTag, tagCheck, valueCheck } from "./element-narrowing.ts"
-import { refuseField, requireField, storedRecord } from "./held.ts"
-import { claimedTags, recordTags } from "./type-relations.ts"
+import { refuseField, requireField, storedRecord, storedValue } from "./held.ts"
+import { claimedTags, recordTags, sameHeldType } from "./type-relations.ts"
 
 /* The tag of a record that its Lean value does not hold: which values give it, and the check that they give the one its type says. */
 
@@ -73,6 +73,18 @@ function placeType(place: Place, ctx: DeclarationScope): TsirType | undefined {
 /** Is the value of `expr` the literal `tag`, by what is written and not by its type ({@link writtenValues})? */
 function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope): boolean {
   return writtenValues(expr, (use) => initialiserOf(String(use.ref), ctx))?.every((value) => value === tag) === true
+}
+
+/** The source `value` of a spread, as the record that is stored where all that a type predicate claims of it is of fields that are
+ * `settled`: one that a later source always replaces, which nobody reads, or one that is checked when every source has given its own
+ * (T-P6-438). Any other claim is checked where the value is read (`claims.ts#claimedContainer`): a false one is a model failure. */
+export function spreadSource(value: TsirExpr, settled: (name: string) => boolean, ctx: DeclarationScope): TsirExpr {
+  const type = storedValue(value, ctx)
+  const [stored, claimed] = [type === undefined ? undefined : recordDecl(type, ctx), recordDecl(value.type, ctx)]
+  if (type === undefined || stored === undefined || claimed === undefined) return value
+  const held = new Map(stored.fields.map((f) => [f.name, fieldValueType(f)]))
+  const changed = claimed.fields.filter((f) => !held.has(f.name) || !sameHeldType(held.get(f.name)!, fieldValueType(f), ctx))
+  return changed.length > 0 && changed.every((f) => held.has(f.name) && settled(f.name)) ? { ...value, type } : value
 }
 
 /** What the spread of `value` gives the field `name` of the record it is copied into: the field that is read, and its read out of the term

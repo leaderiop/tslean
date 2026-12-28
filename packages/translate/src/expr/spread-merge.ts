@@ -12,7 +12,7 @@ import { emitTest } from "./conditions.ts"
 import { fieldNames, recordDecl, tupleOf } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
 import { FLAT_CHAIN_MIN, JOIN_RUN, flatChains, writesLocal } from "./flat-chains.ts"
-import { mergedTag, spreadField } from "./tags.ts"
+import { mergedTag, spreadField, spreadSource } from "./tags.ts"
 import type { GivenField, MergeItem } from "./tags.ts"
 import { tupleProjection } from "./tuple.ts"
 import { recordTags } from "./type-relations.ts"
@@ -24,6 +24,8 @@ import { recordTags } from "./type-relations.ts"
 type Supplier =
   | { readonly k: "props"; readonly doc: LeanDoc }
   | { readonly k: "spread"; readonly read: () => string; readonly source: TsirField }
+
+type EmitSource = (source: Exclude<ObjectSource, { readonly k: "when" }>, later: readonly ObjectSource[], bindings: string[], lets: string[], named: number) => MergeItem
 
 /** From how many ways through its conditionals a literal is emitted with each conditional once ({@link emitConditionals}), and not as one
  * literal for each way. Conditionals written once are the shorter text at any number; those with up to eight ways, three plain
@@ -54,6 +56,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
   const target = recordDecl(expr.type, ctx)
   if (target === undefined) throw new Error("ts-lean internal error: spreadMerge needs a record type (the front lowers an object literal only at a declared record type)")
   const type = tyOf(expr.type, ctx)
+  const tags = recordTags(expr.type, ctx)
 
   const mergeTerm = (items: readonly MergeItem[], lets: readonly string[]): LeanDoc => {
     const assigns = target.fields.map((slot) => {
@@ -97,9 +100,9 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
     return raw(`(${lets.map((l) => `${l}; `).join("")}${recordTerm(assigns, type)})`)
   }
 
-  /** A source that is no conditional, emitted: its lines go to `bindings`, and the `let` of a spread value to `lets`, unless there are
+  /** A source that is no conditional, emitted before the sources `later`: its lines go to `bindings`, and the `let` of a spread value to `lets`, unless there are
    * already `named` of them. */
-  const emitSource = (source: Exclude<ObjectSource, { readonly k: "when" }>, bindings: string[], lets: string[], named: number): MergeItem => {
+  const emitSource: EmitSource = (source, later, bindings, lets, named) => {
     if (source.k === "props") {
       const fields = new Map<string, GivenField>()
       for (const f of source.fields) {
@@ -109,18 +112,19 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       }
       return { k: "props", fields }
     }
-    const decl = recordDecl(source.value.type, ctx)
-    if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
+    const value = spreadSource(source.value, (name) => tags.has(name) || later.some((s) => alwaysGives(s, name, ctx)), ctx)
+    const decl = recordDecl(value.type, ctx)
+    if (decl === undefined && tupleOf(value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
     if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
-    const e = ctx.emit.expr(source.value, ctx, { lands: false })
+    const e = ctx.emit.expr(value, ctx, { lands: false })
     const term = arg(e.doc)
     pushAll(bindings, e.bindings)
-    if (e.doc.k === "ident") return { k: "spread", name: render(e.doc), decl, value: source.value, term }
+    if (e.doc.k === "ident") return { k: "spread", name: render(e.doc), decl, value, term }
     // Each `let` holds the ones after it: past this many, a source is read where it is used (T-P6-234). It is a pure term.
-    if (flatChains.enabled && named >= JOIN_RUN) return { k: "spread", name: term, decl, value: source.value, term }
+    if (flatChains.enabled && named >= JOIN_RUN) return { k: "spread", name: term, decl, value, term }
     const name = ctx.names.fresh("spread")
     lets.push(`let ${name} := ${render(e.doc)}`)
-    return { k: "spread", name, decl, value: source.value, term }
+    return { k: "spread", name, decl, value, term }
   }
 
   const emitFrom = (sources: readonly ObjectSource[], done: readonly MergeItem[], doneLets: readonly string[]): Emission => {
@@ -128,7 +132,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
     const items = [...done]
     const lets = [...doneLets]
     for (const [index, source] of sources.entries()) {
-      if (source.k !== "when") items.push(emitSource(source, bindings, lets, lets.length))
+      if (source.k !== "when") items.push(emitSource(source, sources.slice(index + 1), bindings, lets, lets.length))
       else {
         const test = emitTest(source.test, ctx)
         pushAll(bindings, test.bindings)
@@ -144,14 +148,19 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       }
     }
     // A later source may replace the tag an earlier one gives, so the tag of the record is checked once every source has given its own.
-    const checks = [...recordTags(expr.type, ctx)].flatMap(([name, tag]) => mergedTag(items, name, tag, ctx))
+    const checks = [...tags].flatMap(([name, tag]) => mergedTag(items, name, tag, ctx))
     return { bindings: [...bindings, ...checks], doc: mergeTerm(items, lets) }
   }
 
-  const tags = recordTags(expr.type, ctx)
   if (waysThrough(expr.sources) < MERGE_WAYS_MIN || expr.sources.some((source) => source.k === "when" && [...tags.keys()].some((name) => mayGive(source, name, ctx)))) return emitFrom(expr.sources, [], [])
   return emitConditionals(expr.sources, target, type, emitSource, [...tags], ctx)
 }
+
+/** Does `source` give the key `name` whatever its values are? What is before it is then not read. */
+const alwaysGives = (source: ObjectSource, name: string, ctx: DeclarationScope): boolean =>
+  source.k === "props" ? source.fields.some((f) => f.name === name)
+  : source.k === "spread" ? spreadField(source.value, name, ctx)?.field.optional === false
+  : [source.then, source.else].every((branch) => branch.some((s) => alwaysGives(s, name, ctx)))
 
 /** May `source` give the key `name`? */
 const mayGive = (source: ObjectSource, name: string, ctx: DeclarationScope): boolean =>
@@ -193,25 +202,26 @@ function emitConditionals(
   sources: readonly ObjectSource[],
   target: RecordDecl,
   type: string,
-  emitSource: (source: Exclude<ObjectSource, { readonly k: "when" }>, bindings: string[], lets: string[], named: number) => MergeItem,
+  emitSource: EmitSource,
   tags: readonly (readonly [string, TsirTag])[],
   ctx: DeclarationScope,
 ): Emission {
   const typeOf = (slot: Slot): string => tyOf(fieldValueType(slot), ctx)
   let named = 0
-  const emitted = (list: readonly ObjectSource[]): Sources => {
+  const emitted = (list: readonly ObjectSource[], after: readonly ObjectSource[] = []): Sources => {
     const bindings: string[] = []
     const lets: string[] = []
-    const items = list.map((source): MergeItem | Conditional => {
+    const items = list.map((source, index): MergeItem | Conditional => {
+      const later = [...list.slice(index + 1), ...after]
       if (source.k !== "when") {
         const before = lets.length
-        const item = emitSource(source, bindings, lets, named)
+        const item = emitSource(source, later, bindings, lets, named)
         named += lets.length - before
         return item
       }
       const test = emitTest(source.test, ctx)
       pushAll(bindings, test.bindings)
-      return { k: "when", test: test.doc, then: emitted(source.then), else: emitted(source.else), at: bindings.length }
+      return { k: "when", test: test.doc, then: emitted(source.then, later), else: emitted(source.else, later), at: bindings.length }
     })
     return { items, bindings, lets }
   }
