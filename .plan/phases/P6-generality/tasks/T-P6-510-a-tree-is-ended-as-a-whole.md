@@ -3,9 +3,9 @@ id: T-P6-510
 title: "a process that starts while a run is being ended does not get away"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-28T16:01Z
 size: S
 priority: normal
 depends_on: [T-P6-479]
