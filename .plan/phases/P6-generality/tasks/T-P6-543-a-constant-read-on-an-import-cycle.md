@@ -16,16 +16,18 @@ touches:
   - "packages/front/src/diagnostics.ts"
   - "packages/front/src/lower/load-order.ts"
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/test/callback-signatures.test.ts"
   - "packages/front/test/import-cycles.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/src/funs.ts"
-  - "spec/changes/CCR-EL-542.md"
+  - "spec/changes/CCR-EL-543.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
+ccr: CCR-EL-543
 ---
 
 # T-P6-543 — A constant read on an import cycle has no value yet
@@ -82,3 +84,7 @@ Node gives `NaN` for `h()`: `b` is `undefined`, for `b.ts` runs before `a.ts` re
 - Flakes: none.
 - Deviations: `pnpm check` is left to the sentinel (§9.2). `require` of a file goes by its path without the ending, every file that fits; T-P6-546 can make that exact.
 - Open, for the rebase after gate 2: T-P6-538 admits checked JavaScript files, so cycles through `require` in them need rows; T-P6-523 speaks about the same circle of constants, and its row has to be looked at. The rule takes the file that the checker gives for an import; where Node loads another one, T-P6-546 refuses the program.
+
+### 2026-12-28T20:05Z · obj-O1 · review
+- Did: the change record is CCR-EL-543, for T-P6-545 had 542 first; one commit on top of 198ee0e74, nothing else in it.
+- Next: main has a row of T-P6-303 in `callback-signatures.test.ts` for two constants of two modules that are each other's value, "extracted". They load from no entry and are TSL-E249 with this task; the row changes with the rebase after gate 2.
