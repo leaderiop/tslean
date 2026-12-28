@@ -3,7 +3,7 @@ id: T-P6-426
 title: "The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T20:46Z
 size: M
@@ -77,10 +77,10 @@ The checker gives the operand of a spread no contextual type. The rule of T-P6-3
 4. Object spreads take their place from the checker already: rows, and code only where a row is red.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/operand-of-a-spread.test.ts packages/translate/test/operand-of-a-spread.test.ts` → exit 0, the front test red before the change
-- [ ] Each form equals Node in real Lean: a list from `map`, a conditional, a literal, a `Set`, a `Map`, several spreads, a key given twice in a map
-- [ ] An extra key, a tuple as the operand or at the place, and a value of no declared conversion stay refused
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] `npx vitest run packages/front/test/operand-of-a-spread.test.ts packages/translate/test/operand-of-a-spread.test.ts` → exit 0, the front test red before the change
+- [x] Each form equals Node in real Lean: a list from `map`, a conditional, a literal, a `Set`, a `Map`, several spreads, a key given twice in a map
+- [x] An extra key, a tuple as the operand or at the place, and a value of no declared conversion stay refused
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -92,3 +92,25 @@ The checker gives the operand of a spread no contextual type. The rule of T-P6-3
 
 ### 2026-12-27T22:57Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the places that ask what an iterable gives share one function now, and a tuple parameter is related position by position.
+
+### 2026-12-27T22:57Z · obj-O5 · handoff (on the first train; the entry below has the state on its rehearsal)
+- **Tree:** `tsl/O5-operand-of-a-spread-on-train`, code 065302b05, tree 552852e4de6a0d84c60124d02dd91ac2982b02b2, on the train `tsl/train-308-to-334` at c1caadf02, for `callback-place.ts` of T-P6-334. It lands after that train.
+- **The rule:** the operand of a spread is at the place of what it spreads into: in a list literal that list, without `null` and `undefined`; in the arguments of a call the list that the rest parameter packs; in an object literal the place of that object; at a tuple there is none. The elements of a list, a `Set` and a `Map` and the code points of a text land as elements written in place do. `spreadPlace` in `callback-place.ts`, `spreadListType` in `lower/expr/array.ts`, `iteratedElementOf` in `tsir/src/decls.ts`, which the flows, the emitter and the ownership checks now share.
+- **Also repaired:** a tuple parameter was related by its index signature, the union of its positions, so `new Map<string, U>([["x", a], ["z", b]])` was refused `TSL-E305`. It is related position by position (`call-flows.ts`).
+- **Accepted now:** `[...map]`, `[...text]`, a `Set`, a `Map` or a text spread into a call, a literal spread into a call, and a spread literal with an empty list. The row `mapSpread` of `tuples/refused.ts` is gone: it is accepted, and `sameType` runs it.
+- **Changed for a program that worked:** one recording, `nonnull-in-chain`: `readonly` is true at one type, that of its place.
+- **Refused, and stays so:** a tuple as the operand of a call, a rest parameter of tuple type, a value with a key too many, a `Map` at a `Map`. A built-in, a constructor or a method with a rest parameter: a line at O8.
+- **Evidence:** 37 functions of the fixture equal Node in real Lean. The front test was red on the base (5 of 12). Mutants on the final sources: 22, all killed.
+- **What the checks caught:** a simplification had dropped `nonNullable`, so the operand in `[...(x ?? [])]` at `number[] | null` had an optional type. No test of mine failed; the check of the recordings did. It is back, with the row `atNullable`. Another had overridden a `satisfies`; `literal-at-a-record.test.ts` found it.
+- **Checks:** 9463 tests of the 164 affected files passed and 7 failed, before the last corrections. Two of the 7 are of the train and are repaired by 9500d606c; the others were mine, and the files with them pass now, the check of all recordings and the panic sweep included. The other files were not run again after these corrections. The five spec checks: exit 0.
+- **Open before review:** the censuses. Step 71 reported 96 of 946 where 986 are committed, in a run of 792 s on an overloaded machine while I changed a source; 40 declarations are missing from it, so the number is not usable. Step 88 passed in the same run. Then the rebase onto main.
+- **Not run:** `pnpm check`, a whole package suite, the DRT mutation run, Stryker.
+
+### 2026-12-28T06:20Z · obj-O5 · on the rehearsal of the first train (d98cd7f18)
+- **Tree:** the same branch, code 47fc3691a, recordings 112606683. Spec: `spec/README.md` 1.470, EL-COMP-007 1.66, to be numbered again on the final head.
+- **One conflict with a meaning,** in `analyzeExactness` (`exact.ts`): T-P6-451 (CCR-EL-478) judges the left operand of `??` and `||` without its absence, and this task judges what an iterable gives as a list. `[...(s ?? [])]` needs both, in this order. Three rows are new for it (`setOrNoneAtRecord`, `excessInMapOrNone`, `excessInListOrNone`): with the absence left in, a key too many in a `Map` that may be absent was not seen. Two more functions run against Node.
+- **compare-outputs against d98cd7f18:** 4 of 677 programs change. `tuples`: the row `mapSpread` is gone. `nonnull-in-chain`: `readonly` at one type. `comments-and-checker-panic`: `spread` is refused as before, at another node. `regex-match-all`: the wording of a refusal.
+- **Recordings:** three were made new. Three stale ones (`module-state-doubt`, `derived-field-names`, `container-of-a-claimed-record`) belong to the train: the first two are the same made with the sources of d98cd7f18, the third was not made with them.
+- **Checks:** 63 files nearest to the change, 3914 tests passed. Mutants: 24, all killed. Steps 60 and 70 and the five spec checks: exit 0.
+- **Found:** `[...(s ?? [])]` where `s` is a `Set`, a `Map` or a text stays refused (`TSL-E512`), a line at O5.
+- **Open:** the censuses of steps 71 and 88 on the final head, `pnpm check`.
