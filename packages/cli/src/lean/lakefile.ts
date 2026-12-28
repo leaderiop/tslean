@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs"
+import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 
 /** The one `lakefile.toml` reader (T-PIPE-02, D-07 Decision 1) and the
@@ -188,6 +188,22 @@ export function readLakefile(dir: string): Lakefile {
     requires: requireTables(text),
     forbiddenKeys,
   }
+}
+
+const COMPILED = ".lake/build/lib/lean"
+
+/** Is there a compiled module below `dir`, or a link? Lake follows a link, and it may lead anywhere, so it is not entered here: what is
+ * behind it was not looked at, and then the package does not count as one that this run compiled. */
+const hasModule = (dir: string): boolean =>
+  readdirSync(dir, { withFileTypes: true }).some((e) => e.name.endsWith(".olean") || (e.isDirectory() ? hasModule(join(dir, e.name)) : !e.isFile()))
+
+/** The packages of `workspace` that have compiled modules, or a link among them, by their folders from it (`.` is its own), sorted; `folders` is where Lake
+ * looks for modules. Lake takes a compiled file for that of the source when the trace beside it says so, whoever made both. The
+ * repository, which provides TsLean, is ours and left out. */
+export function compiledPackages(workspace: string, repository: string, folders: readonly string[] = [join(workspace, COMPILED)]): readonly string[] {
+  const packageOf = (folder: string): string => (folder.endsWith(`/${COMPILED}`) ? folder.slice(0, -COMPILED.length - 1) : folder)
+  const others = folders.map((folder) => resolve(workspace, folder)).filter((folder) => packageOf(folder) !== resolve(repository) && statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && hasModule(folder))
+  return [...new Set(others.map((folder) => relativePath(resolve(workspace), packageOf(folder)) || "."))].sort()
 }
 
 /** A finding about the workspace's packages (the lakefiles), or about a

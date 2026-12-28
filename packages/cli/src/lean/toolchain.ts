@@ -47,6 +47,10 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
   }
   return {
     ...starter,
+    moduleFolders(workspace) {
+      const toolchains = join(leanOf(workspace, tmpdir()), "../../lib/lean")
+      return modulePath(workspace).split(":").filter((folder) => folder !== "" && folder !== toolchains)
+    },
     inspect(workspace, program) {
       const dir = mkdtempSync(join(tmpdir(), "tsl-lean-"))
       try {

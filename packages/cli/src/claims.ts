@@ -188,6 +188,11 @@ export function judgeAssumption(e: RegisterEntry): Extract<Claim, { level: "ASSU
   return { level: "ASSUMED", register: e.id, kind: e.kind }
 }
 
+/** The register kind, and the one entry of it: packages at `--lake-root` were compiled before the run. Every theorem of such a run rests
+ * on it: which compiled file a proof reads is not followed (T-P6-513). */
+export const COMPILED_BEFORE_KIND = "compiled-before"
+export const COMPILED_BEFORE_ID = "b:compiled-before"
+
 /* ---------------- input-domain discharge (T-P5-12, EL-COMP-011 §6) ---------------- */
 
 /** The register kind of a schema input domain: a parameter declared with an Effect schema's decoded type. */
@@ -1521,7 +1526,7 @@ const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(["model-fault", FIDELITY_R
  * the same theorem is identical in every row it appears in and every row it is about lists it, `boundaries` are
  * `model-fault` / `fidelity-refuted` / `not-compared` only (`model-fault` iff a declaration the theorem reaches has a modelFault),
  * `assumed` is the union of the assumptions of the declarations it reaches plus theorem-scoped
- * `external-hypothesis` register entries. The latter cannot be bound: the document does not embed the Lean
+ * `external-hypothesis` register entries, plus the entry that holds for all of them ({@link COMPILED_BEFORE_KIND}). The hypotheses cannot be bound: the document does not embed the Lean
  * hypotheses of a theorem (EL-COMP-013 §7). `declarations` must be structurally valid. */
 function theoremBindingViolations(
   declarations: readonly DeclarationClaims[],
@@ -1538,6 +1543,7 @@ function theoremBindingViolations(
     if (names === undefined) namesOfRow.set(row, (names = new Set(row.theorems.map((x) => x.name))))
     return names.has(name)
   }
+  const ofEach = [...registerKind].flatMap(([id, kind]) => (kind === COMPILED_BEFORE_KIND ? [id] : []))
   let modelFaultUsed = false
   declarations.forEach((d, di) => {
     d.theorems.forEach((t, ti) => {
@@ -1560,9 +1566,9 @@ function theoremBindingViolations(
       if (t.boundaries.includes("model-fault") !== fault) out.push(`${here}.boundaries: ${fault ? "missing" : "carries"} model-fault (re-derived from the modelFault of the declarations it reaches)`)
       if (t.boundaries.includes("model-fault")) modelFaultUsed = true
       if (new Set(t.assumed).size !== t.assumed.length || t.assumed.join("\u0000") !== [...t.assumed].sort(byString).join("\u0000")) out.push(`${here}.assumed: not sorted and unique`)
-      const want = new Set(reached.flatMap((r) => r.assumed.map((a) => a.register)))
+      const want = new Set([...reached.flatMap((r) => r.assumed.map((a) => a.register)), ...ofEach])
       const have = new Set(t.assumed.filter((a) => registerKind.get(a) !== "external-hypothesis"))
-      for (const a of [...want].sort(byString)) if (!have.has(a)) out.push(`${here}.assumed: missing ${a} (an assumption of a declaration it reaches)`)
+      for (const a of [...want].sort(byString)) if (!have.has(a)) out.push(`${here}.assumed: missing ${a} (${ofEach.includes(a) ? "every theorem of the run rests on it" : "an assumption of a declaration it reaches"})`)
       for (const a of [...have].sort(byString)) if (!want.has(a)) out.push(`${here}.assumed: ${a} is not an assumption of any declaration it reaches`)
     })
   })

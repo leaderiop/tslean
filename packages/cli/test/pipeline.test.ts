@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { reportOf, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportFailure, ReportStep } from "../src/commands/verify.ts"
-import { LeanToolchainError, LeanToolchainMissing, prepareWorkspace } from "../src/lean/index.ts"
+import { LeanToolchainError, LeanToolchainMissing, WORKSPACE_LAKEFILE_HEADER, emptyWorkspace, prepareWorkspace } from "../src/lean/index.ts"
 import { UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, recordedToolchain } from "../src/lean/recording.ts"
 import type { LeanRun, LeanToolchain, WorkspaceSpec } from "../src/lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../src/pipeline/layout.ts"
@@ -259,6 +259,69 @@ describe("prepareWorkspace: the generated Lake workspace (T-P2-43, T-P2-58)", ()
   })
 })
 
+describe("emptyWorkspace: what Lake made in the generated workspace is of this run (T-P6-513)", () => {
+  const ROOT = "TsLeanProject"
+  const repo = (): string => {
+    const dir = temp("tsl-pipeline-repo-")
+    writeFileSync(join(dir, "lean-toolchain"), "leanprover/lean4:v0.0.0\n")
+    return dir
+  }
+  const LAKES = { "lake-manifest.json": "{}", ".lake/build/lib/lean/TsLeanProject/Index.olean": "of another program", ".lake/package-overrides.json": "{}", ".lake/config/x/lakefile.olean": "" }
+  /** What an earlier run left, or a project brought. */
+  const FILLED = { "lakefile.toml": `${WORKSPACE_LAKEFILE_HEADER}\nname = "x"\n`, "lean-toolchain": "leanprover/lean4:v0.0.0\n", "tsir/manifest.json": "{}", "TsLeanProject.lean": "", "TsLeanProject/Lib/Index.lean": "", ...LAKES }
+  const unchanged = (dir: string, files: Readonly<Record<string, string>>): void => {
+    for (const [name, text] of Object.entries(files)) expect(readFileSync(join(dir, name), "utf8"), name).toBe(text)
+  }
+
+  it("removes the manifest and the folder of Lake, with the compiled files, and nothing else", () => {
+    const dir = temp()
+    write(dir, FILLED)
+    expect(emptyWorkspace(dir, repo(), ROOT)).toBeNull()
+    expect(readdirSync(dir).sort()).toEqual(["TsLeanProject", "TsLeanProject.lean", "lakefile.toml", "lean-toolchain", "tsir"])
+    const { "tsir/manifest.json": manifest, "TsLeanProject/Lib/Index.lean": index } = FILLED
+    unchanged(dir, { "tsir/manifest.json": manifest, "TsLeanProject/Lib/Index.lean": index })
+    // New, empty, or left by a run that ended before its build.
+    const early = temp()
+    write(early, { "tsir/manifest.json": "{}", "TsLeanProject.lean": "" })
+    for (const each of [join(temp(), "ws"), temp(), early]) expect(emptyWorkspace(each, repo(), ROOT)).toBeNull()
+  })
+
+  it("refuses a link in the place of what is generated, in Lake's folder, and as the workspace: nothing is removed", () => {
+    const users = temp()
+    const theirs = { "kept.lean": "the user's", "lakefile.toml": FILLED["lakefile.toml"], ".lake/kept.txt": "" }
+    write(users, theirs)
+    const link = join(temp(), "ws")
+    symlinkSync(users, link)
+    expect(emptyWorkspace(link, repo(), ROOT)?.problem).toMatch(/: it is a link or a file;/)
+    for (const [name, problem] of [[".lake", /: \.lake in it is no folder;/], ["tsir", /: tsir in it is no folder;/], [ROOT, /: TsLeanProject in it is no folder;/], ["TsLeanProject.lean", /: TsLeanProject\.lean in it is no file;/], ["lake-manifest.json", /: lake-manifest\.json in it is no file;/], [".lake/build/lib/Evil", /: \.lake\/build\/lib\/Evil in it is a link;/]] as const) {
+      const dir = temp()
+      write(dir, { "lakefile.toml": FILLED["lakefile.toml"], ...(name.startsWith(".lake/") ? { ".lake/build/lib/a.olean": "" } : {}) })
+      symlinkSync(users, join(dir, name))
+      expect(emptyWorkspace(dir, repo(), ROOT)?.problem, name).toMatch(problem)
+      unchanged(join(dir, name), theirs)
+    }
+  })
+
+  it("refuses a folder that has something neither verify nor Lake puts there, and names it: nothing is removed", () => {
+    const cases: readonly (readonly [Readonly<Record<string, string>>, string, RegExp])[] = [
+      [{ ...FILLED, "notes.md": "" }, ROOT, /: it has notes\.md, which is not generated for the namespace TsLeanProject;/],
+      // A name that every object of JavaScript has is no name of ours.
+      [{ ...FILLED, "constructor/notes.md": "" }, ROOT, /: it has constructor, which is not generated for the namespace TsLeanProject;/],
+      [FILLED, "Other", /: it has TsLeanProject(?:\.lean)?, which is not generated for the namespace Other;/],
+      [{ ".lake/package-overrides.json": "{}" }, ROOT, /: it has \.lake and no lakefile\.toml;/],
+      [{ "lake-manifest.json": "{}" }, ROOT, /: it has lake-manifest\.json and no lakefile\.toml;/],
+      [{ ...FILLED, "lakefile.toml": 'name = "mine"\n' }, ROOT, /its lakefile\.toml would be overwritten/],
+      [{ ...FILLED, "lakefile.lean": "import Lake\n" }, ROOT, /has a lakefile\.lean/],
+    ]
+    for (const [files, root, problem] of cases) {
+      const dir = temp()
+      write(dir, files)
+      expect(emptyWorkspace(dir, repo(), root)?.problem).toMatch(problem)
+      unchanged(dir, files)
+    }
+  })
+})
+
 /* ---------------- the steps and the skip rule ---------------- */
 
 describe("runSteps: the skip rule, once", () => {
@@ -382,6 +445,19 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
     if ("problem" in t) throw new Error(t.problem)
     return t
   }
+
+  it("a run empties the workspace once, when it extracted: what a build of this run compiled is there for the next one (T-P6-513)", async () => {
+    const p = project({ "index.ts": "export const one = (): number => 1\n" })
+    const workspace = join(temp(), "ws")
+    const t = target(p.tsconfig, workspace)
+    const compiled = join(workspace, ".lake/build/lib/lean/TsLeanProject/Index.olean")
+    write(workspace, { "lakefile.toml": `${WORKSPACE_LAKEFILE_HEADER}\nname = "x"\n`, ".lake/build/lib/lean/TsLeanProject/Index.olean": "of another program" })
+    expect((await t.extract()).status).toBe("pass")
+    expect(exists(compiled)).toBe(false)
+    write(workspace, { ".lake/build/lib/lean/TsLeanProject/Index.olean": "of this run" })
+    expect(t.prepare()).toBeNull()
+    expect(readFileSync(compiled, "utf8")).toBe("of this run")
+  })
 
   it("a refused project: extract fails with the located diagnostic, the other four are skipped, refused is true, Lean is never asked, nothing is written", async () => {
     const p = project({ "index.ts": 'export const broken: number = "not a number"\n' })
@@ -743,6 +819,14 @@ describe("projectTarget: usage problems are WorkspaceProblems, nothing written",
     expect(problem(tsconfig(), { proofs: { lib: "Mine", dir: temp() } })).toMatch(/--proof-dir .* has no Mine\.lean/)
   })
 
+  it("a proof directory in the workspace, which a run makes anew, also through a link", () => {
+    const ws = temp()
+    write(ws, { "lakefile.toml": `${WORKSPACE_LAKEFILE_HEADER}\n`, "TsLeanProject/Mine.lean": "" })
+    const link = join(temp(), "proofs")
+    symlinkSync(join(ws, "TsLeanProject"), link)
+    for (const dir of [join(ws, "TsLeanProject"), link]) expect(problem(tsconfig(), { workspace: ws, proofs: { lib: "Mine", dir } })).toMatch(/is in the workspace .* which each run makes anew/)
+  })
+
   it("a workspace that would contain the project, or is not one verify generated", () => {
     const t = tsconfig()
     const dir = join(t, "..")
@@ -751,6 +835,9 @@ describe("projectTarget: usage problems are WorkspaceProblems, nothing written",
     const ws = temp()
     write(ws, { "lakefile.lean": "import Lake\n" })
     expect(problem(t, { workspace: ws })).toMatch(/has a lakefile\.lean/)
+    const filled = temp()
+    write(filled, { "notes.md": "" })
+    expect(problem(t, { workspace: filled })).toMatch(/it has notes\.md/)
   })
 
   it("a root that is not this repository", () => {

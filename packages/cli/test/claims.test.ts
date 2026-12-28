@@ -24,6 +24,7 @@ import {
   judgeSpec,
   judgeTheorem,
   theoremBoundaries,
+  type ClaimsDocument,
   type FidelityEvidence,
   type Judgement,
   type QueryEvidence,
@@ -1340,6 +1341,18 @@ describe("F3: a theorem's trust lists are bound to the document and the register
       d.register.push({ id: "h:x", kind: "external-hypothesis", modules: [] })
       theoremOf(d).assumed.push("h:x")
     })).toEqual([])
+  })
+  it("packages that were compiled before the run: every theorem has the assumption, and none has it without the entry (T-P6-513)", () => {
+    const before = (assumptions: readonly string[], registered: boolean): ClaimsDocument => build((w) => {
+      w.verify.theorems[0].assumptions = assumptions
+      if (registered) w.verify.assumptions.push({ id: "b:compiled-before", kind: "compiled-before", level: "ASSUMED", modules: [], decls: [] })
+      resum(w)
+    })
+    const carried = before(["a:1", "b:compiled-before"], true)
+    expect(carried.verdictReasons).toEqual(build().verdictReasons)
+    expect(carried.declarations.find((d) => d.id === "v:a.ts#f")!.theorems[0]!.assumed).toEqual(["a:1", "b:compiled-before"])
+    expect(before(["a:1"], true).verdictReasons).toEqual(expect.arrayContaining([expect.stringContaining("assumed: missing b:compiled-before (every theorem of the run rests on it)")]))
+    expect(before(["a:1", "b:compiled-before"], false).verdictReasons).toEqual(expect.arrayContaining([expect.stringContaining("rests on b:compiled-before, which is not in the assumption register")]))
   })
   it("combineClaims itself fails the verdict on a verify report whose theorem trust lists are inconsistent", () => {
     const ghost = combine((() => { const w = world(); w.verify.theorems[0].about.push("v:ghost.ts#x"); w.verify.theorems[0].about.sort(); resum(w); return w })())

@@ -67,7 +67,8 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   the `lake` it started and the `drt --jobs` shard processes, and removes the
   directories it created: `drt`'s `tsl-drt-shards-*` in the temporary
   directory, and the generated `verify --project` workspace when this run
-  created it (a reused `--workspace` is kept). It writes no report and ends
+  created it (a reused `--workspace` is kept, but what Lake made in it in an
+  earlier run is removed before the build). It writes no report and ends
   with the signal's own status (130 for SIGINT, 143 for SIGTERM in a shell).
   `verify`'s kernel audit and theorem introspection still
   block the process, and the `lake` they start runs in a process group of its

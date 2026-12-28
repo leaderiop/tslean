@@ -4,7 +4,7 @@ import type { ModuleSourceMap, SourceOperation, Translation } from "@ts-lean/tra
 import type { TsirModule } from "@ts-lean/tsir"
 import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
-import { prepareWorkspace, checkWorkspace, readLakefile } from "../lean/index.ts"
+import { prepareWorkspace, checkWorkspace, emptyWorkspace, foreignEntry, isInside, readLakefile } from "../lean/index.ts"
 import type { WorkspaceProblem } from "../lean/index.ts"
 import { TranslatorFailure, defectLine } from "./defects.ts"
 import { extractTypeValid } from "./extract.ts"
@@ -59,6 +59,9 @@ export interface VerifyTarget {
   readonly audits: readonly { readonly cwd: string; readonly lib: string }[]
   /** The proof library, or `null` (a project verified without one). */
   readonly proofs: string | null
+  /** The repository, when the proof library is in a workspace of the user (`--lake-root`): the report then names the packages that were
+   * compiled before the run. Else `null`: the workspace is the repository, or one that the run makes. */
+  readonly usersWorkspaceBeside: string | null
   /** Absolute directories a tool's message may name; the report names none. */
   readonly pathsToRelativize: readonly string[]
 }
@@ -162,6 +165,7 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
       : [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: lakeRoot, targets: [proofs] }],
     audits: [{ cwd: root, lib: CORPUS.leanRoot }, { cwd: lakeRoot, lib: proofs }],
     proofs,
+    usersWorkspaceBeside: lakeRoot === root ? null : root,
     pathsToRelativize: [lakeRoot, root],
   }
 }
@@ -199,7 +203,9 @@ export function projectTarget(root: string, tsconfig: string, options: {
   const { dir: projectDir, tsconfig: tsconfigRel, layout } = projectLayout(tsconfig, leanRoot)
   const workspace = resolve(options.workspace)
   if (workspace === projectDir || projectDir.startsWith(`${workspace}/`)) return { problem: `--workspace ${workspace} would contain the project; choose a directory of its own` }
-  const foreign = checkWorkspace(workspace, root)
+  // Each run removes files in the workspace: the user's sources are never there, whatever way their folder is written.
+  if (proofs !== null && proofDir !== null && isInside(proofDir, workspace)) return { problem: `--proof-dir ${proofs.dir} is in the workspace ${workspace}, which each run makes anew; choose another directory for one of them` }
+  const foreign = checkWorkspace(workspace, root) ?? foreignEntry(workspace, leanRoot)
   if (foreign !== null) return foreign
   const tsirDir = join(workspace, "tsir")
   const libs = proofs === null ? [leanRoot] : [leanRoot, proofs.lib]
@@ -213,6 +219,9 @@ export function projectTarget(root: string, tsconfig: string, options: {
       try {
         const result = await extractTypeValid(tsconfigRel, projectDir)
         const golden = tsirGoldenFiles(result, { prefix: "", source: tsconfigRel, scope: "." })
+        // Here, and not in `prepare`: a run extracts once, and may translate and build again. A refused project leaves all as it was.
+        const filled = emptyWorkspace(workspace, root, leanRoot)
+        if (filled !== null) return step("extract", "fail", filled.problem)
         const stale = staleTsirFiles(tsirDir, new Set(Object.keys(golden.files)))
         mkdirSync(tsirDir, { recursive: true })
         for (const f of stale) rmSync(join(tsirDir, f))
@@ -246,6 +255,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
     builds: libs.map((lib) => ({ cwd: workspace, targets: [lib] })),
     audits: libs.map((lib) => ({ cwd: workspace, lib })),
     proofs: proofs === null ? null : proofs.lib,
+    usersWorkspaceBeside: null,
     pathsToRelativize: [workspace, projectDir, root],
   }
 }

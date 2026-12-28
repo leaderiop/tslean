@@ -2,8 +2,8 @@ import { pushAll } from "@ts-lean/tsir"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
-import { judgeTheorem } from "../claims.ts"
-import { LeanToolchainError, LeanToolchainTimeout } from "../lean/index.ts"
+import { COMPILED_BEFORE_ID, judgeTheorem } from "../claims.ts"
+import { LeanToolchainError, LeanToolchainTimeout, compiledPackages } from "../lean/index.ts"
 import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, workspaceMarks } from "../lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
@@ -39,6 +39,9 @@ export interface VerifyEvidence {
   /** Of a passing build: the theorems and every translated declaration. Of a failed one: the declarations of the
    * modules that were built, and no theorem (the audit did not run). `null`: no module was built, or it is not known. */
   readonly introspection: Introspection | IntrospectionFailure | null
+  /** The packages of a workspace of the user that had compiled modules before the run ({@link compiledPackages}); `null`: no such workspace,
+   * or its build was not reached. */
+  readonly compiledBefore: readonly string[] | null
   /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
   readonly refused: boolean
 }
@@ -97,6 +100,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   let introspection: Introspection | IntrospectionFailure | null = null
   /** The files of the workspaces when the generated library was built and the proof library was not (T-P6-465). */
   let marks: ReadonlyMap<string, FileMarks> = new Map()
+  let compiledBefore: readonly string[] | null = null
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
@@ -151,6 +155,16 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
       const failures: ReportFailure[] = []
       const graph = translated.leanImports
+      // Before `workspaceMarks`: Lake writes a manifest that is missing when it is asked for the folders, and later that would be a change.
+      if (target.usersWorkspaceBeside !== null) {
+        try {
+          compiledBefore ??= compiledPackages(target.workspace, target.usersWorkspaceBeside, tc.moduleFolders?.(target.workspace))
+        } catch (error) {
+          if (!(error instanceof LeanToolchainError)) throw error
+          const message = lakeCallProblem("the folders of the compiled modules (lake env)", error)
+          return step("build", "fail", message, [{ message, lean: null, theorem: null, ts: [] }])
+        }
+      }
       /** Adds the failures of a run, each once: a further run repeats what an earlier one said. */
       const failed = (run: LeanRun, cwd: string): void => {
         const known = new Set(failures.map((f) => JSON.stringify(f)))
@@ -248,7 +262,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
       const listed = target.proofs === null
         ? `no proof library: 0 theorems, nothing is claimed; ${intro.decls.filter((d) => d.present).length} of ${intro.decls.length} translated declarations in the built environment`
-        : `${intro.theorems.length} theorems in ${target.proofs}, ${intro.theorems.length - unproven.length} PROVEN, ${unproven.length} UNPROVEN`
+        : `${intro.theorems.length} theorems in ${target.proofs}, ${intro.theorems.length - unproven.length} PROVEN${compiledBefore === null || compiledBefore.length === 0 ? "" : `, each resting on ${COMPILED_BEFORE_ID}`}, ${unproven.length} UNPROVEN`
       return step("theorems", all.length === 0 ? "pass" : "fail", `${listed}; ${kernel}`, all)
     },
   })
@@ -266,6 +280,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     audits,
     moduleBuilds: modulesBuilt,
     introspection,
+    compiledBefore,
     refused: steps[0].value === null && translation === null,
   }
 }

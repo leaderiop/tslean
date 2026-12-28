@@ -69,6 +69,8 @@ export interface LeanToolchain extends LeanStarter {
   /** Runs a program about the libraries of `workspace` in which none of them takes part (T-P6-465, `inspect.ts`): with the
    * toolchain's own `lean`, by its full path, whose search path holds the toolchain only. */
   inspect(workspace: string, program: LeanProgram): LeanInspection
+  /** The folders in which Lean looks for the compiled modules of the packages of `workspace`, as Lake itself says; not that of the toolchain. */
+  moduleFolders?(workspace: string): readonly string[]
 }
 
 /** Thrown only when the tool gave no answer: a spawn error, a signal that ended lake or the `lean` it ran, or

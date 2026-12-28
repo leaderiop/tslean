@@ -115,7 +115,11 @@ their source (`spec/components/013-tsl-report.md` §3).
 The report is written to `.reports/tsl/verify/report.json` (`tsl-report/1`),
 or to the file named by `--report`. The generated Lake workspace goes to
 `workspace/` beside the report, or to `--workspace`. The first run builds
-TsLean, which takes a minute or two; later runs reuse the build.
+TsLean, which takes a minute or two; later runs reuse that. Your
+module and your proofs are built again by each run: `verify` removes `.lake/`
+in the generated workspace first, since compiled files that came with a project
+are not trusted. A workspace that has something `verify` did not put there is
+refused, and nothing in it is removed.
 
 ## 4. When a proof does not check
 

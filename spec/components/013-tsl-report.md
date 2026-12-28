@@ -149,7 +149,14 @@ step; a `lake` with no `lean` beside it is refused.
 `--gate` prints only the step lines and located failures (the per-declaration
 table is in the report). `--digest` also writes the report's digest (§6).
 `--lake-root`/`--proofs` select a proof library in another Lake workspace that
-requires this repository (a scratch proof never touches the repository).
+requires this repository (a scratch proof never touches the repository). That
+workspace is the user's: `verify` uses the compiled files that lie there when
+Lake finds their traces fitting, and whether such a file says what its source
+says is not checked (T-P6-515). `project.compiledBefore` (§2) names the
+packages concerned, and so does the terminal. Every theorem of such a run has
+`b:compiled-before` (§4) among its `assumptions`, since the compiled files a
+proof reads are not followed; it stays PROVEN and the verdict does not change,
+as with every other named assumption.
 
 ### 1.3 `ts-lean verify --project`
 
@@ -160,7 +167,21 @@ workspace is new or one `verify` generated (its `lakefile.toml` starts with
 the generated header): a `lakefile.lean` there (which Lake would run instead),
 another `lakefile.toml`, or a `lean-toolchain` other than the repository's in
 a directory without the generated lakefile, is a usage error (exit 2); the
-`tsir/` and `<Root>/` ownership rules of §1.1 apply. The root namespace and
+`tsir/` and `<Root>/` ownership rules of §1.1 apply.
+
+**Each run makes the workspace anew (T-P6-513).** A project can bring that
+folder with it. Lake takes a compiled file for that of the source when the
+trace beside it says so, and the replay through the kernel finds a wrong proof,
+not a definition that differs from its source: a shipped `Index.olean` of
+`n * 3` proved `double 2 = 6` of `n * 2`. So `verify` removes `.lake/` and
+`lake-manifest.json` once in each run, when the project was extracted: every
+compiled file there, the manifest and what it names are of this run. TsLean, in
+`--root`, is not built again. An entry of the workspace that neither `verify` nor Lake puts there, a link in the
+place of a generated file or folder or in `.lake/`, `.lake/` or a manifest
+without the generated lakefile, and a `--proof-dir` inside the workspace are
+usage errors that name what is there; nothing is removed then.
+
+The root namespace and
 the proof library name are compared with the repository's libraries and with
 each other without case:
 
@@ -255,7 +276,11 @@ repository (the project's directory under `--project`, §1.3). A refused
 project's diagnostics are failures of the extract step whose message is the
 located diagnostic (`<file>:<line>:<col>: <code> <message>`).
 `project.proofLibrary` is the proof library's name, or `null` when a project
-is verified without one. `project.modules` lists every verified module as
+is verified without one. `project.compiledBefore` is there for a run whose
+`--lake-root` is not the repository and whose build step was reached: the
+packages of that workspace, by their folders from it (`.` is its own), that had
+a compiled module before the run. The repository's own package is not listed.
+`project.modules` lists every verified module as
 `{ path, tsirHash }`, sorted by path, where `tsirHash` is `moduleHash(module)`
 (`@ts-lean/tsir`: the sha256, in lowercase hex, of the module's canonical
 JSON): it says which TSIR the report is about, so evidence about another TSIR
@@ -733,6 +758,7 @@ register entry `b:not-compared` gives the reason.
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
+| `compiled-before` | `b:compiled-before` | every theorem of a run whose `project.compiledBefore` names a package; it is among the `assumptions` of each | §1.2, §2 |
 | `model-boundary` | `b:proof-library-build` | every theorem of the report | §3 *What a proof library can change* |
 
 Each entry has `level`, `statement`, `modules`, `decls` and `source`
@@ -849,6 +875,8 @@ The digest (`--digest`, format `tsl-report-digest/0`) of a report is its
 sha256 and byte size (equal digests mean byte-identical reports) and its
 claim-level content in reviewable form: the verdict, the step statuses, the
 summary, every theorem's status and the register's ids with their kinds.
+When theorems rest on `b:compiled-before` (§4), `onCompiledBefore` lists them by
+name; otherwise the key is absent.
 `packages/cli/test/verify.test.ts` compares the digest of the corpus report
 with the golden `packages/cli/test/golden/corpus.report.digest.json`
 (regenerated explicitly with `pnpm ts-lean verify --gate --report

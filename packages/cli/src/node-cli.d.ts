@@ -10,12 +10,13 @@ declare module "node:fs" {
   export interface CliDirent {
     readonly name: string
     isDirectory(): boolean
+    isFile(): boolean
   }
   export function readdirSync(path: string, options: { readonly withFileTypes: true }): readonly CliDirent[]
   export function rmSync(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void
   export function unlinkSync(path: string): void
   export function rmdirSync(path: string): void
-  export function lstatSync(path: string): { isFile(): boolean; isSymbolicLink(): boolean }
+  export function lstatSync(path: string): { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
   export function symlinkSync(target: string, path: string): void
 }
 

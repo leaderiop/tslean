@@ -3,7 +3,7 @@ id: T-P6-513
 title: 'A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2`'
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T14:06Z
 size: M
@@ -51,13 +51,42 @@ On main at 87e5b9e52, with the real command: `export function double(n: number):
 4. Measure the second run before and after; do not soften the rule for it.
 
 ## Acceptance criteria
-- [ ] A row by the real command for each program that was false on main, red before
-- [ ] Rows: a link, a foreign file and a folder without our lakefile are refused by name, and nothing is removed
-- [ ] A row: a proof folder inside the workspace is refused
-- [ ] The time of a first and of a second run, before and after
-- [ ] The docs and EL-COMP-013 say that the workspace is made anew
-- [ ] Rows, two runs in a row, both pass: `--project` alone, `--project` with a proof library, `--lake-root` in a new project. The manifest that a run removes and Lake makes again is not taken for a file that was changed after the generated library was built
+- [x] A row by the real command for each program that was false on main, red before — for `--project`: `verify-shipped-build.test.ts`, first row (without the repair it is red: mutant `never-emptied`). The two at `--lake-root` stay false; their rows are criteria of T-P6-515
+- [x] Rows: a link, a foreign file and Lake's files without our lakefile are refused by name, and nothing is removed — `pipeline.test.ts`, "emptyWorkspace"
+- [x] A row: a proof folder inside the workspace is refused
+- [x] The time of a first and of a second run, before and after
+- [x] The docs and EL-COMP-013 say that the workspace is made anew
+- [x] Rows, two runs in a row, both pass: `--project` alone, `--project` with a proof library, `--lake-root` in a new project. The manifest that a run removes and Lake makes again is not taken for a file that was changed after the generated library was built — `verify-shipped-build.test.ts`, each of the three rows with `verify` runs it twice; mutant `manifest-late` for the order
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T14:13Z · obj-O1 · claimed → review
+- Did: `emptyWorkspace` and `foreignEntry` (`packages/cli/src/lean/workspace.ts`): before each build of the generated workspace, `verify --project` removes `.lake/` and `lake-manifest.json`, so every compiled file there, the manifest and any override are of this run. Refused by name, with nothing removed: a name that neither `verify` nor Lake puts there, a link in the place of a generated file or folder or anywhere in `.lake/`, Lake's files without our lakefile, the workspace itself as a link, and a `--proof-dir` inside the workspace. For `--lake-root`, `compiledPackages` (`lakefile.ts`) asks Lake for the folders of the compiled modules before anything is built there; the packages that have some are named in `project.compiledBefore` and on the terminal.
+- Why the workspace keeps its documented name and is not a fresh folder for each run: `--workspace` and `workspace/` beside the report are documented and read after the run (the census scripts give their own).
+- Why only Lake's two entries are removed: the files in `tsir/` and `<Root>/` have a rule by content already (EL-COMP-013 §1.1: only a file that has the form of ours is replaced or removed, any other refuses the write). A rule by name alone, my first version, would have deleted a `tsir/notes.json` of the user.
+- False before, real command, main at 87e5b9e52:
+  1. `--project`: `double 2 = 6` PROVEN of `n * 2`, verdict `pass`, by a shipped `Index.olean` of `n * 3`. Now refused as in a clean run.
+  2. `--lake-root`: the source says `def MyP.claim : Prop := 1 = 2`; `MyP.t : MyP.claim` PROVEN by a shipped compiled file made from `:= True`. **Still false**; the report now names the package. T-P6-515.
+  3. The same with `D.claim` in a package required by path. **Still false**, named; T-P6-515.
+- Tried and not false on main: a forged proof in the proof library or in a required package (the kernel rejects it on replay).
+- Programs lost: a second run in the same workspace with another `--namespace` is refused (it names the tree of the first); so is a workspace with a file of the user in it at the top. No program of the corpus changes; recordings changed: 0 (none uses `--lake-root`).
+- Not covered here, on purpose: code of the proof library that runs during its build and writes into the workspace afterwards (T-P6-472); a package that asks for a ready build of its release, and Lake's artifact cache, at `--lake-root` (T-P6-515).
+- Acceptance: `npx vitest run --maxWorkers=2` on `verify-shipped-build`, `pipeline`, `verify-project`, `verify-interrupt`, `library-takes-no-part`, `run-check`, `load-flakes`, `stryker-lean-skip`, `front-hygiene`, `lean-toolchain`, `blocking-calls-guard`, `gates-on-the-repository`: exit 0, 12 files, 1036 tests. `npx tsc -p packages/tsconfig.json`: exit 0. `node scripts/check-plan.mjs --check-trackers`: exit 0.
+- Time (one small project with a proof library, load falling from about 50 to 16, processor time in brackets): before, first run 11.4 (12.7) and 10.0 (11.2) s, second run 11.2 (11.9) and 9.1 (10.0) s; after, first run 10.7 (12.1) and 12.5 (14.1) s, second run 9.9 (11.1) and 11.7 (13.3) s. The difference is smaller than that between two equal runs. A large project pays the build of its generated modules and proofs in each run; that is not measured.
+- Tree: base commit f09735aa0
+- Baseline-only: no
+- Probes: `node scripts/hand-mutants.mjs`: 21 mutants, 21 killed, 0 survived, 0 errors
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: the first version of `emptyWorkspace` ran before the extraction; the row "a refused project … nothing is written" found it. It runs before the build now.
+- Changed after the first review (the text above describes 52323d5a0):
+  - The workspace is emptied once in each run, after the extraction, no longer before each build: T-P6-448 builds a second time in one run. So no code of the project may run before the last build of the generated library: T-P6-448 builds the proof library only after it (25e2fe563, its `break` in the loop over `target.builds` must stay when the two are merged). Code of the proof library that writes there during its own build stays open until T-P6-472.
+  - At `--lake-root` each theorem of such a run has the assumption `b:compiled-before`: in its row, the counts, the terminal, the digest (`onCompiledBefore`) and the claims report. Verdict and exit code stay as for the other named assumptions.
+  - Found by a868d9042a7000864: a folder with a name of `Object.prototype` was let through instead of refused; the search for compiled files followed links without end. Both repaired, with rows.
+  - The first `verify --lake-root` of a new project passes: `lake env`, which gives the module folders, writes a missing manifest, and it is asked before the files are first recorded. The check still looks at that file (found on main by a868d9042a7000864).
+  - Results: 21 files, 1364 tests, exit 0; after the rows of two runs, the 8 files they concern again: 931 tests, exit 0; `tsc` exit 0; 31 mutants, 31 killed, 0 survived, 0 errors. All on base f09735aa0. After the move onto 9e79aae90 (T-P6-493 and others landed; no conflict in code) `tsc` and the 21 files ran again: 1367 tests, exit 0; the mutants were not run again.
+- Owed before `done`: the second run on tempo and on qadi, before and after.
+- Open: T-P6-515. The second run builds the generated library and the proofs again; TsLean in `--root` stays built.
+- Next: T-P6-472 on top of this.
