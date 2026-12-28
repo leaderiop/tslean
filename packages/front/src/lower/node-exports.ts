@@ -46,14 +46,14 @@ export const HARMLESS_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Ma
   ["_stream_transform", names("")],
   ["_stream_wrap", names("")],
   ["_stream_writable", names("WritableState fromWeb toWeb")],
-  ["_tls_common", names("SecureContext createSecureContext translatePeerCertificate")],
-  ["_tls_wrap", names("Server TLSSocket connect createServer")],
+  ["_tls_common", names("")],
+  ["_tls_wrap", names("")],
   ["assert", OF_ASSERT],
   ["assert/strict", OF_ASSERT],
-  ["async_hooks", names("AsyncLocalStorage AsyncResource asyncWrapProviders executionAsyncId executionAsyncResource triggerAsyncId")],
+  ["async_hooks", names("AsyncLocalStorage AsyncResource asyncWrapProviders executionAsyncId triggerAsyncId")],
   ["buffer", names("Blob Buffer File INSPECT_MAX_BYTES SlowBuffer atob btoa constants isAscii isLatin1 isUtf8 kMaxLength kStringMaxLength resolveObjectURL transcode")],
   ["child_process", names("")],
-  ["cluster", names("isMaster isPrimary isWorker worker")],
+  ["cluster", names("isMaster isPrimary isWorker")],
   [
     "console",
     names(
@@ -120,7 +120,7 @@ export const HARMLESS_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Ma
       "reverse setDefaultResultOrder setServers",
     ),
   ],
-  ["domain", names("Domain _stack active create createDomain")],
+  ["domain", names("")],
   [
     "events",
     names(
@@ -164,13 +164,13 @@ export const HARMLESS_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Ma
       "performServerHandshake sensitiveHeaders",
     ),
   ],
-  ["https", names("Agent Server createServer get globalAgent request")],
+  ["https", names("Agent Server createServer get request")],
   ["inspector", OF_INSPECTOR],
   ["inspector/promises", OF_INSPECTOR],
   [
     "module",
     names(
-      "SourceMap builtinModules constants enableCompileCache findPackageJSON findSourceMap flushCompileCache getCompileCacheDir getSourceMapsSupport " +
+      "SourceMap builtinModules constants findPackageJSON findSourceMap flushCompileCache getCompileCacheDir getSourceMapsSupport " +
       "isBuiltin setSourceMapsSupport stripTypeScriptTypes syncBuiltinESMExports",
     ),
   ],
@@ -202,12 +202,12 @@ export const HARMLESS_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Ma
   [
     "process",
     names(
-      "_eval _forceRepl _print_eval _debugEnd _events _eventsCount _exiting _fatalException _maxListeners _preload_modules _rawDebug _startProfilerIdleNotifier " +
+      "_eval _forceRepl _print_eval _debugEnd _eventsCount _exiting _fatalException _maxListeners _preload_modules _rawDebug _startProfilerIdleNotifier " +
       "_stopProfilerIdleNotifier _tickCallback abort addListener addUncaughtExceptionCaptureCallback allowedNodeEnvironmentFlags arch argv argv0 assert " +
-      "availableMemory channel chdir config connected constrainedMemory cpuUsage cwd debugPort disconnect domain emit emitWarning env eventNames execArgv " +
+      "availableMemory channel chdir config connected constrainedMemory cpuUsage cwd debugPort disconnect emit emitWarning env eventNames execArgv " +
       "execPath execve exit exitCode features finalization getActiveResourcesInfo getMaxListeners getegid geteuid getgid getgroups getuid " +
-      "hasUncaughtExceptionCaptureCallback hrtime initgroups listenerCount listeners loadEnvFile memoryUsage moduleLoadList nextTick noDeprecation " +
-      "noProcessWarnings off on once openStdin permission pid platform ppid prependListener prependOnceListener rawListeners reallyExit ref release " +
+      "hasUncaughtExceptionCaptureCallback hrtime initgroups listenerCount loadEnvFile memoryUsage moduleLoadList nextTick noDeprecation " +
+      "noProcessWarnings off on once openStdin permission pid platform ppid prependListener prependOnceListener reallyExit ref release " +
       "removeAllListeners removeListener report resourceUsage send setMaxListeners setSourceMapsEnabled setUncaughtExceptionCaptureCallback setegid " +
       "seteuid setgid setgroups setuid sourceMapsEnabled stderr stdin stdout threadCpuUsage throwDeprecation title traceDeprecation traceProcessWarnings " +
       "umask unref uptime version versions",
@@ -239,7 +239,7 @@ export const HARMLESS_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Ma
   ],
   ["string_decoder", names("StringDecoder")],
   ["sys", OF_SYS],
-  ["test", names("after afterEach assert before beforeEach describe expectFailure getTestContext it mock only skip snapshot suite test todo")],
+  ["test", names("after afterEach assert before beforeEach describe expectFailure getTestContext it mock only skip suite test todo")],
   ["test/reporters", names("dot junit lcov spec tap")],
   ["timers", names("_unrefActive active clearImmediate clearInterval clearTimeout enroll promises setImmediate setInterval setTimeout unenroll")],
   ["timers/promises", names("scheduler setImmediate setInterval setTimeout")],

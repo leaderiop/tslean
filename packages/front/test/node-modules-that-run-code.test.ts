@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { moduleInitRefusals } from "../src/lower/module-init.ts"
-import { handsOutLoader, isDebugger, isDecided, memberCounts } from "../src/lower/node-modules.ts"
+import { handsOutLoader, isDebugger, isDecided, memberOfNode } from "../src/lower/node-modules.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError } from "../src/tsapi.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -27,8 +27,8 @@ declare module "node:inspector" { export class Session { connect(): void; post(m
 declare module "node:inspector/promises" { export class Session { connect(): void; post(m: string, p: object): Promise<unknown> } }
 declare module "node:repl" { export const start: (o: object) => unknown }
 declare module "node:stream" { export class PassThrough { write(s: string): void } }
-declare module "node:process" { const p: { getBuiltinModule(s: string): any; readonly pid: number }; export const getBuiltinModule: (s: string) => any; export const pid: number; export default p }
-declare module "node:test" { interface T { (f: () => void): void; run(o: object): AsyncIterable<unknown>; mock: Tracker } class Tracker { fn(): () => void; module(u: string, o: object): void } export const run: T["run"]; export const mock: Tracker; export const test: T; export default test }
+declare module "node:process" { global { interface P { [k: symbol]: unknown; getBuiltinModule(s: string): any; readonly pid: number; exitCode: number; cwd(): string; readonly env: { [k: string]: string | undefined }; on(e: string, f: (this: any) => void): this; once(e: string, f: () => void): this; emit(e: string): boolean; setMaxListeners(n: number): this; readonly mainModule?: { require(s: string): any } } var process: P } export = process }
+declare module "node:test" { interface T { (f: () => void): void; run(o: object): AsyncIterable<unknown>; mock: Tracker } class Tracker { fn(): () => void; module(u: string, o: object): void } export const run: T["run"]; export const mock: Tracker; export const test: T; export const snapshot: object; export default test }
 declare module "node:crypto" { export const setEngine: (s: string) => void; export const randomInt: (n: number) => number }
 declare module "node:sqlite" { export class DatabaseSync { constructor(p: string); loadExtension(p: string): void; close(): void } }
 declare module "node:path" { export const basename: (p: string) => string }
@@ -42,7 +42,6 @@ declare module "node:v8" { export const promiseHooks: { onSettled(f: (p: Promise
 declare module "node:https" { export const request: (o: object) => unknown }
 declare module "data:text/javascript,2" {}
 declare module "data:text/javascript,1" { const n: number; export default n }
-declare const process: { getBuiltinModule(s: string): any; readonly pid: number; readonly mainModule?: { require(s: string): any } }
 declare const require: { (s: string): any; resolve(s: string): string; readonly cache: Record<string, { exports: any }>; readonly main: { require(s: string): any } | undefined }
 declare const module: { exports: object; readonly id: string; require(s: string): any; readonly children: { exports: any }[] }
 interface ImportMeta { readonly url: string }`
@@ -101,7 +100,6 @@ const FALSE: readonly Row[] = [
   { name: "beside a harmless name and a type", top: `import { isContext, type Context, compileFunction } from "node:vm"`, body: "const c: Context = {}; void isContext(c); compileFunction(code)()" },
   { name: "re-exported by a file of the program", top: `import { go } from "./b.ts"`, body: "go(code)", files: { "b.ts": `export { runInThisContext as go } from "node:vm"\n` } },
   { name: "export * from", top: `import { runInThisContext } from "./b.ts"`, body: "runInThisContext(code)", files: { "b.ts": `export * from "node:vm"\n` } },
-  { name: "export * from a module with one such name", top: `import { getBuiltinModule } from "./b.ts"`, body: `getBuiltinModule("vm").runInThisContext(code)`, files: { "b.ts": `export * from "node:process"\n` } },
   { name: "export * as", top: `import { vm } from "./b.ts"`, body: "vm.runInThisContext(code)", files: { "b.ts": `export * as vm from "node:vm"\n` } },
   { name: "a name of the package file", top: `import { go } from "#vm"`, body: "go(code)", files: { "package.json": '{ "type": "module", "imports": { "#vm": "./vm.mjs" } }', "vm.mjs": `export { runInThisContext as go } from "node:vm"\n`, "vm.d.ts": `declare module "#vm" { export const go: (code: string) => unknown }\n` } },
   { name: "vm where paths maps it to a file of the program", top: `import { runInThisContext } from "vm"`, body: "runInThisContext(code)", files: { "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, paths: { vm: ["./own.ts"] } }, include: ["*.ts"] }), "own.ts": `export const runInThisContext = (s: string): string => s\n` } },
@@ -135,6 +133,20 @@ const WHOLE: readonly Row[] = [
   { name: "process out of a pattern", body: `const { process: p } = globalThis as any; p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
   { name: "the entries of the namespace of node:vm", top: `import * as vm from "node:vm"`, body: `const f: any = Object.entries(vm).find(([k]) => k.startsWith("runInThis"))![1]; f(code)` },
   { name: "the entries of the default of node:vm", top: `import vm from "node:vm"`, body: `const f: any = Object.entries(vm).find(([k]) => k.startsWith("runInThis"))![1]; f(code)` },
+  { name: "what setMaxListeners returns", body: `const f: any = Object.entries(process.setMaxListeners(20)).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
+  { name: "what once returns, held", body: `const p: any = process.once("x", () => {}); p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "what valueOf returns", body: `(process as any).valueOf()[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "this of a listener", body: `process.on("x", function (this: any) { this[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }); process.emit("x")` },
+  { name: "this of a named listener", body: `function h(this: any): void { this[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }; process.on("x", h); process.emit("x")` },
+  { name: "an array that holds process", body: `const f: any = Object.entries([process][0]!).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
+  { name: "a thrown process", body: `try { throw process } catch (p: any) { p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }` },
+  { name: "process as a default of a parameter", body: `const g = (p: any = process): void => { p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }; g()` },
+  { name: "a copy of process", body: `const f: any = Object.entries(({ ...process })).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
+  { name: "process in an object", body: `const f: any = Object.entries(({ process }).process).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
+  { name: "a default re-exported by name", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export { default as p } from "node:process"\n` } },
+  { name: "a default imported and re-exported", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `import p from "node:process"; export { p }\n` } },
+  { name: "process in a const of another file", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export const p = process\n` } },
+  { name: "process as the default of another file", top: `import p from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export default process\n` } },
   { name: "the entries of process out of globalThis", body: `const f: any = Object.entries((globalThis as any).process).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "the rest of a pattern under a harmless name", body: `const { pid, ...env } = process; void pid; const f: any = Object.entries(env).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "the rest of a pattern of process", body: `const { pid, ...rest } = process; void pid; for (const f of Object.values(rest) as any[]) if (f?.name === "getBuiltin" + "Module") f("module").createRequire(at)(file).S.v = 2` },
@@ -186,7 +198,19 @@ const REFUSED: readonly Row[] = [
   { name: "a key that is default or a loader", top: `import * as p from "node:process"`, body: `const k = at === "" ? "default" : "getBuiltinModule"; void (p as any)[k].name` },
   { name: "mock of a context typed any", top: `import { test } from "node:test"`, body: `const f = (t: any): void => { t.mock.module(at, {}) }; void [test(() => {}), f]` },
   { name: "the mock of such a context as a value", top: `import { test } from "node:test"`, body: `const f = (t: any): unknown => { const m = t.mock; return m }; void [test(() => {}), f]` },
-  { name: "native code by an option of https", top: `import { request } from "node:https"`, body: "request({ clientCertEngine: file })" },
+  { name: "export * from a module with one such name", top: `import { randomInt } from "./m.ts"`, body: "randomInt(2)", files: { "m.ts": `export * from "node:crypto"\n` } },
+  { name: "import equals of node:process", top: `import p = require("node:process")`, body: `void p.pid` },
+  { name: "a member function of process, not called", body: `void [process.on]` },
+  { name: "a member of process written", body: `process.cwd = () => ""` },
+  { name: "a member of node:path written", top: `import * as path from "node:path"`, body: `(path as any).basename = () => file` },
+  { name: "native code by an option of https", top: `import { request } from "node:https"`, body: `request({ clientCertEngine: file })` },
+  { name: "an option written later", top: `import { request } from "node:https"`, body: `const o: any = {}; o.clientCertEngine = file; request(o)` },
+  { name: "an option under a computed name", top: `import { request } from "node:https"`, body: `request({ ["clientCertEngine"]: file })` },
+  { name: "options spread into a literal", top: `import { request } from "node:https"`, body: `const o: object = {}; request({ ...o })` },
+  { name: "options out of a text, off the namespace", top: `import * as https from "node:https"`, body: `https.request(JSON.parse(code))` },
+  { name: "request of https re-exported", body: "void 0", files: { "m.ts": `import { request } from "node:https"; export { request }\n` } },
+  { name: "request of https as a value", top: `import { request } from "node:https"`, body: `const r = request; void r` },
+  { name: "the snapshots of node:test", top: `import { snapshot } from "node:test"`, body: `void snapshot` },
   { name: "an export that nobody decided, off a namespace", top: `import * as path from "node:path"`, body: "(path as any).laterName()" },
   { name: "such an export out of a pattern", top: `import * as path from "node:path"`, body: "const { laterName } = path as any; laterName()" },
   { name: "a module that nobody decided", top: `import { f } from "node:later"`, body: "f()" },
@@ -219,6 +243,8 @@ const HARMLESS: readonly Row[] = [
   { name: "members of process that the source shows", body: `const { pid } = process; const { ["pid"]: q } = process; void q; void process; if (typeof process !== "undefined" && process !== null) void [pid, process["pid"], (await import("node:process")).pid]; const { randomInt } = await import("node:crypto"); randomInt(2)` },
   { name: "a member off the default, a test off the namespace", top: `import * as p from "node:process"\nimport * as n from "node:test"`, body: `void [(p as any).default.pid]; (n as any).test(() => {})` },
   { name: "the values of a module without such an export", top: `import * as path from "node:path"`, body: "void Object.values(path)" },
+  { name: "statements and members of process", body: `process.exitCode = 1; process.on("x", () => {}); process.once("x", function () {}); void [process.env["A"], process.env.B, process.cwd(), typeof process]` },
+  { name: "https with options that are written out", top: `import { request } from "node:https"`, body: `if (at === "") request({ host: "a" })` },
   { name: "a process of the program", body: "const process = { a: 1 }; void Object.values(process); const o = { process }; void Object.values(o.process)" },
   { name: "a mock where no file names node:test", body: "const f = (t: any): unknown => { const m = t.mock; return m }; void f" },
   { name: "a mock of the program beside node:test", top: `import { test } from "node:test"`, body: "const f = { mock: { calls: [1], module: 2 } }; const m = f.mock; test(() => {}); void [m, f.mock.module]" },
@@ -310,7 +336,7 @@ describe("a module of Node that runs a text or loads a file reaches the state of
   it.each(REFUSED.map((row) => [row.name, row] as const))("%s: read is refused", async (_, row) => {
     expect(await statusOfRead(directory(row))).toMatch(/^refused .+/)
   })
-  it.each(["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "createHook", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "promiseHooks", "setEngine", "setFlagsFromString"])("the member %s of an unknown value: read is refused", async (member) => {
+  it.each(["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "createHook", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "promiseHooks", "setClientCertEngine", "setEngine", "setEngineKey", "setFlagsFromString", "setSecureContext"])("the member %s of an unknown value: read is refused", async (member) => {
     expect(await statusOfRead(directory({ name: "", body: `const f = (x: any): unknown => x.${member}; void f` }))).toMatch(/^refused .+/)
   })
   it.each(HARMLESS.map((row) => [row.name, row] as const))("%s: read is extracted", async (_, row) => {
@@ -346,7 +372,8 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     expect(listed.length).toBeGreaterThan(1500)
     const undecided = listed.filter(([name, key]) => key !== "default" && key !== "module.exports" && key !== "isObject" && !isDecided(name, key))
     expect(undecided).toEqual([])
-    expect([memberCounts("fs", "laterName"), memberCounts("node:fs", "readFile"), memberCounts("fs", "toString"), memberCounts("p", "laterName"), handsOutLoader("fs", ["laterName"]), handsOutLoader("fs", ["default"])]).toEqual([true, false, false, false, true, false])
+    expect(["laterName", "readFile", "toString"].map((member) => memberOfNode("fs", member))).toEqual(["counts", "free", "counts"])
+    expect([handsOutLoader("fs", ["laterName"]), handsOutLoader("fs", ["default"]), handsOutLoader("process", ["default"]), handsOutLoader("process", ["default"], true)]).toEqual([true, false, false, true])
     expect([handsOutLoader("node:later", ["f"]), handsOutLoader("later", ["f"]), handsOutLoader("test", ["run"]), handsOutLoader("node:test", ["run"])]).toEqual([true, false, false, true])
     expect([handsOutLoader("node:vm", ["laterName"]), handsOutLoader("node:process", ["laterName"]), handsOutLoader("https://a.b/c.js", [])]).toEqual([true, true, true])
     expect(["inspector", "node:inspector/promises", "repl", "node:ffi", "ffi", "node:vm"].map(isDebugger)).toEqual([true, true, true, true, false, false])

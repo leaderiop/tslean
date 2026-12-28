@@ -7,17 +7,22 @@ import { HARMLESS_EXPORTS } from "./node-exports.ts"
 
 /** Modules that are for it. Their whole object counts, with the few harmless names in `node-exports.ts`. */
 const WHOLLY: ReadonlySet<string> = new Set([
+  // Their contexts load native code (`setClientCertEngine`), and nobody documents them.
+  "_tls_common",
+  "_tls_wrap",
   // The child opens the debugger of its parent by a signal, attaches and stops it. `cluster` starts children.
   "child_process",
   "cluster",
   // A subscriber of `tracing:module.import:asyncEnd` gets the module that was loaded.
   "diagnostics_channel",
+  // `members` of a domain are emitters that other modules made.
+  "domain",
   // It calls native code and writes any address.
   "ffi",
   // A session runs a text; `open` lets another process do so.
   "inspector",
   "inspector/promises",
-  // `_load` and a `require` made here hand out a loaded module; `register` and `registerHooks` change what a module loaded later is.
+  // `enableCompileCache` takes compiled code out of a folder. `_load` and a `require` made here hand out a loaded module; `register` and `registerHooks` change what a module loaded later is.
   "module",
   // It runs what it reads.
   "repl",
@@ -27,17 +32,21 @@ const WHOLLY: ReadonlySet<string> = new Set([
   "worker_threads",
 ])
 
-/** Modules with some such export: their whole object counts where the source does not show which member is read. */
+/** Modules with some such export: their whole object is followed (`isWatched`). The memory under a small `Buffer` is shared by all of them, and
+ * stays harmless as long as no constant that is a `Buffer` is extracted (TSL-E213). */
 const PARTLY: ReadonlyMap<string, readonly string[]> = new Map([
   // It gets each promise, that of an `import()` too.
-  ["async_hooks", ["createHook"]],
+  ["async_hooks", ["createHook", "executionAsyncResource"]],
   // It loads native code.
   ["crypto", ["setEngine"]],
   // `kill` opens the debugger, `getBuiltinModule` hands out each module, `mainModule` loads files, `dlopen` and the bindings are native code, and
-  // the active handles are objects of other modules.
-  ["process", ["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "binding", "dlopen", "getBuiltinModule", "kill", "mainModule"]],
-  // With no isolation it loads files in this process. `mock.module` changes what a module loaded later is.
-  ["test", ["run"]],
+  // the active handles, the listeners and `domain` are objects of other modules.
+  ["process", ["_debugProcess", "_events", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "binding", "dlopen", "domain", "getBuiltinModule", "kill", "listeners", "mainModule", "rawListeners"]],
+  // With no isolation it loads files in this process. `mock.module` changes what a module loaded later is. A file of
+  // snapshots is run as code, in a context out of which an error of `import()` leads.
+  ["test", ["run", "snapshot"]],
+  // Each request takes the options of this agent.
+  ["https", ["globalAgent"]],
   // `promiseHooks` gets each promise; what a flag does after the start is not defined.
   ["v8", ["promiseHooks", "setFlagsFromString"]],
 ])
@@ -60,24 +69,47 @@ function nameInNode(specifier: string): string | undefined {
  * it under names of the file (`export * from`), which nobody judges again. */
 export type Taken = readonly string[] | "namespace" | "all"
 
-/** Whether `taken` out of the module `specifier` hands on something that counts. A package and a file of the program do not count here. */
-export function handsOutLoader(specifier: string, taken: Taken): boolean {
+/** Functions whose options can name a file of native code (`clientCertEngine`): only a call with options written out is looked through. */
+const TAKES_OPTIONS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["http2", new Set(["connect", "createSecureServer"])],
+  ["https", new Set(["Agent", "Server", "createServer", "get", "request"])],
+  ["tls", new Set(["SecureContext", "Server", "TLSSocket", "connect", "createSecureContext", "createSecurePair", "createServer"])],
+])
+/** The names of those options. */
+export const ENGINE_OPTIONS: ReadonlySet<string> = new Set(["clientCertEngine", "privateKeyEngine"])
+/** The whole object of the module is followed: what is not a member of the list, read where the object is named, counts. */
+export const isWatched = (specifier: string): boolean => PARTLY.has(nameInNode(specifier) ?? "") || TAKES_OPTIONS.has(nameInNode(specifier) ?? "")
+/** It is a module of Node. */
+export const isOfNode = (specifier: string): boolean => nameInNode(specifier) !== undefined
+
+/** Whether `taken` out of the module `specifier` hands on something that counts. `onward`: the file hands it to other files itself, so
+ * no name of it is looked at where it is used. A package and a file of the program do not count here. */
+export function handsOutLoader(specifier: string, taken: Taken, onward = false): boolean {
   const name = nameInNode(specifier)
   // `data:text/javascript,…` is code nobody read; `file:`, `https:` and `bun:` are not looked at.
   if (name === undefined) return /^[a-z][a-z0-9+.-]*:/i.test(specifier)
   if (!HARMLESS_EXPORTS.has(name)) return true
-  if (taken === "all") return WHOLLY.has(name) || PARTLY.has(name)
-  if (taken === "namespace") return WHOLLY.has(name)
-  return taken.some((member) => (member === "default" ? WHOLLY.has(name) : !isHarmless(name, member)))
+  const whole = WHOLLY.has(name) || (onward && isWatched(specifier))
+  if (taken === "all" || taken === "namespace") return whole
+  return taken.some((member) => (member === "default" ? whole : !isHarmless(name, member) || (onward && TAKES_OPTIONS.get(name)?.has(member) === true)))
 }
 
-/** What each function and object has. */
-const OF_EVERY_OBJECT: ReadonlySet<string> = new Set([Object.prototype, Function.prototype].flatMap((prototype) => Object.getOwnPropertyNames(prototype)).concat("prototype"))
-const isHarmless = (name: string, member: string): boolean => HARMLESS_EXPORTS.get(name)?.has(member) === true || OF_EVERY_OBJECT.has(member)
-/** The member read off the whole object of the module counts. */
-export function memberCounts(specifier: string, member: string): boolean {
-  const name = nameInNode(specifier)
-  return name !== undefined && !isHarmless(name, member)
+const isHarmless = (name: string, member: string): boolean => HARMLESS_EXPORTS.get(name)?.has(member) === true
+/** Members of the functions of `node:test` and of `mock` that are no exports. */
+const OF_TEST: ReadonlySet<string> = new Set(["fn", "getter", "method", "only", "property", "reset", "restoreAll", "setter", "skip", "timers", "todo"])
+/** Functions of an emitter that give the emitter back, and give it to a listener as `this`. */
+const GIVES_ITSELF: ReadonlySet<string> = new Set(["addListener", "off", "on", "once", "prependListener", "prependOnceListener", "removeAllListeners", "removeListener", "setMaxListeners"])
+/** Members of `process` that a program may write: they hold a number or a text. */
+export const WRITABLE: ReadonlySet<string> = new Set(["exitCode", "title"])
+
+/** What a member read off the whole object of a module of Node is: `free`; the `whole` object again; a function that gives the object it
+ * `returns`; one that takes `options`; or it `counts`: it is not in the list. */
+export function memberOfNode(specifier: string, member: string): "free" | "whole" | "returns" | "options" | "counts" {
+  const name = nameInNode(specifier) ?? ""
+  if (member === "default" || (name === "test" && ["it", "mock", "test"].includes(member))) return "whole"
+  if (name === "process" && GIVES_ITSELF.has(member)) return "returns"
+  if (TAKES_OPTIONS.get(name)?.has(member) === true) return "options"
+  return isHarmless(name, member) || (name === "test" && OF_TEST.has(member)) ? "free" : "counts"
 }
 
 /** The module `specifier` is a debugger, or can do what one does. */
@@ -86,16 +118,11 @@ export const isDebugger = (specifier: string): boolean => DEBUGS.has(nameInNode(
 export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi|\\/.test(text)
 
 /** Members that say enough by their name, whatever the object is. */
-export const LOADING_MEMBERS: ReadonlySet<string> = new Set(["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "createHook", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "promiseHooks", "setEngine", "setFlagsFromString"])
+export const LOADING_MEMBERS: ReadonlySet<string> = new Set(["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "createHook", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "promiseHooks", "setClientCertEngine", "setEngine", "setEngineKey", "setFlagsFromString", "setSecureContext"])
 /** `binding` and `kill` of `process`, `require` of `module`: a program has members with these names too, so one that it declares itself does not count. */
 export const LOADING_MEMBERS_NOT_OF_PROGRAM: ReadonlySet<string> = new Set(["binding", "kill", "require"])
 /** `run` and `mock.module` of `node:test`: many a library has such names, so only those that `node:test` declares count. */
 export const LOADING_MEMBERS_OF_TEST: ReadonlySet<string> = new Set(["module", "run"])
-/** Options of `node:tls` and `node:https` whose value is the path of native code. */
-export const ENGINE_OPTIONS: ReadonlySet<string> = new Set(["clientCertEngine", "privateKeyEngine"])
-/** Whether the module has some export or member that counts and others that do not: used as a value, it hands on all of them. */
-export const hasSomeLoader = (specifier: string): boolean => PARTLY.has(nameInNode(specifier) ?? "")
-
 /** What `require` and `module` of a CommonJS file hand out that is no module and loads none. */
 export const HARMLESS_OF_COMMONJS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["require", new Set(["resolve"])],
