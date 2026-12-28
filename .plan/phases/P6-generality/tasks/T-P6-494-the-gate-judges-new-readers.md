@@ -3,7 +3,7 @@ id: T-P6-494
 title: "A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T15:13Z
 size: M
@@ -52,15 +52,15 @@ The third gap (ab8aa09ce4c03d8c2, 2026-12-28): a test that lists the test files 
    - Take the list from the records (`looks`), or compare the written list with them in a row, so that a new test cannot be forgotten. A test without a record is named, as in instruction 3.
 
 ## Acceptance criteria
-- [ ] The new test of instruction 1 turns the gate red, and the message names the test, the file and the row to change
-- [ ] With the row added the same gate is green
-- [ ] A new test that can have a record and has none turns the gate red by name; one that can have none does not
-- [ ] The readers check makes the gate of a branch that brings no test no longer than the check itself takes
-- [ ] A row names step 89 (`generality-proofs`) for a change in `packages/front/src/` and for one in `packages/translate/src/`, and not for a change in `docs/`
-- [ ] In the gate step 89 runs beside the other checks, and the builds of its libraries keep the order of T-P6-499
-- [ ] A change in `tests/mutation-incremental.test.ts` starts the row of `tests/run-check.test.ts` that was red on 987b2fbe8
-- [ ] Each of the seven files of instruction 6 is started by such a change, or has its reason written down
-- [ ] A new test that lists the test files and that no check starts turns a row red, by name
+- [x] The new test of instruction 1 turns the gate red, and the message names the test, the file and the row to change
+- [x] With the row added the same gate is green
+- [x] A new test that can have a record and has none turns the gate red by name; one that can have none does not
+- [x] The readers check makes the gate of a branch that brings no test no longer than the check itself takes
+- [x] A row names step 89 (`generality-proofs`) for a change in `packages/front/src/` and for one in `packages/translate/src/`, and not for a change in `docs/`
+- [x] In the gate step 89 runs beside the other checks, and the builds of its libraries keep the order of T-P6-499
+- [x] A change in `tests/mutation-incremental.test.ts` starts the row of `tests/run-check.test.ts` that was red on 987b2fbe8
+- [x] Each of the seven files of instruction 6 is started by such a change, or has its reason written down
+- [x] A new test that lists the test files and that no check starts turns a row red, by name
 
 ## Handoff notes
 ### 2026-12-28T11:57Z · obj-O1-rev-262 · waits for T-P6-493 and T-P6-499
@@ -80,3 +80,15 @@ The third gap (ab8aa09ce4c03d8c2, 2026-12-28): a test that lists the test files 
 ### 2026-12-28T15:13Z · obj-O1-rev-262 · claimed
 - T-P6-493 and T-P6-499 are on main (8ef64b8a6). Touches: without `run-check.mjs` and `hand-mutants.mjs`, with `tests/gate-table.test.ts` and `tests/support/gate-world.ts`, which T-P6-493 made of `tests/gate.test.ts`.
 - One more case (coordinator): three new tests that read the goldens (T-P6-464, T-P6-434) had no row, and the check turned red only in their second gate.
+
+### 2026-12-28T15:26Z · obj-O1-rev-262 · ready for review
+- **The readers.** `gate-readers` is `last`: it runs after every other check, when all are green. It gets the changed test files and judges each by a record of this tree. One without a record (a package suite makes one, a plain `vitest` of a check does not) is run there, in the queue. One whose reads nobody can list is named with the reason: known failures, a profile that leaves it out, green only without the tracer.
+- **A test that asks git has no key but a list of what it read,** so it is judged like the others.
+- **The records of declared tests** (T-P6-493) now count as records of this tree here: `keysOf` in place of `keyMaker`.
+- **The lists.** New check `test-lists`, 9 rows of 7 files, about 10 s, for a changed test file. `listers` compares it with the records: a test that looked at half of the test files of a folder and that no check starts is red.
+- **The seven files.** Rows: `run-check`, `check-plan`, `gate-readers`, `stryker-lean-skip`. Reason in `LISTS_ELSEWHERE`: `front-hygiene`. Nothing to do: `load-flakes` (git compared the worktree for it; its declared list has no test files) and `lean-toolchain` (its newest record looks at fewer than 60 test files). Found beside them: `gate-table`, `recorded-tsir-shares`, `feature-runners` (rows), `ownership-integration` and the four `recorded-tsir-fresh` (reasons).
+- **Step 89** starts for `packages/front/src/` and `packages/translate/src/`. It is not marked `compiles`, as T-P6-499 left it.
+- **Planted, on branches that do not land** (`tsl/plant-494`, `tsl/plant-494-b`), with the real check: a new test that lists `tests/`, asked through `gate.mjs --only`: red by name. A new test that reads a golden and `docs/cli.md`: red, with the test, both files and the row. With its row added the first is green. A new test that reads `stryker.config.gate.mjs` and names it is not red, rightly: `script-tests` starts it.
+- **Not shown:** a whole gate that is red for a planted test. That the check runs last, and not after a red one, is shown on the fake table (`tests/gate.test.ts`).
+- **Time:** 14 s on a busy machine, as before. One that has to measure waits in the queue too.
+- Ran: the files `tests/gate*`, `long-run-options`, `vitest-projects`, `blocking-calls-guard`: 290 of 290 in 12 files; steps 60 and 11. No mutant. `pnpm check` is left to the sentinel.
