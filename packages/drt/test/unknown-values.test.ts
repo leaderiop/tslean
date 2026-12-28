@@ -1,7 +1,7 @@
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE, typeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirType } from "@ts-lean/tsir"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { arbitraryFor, argumentsArbitrary, correlate, correlateKeys } from "../src/arbitrary.ts"
 import type { KeyTie, LiteralPools, Tie } from "../src/arbitrary.ts"
 
@@ -85,6 +85,33 @@ describe("the generator of a value typed `unknown` (T-P6-412)", () => {
     }
     expect(reads(undefined, (s) => [s])).toBeGreaterThan(0.5)
     expect(reads(pools, (s) => s.split("."))).toBeGreaterThan(0.5)
+  })
+
+  /** A type that holds another at one place: the value typed `unknown`, or the string that names a key of it. */
+  const HOLDERS: readonly (readonly [string, (held: TsirType) => readonly [TsirType, readonly object[]]])[] = [
+    ["a field of a record", (held) => [ref("R"), [record("R", held)]]],
+    ["a variant of a union", (held) => [ref("U"), [{ k: "union", id: "t:u#U", name: "U", tagField: "tag", variants: [{ tag: "only", record: "t:u#R" }] }, record("R", held)]]],
+    ["a tuple", (held) => [{ k: "tuple", elems: [NUM, held], readonly: true }, []]],
+    ["a list", (held) => [{ k: "array", elem: held, readonly: true }, []]],
+    ["an optional", (held) => [{ k: "option", some: held, none: "undef" }, []]],
+    ["a dictionary", (held) => [{ k: "map", key: STR, value: held, plain: true } as TsirType, []]],
+    ["an alias", (held) => [ref("A"), [{ k: "alias", id: "t:u#A", name: "A", target: held }]]],
+    ["the record of a union of a primitive and it", (held) => [ref("T"), [{ k: "typeofUnion", id: "t:u#T", name: "T", members: [NUM, ref("R")] }, record("R", held)]]],
+  ]
+  const ref = (name: string): TsirType => ({ k: "ref", decl: `t:u#${name}` }) as TsirType
+  const record = (name: string, held: TsirType): object => ({ k: "record", id: `t:u#${name}`, name, exact: true, fields: [{ name: "held", type: held, optional: false }] })
+
+  it.each(HOLDERS)("a string names a key also where one of the two stands in %s (T-P6-448)", (_name, holding) => {
+    const named = (inner: TsirType, params: (holder: TsirType) => readonly TsirType[]): number => {
+      const [type, decls] = holding(inner)
+      const own = valueCodec(typeTable(decls as unknown as readonly TsirTypeDecl[]))
+      const cases = fc.sample(argumentsArbitrary(params(type), own), { seed: SEED, numRuns: RUNS }).map((args) => args.flatMap(within))
+      const both = cases.map((all) => ({ keys: new Set(all.filter(plain).flatMap(Object.keys).filter((key) => key !== "held" && key !== "tag")), strings: all.filter((v) => typeof v === "string") })).filter(({ keys, strings }) => keys.size > 0 && strings.length > 0)
+      return both.filter(({ keys, strings }) => strings.some((s) => keys.has(s))).length / both.length
+    }
+    const rates = [named(UNKNOWN_TYPE, (holder) => [holder, STR]), named(STR, (holder) => [UNKNOWN_TYPE, holder])]
+    // At most 0.12 where the holder is not looked into; each place has 0.24 or more.
+    expect(Math.min(...rates)).toBeGreaterThan(0.2)
   })
 
   it("a list and a value of one case meet: `xs.includes(x)` is true now and then", () => {
