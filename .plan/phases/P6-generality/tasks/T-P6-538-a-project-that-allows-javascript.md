@@ -3,7 +3,7 @@ id: T-P6-538
 title: "A project with `allowJs` is refused for the JavaScript files it holds, not for the setting"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T18:01Z
 size: S
@@ -58,3 +58,15 @@ What can do harm is a JavaScript file that nobody checked, not the setting.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T18:13Z · obj-O1-rev-262 · in-progress → review, 3d400ff70
+- `tsl/T-P6-538-javascript-files`, one commit on main ef60779d7 (CCR-EL-528).
+- **The rule** (`uncheckedJavaScriptErrors` in `packages/front/src/project.ts`): `checkJs` is not on, and the program holds a `.js`, `.jsx`, `.mjs` or `.cjs` file without `// @ts-check`. One `TSL-E007` at the tsconfig names the files, five at most, and counts the rest. The setting `allowJs` is not read any more.
+- **`// @ts-check`:** the reader of the pragma that `TSL-E008` has already. A row compares nine wrong files: the checker gives the same errors under the pragma as under `checkJs`.
+- **Why the whole project stays refused:** nothing in `a.ts` names the file, and `require("./a.ts").S.v = 2` in an unchecked `b.cjs` changes what `a.ts` reads. On ef60779d7 `S` and `read` were lowered with 1 behind the refusal, and Node reads 2. Most other forms were seen (an import, a wrong JSDoc type, a computed `require`), so the narrower way is not complete, by this form at least.
+- **The same line in checked JavaScript is a false result on main:** T-P6-539 (a4acaf9379d5cf3d7). No row here depends on it.
+- **A file of a package** counts always, whatever pragma it has: the loader asks for no diagnostics of a package. That is what main does with `allowJs` alone; T-P6-521 decides about it. With `checkJs` on nothing changes.
+- **nextjs-newsroom of qadi, on a copy** (removed again): before, `TSL-E007`, so `verify` gives nothing. After: no error, 30 extracted, 241 refused, 19 re-exports, 10 types; with `allowJs` off the same numbers.
+- **Run:** the six affected front files, 170 of 170; the quick checks `source-readers`, `source-rows`, `guards`, `static-steps`; four checks of `spec/scripts`. Hand mutants: nine, all killed, one (the order of the names) only after a row was added.
+- **Not run:** the other front tests, the census of the libraries (luxon holds unchecked files, so it should stay refused with the same code) and compare-outputs.
+- **To look at:** ADR-EL-006 clause (b) is text that the owner approved (H-14). The sentence is changed and the old one stands beside it; the coordinator is asked whether his order is enough for that.
