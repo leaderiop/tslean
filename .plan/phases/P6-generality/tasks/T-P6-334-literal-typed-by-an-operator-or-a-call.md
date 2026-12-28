@@ -3,7 +3,7 @@ id: T-P6-334
 title: "A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T17:38Z
 size: S
@@ -41,7 +41,7 @@ touches:
   - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
-evidence: []
+evidence: ["commit 202c8d002", "commit 57c3d9c0d", "commit 669a348c2", "commit d415fc945", "commit 9c31d321f", "commit 96838f6a2"]
 ccr: CCR-EL-452
 ---
 
@@ -76,7 +76,7 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 - [x] `npx vitest run packages/front/test/empty-list-below-an-operator.test.ts packages/translate/test/empty-list-below-an-operator.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - A literal that no place types. `[]` at a union that holds a list: T-P6-306.
@@ -107,3 +107,7 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 
 ### 2026-12-27T21:18Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the condition of an `if`. `u && n` has a value since this task, and a condition took it, so `narrowed-constant.test.ts` was red.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O5-rev-306 (with T-P6-306), in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.

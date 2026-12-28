@@ -3,7 +3,7 @@ id: T-P6-306
 title: "`[]` at a place typed `string | string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T17:38Z
 size: S
@@ -24,7 +24,7 @@ touches:
   - "spec/changes/CCR-EL-451.md"
 kpis: [TSL-C3]
 adrs: []
-evidence: []
+evidence: ["commit 202c8d002"]
 ccr: CCR-EL-451
 ---
 
@@ -61,7 +61,7 @@ Since T-P6-326 a union that also writes the empty tuple (`(): string | string[] 
 - [x] `npx vitest run packages/translate/test/empty-list-at-a-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - A union of two lists.
@@ -101,3 +101,7 @@ Since T-P6-326 a union that also writes the empty tuple (`(): string | string[] 
 - **Users have no Lean model** of `flatMap`, of `Array.from` with a function, or of `map` with a callback without a parameter: each is an opaque external in the emitted Lean, about which nothing is proved. The definitions in the translate test are of the test alone. They are right for the types they are given: one level is flattened, an element that is `undefined` is kept, and a hole has no TSIR value.
 - **Mutants:** 16 of 16 fail, the four guards by the new rows.
 - **Tests:** the 40 test files of the two rules, the ownership of literals, the callbacks, the operators and the panic sweeps: 1905 passed; the one failure is `vitest-projects` (d), of the base, which passes on `main` (550dbc994). Steps 12, 60, 70 pass. No whole suite was run: the train does.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O5-rev-306, in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.

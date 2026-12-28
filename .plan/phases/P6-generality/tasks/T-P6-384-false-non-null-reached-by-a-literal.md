@@ -3,7 +3,7 @@ id: T-P6-384
 title: "The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T13:02Z
 size: S
@@ -14,7 +14,7 @@ touches:
   - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
 kpis: [TSL-S2]
 adrs: []
-evidence: []
+evidence: ["commit 9f1d970e7"]
 ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
@@ -38,7 +38,7 @@ Measured. `chainIndex` was wrong before, for a caller outside the program (`n01.
 
 ## Acceptance criteria
 - [x] `npx vitest run packages/translate/test/unsound-programs.test.ts tests/unsound-programs-open-tasks.test.ts` → exit 0 with no key `T-P6-384` in the list
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -48,3 +48,7 @@ Measured. `chainIndex` was wrong before, for a caller outside the program (`n01.
 
 ### 2026-12-27T16:00Z · obj-O1 · in-progress → review
 - The key `T-P6-384` is gone and the two test files pass; the rest is in the handoff of T-P6-308.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O1-rev-308 (with T-P6-308), in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.

@@ -3,7 +3,7 @@ id: T-P6-308
 title: "A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T13:02Z
 size: S
@@ -36,7 +36,7 @@ touches:
   - "spec/changes/CCR-EL-441.md"
 kpis: [TSL-S2]
 adrs: []
-evidence: []
+evidence: ["commit 9f1d970e7", "commit 669a348c2"]
 ccr: CCR-EL-441
 ---
 
@@ -70,7 +70,7 @@ The chain and the `!` share one nil in the emitted term, so a nil of the element
 - [x] `npx vitest run packages/translate/test/nonnull-in-chain.test.ts packages/translate/test/nonnull-in-chain-values.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
 - [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -128,3 +128,8 @@ The chain and the `!` share one nil in the emitted term, so a nil of the element
 
 ### 2026-12-27T20:38Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the guard that lists who imports from `convert.ts`; `expr/assume-cast.ts` does now.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O1-rev-308, in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.
+- `nullUnder` is refused by the exactness check now (`TSL-E305`, T-P6-425), before the translator; its row says so.

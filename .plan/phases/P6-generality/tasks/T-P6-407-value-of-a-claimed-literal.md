@@ -3,7 +3,7 @@ id: T-P6-407
 title: "A number, a depth or a member name is read off a literal type, which a cast or a type predicate can claim of any other value"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T15:00Z
 size: M
@@ -55,7 +55,7 @@ touches:
   - "spec/changes/CCR-EL-443.md"
 kpis: [TSL-S2]
 adrs: []
-evidence: []
+evidence: ["commit a813d868c", "commit b906b9a8e", "commit 665c7d369", "commit 9509bc586"]
 ccr: CCR-EL-443
 ---
 
@@ -92,10 +92,10 @@ What a predicate may claim of a record type is T-P6-401 (obj-O1). This task has 
 `touches` overlaps files that other owners hold (`external-operands.ts`, `claimed-results.ts`, `module-init.ts`, `constant-value.ts`). The coordinator gave the slice with these files. On 2026-12-27 no branch of a holder changed the functions named above (branches O5-built-by-calls, O6-slice-3, O7-repeated-types and T-P6-371 compared); it is checked again before the merge.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/value-of-a-claimed-literal.test.ts packages/translate/test/unsound-programs.test.ts packages/translate/test/false-theorems.test.ts packages/tsir/test/written-value.test.ts` → exit 0, red before the fix
-- [ ] The programs of *Why* are refused, or give in Lean what Node gives
-- [ ] Hand-applied mutants of the changed rules are killed
-- [ ] The table of instruction 1 and the count of instruction 3 are in the handoff
+- [x] `npx vitest run packages/front/test/value-of-a-claimed-literal.test.ts packages/translate/test/unsound-programs.test.ts packages/translate/test/false-theorems.test.ts packages/tsir/test/written-value.test.ts` → exit 0, red before the fix
+- [x] The programs of *Why* are refused, or give in Lean what Node gives
+- [x] Hand-applied mutants of the changed rules are killed
+- [x] The table of instruction 1 and the count of instruction 3 are in the handoff
 
 ### 2026-12-27T15:38Z · obj-O9 · claimed → review
 - Did: whoever needs the VALUE of an expression asks what the program writes, never the type. One rule at two levels, because the front end asks before there is TSIR: `knownValues` (`packages/front/src/lower/expr/constant-value.ts`) over the source, `writtenValues` (new `packages/tsir/src/written-value.ts`) over TSIR. Both give every value an expression can have: a literal, its negation, `undefined`, a `const` given one, both sides of a conditional, `&&`, `||` and `??`; a cast changes nothing; anything else is "not known".
@@ -164,3 +164,8 @@ What a predicate may claim of a record type is T-P6-401 (obj-O1). This task has 
 
 ### 2026-12-27T21:30Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the panic sweep, and a small fixture of a `let` that is written again. No fixture reached the two reads of `isWrittenAgain`, so `lower-panic-fixtures.test.ts` was red.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · claimed → done
+- **review: approved**, obj-O9-rev-407, in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.
+- The four criteria were open though the log answers them: the first two test files named there pass here once more, and the mutants, the table and the count are in the entries of 15:38Z and 16:50Z. F1 is answered at 16:50Z.

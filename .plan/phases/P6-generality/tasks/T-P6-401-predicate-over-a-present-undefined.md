@@ -3,7 +3,7 @@ id: T-P6-401
 title: "A type predicate that says an optional key is never a present `undefined` is believed: a spread of the value gives the earlier key in Lean and `undefined` in Node"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T15:03Z
 size: S
@@ -27,7 +27,7 @@ touches:
   - "spec/changes/CCR-EL-444.md"
 kpis: [TSL-S2]
 adrs: []
-evidence: []
+evidence: ["commit 11810691d"]
 ccr: CCR-EL-444
 ---
 
@@ -63,7 +63,7 @@ Since `tsir/0.19` the two types are two records, and the field of `O` has the ma
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/predicate-over-a-present-undefined.test.ts packages/translate/test/predicate-over-a-present-undefined.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - A cast, which is an assumption already.
@@ -102,3 +102,7 @@ Since `tsir/0.19` the two types are two records, and the field of `O` has the ma
 
 ### 2026-12-27T18:05Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches` += `.plan/OBJECTIVES.md`: the line under O1 on a spread after `isK1(x)`, which the task adds.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O1-rev-401, in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.

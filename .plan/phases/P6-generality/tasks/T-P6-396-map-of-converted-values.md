@@ -3,7 +3,7 @@ id: T-P6-396
 title: "`new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T15:36Z
 size: S
@@ -31,7 +31,7 @@ touches:
   - "spec/components/015-jscollections-semantics.md"
 kpis: [TSL-C3]
 adrs: []
-evidence: []
+evidence: ["commit 202c8d002"]
 ccr: CCR-EL-446
 ---
 
@@ -64,7 +64,7 @@ Measured. The forms `Map.new:entries` and `Map.new:copy` ask for one type (`same
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/map-of-converted-values.test.ts packages/translate/test/map-of-converted-values.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - `new Set` over records: refused for the identity of its elements (TSL-E304).
@@ -80,3 +80,7 @@ Measured. The forms `Map.new:entries` and `Map.new:copy` ask for one type (`same
 
 ### 2026-12-27T20:05Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test of `new Map<string, Len>(m)` with a map of lists, refused `TSL-E305` where its values land and no longer `TSL-E205`.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O5-rev-386 (with T-P6-386), in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.

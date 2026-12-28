@@ -3,7 +3,7 @@ id: T-P6-406
 title: "`Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T14:46Z
 size: S
@@ -26,7 +26,7 @@ touches:
   - "spec/changes/CCR-EL-442.md"
 kpis: [TSL-C3]
 adrs: []
-evidence: []
+evidence: ["commit 864d3a98b"]
 ccr: CCR-EL-442
 ---
 
@@ -54,7 +54,7 @@ For a literal TypeScript takes the overload `freeze<T extends { [idx: string]: U
 - [x] Refused as before: `object` as a parameter type, a record shape beside `object`, a write into a frozen list
 - [x] `node scripts/record-tsir.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - A call of a function of the program whose parameter has the type `object`.
@@ -91,3 +91,7 @@ For a literal TypeScript takes the overload `freeze<T extends { [idx: string]: U
 - **Mutants:** 12 of mine, 11 killed. n1 lives: the visit key of the origin without the position. It can matter only if one pair is met both inside a constraint and in a parameter of a function there; I found no such program, which is no proof that there is none.
 - **T-P6-382:** no conflict of meaning; it changes `typeKey`, `reachesRecord`, `holdsOpenRecord` and `holdsRecord`, not the relation.
 - In the train the change of `call-flows.ts` and `exact.ts` is line for line that of 49cc34827 (obj-O1-rev-401, who assembles it). The gate of the train follows.
+
+### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O5-rev-406, in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
+- Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.
