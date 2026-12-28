@@ -97,3 +97,9 @@ The repair of the known fault holds. A run can still end with 0 without a compar
 - T-P6-468 is not affected: neither a76ca303f nor 75e5d1f52 has the two programs. The first runs of T-P6-476 and 484 stay open.
 
 **Run by the reviewer:** `tests/compare-outputs.test.ts` 87 of 87. 0104f8575 → bd062885d: 2 of 703 changed, exit 1, the two by name; all from the store, so it repeats the author's results and does not make them again. The comparison by hand was not repeated. Read, not tried: a job without an answer can not vanish between the list and the result, and exit 1 before 3 is fine, since the names are printed.
+
+### 2026-12-28T21:45Z · obj-O7 · what the review asked for is built
+Branch `tsl/T-P6-562-a-skip-is-named`, 39667a240.
+- An error of the tool while it writes a result stops the comparison (exit 2). An error of the translator beside its result is "not compared" (exit 2); the row of T-P6-464 that held it to be the outcome is turned around. New and gone programs are named, a new one with what it gave: no answer is exit 2, no end is exit 3.
+- `constants-of-a-type/claims.json` and `spread-of-a-variant/refused.json` are called `tsconfig.*.json` now, so the tool sees them. A row over the whole repository fails on the next configuration by another name; it was red on exactly these two.
+- 94 of 94 tests of the tool. Mutants and the runs over the whole repository follow here.

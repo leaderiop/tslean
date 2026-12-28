@@ -103,3 +103,7 @@ Branch `tsl/O7-random-numbers`, 16d9b7a3e, on 93b9a729a.
 - **No case with a fixed value goes:** read in the whole difference; only generators go, and no file below a `src` changes. The old forms of mulberry32 are the same arithmetic as the shared one.
 - **Run:** 408 tests in 14 of the changed or dependent files; `gen-lean-grids.mjs --check` up to date. Not run here: `array-sort`, `array-to-sorted`, `oracle`, `oracle-native`, the build of Lean, `check-plan`, `report-wide`. The author's four quick checks on this head were still running.
 - **Not needed for the landing:** the guard does not know a multiplier of fewer than five digits (`seed * 9301 + 49297`); no file has one today.
+
+### 2026-12-28T21:45Z · obj-O7 · the head to land
+- 15a08b647. At 16d9b7a3e `source-readers` and `guards` were red: the guard's own test started git without a limit. It reads the folders itself now, the same 2,714 files. a506a7f575ffdb1ad has read it; the approval holds.
+- All four quick checks are green, `source-rows` on 16d9b7a3e and the others on 15a08b647.
