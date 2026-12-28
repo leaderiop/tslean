@@ -38,6 +38,10 @@ touches:
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "tests/builtin-facts-guard.test.ts"
   - "vitest.config.ts"
+  - "packages/front/src/foreign-writes.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
