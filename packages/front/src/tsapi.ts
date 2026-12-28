@@ -1047,7 +1047,7 @@ export interface ApiSession {
   openProject(tsconfig: string): OpenedProject | undefined
   /** Two projects that are compared; `undefined` when TypeScript did not open one of them. */
   openTwo(first: string, second: string): readonly [OpenedProject, OpenedProject] | undefined
-  /** Only in a session with a file in memory; `undefined` when TypeScript cannot read `tsconfig`. */
+  /** What `tsconfig` says, before any file that it lists is read; `undefined` when TypeScript cannot read it. */
   parseConfig(tsconfig: string): ParsedConfig | undefined
 }
 
@@ -1074,7 +1074,7 @@ const CHECKER_GOGC = "250"
 declare const process: { readonly env: Record<string, string | undefined> }
 
 /** What this module asks of a checker process. */
-export type CheckerProcess = Pick<API, "updateSnapshot" | "clearSourceFileCache" | "close">
+export type CheckerProcess = Pick<API, "updateSnapshot" | "parseConfigFile" | "clearSourceFileCache" | "close">
 
 /** Test seam (T-P6-383): what starts a checker for a directory; it is handed the start of the product. The panic sweeps give one
  * process to many extractions of one project (`test/support/kept-checker.ts`). Only the start is replaced: opening the project and
@@ -1172,7 +1172,7 @@ export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemor
         const [one, two] = [snapshot.getProject(first), snapshot.getProject(second)]
         return one === undefined || two === undefined ? undefined : [openedProject(one), openedProject(two)]
       },
-      parseConfig: (tsconfig) => contain(() => withFile?.parseConfigFile(tsconfig), undefined),
+      parseConfig: (tsconfig) => contain(() => api.parseConfigFile(tsconfig), undefined),
     })
   } finally {
     api.close()

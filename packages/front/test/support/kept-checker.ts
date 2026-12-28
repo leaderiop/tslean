@@ -90,6 +90,7 @@ function keepCheckers(): void {
           return reopen(process, opening)
         }
       },
+      parseConfigFile: (file) => process.parseConfigFile(file),
       clearSourceFileCache: () => process.clearSourceFileCache(),
       close() {
         inUse = false

@@ -1,5 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
-import { realpathSync } from "node:fs"
+// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
+import { existsSync, realpathSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { basename, dirname, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
@@ -24,6 +25,7 @@ import {
   withApi,
   type CheckerAdapter,
   type CompilerOptions,
+  type ParsedConfig,
   type Program,
   type SourceFile,
   type TypeScriptDiagnostic,
@@ -503,6 +505,23 @@ function notBuiltError(error: ProjectError, diagnostic: TypeScriptDiagnostic, no
   }
 }
 
+/** TSL-E003 at the tsconfig (T-P6-553): it lists a file without an ending (`"files": ["b"]`), the file is there, and TypeScript finds
+ * none that it can take for it (`b.ts`, `b.tsx`, `b.d.ts`, and `b.js`, `b.jsx` with `allowJs`). TypeScript 7.0.2 then reads the file
+ * itself, does not know its language, and ends with a stack (microsoft/typescript-go#4609): it is not asked. */
+function unendedFileError(tsconfig: string, repoRoot: string, config: ParsedConfig | undefined): ProjectError | undefined {
+  const allowsJavaScript = config?.options.allowJs ?? config?.options.checkJs
+  const endings = [".ts", ".tsx", ".d.ts", ...(allowsJavaScript === true ? [".js", ".jsx"] : [])]
+  const file = config?.fileNames.find((name) => !basename(name).includes(".") && existsSync(name) && !existsSync(`${name}/`) && !endings.some((ending) => existsSync(name + ending)))
+  if (file === undefined) return undefined
+  return {
+    code: "TSL-E003",
+    category: "error",
+    message: `Invalid TypeScript project configuration: it lists ${relativeToRoot(slash(file), slash(repoRoot)) ?? fromRootParent(file, repoRoot)}, a file whose name has no ending, so TypeScript does not know what it holds.`,
+    span: configSpan(tsconfig, repoRoot),
+    hint: "Give the file the ending of what it holds (.ts), or take it out of \"files\".",
+  }
+}
+
 /**
  * Open, diagnose, and synchronously use a project while all checker handles are live.
  * API-backed values reachable from `loaded` must not escape `use`.
@@ -525,6 +544,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
   const inMemory = mayHaveReferences(tsconfig) ? configWithoutReferences(tsconfig) : undefined
   return withApi(repoRoot, (session) => {
     const openStarted = performance.now()
+    const unended = unendedFileError(tsconfig, repoRoot, session.parseConfig(tsconfig))
+    if (unended !== undefined) throw new ProjectRefusal(unended)
     const [own, opened] = inMemory === undefined ? [undefined, session.openProject(tsconfig)] : (session.openTwo(tsconfig, inMemory[0]) ?? [])
     if (opened === undefined) {
       throw new ProjectRefusal({

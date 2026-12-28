@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { STRICT_FAMILY_FLAGS, partitionDiagnostics, withProject } from "../src/project.ts"
+import { ProjectRefusal, STRICT_FAMILY_FLAGS, partitionDiagnostics, withProject } from "../src/project.ts"
 import { API } from "typescript/unstable/sync"
 import {
   DiagnosticCategory,
@@ -91,6 +91,54 @@ describe("TypeScript project loader", () => {
     expect(summary.loadedKeys).not.toContain("assumptions")
     expect(summary.timings.programOpenMs).toBeGreaterThanOrEqual(0)
     expect(summary.timings.diagnosticsMs).toBeGreaterThanOrEqual(0)
+  })
+
+  describe("a listed file without an ending (T-P6-553)", () => {
+    const SOURCE = "export const b = 1\n"
+    /** What the project is refused for as it is opened, else its files and the codes of its errors. */
+    const opened = (files: Readonly<Record<string, string>>, config: Readonly<Record<string, unknown>> = { files: ["src/input.ts", "b"] }, options: Readonly<Record<string, unknown>> = {}) => {
+      const { repoRoot, tsconfig } = temporaryProject("export const a = 1\n", {})
+      const compilerOptions = { strict: true, noEmit: true, types: [], module: "esnext", moduleResolution: "bundler", ...options }
+      writeFileSync(tsconfig, programConfig({ compilerOptions, ...config }))
+      for (const [name, text] of Object.entries(files)) writeFileSync(`${repoRoot}/${name}`, text)
+      const short = (name: string) => name.slice(repoRoot.length + 1)
+      try {
+        return withProject({ repoRoot, tsconfig: "tsconfig.json" }, (loaded) => ({
+          files: loaded.sourceFiles.map((file) => short(file.fileName)).sort(),
+          errors: loaded.errors.map((error) => `${error.code}${error.typescriptCode === undefined ? "" : ` TS${error.typescriptCode}`}`),
+        }))
+      } catch (error) {
+        if (!(error instanceof ProjectRefusal)) throw error
+        const { code, message, span } = error.refusal
+        return `${code} ${span.file}: ${/it lists (\S+), a file whose name has no ending/.exec(message)?.[1]}`
+      }
+    }
+
+    it("is refused by its name, before TypeScript reads it", () => {
+      const refusal = "TSL-E003 tsconfig.json: b"
+      expect(opened({ b: SOURCE })).toBe(refusal)
+      expect(opened({ b: SOURCE, "base.json": JSON.stringify({ files: ["src/input.ts", "b"] }) }, { extends: "./base.json" })).toBe(refusal)
+      expect(opened({ b: SOURCE }, undefined, { allowJs: true })).toBe(refusal)
+      // Files beside it that TypeScript does not take for it.
+      expect(opened({ b: SOURCE, "b.mts": SOURCE, "b.js": SOURCE, "b.json": "{}" })).toBe(refusal)
+      expect(opened({ b: SOURCE, "src/b": SOURCE }, { files: ["src/input.ts", "src/b"] })).toBe("TSL-E003 tsconfig.json: src/b")
+    })
+
+    it("stands for the file with an ending beside it", () => {
+      for (const ending of [".ts", ".tsx"]) expect(opened({ b: SOURCE, [`b${ending}`]: SOURCE }, undefined, { jsx: "preserve" })).toEqual({ files: [`b${ending}`, "src/input.ts"], errors: [] })
+      expect(opened({ b: SOURCE, "b.d.ts": "export declare const b: number\n" })).toEqual({ files: ["b.d.ts", "src/input.ts"], errors: [] })
+      for (const ending of [".js", ".jsx"]) expect(opened({ b: SOURCE, [`b${ending}`]: SOURCE }, undefined, { checkJs: true, jsx: "preserve" })).toEqual({ files: [`b${ending}`, "src/input.ts"], errors: [] })
+      expect(opened({ "b.ts": SOURCE })).toEqual({ files: ["b.ts", "src/input.ts"], errors: [] })
+    })
+
+    it("keeps the refusal of TypeScript where there is no such file, or a folder, and is not read where nothing lists it", () => {
+      const missing = opened({})
+      expect(missing).toMatchObject({ errors: expect.arrayContaining(["TSL-E001 TS6231"]) })
+      mkdirSync(`${tempDirectories.at(-1)}/b`)
+      const root = tempDirectories.at(-1)!
+      expect(withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, (loaded) => loaded.errors.map((error) => error.typescriptCode))).toContain(6231)
+      expect(opened({ b: SOURCE }, { include: ["**/*"] })).toEqual({ files: ["src/input.ts"], errors: [] })
+    })
   })
 
   it("emits one TSL-E001 refusal for the ill-typed project file", () => {
