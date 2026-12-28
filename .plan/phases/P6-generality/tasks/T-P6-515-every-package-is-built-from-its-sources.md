@@ -49,9 +49,9 @@ Tried on main at 87e5b9e52 with the real command and `--lake-root`. The source s
 ## Instructions
 1. Each run makes a workspace of ours: a copy of what the build of each package may read, and a manifest that we write. The list of the packages comes from the manifest of the user; TsLean is the repository of `--root`, built, as with `--project`. A missing manifest and a package that is not there are refused by name; nothing is fetched.
 2. The copy is checked after copying: no link that leads out of the package, no special file, no compiled file under any name (`.olean`, `.ilean`, `.c`, `.trace`, a shared library), also outside `.lake`. A package that needs such a file, or a `srcDir` outside itself, is refused by name.
-3. **Before Lake runs:** a module name that two sources can answer is refused by name, with both files: the libraries of the user, the packages it requires, the generated root, TsLean and the other libraries of the repository. So are two packages of one name. Building from the source does not close that: a library `TsLeanCorpus.Apps.NumberGuardErasure` of the user has a source, only not the one that was translated (found by a868d9042a7000864 in the review of T-P6-513, by reading; whether it is false today is being tried).
+3. **Before Lake runs:** a module name that two sources can answer is refused by name, with both files: the libraries of the user, the packages it requires, the generated root, TsLean and the other libraries of the repository. So are two packages of one name. Building from the source does not close that: a library `TsLeanCorpus.Apps.NumberGuardErasure` of the user has a source, only not the one that was translated (found by a868d9042a7000864 in the review of T-P6-513). Tried on 54cd030e7, a first and a second run: it proves nothing false today, for Lake refuses it ("could not disambiguate the module …; multiple packages provide distinct definitions"). That refusal is Lake's, not ours.
    **After the build, in any case:** the audit checks for each module that it loaded outside the toolchain that its compiled file is the one we expect: in the build folder of the one package of our workspace that has its source. Any other file, or a module without such a source, fails the audit by name. This half holds against ways that nobody thought of.
-4. The files of the user are never written.
+4. The files of the user are never written. Our manifest is written before the files are first recorded: on main the first `verify --lake-root` of a new project with a good proof fails, "lake-manifest.json was changed after the generated library was built", since Lake makes that file during the run (found by a868d9042a7000864). The check keeps looking at that file.
 5. What stays open until T-P6-472, said here and in the report: Lean code of a package runs while it is built. Without the wall it can write wherever the user can, into the copies of other packages and into our own library too. Its row belongs to T-P6-472.
 6. The docs name mathlib under the known limits.
 
@@ -60,6 +60,9 @@ Tried on main at 87e5b9e52 with the real command and `--lake-root`. The source s
 - [ ] Rows by the real command, red before: the library's own package, a package by path outside the folder, a compiled file whose source belongs to no library
 - [ ] Rows: each refusal of 1 to 3, by name
 - [ ] Rows for the check after the build: a loaded module whose compiled file is not the expected one, and one without a source, with the refusal before Lake taken out
+- [ ] A row: the very first `verify --lake-root` of a new project with a good proof passes
+- [ ] A row that stays: a library of the user with the name of a generated module proves nothing, whoever refuses it, we or Lake
+- [ ] In that case the build line said "1 error(s); 54 of 54 generated modules built", while in a plain `lake build` the root module failed too: does `verify` leave a failure out of its message?
 - [ ] A row that compares the whole folder of the user before and after a run
 - [ ] The time of a run with a real library of ours at `--lake-root`, before and after: what the store of T-P6-517 must bring
 - [ ] The entry `b:compiled-before` of T-P6-513 goes; the report says what 5 says

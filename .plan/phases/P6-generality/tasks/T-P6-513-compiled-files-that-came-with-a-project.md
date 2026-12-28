@@ -55,6 +55,7 @@ On main at 87e5b9e52, with the real command: `export function double(n: number):
 - [ ] A row: a proof folder inside the workspace is refused
 - [ ] The time of a first and of a second run, before and after
 - [ ] The docs and EL-COMP-013 say that the workspace is made anew
+- [ ] Rows, two runs in a row, both pass: `--project` alone, `--project` with a proof library, `--lake-root` in a new project. The manifest that a run removes and Lake makes again is not taken for a file that was changed after the generated library was built
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
