@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/test/claims.test.ts"
   - "packages/cli/src/lean/adapter.ts"
   - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/lakefile.ts"
