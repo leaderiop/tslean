@@ -15,6 +15,17 @@ touches:
   - "packages/translate/src/refusal.ts"
   - "packages/translate/src/defects.ts"
   - "packages/translate/src/index.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/effect-types.ts"
+  - "packages/translate/src/lean-key.ts"
+  - "packages/translate/src/expr/type-relations.ts"
+  - "packages/translate/src/model-run/statements.ts"
+  - "packages/translate/test/call-callee-guard.test.ts"
+  - "packages/translate/test/concatenation-of-many-parts.test.ts"
+  - "packages/translate/test/mutation-emit-translation.test.ts"
+  - "packages/translate/test/mutation-emit-types.test.ts"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
+  - "packages/translate/test/mutation-model-run-stmts.test.ts"
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/lean-names.ts"
   - "packages/translate/test/emission-throw-sweep.test.ts"
@@ -40,7 +51,9 @@ touches:
   - "scripts/tsl-census-generality.mjs"
   - "scripts/lib/output-worker.mjs"
   - "tests/compare-outputs.test.ts"
-  - "docs/getting-started.md"
+  - "docs/cli.md"
+  - "tests/import-layers-translate.test.ts"
+  - "tests/tsl-census-e2e.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

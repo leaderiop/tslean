@@ -31,6 +31,7 @@ touches:
   - "packages/translate/test/mutation-type-decls-audit.test.ts"
   - "packages/translate/test/recursive-type-of-another-module.test.ts"
   - "packages/translate/test/recursive.test.ts"
+  - "packages/translate/test/random-recursive-types.test.ts"
   - "packages/translate/test/shapes.test.ts"
   - "packages/translate/test/fixtures/recursive-type-of-another-module/**"
   - "packages/translate/test/fixtures/field-added-by-predicate/**"
