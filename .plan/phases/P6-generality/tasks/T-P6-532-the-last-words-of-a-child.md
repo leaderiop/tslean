@@ -3,7 +3,7 @@ id: T-P6-532
 title: "What a child process said is read whole before it is judged, and one test file checks the repository once"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T16:56Z
 size: S
@@ -55,3 +55,16 @@ No test and no script judges the output of a child process before all of it has 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T17:03Z · obj-O2 · claimed → review
+- Did: branch `tsl/T-P6-532-last-words`, f6282b8cf. `close` for `exit` where a piped output is read after the end: `spawnHost` (specs-wiring), `parent` in both `helper-ends`, two fake oracles, the shards of `drt --jobs` (the reason in "shard … exited with"). New `scripts/lib/last-words.mjs` (`whenRead`: `close`, or 2 s after the exit when something left behind has the pipe) for `hand-mutants`, `output-baseline`, `drt-mutant-run`. `drt-mutation-fresh`: one run of check-step 86 serves both rows.
+- Acceptance: tests/last-words, vitest-projects, drt-mutation-fresh, three hand-mutants files, compare-outputs → 164 passed; specs-wiring, both helper-ends, drt-gate, effect-gate-corpus, drt, drt-zones → 188 passed; tsc 0
+- Tree: c7c4cdec2b08c65893477d7c8459e5cf25c26c58; base 86a8c94b6
+- Baseline-only: no
+- Probes: `whenRead` with `exit` alone → both rows of last-words red; with `close` alone → the row of the bound red
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commit above; full check deferred (§9.2)
+- Deviations: none
+- Open: `OracleProcess` in packages/drt/src/run.ts also judges at `exit`: answers still in the pipe would be lost and a case blamed for the crash, which its second try corrects. Read, not seen; not changed here.
+- Next: places whose child has no pipe, or where only the end counts, were left
