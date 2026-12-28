@@ -204,7 +204,7 @@ function watch(): void {
     if (host._exiting !== true) last()
     // `exit(undefined)` is not `exit()`: it takes back an exit code that was set.
     else if (left.size > 0) end(Number((code.length > 0 ? code[0] : host.exitCode) ?? 0))
-    return exit(...code)
+    return code.length > 0 ? exit(code[0]) : exit()
   }
 }
 
