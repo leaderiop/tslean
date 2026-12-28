@@ -1107,7 +1107,8 @@ the corpus afresh and requires every `modules[].tsirHash` to equal the hash of
 the freshly extracted module and every row to equal verify's: a hash edited
 in the document, or evidence produced for another TSIR, fails. It also requires
 `analyze` to have compared with Lean: a counterexample whose oracle was
-unavailable or died, a translator that threw, and a run that compared none at
+unavailable or died, one whose answer could not be judged, a translator that
+threw, and a run that compared none at
 all fail here, each with its functions, though `analyze` itself ends with 0
 (EL-COMP-010 §7). A failing
 sub-command fails the gate with its exit code and output; nothing is skipped.

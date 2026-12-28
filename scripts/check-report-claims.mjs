@@ -185,6 +185,8 @@ export function uncomparedViolations(smt) {
   if (missing) out.push(`analyze compared nothing with Lean on ${txt(missing)} counterexample(s), the oracle was unavailable${why(unavailable)}${named(unavailable)}`)
   const died = summary.leanOutside?.crash
   if (died) out.push(`analyze compared nothing with Lean on ${txt(died)} counterexample(s), the oracle died${named((lean) => lean.k === "outside" && lean.reason === "crash")}`)
+  const unjudged = summary.leanOutcomes?.harness
+  if (unjudged) out.push(`the answer of Lean could not be judged on ${txt(unjudged)} counterexample(s) of analyze, a fault of ts-lean${named((lean) => lean.k === "harness")}`)
   if (summary.translatorFailure !== undefined) out.push(`the translator stopped in analyze: ${txt(summary.translatorFailure?.message)}`)
   const { agree, diverge } = isObj(summary.leanOutcomes) ? summary.leanOutcomes : {}
   if (!(agree + diverge > 0)) out.push("analyze compared no counterexample with Lean")

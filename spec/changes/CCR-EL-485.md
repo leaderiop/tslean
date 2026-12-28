@@ -11,4 +11,4 @@ CCR-EL-485 — T-P6-459 (O9): §7: stdout says how many counterexamples Lean was
 
 ## spec/components/013-tsl-report.md
 
-CCR-EL-485 — T-P6-459 (O9): §7: the gate without an argument requires that `analyze` compared its counterexamples with Lean. An oracle that was unavailable or died there, a translator that threw, and a run that compared none fail step 90, with the functions named. `analyze` alone still ends with 0.
+CCR-EL-485 — T-P6-459 (O9): §7: the gate without an argument requires that `analyze` compared its counterexamples with Lean. An oracle that was unavailable or died there, an answer of Lean that could not be judged, a translator that threw, and a run that compared none fail step 90, with the functions named. `analyze` alone still ends with 0.

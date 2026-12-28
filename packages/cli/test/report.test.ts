@@ -300,10 +300,13 @@ describe("scripts/check-report-claims.mjs <document>", () => {
 
 describe("scripts/check-report-claims.mjs without an argument: `analyze` compared with Lean (T-P6-459)", () => {
   const fixture = join(import.meta.dirname, "fixtures/analyze-lean-replay")
+  /** Answers the first request with a number, and each later one with an error of its own. */
+  const HALF = "let asked = 0; (await import('node:readline')).createInterface({ input: process.stdin }).on('line', () => console.log(JSON.stringify(asked++ === 0 ? { ok: { int: '0' } } : { error: 'no answer' })))"
   it.each([
     ["an oracle that answers", () => join(fixture, "fake-oracle.mjs"), []],
     ["one that dies in `analyze`, which ends with 0", () => put("dies.mjs", "process.exit(1)"), [/^analyze compared nothing with Lean on 2 counterexample\(s\), the oracle died: \S+ wrong$/, /^analyze compared no counterexample with Lean$/]],
     ["one that is not there", () => join(dir, "no-such-oracle"), [/^analyze compared nothing with Lean on 2 counterexample\(s\), the oracle was unavailable \(oracle unavailable: .+\): \S+ wrong$/, /^analyze compared no counterexample with Lean$/]],
+    ["one whose second answer cannot be judged", () => put("half.mjs", HALF), [/^the answer of Lean could not be judged on 1 counterexample\(s\) of analyze, a fault of ts-lean: \S+ wrong$/]],
   ])("%s", { timeout: 60_000 }, (_, oracle, said) => {
     const to = join(dir, "smt-of-the-fixture.json")
     const run = spawnSync(process.execPath, ["--experimental-strip-types", join(import.meta.dirname, "../src/main.ts"), "analyze", "--project", join(fixture, "tsconfig.json"), "--oracle", oracle(), "--out", to], { encoding: "utf8" })
