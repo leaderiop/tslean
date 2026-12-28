@@ -3,7 +3,7 @@ id: T-P6-545
 title: "The checker reports nothing in the sources of a referenced project, and they are extracted"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-a091
 claimed_at: 2026-12-28T18:42Z
 size: M
@@ -17,10 +17,15 @@ touches:
   - "packages/front/test/project-references.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/subset/002-supported-subset-v1.md"
+  - "packages/front/src/project-references.ts"
+  - "packages/front/src/lower/module.ts"
+  - "tests/mutation-scope.test.ts"
+  - ".plan/mutation-scope.json"
+  - "spec/changes/CCR-EL-542.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-542
 ---
 
 # T-P6-545 — The sources of a referenced project are not checked
@@ -78,3 +83,18 @@ It makes no difference whether `include` of the outer project names the file too
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T19:20Z · obj-O1-a091 · claimed → review
+- **Did**: a project with `references` is opened without them, through a configuration in memory that extends the user's one; that one program is checked and extracted. The user's own project is opened beside it and only compared: options, named files, and the file that each import means. New file `packages/front/src/project-references.ts`; `withApi` can show the checker one file that is only in memory. Branch `tsl/O1-referenced-projects`, on T-P6-542.
+- **Why not the referenced project beside it**: with `noUncheckedIndexedAccess` on here and off there, `xs[0]` as a number has no error in the referenced project and is ill-typed in the program that is extracted (a row).
+- **What the user sees**: a wrong type in a referenced source is refused at its place. An import that means another file with the options of the referenced project (`paths`, `moduleSuffixes`, `customConditions`) is `TSL-E003` at the import. Another way of making class fields is `TSL-E002`. A package that is not built is named together with its `tsc -b` command. A tsconfig that only references others, or a reference that cannot be read, is `TSL-E003`.
+- **TS6059 and TS6307**: left out unless the user's own project reports them at the same file; two rows show that they still count there.
+- **Red first**: 18 of the 44 rows fail when the project is opened with its references, the rows of the table among them.
+- **The count (instruction 6)**: no figure of ours changes. No tracked `tsconfig*.json` has `references`, and the per-file configurations of the qadi census extend `tsconfig.base.json`, which has none. On qadi itself (read only): the nine `packages/*/tsconfig.src.json` and `features/tsconfig.json` have no error, the same outcomes, and the same hash of all modules before and after. The two tsconfigs that only list references said "strict must be enabled" and now say what is the matter.
+- **Cost**: median of five on a loaded machine, a generated project: 50 references and 251 files 76 → 137 ms, 200 references and 1,001 files 159 → 415 ms; on qadi 0.4 to 0.9 s more a project (single runs). It includes the checks that were missing. A project without `references` is opened once, as before.
+- **What a project loses**: a referenced project that is imported as a package now counts through its built declaration files, as every package does. Tried with a declaration file that lies: constants, enums, fields and calls from it are refused (`TSL-E213`); only its types are read. A type in a stale file is believed, and no entry of the report says so. That holds for every package today and is not new, but it now holds for these too.
+- **Limits**: how class fields are made is the only option about running that is compared. `module` and `verbatimModuleSyntax` of the referenced project are not: every module's writes count anyway, and the constant on an import cycle is T-P6-543, which should not rest on the outer option alone. A file that comes in by neither an import nor `files` is compared by the lists; no real project is known that gets there (TypeScript reports TS2688 first), so those rows use made-up programs.
+- **Acceptance**: every box but `pnpm check`. The second and third are met in the sense of the decision: a referenced configuration that cannot be read refuses the project and is named; no source can be reported by nobody, because each is asked in the one program.
+- **Evidence**: on 1ecdae921, rebased onto d6991df18: `project-references`, `program-config`, `mutation-scope`, `spec-changes` 124 of 124, tsc 0. The whole front suite ran before the rebase, on 377f8569a: 15,591 of 15,593. The two red: `program-config` (one configuration written by hand in the new test, repaired in 1ecdae921), and the 50,000-field row of `scale-sweep`, over its processor budget because that base had no T-P6-535; on the rebased tree the row passes, and on d6991df18 too. The whole suite was not run again after the rebase.
+- **Not run**: `pnpm check` (left to the sentinel, §9.2); Stryker.
+- **Next**: review by obj-O6.
