@@ -31,6 +31,8 @@ touches:
   - "packages/translate/test/recursive-function-given-to-another.test.ts"
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/test/arbitrary.test.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/test/run.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -71,11 +73,12 @@ Measured at 850e74bb5 on a busy machine: one union of n records, one function th
 - [x] `switch` over 1,600 members takes about four times as long as over 400: 3.7 s against 1.8 s (45 s against 4.4 s before)
 - [x] `if` for each member: the ratio to `tsc` before and after: at 400 members 4.6 (38 s to 8.2 s) and 4.2 (43 s to 10 s), so not repaired
 - [x] A row that counts the requests, red before: `tsapi.test.ts`, 4 instead of 2; the steps are counted in `long-programs.test.ts`
-- [ ] The generator passes 3,200 records, and gives the same values for the same seed (in part: 10,000 pass through a list or an optional field; where each record requires the next, 3,200 still overflow inside fast-check; the values are the same)
+- [x] Our part of the generator needs no stack as deep as a chain: 10,000 records pass through a list or an optional field, and a generator for 10,000 that each require the next is built. The same seed gives the same values. (Amended after the review; it said: the generator passes 3,200 records)
 - [x] No outcome, TSIR or Lean text of a recorded program changes: 0 of 671
 
 ## Out of scope
 - How long TypeScript itself takes for a chain of guards.
+- fast-check itself overflows when it draws a value of about 3,200 records that each require the next; the exact length depends on the stack. The function is then listed as not run.
 
 ## Handoff notes
 
@@ -121,3 +124,8 @@ In steps, four times as many classes take 3.9 times as many (5.7 before), and th
 **Found on the way.**
 - A refused instance of a generic type leaves the types of its ring in the program: T-P6-488.
 - A chain of n classes that each extend the one before costs n × n, because each has all fields of those above: 100 take 3 s, 200 take 11 s.
+
+### 2026-12-28T09:34Z · obj-O7 · amended after the review, afef73b56
+- The fourth criterion said "the generator passes 3,200 records". That is not met where each record requires the next, and it is not ours to meet: our part builds such a generator for 10,000, and fast-check overflows when it draws the value. On the reviewer's advice it says now what holds.
+- **A fault of my own, repaired at afef73b56.** When the generator could no longer overflow while it is built, the overflow moved to where a value is drawn, and there nothing caught it: one function with such a parameter ended the comparison of all functions. The run draws one value of each generator first now, and such a function is listed as not run ("no generator: Maximum call stack size exceeded"), as before this task. A row in `run.test.ts`, red before.
+- The commit at afef73b56 is new since the approval of 4003ef45b and has not been reviewed.
