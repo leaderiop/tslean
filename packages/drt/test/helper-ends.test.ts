@@ -13,7 +13,7 @@ import { runCommand } from "../../../tests/support/run-command.mjs"
 interface Parent {
   readonly pid: number
   readonly stderr: { on(event: "data", listener: (chunk: unknown) => void): void }
-  on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+  on(event: "close", listener: (code: number | null, signal: string | null) => void): void
   kill(signal: "SIGKILL"): boolean
 }
 const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly detached?: boolean; readonly env?: Readonly<Record<string, string | undefined>>; readonly stdio: readonly ["ignore", "ignore", "pipe"] }) => Parent
@@ -60,7 +60,7 @@ function parent(body: string, options: { readonly detached?: boolean; readonly e
   const child = spawn(host.execPath, ["--experimental-strip-types", "--no-warnings", file], { ...options, stdio: ["ignore", "ignore", "pipe"] })
   let errors = ""
   child.stderr.on("data", (chunk) => { errors += String(chunk) })
-  return { child, ended: new Promise((done) => child.on("exit", (code, signal) => done({ code, signal }))), errors: () => errors }
+  return { child, ended: new Promise((done) => child.on("close", (code, signal) => done({ code, signal }))), errors: () => errors }
 }
 
 afterEach(() => {

@@ -32,7 +32,7 @@ declare module "node:child_process" {
     readonly stdin: { write(data: string): boolean; end(): void; on(event: "error", listener: (error: unknown) => void): unknown }
     readonly stdout: DrtReadable
     readonly stderr: DrtReadable
-    on(event: "exit", listener: (code: number | null, signal: string | null) => void): unknown
+    on(event: "exit" | "close", listener: (code: number | null, signal: string | null) => void): unknown
     on(event: "error", listener: (error: Error) => void): unknown
     kill(signal: "SIGKILL"): boolean
   }

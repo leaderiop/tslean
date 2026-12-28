@@ -202,7 +202,7 @@ describe("extractProgram attaches //@ specs (T-PS-12)", () => {
 interface Child {
   readonly pid: number
   kill(signal: string): boolean
-  on(event: "exit", listener: (code: number | null, signal: string | null) => void): unknown
+  on(event: "exit" | "close", listener: (code: number | null, signal: string | null) => void): unknown
 }
 const spawn = (childProcess as unknown as { spawn(cmd: string, args: readonly string[], options: { readonly stdio: "ignore" }): Child }).spawn
 const nodeFs = fs as unknown as { utimesSync(path: string, atime: number, mtime: number): void; symlinkSync(target: string, path: string): void }
@@ -293,7 +293,7 @@ function spawnHost(dir: string, tag: string, source: string): {
   const child = spawnPiped(nodeProcess.execPath, ["--experimental-strip-types", "--no-warnings", script], { stdio: ["ignore", "pipe", "inherit"] })
   let out = ""
   child.stdout.on("data", (chunk) => { out += String(chunk) })
-  const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => child.on("exit", (code, sig) => resolve({ code, signal: sig })))
+  const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => child.on("close", (code, sig) => resolve({ code, signal: sig })))
   return { child, exited, stdout: () => out }
 }
 

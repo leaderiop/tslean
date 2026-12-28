@@ -15,7 +15,7 @@ import { withLean } from "./support/fake-lake.ts"
 interface Parent {
   readonly pid: number
   readonly stderr: { on(event: "data", listener: (chunk: unknown) => void): void }
-  on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+  on(event: "close", listener: (code: number | null, signal: string | null) => void): void
   kill(signal: "SIGKILL"): boolean
 }
 const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly env?: Readonly<Record<string, string>>; readonly stdio: readonly ["ignore", "ignore", "pipe"] }) => Parent
@@ -68,7 +68,7 @@ function parent(args: readonly string[], options: { readonly env?: Readonly<Reco
   const child = spawn(host.execPath, ["--experimental-strip-types", "--no-warnings", ...args], { ...options, stdio: ["ignore", "ignore", "pipe"] })
   let errors = ""
   child.stderr.on("data", (chunk) => { errors += String(chunk) })
-  return { child, ended: new Promise((done) => child.on("exit", (code, signal) => done({ code, signal }))), errors: () => errors }
+  return { child, ended: new Promise((done) => child.on("close", (code, signal) => done({ code, signal }))), errors: () => errors }
 }
 function programOf({ door, adapter }: Door, lake: string, options: string, body: string): string {
   const file = fresh("parent.mjs")

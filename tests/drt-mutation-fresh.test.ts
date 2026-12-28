@@ -82,10 +82,20 @@ const editOf = (root: string, rel: string, edit: (r: Report) => void): void => {
   writeFileSync(join(root, rel), json(report))
 }
 
+/** Check-step 86 on this repository: its exit code and what it said. The check reads every module of the corpus, so the rows about
+ * it share one run (T-P6-532). */
+let ofRepository: Promise<{ code: number; said: string }> | undefined
+const step86 = () => (ofRepository ??= (async () => {
+  const step = (await import("../scripts/check-steps/86-drt-mutation-fresh.mjs")) as { run: () => Promise<number> }
+  const said: string[] = []
+  for (const name of ["log", "error"] as const) vi.spyOn(console, name).mockImplementation((text: string) => { said.push(text) })
+  const code = await step.run()
+  return { code, said: said.join("\n") }
+})())
+
 describe("drt-mutation --check-fresh (T-RUN-07)", () => {
-  it("the committed report of this repository holds for the current mutants and modules (exit 0)", () => {
-    const r = checkFresh(REPO, DEFAULT_OUT, undefined, { scope: "program" })
-    expect({ code: r.code, message: r.message }).toEqual({ code: 0, message: r.message })
+  it("the committed report of this repository holds for the current mutants and modules", async () => {
+    expect((await step86()).said).toMatch(/^drt-mutation: --check-fresh: \.reports\/tsl\/drt\/mutation\.json (is fresh|holds for the current modules)/)
   })
 
   it("the current keys pass on a scratch root", () => {
@@ -213,11 +223,11 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
   })
 
   it("check-step 86 runs --check-fresh on this repository and passes on the committed report", async () => {
-    const step = (await import("../scripts/check-steps/86-drt-mutation-fresh.mjs")) as { title: string; run: () => Promise<number> }
+    const step = (await import("../scripts/check-steps/86-drt-mutation-fresh.mjs")) as { title: string }
     expect(step.title).toMatch(/mutation\.json/)
     expect(step.title).toMatch(/complete, passing, default run/)
-    vi.spyOn(console, "log").mockImplementation(() => {})
-    expect(await step.run()).toBe(0)
+    const { code, said } = await step86()
+    expect(code, said).toBe(0)
   })
 
   it("check-step 86 fails on a stale report and on a missing one (it passes the exit code through)", async () => {

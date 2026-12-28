@@ -52,6 +52,7 @@ import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
 import { processStart } from "./lib/check-slots.mjs"
+import { whenRead } from "./lib/last-words.mjs"
 
 /** Seconds of processor time after which a run counts as one that does not end: this, or ten times the run without a mutant. */
 const MIN_LIMIT = Number(process.env.HAND_MUTANTS_LIMIT ?? 30)
@@ -366,10 +367,10 @@ async function runTests({ root, dir, cached = true, tests, name, limit, started 
   }, 2000)
   const end = await new Promise((resolve) => {
     child.on("error", (error) => resolve(error.message))
-    child.on("exit", (code, signal) => setTimeout(resolve, 20, signal ?? `exit ${code}`)) // its last words are on the way
+    child.on("exit", () => stopGroup(child.pid)) // what the tests left running, which has the pipe too
+    whenRead(child, (code, signal) => resolve(signal ?? `exit ${code}`))
   })
   clearInterval(timer)
-  stopGroup(child.pid) // what the tests left running
   started(0)
   if (stopped !== null) return stopped
   const last = said.trim().split("\n").slice(-3).join(" ")

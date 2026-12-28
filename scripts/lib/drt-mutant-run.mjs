@@ -16,6 +16,7 @@ import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index
 import { CORPUS } from "../../packages/cli/src/pipeline/layout.ts"
 import { outsideDrift } from "../../packages/drt/src/run.ts"
 import { writeRunGoldens } from "./drt-goldens.mjs"
+import { whenRead } from "./last-words.mjs"
 import { leanRunText } from "./lean-run.mjs"
 
 /** The Lean toolchain (D-12 L1: through the port), resolved on first use. */
@@ -103,7 +104,7 @@ export function drtRun(repo, root, dir, modules, args) {
     let log = ""
     child.stdout.on("data", (c) => { log += c })
     child.stderr.on("data", (c) => { log += c })
-    child.on("exit", (code) => {
+    whenRead(child, (code) => {
       let report = null
       try {
         report = JSON.parse(readFileSync(join(out, `${args.profile}.json`), "utf8"))

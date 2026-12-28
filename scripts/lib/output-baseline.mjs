@@ -28,6 +28,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import os from "node:os"
 import path from "node:path"
 import { acquireSlot } from "./check-slots.mjs"
+import { whenRead } from "./last-words.mjs"
 import { prune, readBlob, readResult, sha256, storeDirectory, writeBlob, writeResult } from "./output-store.mjs"
 import { installedPackages } from "./record-key.mjs"
 
@@ -290,8 +291,10 @@ function startWorker({ root, store, temp, children, hangs }) {
     children.delete(child)
     settle(ended)
   }
-  child.on("error", (error) => end(error.message))
-  child.on("exit", (code, signal) => end(`its process ended with ${signal ?? code}: ${said.trim()}`))
+  child.on("error", (error) => {
+    if (child.exitCode === null && child.signalCode === null) end(error.message)
+  })
+  whenRead(child, (code, signal) => end(`its process ended with ${signal ?? code}: ${said.trim()}`))
   child.on("message", (message) => settle(message))
   const answer = () => (ended === null ? new Promise((resolve) => (settle = resolve)) : Promise.resolve(ended))
   const ready = answer()

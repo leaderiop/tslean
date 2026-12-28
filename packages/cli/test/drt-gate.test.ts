@@ -89,7 +89,7 @@ child.stdout.on("data", (chunk) => {
     if (isTarget && mutation === "double") process.stdout.write(line + "\\n")
   }
 })
-child.on("exit", (code) => process.exit(code ?? 1))
+child.on("close", (code) => process.exit(code ?? 1))
 `
 
 /** A module whose worker exits while the runner's final settle of it runs: the settle request itself arms the exit. See the F9 rows. */

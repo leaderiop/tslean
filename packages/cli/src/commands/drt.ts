@@ -519,11 +519,14 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
         errors += chunk
         if (args.verbose) console.error(chunk.trimEnd())
       })
-      child.on("exit", (status: number | null, signal: string | null) => {
-        // Not asked by the signal: on Windows a process that ends itself has the exit code 1 and no signal.
-        const code = leftExitCode(out) ?? status
+      child.on("exit", () => {
         running.delete(child)
         helperEnded(child.pid)
+      })
+      // Not at its exit: the reason for its end can still be in the pipe then (T-P6-532).
+      child.on("close", (status: number | null, signal: string | null) => {
+        // Not asked by the signal: on Windows a process that ends itself has the exit code 1 and no signal.
+        const code = leftExitCode(out) ?? status
         done(code === 0 ? null : `shard ${i}/${args.jobs} ${code === null ? `was ended by ${signal ?? "a signal"}` : `exited with ${code}`}: ${errors.slice(-2000)}`)
       })
     }))

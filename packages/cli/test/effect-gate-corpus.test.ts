@@ -90,7 +90,7 @@ child.stdout.on("data", (chunk) => {
     process.stdout.write((pending.shift() && mutation === "swap" ? swap(line) : line) + "\n")
   }
 })
-child.on("exit", (code) => process.exit(code ?? 1))
+child.on("close", (code) => process.exit(code ?? 1))
 `
 
 /** A module that runs a corpus Effect export and swaps its failure and defect channels (the Node-side mutant). */
