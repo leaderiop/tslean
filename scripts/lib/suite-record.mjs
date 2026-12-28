@@ -137,10 +137,12 @@ export function writeRecord(dir, record) {
   mkdirSync(dir, { recursive: true })
   const temporary = path.join(dir, `.${record.key}.${process.pid}`)
   writeFileSync(temporary, JSON.stringify({ ...record, sum: checksum(record) }))
+  // Times of files are compared with that of the file just written, not with the clock of this process: a recorded test has another date.
+  const now = statSync(temporary).mtimeMs
   renameSync(temporary, path.join(dir, `${record.key}.json`))
   for (const name of readdirSync(dir)) {
     const stat = statSync(path.join(dir, name), { throwIfNoEntry: false })
-    if (stat !== undefined && Date.now() - stat.mtimeMs > MAX_AGE_MS) rmSync(path.join(dir, name), { force: true })
+    if (stat !== undefined && now - stat.mtimeMs > MAX_AGE_MS) rmSync(path.join(dir, name), { force: true })
   }
 }
 
