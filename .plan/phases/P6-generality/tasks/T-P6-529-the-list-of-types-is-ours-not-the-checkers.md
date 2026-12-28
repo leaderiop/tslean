@@ -22,10 +22,11 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "spec/components/009-discriminated-unions.md"
+  - "spec/changes/CCR-EL-529.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-529
 ---
 
 # T-P6-529 — The list of types is ours, not the checker's
