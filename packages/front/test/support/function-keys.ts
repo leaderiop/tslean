@@ -449,7 +449,7 @@ const HARMLESS: Readonly<Record<string, string>> = {
   grid: `const g = JSON.parse(code.slice(0, 0) + "[[1]]") as number[][]; const i = code.length; console.log(g[i]?.[i] === 1)`,
   counted: `const g = JSON.parse(code.slice(0, 0) + '{"a":1}') as { [k: string]: number }; let n = 0; n += (g[at] ?? 0) + 1; if (g[at] ?? code) n++; console.log(n)`,
   ownmoney: `const o = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: { n: number } }; for (const k of Object.keys(o)) o[k]!.n = 0`,
-  countsUp: `const o = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: any }; for (const k of ["a"].concat([])) o[k]!.n += 1`,
+  countsUp: `const o = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: any }; for (const k of ["a"].concat([])) o[k]!.n += k.length`,
   storesASum: `const o = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: any }; for (const k of ["a"].concat([])) o[k]!.n = k.length + 1`,
   storesAText: `const o = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: any }; for (const k of ["a"].concat([])) o[k]!.n = \`\${k}!\``,
   storesATest: `const o = JSON.parse(code.slice(0, 0) + '{"a":{"n":1}}') as { [k: string]: any }; for (const k of ["a"].concat([])) (o[k] as any).n = !k`,
