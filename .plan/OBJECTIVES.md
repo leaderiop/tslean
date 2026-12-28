@@ -139,6 +139,7 @@ Cases:
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
 - T-P6-510 — a process that starts while a run is being ended does not get away (after T-P6-479)
 - T-P6-524 — the daily check judges each record by the runs of its own file, so a real red elsewhere does not switch the reuse off
+- Not a task yet: `MAX_RERUN_FILES` = 6 in `scripts/lib/load-flakes.mjs`. The check of c7b8a4ebf had 8 red files at a load of 75 to 95, so none was judged. The number bounds the time only, since a check is excused only when every failure is a flake. Better than another number, or one that follows the load: a bound on the time of the runs alone, and a verdict on each file that was judged within it
 - T-P6-480 — a changed golden or other data file asks for the checks that read it, not for all of them
 - T-P6-443 — one gate judges several approved branches together and lands them
 - T-P6-509 — The joint gate says in seconds which branch cannot land, and makes no file twice for one tree

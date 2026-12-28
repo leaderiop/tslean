@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - ".plan/PROTOCOL.md"
   - "scripts/lib/load-flakes.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "tests/support/reuse-repository.ts"
@@ -37,9 +38,15 @@ A load flake is excused only when `rerunLoadFlakes` explains EVERY failure of th
 - `endless-cases`: traced again on c7b8a4ebf, it reads exactly the 254 paths and the folder of its record from cd25a3687.
 - `starved-worker`: it reads all of its 239 paths, and in the new run the places where `cat` is looked for. The watcher in `packages/drt/src/helper-watch.ts` starts `cat` only when the process ends before a helper was taken off its list, so it is a matter of a moment at the end of a run. `/usr/bin/cat` is of October, and none of the other places has one. It cannot have made the test red.
 
+## Known limit of the records: a path that is taken only sometimes
+A record lists what the file read in the run that made it. What it reads only sometimes is on the list only when it did so then. `starved-worker` is the example: the places of `cat` are missing in its record, because no helper was left on the list of the watcher when that run ended. A change of such an input is not seen until the daily check, or until a run took that path. This task does not repair it.
+
+## Mutants
+Not run, refused by the safety check. The evidence is the rows, and that the rows for the new behaviour are red with the old code; the reviewer checks by reading that each condition has a row that fails without it.
+
 ## Instructions
 A file that was red is no difference when all of this holds; else the reuse goes off as before:
-1. the load was above the guard of the queue all the time that it ran; an unknown load or time is no such load;
+1. a test of it was red, and the load was above the guard of the queue all the time that its tests ran; an unknown load or time is no such load. The log names the lowest load;
 2. alone, on the same tree, it is green at the first try, with the counts of its record.
 
 A file that was green with other counts, or did not run, is a difference as before. The check stays red for a red test in any case.
