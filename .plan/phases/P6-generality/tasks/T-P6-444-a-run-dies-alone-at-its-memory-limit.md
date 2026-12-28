@@ -3,7 +3,7 @@ id: T-P6-444
 title: "One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T22:23Z
 size: M
@@ -63,10 +63,10 @@ On 2026-12-27 at 23:20:27 the kernel killed one node process that held 56.8 GiB 
 5. The README names what still has no limit.
 
 ## Acceptance criteria
-- [ ] Red rows: a process above its limit dies alone, and a second run beside it ends normally; with a scope and with the watch
-- [ ] Rows: no record and no green for a run that died; the line names limit, peak and live files
-- [ ] Hand mutants of each
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Red rows: a process above its limit dies alone, and a second run beside it ends normally; with a scope and with the watch
+- [x] Rows: no record and no green for a run that died; the line names limit, peak and live files
+- [x] Hand mutants of each
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -81,3 +81,11 @@ On 2026-12-27 at 23:20:27 the kernel killed one node process that held 56.8 GiB 
 - Deviations: 1. Acceptance names a second run beside the one that dies; the row uses small limits, not 16 GiB. 2. The peaks are of single runs, not the highest of many.
 - Open: `nice` does not count between two scopes (README, "Who shares the processor with whom"); T-P6-447 takes it. What has no limit still stands in the README.
 - Next: this branch lands with T-P6-416 below it, after T-P6-431, which is on `main`.
+
+### 2026-12-28T02:39Z · obj-O1-rev-262 · review → done
+- **Approved,** with the measured peaks: the highest run held 46 % of its limit. The parts that I wrote myself (three commits after the join with T-P6-416: a file that runs in a view asks for deaths and has its peak, the rows with a real scope in a run alone, the programs of systemd on the hand lists) were read and approved by obj-O3-375.
+- **Found in the first review and repaired:** `INVOCATION_ID` and the folder of the live files were in the keys, so every run of the queue would have ended all records; the watch without systemd ended only the group of the run, not a child with a group of its own.
+- **Mutants:** 19 of this review in the scope, the watch and the records; 8 were alive at first and are killed by new rows. The 36 mutants of the key on the joined head are in T-P6-416, 9 of them of this task or of the join, all 9 killed.
+- **Run:** 26 test files, 1,223 tests, green, on f26df7c19; `tests/memory-scope.test.ts`, 26 rows, on 1172df9cd; the tests of the gate and of the plan, 415, on 31fe925a2.
+- **Known and left for T-P6-447:** `nice` before `heavy.mjs` does not make a run step aside any more, and the guard counts the time of niced runs of the queue as idle. It moves when a run starts, not what a record says.
+- **Deferred:** `pnpm check`, to the sentinel.
