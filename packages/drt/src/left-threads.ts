@@ -29,6 +29,7 @@ interface Host {
   /** Node 22.15; not on Windows. */
   readonly execve?: (file: string, args: readonly string[], env: Readonly<Record<string, string | undefined>>) => never
   kill(pid: number, signal: "SIGKILL"): unknown
+  exit(code?: number | string | null): never
 }
 const host = process as unknown as Host
 
@@ -64,6 +65,20 @@ export function stopBusy(module: string, worker: Worker, what: string): void {
   worker.unref()
 }
 
+/** How long a worker that does not wait is looked at, in ms: one that has just answered is at its last few instructions. */
+const LOOK_MS = 20
+
+/** Is `worker` running something, now? Its loop counts the time it waits, and this thread can read that without its help: a worker that waits
+ * has waited longer at the second look. Asked before a worker that has no call is stopped: a timer of its module may have started a loop
+ * at any time, and one that waits ends when it is told, so nothing has to be remembered of it. */
+export function atWork(worker: Worker): boolean {
+  const waited = (): number => (worker as unknown as { readonly performance: { eventLoopUtilization(): { readonly idle: number } } }).performance.eventLoopUtilization().idle
+  const [first, since] = [waited(), performance.now()]
+  do if (waited() > first) return false
+  while (performance.now() - since < LOOK_MS)
+  return true
+}
+
 /** Waits until every worker of `module` that was stopped has ended, for each at most `patienceMs` from its stop. Null when there is none;
  * else what is left at the end, or null when they have all ended. */
 export function whenEnded(module: string, patienceMs: number): Promise<string | null> | null {
@@ -83,10 +98,25 @@ export function whenEnded(module: string, patienceMs: number): Promise<string | 
  * ({@link leaveExitCodeIn}). */
 function leave(code: number): void {
   if (left.size === 0) return
-  // The listeners that came after this one have their turn first: they remove files and end processes.
-  const all = host.listeners("exit")
-  for (const listener of all.slice(all.indexOf(leave) + 1)) listener.call(process, code)
-  const status = Number(host.exitCode ?? code)
+  // The listeners that came after this one have their turn first: they remove files and end processes. As in Node, one that throws or that
+  // calls `process.exit` is the last one; Node's own `process.exit` would wait for the threads.
+  host.exit = (asked) => end(Number(asked ?? host.exitCode ?? code))
+  try {
+    const all = host.listeners("exit")
+    for (const listener of all.slice(all.indexOf(leave) + 1)) listener.call(process, code)
+  } catch (failure) {
+    try {
+      writeSync(2, `${failure instanceof Error ? failure.stack ?? failure.message : String(failure)}\n`)
+    } catch {
+      // nobody reads it
+    }
+    end(Number(host.exitCode ?? 1))
+  }
+  end(Number(host.exitCode ?? code))
+}
+
+/** Ends this process with the exit code `status`, whatever its threads do. */
+function end(status: number): never {
   try {
     const env = Object.fromEntries(Object.entries(host.env).filter(([name]) => !name.startsWith("NODE_")))
     host.execve?.(host.execPath, [host.execPath, "-e", `process.exit(${status})`], env)
@@ -105,4 +135,5 @@ function leave(code: number): void {
     // then it ended by the signal, for that process too
   }
   host.kill(host.pid, "SIGKILL")
+  for (;;) { /* until the signal is there */ }
 }

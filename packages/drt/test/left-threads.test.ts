@@ -55,7 +55,7 @@ const runner = (file: string, over: Partial<Parameters<typeof openTsRunner>[1]> 
 }
 const call = (exportName: string): TsCall => ({ exportName, kind: "function", async: false, args: [] })
 const notRun = (what: string): unknown => ({ k: "runner", cause: "unstoppable", message: `not run: ${what} goes on in a thread that did not end within 1500 ms after it was stopped, and nothing more of the module is started beside it` })
-const returned = { k: "returned", value: 1, argsAfter: [], erased: [] }
+const returned = (...argsAfter: readonly unknown[]): unknown => ({ k: "returned", value: 1, argsAfter, erased: [] })
 
 describe("a worker that does not stop", () => {
   it.each(["per-call", "per-module"] as const)("is the last one of its module, and each call after it says so: %s", async (isolation) => {
@@ -70,7 +70,7 @@ describe("a worker that does not stop", () => {
     expect(performance.now() - since).toBeLessThan(1000)
     expect(kept.length).toBe(1)
     // another module is not concerned
-    expect(await runner(module()).run([call("one")])).toEqual([returned])
+    expect(await runner(module()).run([call("one")])).toEqual([returned()])
   })
 
   it("is waited for: when it ends in time the next call runs, and when it ends late the module runs again", async () => {
@@ -83,13 +83,13 @@ describe("a worker that does not stop", () => {
     await new Promise((done) => setTimeout(done, 300))
     expect(early).toBe(false)
     await letGo()
-    expect(await second).toEqual([returned])
+    expect(await second).toEqual([returned()])
 
     keep()
     const late = runner(module())
     expect(await late.run([call("loops"), call("one")])).toEqual([{ k: "timeout", ms: 200 }, notRun("the call of loops")])
     await letGo()
-    expect(await late.run([call("one")])).toEqual([returned])
+    expect(await late.run([call("one")])).toEqual([returned()])
   })
 
   it("may be at the import or at a timer of the module", async () => {
@@ -99,7 +99,7 @@ describe("a worker that does not stop", () => {
     expect(await r.run([call("one")])).toEqual([{ k: "runner", cause: "load-timeout", message: "module did not load within 400 ms" }])
     expect(await r.run([call("one")])).toEqual([notRun("the import of the module")])
     const timer = runner(module("export function arms(): number { setTimeout(() => { for (;;) { /* for ever */ } }, 0); return 1 }\nexport function one(): number { return 1 }\n"), { isolation: "per-call" })
-    expect(await timer.run([call("arms"), call("one")])).toEqual([returned, notRun("a timer or request of the module")])
+    expect(await timer.run([call("arms"), call("one")])).toEqual([returned(), notRun("a timer or request of the module")])
   })
 
   it("does not hold up a runner that is closed while it waits, and leaves the outcome to `close`", async () => {
@@ -125,6 +125,38 @@ describe("a worker that does not stop", () => {
     r.close()
     await cut
     expect(await runner(file).run([call("one")])).toEqual([notRun("a call of the module")])
+  })
+})
+
+describe("a worker without a call", () => {
+  // The loop begins when nobody waits for the module any more: after the last reply and its settle.
+  const LATE = "export function arms(ms: number): number { setTimeout(() => { for (;;) { /* for ever */ } }, ms); return 1 }\nexport function one(): number { return 1 }\n"
+  it("that a timer of the module has put to work is remembered when its runner is closed", async () => {
+    keep()
+    const file = module(LATE)
+    const r = runner(file, { timeoutMs: 5000, settleMs: 50 })
+    expect(await r.run([{ ...call("arms"), args: [600] }])).toEqual([returned(600)])
+    await r.settle()
+    await new Promise((done) => setTimeout(done, 1500))
+    r.close()
+    expect(await runner(file).run([call("one")])).toEqual([notRun("a timer or request of the module")])
+  })
+
+  it("that never waits after its last reply is remembered when the next call gets a worker of its own", async () => {
+    keep()
+    const r = runner(module(`export function spins(): number { const f = (): void => { setImmediate(f) }; f(); return 1 }\nexport function one(): number { return 1 }\n`), { isolation: "per-call", timeoutMs: 5000, settleMs: 50 })
+    expect(await r.run([call("spins"), call("one")])).toEqual([returned(), notRun("a timer or request of the module")])
+  })
+
+  it("that waits is told to stop and not remembered: the next one starts at once", async () => {
+    keep()
+    const file = module()
+    const r = runner(file, { isolation: "per-call" })
+    expect(await r.run([call("one"), call("one")])).toEqual([returned(), returned()])
+    const shared = runner(file)
+    await shared.run([call("one")])
+    shared.close()
+    expect(await runner(file).run([call("one")])).toEqual([returned()])
   })
 })
 
@@ -203,10 +235,14 @@ describe("the process ends", { timeout: 120_000 }, () => {
     expect(readFileSync(mark, "utf8")).toBe(String(code))
   })
 
-  it.concurrent("by itself when the thread did end: nothing is left, so nothing is done", async () => {
+  it.concurrent("by itself when the thread did end, also right after a runner whose worker waited is closed: nothing is left, so nothing is done", async () => {
     const old = join(dir, "oldest.cjs")
     writeFileSync(old, "delete process.execve\n")
-    const { out, err, ...end } = await ends("await new Promise((d) => setTimeout(d, 3000))\nprocess.exit(3)", ["--require", old], { stops: true })
+    const { out, err, ...end } = await ends(`await new Promise((d) => setTimeout(d, 3000))
+const healthy = openTsRunner(${JSON.stringify(module())}, { timeoutMs: 5000, isolation: "per-module" })
+await healthy.run([{ exportName: "one", kind: "function", async: false, args: [] }])
+healthy.close()
+process.exit(3)`, ["--require", old], { stops: true })
     expect([end, out, err]).toEqual([{ code: 3, signal: null }, "", ""])
   })
 
@@ -215,6 +251,15 @@ describe("the process ends", { timeout: 120_000 }, () => {
     writeFileSync(loaded, `if (require("node:worker_threads").isMainThread) require("node:fs").appendFileSync(${JSON.stringify(mark)}, "loaded ")\n`)
     const { err, ...end } = await ends("process.exit(3)", [], { env: { NODE_OPTIONS: `--require ${loaded}` } })
     expect([end.code, err, readFileSync(mark, "utf8")]).toEqual([3, "", "loaded "])
+  })
+
+  it.concurrent.each([
+    ["process.exit(6)", 6, ""],
+    ["process.exitCode = 7; process.exit()", 7, ""],
+    ['throw new Error("late")', 3, "Error: late"],
+  ])("as in Node when a later exit listener does `%s`: with that exit code, and without the listeners after it", async (does, code, said) => {
+    const { out, err, ...end } = await ends(`process.on("exit", () => { ${does} })\nprocess.on("exit", () => { process.stdout.write("another") })\nprocess.exit(3)`)
+    expect([end, out, err.split("\n")[0]]).toEqual([{ code, signal: null }, "", said])
   })
 
   it.concurrent("leaves its exit code in the file that was named, after every exit listener, and only when it cannot end with it", async () => {

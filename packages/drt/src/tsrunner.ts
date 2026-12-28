@@ -6,7 +6,7 @@ import type { JsErrorInfo } from "./compare.ts"
 import { holdCompileCache, releaseCompileCache } from "./compile-cache.ts"
 import { judgeCase } from "./given-time.ts"
 import { EFFECT_WORKER_SOURCE } from "./effect.ts"
-import { stopBusy, whenEnded } from "./left-threads.ts"
+import { atWork, stopBusy, whenEnded } from "./left-threads.ts"
 import type { EffectCall, EffectExit, EffectOutcome, PortCall } from "./effect.ts"
 
 export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectServices, LayerRef, PortCall, PortStub, StubReply } from "./effect.ts"
@@ -684,7 +684,7 @@ class Runner implements TsRunner {
         if (head.id >= 0) this.lastReplied = head.id
         this.queue.shift()
         head.done(outcome)
-        if (this.perCall) this.recycle()
+        if (this.perCall) this.recycle(this.beside())
         else {
           this.sendHead()
           this.armTimer()
@@ -823,6 +823,11 @@ class Runner implements TsRunner {
     // One turn of the host's loop: a reply the worker posted before this answer is read before the call is judged.
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
     return given
+  }
+
+  /** What a worker without a call is at (`undefined` when it waits): something of the module's own that began after the last reply. */
+  private beside(): string | undefined {
+    return this.worker !== null && atWork(this.worker) ? "a timer or request of the module" : undefined
   }
 
   /** `busy`: what the worker is stopped at, when it did not end that itself. */
@@ -982,7 +987,7 @@ class Runner implements TsRunner {
   close(): void {
     this.closed = true
     try {
-      this.failAll({ k: "runner", cause: "died", message: "the runner was closed" }, this.queue.length > 0 ? "a call of the module" : undefined)
+      this.failAll({ k: "runner", cause: "died", message: "the runner was closed" }, this.queue.length > 0 ? "a call of the module" : this.beside())
       releaseCompileCache(this)
     } catch {
       // closing never throws
