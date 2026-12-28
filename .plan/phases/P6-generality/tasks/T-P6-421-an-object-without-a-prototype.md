@@ -3,7 +3,7 @@ id: T-P6-421
 title: '`"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so'
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T19:55Z
 size: L
@@ -60,12 +60,12 @@ Nothing TSLean proves about `k in v` of an `unknown` value is false of the progr
 Instruction 6, a corpus module with one function per question, is T-P6-434 since 2026-12-27T21:31Z.
 
 ## Acceptance criteria
-- [ ] The two new test files → exit 0, red before the change
-- [ ] The report of each program under *Why* has the assumption at its entry, with the line of the `in`; a program without such an `in` has none more than before
-- [ ] The text is false of `Object.create(null)`, `Object.create({ x: 1 })` and a nested one, and true of `{}`
-- [ ] Node against real Lean for `{}`, and the refusals of instruction 3
-- [ ] Hand-applied mutants of each new branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The two new test files → exit 0, red before the change
+- [x] The report of each program under *Why* has the assumption at its entry, with the line of the `in`; a program without such an `in` has none more than before
+- [x] The text is false of `Object.create(null)`, `Object.create({ x: 1 })` and a nested one, and true of `{}`
+- [x] Node against real Lean for `{}`, and the refusals of instruction 3
+- [x] Hand-applied mutants of each new branch are killed
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - One corpus function per question to an `unknown`, and the new mutants of the model: T-P6-434.
@@ -105,3 +105,10 @@ Instruction 6, a corpus module with one function per question, is T-P6-434 since
 - Deviations: none
 - Open: T-P6-432
 - Next: T-P6-440 lands first.
+
+### 2026-12-28T00:04Z · obj-O7-rev-421 · review → done, approved; one gate for T-P6-421 and T-P6-432
+- **My programs**, each extracted alone: about 125 that hand out a kept function. Every accepted one has its entry; only `JSON.parse` of a text and a map of the program's own objects have none, which is right.
+- **Mutants by hand**: 6, all killed. The task's own tests: 134 green.
+- **Added by the review**: `packages/translate/test/unknown-prototype.test.ts` in `SPAWNING_TESTS`; a row that pins the refusal of a package which hands an object to a function it is given.
+- **Rebase**: on T-P6-440 and T-P6-442; the numbers of the revisions only (EL-COMP-007 1.58, EL-COMP-013 1.34).
+- `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).

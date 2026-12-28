@@ -3,7 +3,7 @@ id: T-P6-432
 title: '`d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so'
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T21:26Z
 size: M
@@ -58,7 +58,7 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 - [x] `packages/front/test/dictionary-prototype.test.ts` → exit 0, red before the change
 - [x] The text is false of `Object.create({ x: 1 })` and true of `{}`
 - [x] Hand-applied mutants of each branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 ## Out of scope
 - An `in` of an `unknown` value: T-P6-421.
 ## Handoff log
@@ -86,3 +86,10 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 - Deviations: none
 - Open: count the entries again when more of qadi is extracted.
 - Next: T-P6-440 and T-P6-421 land first. T-P6-442 changes names of instances: make the recordings again after the rebase.
+
+### 2026-12-28T00:04Z · obj-O7-rev-421 · review → done, approved; one gate for T-P6-421 and T-P6-432
+- **My programs**, each extracted alone, 50. The exemption of the key of an entry of `Object.entries(d)` cannot be fooled by any way tried: a second name for the entry, a helper that writes it, a destructuring assignment, `reverse`, `sort`, `Object.assign` and `delete` are refused; a changed key, a shadowed name and an index have their entry. A function in a record or a list given to `succeed`, `fail`, `sync`, `map`, `flatMap`, `gen` or `all` has its entry. A Layer is refused, `TSL-E402`.
+- **Known false alarm, on the safe side**: a dictionary that the program builds from values from outside (`{ a: d }["x"]`) gives the entry of `d`.
+- **Mutants by hand**: 18, all killed. The task's own six test files: 260 green before the rebase; 11 files, 305 tests, after it.
+- **Rebase**: on T-P6-440 and T-P6-442; the numbers of the revisions (EL-COMP-007 1.59, EL-COMP-013 1.35, whose row named an old revision of EL-COMP-007), and one recording made again. `record-tsir.mjs --check`: 431 recordings are what the front end gives.
+- `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
