@@ -51,7 +51,7 @@ interface R { readonly f?: "a" }
 | `R & P & Q` | accepted | accepted |
 | `R & Q & P` | accepted | TSL-E108 |
 
-The message is `conflicting types for property f` each time. In 1,000 random modules with two or three members, 19 differed between one order and its reverse.
+The message is `conflicting types for property f` each time. In 1,000 random modules with two or three members, 20 differed between one order and its reverse.
 
 ## The likely place (read, not tried)
 `mapIntersection` in `packages/front/src/types/map-type.ts` merges the members one after the other, and `narrowerField` (T-P6-438) keeps one of two fields whole: its type and whether it may be absent. In the refused orders the first two members that meet have the narrower type in the field that may be absent, so neither field holds alone. The third member, which has both, comes too late.
