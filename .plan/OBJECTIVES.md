@@ -118,6 +118,7 @@ Cases:
 - T-P6-481 — opening a project does not fetch the syntax trees of the library, which nobody reads
 - T-P6-482 — a full temporary folder is named before a check starts, and never looks like a red test
 - T-P6-483 — a command that hangs in a test ends red: each blocking call has a limit, and a guard refuses a bare one
+- T-P6-485 — what the questions cost that an extraction asks the checker again; a memo only where it is worth it and the answer is proved the same
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
 - T-P6-480 — a changed golden or other data file asks for the checks that read it, not for all of them

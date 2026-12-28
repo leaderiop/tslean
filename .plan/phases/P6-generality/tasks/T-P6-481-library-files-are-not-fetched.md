@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/project.ts"
   - "packages/front/test/project-opening.test.ts"
+  - "scripts/record-tsir.mjs"
 kpis: []
 adrs: []
 evidence: []
@@ -35,6 +36,9 @@ The checker answers by NAME whether a file is a library's (`getSourceFileMetadat
 1. Ask by name first; fetch only what is left.
 2. The whole result of the extraction (program, outcomes, errors, advisories) is equal to the one before, for every fixture project of the front end and the projects of the corpus.
 3. A test that fails when a library file is fetched that nobody asked for.
+
+4. The same in `scripts/record-tsir.mjs` (`loadedFiles`), which fetches each library file only to ask whether it is one.
+5. Say what could rely on the fetch: global augmentations, `lib` references, merged declarations. The recorded programs and qadi as one program give the same bytes, the same refusals, the same order. The reviewer is a868d9042a7000864; it lands alone, because it changes the product.
 
 ## Acceptance criteria
 - [ ] Instruction 2, with the number of projects
