@@ -101,3 +101,26 @@ Over 201 fixture projects of the front end, 1,008,128 requests went to the check
 - **Tried, not committed:** the scan of `trust.ts` with one request for each file. 6,527 requests in place of 8,357; our thread 263 ms for 291, the checker 210 for 240: about 11 % of the processor time of both. Programs and outcomes are the same for the 41 targets of the sweep. In 2 files the request panicked and the scan went node by node.
 - **Next:** that scan; then `module-init.ts`, where 87 % of the questions were asked before; then the stack of a recurring fault. A large program is to be measured too.
 - Not measured: how much of the repeated questions a memory would spare here after T-P6-484.
+
+### 2026-12-28T16:41Z · obj-O3-rev-409 · the first batch is built; which repeated answers are equal; a design for review, no code of it yet
+**Built** (branch `tsl/T-P6-485-asked-once`, 8aef3073a): the scan of `trust.ts` gets the types of a file with one request. The panic fixture makes 6,528 requests, 8,357 before (the count of 2026-12-28T14:45Z).
+- `withTypesAhead` of the adapter fetches them, and `typeAt` takes each answer once, inside `contain`. So the probe is called at each node as before, at the same line of `trust.ts`, and the sweep needs no change. When the one request panics, each node is asked for alone.
+- Rows in `trust-one-question.test.ts`: the same scan as node by node; one request, in the order of the walk; a panic planted at each read costs that node alone; a request that panics; an answer is given once. Green, with `empty-tuple`, `sibling-declarators`, `src-memo-order` and `tsapi`. Not run yet: the `lower-panic` files and the comparison of the recorded programs. Not timed.
+
+**Which questions are asked again.** In `module-init.ts` it is one kind, `getSymbolAtLocation`: 896 requests in the panic fixture, 768 of them asked before. A name is asked for once to learn whether it is global, and at once again for its symbol.
+
+**Which answers are equal.** All 215 fixture projects with a `tsconfig.json` at their top, one extraction each, by the place of the asked node; the 40 places with the most repeats:
+
+| | asked | asked before | another answer |
+| --- | --- | --- | --- |
+| the name of a member (`x.name`) | 29,853 | 23,020 | 24 |
+| all other places | 227,246 | 168,115 | 0 |
+
+The three that were looked at differ in the id of the symbol or in its `checkFlags`: the checker makes the symbol of a member on demand. A plain name is looked up in the tables of declarations, which are complete when the project is open. That is the reason why it should be equal; it is **not yet checked against the source of the checker**, and the comparison alone is no proof.
+
+**Design, for review before it is built:**
+1. `symbolAt` keeps its answer for an identifier that is an expression of its own or the name of a declaration, by a list of the places that may be kept. The name of a member, of a property in a literal or a pattern, of an import or export, and every place not on the list is asked for each time.
+2. It lives as long as one opening of a project. The order inside `contain` is: probe, then memory, then checker. A panic keeps nothing.
+3. The third kind of fault of instruction 6: the first asking of a question fails, and so does each later read of the same question, wherever it is. The probe gets the question for that.
+4. **Question to the reviewer:** one such fault for each question would add hundreds of runs to a target. I propose one for each place of the code that asks first, as the recurring faults are chosen today, and all questions of that place in one full run by hand before the landing.
+5. The gain is measured in the quiet time. Under about 5 % of the processor time of an extraction of a large program the memory is not built in, and the batch lands alone.
