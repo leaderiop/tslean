@@ -25,6 +25,7 @@ import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
+import { fieldsDefined } from "../compiler-options.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
 import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
@@ -2253,13 +2254,9 @@ function lowerClassConstructor(
   return lowerFunctionLike(ctx, node, `${name}.constructor`, rel, undefined, exported, undefined, { body, result: { k: "ref", decl: typeId } })
 }
 
-/** Whether the program defines class fields (ECMA-262 class fields, `useDefineForClassFields`): its explicit value, else
- * `true` from the target ES2022 on (TypeScript's default); `undefined` when the options set neither (T-P6-09). */
+/** Whether the program defines class fields (`fieldsDefined` of its options). */
 export function classFieldsDefined(program: { getCompilerOptions(): object }): boolean | undefined {
-  const options = program.getCompilerOptions() as { readonly useDefineForClassFields?: boolean; readonly target?: number }
-  if (options.useDefineForClassFields !== undefined) return options.useDefineForClassFields
-  // ScriptTarget.ES2022 is 9.
-  return options.target !== undefined && options.target >= 9 ? true : undefined
+  return fieldsDefined(program.getCompilerOptions())
 }
 
 /** `this.<name> = <value>;` as a statement of its own (no compound operator, no element key, no parentheses): the

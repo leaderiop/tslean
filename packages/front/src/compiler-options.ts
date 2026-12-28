@@ -76,15 +76,24 @@ export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = table([
      resolveJsonModule resolvePackageJsonExports resolvePackageJsonImports rootDirs typeRoots types`,
     { class: "modelled", where: "`withProject` in project.ts: the program holds the files that the checker found with it, and a result is about those files; that Node can load another one is T-P6-546" },
   ],
-  ["disableSourceOfProjectReferenceRedirect", { class: "modelled", where: "chooses between the sources and the declarations of a referenced project; that nobody checks those sources is T-P6-545" }],
+  ["disableSourceOfProjectReferenceRedirect", { class: "modelled", where: "chooses between the sources and the declarations of a referenced project; a project with references is opened without them, so both are read as the import names them (`compareWithOwn` in project-references.ts)" }],
   // What the compiler makes of the source.
-  ["target useDefineForClassFields", { class: "modelled", where: "`classFieldsDefined` in lower/module.ts" }],
+  ["target useDefineForClassFields", { class: "modelled", where: "`fieldsDefined` below, read by `classFieldsDefined` in lower/module.ts" }],
   ["experimentalDecorators emitDecoratorMetadata", { class: "modelled", where: "a class with a decorator is refused, of either kind (TSL-E242)" }],
   ["jsx jsxFactory jsxFragmentFactory jsxImportSource reactNamespace", { class: "modelled", where: "a JSX expression is refused (TSL-E214)" }],
   ["module verbatimModuleSyntax", { class: "modelled", where: "decide which modules start and in what order: the writes of every module of the program count, started or not (TSL-E217, TSL-E244); a constant read on an import cycle is T-P6-543" }],
   ["allowSyntheticDefaultImports esModuleInterop", { class: "neutral", where: "always on in TypeScript 7, which refuses to switch them off (TSL-E001)" }],
   ["baseUrl downlevelIteration outFile", { class: "refused", byTypeScript: true }],
 ])
+
+/** Whether these options define class fields (ECMA-262 class fields, `useDefineForClassFields`): the explicit value, else
+ * `true` from the target ES2022 on (TypeScript's default); `undefined` when the options set neither (T-P6-09). */
+export function fieldsDefined(options: object): boolean | undefined {
+  const { useDefineForClassFields, target } = options as { readonly useDefineForClassFields?: boolean; readonly target?: number }
+  if (useDefineForClassFields !== undefined) return useDefineForClassFields
+  // ScriptTarget.ES2022 is 9.
+  return target !== undefined && target >= 9 ? true : undefined
+}
 
 export interface OptionProblem {
   readonly message: string

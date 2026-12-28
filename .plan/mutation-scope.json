@@ -30,6 +30,7 @@
     "packages/front/src/ownership/local.ts",
     "packages/front/src/ownership/params.ts",
     "packages/front/src/ownership/realm.ts",
+    "packages/front/src/project-references.ts",
     "packages/front/src/registry/effect.ts",
     "packages/front/src/registry/index.ts",
     "packages/front/src/specs.ts",

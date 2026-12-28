@@ -82,12 +82,15 @@ import {
 } from "typescript/unstable/sync"
 import type {
   Checker as TsChecker,
+  CompilerOptions,
   Program,
+  Project,
   Signature,
   Symbol as TsSymbol,
   Type,
   TypeParameter,
 } from "typescript/unstable/sync"
+import type { FileSystem } from "typescript/unstable/fs"
 import { NodeFlags, SyntaxKind } from "typescript/unstable/ast"
 import type { CallExpression, Expression, Node, SourceFile, TupleTypeNode, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
@@ -1008,12 +1011,33 @@ export interface OpenedProject {
   readonly program: Program
   readonly adapter: CheckerAdapter
   readonly rootFiles: ReadonlyArray<string>
+  /** What each import of a file means, in the order of the text (`import`, `export … from`, `import()`, an import type);
+   * `undefined` when the program does not hold the file. */
+  importTargets(fileName: string): ReadonlyArray<ImportTarget> | undefined
 }
 
-/** One live API session (valid inside `withApi`): the only thing it offers is opening a project, as an `OpenedProject`. */
+/** One import: its text, its place, and the file (or the ambient declarations) that the checker found; without `target` it found none. */
+export interface ImportTarget {
+  readonly text: string
+  readonly pos: number
+  readonly end: number
+  readonly target?: string
+}
+
+/** A configuration that was read and not opened. */
+export interface ParsedConfig {
+  readonly options: CompilerOptions
+  readonly fileNames: ReadonlyArray<string>
+}
+
+/** One live API session (valid inside `withApi`): it opens projects, each as an `OpenedProject`, and reads a configuration. */
 export interface ApiSession {
   /** `undefined` when TypeScript opened no project for `tsconfig`. */
   openProject(tsconfig: string): OpenedProject | undefined
+  /** Two projects that are compared; `undefined` when TypeScript did not open one of them. */
+  openTwo(first: string, second: string): readonly [OpenedProject, OpenedProject] | undefined
+  /** Only in a session with a file in memory; `undefined` when TypeScript cannot read `tsconfig`. */
+  parseConfig(tsconfig: string): ParsedConfig | undefined
 }
 
 /** How much the checker's heap may grow, in percent of what is live, before Go's runtime cleans it again (Go's default is 100):
@@ -1057,27 +1081,70 @@ const newChecker = (cwd: string): CheckerProcess => {
 /** Start the checker process with {@link CHECKER_GOGC}, unless the caller has set `GOGC` (an empty value included). The API has
  * no option for the environment of the process, which is copied from ours inside the constructor: the variable is set for that
  * one synchronous call only, and removed also when the start throws. */
-function startChecker(cwd: string): CheckerProcess {
-  if (process.env.GOGC !== undefined) return newChecker(cwd)
+function startChecker(cwd: string): CheckerProcess
+function startChecker<A>(cwd: string, start: (cwd: string) => A): A
+function startChecker(cwd: string, start: (cwd: string) => CheckerProcess = newChecker): CheckerProcess {
+  if (process.env.GOGC !== undefined) return start(cwd)
   process.env.GOGC = CHECKER_GOGC
   try {
-    return newChecker(cwd)
+    return start(cwd)
   } finally {
     delete process.env.GOGC
   }
 }
 
-/** Run one synchronous unit of checker work and release tsgo on every exit path. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
-export function withApi<A>(cwd: string, use: (session: ApiSession) => A): A {
-  const api = startChecker(cwd)
+/** The file system with one file more, which is only in memory. */
+const overlay = ([path, text]: readonly [path: string, text: string]): FileSystem => ({
+  readFile: (name) => (name === path ? text : undefined),
+  fileExists: (name) => (name === path ? true : undefined),
+})
+
+function openedProject(project: Project): OpenedProject {
+  // Where the file system does not tell the cases apart, a declaration has its path in lower case.
+  let names: ReadonlyMap<string, string> | undefined
+  const nameOf = (path: string): string => {
+    names ??= new Map(project.program.getSourceFileNames().flatMap((name) => [[name.toLowerCase(), name], [name, name]] as const))
+    return names.get(path) ?? path
+  }
+  return {
+    program: project.program,
+    adapter: checkerAdapter(project.checker),
+    rootFiles: project.rootFiles,
+    importTargets(fileName) {
+      const file = project.program.getSourceFile(fileName)
+      if (file === undefined) return undefined
+      const imports = [...file.imports]
+      const symbols = imports.length === 0 ? [] : project.checker.getSymbolAtLocation(imports)
+      return imports.map((node, index): ImportTarget => {
+        const declarations = symbols[index]?.declarations ?? []
+        // An augmentation of the module declares it too, from another file.
+        const module = declarations.find((declaration) => declaration.kind === SyntaxKind.SourceFile)
+        const target = module !== undefined ? nameOf(module.path) : declarations.map((declaration) => declaration.path).join(", ")
+        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }) }
+      })
+    },
+  }
+}
+
+/** Run one synchronous unit of checker work and release tsgo on every exit path. With `inMemory` the checker sees one file more than there is. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
+export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemory?: readonly [path: string, text: string]): A {
+  // Only a project with references needs the second, which no test replaces.
+  const withFile = inMemory === undefined ? undefined : startChecker(cwd, (at) => new API({ cwd: at, fs: overlay(inMemory) }))
+  const api = withFile ?? startChecker(cwd)
   try {
     return use({
       openProject(tsconfig) {
         const snapshot = api.updateSnapshot({ openProjects: [tsconfig] })
         const project = snapshot.getProject(tsconfig) ?? snapshot.getProjects()[0]
         if (project === undefined) return undefined
-        return { program: project.program, adapter: checkerAdapter(project.checker), rootFiles: project.rootFiles }
+        return openedProject(project)
       },
+      openTwo(first, second) {
+        const snapshot = api.updateSnapshot({ openProjects: [first, second] })
+        const [one, two] = [snapshot.getProject(first), snapshot.getProject(second)]
+        return one === undefined || two === undefined ? undefined : [openedProject(one), openedProject(two)]
+      },
+      parseConfig: (tsconfig) => contain(() => withFile?.parseConfigFile(tsconfig), undefined),
     })
   } finally {
     api.close()

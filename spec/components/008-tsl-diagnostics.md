@@ -89,8 +89,33 @@ root is refused with `TSL-E005` located at the project config, before any span i
 built; the message names each offending file relative to the root's parent (at
 most five, then a count). Default-library and `node_modules` files are not
 project sources and are not refused. A `tsconfig.json` TypeScript cannot open
-is `TSL-E003`. Neither refusal is an internal error: `extractProgram` returns a
+is `TSL-E003`, and so are the three cases of a project with `references` below. Neither refusal is an internal error: `extractProgram` returns a
 program with no modules and the located diagnostic, and the CLI exits 2.
+
+TypeScript reports no error in the sources of a project that is named in
+`references`: it puts them in the place of the declaration files and leaves
+their check to their own project. The loader MUST check the program that it
+extracts, so it opens a project with `references` without them, through a
+configuration that exists only in memory, lies beside the user's one and extends
+it. Every source of a referenced project is then checked with the options of the
+project that is extracted. The user's own project is opened too, for comparison:
+
+- The options, the files that are named, and the file that each import means
+  must be the same, else the project is refused with `TSL-E003`: at the import
+  when it means another file with the options of the referenced project. The
+  declaration file that the referenced project writes for a source counts as
+  that source.
+- A referenced project that is imported as a package counts through its built
+  declaration files, as every other package does: its types are read, and its
+  values are not in the program. When it is not built, the message says so and
+  the hint gives the `tsc -b` command (`TSL-E001`).
+- `TS6059` and `TS6307`, which are about where output goes, count only when the
+  user's own project has them. Every other diagnostic of either project counts.
+- When a referenced project whose sources are in the program makes class fields
+  in another way (`target`, `useDefineForClassFields`), the project is refused
+  with `TSL-E002`.
+- A referenced configuration that cannot be read, and a `tsconfig.json` with
+  `references` and no files of its own, are `TSL-E003`.
 
 A source file whose syntax nests deeper than 256 levels below the file node is refused with `TSL-E006`, located at the first node past the bound, before the checker or any pass reads it: the passes recurse on syntax, so a deeper source overflows the stack, and the native checker needs cubic time on it. The refusal is of the project, as `TSL-E005` is, and the CLI exits 2; the message counts the other files that nest past the bound. The deepest file of the qadi core nests 44 levels, and a generated ladder of 80 `else if` branches (about 250 levels) is still read.
 
@@ -99,8 +124,8 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
 | `TSL-E001` | loader | The file has an error-category TypeScript diagnostic. | `Type 'string' is not assignable to type 'number'.` | Fix every error-category TypeScript diagnostic before extraction. |
-| `TSL-E002` | loader | A required compiler option is missing or disabled: `strict` is off, or `strict` is on and a strict-family option is turned off (one diagnostic per such option, naming it); or `noCheck` is on, which switches the checker off for every file; or `noLib` or `libReplacement` is on, which replaces the standard library's declarations; or `noResolve` is on or `noUncheckedSideEffectImports` is off, which hides a file that was not read; or `preserveSymlinks` is on; or an option is set that ts-lean does not know. | `strict must be enabled.` / `<option> is turned off, but ts-lean requires every option strict enables.` | Enable `strict` and remove every `<option>: false` of the strict family and the option that the message names from `tsconfig.json`. |
-| `TSL-E003` | loader | The selected `tsconfig.json` is missing or invalid. | `Cannot read tsconfig.json.` | Pass an existing, valid `tsconfig.json` file. |
+| `TSL-E002` | loader | A required compiler option is missing or disabled: `strict` is off, or `strict` is on and a strict-family option is turned off (one diagnostic per such option, naming it); or `noCheck` is on, which switches the checker off for every file; or `noLib` or `libReplacement` is on, which replaces the standard library's declarations; or `noResolve` is on or `noUncheckedSideEffectImports` is off, which hides a file that was not read; or `preserveSymlinks` is on; or an option is set that ts-lean does not know; or a referenced project makes class fields in another way. | `strict must be enabled.` / `<option> is turned off, but ts-lean requires every option strict enables.` | Enable `strict` and remove every `<option>: false` of the strict family and the option that the message names from `tsconfig.json`. |
+| `TSL-E003` | loader | The selected `tsconfig.json` is missing or invalid; or it has `references`, and one of them cannot be read, it has no files of its own, or an import means another file without them. | `Cannot read tsconfig.json.` | Pass an existing, valid `tsconfig.json` file. |
 | `TSL-E004` | loader | A requested file is outside the selected TypeScript project. | `src/example.ts is not included by the project.` | Include the file in the selected project or select its owning `tsconfig.json`. |
 | `TSL-E005` | loader | The project's configuration or a source file of its graph lies outside the repository root: the `tsconfig.json` itself, an `include` or `files` entry, or a relative or `paths`-mapped import. Library and `node_modules` files are not project sources. | `Project source outside the repository root: shared/a.ts (named by the tsconfig include or files)` | Select a `tsconfig.json` in a directory that contains every source file of the project, or keep the project's include, files, paths and imports inside its own directory. |
 | `TSL-E006` | loader | A source file of the project nests syntax deeper than the front reads (256 levels below the file): a long call chain, a left-nested sum or string concatenation, deeply parenthesised or nested array, object or function literals, an `else if` ladder, deeply nested generic types. The refusal is of the project, located at the first node past the bound. | `Source nested deeper than 256 levels at index.ts:1:293` | Name intermediate results with `const` bindings, or split a long chain, sum, ladder or literal into steps. |

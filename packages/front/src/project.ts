@@ -5,6 +5,15 @@ import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
 import { optionProblems } from "./compiler-options.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
+import {
+  compareWithOwn,
+  configWithoutReferences,
+  mayHaveReferences,
+  reconciledDiagnostics,
+  referencedProjects,
+  type NotBuilt,
+  type ReferenceProblem,
+} from "./project-references.ts"
 import { relativeToRoot } from "./span.ts"
 import {
   DiagnosticCategory,
@@ -384,6 +393,25 @@ function collectProjectDiagnostics(
   return diagnostics
 }
 
+/** A problem of `project-references.ts`, at the import that it is about, or at the tsconfig. */
+function referenceError(problem: ReferenceProblem, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+  const { at, code, message, hint } = problem
+  const span = at === undefined ? configSpan(tsconfig, repoRoot) : positionSpan({ fileName: at.file, pos: at.pos, end: at.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig)
+  return { code, category: "error", message, span, hint }
+}
+
+/** What TypeScript says of an import whose project is not built, with what to do about it. */
+function notBuiltError(error: ProjectError, diagnostic: TypeScriptDiagnostic, notBuilt: ReadonlyArray<NotBuilt>, repoRoot: string): ProjectError {
+  const found = notBuilt.find(({ file, pos }) => file === diagnostic.fileName && pos === diagnostic.pos)
+  if (found === undefined) return error
+  const project = relativeToRoot(slash(found.project), slash(repoRoot)) ?? fromRootParent(found.project, repoRoot)
+  return {
+    ...error,
+    message: `Referenced project is not built: this import needs the declaration files of ${project}, and they are not there (TS${diagnostic.code}).`,
+    hint: `Build the referenced projects first: tsc -b ${project}`,
+  }
+}
+
 /**
  * Open, diagnose, and synchronously use a project while all checker handles are live.
  * API-backed values reachable from `loaded` must not escape `use`.
@@ -402,9 +430,11 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     })
   }
 
+  // Without its references: the checker reports nothing in the sources of a referenced project (`project-references.ts`).
+  const inMemory = mayHaveReferences(tsconfig) ? configWithoutReferences(tsconfig) : undefined
   return withApi(repoRoot, (session) => {
     const openStarted = performance.now()
-    const opened = session.openProject(tsconfig)
+    const [own, opened] = inMemory === undefined ? [undefined, session.openProject(tsconfig)] : (session.openTwo(tsconfig, inMemory[0]) ?? [])
     if (opened === undefined) {
       throw new ProjectRefusal({
         code: "TSL-E003",
@@ -412,6 +442,25 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         message: `Invalid TypeScript project configuration: TypeScript did not open ${fromRootParent(tsconfig, repoRoot)}`,
         span: configSpan(tsconfig, repoRoot),
         hint: "Pass an existing, valid tsconfig.json file.",
+      })
+    }
+    const projects = own === undefined ? [] : referencedProjects(session, tsconfig)
+    if ("unreadable" in projects) {
+      throw new ProjectRefusal({
+        code: "TSL-E003",
+        category: "error",
+        message: `Invalid TypeScript project configuration: the project has references, and ${fromRootParent(projects.unreadable, repoRoot)} cannot be read`,
+        span: configSpan(tsconfig, repoRoot),
+        hint: "Name an existing, valid tsconfig.json file in each entry of references.",
+      })
+    }
+    if (projects.length > 0 && opened.rootFiles.length === 0) {
+      throw new ProjectRefusal({
+        code: "TSL-E003",
+        category: "error",
+        message: `Project without files of its own: the tsconfig only references ${projects.map((project) => fromRootParent(project.tsconfig, repoRoot)).join(", ")}`,
+        span: configSpan(tsconfig, repoRoot),
+        hint: "Pass the tsconfig.json of one of the referenced projects.",
       })
     }
     const programOpenMs = performance.now() - openStarted
@@ -436,7 +485,11 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     if (tooDeep.length > 0) throw new ProjectRefusal(nestingRefusal(tooDeep))
 
     const diagnosticsStarted = performance.now()
-    const partitioned = partitionDiagnostics(collectProjectDiagnostics(program, sourceFiles))
+    const reported = collectProjectDiagnostics(program, sourceFiles)
+    const { problems, notBuilt } = own === undefined
+      ? { problems: [], notBuilt: [] }
+      : compareWithOwn(own, opened, projects, sourceFiles, (path) => fromRootParent(path, repoRoot))
+    const partitioned = partitionDiagnostics(own === undefined ? reported : reconciledDiagnostics(own.program, reported, inMemory![0]))
     const diagnosticsMs = performance.now() - diagnosticsStarted
     const outside = outsideRootFiles(sourceFiles, opened.rootFiles, repoRoot)
     const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
@@ -453,7 +506,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...optionErrors(options, tsconfig, repoRoot),
         ...javaScriptErrors,
         ...uncheckedSources,
-        ...partitioned.errors.map((diagnostic) => errorFromTypeScript(diagnostic, program, repoRoot, tsconfig)),
+        ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
+        ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>
         advisoryFromTypeScript(diagnostic, program, repoRoot, tsconfig),
@@ -462,5 +516,5 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       timings: { programOpenMs, diagnosticsMs },
     }
     return use(loaded)
-  })
+  }, inMemory)
 }
