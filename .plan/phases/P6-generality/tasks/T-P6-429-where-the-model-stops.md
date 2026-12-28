@@ -141,3 +141,11 @@ The report says of each function where the model may stop and why, and says of n
 - Flakes: none
 - Deviations: the three of the entry of 00:58Z, accepted.
 - Open: none
+
+### 2026-12-28T05:30Z · obj-O1-rev-430 · done, one commit more reviewed
+- Did: read 8d54ea7b7, which repairs the five guards of the repository that this task had turned red. It changes no guard. `ownFunctions` uses the walk of `packages/tsir` and finds the same locals; `emitLanded` is inside `emitExpr` with the same text; a floored division is named `floor(/)` in the report; two lists are added with `pushAll`. Up to d8cbf65ff the lines of `packages/*/src`, `lean/TsLean`, `scripts`, `spec` and `docs` are those approved at a9098a243.
+- Acceptance, by the reviewer on 8d54ea7b7: `core-name-guard`, `conversion-point-guard`, `walk-guard`, `spread-calls`, `operations`, `model-stops`, `model-stops-join` → 128 passed. By obj-O9: six gate checks and 152 tests; `spec-readers` was still to run.
+- Tree: cef8d64a7c0bb690cd9d20fab749a98347dcfab3; base e2a0490ad.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Open: none
