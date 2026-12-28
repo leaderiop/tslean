@@ -190,6 +190,7 @@ describe("a module of Node that runs a text or loads a file reaches the state of
   it.each([
     ["require", { name: "", body: `require("inspector")` }],
     ["getBuiltinModule by its own name", { name: "", top: `import { getBuiltinModule } from "node:process"`, body: `getBuiltinModule("node:repl")` }],
+    ["the name of native code", { name: "", body: `process.getBuiltinModule("node:ffi")` }],
     ["a name in a const", { name: "", body: `const n = "node:inspector"; await import(n)` }],
   ] as const)("a debugger asked for by %s refuses the whole program", async (_, row) => {
     expect(await codesOf(directory(row), "v:a.ts#limit")).toBe("refused TSL-E248")
