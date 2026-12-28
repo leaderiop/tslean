@@ -368,20 +368,22 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
   it("an alias that hides `undefined` in an optional key is refused, and a panic reading its members fails loudly (TSL-E216, T-CHK-04)", async () => {
     await exprFixture(({ ctx, lowerByName, findNode }) => {
       expect(lowerByName("aliasOptMerge")).toMatchObject({ code: "TSL-E216" })
-      // A native panic in the union's `getTypes` while the written type of the key is read: the
+      // A native panic in the union's `isUnionType` while the written type of the key is read: the
       // adapter contains it as `[type]`, which would read as "no member is undefined".
+      // (Not in its `getTypes`: the adapter keeps the members of a union that it has read, T-P6-484.)
       const union = ctx.adapter.typeAt(findNode("MaybeNum", SyntaxKind.Identifier))
-      const prototype = Object.getPrototypeOf(union) as { getTypes: (this: unknown) => unknown }
-      const original = prototype.getTypes
-      prototype.getTypes = function (this: unknown) {
+      const prototype = Object.getPrototypeOf(union) as { isUnionType: (this: unknown) => unknown }
+      const original = prototype.isUnionType
+      prototype.isUnionType = function (this: unknown) {
         if (wholeStack().includes("typeNodeMayBeUndefined")) throw new Error("injected checker panic")
         return original.call(this)
       }
       try {
         expect(() => lowerByName("aliasOptMerge")).toThrow(/checker panicked/)
       } finally {
-        prototype.getTypes = original
+        prototype.isUnionType = original
       }
+      expect(lowerByName("aliasOptMerge")).toMatchObject({ code: "TSL-E216" })
     })
   })
 
