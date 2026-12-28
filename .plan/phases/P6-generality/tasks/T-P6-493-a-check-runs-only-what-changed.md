@@ -43,6 +43,7 @@ touches:
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/step-child.mjs"
   - "scripts/lib/step-lanes.mjs"
+  - "scripts/lib/suite-record.mjs"
   - "scripts/lib/test-record-clock.mjs"
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
