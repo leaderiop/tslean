@@ -16,6 +16,7 @@ import { o4, o5, o6, readCfg, readTab, cfg, tab } from "../src/r8.ts"
 import { hasC, lenB } from "../src/s03.ts"
 import { gap, twice, voidCb, readCfgN, cfg as cfgN } from "../src/s11.ts"
 import { K, makesWriter, readGiven, readK, readL, readMade, readPart, writesGiven, writesList, writesPart, writeX } from "../src/t441.ts"
+import { anInner, Dearer, Priced, readGetter, readInherited, readInner, readMake, readReplaced, readTwice, replaces } from "../src/t466.ts"
 import { leak, za, zb, zc, zd, ze, zg, zh, zi, zj, zn } from "../src/z1.ts"
 import { y4, y5, y6, y7, y8, y9, y10, y11, y12 } from "../src/z2.ts"
 
@@ -23,6 +24,20 @@ const PURE = "(fun _ => pure ())"
 const text = (s: string): string => `(TsLean.JsString.ofString ${JSON.stringify(s)})`
 /** Calls `f`, writes, then waits for the result. */
 const meanwhile = async <T>(result: Promise<T>, write: () => void): Promise<T> => { write(); return await result }
+
+/** Defines a member of a class anew, runs, and puts back what was there. */
+function replaced(on: object, name: string, by: PropertyDescriptor, run: () => unknown): unknown {
+  const was = Object.getOwnPropertyDescriptor(on, name)
+  Object.defineProperty(on, name, { configurable: true, ...by })
+  try {
+    return run()
+  } finally {
+    if (was === undefined) Reflect.deleteProperty(on, name)
+    else Object.defineProperty(on, name, was)
+  }
+}
+const two = (): number => 2
+const notWritten = (name: string): NonNullable<Call["breaks"]> => ({ assumption: `a:unwritten.${name}.`, says: /no code outside the program is assumed to write it, its prototype or a class that extends it/ })
 
 export const CALLS: readonly Call[] = [
   { file: "h08.ts", name: "h08cb", lean: `{ v := .int 1 } ${PURE}`, breaks: { assumption: "a:unwritten.h08cb.", says: /is read here after `f`, whose body.*no code outside this declaration writes it/ }, node: () => { const o = { v: 1 }; return h08cb(o, () => { o.v = 7 }) } },
@@ -67,6 +82,12 @@ export const CALLS: readonly Call[] = [
   { file: "t441.ts", name: "readPart", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`writesPart` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.x = 1; writesPart({ p: K }); return readPart() } },
   { file: "t441.ts", name: "readGiven", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`writesGiven` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.x = 1; writesGiven(() => K); return readGiven() } },
   { file: "t441.ts", name: "readL", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`writesList` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.l.length = 1; writesList(K.l); return readL() } },
+  { file: "t466.ts", name: "readMake", args: [], breaks: notWritten("Priced"), node: () => replaced(Priced, "make", { value: two }, readMake) },
+  { file: "t466.ts", name: "readTwice", args: [], breaks: notWritten("Priced"), node: () => replaced(Priced, "make", { value: two }, readTwice) },
+  { file: "t466.ts", name: "readInherited", args: [], breaks: notWritten("Priced"), node: () => replaced(Dearer, "make", { value: two }, readInherited) },
+  { file: "t466.ts", name: "readInner", args: [], breaks: notWritten("Inner"), node: () => replaced(anInner().constructor, "make", { value: two }, readInner) },
+  { file: "t466.ts", name: "readGetter", args: [], breaks: notWritten("Inner"), node: () => replaced(Object.getPrototypeOf(anInner()) as object, "g", { get: two }, readGetter) },
+  { file: "t466.ts", name: "readReplaced", args: [], breaks: { assumption: "a:unwritten.Priced.", says: /In the program, the code that is not verified is assumed not to write it either.*`replaces` \([^ ]*t466\.ts:\d+\)/ }, node: () => replaced(Priced, "make", { value: Priced.make, writable: true }, () => { replaces(Priced); return readReplaced() }) },
   { file: "s03.ts", name: "hasC", args: [{ a: 0, c: undefined }], node: () => hasC({ a: 0, c: undefined }) },
   { file: "s03.ts", name: "lenB", args: [{ b: "s" }], node: () => lenB({ b: "s" }) },
   { file: "n01.ts", name: "chainIndex", args: [{ a: [] }], node: () => chainIndex({ a: [] }) },

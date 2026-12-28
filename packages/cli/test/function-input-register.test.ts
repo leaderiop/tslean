@@ -50,6 +50,10 @@ const SOURCE = [
   "export function askOne<T>(x: T, v: unknown): boolean { return [x].length > 0 && asks(v) }",
   "export const askNumber = (v: unknown): boolean => askOne(1, v)",
   "export const askString = (v: unknown): boolean => askOne(\"a\", v)",
+  // T-P6-466: a class, whose members code outside can replace.
+  "export class Meter { readonly n: number; constructor(n: number) { this.n = n } static unit(): number { return 1 } static two(): number { return 2 } }",
+  "export const readMeter = (): number => Meter.unit()",
+  "export const buildMeter = (): number => new Meter(1).n",
   "",
 ].join("\n")
 
@@ -60,7 +64,7 @@ type Report = {
 }
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
 /** What a declaration of the probes reaches. */
-const REACHES: Readonly<Record<string, string>> = { caller: "viaFn", readCfg: "cfg", callsTwice: "twice", asksDictionary: "asks" }
+const REACHES: Readonly<Record<string, string>> = { caller: "viaFn", readCfg: "cfg", callsTwice: "twice", asksDictionary: "asks", readMeter: "Meter.unit", buildMeter: "Meter.constructor" }
 const id = (name: string): string => `v:input.ts#${name}`
 let dir = ""
 let report: Report
@@ -93,7 +97,7 @@ beforeAll(async () => {
       kernel: { ok: true, checked: 3, error: null },
       decls: modules.flatMap((m) => [...m.functions, ...m.constants].map((f) => ({ lean: lean(f.name), present: true, deps: f.name in REACHES ? [lean(REACHES[f.name]!)] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } }))),
       hypotheses: [],
-      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
+      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary", "readMeter", "buildMeter"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
     },
   } as unknown as Parameters<typeof assembleReport>[0], steps) as Report
 }, 120_000)
@@ -123,6 +127,13 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     expect(unwritten("callsTwice")).toEqual(["a:unwritten.twice.1"])
     expect(unwritten("plain")).toEqual([])
     expect(report.assumptions.find((a) => a.id === "a:unwritten.cfg.1")).toMatchObject({ kind: "external", level: "ASSUMED", scope: "declaration", decls: [id("cfg")] })
+  })
+
+  it("a theorem that reaches a member of a class lists that code outside does not write the class, and one that only builds an instance does not (T-P6-466)", () => {
+    const unwritten = (name: string): readonly string[] => report.theorems.find((t) => t.name === `TsLeanProofs.Probe.${name}`)!.assumptions.filter((a) => a.startsWith("a:unwritten."))
+    expect(unwritten("readMeter")).toEqual(["a:unwritten.Meter.1"])
+    expect(unwritten("buildMeter")).toEqual([])
+    expect(report.assumptions.find((a) => a.id === "a:unwritten.Meter.1")).toMatchObject({ kind: "external", level: "ASSUMED", scope: "declaration", decls: [id("Meter.two"), id("Meter.unit")] })
   })
 
   it("a theorem lists what the prototype of a value from outside must be: of its own, and of a declaration it reaches (T-P6-421)", () => {

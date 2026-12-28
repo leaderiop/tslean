@@ -5,8 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.466 |
+> | Revision       | 1.467 |
 > | Effective Date | 2026-10-07 |
+> | Change History | 1.467 (2026-12-28): CCR-EL-493 — T-P6-466 (EL-COMP-007 revision 1.62 §9; EL-COMP-013 revision 1.40 §3): a class that code outside can reach is state, as a module constant is, and has the entry `a:unwritten.<class>.1`. |
 > | Change History | 1.466 (2026-12-28): CCR-EL-470 — T-P6-439 (EL-COMP-013 revision 1.39 §4): the report of `ts-lean verify` reads the fixtures that deviate from their origin in `fixtures/DEVIATIONS.md`, a file of their own, so a new row in `fixtures/README.md` runs no test of the report again. |
 > | Change History | 1.465 (2026-12-28): CCR-EL-477 — T-P6-429 (ADR-EL-008; EL-COMP-013 revision 1.38 §2.2): `ts-lean verify` says of each function where the model may stop and why. `x / 2` has no answer in Lean at 0.5, its row said `possible` as every row did, and the printed text said nothing. A function or service that a caller supplies, by a parameter or later through the result, may stop too, and is named where it is called; a type that cannot be followed gives no answer (`stops` is `null`), never "cannot stop". |
 > | Change History | 1.464 (2026-12-28): CCR-EL-482 — T-P6-455 (soundness; TSL-S2; EL-COMP-005 revision 1.52 §2.1): a key is known by its value in the source, never by its type; any other can be every name. |

@@ -156,14 +156,13 @@ const WRITTEN: Readonly<Record<string, string>> = {
   assignedTo: IMPORTED,
   tossed: "`tosses` throws it",
   byClass: gives("Keeper.give"),
-  byHidden: gives("Hidden.give"),
   saved: "`savesConst` hands it to code the program does not show",
 }
 
 /** Every other declaration: what it reads too late is its own, or nothing that anyone can write. */
 const NONE = [
   "add", "afterMade", "answersFromInner", "answersIts", "answersNumber", "applies", "before", "bornAfter", "bornThenGiven", "bothLeave",
-  "bothRefs", "Box.constructor", "Box.now", "calledHere", "callsGen", "callsGen0", "copied", "copiedMap", "copiedPair", "countdown",
+  "bothRefs", "Box.constructor", "Box.now", "byHidden", "calledHere", "callsGen", "callsGen0", "copied", "copiedMap", "copiedPair", "countdown",
   "countsDown", "destr", "effectLeak", "either", "fixedList", "fixedLists", "folds", "foldsTwice", "foldTwice", "frozen", "frozenNums",
   "genLeak", "getterOfCopy", "givesCounted", "givesFunction", "givesLiteral", "givesNumber", "got", "gotDirect", "handed", "handedThen",
   "Hidden.constructor", "Hidden.give", "inner", "inOrder", "keep", "Keeper.constructor", "Keeper.give", "keepIn", "leak", "leakInside",

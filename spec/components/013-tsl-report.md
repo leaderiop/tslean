@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.39 |
+> | Revision | 1.40 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.40 (2026-12-28): CCR-EL-493 — T-P6-466 (soundness; TSL-S2; EL-COMP-007 revision 1.62): §3 *A value is as it was when it is read again* has the entry of a class, `a:unwritten.<class>.1`. |
 > | Change History | 1.39 (2026-12-28): CCR-EL-470 — T-P6-439: §4: the `fixture-deviation` rows are read from `fixtures/DEVIATIONS.md`, which holds nothing else, and no longer from the provenance table of `fixtures/README.md`. `check-plan` refuses such a row anywhere else under `fixtures/`, a row there that the report would pass over, and a missing file. The entry keeps its id, its statement and its theorems; `source.file` and the file named in the statement change. |
 > | Change History | 1.38 (2026-12-28): CCR-EL-477 — T-P6-429 (ADR-EL-008): §2.2 is new: a function that the model may stop lists the places and the reasons (`stops`), and its printed line shows them; every other built function cannot be stopped. The old `modelFault` followed types and so was `possible` for every function. A function that a caller supplies, in a parameter or through the result, counts as a place (`given`); a declaration that was not judged has `stops` `null`. `b:model-fault` stands when a function may stop, with or without a theorem, and the `numberInput` entry says which numbers the model holds. |
 > | Change History | 1.37 (2026-12-28): CCR-EL-481 — T-P6-454 (soundness of what the report states): §3 *Hypotheses*, *Assumptions elsewhere in a statement*: every opaque constant that a statement reaches is named, and it counts as assumed unless it is certainly only mentioned. The theorems were true in Lean; what the report said they rest on was not: an assumption inside a definition of the statement, the type of an input or the conclusion was left out, and one beside a mention of an input, or on an opaque of `TsLean` through a definition of `TsLean`, was called a premise. A hypothesis on an input that reaches an external was a premise by rule, because it "holds of the model whatever the external returns"; that was wrong: it holds only for some answers of the external |
@@ -616,7 +617,9 @@ passes `o` and `f`. The front end records one `external` assumption,
 have run, and one for each module constant such code can write; EL-COMP-007 §9
 (*A value read after code outside*) has the rule. The note names the value, what
 ran before the read, and what must not happen; that of a module constant names the functions of the program that are not verified and could
-write it, apart from the code outside. Differential testing cannot test
+write it, apart from the code outside. A class that such code can reach
+has one entry as well, `a:unwritten.<class>.1`, since a client can replace its members (T-P6-466): it is of every member
+of the class but its construction, so a claim lists it when it reaches one. Differential testing cannot test
 it: no case writes a value while the function runs.
 
 **What the prototype of a value decides (T-P6-421, T-P6-432).** `k in v` of a value typed `unknown` finds what the prototype

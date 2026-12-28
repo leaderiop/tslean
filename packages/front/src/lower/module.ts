@@ -2130,7 +2130,7 @@ function lowerClassConstructor(
     // declaration order before the body runs, so the instance's keys are in the record's order. Otherwise a field is
     // created by its initialiser or its assignment, in the order `order` records; where the options do not say which, the
     // two orders must agree.
-    if (classFieldsDefined(ctx) !== true && order.some((key, index) => key !== shape.fields[index]!.key)) {
+    if (classFieldsDefined(ctx.program) !== true && order.some((key, index) => key !== shape.fields[index]!.key)) {
       return refused(node, `defines its fields in the order ${order.join(", ")}, not their declaration order ${shape.fields.map((f) => f.key).join(", ")}: where class fields are not defined (\`useDefineForClassFields\` off, or a target before ES2022), the instance's keys follow the definitions, not the record`)
     }
     const at = span(ctx, node)
@@ -2146,8 +2146,8 @@ function lowerClassConstructor(
 
 /** Whether the program defines class fields (ECMA-262 class fields, `useDefineForClassFields`): its explicit value, else
  * `true` from the target ES2022 on (TypeScript's default); `undefined` when the options set neither (T-P6-09). */
-function classFieldsDefined(ctx: LowerContext): boolean | undefined {
-  const options = ctx.program.getCompilerOptions() as { readonly useDefineForClassFields?: boolean; readonly target?: number }
+export function classFieldsDefined(program: { getCompilerOptions(): object }): boolean | undefined {
+  const options = program.getCompilerOptions() as { readonly useDefineForClassFields?: boolean; readonly target?: number }
   if (options.useDefineForClassFields !== undefined) return options.useDefineForClassFields
   // ScriptTarget.ES2022 is 9.
   return options.target !== undefined && options.target >= 9 ? true : undefined

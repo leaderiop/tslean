@@ -79,8 +79,13 @@ export class Reach {
       if ("body" in decl) this.#stmts(decl.body, { decl, scope, body: decl.body })
       else this.#visit(decl.value, this.#constant(decl.id), { decl, scope, body: decl.value })
     }
-    for (const id of byName) {
-      const decl = decls.get(id)!
+    this.open(byName)
+  }
+
+  /** Code outside reaches these declarations too, by a name or through a class it has. */
+  open(ids: Iterable<string>): void {
+    for (const id of ids) {
+      const decl = this.#decls.get(id)!
       if ("body" in decl) this.#anyone(decl, this.#out)
       else this.#constant(id).add({ to: this.#out, body: null, how: gives(decl) })
     }
@@ -95,6 +100,11 @@ export class Reach {
   /** How code outside gets the object of a module constant, or `undefined` when nothing gives it away. */
   constant(id: string): string | undefined {
     return this.#ends(this.#constant(id)).find((end) => end.to === this.#out)?.how
+  }
+
+  /** How code outside gets what a function of the program answers, or `undefined`. */
+  answer(body: Body): string | undefined {
+    return this.#ends(this.#answer(body)).find((end) => end.to === this.#out)?.how
   }
 
   /** How the object of a local that `body` built gets out, or `undefined`. */

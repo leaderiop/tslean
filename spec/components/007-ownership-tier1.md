@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.61 |
+> | Revision | 1.62 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.62 (2026-12-28): CCR-EL-493 — T-P6-466 (soundness; TSL-S2; EL-COMP-013 revision 1.40) adds to §9 *A class of the program*: a class that code outside can reach has the entry `a:unwritten.<class>.1`, since a client can replace a member that the program calls (`m.C.make = () => 2`), and says what is assumed of a construction. A member of a class that nobody outside reaches counts no longer as called from outside. |
 > | Change History | 1.61 (2026-12-27): CCR-EL-472 — T-P6-441 (soundness; TSL-S2) adds to §9 *A module constant*: the entry of a constant names each function of the program that is not verified and can write it. It spoke only of code outside the program, so a client that calls `w(K)` made a proven claim false and broke no word of the report. |
 > | Change History | 1.60 (2026-12-27): CCR-EL-468 — T-P6-432 (soundness; TSL-S2; EL-COMP-013 revision 1.35) §10 *The prototype of a value from outside*: a read by key of a dictionary (`d[k]`, `d.x`) counts beside the `in`, in the same entry `a:prototype.<name>.<n>`. `d["x"] ?? 0` was proven `0` of a dictionary without the own key `x`, with no entry, and Node answers `1` for `Object.create({ x: 1 })`. Nothing more is refused. |
 > | Change History | 1.59 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-013 revision 1.34) adds to §10 *The prototype of a value from outside*: each value that comes into the program and can get to an `in` of an `unknown` value is a located `external` assumption, `a:prototype.<name>.<n>`. The report named none, and `Object.create(null)` broke the claim. Nothing more is refused. |
@@ -1202,6 +1203,28 @@ write of it, and refuses it. Nor for one that no type-valid code can write: a pr
 cannot be written, a literal under `Object.freeze` all the way down. (A `readonly` tuple has one: the TSIR does not say which tuples
 are.) A `readonly` property is no such promise, since TypeScript
 assigns `{ readonly v: number }` to `{ v: number }`.
+
+*A class of the program.* A class is an object too, and its members can be replaced: `m.C.make = () => 2` changes what
+`read = () => C.make()` answers. A class of which the program has a static method, a method or a getter has one entry,
+`a:unwritten.<class>.1`, when code outside can reach it (T-P6-466): no such code is assumed to write the class, its prototype or a class that
+extends it. The entry has the second sentence of a constant, which names the refused code of the program that a client can hand the class to. A theorem
+about a declaration that calls a member lists it, in any number of calls. Code outside reaches a class
+
+- by its name: its module exports it, in any form, or is a script; a refused declaration or a refused member mentions it, or a refused member
+  uses `this`; the module uses it as a value;
+- through an instance, by `constructor`: one leaves the program (*What keeps a value*), in an answer, a call, a constant or a `throw`;
+- through a class that extends it, which has it as its prototype; and a class is changed where one that it extends is.
+
+A class that none of these reaches has no entry, and its members count as called by the program alone.
+
+A construction `new C(…)` runs the constructor that the source shows, whatever was written: an imported name cannot be bound anew, and a derived
+class has no construction in the model. The fields are defined on the instance, so nothing on the prototype changes them. Where the build
+does not define class fields (`useDefineForClassFields` is off, or not known to be on), `this.v = v` is a write that a setter of `v` on the prototype gets: such a
+construction has an entry of its own, `a:unwritten.<class>.constructor.<n>`.
+
+The other objects that a client can write are refused where they are read, so they need no entry: a static field, a static getter, an enum, a namespace and
+`instanceof` of a program's class (`TSL-E213`), a method of an instance (`TSL-E213`) unless a member of the class calls it, a property of a function and a function in an object literal
+(`TSL-E214`; a constant has its entry). A `const enum` is no object.
 
 *What keeps a value.* Code outside the program is held to reach an object unless every use of it is one of these:
 

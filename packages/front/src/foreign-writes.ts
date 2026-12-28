@@ -17,6 +17,7 @@ import { exprParts, idName, placeExprs, pushAll, typeTable, walkExpr, walkStmts,
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
 import { baseOfPlace, Reach, type Given } from "./foreign-reach.ts"
+import type { ClassesOf } from "./ownership/callers.ts"
 import type { UnverifiedWriters } from "./lower/module-init.ts"
 import { valueShape, writeCallOf } from "./value-sources.ts"
 
@@ -118,23 +119,32 @@ const placeOf = (e: TsirExpr): string => `${e.span.start}:${e.span.end}`
 export type ReachedByName = (decl: Decl, kept: readonly Decl[]) => string | undefined
 
 /** The assumptions of `program`, by module path. */
-export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters): ReadonlyMap<string, readonly Assumption[]> {
-  const analysis = new Analysis(program, library, reachedByName)
+export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters, classesOf: ClassesOf = () => undefined): ReadonlyMap<string, readonly Assumption[]> {
+  const analysis = new Analysis(program, library, reachedByName, classesOf)
   const shared = analysis.sharedConstants()
-  const unverified = shared.size === 0 ? { writers: [], whole: true } : notVerified()
-  // The entry of the first constant names every writer, so that no other has to.
+  const classes = analysis.sharedClasses()
+  const assigned = new Map(classes.flatMap((c) => (c.assigned && c.built !== undefined ? [[c.built.id, c]] : [])))
+  const unverified = shared.size === 0 && !classes.some((c) => c.called) ? { writers: [], whole: true } : notVerified()
+  // The first entry of a constant or a class names every writer, so that no other has to.
   let namesAll: string | undefined
   const out = new Map<string, readonly Assumption[]>()
   for (const module of program.modules) {
     const found: Assumption[] = []
+    for (const { path, name, span, how, called } of classes) {
+      if (path !== module.path || !called) continue
+      found.push({ id: `${UNWRITTEN_PREFIX}${name}.1`, k: "external", span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the class \`${name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}. One write (\`${name}.m = f\`, \`${name}.prototype.m = f\`) breaks every claim about a declaration that calls a member of it` })
+      namesAll ??= `the class \`${name}\` in ${module.path}`
+    }
     for (const decl of [...module.functions, ...module.constants]) {
       const notes = analysis.summary(decl).found.map(({ root, span, after }) => ({
         span,
         note: `no write from outside (EL-COMP-007 §9, ASSUMED): ${root.label} is read here after ${after.what} (line ${after.line}); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about this declaration`,
       }))
+      const built = assigned.get(decl.id as TsirFunction["id"])
+      if (built !== undefined) notes.push({ span: decl.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the build does not define class fields, so \`this.v = v\` here is a write that a setter of the prototype gets, and ${built.how}: no code is assumed to define a member of \`${built.name}.prototype\` that has the name of a field` })
       const how = shared.get(decl.id)
       if (how !== undefined) notes.push({ span: decl.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the module constant \`${decl.name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}. One write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` })
-      if (how !== undefined) namesAll ??= `\`${decl.name}\` in ${module.path}`
+      if (how !== undefined) namesAll ??= `the module constant \`${decl.name}\` in ${module.path}`
       notes.forEach(({ span, note }, i) => found.push({ id: `${UNWRITTEN_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note }))
     }
     if (found.length > 0) out.set(module.path, found)
@@ -145,17 +155,17 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
 /** So many writers are named in an entry at most, but in the first. */
 const MOST_NAMED = 10
 
-/** What the code of the program that is not verified must not do with a module constant of `module` (T-P6-441): one sentence on every
+/** What the code of the program that is not verified must not do with a module constant or a class of `module` (T-P6-441): one sentence on every
  * such code, about the write and not about a call, since a client can hand it the value inside another one, or through a function; and
  * each writer by name and place. The functions that are verified write nothing they are given (TSL-E313, TSL-E314). Those of the
- * constant's own module come first. `namesAll`: the constant whose entry names every one, or `undefined` in that entry itself. */
+ * constant's own module come first. `namesAll`: what the entry that names every one is of, or `undefined` in that entry itself. */
 function writersNote({ writers, whole }: UnverifiedWriters, module: string, namesAll: string | undefined): string {
   const others = whole ? "" : "; the modules that were not extracted are assumed not to write it either"
   if (writers.length === 0) return `no code that is not verified writes what it is given${others}`
   const sorted = [...writers.filter((w) => w.file === module), ...writers.filter((w) => w.file !== module)]
   const named = (namesAll === undefined ? sorted : sorted.slice(0, MOST_NAMED)).map(({ names, file, line }) => `${names.length === 0 ? "code without a name" : names.map((name) => `\`${name}\``).join(" and ")} (${file}:${line})`)
   const more = writers.length - named.length
-  const rest = more === 0 ? "" : `, and ${more} more, which the entry of the module constant ${namesAll} names`
+  const rest = more === 0 ? "" : `, and ${more} more, which the entry of ${namesAll} names`
   return `the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: ${named.join(", ")}${rest}${others}`
 }
 
@@ -168,6 +178,38 @@ class TooDeep extends Error {
     super(`the summary of ${decl.id} is needed`)
     this.decl = decl
   }
+}
+
+/** A class of which the program has members. `how`: how code outside has it, once that is known. */
+interface ProgramClass {
+  readonly path: string
+  readonly name: string
+  readonly span: SourceSpan
+  readonly members: readonly TsirFunction[]
+  /** The function that builds an instance. */
+  readonly built: TsirFunction | undefined
+  readonly assigned: boolean
+  how: string | undefined
+}
+
+/** The front end names a member `C.make`, and nothing else of a program has a name with a dot. */
+function classesOfModule(module: TsirProgram["modules"][number], classesOf: ClassesOf): readonly ProgramClass[] {
+  const kept = [...module.functions, ...module.constants]
+  const byClass = new Map<string, TsirFunction[]>()
+  for (const fn of module.functions) {
+    const dot = fn.name.indexOf(".")
+    if (dot < 0) continue
+    const name = fn.name.slice(0, dot)
+    const members = byClass.get(name)
+    if (members === undefined) byClass.set(name, [fn])
+    else members.push(fn)
+  }
+  return [...byClass].flatMap(([name, members]) => {
+    const reach = classesOf(module.path, name, kept)
+    if (reach === undefined) return []
+    const span = module.types.find((type) => type.name === name)?.span ?? members[0]!.span
+    return [{ path: module.path, name, span, members, built: members.find((member) => member.name === `${name}.constructor`), ...reach }]
+  })
 }
 
 /** What the declarations of a program share. */
@@ -186,8 +228,9 @@ class Analysis {
   /** The declarations code outside the program reaches by their name, with how. */
   readonly #byName = new Map<string, string>()
   readonly #reach: Reach
+  readonly #classes: readonly ProgramClass[]
 
-  constructor(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName) {
+  constructor(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, classesOf: ClassesOf) {
     this.library = library
     this.origins = functionSources(program, library)
     const types: TsirTypeDecl[] = []
@@ -199,11 +242,22 @@ class Analysis {
       for (const decl of kept) this.#decls.set(decl.id, decl)
     }
     this.#types = typeTable(types)
+    this.#classes = program.modules.flatMap((module) => classesOfModule(module, classesOf))
+    const members = new Set(this.#classes.flatMap((c) => c.members.map((member) => member.id as string)))
     for (const kept of modules) for (const decl of kept) {
+      // A member is called by whoever has the class.
+      if (members.has(decl.id)) continue
       const how = reachedByName(decl, kept)
       if (how !== undefined) this.#byName.set(decl.id, how)
     }
     this.#reach = new Reach(this.#decls, this.#byName.keys(), this.origins, library, { carries: (type) => this.#carries(type), holds: (type) => this.holds(type, (t) => this.#carries(t)) })
+    // What the members of one class give away can be an instance of the next.
+    for (let waiting = this.#classes; ; ) {
+      const next = waiting.filter((c) => (c.how ??= c.built === undefined ? undefined : this.#reach.answer(c.built.body)) !== undefined)
+      if (next.length === 0) break
+      waiting = waiting.filter((c) => c.how === undefined)
+      this.#reach.open(next.flatMap((c) => c.members.map((member) => member.id)))
+    }
   }
 
   decl(id: string): Decl | undefined {
@@ -500,6 +554,12 @@ class Analysis {
       if (how !== undefined) shared.set(decl.id, how)
     }
     return shared
+  }
+
+  /** The classes that code outside the program can write. `called`: the program has a member of it to call. The construction runs what the
+   * source shows, whatever is written, but where the build does not define class fields (`assigned`; EL-COMP-007 §9). */
+  sharedClasses(): readonly (Omit<ProgramClass, "how" | "members"> & { readonly how: string; readonly called: boolean })[] {
+    return this.#classes.flatMap(({ path, name, span, how, members, built, assigned }) => (how === undefined ? [] : [{ path, name, span, how, built, assigned, called: members.some((member) => member !== built) }]))
   }
 
   /** A literal under `Object.freeze`, and every object in it too. */

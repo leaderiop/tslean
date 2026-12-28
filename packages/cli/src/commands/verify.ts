@@ -515,7 +515,9 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       const exact = /^a:exact\.([^.]+)\./.exec(a.id)
       const name = namedDeclaration(a.id)
       const named = reliance?.decl ?? (exact !== null ? `v:${mod.path}#${exact[1]}` : owners.find((o) => o.name === name)?.id)
-      const decls = named !== undefined ? [named] : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
+      // `a:unwritten.C.1` of a class: its members, but for the construction, which runs what the source shows (EL-COMP-007 §9).
+      const members = named !== undefined || name === null ? [] : owners.filter((o) => o.name.startsWith(`${name}.`) && o.name !== `${name}.constructor`).map((o) => o.id)
+      const decls = named !== undefined ? [named] : members.length > 0 ? members : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
       const kind = moduleWide ? "realm" : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
       const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {

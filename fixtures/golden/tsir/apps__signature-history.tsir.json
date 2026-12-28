@@ -157,6 +157,18 @@
       }
     },
     {
+      "id": "a:unwritten.SignatureHistory.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the class `SignatureHistory` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, no code that is not verified writes what it is given. One write (`SignatureHistory.m = f`, `SignatureHistory.prototype.m = f`) breaks every claim about a declaration that calls a member of it",
+      "span": {
+        "column": 35,
+        "end": 1725,
+        "file": "apps/signature-history.ts",
+        "line": 40,
+        "start": 1643
+      }
+    },
+    {
       "id": "a:unwritten.signatureCount.1",
       "k": "external",
       "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `query` is read here after the computation was made, which code outside runs when it wants (line 82); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration",
