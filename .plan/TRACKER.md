@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 207 |
-| `claimed` | 33 |
+| `todo` | 206 |
+| `claimed` | 34 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1006,7 +1006,7 @@ Sizes: S = 499, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-530](phases/P6-generality/tasks/T-P6-530-ranks-of-a-chain-of-types.md) | The generator of test values goes over all types once for each type of a chain, so a long chain of types takes minutes and turns gates red | drt | S | ★ | T-P6-484 |  | `done` | obj-O7 |
 | [T-P6-531](phases/P6-generality/tasks/T-P6-531-two-long-files-without-repeated-work.md) | The unsound suite keeps Lean's answers, and the replay tests start the command line once for each question | process | M | ★ | — |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-532](phases/P6-generality/tasks/T-P6-532-the-last-words-of-a-child.md) | What a child process said is read whole before it is judged, and one test file checks the repository once | process | S | ★ | — |  | `done` | obj-O2 |
-| [T-P6-533](phases/P6-generality/tasks/T-P6-533-classes-that-node-provides.md) | A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted | front | M | ★ | T-P6-490 |  | `todo` | — |
+| [T-P6-533](phases/P6-generality/tasks/T-P6-533-classes-that-node-provides.md) | A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted | front | M | ★ | T-P6-490 |  | `claimed` | obj-O5 |
 | [T-P6-534](phases/P6-generality/tasks/T-P6-534-a-slow-row-makes-no-other-one-false.md) | A row that ran into its time limit makes no later row of a-defect-is-loud false | process | S | ★ | — |  | `done` | obj-O2 |
 | [T-P6-535](phases/P6-generality/tasks/T-P6-535-slots-by-name.md) | An object literal costs the square of its fields: the search for functions that are given more looks through all slots for each field | front | S | ★ | T-P6-303 |  | `done` | obj-O3-375 |
 | [T-P6-536](phases/P6-generality/tasks/T-P6-536-names-against-the-order.md) | A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements | front | S |  | T-P6-523 |  | `review` | obj-O7 |

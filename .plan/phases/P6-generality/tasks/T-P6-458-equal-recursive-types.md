@@ -63,6 +63,8 @@ touches:
   - "vitest.config.ts"
   - "tests/mutation-scope.test.ts"
   - ".plan/mutation-scope.json"
+  - "packages/translate/test/shared-types.test.ts"
+  - "spec/changes/CCR-EL-484.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

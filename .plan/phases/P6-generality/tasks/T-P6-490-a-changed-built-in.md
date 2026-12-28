@@ -34,6 +34,10 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "packages/front/test/fixtures/panic-changed-built-in/**"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "tests/builtin-facts-guard.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []

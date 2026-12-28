@@ -3,9 +3,9 @@ id: T-P6-533
 title: "A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-28T20:42Z
 size: M
 priority: critical-path
 depends_on: [T-P6-490]
@@ -19,6 +19,13 @@ touches:
   - "packages/front/test/changed-node-globals.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
+  - ".plan/mutation-scope.json"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "spec/changes/CCR-EL-548.md"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
@@ -88,3 +95,6 @@ Tests often replace `globalThis.fetch` or a timer. Count in the 702 programs, qa
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T20:42Z · obj-O5 · todo → claimed
+- Branch `tsl/O5-node-globals`, on T-P6-490. The change of the spec is CCR-EL-548. Reviewer: a868d9042a7000864.
