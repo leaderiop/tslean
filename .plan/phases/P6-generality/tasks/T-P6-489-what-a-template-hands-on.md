@@ -12,6 +12,9 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/syntax-shape.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "packages/front/test/support/computed-keys.ts"
   - "spec/changes/CCR-EL-489.md"
 kpis: [TSL-S2]
@@ -40,7 +43,7 @@ export const read = (): number => S.length
 
 ## Instructions
 1. The programs as rows of `support/computed-keys.ts`, red.
-2. Repair `handedOn`. In a commit of its own at the bottom of `tsl/O6-function-key`, so that it can land without T-P6-461.
+2. Repair `handedOn`. Every place that is not known to keep the value hands it on; one function, in `lower/syntax-shape.ts`, for T-P6-461 and T-P6-490 too. It lands before T-P6-461.
 
 ## Acceptance criteria
 - [ ] The rows are red before and green after; a template without a function before it, and `n += v`, hand nothing on
@@ -49,4 +52,4 @@ export const read = (): number => S.length
 ## Handoff notes
 
 ### 2026-12-28T09:12Z · obj-O6 · todo → claimed
-- Branch `tsl/O6-function-key`, bottom commit, worktree `../tsl-O6-function-key`. Reviewer: a4acaf9379d5cf3d7, with T-P6-461.
+- Branch `tsl/O6-handed-on`, on T-P6-465's head, worktree `../tsl-O6-function-key`. Reviewer: a4acaf9379d5cf3d7, with T-P6-461.
