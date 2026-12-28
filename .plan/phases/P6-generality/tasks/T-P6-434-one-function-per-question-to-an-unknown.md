@@ -24,6 +24,7 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/cli/test/verify.test.ts"
   - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/unknown-questions.test.ts"
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/tsir/test/version.test.ts"
   - "scripts/drt-mutation.mjs"
@@ -76,4 +77,15 @@ The review of T-P6-412 put 28 defects into the model of `unknown`. 7 of them wer
 - Mutation report: `--scope program`, 171 mutants run, 510 results kept that only a shared input made older. 681 mutants: 640 killed, 15 more by the nightly count, 34 equivalent with a reason, 5 seen only as cases without an answer, 2 unreachable, none survives. Those last two numbers are the ceilings, unchanged. The complete run is not done.
 - Acceptance: 47 test files that walk over all goldens or read the reports → 2,548 passed, 3 failed. Two waited for the new mutation report, one (`version.test.ts`) needed the pattern that `form-migration.test.ts` has. After the repair these files and three others → 286 passed. `gen-tsir-goldens --check`, `translate --check`, `tsc`, `check-front-hygiene` → exit 0. No whole suite: the gate runs them.
 - Next: `tsl/T-P6-429-on-454` adds `stops` to each row of the corpus report. Whichever lands second makes the report and the digest again.
+- Flakes: none
+
+### 2026-12-28T06:27Z · obj-O9 · ready for review again, the three points of the reviewer
+- Branch: `tsl/T-P6-434`, head 1ee819df80c772c22b15a52ae070ecec1c57d228, tree 461b0d359289c4479efcf148629729a5b38a77c7.
+- 1. `ownsLength` and `ownsFirst` ask `Object.hasOwn` of a list with the keys `"length"` and `"0"`. The mutants `unknown-has-own-no-length` and `unknown-has-own-no-element` are permanent; each is killed by its function.
+- 2. A value read after a test: `undefinedArm`, `notUndefinedArm`, `numberArm`, `boolArm`, and also `nullArm` and `notNullArm`. The last two were first written with the result `null | string`, which has no codec, and broke the ceiling "every exported function is compared". They answer with a text now, so nothing in the module is left out.
+- 3. A function for each accepted form of the list. No loop has a state of the module. The header names the one limit left: a function, a symbol and a bigint cannot be drawn.
+- The guard: `packages/translate/test/unknown-questions.test.ts`. It reads the constructors and definitions of `TsLean.Unknown` and the arms of a match from the sources of the translator, and the forms applied to an unknown from all goldens. It has no list by hand. It found four forms that nobody had named. It cannot see a form that general rules accept and no golden has (`switch (typeof v)` was one): no code names such a form for `unknown`.
+- PR profile: the module 54 of 54 compared, 10,800 cases, 185 outside the model, no divergence; the corpus 227 of 227. Mutation, `--scope program`: 717 mutants, 672 killed (15 by the nightly count), 38 equivalent with a reason (four new, of `plain`), 5 outside only, 2 unreachable, none survives, none not compared. The ceilings did not change. The complete run is not done.
+- Tests: the 55 files that read the goldens or the reports → 3,042 passed. `gen-tsir-goldens --check`, `translate --check`, `tsc` → exit 0. Quick checks of the gate on this tree: documents, static-steps, guards, source-readers, source-rows green; plan-state was red for the one path that this commit adds to `touches`.
+- Next: the base is 188b60e06. The landing makes the corpus report and the digest again, since T-P6-429 adds `stops` to each row.
 - Flakes: none
