@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 201 |
-| `claimed` | 39 |
+| `claimed` | 35 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 15 |
-| `done` | 773 |
+| `review` | 14 |
+| `done` | 778 |
 | `dropped` | 24 |
 | **total** | **1068** |
 
@@ -942,7 +942,7 @@ Sizes: S = 484, M = 429, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-466](phases/P6-generality/tasks/T-P6-466-a-class-is-state-too.md) | A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2` | front | S | ★ | T-P6-441, T-P6-455, T-P6-457 |  | `done` | obj-O1 |
 | [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `done` | obj-O1 |
 | [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `done` | obj-O1 |
-| [T-P6-469](phases/P6-generality/tasks/T-P6-469-what-a-statement-does-not-show.md) | A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show | process | M |  | T-P6-465 |  | `review` | obj-O9 |
+| [T-P6-469](phases/P6-generality/tasks/T-P6-469-what-a-statement-does-not-show.md) | A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show | process | M |  | T-P6-465 |  | `done` | obj-O9 |
 | [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-471](phases/P6-generality/tasks/T-P6-471-stacked-branches-land-together.md) | One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour | process | S | ★ | T-P6-443 |  | `done` | obj-O3-375 |
 | [T-P6-472](phases/P6-generality/tasks/T-P6-472-the-build-of-a-proof-library-is-shut-off.md) | The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find | process | L | ★ | T-P6-465, T-P6-513, T-P6-515 |  | `claimed` | obj-O1 |
@@ -973,14 +973,14 @@ Sizes: S = 484, M = 429, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-497](phases/P6-generality/tasks/T-P6-497-a-keyed-read-written-as-a-call.md) | `Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class | front | S | ★ | T-P6-461 |  | `claimed` | obj-O6 |
 | [T-P6-498](phases/P6-generality/tasks/T-P6-498-keyed-reads-that-give-no-function.md) | A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes | front | M | ★ | T-P6-461, T-P6-497 |  | `claimed` | obj-O6 |
 | [T-P6-499](phases/P6-generality/tasks/T-P6-499-a-build-that-has-nothing-to-build-waits-for-nobody.md) | Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom | process | S | ★ | T-P6-422 |  | `done` | obj-O2 |
-| [T-P6-500](phases/P6-generality/tasks/T-P6-500-the-typescript-canary-measures-nothing.md) | The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist | process | S |  | — |  | `claimed` | obj-O1-rev-401 |
-| [T-P6-501](phases/P6-generality/tasks/T-P6-501-the-nightly-report-comes-back.md) | Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases | process | M |  | T-P6-500 |  | `claimed` | obj-O1-rev-401 |
+| [T-P6-500](phases/P6-generality/tasks/T-P6-500-the-typescript-canary-measures-nothing.md) | The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist | process | S |  | — |  | `done` | obj-O1-rev-401 |
+| [T-P6-501](phases/P6-generality/tasks/T-P6-501-the-nightly-report-comes-back.md) | Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases | process | M |  | T-P6-500 |  | `done` | obj-O1-rev-401 |
 | [T-P6-502](phases/P6-generality/tasks/T-P6-502-the-library-on-the-next-lean.md) | The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings | lean | M |  | — |  | `todo` | — |
 | [T-P6-503](phases/P6-generality/tasks/T-P6-503-the-last-printers-of-their-own.md) | 11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none | translate | M | ★ | T-P6-427 |  | `claimed` | obj-O2 |
 | [T-P6-504](phases/P6-generality/tasks/T-P6-504-the-order-is-ours-not-the-checkers.md) | The order of the fields and variants of a type comes from the TypeScript checker, and changes with its version | front | M |  | — |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-505](phases/P6-generality/tasks/T-P6-505-the-move-to-typescript-7-1.md) | The move to TypeScript 7.1.2: the paths and three calls of its API have changed | front | M |  | T-P6-504 |  | `todo` | — |
 | [T-P6-506](phases/P6-generality/tasks/T-P6-506-a-word-of-a-test-is-in-no-key.md) | The word that each command of a test gets is in no key of a recorded result | process | S |  | T-P6-486 |  | `done` | obj-O7-rev-421 |
-| [T-P6-507](phases/P6-generality/tasks/T-P6-507-fifteen-files-less-on-the-guards-list.md) | The 35 calls without a limit in the 15 listed test files that no open branch changes | process | S |  | T-P6-486 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-507](phases/P6-generality/tasks/T-P6-507-fifteen-files-less-on-the-guards-list.md) | The 35 calls without a limit in the 15 listed test files that no open branch changes | process | S |  | T-P6-486 |  | `done` | obj-O7-rev-421 |
 | [T-P6-508](phases/P6-generality/tasks/T-P6-508-a-started-program-is-seen-whatever-starts-it.md) | main is red: a check that looks for started programs does not see the helper of the tests | process | S | ★ | T-P6-486 |  | `done` | obj-O7-rev-421 |
 | [T-P6-509](phases/P6-generality/tasks/T-P6-509-the-joint-gate-refuses-before-it-makes.md) | The joint gate says in seconds which branch cannot land, and makes no file twice for one tree | process | S |  | T-P6-443 |  | `done` | obj-O2 |
 | [T-P6-510](phases/P6-generality/tasks/T-P6-510-a-tree-is-ended-as-a-whole.md) | a process that starts while a run is being ended does not get away | process | S |  | T-P6-479 |  | `claimed` | obj-O2 |
@@ -1008,7 +1008,7 @@ Sizes: S = 484, M = 429, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-532](phases/P6-generality/tasks/T-P6-532-the-last-words-of-a-child.md) | What a child process said is read whole before it is judged, and one test file checks the repository once | process | S | ★ | — |  | `review` | obj-O2 |
 | [T-P6-533](phases/P6-generality/tasks/T-P6-533-classes-that-node-provides.md) | A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted | front | M | ★ | T-P6-490 |  | `todo` | — |
 | [T-P6-534](phases/P6-generality/tasks/T-P6-534-a-slow-row-makes-no-other-one-false.md) | A row that ran into its time limit makes no later row of a-defect-is-loud false | process | S | ★ | — |  | `review` | obj-O2 |
-| [T-P6-535](phases/P6-generality/tasks/T-P6-535-slots-by-name.md) | An object literal costs the square of its fields: the search for functions that are given more looks through all slots for each field | front | S | ★ | T-P6-303 |  | `claimed` | obj-O3-375 |
+| [T-P6-535](phases/P6-generality/tasks/T-P6-535-slots-by-name.md) | An object literal costs the square of its fields: the search for functions that are given more looks through all slots for each field | front | S | ★ | T-P6-303 |  | `done` | obj-O3-375 |
 | [T-P6-536](phases/P6-generality/tasks/T-P6-536-names-against-the-order.md) | A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements | front | S |  | T-P6-523 |  | `in-progress` | obj-O7 |
 | [T-P6-537](phases/P6-generality/tasks/T-P6-537-a-declaration-for-all-files-that-fills-in-nothing.md) | A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package | front | S |  | T-P6-498 |  | `todo` | — |
 | [T-P6-538](phases/P6-generality/tasks/T-P6-538-a-project-that-allows-javascript.md) | A project with `allowJs` is refused for the JavaScript files it holds, not for the setting | front | S |  | T-P6-04, T-P6-37 |  | `review` | obj-O1-rev-262 |
