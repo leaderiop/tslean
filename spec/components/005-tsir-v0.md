@@ -332,7 +332,7 @@ packages, files outside the configuration, and code loaded at run time.
 The look for calls in sight (`packages/front/src/lower/visible-calls.ts`) is a refusal and never a reason for a claim: it catches the visible cases and
 proves nothing about the others. What stands where something is called must be shown by the source to be a function: the callee of a call, `new`, a
 tag, a decorator, the class after `extends`, what `call`, `apply` and `Reflect` run, the callback of a member of the library, and what the language
-calls by a name (`toJSON`, `next`, `exec`, …) or a symbol. Shown are a function by its name, a class that extends nothing or something shown, a function
+calls by a name (`toJSON`, `exec`, `then`, `prepareStackTrace`) or a symbol. Shown are a function by its name, a class that extends nothing or something shown, a function
 in place, a global, an import, a variable or a parameter that the program gives only such values, and a member `o.m` where all that the program
 puts under the name `m` is shown, and `m` is the name of a method of the library or the program, or `o` is a global or an import, or `o` is a parameter or
 what `yield*` gives and every declaration of the member stands in the code of the project. A value stored under a

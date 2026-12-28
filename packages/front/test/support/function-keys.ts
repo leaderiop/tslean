@@ -491,6 +491,9 @@ const SEEN_CALLED: Readonly<Record<string, string>> = {
   sExtends: `class X extends (h as unknown as { [k: string]: { [k: string]: any } })[c]![c] { constructor() { super(code) } }; const f = new X(); void \`\${{ toString: f } as any}\``,
   sExtendsImplicit: `const B: any = (h as unknown as { [k: string]: { [k: string]: any } })[c]![c]; class X extends B {}; const f = new (X as any)(code); void \`\${{ toString: f } as any}\``,
   sExec: `const r: any = /a/; r.exec = (h as unknown as { [k: string]: { [k: string]: any } })[c]![c]; const f = code.match(r); void \`\${{ toString: f } as any}\``,
+  sToJSON: `JSON.stringify({ [code]: { toJSON: (h as unknown as { [k: string]: { [k: string]: any } })[c]![c] } }, (_, f: any) => { if (typeof f === "function") void \`\${{ toString: f } as any}\`; return f })`,
+  sThen: `const o: any = { then: (h as unknown as { [k: string]: { [k: string]: any } })[c]![c] }; const f = Promise.prototype.catch.call(o, code as any) as any; void \`\${{ toString: f } as any}\``,
+  sPrepareStackTrace: `(Error as any).prepareStackTrace = (h as unknown as { [k: string]: { [k: string]: any } })[c]![c]; const o: any = { toString: () => "a = process.getBuiltinModule('node:module').createRequire(" + JSON.stringify(at) + ")(" + JSON.stringify(at.slice(7)) + ").S.v = 2" }; (Error as any).stackTraceLimit = 0; (Error as any).captureStackTrace(o); const f = o.stack; (Error as any).prepareStackTrace = undefined; void \`\${{ toString: f } as any}\``,
   sYieldStar: `const it2: any = { next: (h as unknown as { [k: string]: { [k: string]: any } })[c]![c], [Symbol.iterator]() { return it2 } }; const g2 = (function* (): Generator<any, any, any> { yield* it2 })(); g2.next(); const f = g2.next(code); void \`\${{ toString: f } as any}\``,
   sYieldStarThrow: `const it2: any = { next: () => ({ done: false }), throw: (h as unknown as { [k: string]: { [k: string]: any } })[c]![c], [Symbol.iterator]() { return it2 } }; const g2 = (function* (): Generator<any, any, any> { yield* it2 })(); g2.next(); const f = g2.throw(code); void \`\${{ toString: f } as any}\``,
   vDescriptorValue: `const f = (Object.getOwnPropertyDescriptor(Object.getPrototypeOf(C), c) as any).value(code); void \`\${{ toString: f } as any}\``,
@@ -504,12 +507,80 @@ const SEEN_CALLED: Readonly<Record<string, string>> = {
   vDefaultName: `let v: any; [v = (s: string) => s] = [(h as unknown as { [k: string]: { [k: string]: any } })[c]![c]] as any; const f = v(code); void \`\${{ toString: f } as any}\``,
 }
 
-/** The known gaps of that filter, and why it is no reason for a claim: false in Node, accepted, and the entry names the read. */
 const READ = "(h as unknown as { [k: string]: { [k: string]: any } })[c]![c]"
 const RUN_IT = "void `${{ toString: f }}`"
+
+/** The way of a called value to the read, one step in each row (T-P6-498): without the step the filter would not see it. */
+const SEEN_STEPS: Readonly<Record<string, string>> = {
+  "a getter": `const o = { get replace(): any { return ${READ} } }; const f = o.replace(code); ${RUN_IT}`,
+  "the first side of a choice": `const f = (code.length > 0 ? ${READ} : (s: string): string => s)(code); ${RUN_IT}`,
+  "the second side of a choice": `const f = (code.length === 0 ? (s: string): string => s : ${READ})(code); ${RUN_IT}`,
+  "the end of a comma": `const f = (0, ${READ})(code); ${RUN_IT}`,
+  "the left side of `||`": `const f = (${READ} || ((s: string): string => s))(code); ${RUN_IT}`,
+  "the right side of `??`": `let g: ((s: string) => any) | undefined; void leak; g = undefined; const f = ((leak as typeof g) ?? ${READ})(code); ${RUN_IT}`,
+  "a member put on Math": `(Math as any).zz = ${READ}; const f = (Math as any)["z".concat("z")](code); ${RUN_IT}`,
+  "a member that defineProperty puts": `const o: any = {}; Object.defineProperty(o, "replace", { value: ${READ} }); const f = o.replace(code); ${RUN_IT}`,
+  "a member that also holds a number": `let v: any = 1; const o: any = { run: v }; for (const k of ["run"].concat([])) o[k] = ${READ}; const f = o.run(code); ${RUN_IT}`,
+  "a member of an object in place": `const o: any = { replace: ${READ} }; const f = o.replace(code); ${RUN_IT}`,
+  "a constant": `const v: any = ${READ}; const f = v(code); ${RUN_IT}`,
+  "a variable written again": `let v: any = (s: string): string => s; v = ${READ}; const f = v(code); ${RUN_IT}`,
+  "the variable of `for…of`": `let f: any; for (const v of [${READ}]) f = v(code); ${RUN_IT}`,
+  "the default in a pattern": `const { replace: v = ${READ} } = {} as any; const f = v(code); ${RUN_IT}`,
+  "an argument": `const run = (g: any): any => g(code); const f = run(${READ}); ${RUN_IT}`,
+  "the default of a parameter": `const run = (g: any = ${READ}): any => g(code); const f = run(); ${RUN_IT}`,
+  "a pattern that writes a variable": `let replace: any = (s: string): string => s; ({ replace } = { replace: ${READ} }); const f = replace(code); ${RUN_IT}`,
+  "the default in a pattern that writes": `let replace: any = (s: string): string => s; ({ replace = ${READ} } = {} as any); const f = replace(code); ${RUN_IT}`,
+  "an argument of a constructor": `class Q { f: any; constructor(g: any) { this.f = g(code) } }; const f = new Q(${READ}).f; ${RUN_IT}`,
+  "an argument out of a spread list": `const run = (n: any, g?: any): any => g(code); const xs: [any, any] = [1, ${READ}]; const f = run(...xs); ${RUN_IT}`,
+  "a parameter of a function that the library calls": `const run = (g: any): any => g(code); const f = [${READ}].map(run)[0]; ${RUN_IT}`,
+  "a method called by its text": `class Q { replace(g: any): any { return g(code) } }; const f = (new Q() as any)["replace"](${READ}); ${RUN_IT}`,
+  "a class over it, in a member that Object.fromEntries makes": `class X extends (${READ}) {}; const f = new (Object.fromEntries([["replace", X]]) as any).replace(code); ${RUN_IT}`,
+  "a function that the library calls": `const f = Array.from(["a = " + code], ${READ})[0] as any; ${RUN_IT}`,
+  "a function that Reflect.apply calls": `const f = Reflect.apply(${READ}, undefined, [code]); ${RUN_IT}`,
+  "a function that Reflect calls, by globalThis": `const f = (globalThis as any).Reflect.apply(${READ}, undefined, [code]); ${RUN_IT}`,
+  "the function of a `call`": `const f = ${READ}.call(null, code); ${RUN_IT}`,
+  "a member of its own named `call`": `const o: any = { call: ${READ} }; const f = o.call(code); ${RUN_IT}`,
+  "what a function in place gives": `const g: any = code.length > 0 ? ((): any => ${READ})() : 1; const f = g(code); ${RUN_IT}`,
+  "a tag": `const f = (${READ})\`a\${code}\`; ${RUN_IT}`,
+  "a member under Symbol.search": `const o: any = { [Symbol.search]: ${READ} }; const f = code.search(o) as any; ${RUN_IT}`,
+  "a member put under Symbol.search": `const o: any = {}; o[Symbol.search] = ${READ}; const f = code.search(o) as any; ${RUN_IT}`,
+  "a pattern of a parameter": `const run = ({ go }: { go: any }): any => go(code); const f = run({ go: ${READ} }); ${RUN_IT}`,
+  "a pattern of `any`": `const run = ({ go }: any): any => go(code); const f = run(Object.fromEntries([["go", ${READ}]])); ${RUN_IT}`,
+  "a pattern of a constant": `const { go }: any = Object.fromEntries([["go", ${READ}]]); const f = go(code); ${RUN_IT}`,
+  "a member of a parameter that is `any`": `const run = (p: any): any => p.go(code); const f = run(Object.fromEntries([["go", ${READ}]])); ${RUN_IT}`,
+  "a member of a constant that a type declares": `interface P { go: any }; const p: P = Object.fromEntries([["go", ${READ}]]) as unknown as P; const f = p.go(code); ${RUN_IT}`,
+  "a declared `__proto__`": `const run = (p: { readonly __proto__: any }): any => p.__proto__(code); const f = run(Object.create(${READ})); ${RUN_IT}`,
+  "a declared `__proto__` in a pattern": `const run = ({ __proto__: g }: { readonly __proto__: any }): any => g(code); const f = run(Object.create(${READ})); ${RUN_IT}`,
+}
+
+/** A function that another file calls by another name. */
+const RENAMED = `import { start } from "./b.ts"\n${program("start(code)")}const run = (g: any, s: string): any => g(s)\nexport { run as go }\n`
+const CALLS_RENAMED = `import { go } from "./a.ts"\nclass C { readonly v = 1 }\nconst h = new C()\nconst c: string = ["con", "structor"].join("")\nexport const start = (code: string): void => { const f = go(${READ}, code); ${RUN_IT} }\n`
+
+/** The same in forms that Node runs only after the compiler (`experimentalDecorators`). */
+export const BUILT_FIRST: ReadonlyArray<readonly [name: string, text: string]> = Object.entries({
+  "a property that a constructor declares": `class Q { constructor(public replace: any) {} }; const f = new Q(${READ}).replace(code); ${RUN_IT}`,
+  "a decorator": `const d: any = ${READ}; @d class X { static toString(): string { return code } }; new X()`,
+}).map(([name, body]) => [name, program(body)])
+
+/** Calls beside such a read that the filter follows to a function of the program or of the library. */
+const FOLLOWED: Readonly<Record<string, string>> = {
+  "a method of a text": `const f = "a".concat("b").replace("a", "b"); void f; console.log((${READ}))`,
+  "a method of a class of the program": `class Q { run(s: string): string { return s } }; const o: any = new Q(); o.run(code); console.log((${READ}))`,
+  "a function in an object in place": `const o: any = { run: (s: string): number => s.length }; console.log(o.run(code), ${READ})`,
+  "the variable of a `for`": `for (let g = (s: string): number => s.length, n = 0; n < 1; n++) g(code); console.log(${READ})`,
+  "a declared method of a parameter": `interface P { go(s: string): number }; const run = (p: P): number => p.go(code); void run; console.log(${READ})`,
+  "a function that `bind` gives": `const g = ((s: string): number => s.length).bind(null); g(code); console.log(${READ})`,
+  "a function of the library": `console.log(crypto.randomUUID().length, ${READ})`,
+  "a member of what the library gives": `console.log(AbortSignal.timeout(1).aborted, ${READ})`,
+}
+
+/** The known gaps of that filter, and why it is no reason for a claim: false in Node, accepted, and the entry names the read. */
 const GAPS: Readonly<Record<string, string>> = {
   "a store under a key nobody knows": `const k = ["re", "place"].join(""); const o: any = {}; o[k] = ${READ}; const f = o.replace(code); ${RUN_IT}`,
   "a member that Object.fromEntries makes": `const o: any = Object.fromEntries([["replace", ${READ}]]); const f = o.replace(code); ${RUN_IT}`,
+  "`apply`, taken out of Reflect": `const { apply } = Reflect; const f: any = apply(${READ}, undefined, [code]); ${RUN_IT}`,
+  "a function of the library that calls it, by `call`": `const f = (Array.from as any).call(Array, ["a = " + code], ${READ})[0]; ${RUN_IT}`,
   "the name of a method of the program": `class R { run(s: string): string { return s } }; new R().run("a"); const o: any = Object.fromEntries([["run", ${READ}]]); const f = o.run(code); ${RUN_IT}`,
 }
 
@@ -540,6 +611,9 @@ export const PROGRAMS: readonly Program[] = [
   ...rows(PRICE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, under the condition", 1, "conditional"),
   ...rows(STILL_REFUSED, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, refused", 1, "refused"),
   ...rows(SEEN_CALLED, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
+  ...rows(SEEN_STEPS, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
+  { name: "called in sight: an argument, in another file and by another name", text: RENAMED, other: CALLS_RENAMED, node: 2, status: "refused" },
+  ...rows(FOLLOWED, program, "no Function, under the condition", 1, "conditional"),
   ...rows(GAPS, program, "false under the condition", 2, "conditional"),
   { name: "no Function, under the condition: a table of tables", text: program(TABLES), node: 1, status: "conditional" },
   ...rows(NOT_OWN, owned, "a key of Object.keys", 2, "refused"),

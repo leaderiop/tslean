@@ -54,8 +54,8 @@ const CALLBACKS: ReadonlyMap<string, readonly number[]> = (() => {
   for (const { ref, facts } of catalogueRows()) if (facts.callbacks.length > 0) at.set(ref.member, [...new Set([...(at.get(ref.member) ?? []), ...facts.callbacks.map(({ arg }) => arg)])])
   return at
 })()
-/** The language or the library calls what stands under these names, and no line shows it. */
-const CALLED_BY_NAME = ["toJSON", "exec", "next", "throw", "return", "then", "resolve", "toLocaleString", "prepareStackTrace"]
+/** The library calls what stands under these names with a text, and no line shows it. What `yield*` or `toLocaleString` hands a text to is named where that text is given. */
+const CALLED_BY_NAME = ["toJSON", "exec", "then", "prepareStackTrace"]
 /** `bind` runs it later, with the text that it holds. */
 const RUNS_ITS_RECEIVER: ReadonlySet<string> = new Set(["call", "apply", "bind"])
 const RUNS_ITS_FIRST: ReadonlySet<string> = new Set(["apply", "construct"])
@@ -227,8 +227,13 @@ export class VisibleCalls {
         // What a package does with a function that it is given is EL-COMP-007 §9's to say. A list or a promise that it made is the library's.
         const byPackage = ofPackage && (member === undefined || this.facts.memberOfPackage(ownerOf(callee), member) !== undefined)
         const given = ((byPackage ? TAKES_A_CALLBACK : CALLBACKS).get(library ?? "") ?? []).flatMap((at) => (args[at] === undefined ? [] : [args[at]]))
-        const first = member !== undefined && RUNS_ITS_FIRST.has(member) && args[0] !== undefined && textOf(ownerOf(callee)) === "Reflect" ? [args[0]] : []
-        return [{ called: member !== undefined && RUNS_ITS_RECEIVER.has(member) && first.length === 0 ? ownerOf(callee) : callee, args }, ...[...first, ...given].map(unknown)]
+        const owner = member === undefined ? undefined : ownerOf(callee)
+        // `Reflect.apply(f, …)`, `globalThis.Reflect.apply(f, …)`.
+        const ofReflect = owner !== undefined && (textOf(owner) ?? memberOf(owner)) === "Reflect"
+        const first = ofReflect && RUNS_ITS_FIRST.has(member!) && args[0] !== undefined ? [args[0]] : []
+        // `f.call(…)` runs `f`, and an object can have a `call` of its own.
+        const receiver = owner !== undefined && RUNS_ITS_RECEIVER.has(member!) ? [{ called: owner, args }] : []
+        return [{ called: callee, args }, ...receiver, ...[...first, ...given].map(unknown)]
       }
       default:
         return []
@@ -386,8 +391,8 @@ export class VisibleCalls {
         return (op === SyntaxKind.BarBarToken || op === SyntaxKind.AmpersandAmpersandToken || op === SyntaxKind.QuestionQuestionToken) && this.traced(view.left) && this.traced(view.right)
       }
       case SyntaxKind.CallExpression: {
-        const callee = strip(view.expression)
-        return memberOf(callee) === "bind" && this.traced(ownerOf(callee))
+        // What is bound is looked at where `bind` is called.
+        return memberOf(strip(view.expression)) === "bind"
       }
       case SyntaxKind.PropertyAccessExpression:
       case SyntaxKind.ElementAccessExpression: {
@@ -458,10 +463,9 @@ export class VisibleCalls {
   }
 
   private declarationTraced(declaration: Node): boolean {
-    // A function of a package: what it does with a text is EL-COMP-007 §9's to say.
-    if (!this.facts.inProgram(declaration)) return true
     const { name, initializer, dotDotDotToken } = declaration as unknown as Named
     switch (declaration.kind) {
+      // Of a package too: what its function does with a text is EL-COMP-007 §9's to say.
       case SyntaxKind.FunctionDeclaration:
       case SyntaxKind.FunctionExpression:
         return true

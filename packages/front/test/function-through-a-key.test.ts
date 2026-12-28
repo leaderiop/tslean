@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
-import { PROGRAMS } from "./support/function-keys.ts"
+import { BUILT_FIRST, PROGRAMS } from "./support/function-keys.ts"
 import { BUILT_INS } from "./support/members-given.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
@@ -34,6 +34,7 @@ for (const [file, expected] of JSON.parse(process.argv[1])) {
 }
 process.stdout.write(JSON.stringify({ given, functions }))`
 
+const REPO = fileURLToPath(new URL("../../..", import.meta.url))
 const root = mkdtempSync(join(tmpdir(), "tsl-function-key-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 const folder = (at: number): string => join(root, String(at))
@@ -61,6 +62,20 @@ describe("Function out of keys that nobody knows", () => {
     const entries = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id === "a:keyed-reads.read.1").map(({ note }) => note.includes(`: a.ts:${line}`))
     expect(entries).toEqual(status === "conditional" ? [true] : [])
   })
+})
+
+it.each(BUILT_FIRST)("sees %s, which Node runs once it is built", async (name, text) => {
+  const at = join(root, name)
+  mkdirSync(at)
+  writeFileSync(join(at, "a.ts"), text)
+  writeFileSync(join(at, "package.json"), '{ "type": "module" }')
+  writeFileSync(join(at, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...OPTIONS, noEmit: false, allowImportingTsExtensions: false, experimentalDecorators: true, outDir: "out" }, include: ["*.ts"] }))
+  const built = runCommand(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "-p", at])
+  expect(built.code, built.stdout).toBe(0)
+  const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify([[pathToFileURL(join(at, "out/a.js")).href, 2]])])
+  expect((JSON.parse(stdout) as typeof ran).given, stderr).toEqual([2])
+  const { outcomes } = await extractTypeValid(join(at, "tsconfig.json"), { repoRoot: at })
+  expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe("refused")
 })
 
 describe("the table of what gives members back (T-P6-497)", () => {
