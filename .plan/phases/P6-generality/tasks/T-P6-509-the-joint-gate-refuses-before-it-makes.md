@@ -56,3 +56,11 @@ What a branch is refused for without running anything (a conflict, a file outsid
 - Run: both test files, 31 and 33 rows, in parts of under a minute each because a gate ran beside them; the 8 rows of "the files that a command writes" and all others green.
 - Not measured: a real joint gate with it. The next one shows the time.
 - Open: none.
+
+### 2026-12-28T14:12Z · obj-O3-375 · review → done
+- Verdict: APPROVED, code 8309a0be2. It holds for a rebase with the same content.
+- Finding, repaired in 8309a0be2: at 5787890cc the key of a kept answer did not hold what is installed. In a trial in the small world of the gate tests, a maker had run with other packages; after the installation the old answer was used, its tree had green records, and the old file landed. The gate before this task made the file again and landed the right one. The key now holds `node_modules/.pnpm/lock.yaml`, `TSL_*` and `TZ`, and the trial is a row.
+- Kept answers, by reading: another branch in the join, a moved main, and a tool or lockfile changed in the tree give another tree, so the maker is asked again. `--moved` is computed from the files of now.
+- The first pass, by reading: found nothing that it lets through and the old way refused. It can refuse for a conflict in a stale file that a maker below would have repaired; in the one such case tried, the old way refused that branch too.
+- Run by me on 8309a0be2: `tests/gate-together-made.test.ts`, 31 passed.
+- Not run by me: `tests/gate-together.test.ts` and the author's mutants. `pnpm check` has not run; it is deferred to the sentinel (PROTOCOL §9.2).
