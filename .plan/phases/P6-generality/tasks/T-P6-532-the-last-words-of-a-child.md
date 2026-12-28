@@ -21,6 +21,7 @@ touches:
   - "scripts/lib/output-baseline.mjs"
   - "scripts/lib/drt-mutant-run.mjs"
   - "scripts/lib/last-words.mjs"
+  - "tests/drt-mutation-key.test.ts"
   - "tests/last-words.test.ts"
   - "tests/drt-mutation-fresh.test.ts"
   - "packages/drt/src/node-runtime.d.ts"
