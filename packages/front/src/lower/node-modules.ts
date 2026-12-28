@@ -77,7 +77,7 @@ const isHarmless = (name: string, member: string): boolean => HARMLESS_EXPORTS.g
 /** The member read off the whole object of the module counts. */
 export function memberCounts(specifier: string, member: string): boolean {
   const name = nameInNode(specifier)
-  return name !== undefined && member !== "default" && !isHarmless(name, member)
+  return name !== undefined && !isHarmless(name, member)
 }
 
 /** The module `specifier` is a debugger, or can do what one does. */

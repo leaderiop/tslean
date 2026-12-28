@@ -2104,12 +2104,14 @@ class ModuleInitAnalysis {
   private wholeCounts(module: string, value: Node): boolean {
     const members = this.membersShown(value)
     if (members === undefined) return hasSomeLoader(module)
-    // These members are the whole object again: `p.default` of a namespace, `test.test`. No other member is, on Node 22.22.0 and 26.13.0.
-    if (members.some((member) => member === "default" || (isNodeTest(module) && (member === "it" || member === "test")))) {
-      const read = outerOf(value).parent!
-      return read.kind === SyntaxKind.VariableDeclaration ? hasSomeLoader(module) : this.wholeCounts(module, read)
-    }
-    return members.some((member) => (isNodeTest(module) ? LOADING_MEMBERS_OF_TEST.has(member) : memberCounts(module, member)))
+    return members.some((member) => {
+      // These members are the whole object again: `p.default` of a namespace, `test.test`. No other member is, on Node 22.22.0 and 26.13.0.
+      if (member === "default" || (isNodeTest(module) && (member === "it" || member === "test"))) {
+        const read = outerOf(value).parent!
+        return read.kind === SyntaxKind.VariableDeclaration ? hasSomeLoader(module) : this.wholeCounts(module, read)
+      }
+      return isNodeTest(module) ? LOADING_MEMBERS_OF_TEST.has(member) : memberCounts(module, member)
+    })
   }
 
   /** The name stands for the default export of a module: `import p from "m"`, `import { default as p } from "m"`. */

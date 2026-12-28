@@ -19,7 +19,7 @@ afterAll(() => {
 })
 
 const CODE = `(code: string, options?: object) => unknown`
-const TYPES = `declare module "node:vm" { export const runInThisContext: ${CODE}; export class Script { constructor(code: string); runInThisContext(): unknown }; export const compileFunction: (code: string) => () => unknown; export const isContext: (o: object) => boolean; export interface Context { readonly a?: number } }
+const TYPES = `declare module "node:vm" { const vm: { runInThisContext: ${CODE} }; export default vm; export const runInThisContext: ${CODE}; export class Script { constructor(code: string); runInThisContext(): unknown }; export const compileFunction: (code: string) => () => unknown; export const isContext: (o: object) => boolean; export interface Context { readonly a?: number } }
 declare module "vm" { export * from "node:vm" }
 declare module "node:module" { export const createRequire: (u: string) => (s: string) => any; export const isBuiltin: (s: string) => boolean; const Module: { _load(s: string): any; createRequire(u: string): (s: string) => any }; export default Module }
 declare module "module" { export * from "node:module"; export { default } from "node:module" }
@@ -133,6 +133,8 @@ const WHOLE: readonly Row[] = [
   { name: "Reflect.get of process", body: `const g: any = Reflect.get(process, ["getBuiltin", "Module"].join("")); g("module").createRequire(at)(file).S.v = 2` },
   { name: "process out of globalThis", body: `const p = (globalThis as any).process; p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
   { name: "process out of a pattern", body: `const { process: p } = globalThis as any; p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
+  { name: "the entries of the namespace of node:vm", top: `import * as vm from "node:vm"`, body: `const f: any = Object.entries(vm).find(([k]) => k.startsWith("runInThis"))![1]; f(code)` },
+  { name: "the entries of the default of node:vm", top: `import vm from "node:vm"`, body: `const f: any = Object.entries(vm).find(([k]) => k.startsWith("runInThis"))![1]; f(code)` },
   { name: "the entries of process out of globalThis", body: `const f: any = Object.entries((globalThis as any).process).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "the rest of a pattern under a harmless name", body: `const { pid, ...env } = process; void pid; const f: any = Object.entries(env).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "the rest of a pattern of process", body: `const { pid, ...rest } = process; void pid; for (const f of Object.values(rest) as any[]) if (f?.name === "getBuiltin" + "Module") f("module").createRequire(at)(file).S.v = 2` },
@@ -181,6 +183,7 @@ const REFUSED: readonly Row[] = [
   { name: "process.mainModule under a name", body: "const m = process.mainModule; void m" },
   { name: "require of an object that nobody knows", body: "const h: any = {}; h.require(file)" },
   { name: "process._kill", body: `(process as any)._kill(process.pid, 10)` },
+  { name: "a key that is default or a loader", top: `import * as p from "node:process"`, body: `const k = at === "" ? "default" : "getBuiltinModule"; void (p as any)[k].name` },
   { name: "mock of a context typed any", top: `import { test } from "node:test"`, body: `const f = (t: any): void => { t.mock.module(at, {}) }; void [test(() => {}), f]` },
   { name: "the mock of such a context as a value", top: `import { test } from "node:test"`, body: `const f = (t: any): unknown => { const m = t.mock; return m }; void [test(() => {}), f]` },
   { name: "native code by an option of https", top: `import { request } from "node:https"`, body: "request({ clientCertEngine: file })" },
@@ -217,6 +220,7 @@ const HARMLESS: readonly Row[] = [
   { name: "a member off the default, a test off the namespace", top: `import * as p from "node:process"\nimport * as n from "node:test"`, body: `void [(p as any).default.pid]; (n as any).test(() => {})` },
   { name: "the values of a module without such an export", top: `import * as path from "node:path"`, body: "void Object.values(path)" },
   { name: "a process of the program", body: "const process = { a: 1 }; void Object.values(process); const o = { process }; void Object.values(o.process)" },
+  { name: "a mock where no file names node:test", body: "const f = (t: any): unknown => { const m = t.mock; return m }; void f" },
   { name: "a mock of the program beside node:test", top: `import { test } from "node:test"`, body: "const f = { mock: { calls: [1], module: 2 } }; const m = f.mock; test(() => {}); void [m, f.mock.module]" },
   { name: "a mock of the program", body: "const f = { mock: { calls: [1], module: 2 } }; const m = f.mock; void [m, f.mock.module]" },
   { name: "a database", top: `import { DatabaseSync } from "node:sqlite"`, body: `new DatabaseSync(":memory:").close()` },
@@ -305,6 +309,9 @@ describe("a module of Node that runs a text or loads a file reaches the state of
   })
   it.each(REFUSED.map((row) => [row.name, row] as const))("%s: read is refused", async (_, row) => {
     expect(await statusOfRead(directory(row))).toMatch(/^refused .+/)
+  })
+  it.each(["_debugProcess", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "createHook", "dlopen", "getBuiltinModule", "loadExtension", "mainModule", "promiseHooks", "setEngine", "setFlagsFromString"])("the member %s of an unknown value: read is refused", async (member) => {
+    expect(await statusOfRead(directory({ name: "", body: `const f = (x: any): unknown => x.${member}; void f` }))).toMatch(/^refused .+/)
   })
   it.each(HARMLESS.map((row) => [row.name, row] as const))("%s: read is extracted", async (_, row) => {
     expect(await statusOfRead(directory(row))).toBe("extracted ")
