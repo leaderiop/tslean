@@ -53,6 +53,7 @@ touches:
   - "tests/step-record.test.ts"
   - "tests/suite-record.test.ts"
   - "tests/support/reuse-repository.ts"
+  - "tests/test-reuse-changes.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
