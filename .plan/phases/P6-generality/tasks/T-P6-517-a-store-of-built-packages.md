@@ -36,12 +36,14 @@ For `--project` (the coordinator, 2026-12-28): the second run on tempo is back t
 ## Why
 From T-P6-515 on each run builds every package from its sources. T-P6-515 measures what that costs with a real library of ours.
 
-From T-P6-513 on `verify --project` removes what an earlier run compiled in the generated workspace, so a second run builds the generated modules and the proofs again. tempo with `TempoProofs`, two runs in one workspace, measured on 2026-12-28, wall time in s with user processor time in brackets, one measurement each at a load of about 55:
+From T-P6-513 on `verify --project` removes what an earlier run compiled in the generated workspace, so a second run builds the generated modules and the proofs again. Two runs in one workspace, measured on 2026-12-28, wall time in s with user + system processor time in brackets, one measurement each at a load of 50 to 66; main is 9e79aae90, T-P6-513 is 9da55b087:
 
 | | first run | second run |
 |---|---|---|
-| main 9e79aae90 | 76.9 (86.6) | 37.6 (30.0) |
-| T-P6-513, 9da55b087 | 61.6 (83.8) | 62.4 (84.6) |
+| tempo with `TempoProofs`, main | 76.9 (86.6 + 65.7) | 37.6 (30.0 + 4.7) |
+| tempo with `TempoProofs`, T-P6-513 | 61.6 (83.8 + 44.7) | 62.4 (84.6 + 55.5) |
+| qadi core as one program, no proofs, main | 52.3 (83.7 + 40.3) | 35.0 (29.5 + 5.9) |
+| qadi core as one program, no proofs, T-P6-513 | 68.1 (87.0 + 44.0) | 77.7 (86.6 + 46.5) |
 
 ## The store
 - The rule (a868d9042a7000864, the reviewer of T-P6-513): "a stored file may be used only if this tool made it from the same sources, outside the reach of the project's own code. A file in the project's workspace never counts, whatever its trace says."
