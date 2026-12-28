@@ -16,6 +16,9 @@ touches:
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
   - "packages/front/test/support/computed-keys.ts"
+  - "packages/front/test/dictionary-prototype.test.ts"
+  - "packages/translate/test/recorded/61160a9bdc461d3d30ee73b296eb2a5ada39da25c8be4e6478a682d01c2a351f.json.gz"
+  - "packages/translate/test/recorded/fc350dd6dce9fbaff57a235eaf55a2c18e8cfacfddc4d9e77bb743fce10d02a0.json.gz"
   - "spec/changes/CCR-EL-489.md"
   - "spec/components/005-tsir-v0.md"
 kpis: [TSL-S2]
