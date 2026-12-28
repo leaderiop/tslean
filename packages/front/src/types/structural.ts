@@ -14,7 +14,7 @@ import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, not
 import type { CheckerType, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, structuralName, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
-import { sortFields } from "./member-order.ts"
+import { orderedProperties } from "./member-order.ts"
 import { declaredVariantOf, mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -294,7 +294,8 @@ export function mapObject(
   const fields: TsirField[] = []
   let recursive: TypeId | undefined
   const mapFields = (): Diagnostic | undefined => {
-    for (const prop of properties) {
+    for (const prop of orderedProperties(ctx.adapter, type, dataClass)) {
+      if (dataClass !== undefined && !dataClass.fields.has(ctx.adapter.symbolName(prop))) continue
       const realm = realmRefusal(prop)
       if (realm !== undefined) return realm
       const symbolKey = symbolKeyOf(ctx.adapter, prop)
@@ -330,7 +331,6 @@ export function mapObject(
     if (recursive !== undefined) noteRefusedType(ctx, recursive, refusal)
     return refusal
   }
-  sortFields(ctx.adapter, type, fields, (prop) => exactPropertyName(ctx.adapter, ctx, prop), dataClass)
   if (recursive !== undefined) {
     const declared = genericInstanceDeclaration(ctx, recursive, fields, at)
     if (isDiagnostic(declared)) return declared

@@ -13,7 +13,7 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { CONVENTIONAL_TAGS, absentKinds, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
-import { sortFields } from "./member-order.ts"
+import { orderedMembers, orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, constantFields, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
@@ -536,7 +536,7 @@ function mapAtDeclaration(ctx: TypeMapContext, type: CheckerType, at: Node): Tsi
 function signatureOf(ctx: TypeMapContext, type: CheckerType, at: Node): string | undefined {
   const { adapter } = ctx
   const fields: TsirField[] = []
-  for (const property of certain(() => adapter.properties(type))) {
+  for (const property of orderedProperties(adapter, type)) {
     const of = certain(() => adapter.typeOfSymbol(property))
     const field = of === undefined ? undefined : mapType(ctx, of, at, 1)
     if (field === undefined || isDiagnostic(field)) return undefined
@@ -597,7 +597,9 @@ export function mapUnion(
 ): TsirType | Diagnostic {
   // The checker does not distribute `NoInfer` into a union: `NoInfer<A | undefined> | undefined` has the members `A` and
   // `undefined`, and mapped member by member it would be an option of an option, which no Lean type stands for (T-P6-65).
-  const parts = flatMembers(ctx.adapter, given)
+  const flat = flatMembers(ctx.adapter, given)
+  const order = orderedMembers(ctx.adapter, flat)
+  const parts = order.map((i) => flat[i]!)
   const { rest: present, none } = splitNils(ctx, parts)
   const rest = withoutEmptyLists(ctx, present, at, depth)
   if (rest.length === 0) {
@@ -608,7 +610,7 @@ export function mapUnion(
         : typeDiagnostic(ctx, "TSL-E103", at, "union of only null and undefined")
   }
   // The nodes are read by position: a union that lost a member or gained one has none.
-  const memberNodes = parts.length === given.length && rest.length === present.length ? givenNodes : undefined
+  const memberNodes = rest.length === present.length && givenNodes?.length === parts.length ? order.map((i) => givenNodes[i]!) : undefined
   if (none === undefined && rest.length === 1 && present.length > 1) return mapType(ctx, rest[0]!, at, depth + 1)
   // `T | null | undefined` (T-P6-56): an option whose `none` is `both`, one Lean carrier with two absent values
   // (`TsLean.Nullish`: `undef`, `null`, `val`), so `null === undefined` stays false (ECMA-262 §7.2.15) and `x === null`,
@@ -864,7 +866,7 @@ function mapUntaggedRecords(ctx: TypeMapContext, members: readonly CheckerType[]
   for (const member of members) {
     const symbol = certain(() => ctx.adapter.typeSymbol(member))
     if (symbol !== undefined && ctx.adapter.symbolFacts(symbol).has("class")) return `${textOf(member)} is a class`
-    tables.push(new Map(certain(() => ctx.adapter.properties(member)).map((prop) => [ctx.adapter.symbolName(prop), prop] as const)))
+    tables.push(new Map(orderedProperties(ctx.adapter, member).map((prop) => [ctx.adapter.symbolName(prop), prop] as const)))
   }
   const optional = (prop: SymbolRef): boolean => ctx.adapter.symbolFacts(prop).has("optional")
   const requiresOther = (own: ReadonlyMap<string, SymbolRef>, other: ReadonlyMap<string, SymbolRef>): boolean => [...own].some(([name, prop]) => !optional(prop) && !other.has(name))
@@ -1147,7 +1149,7 @@ function mapDiscriminatedUnion(
       // A tagged data class member contributes its declared data fields
       // only (EL-COMP-011 §6; the Error/Pipeable members are not data).
       const data = dataClassOfType(ctx.adapter, member)
-      const props = certain(() => ctx.adapter.properties(member))
+      const props = orderedProperties(ctx.adapter, member, data)
       for (const prop of props) {
         if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
         const symbolKey = symbolKeyOf(ctx.adapter, prop)
@@ -1179,7 +1181,6 @@ function mapDiscriminatedUnion(
         rollbackTypeMap(ctx, preRegistration)
         return memberFailure
       }
-      sortFields(ctx.adapter, member, fields, (prop) => exactPropertyName(ctx.adapter, ctx, prop), data)
       const constants = constantFields(fields)
       const held = heldFields(fields, constants)
       const variantRecord = chosen?.get(tagValue) ?? variantRecordIdentity(ctx, union, namedId, tagValue, held, constants, at)
@@ -1347,7 +1348,7 @@ export function mapIntersection(
   // the narrower field holds (`narrowerField`).
   const merged = new Map<string, MergedField>()
   for (const member of members) {
-    for (const prop of certain(() => ctx.adapter.properties(member))) {
+    for (const prop of orderedProperties(ctx.adapter, member)) {
       const symbolKey = symbolKeyOf(ctx.adapter, prop)
       if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)

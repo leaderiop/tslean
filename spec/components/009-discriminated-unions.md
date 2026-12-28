@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.21 · **Date:** 2026-12-29
+> **Document ID:** EL-COMP-018 · **Revision:** 1.22 · **Date:** 2026-12-29
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341); revision 1.18: CCR-EL-456 (T-P6-413); revision 1.19: CCR-EL-451 (T-P6-306); revision 1.20: CCR-EL-572 (T-P6-572); revision 1.21: CCR-EL-515 (T-P6-504) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341); revision 1.18: CCR-EL-456 (T-P6-413); revision 1.19: CCR-EL-451 (T-P6-306); revision 1.20: CCR-EL-572 (T-P6-572); revision 1.21: CCR-EL-515 (T-P6-504); revision 1.22: CCR-EL-529 (T-P6-529) |
 
 ## What maps
 
@@ -213,9 +213,10 @@ one record has its fields by name.
 The name of a union that nobody declares begins with its variants in this order: the one of `Charged` and `Stored` is
 `UnionChargedStored-<digest>`, however the program writes it.
 
-What this does not cover (T-P6-529): which of several faults a refused type names first, the sequence of the types in a
-module, and the fields of a record that two types spell in two orders. `{ a; b }` and `{ b; a }` with no name are one
-record, and the first one met gives its order; which one is met first still follows the checker.
+The fields of a type are mapped in this order, and the members of a union in the order of their text, `undefined` and `null`
+last (revision 1.21, T-P6-529). So the sequence of the types in a module, and which of several faults a refused type names
+first, follow from the source too. Two types with no name that have the same fields in two orders (`{ a; b }` and
+`{ b; a }`) are one record, in the order of the one that is met first.
 
 ## The constants of a type (revision 1.17, T-P6-279, T-P6-305, T-P6-349, T-P6-398, T-P6-341)
 

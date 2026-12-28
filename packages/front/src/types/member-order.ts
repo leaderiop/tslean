@@ -109,12 +109,25 @@ function spreadNames(adapter: CheckerAdapter, type: TypeRef): readonly string[] 
   })
 }
 
-/** Puts the mapped fields of `type` in the order of the source. It is asked after the fields are mapped, so that which field a refused type
- * is refused for does not depend on it. `nameOf` is the name that the field of a property has. `dataClass`: the class of
- * the type when it is a data class; the constructor of `Data.TaggedClass` and `Data.TaggedError` writes `_tag` after the given fields. */
-export function sortFields(adapter: CheckerAdapter, type: TypeRef, fields: { readonly name: string }[], nameOf: (prop: SymbolRef) => string | undefined, dataClass: { readonly kind: string } | undefined): void {
-  if (fields.length < 2) return
-  const at = new Map(inSourceOrder(adapter, type).map((prop, i) => [nameOf(prop), i] as const))
-  const place = ({ name }: { readonly name: string }): number => (dataClass?.kind.startsWith("Data.") === true && name === "_tag" ? at.size + 1 : (at.get(name) ?? at.size))
-  fields.sort((a, b) => place(a) - place(b) || byName(a.name, b.name))
+/** The properties of `type` in the order of the source. They are mapped in it, so the types a module declares and the fault a refused type
+ * names first follow from the source too (T-P6-529). `dataClass`: the class of the type when it is a data class; the constructor of
+ * `Data.TaggedClass` and `Data.TaggedError` writes `_tag` after the given fields. */
+export function orderedProperties(adapter: CheckerAdapter, type: TypeRef, dataClass?: { readonly kind: string }): readonly SymbolRef[] {
+  const ordered = inSourceOrder(adapter, type)
+  if (dataClass?.kind.startsWith("Data.") !== true) return ordered
+  const isTag = (prop: SymbolRef): boolean => adapter.symbolName(prop) === "_tag"
+  return [...ordered.filter((prop) => !isTag(prop)), ...ordered.filter(isTag)]
+}
+
+/** The positions of the members of a union in the order they are mapped in (T-P6-529): by their text, the nils last; of two members with
+ * one text, by the text of their properties. */
+export function orderedMembers(adapter: CheckerAdapter, members: readonly TypeRef[]): readonly number[] {
+  if (members.length < 2) return members.map((_, i) => i)
+  const isNil = (type: TypeRef): boolean => adapter.typeFacts(type).has("undefined") || adapter.typeFacts(type).has("null")
+  const inner = (type: TypeRef): string => !adapter.typeFacts(type).has("object") ? "" : certain(() => adapter.properties(type)).map((prop) => {
+    const of = certain(() => adapter.typeOfSymbol(prop))
+    return `${adapter.symbolName(prop)}: ${of === undefined ? "" : adapter.typeText(of)}`
+  }).sort().join("; ")
+  const placed = members.map((type, i) => ({ type, i, nil: isNil(type) ? 1 : 0, text: adapter.typeText(type) }))
+  return placed.sort((a, b) => a.nil - b.nil || byName(a.text, b.text) || byName(inner(a.type), inner(b.type))).map(({ i }) => i)
 }

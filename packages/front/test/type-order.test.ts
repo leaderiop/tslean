@@ -126,9 +126,38 @@ export const each = (x: Allow): string => { let s = ""; for (const k in x) s += 
   expect(refused).toEqual(["v:src/main.ts#keys TSL-E305", "v:src/main.ts#json TSL-E305", "v:src/main.ts#each TSL-E233"])
 })
 
-/** Every checker started from here on lists the properties of a type from the last to the first. */
-function listBackwards(): { count: number } {
+type Reversed = "properties" | "members"
+/** What puts back what {@link listBackwards} changed in the class of the checker's types. */
+let putBack: (() => void) | undefined
+afterEach(() => {
+  putBack?.()
+  putBack = undefined
+})
+
+/** Every checker started from here on lists the properties of a type, or the members of a union, from the last to the first. */
+function listBackwards(which: Reversed): { count: number } {
   const lists = { count: 0 }
+  const reversed = <T>(list: readonly T[]): readonly T[] => {
+    if (list.length > 1) lists.count++
+    return [...list].reverse()
+  }
+  interface UnionLike { isUnionType(): boolean; getTypes(): readonly unknown[] | undefined }
+  /** The members come from a method of the type itself, so its class is changed when the checker gives the first type. */
+  const reverseMembersOf = (answer: unknown): void => {
+    const type = (Array.isArray(answer) ? answer.find((each) => each !== undefined) : answer) as Partial<UnionLike> | undefined
+    if (putBack !== undefined || typeof type !== "object" || type === null || typeof type.getTypes !== "function") return
+    let owner = type as object
+    while (!Object.hasOwn(owner, "getTypes")) owner = Object.getPrototypeOf(owner) as object
+    const own = owner as UnionLike
+    const { getTypes } = own
+    own.getTypes = function (this: UnionLike) {
+      const list = getTypes.call(this)
+      return list !== undefined && this.isUnionType() ? reversed(list) : list
+    }
+    putBack = () => {
+      own.getTypes = getTypes
+    }
+  }
   /** `target` with some of its members replaced; the others run on `target` itself. */
   const over = <T extends object>(target: T, replaced: Readonly<Record<string, unknown>>): T =>
     new Proxy(target, {
@@ -145,12 +174,19 @@ function listBackwards(): { count: number } {
         const snapshot = process.updateSnapshot(opening)
         const backwards = (project: ReturnType<typeof snapshot.getProjects>[number]) => {
           const { checker } = project
-          const getPropertiesOfType = (type: Parameters<typeof checker.getPropertiesOfType>[0]) => {
-            const list = [...checker.getPropertiesOfType(type)].reverse()
-            if (list.length > 1) lists.count++
-            return list
-          }
-          return over(project, { checker: over(checker, { getPropertiesOfType }) })
+          if (which === "properties") return over(project, { checker: over(checker, { getPropertiesOfType: (type: Parameters<typeof checker.getPropertiesOfType>[0]) => reversed(checker.getPropertiesOfType(type)) }) })
+          const watched = new Proxy(checker, {
+            get(of, key) {
+              const value: unknown = Reflect.get(of, key, of)
+              if (typeof value !== "function") return value
+              return (...args: unknown[]) => {
+                const answer: unknown = value.apply(of, args)
+                reverseMembersOf(answer)
+                return answer
+              }
+            },
+          })
+          return over(project, { checker: watched })
         }
         return over(snapshot, {
           getProject: (path: string) => {
@@ -165,22 +201,54 @@ function listBackwards(): { count: number } {
   return lists
 }
 
-describe("a checker that lists the properties in another order (T-P6-504)", () => {
+/** The whole answer for a project: the program, and each declaration with its codes and messages. */
+const answer = async (tsconfig: string, repoRoot: string): Promise<unknown> => {
+  const { program, outcomes } = await extractProgram(tsconfig, { repoRoot })
+  return { modules: program.modules, diagnostics: program.diagnostics, outcomes }
+}
+
+describe.each<[Reversed]>([["properties"], ["members"]])("a checker that lists the %s in another order (T-P6-504, T-P6-529)", (which) => {
   it("gives the same types", async () => {
     const before = await shape(written)
-    const lists = listBackwards()
+    const lists = listBackwards(which)
     expect(await shape(written)).toEqual(before)
-    expect(lists.count).toBeGreaterThan(10)
+    expect(lists.count).toBeGreaterThan(which === "properties" ? 10 : 2)
   })
 
-  // The guard for new code: what takes an order from `properties` without `sortFields` changes one of these programs.
+  // Projects whose list of types, codes or messages followed the checker before T-P6-529.
+  it.each(["front/test/fixtures/adapter-async", "front/test/fixtures/field-callee", "front/test/fixtures/library-container-names/class", "front/test/fixtures/other-modules", "front/test/fixtures/nil-key-at-open-union/calls", "front/test/fixtures/untagged-record-union", "front/test/fixtures/literal-or-record-union", "front/test/fixtures/string-or-array-unions", "front/test/fixtures/types/enum-collision", "translate/test/fixtures/false-theorems"])("gives the same answer for %s, with its refusals", async (project) => {
+    const tsconfig = join(REPO, "packages", project, "tsconfig.json")
+    const before = await answer(tsconfig, REPO)
+    listBackwards(which)
+    expect(await answer(tsconfig, REPO)).toEqual(before)
+  })
+
+  // The guard for new code: what takes an order from the checker changes one of these programs.
   it("gives the committed TSIR of the whole corpus", { timeout: 600_000 }, async () => {
     const { buildGoldens } = (await import(join(REPO, "scripts/gen-tsir-goldens.mjs"))) as { buildGoldens: () => Promise<{ files: Readonly<Record<string, string>> }> }
-    const lists = listBackwards()
+    const lists = listBackwards(which)
     const { files } = await buildGoldens()
     const all = Object.entries(files)
     expect(all.length).toBeGreaterThan(50)
     expect(all.filter(([path, text]) => readFileSync(join(REPO, "fixtures/golden/tsir", basename(path)), "utf8") !== text).map(([path]) => basename(path))).toEqual([])
     expect(lists.count).toBeGreaterThan(100)
+  })
+})
+
+describe("one record with no name, spelled in two orders (T-P6-529)", () => {
+  const F = "readonly f: { readonly a: number; readonly b: string }"
+  const G = "readonly g: { readonly b: string; readonly a: number }"
+  it("has the order of the spelling that is first in the source, whatever the checker lists first", async () => {
+    const files = { "src/main.ts": `interface Z { ${F}; ${G} }\nexport const h = (x: Z): number => x.f.a` }
+    expect(await holding(files, "a")).toEqual(["a b"])
+    listBackwards("properties")
+    expect(await holding(files, "a")).toEqual(["a b"])
+  })
+
+  it("does not follow the names of the files that an interface is merged from", async () => {
+    const inGlobal = (text: string): string => `export {}\ndeclare global {\n  interface M { ${text} }\n}`
+    const main = "export const h = (x: M): number => x.f.a"
+    const [one, two] = [await holding({ "src/g1.ts": inGlobal(F), "src/g2.ts": inGlobal(G), "src/main.ts": main }, "a"), await holding({ "src/g1.ts": inGlobal(G), "src/g2.ts": inGlobal(F), "src/main.ts": main }, "a")]
+    expect([one, two]).toEqual([["a b"], ["a b"]])
   })
 })

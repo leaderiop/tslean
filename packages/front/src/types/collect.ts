@@ -14,7 +14,7 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
 import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyShape, recordField, typeRefs } from "./naming.ts"
-import { sortFields } from "./member-order.ts"
+import { orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, unsettledRecords } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
@@ -443,7 +443,7 @@ function collectTypeDeclsOnce(
     // The declared data fields, when only they are the record: a data class's instance type also carries the Error/Pipeable
     // members of its base (§6), and a record class's carries its methods, which are functions over `self` (T-P6-05).
     const ownFields = data?.fields ?? (recordClass === undefined ? undefined : new Set(recordClass.fields.map((field) => field.key)))
-    for (const prop of certain(() => ctx.adapter.properties(entry.type))) {
+    for (const prop of orderedProperties(ctx.adapter, entry.type, data)) {
       if (ownFields !== undefined && !ownFields.has(ctx.adapter.symbolName(prop))) continue
       if (isRealmMember(ctx.adapter, prop)) {
         failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, ctx.adapter.symbolName(prop)), ctx.repoRoot)
@@ -485,8 +485,6 @@ function collectTypeDeclsOnce(
     if (recordClass !== undefined) {
       const order = recordClass.fields.map((field) => field.key)
       fields.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
-    } else {
-      sortFields(ctx.adapter, entry.type, fields, (prop) => exactPropertyName(ctx.adapter, ctx, prop), data)
     }
     declareType(ctx, { k: "record", id: entry.id, name: entry.name, fields, exact: true }, entry.declaration, true)
     if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
