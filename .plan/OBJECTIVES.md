@@ -124,6 +124,7 @@ Cases:
 - T-P6-483 — a command that hangs in a test ends red: each blocking call has a limit, and a guard refuses a bare one
 - T-P6-486 — the calls of 27 test files that no open branch changes have a limit too
 - T-P6-506 — the word that each command of a test gets is in no key of a recorded result
+- T-P6-508 — a program that a test starts is seen by the checks that look for it, whatever function starts it (main is red)
 - T-P6-507 — the 35 calls of fifteen listed test files that no open branch changes have a limit too
 - T-P6-495 — the 64 calls that are left, in 25 files, have a limit too, and the list of the guard is empty
 - T-P6-493 — a check runs only what has changed: an unchanged commit in less than 60 s
