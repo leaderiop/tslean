@@ -15,6 +15,10 @@ touches:
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/context.ts"
   - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/translate/test/generic-held-through-a-union.test.ts"
+  - "packages/translate/test/fixtures/generic-held-through-a-union/**"
+  - "packages/translate/test/recorded/**"
   - "packages/front/src/types.ts"
   - "packages/front/src/tsir-scope.ts"
   - "spec/components/005-tsir-v0.md"
@@ -87,6 +91,10 @@ So the code of the refusal does not matter. In all six the refused type is an in
 - [x] The check of instruction 4 runs over the recorded programs, and is red for the smallest program on the code before
 - [x] What changes in the recorded programs is listed
 
+- [x] A generic that holds itself through a union (a list, a tree) is accepted, by Lean too, and agrees with Node
+- [x] No message about a declaration that is gone lacks a cause; a row holds it over the recordings
+- [ ] What comes back in the recorded programs and in qadi is counted
+
 ## Handoff notes
 
 ### 2026-12-28T09:07Z · obj-O1-rev-262 · todo → claimed
@@ -108,3 +116,10 @@ So the code of the refusal does not matter. In all six the refused type is an in
 - Three new rows on two modules. The one on the real extraction is red when the check at the end always asks for one module.
 - Again, each exit 0: the new test (14 rows, the recordings under the stricter check too), the ten and the 63 programs, `tsc`.
 - Order of landing: after the second train, before T-P6-350, 351 and 353.
+
+### 2026-12-28T09:30Z · obj-O1-rev-262 · a union met inside its own mapping (found by a868d9042a7000864)
+- Why: `U<number>` maps `A<number>`, which maps `U<number>` again. The inner mapping finds `A` open, finishes and declares the union. The outer one recognises that declaration (`namedUnionOf`) and took back all that was registered since its own start, the declaration that it returns included. Taking back is right for a union declared before: then only what the second mapping of its members left goes. So `mapDiscriminatedUnion` asks `declaredSince` first.
+- The fault hid itself when a body read the value: that mapped the type again and declared the union.
+- Rows: six forms, each refused without the repair, accepted with it and by Lean; a list and two walks of a tree agree with Node (`generic-held-through-a-union.test.ts`).
+- "it is not extracted" is gone. If nothing refused what is missing, the message says that this is a defect of ts-lean; no recorded program has that message, and none of the 63 programs of the sweep.
+- Not run yet: `record-tsir --check`, qadi, the whole suites.
