@@ -26,8 +26,9 @@ const fixture = (name: string, notes = "none"): string => `| \`${name}\` | app |
 
 class World {
   constructor(readonly dir: string) {}
+  /** Not the time of now, so that a commit that is written again with another date is seen. */
   git(...args: string[]): string {
-    const result = spawnSync("git", args, { cwd: this.dir, encoding: "utf8", env: { ...process.env, GIT_EDITOR: "true" } })
+    const result = spawnSync("git", args, { cwd: this.dir, encoding: "utf8", env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_DATE: "2026-12-20T00:00:00+01:00" } })
     if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stdout}${result.stderr}`)
     return result.stdout.trimEnd()
   }
@@ -308,6 +309,17 @@ describe("a branch that was begun before", () => {
     expect(world.changes("--proof", old)).toMatchObject({ code: 0, out: expect.stringContaining("nothing is missing: 2 history row(s) and 1 other line(s)") })
     expect(world.changes("--check").code).toBe(0)
     expect(world.changes("--take").out).toContain("nothing to take")
+  })
+
+  it("tells several rows of one document in the order in which they came", () => {
+    const { world, old } = begun((w) => {
+      w.row("spec/a.md", "1.3 (2026-12-21): CCR-EL-010: §3 as well")
+      w.commit("a second row")
+    })
+    expect(world.changes("--take").out).toContain("3 row(s) taken")
+    expect(world.read("spec/changes/CCR-EL-010.md")).toContain("## spec/a.md\n\nCCR-EL-010: §1 has a longer body\n\nCCR-EL-010: §3 as well\n")
+    world.git("rebase", "main")
+    expect(world.changes("--proof", old).code).toBe(0)
   })
 
   it("leaves out a commit that only gave the revisions new numbers, and prints it", () => {
