@@ -44,7 +44,7 @@ Since T-P6-422 a Lean build holds a lock on its worktree. In the gate of the sec
 - [x] A row that is red without it: a build of what is built ends while another build holds the lock
 - [x] A build that waits names the process it waits for, through both doors, blocking and not
 - [x] A row of the gate: two checks that compile do not overlap, and a check that does not runs beside them
-- [ ] The time of a gate before and after, from the logs
+- [x] The time of a gate before and after, from the logs
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -68,3 +68,9 @@ Since T-P6-422 a Lean build holds a lock on its worktree. In the gate of the sec
 - Run at e2a4f96d8: the describe "two builds of one workspace" in lean-toolchain.test.ts, 9 of 9 green. At d6278e080: both doors, abort, time limit, killed callers, and a source changed back during the build.
 - Accepted: beside a rebuild in which some module lacks its new trace for 10 s without a break, a finished build waits and says for whom. File times of 120 worktrees show 7 such stretches, all in corpus and proofs, none in TsLean.Tests.
 - Not run: the rest of the two test files, the rows of helper-ends at e2a4f96d8, a real executable link, packages below .lake/packages, dash. The two probes at e2a4f96d8 (missing trace, three tries) are the author's; I did not repeat them. The joint gate runs the affected suites.
+
+### 2026-12-28T13:32Z · obj-O2 · the time of a gate after it, and a repair
+- After, from the records of the gate that landed this (tree 7c0d24411, 25 checks green): the first record is of 13:49:04, `translate-suite` ended at 14:25:17, the merge was at 14:25:20. About 36 minutes of checks, against 30 (11:52:10 to 12:22:07) before.
+- **The two do not compare, and the gate as a whole is not shown to be faster.** This one had other tasks in it and changed nothing under `lean/`, so `library` took 44 s and not 666 s and nothing had to wait for it. `support-readers` took 189 s and was green (906 s and red before), for the same reason at least in part. The longest check decides the time: `translate-suite`, 1849 s.
+- What this task is for, a red or a wait at the lock, did not come up. That it holds beside a long compile is shown by the rows and by the review with the real Lake, not by a gate.
+- **A defect of the new test, found in that gate.** A recorded run gives the test process another date. The test dated its files with that, the shell took them for files just being written, and the first build slept its 600 s to the end. So `lean-toolchain.test.ts` was red alone after 672 s in `cli-suite` and 694 s in `script-tests`, and ran again in vitest, green. Repair: commit 0b5cadb11 on `tsl/T-P6-499-traced`, one test file: the time comes from the file system, and the first build ends with the test. Recorded run after it: 164 of 164 green alone, about 75 s for the whole command. It is not on main yet.
