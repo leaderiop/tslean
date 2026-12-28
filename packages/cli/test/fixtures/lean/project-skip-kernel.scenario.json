@@ -41,14 +41,14 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "309f6e48ba198c9c1febc63fc3cea84e97d7d0569dd378b7aff45955154d544d"
+        "sha256": "f62fbbb85e66c0300ded3248595ab281858987eee8e99940df0d7774904af314"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ProjProofs.false_claim':\\n(kernel) declaration type mismatch, 'ProjProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
-          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_42\",\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 42)\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_42\",\"reaches\":[],\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 42)\"}",
           "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true}"
         ]
       }

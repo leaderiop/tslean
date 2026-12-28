@@ -5,8 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.461 |
+> | Revision       | 1.462 |
 > | Effective Date | 2026-10-07 |
+> | Change History | 1.462 (2026-12-28): CCR-EL-481 — T-P6-454 (EL-COMP-013 revision 1.37 §3): the report names every opaque constant that the statement of a theorem reaches, and every assumption on one, also inside a definition, the type of an input or the conclusion. The theorems were true; what the report said they rest on was incomplete. |
 > | Change History | 1.461 (2026-12-27): CCR-EL-472 — T-P6-441 (soundness; TSL-S2; EL-COMP-007 revision 1.61 §9, EL-COMP-013 revision 1.36 §3): the entry of a module constant names each refused function that can write it, and each theorem prints all it rests on. |
 > | Change History | 1.460 (2026-12-28): CCR-EL-476 — T-P6-449 (soundness; TSL-S2; EL-COMP-005 revision 1.50 §2.1): a member of a built-in that writes, taken by a destructuring assignment, counts as a use of it as a value. |
 > | Change History | 1.459 (2026-12-27): CCR-EL-456 — T-P6-413 (TSL-C3; ADR-EL-024; EL-COMP-018 revision 1.18): a type that reaches itself stays in the module that declares it, and so does one that holds it; a use of either in another module is a reference to that declaration, however the use names it. It was unrolled to the depth bound and refused `TSL-E118`. A type that its module refuses is refused at the use with that code, and the refusal names the module. Modules whose types name each other stay refused. Where modules import each other and one names a type of another, `<Root>/Shapes.lean` holds the types of that module under the names they have, so a type is no part of an import cycle (`TSL-E511`, EL-COMP-008 revision 1.136; `leanFile` in a source map, EL-COMP-004 revision 1.6). Tests: `packages/{front,translate}/test/recursive-type-of-another-module.test.ts`, `packages/translate/test/types-of-a-module-cycle.test.ts`, `packages/cli/test/{cross-module-ref,drt-types-of-a-module-cycle}.test.ts` |

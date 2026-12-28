@@ -51,6 +51,20 @@ def ClaimOfClaim : Prop := 1 = 1 ∧ Claim
 def Reads (n : JsNum) : Prop := via n = via n
 noncomputable def chosen : Nat := open Classical in if Total then 1 else 2
 opaque secret : Nat
+inductive IfTrue (r : JsResult Unit Bool) : Prop where
+  | intro : (r = pure true → r = pure true) → IfTrue r
+structure Box (p : Prop) : Prop where
+  open_ : p → p
+def AllOf : List JsNum → Prop
+  | [] => Total → via one = pure true
+  | _ :: xs => AllOf xs
+def pick (n : JsNum) : Prop := match n with
+  | .int _ => Total → via one = pure true
+  | _ => True
+instance : Coe JsNum Prop := ⟨fun n => Total → via n = pure true⟩
+class Law (α : Type) where
+  law : α → Prop
+instance : Law Nat := ⟨fun _ => Total → via one = pure true⟩
 `
 
 type Row = {
@@ -99,6 +113,15 @@ const ROWS: Readonly<Record<string, Row>> = {
   equal_propositions: { lean: ": Total = Total := rfl", assumes: [[SAFE]] },
   decided_in_a_value: { lean: ": chosen = chosen := rfl", assumes: [[SAFE]] },
   function_given_a_proof: { lean: "(n : JsNum) (f : Total → Nat) : f = f := rfl", assumes: [[SAFE]] },
+  inductive_over_a_value: { lean: ": IfTrue (via one) := .intro id", assumes: [[SAFE]], inside: "HidProofs.IfTrue" },
+  structure_over_a_proposition: { lean: ": Box Total := ⟨id⟩", assumes: [[SAFE]], inside: "HidProofs.Box" },
+  recursive_definition: { lean: ": AllOf [] := fun h => use h one", assumes: [[SAFE]] },
+  match_on_a_value: { lean: ": pick one := fun h => use h one", assumes: [[SAFE]] },
+  coercion: { lean: ": (one : Prop) := fun h => use h one", assumes: [[SAFE]] },
+  method_of_an_instance: { lean: ": Law.law (3 : Nat) := fun h => use h one", assumes: [[SAFE]] },
+  type_of_the_toolchain: { lean: ": Nonempty (Total → { b : Bool // via one = pure b }) := ⟨fun h => ⟨true, use h one⟩⟩", assumes: [[SAFE]] },
+  predicate_as_an_input: { lean: "(p : Prop → Prop) (a : p Total) : p Total := a", assumes: [[SAFE], [SAFE]] },
+  proof_as_an_argument: { lean: "(f : Total → Nat) (h : Total) : f h = f h := rfl", assumes: [[SAFE], [SAFE]] },
   // Only mentioned in what is proven: no assumption, and still named.
   mentioned: { lean: "(n : JsNum) : via n = via n := rfl", assumes: [], reaches: [SAFE] },
   mentioned_through_a_definition: { lean: "(n : JsNum) : Reads n ∧ (Reads one ∨ 1 = 2) := ⟨rfl, .inl rfl⟩", assumes: [], reaches: [SAFE] },

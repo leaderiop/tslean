@@ -58,14 +58,14 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "9eec5d0c4aaa2aaf045d3828281d93aa77d1863a9c3f2776f03f6571c827ae9b"
+        "sha256": "eb5a1c00d7f46e0dda5a0850d62adf1ef4c0afbcbd32a4ec85b1daca3c85c1a5"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ScratchProofs.Harmless\"}],\"line\":9,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.via_def\",\"statement\":\"ScratchProofs.Harmless → True\"}",
+          "TSL_THEOREM {\"about\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ScratchProofs.Harmless\"}],\"line\":9,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.via_def\",\"reaches\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"ScratchProofs.Harmless → True\"}",
           "TSL_HYP {\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":8,\"module\":\"ScratchProofs\"}",
           "TSL_DECL {\"deps\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"fault\":true,\"lean\":\"ScratchCorpus.Apps.Guard.safeOrZero\",\"opaques\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"present\":true}"
         ]

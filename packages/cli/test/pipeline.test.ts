@@ -842,9 +842,9 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
       expect(t.assumptions.filter((a) => a.startsWith("h:")), name).toEqual([t.hypotheses[0]!.register])
     }
     expect(thm("via_local_opaque").hypotheses.map((h) => [h.kind, h.externals])).toEqual([["external", ["ProjProofs.jsOracle"]]])
-    // An input precondition through the same function stays a premise, with no h: assumption.
-    expect(thm("input_premise").hypotheses.map((h) => h.kind)).toEqual(["premise"])
-    expect(thm("input_premise").assumptions.filter((a) => a.startsWith("h:"))).toEqual([])
+    // A precondition on an input through the same function says what the external answers for it: an assumption (T-P6-454).
+    expect(thm("input_premise").hypotheses.map((h) => [h.kind, h.externals])).toEqual([["external", [every]]])
+    expect(thm("input_premise").assumptions.filter((a) => a.startsWith("h:"))).toEqual([thm("input_premise").hypotheses[0]!.register])
     // Attribution follows the proof library's own declarations: a private wrapper is about the TS declaration.
     expect(thm("about_private_wrapper").about).toEqual(["v:index.ts#clamp"])
     expect(thm("about_private_wrapper").boundaries).toEqual(["model-fault", "not-compared"]) // a project has no DRT report (T-P6-411)

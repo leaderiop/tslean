@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.36 |
+> | Revision | 1.37 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.37 (2026-12-28): CCR-EL-481 — T-P6-454 (soundness of what the report states): §3 *Hypotheses*, *Assumptions elsewhere in a statement*: every opaque constant that a statement reaches is named, and it counts as assumed unless it is certainly only mentioned. The theorems were true in Lean; what the report said they rest on was not: an assumption inside a definition of the statement, the type of an input or the conclusion was left out, and one beside a mention of an input, or on an opaque of `TsLean` through a definition of `TsLean`, was called a premise. A hypothesis on an input that reaches an external was a premise by rule, because it "holds of the model whatever the external returns"; that was wrong: it holds only for some answers of the external |
 > | Change History | 1.36 (2026-12-27): CCR-EL-472 — T-P6-441: §3: the entry of a module constant names the functions of the program that are not verified and could write it, and the text summary has one row for each theorem with every assumption it rests on. The JSON report has no new key. |
 > | Change History | 1.35 (2026-12-27): CCR-EL-468 — T-P6-432 (soundness; TSL-S2; EL-COMP-007 revision 1.60): §3 *What the prototype of a value decides*: the entry `a:prototype.<name>.<n>` covers a read by key of a dictionary too. |
 > | Change History | 1.34 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-007 revision 1.59): §3 *What the prototype of a value decides* and §4 have the entry `a:prototype.<name>.<n>`, an `external` assumption of the declaration `<name>`. |
@@ -364,22 +365,44 @@ declares under the generated namespace (a proof library's
 `<Root>.M.f.fake` is followed through its definition, not taken for `f`).
 
 **Hypotheses.** Every Prop binder of the statement (instance binders
-included) is classified by what it constrains, never by its name. It is
-**external** when it constrains an opaque constant: its type, through the
-proof library's own declarations, reaches an opaque constant outside the
-toolchain (an external of `TsLeanCorpus.External`, e.g. through the
-`Number.is*` `Specs` of `NumberGuardErasure`, or an `opaque` of the proof
-library); or it is **closed** (it mentions none of the statement's value
-inputs) and a corpus declaration it names reaches an opaque constant through
-its dependency closure (`∀ a, clampDepth a = pure a` fixes what
-`Number.isNaN` returns). The theorem then assumes a behaviour of code the model does not
-define; the hypothesis enters the register as `h:<constant>` (the proof
-library constant at its head, or its type when it has none) and lists the
-opaque constants it constrains. Otherwise it is a **premise**, part of what
-the statement says, not an assumption: a precondition on the inputs (e.g.
-`colonFree s`, or `shapeOf spec = pure s`, which holds of the model whatever
-the external returns), or a proposition about defined constants only (a
-false one makes the theorem vacuous, never unsound).
+included) is classified by what it reaches, never by its name. It is
+**external** when it reaches an opaque constant declared outside the
+toolchain, through any definition, type or constructor of the generated
+library, the proof library or `TsLean`: an external
+(`<Root>.External.…`), an `opaque` of the proof library, or one of `TsLean`
+(`JsVoid.of`, the `==` of `Unknown`). The theorem then assumes a behaviour of
+code the model does not define. A precondition on an input is no exception:
+`clamp a = pure a` says what `Number.isSafeInteger` answers for `a`, when
+`clamp` calls it. The hypothesis enters the register as `h:<constant>` (the
+proof library constant at its head, or its type when it has none) and lists
+the opaque constants it reaches. A hypothesis that reaches none is a
+**premise**, part of what the statement says, not an assumption: a
+precondition on the inputs (`colonFree s`), or a proposition about defined
+constants. A false one makes the theorem vacuous, never unsound.
+
+**Assumptions elsewhere in a statement (T-P6-454).** A statement can assume
+without a Prop binder: in a definition it is stated by (`theorem t : Claim`),
+in the type of an input (`(x : {n // Total})`, a structure with such a field),
+or in its conclusion (`n = n ∧ (Total → …)`). Each is a row of `hypotheses`
+with kind `external` and an entry of the register, like a hypothesis. One rule
+decides, over the whole statement with every definition unfolded: an opaque
+constant that the statement reaches is assumed, unless it is certainly only
+mentioned in what the theorem proves.
+
+It is only mentioned (`safe n = safe n`) where the way to it, from the
+conclusion, goes through these alone: the body of a `∀` or of a `let`, the
+sides of `∧` and `∨`, the body of an `∃`, and a value that a claim is about.
+A program in a value (a function of the generated library or of `TsLean`)
+computes with the external; that is no assumption. Every other place counts as
+one: the type of an input or of a bound variable, the left of `→`, both sides
+of `↔`, whatever stands under `¬`, a proposition, a type or a proof inside a
+value (`if Total then 1 else 2`). So an entry too many is possible, a missing
+one is not. An inductive predicate or a structure that is claimed is not
+followed into its constructors; its entry names it: "it may be inside `C` (not
+followed)". The same holds of a statement whose walk does not end.
+
+`externals` lists every opaque constant the statement reaches, assumed or only
+mentioned.
 
 **An external is a function of its operands (T-P6-89).** The Lean constant of
 an external is applied to the call's operands (the receiver first), so two

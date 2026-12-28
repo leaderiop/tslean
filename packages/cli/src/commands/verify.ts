@@ -41,8 +41,8 @@ import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
  * toolchain (a declaration added with `debug.skipKernelTC` is in the built
  * environment with no axiom to show for it) and those axioms are within
  * {propext, Classical.choice, Quot.sound}. Each
- * theorem names what it rests on: its external hypotheses (binders
- * constraining opaque externals), its premises, and the assumption-register
+ * theorem names what it rests on: its external hypotheses (what its statement
+ * assumes of an opaque constant, wherever it does), its premises, and the assumption-register
  * entries of every corpus declaration its statement reaches (realm
  * assumptions, realm-assumption-6 reliances, `//@ exact` boundaries and other
  * trust points, fixture deviations), and the model-fault boundary.
@@ -557,7 +557,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   )
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
-    const externals = [...new Set([...t.about.filter((l) => l.startsWith(EXTERNAL_PREFIX)), ...t.hypotheses.flatMap((h) => h.externals)])].sort(byString)
+    const externals = [...t.reaches].sort(byString)
     const reach = new Set<string>(about)
     for (const id of about) for (const dep of rowById.get(id)?.deps ?? []) reach.add(dep)
     const assumptions = new Set<string>()
@@ -571,12 +571,13 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     const hypotheses = t.hypotheses.map((h) => {
       if (h.kind !== "external") return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: null }
       const constant = h.constant
-      const id = `h:${constant ?? h.type}`
+      // The same constant may be a hypothesis of one theorem and what another proves.
+      const id = `h:${constant ?? h.type}${h.inside === undefined ? "" : " (inside)"}`
       const def = constant === null ? undefined : hypDefs.get(constant)
       addRegister({
         id,
         kind: "external-hypothesis",
-        statement: `a hypothesis on opaque external(s) ${h.externals.map((e) => (e.startsWith(EXTERNAL_PREFIX) ? e.slice(EXTERNAL_PREFIX.length) : e)).join(", ")}: ${h.type}`,
+        statement: `a hypothesis on opaque external(s) ${h.externals.map((e) => (e.startsWith(EXTERNAL_PREFIX) ? e.slice(EXTERNAL_PREFIX.length) : e)).join(", ")}: ${h.type}${h.inside === undefined ? "" : `; it may be inside ${h.inside} (not followed)`}`,
         scope: "theorem",
         source: def === undefined ? null : { file: moduleFile(def.module), line: def.line, column: 1 },
       }, null, [])

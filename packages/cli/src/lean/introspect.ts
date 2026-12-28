@@ -13,12 +13,13 @@
  *   modules (auto-generated ones — `brecOn`, equation lemmas — have no
  *   declaration range and are skipped), with the axioms the kernel says it
  *   depends on (`collectAxioms`, what `#print axioms` prints), its hypotheses
- *   (each Prop binder, classified: EXTERNAL when it constrains an opaque
- *   constant — it reaches one through the proof library's own declarations,
- *   or it is closed (mentions none of the statement's inputs) and a corpus
- *   declaration it names reaches one; otherwise a PREMISE of the statement),
- *   the corpus constants its statement is about, its location, and its
- *   statement. "The proof library's own declarations" are found by MODULE,
+ *   (each Prop binder, classified: EXTERNAL when it reaches an opaque
+ *   constant through any declaration outside the toolchain, otherwise a
+ *   PREMISE of the statement; and, as external ones, the assumptions on an
+ *   opaque constant that the statement holds elsewhere: `assumptions`,
+ *   T-P6-454), every opaque constant the statement reaches, the corpus
+ *   constants its statement is about, its location, and its statement.
+ *   "The proof library's own declarations" are found by MODULE,
  *   not by name, so private and non-namespaced ones count, and they are
  *   followed through definitions, inductive types, structures and classes
  *   (their constructors), never theorems.
@@ -62,13 +63,11 @@ def inProofLib (env : Environment) (n : Name) : Bool :=
   | some lib, some m => lib.isPrefixOf m
   | _, _ => false
 
-/-- Corpus constants and opaque constants (outside the toolchain) reached from
-\`roots\`, following the proof library's own definitions, inductive types and
-constructors (never theorems) transitively. -/
-partial def reach (env : Environment) (untrusted : Name → Bool) (roots : Array Name) : Array Name × Array Name := Id.run do
+/-- Corpus constants reached from \`roots\` through the proof library's own
+declarations: what a statement is about. -/
+partial def reach (env : Environment) (roots : Array Name) : Array Name := Id.run do
   let mut seen : NameSet := {}
   let mut corpus : NameSet := {}
-  let mut opaques : NameSet := {}
   let mut work := roots.toList
   repeat
     match work with
@@ -77,10 +76,6 @@ partial def reach (env : Environment) (untrusted : Name → Bool) (roots : Array
       work := rest
       if seen.contains n then continue
       seen := seen.insert n
-      let ci? := env.find? n
-      match ci? with
-      | some (.opaqueInfo _) | some (.axiomInfo _) => if untrusted n then opaques := opaques.insert n
-      | _ => pure ()
       -- A corpus constant is one the generated library declares: a proof
       -- library's own constant named under the root (\`<Root>.M.f.fake\`) is
       -- followed like any of its definitions, never taken for \`f\`.
@@ -88,13 +83,174 @@ partial def reach (env : Environment) (untrusted : Name → Bool) (roots : Array
         corpus := corpus.insert n
         continue
       if !inProofLib env n then continue
-      match ci? with
+      match env.find? n with
       | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ d.type.getUsedConstants.toList ++ work
       | some (.inductInfo i) => work := i.ctors ++ i.type.getUsedConstants.toList ++ work
       | some (.ctorInfo c) => work := c.type.getUsedConstants.toList ++ work
       | some (.opaqueInfo o) => work := o.type.getUsedConstants.toList ++ work
       | _ => pure ()
-  return (sortNames corpus.toList.toArray, sortNames opaques.toList.toArray)
+  return sortNames corpus.toList.toArray
+
+/-- The constants that a constant outside the toolchain leads to (a theorem: none, a proof has no part in a meaning). -/
+def leadsTo (ci : ConstantInfo) : Array Name :=
+  match ci with
+  | .defnInfo d => d.value.getUsedConstants ++ d.type.getUsedConstants
+  | .inductInfo i => i.ctors.toArray ++ i.type.getUsedConstants
+  | .thmInfo _ => #[]
+  | _ => ci.type.getUsedConstants
+
+def isOpaque (ci : ConstantInfo) : Bool :=
+  match ci with
+  | .opaqueInfo _ | .axiomInfo _ => true
+  | _ => false
+
+/-- What the walk over a statement needs of the environment. -/
+structure Opaques where
+  /-- Declared outside the toolchain. -/
+  untrusted : Name → Bool
+  /-- The constants outside the toolchain that reach an opaque constant there, or are one. -/
+  reaching : NameSet
+
+def opaquesIn (env : Environment) (untrusted : Name → Bool) : Opaques := Id.run do
+  let mut usedBy : Std.HashMap Name (List Name) := {}
+  let mut work : List Name := []
+  for (n, ci) in env.constants.toList do
+    if !untrusted n then continue
+    if isOpaque ci then work := n :: work
+    for m in leadsTo ci do
+      if untrusted m then usedBy := usedBy.insert m (n :: usedBy.getD m [])
+  let mut reaching : NameSet := {}
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if reaching.contains n then continue
+      reaching := reaching.insert n
+      work := usedBy.getD n [] ++ work
+  return { untrusted, reaching }
+
+def Opaques.hits (o : Opaques) (e : Expr) : Bool := e.getUsedConstants.any o.reaching.contains
+
+/-- Every opaque constant that \`roots\` reach, through any constant outside the toolchain. -/
+partial def opaquesOf (env : Environment) (o : Opaques) (roots : Array Name) : Array Name := Id.run do
+  let mut seen : NameSet := {}
+  let mut found : NameSet := {}
+  let mut work := roots.toList
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if seen.contains n || !o.reaching.contains n then continue
+      seen := seen.insert n
+      let some ci := env.find? n | continue
+      if isOpaque ci then found := found.insert n
+      work := (leadsTo ci).toList ++ work
+  return sortNames found.toList.toArray
+
+/-- A hypothesis of a statement, or an assumption that it holds elsewhere. \`inside\`: the constant that is not
+followed, so the assumption MAY be in it. -/
+structure Assumed where
+  binder : String
+  constant : Option Name
+  externals : Array Name
+  type : String
+  inside : Option Name := none
+  deriving BEq
+
+def assumed (o : Opaques) (binder : Name) (t : Expr) (inside : Option Name := none) : MetaM Assumed := do
+  let env ← getEnv
+  let constant := t.getAppFn.constName?.filter (inProofLib env)
+  return { binder := binder.eraseMacroScopes.toString, constant, externals := opaquesOf env o t.getUsedConstants, type := toString (← ppExpr t), inside }
+
+/-! What a statement assumes of an opaque constant below its own binders (T-P6-454). \`claimed\` walks what the
+statement proves, \`value\` a value in it. An opaque constant is only mentioned there as long as every step is one of
+those below. At any other step it counts as assumed: an entry too many is allowed, a missing one is not. -/
+
+/-- The assumptions found, and the number of unfoldings left. -/
+abbrev Walk := StateRefT (Array Assumed × Nat) MetaM
+
+def assume (o : Opaques) (binder : Name) (t : Expr) (inside : Option Name := none) : Walk Unit := do
+  let a ← assumed o binder t inside
+  modify fun (found, left) => (if found.contains a then found else found.push a, left)
+
+/-- The definition \`c\` outside the toolchain, unfolded in \`e\`; \`none\` when it is no definition, or no unfolding is left. -/
+def unfolded? (o : Opaques) (c : Name) (e : Expr) : Walk (Option Expr) := do
+  let some (.defnInfo d) := (← getEnv).find? c | return none
+  if !o.untrusted c || (← get).2 == 0 then return none
+  modify fun (found, left) => (found, left - 1)
+  return some ((d.value.instantiateLevelParams d.levelParams e.getAppFn.constLevels!).beta e.getAppArgs)
+
+/-- An input, a hypothesis or a bound variable: whatever its type reaches is assumed. -/
+def bound (o : Opaques) (n : Name) (t : Expr) : Walk Unit := do
+  if o.hits t then assume o n t
+
+partial def value (o : Opaques) (e : Expr) : Walk Unit := do
+  let e := e.consumeMData.headBeta
+  if !o.hits e then return
+  -- A proposition, a type or a proof inside a value: \`if Total then …\`, \`fun (h : Total) => …\`.
+  if (← isProp e) || (← isType e) then return ← assume o \`_ e
+  if ← isProof e then return ← assume o \`_ (← inferType e)
+  match e with
+  | .lam n d b bi =>
+    bound o n d
+    withLocalDecl n bi d fun x => value o (b.instantiate1 x)
+  | .letE _ _ v b _ => value o (b.instantiate1 v)
+  | .proj _ _ s => value o s
+  | _ =>
+    let f := e.getAppFn
+    if let some c := f.constName? then
+      if o.untrusted c then
+        match (← getEnv).find? c with
+        | some (.defnInfo _) =>
+          -- A definition of the generated library or of \`TsLean\` is a program; one of the proof library may hold a proposition.
+          if inProofLib (← getEnv) c then
+            match ← unfolded? o c e with
+            | some v => return ← value o v
+            | none => return ← assume o \`_ e c
+        | some (.opaqueInfo _) => pure ()
+        | _ => if o.reaching.contains c then return ← assume o \`_ e c
+      -- What the type of a structure holds is assumed where its value comes from, not at each field read of it.
+      if let some p := (← getEnv).getProjectionFnInfo? c then return ← (e.getAppArgs.drop p.numParams).forM (value o)
+    else if !f.isFVar then
+      if e.isApp then value o f else return ← assume o \`_ e
+    e.getAppArgs.forM (value o)
+
+partial def claimed (o : Opaques) (e : Expr) : Walk Unit := do
+  let e := e.consumeMData.headBeta
+  if !o.hits e then return
+  match e with
+  | .forallE n d b bi =>
+    bound o n d
+    withLocalDecl n bi d fun x => claimed o (b.instantiate1 x)
+  | .letE _ _ v b _ => claimed o (b.instantiate1 v)
+  | _ =>
+    let f := e.getAppFn
+    let args := e.getAppArgs
+    let some c := f.constName? | if f.isFVar then return ← args.forM (value o) else return ← assume o \`_ e
+    match c, args with
+    | \`\`And, #[a, b] => claimed o a; claimed o b
+    | \`\`Or, #[a, b] => claimed o a; claimed o b
+    -- The sides are looked at themselves, so their type says nothing more.
+    | \`\`Eq, #[_, a, b] => value o a; value o b
+    | \`\`Exists, #[t, .lam n d b bi] =>
+      bound o n t
+      withLocalDecl n bi d fun x => claimed o (b.instantiate1 x)
+    | _, _ =>
+      if !o.untrusted c then return ← args.forM (value o)
+      if let some (.opaqueInfo _) := (← getEnv).find? c then return ← args.forM (value o)
+      match ← unfolded? o c e with
+      | some v => claimed o v
+      -- An inductive predicate or a structure: a constructor may hold the assumption.
+      | none => assume o \`_ e c
+
+/-- The assumptions on opaque constants that \`body\`, the statement below its binders, holds. A walk that fails has not
+seen everything, so the whole of \`body\` counts. -/
+def assumptions (o : Opaques) (body : Expr) : MetaM (Array Assumed) := do
+  if !o.hits body then return #[]
+  tryCatchRuntimeEx (do return (← (claimed o body).run (#[], 10000)).2.1)
+    fun _ => return #[← assumed o \`_ body (some (body.getAppFn.constName?.getD \`statement))]
 
 /-- A match auxiliary Lean shares between declarations: a matcher
 (\`<decl>.match_N\`) or the sparse \`casesOn\` a matcher's body uses
@@ -125,8 +281,10 @@ partial def closure (env : Environment) (root : Name) : Array Name × Bool × Ar
       if seen.contains n then continue
       seen := seen.insert n
       if n == modelFault then fault := true
-      if !(corpusPrefix.isPrefixOf n || libPrefix.isPrefixOf n) then continue
-      if corpusPrefix.isPrefixOf n && n != root && !sharedAux env n then deps := deps.insert n
+      -- By module: a private definition is named \`_private.…\`.
+      let some m := moduleOf env n | continue
+      if !(corpusPrefix.isPrefixOf m || libPrefix.isPrefixOf m) then continue
+      if corpusPrefix.isPrefixOf m && n != root && !sharedAux env n then deps := deps.insert n
       match env.find? n with
       | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ d.type.getUsedConstants.toList ++ work
       | some (.opaqueInfo _) => opaques := opaques.insert n
@@ -138,8 +296,6 @@ partial def closure (env : Environment) (root : Name) : Array Name × Bool × Ar
 
 def strs (xs : Array Name) : Json := Json.arr (xs.map (Json.str ·.toString))
 
-def dedup (xs : Array Name) : Array Name := sortNames (xs.foldl (·.insert ·) ({} : NameSet)).toList.toArray
-
 def run : CommandElabM Unit := do
   let env ← getEnv
   let trusted ← TslKernelAudit.toolchainModules env
@@ -148,6 +304,7 @@ def run : CommandElabM Unit := do
   -- reserved copy prefix, are refused below: kernel-audit.ts).
   let out := TslKernelAudit.outsideDecls env trusted
   let untrusted (n : Name) : Bool := out.contains n
+  let o := opaquesIn env untrusted
   let mut names : Array Name := #[]
   for (n, ci) in env.constants.toList do
     if inProofLib env n && !n.isInternalDetail then
@@ -175,38 +332,26 @@ def run : CommandElabM Unit := do
     let some ranges ← findDeclarationRanges? n | continue
     let axioms ← collectAxioms n
     let mod := (moduleOf env n).map (·.toString) |>.getD ""
-    let hyps ← liftTermElabM <| forallTelescope ci.type fun xs _ => do
-      let mut acc : Array (Json × Option Name) := #[]
-      let mut inputs : Array FVarId := #[]
+    let hyps ← liftTermElabM <| forallTelescope ci.type fun xs body => do
+      let mut acc : Array Assumed := #[]
       for x in xs do
         let t ← inferType x
-        if ← isProp t then
-          let (corpusHit, direct) := reach env untrusted t.getUsedConstants
-          let closed := !t.hasAnyFVar (fun fv => inputs.contains fv)
-          let viaCorpus := if closed then corpusHit.foldl (fun acc c => acc ++ (closure env c).2.2) #[] else #[]
-          let externals := dedup (direct ++ viaCorpus)
-          let head := match t.getAppFn.constName? with
-            | some h => if inProofLib env h then some h else none
-            | none => none
-          let kind := if externals.isEmpty then "premise" else "external"
-          let pp := toString (← ppExpr t)
-          acc := acc.push (Json.mkObj [
-            ("binder", Json.str (← x.fvarId!.getUserName).eraseMacroScopes.toString),
-            ("kind", Json.str kind),
-            ("constant", match head with | some h => Json.str h.toString | none => Json.null),
-            ("externals", strs externals),
-            ("type", Json.str pp)], if externals.isEmpty then none else head)
-        else if !(← isType x) then
-          inputs := inputs.push x.fvarId!
-      return acc
-    for (_, h) in hyps do
-      if let some h := h then hypDefs := hypDefs.insert h
+        if (← isProp t) || o.hits t then acc := acc.push (← assumed o (← x.fvarId!.getUserName) t)
+      return acc ++ (← assumptions o body)
+    for h in hyps do
+      if let (false, some c) := (h.externals.isEmpty, h.constant) then hypDefs := hypDefs.insert c
     let stmt := toString (← liftTermElabM <| ppExpr ci.type)
     let j := Json.mkObj [
       ("name", Json.str n.toString), ("module", Json.str mod), ("line", toJson ranges.range.pos.line),
       ("axioms", Json.arr (((axioms.map toString).qsort (· < ·)).map Json.str)),
-      ("hypotheses", Json.arr (hyps.map (·.1))),
-      ("about", strs (reach env untrusted ci.type.getUsedConstants).1),
+      ("hypotheses", Json.arr (hyps.map fun h => Json.mkObj ([
+        ("binder", Json.str h.binder),
+        ("kind", Json.str (if h.externals.isEmpty then "premise" else "external")),
+        ("constant", match h.constant with | some c => Json.str c.toString | none => Json.null),
+        ("externals", strs h.externals),
+        ("type", Json.str h.type)] ++ match h.inside with | some c => [("inside", Json.str c.toString)] | none => []))),
+      ("about", strs (reach env ci.type.getUsedConstants)),
+      ("reaches", strs (opaquesOf env o ci.type.getUsedConstants)),
       ("statement", Json.str stmt)]
     logInfo m!"TSL_THEOREM {j.compress}"
   for h in sortNames hypDefs.toList.toArray do
@@ -214,7 +359,7 @@ def run : CommandElabM Unit := do
       | some r => pure r.range.pos.line
       | none => pure 0
     let mod := (moduleOf env h).map (·.toString) |>.getD ""
-    let externals := (reach env untrusted #[h]).2
+    let externals := opaquesOf env o #[h]
     logInfo m!"TSL_HYP {(Json.mkObj [("constant", Json.str h.toString), ("module", Json.str mod), ("line", toJson line), ("externals", strs externals)]).compress}"
   let corpusNames : Array String := #[${corpusNames.map(lit).join(", ")}]
   for s in corpusNames do
@@ -233,12 +378,15 @@ end TslVerifyIntrospect
 `
 }
 
+/** A hypothesis of the statement, or an assumption on an opaque constant that it holds elsewhere (T-P6-454). */
 export interface IntrospectedHypothesis {
   readonly binder: string
   readonly kind: "premise" | "external"
   readonly constant: string | null
   readonly externals: readonly string[]
   readonly type: string
+  /** The constant that the walk does not follow, when the assumption is only possible: it may be inside it. */
+  readonly inside?: string
 }
 
 export interface IntrospectedTheorem {
@@ -248,6 +396,8 @@ export interface IntrospectedTheorem {
   readonly axioms: readonly string[]
   readonly hypotheses: readonly IntrospectedHypothesis[]
   readonly about: readonly string[]
+  /** Every opaque constant the statement reaches, assumed or only mentioned. */
+  readonly reaches: readonly string[]
   readonly statement: string
 }
 
