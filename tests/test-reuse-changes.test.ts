@@ -115,7 +115,7 @@ describe.runIf(linux)("a record counts only for the inputs it was made with", ()
       before: () => put("packages/p/src/some/x/a.txt", "") ?? test(LEAF, '  expect(fs.globSync("packages/p/src/some/**/*.txt")).toHaveLength(1)'),
       plant: () => put("packages/p/src/some/x/b.txt", ""),
     },
-    { name: "the version of Lean, for a test that starts none", file: LEAF, before: () => tool("tools/bin/lake", LEAN_VERSION("4.0.0")), plant: () => tool("tools/bin/lake", LEAN_VERSION("4.0.1")), options: withTools, says: "alone" },
+    { name: "the version of Lean, for a test that starts none", file: LEAF, before: () => { tool("tools/bin/lake", ""); tool("tools/bin/lean", LEAN_VERSION("4.0.0")) }, plant: () => tool("tools/bin/lean", LEAN_VERSION("4.0.1")), options: withTools, says: "alone" },
     { name: "the version of Node on the path", file: LEAF, before: () => tool("tools/bin/node", '{"node":"1"}'), plant: () => tool("tools/bin/node", '{"node":"2"}'), options: withTools, says: "alone" },
     { name: "the program of an installed package, as tsgo is one", file: LEAF, before: () => put("node_modules/.pnpm/tsgo/lib/tsgo", "1"), plant: () => put("node_modules/.pnpm/tsgo/lib/tsgo", "2"), says: "alone" },
     { name: "the lockfile, although nobody installed it", file: LEAF, before: () => put("pnpm-lock.yaml", "a: 1\n"), plant: () => put("pnpm-lock.yaml", "a: 2\n"), says: "alone" },
