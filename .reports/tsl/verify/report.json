@@ -58831,7 +58831,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 219,
+      "line": 220,
       "name": "TsLeanProofs.SimplifyPolicy.flattenAllOf_eq",
       "statement": "∀ {ε : Type} (ps : List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) (fs : TsLean.JsString),\n  TsLeanCorpus.Apps.SimplifyPolicy.flattenAllOf ps fs =\n    pure (List.map (TsLeanProofs.SimplifyPolicy.flattenOneAllOfSpec fs) ps).flatten",
       "status": "PROVEN"
@@ -58875,7 +58875,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 227,
+      "line": 228,
       "name": "TsLeanProofs.SimplifyPolicy.flattenAnyOf_eq",
       "statement": "∀ {ε : Type} (ps : List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) (fs : TsLean.JsString),\n  TsLeanCorpus.Apps.SimplifyPolicy.flattenAnyOf ps fs =\n    pure (List.map (TsLeanProofs.SimplifyPolicy.flattenOneAnyOfSpec fs) ps).flatten",
       "status": "PROVEN"
@@ -58908,7 +58908,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 383,
+      "line": 384,
       "name": "TsLeanProofs.SimplifyPolicy.flattenOneAllOf_absorbs",
       "statement": "∀ {ε : Type} (children : List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) (fs : TsLean.JsString),\n  TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAllOf (TsLeanProofs.SimplifyPolicy.ao children fs) fs = pure children",
       "status": "PROVEN"
@@ -58952,7 +58952,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 187,
+      "line": 188,
       "name": "TsLeanProofs.SimplifyPolicy.flattenOneAllOf_eq",
       "statement": "∀ {ε : Type} (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) (fs : TsLean.JsString),\n  TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAllOf child fs =\n    pure (TsLeanProofs.SimplifyPolicy.flattenOneAllOfSpec fs child)",
       "status": "PROVEN"
@@ -58996,7 +58996,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 200,
+      "line": 201,
       "name": "TsLeanProofs.SimplifyPolicy.flattenOneAnyOf_eq",
       "statement": "∀ {ε : Type} (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) (fs : TsLean.JsString),\n  TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAnyOf child fs =\n    pure (TsLeanProofs.SimplifyPolicy.flattenOneAnyOfSpec fs child)",
       "status": "PROVEN"
@@ -59013,7 +59013,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 213,
+      "line": 214,
       "name": "TsLeanProofs.SimplifyPolicy.mapM_pure",
       "statement": "∀ {ε α β : Type} (g : α → β) (xs : List α), TsLean.Array.mapM (fun x => pure (g x)) xs = pure (List.map g xs)",
       "status": "PROVEN"
@@ -59058,7 +59058,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 341,
+      "line": 342,
       "name": "TsLeanProofs.SimplifyPolicy.mapM_simplify_fixed",
       "statement": "∀ {ε : Type} (xs : List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  (∀ (x : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n      x ∈ xs → TsLeanCorpus.Apps.SimplifyPolicy.simplify x = pure x) →\n    TsLean.Array.mapM (fun c => TsLeanCorpus.Apps.SimplifyPolicy.simplify c) xs = pure xs",
       "status": "PROVEN"
@@ -59096,7 +59096,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 153,
+      "line": 154,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_allOf_eq",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf v) = do\n    let ss ← TsLean.Array.mapM (fun c => TsLeanCorpus.Apps.SimplifyPolicy.simplify c) v.policies\n    let fl ← TsLeanCorpus.Apps.SimplifyPolicy.flattenAllOf ss v.fieldStrategy\n    pure\n        (TsLeanProofs.SimplifyPolicy.collapse\n          (fun fl =>\n            TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf { policies := fl, fieldStrategy := v.fieldStrategy })\n          fl)",
       "status": "PROVEN"
@@ -59153,7 +59153,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 325,
+      "line": 326,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_allOf_of",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf)\n  (ss : List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  TsLean.Array.mapM (fun c => TsLeanCorpus.Apps.SimplifyPolicy.simplify c) v.policies = pure ss →\n    TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf v) =\n      pure\n        (TsLeanProofs.SimplifyPolicy.collapse\n          (fun fl =>\n            TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf { policies := fl, fieldStrategy := v.fieldStrategy })\n          (List.map (TsLeanProofs.SimplifyPolicy.flattenOneAllOfSpec v.fieldStrategy) ss).flatten)",
       "status": "PROVEN"
@@ -59190,7 +59190,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 421,
+      "line": 422,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_allof_different_strategy_kept",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.ao\n            [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n              TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n            (TsLeanProofs.SimplifyPolicy.lit \"First\"),\n          TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"z\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\")) =\n    pure\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.ao\n            [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n              TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n            (TsLeanProofs.SimplifyPolicy.lit \"First\"),\n          TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"z\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\"))",
       "status": "PROVEN"
@@ -59227,7 +59227,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 456,
+      "line": 457,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_allof_empty",
       "statement": "∀ {ε : Type} (fs : TsLean.JsString),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanProofs.SimplifyPolicy.ao [] fs) =\n    pure (TsLeanProofs.SimplifyPolicy.ao [] fs)",
       "status": "PROVEN"
@@ -59264,7 +59264,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 409,
+      "line": 410,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_allof_flattens_nested",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.ao\n            [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n              TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n            (TsLeanProofs.SimplifyPolicy.lit \"Union\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\")) =\n    pure\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n          TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\"))",
       "status": "PROVEN"
@@ -59302,7 +59302,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 434,
+      "line": 435,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_allof_keeps_anyof_child",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.an\n            [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n              TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n            (TsLeanProofs.SimplifyPolicy.lit \"Union\"),\n          TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"z\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\")) =\n    pure\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.an\n            [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n              TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n            (TsLeanProofs.SimplifyPolicy.lit \"Union\"),\n          TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"z\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\"))",
       "status": "PROVEN"
@@ -59339,7 +59339,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 391,
+      "line": 392,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_allof_singleton",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify\n      (TsLeanProofs.SimplifyPolicy.ao [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\")) =\n    pure (TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"))",
       "status": "PROVEN"
@@ -59377,7 +59377,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 163,
+      "line": 164,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_anyOf_eq",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf v) = do\n    let ss ← TsLean.Array.mapM (fun c => TsLeanCorpus.Apps.SimplifyPolicy.simplify c) v.policies\n    let fl ← TsLeanCorpus.Apps.SimplifyPolicy.flattenAnyOf ss v.fieldStrategy\n    pure\n        (TsLeanProofs.SimplifyPolicy.collapse\n          (fun fl =>\n            TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf { policies := fl, fieldStrategy := v.fieldStrategy })\n          fl)",
       "status": "PROVEN"
@@ -59434,7 +59434,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 334,
+      "line": 335,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_anyOf_of",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf)\n  (ss : List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  TsLean.Array.mapM (fun c => TsLeanCorpus.Apps.SimplifyPolicy.simplify c) v.policies = pure ss →\n    TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf v) =\n      pure\n        (TsLeanProofs.SimplifyPolicy.collapse\n          (fun fl =>\n            TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf { policies := fl, fieldStrategy := v.fieldStrategy })\n          (List.map (TsLeanProofs.SimplifyPolicy.flattenOneAnyOfSpec v.fieldStrategy) ss).flatten)",
       "status": "PROVEN"
@@ -59471,7 +59471,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 449,
+      "line": 450,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_anyof_singleton",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify\n      (TsLeanProofs.SimplifyPolicy.an [TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"r\")]\n        (TsLeanProofs.SimplifyPolicy.lit \"Union\")) =\n    pure (TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"r\"))",
       "status": "PROVEN"
@@ -59508,7 +59508,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 400,
+      "line": 401,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_flat_allof",
       "statement": "∀ {ε : Type} (fs : TsLean.JsString),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n          TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n        fs) =\n    pure\n      (TsLeanProofs.SimplifyPolicy.ao\n        [TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"),\n          TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"y\")]\n        fs)",
       "status": "PROVEN"
@@ -59545,7 +59545,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 92,
+      "line": 93,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_hasPermission",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasPermission),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasPermission v) =\n    pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasPermission v)",
       "status": "PROVEN"
@@ -59582,7 +59582,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 98,
+      "line": 99,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_hasRole",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasRole),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasRole v) =\n    pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasRole v)",
       "status": "PROVEN"
@@ -59619,7 +59619,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 110,
+      "line": 111,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_labeled_eq",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Labeled v) = do\n    let s ← TsLeanCorpus.Apps.SimplifyPolicy.simplify v.policy\n    pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Labeled { label := v.label, policy := s })",
       "status": "PROVEN"
@@ -59665,7 +59665,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 311,
+      "line": 312,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_labeled_of",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled)\n  (q : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify v.policy = pure q →\n    TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Labeled v) =\n      pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Labeled { label := v.label, policy := q })",
       "status": "PROVEN"
@@ -59701,7 +59701,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 372,
+      "line": 373,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_leaf_smoke",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\")) =\n    pure (TsLeanProofs.SimplifyPolicy.hp (TsLeanProofs.SimplifyPolicy.lit \"x\"))",
       "status": "PROVEN"
@@ -59738,7 +59738,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 104,
+      "line": 105,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_not_eq",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Not v) = do\n    let s ← TsLeanCorpus.Apps.SimplifyPolicy.simplify v.policy\n    pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Not { policy := s })",
       "status": "PROVEN"
@@ -59784,7 +59784,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 305,
+      "line": 306,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_not_of",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot)\n  (q : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify v.policy = pure q →\n    TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Not v) =\n      pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Not { policy := q })",
       "status": "PROVEN"
@@ -59821,7 +59821,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 117,
+      "line": 118,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_obliged_eq",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Obliged v) = do\n    let s ← TsLeanCorpus.Apps.SimplifyPolicy.simplify v.policy\n    pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Obliged { obligation := v.obligation, policy := s })",
       "status": "PROVEN"
@@ -59867,7 +59867,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 318,
+      "line": 319,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_obliged_of",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged)\n  (q : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify v.policy = pure q →\n    TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Obliged v) =\n      pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Obliged { obligation := v.obligation, policy := q })",
       "status": "PROVEN"
@@ -59903,7 +59903,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 378,
+      "line": 379,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_role_smoke",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"r\")) =\n    pure (TsLeanProofs.SimplifyPolicy.hr (TsLeanProofs.SimplifyPolicy.lit \"r\"))",
       "status": "PROVEN"
@@ -59941,7 +59941,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 124,
+      "line": 125,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_rules_eq",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Rules v) = do\n    let rs ←\n      TsLean.Array.mapM\n          (fun rule => do\n            let s ← TsLeanCorpus.Apps.SimplifyPolicy.simplify rule.condition\n            pure { condition := s, effect := rule.effect })\n          v.rules\n    pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Rules { rules := rs, combining := v.combining })",
       "status": "PROVEN"
@@ -59989,7 +59989,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 351,
+      "line": 352,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_rules_preserves",
       "statement": "∀ {ε : Type} (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules)\n  (r : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  TsLeanCorpus.Apps.SimplifyPolicy.simplify (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Rules v) = pure r →\n    ∃ rs,\n      r = TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Rules { rules := rs, combining := v.combining } ∧\n        TsLean.Spec.Pw\n          (fun a b => b.effect = a.effect ∧ TsLeanCorpus.Apps.SimplifyPolicy.simplify a.condition = pure b.condition)\n          v.rules rs",
       "status": "PROVEN"
@@ -60025,7 +60025,7 @@
       "file": "proof/TsLeanProofs/SimplifyPolicy.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 237,
+      "line": 238,
       "name": "TsLeanProofs.SimplifyPolicy.simplify_total",
       "statement": "∀ {ε : Type} (p : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy),\n  ∃ q, TsLeanCorpus.Apps.SimplifyPolicy.simplify p = pure q",
       "status": "PROVEN"
