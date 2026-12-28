@@ -56,6 +56,7 @@
     "a:realm.6.withStoredReceipt.1": "realm-reliance",
     "a:realm.7": "realm",
     "a:realm.8": "realm",
+    "a:realm.9": "realm",
     "a:trust-1": "any",
     "a:trust-10": "numberInput",
     "a:trust-11": "numberInput",
@@ -121,6 +122,15 @@
     "a:trust-7": "any",
     "a:trust-8": "any",
     "a:trust-9": "any",
+    "a:unwritten.ERROR_CODES.1": "external",
+    "a:unwritten.SignatureHistory.signaturesFor.1": "external",
+    "a:unwritten.activate.1": "external",
+    "a:unwritten.authorize.1": "external",
+    "a:unwritten.checkout.1": "external",
+    "a:unwritten.initialPaymentState.1": "external",
+    "a:unwritten.processPayment.1": "external",
+    "a:unwritten.signatureCount.1": "external",
+    "a:unwritten.transfer.1": "external",
     "b:model-fault": "model-boundary",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
     "s:apps/matcher-union.ts#eq.ref": "input-domain",
@@ -132,9 +142,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1716877,
+    "bytes": 1754959,
     "format": "tsl-report/1",
-    "sha256": "2fa6430a6d90720b24e55c22cd19596f4e5dc7cf805592790c82fa503756d025"
+    "sha256": "a95002604652d932a34d5e3037065da370b478f21fd30bea741d00d278b3f0e2"
   },
   "steps": {
     "audit": "pass",
