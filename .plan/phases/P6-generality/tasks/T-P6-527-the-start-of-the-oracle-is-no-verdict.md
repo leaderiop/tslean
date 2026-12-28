@@ -97,3 +97,8 @@ Read in the code, not run yet:
 ### 2026-12-28T21:17Z · obj-O7 · landed, and the wide run
 - Landed with gate 2 as 4c72a0998. drt-suite and cli-suite of that gate are green. `features`, which the gate leaves to the sentinel, was run by hand on the same code: 231 of 231 in 15 files. That is the wide run on which the approval rested.
 - The first run of the gate was red in one row, `packages/cli/test/replay-target.test.ts` "asks both sides". The stand-in oracle there read the first argument of every request and died of the closing request, which has none. Repaired by obj-O2 in that test file only (3705f9a45 on its branch) and read by a23725fad9c9aea9e. No verdict of a real oracle was wrong.
+
+### 2026-12-28T21:21Z · obj-O2 · done, two later commits and who read them
+- After the approval of cfeb5ae47 two commits changed what `packages/drt/src/run.ts` does. A case asked alone is followed by a request that names itself, as a chunk is (e82f6af7f, 7adc8cc79 in the gate). Such a case has no verdict when a line came that answers nothing, and a closing request without an answer says why (0737180e1, 83d27f877 in the gate). a23725fad9c9aea9e read and approved both.
+- The wide run that approval asked for is the one of the entry above: drt-suite, cli-suite and `features` on the landed code.
+- The stand-in oracles of the tests were looked through after the red row in `replay-target.test.ts`: no other one reads an argument before the name.
