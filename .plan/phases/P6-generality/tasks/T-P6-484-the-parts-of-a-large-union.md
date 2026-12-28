@@ -144,3 +144,14 @@ In steps, four times as many classes take 3.9 times as many (5.7 before), and th
 - Wide tests at 772249fa8: 2,340 of 2,341 passed. The red row was of my making: it injects a panic into the reading of a union's members after a first lowering, and the members are kept since this task, so the panic was not reached. It injects the panic into a request that is still made now. Only tests changed.
 - Quick checks at 772249fa8, three red. The list of bounded spreads named an old form of two calls of the generator: corrected. Two come from the base 850e74bb5: CCR-EL-500 is not in the register, and `memo-in-tests` names two files that 3ddddf424 repaired on main.
 - At 81b18722e the corrected list, `lower-expr` and all front and translate test files that deal with a panic pass. Wide tests and quick checks run once more after the rebase.
+
+### 2026-12-28T13:40Z · obj-O7 · on the joint head, c8681b554
+- Seven commits. Since d61ad1c05, which a1633c41cdf09db76 approved, only an import line of `lower/module.ts` differs (a conflict with T-P6-488).
+
+**Runs of the four tasks together** (T-P6-410, 435, 476, 484: 25 commits, branch `tsl/O7-gate-1-on-main`). On 8a6f5ce17, over 56b120b04, the join of T-P6-467, 468, 464 and 434:
+- `compare-outputs --base 56b120b04`: 0 of 703 programs changed (outcome 0, TSIR 0, Lean 0), 1 new; 2 have no end on both sides.
+- Step 89, before and after: 27 of 27 properties PROVEN for semver, 82 of 82 for tempo. No declaration lost.
+- 3,074 recorded solver scripts: no answer changed, at most 272 MB.
+- Wide tests of the front end: 1,795 of 1,796. The red one, a row of `lower-panic-fixtures`, is red on 56b120b04 without these commits; its repair comes with that join.
+- Tests of the translator, `drt`, `smt` and the five files of PROTOCOL §9.2: 2,184 passed.
+On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one recording again (f66f3196…, a new sentence of T-P6-467 in the note of an assumption), and the quick checks are green.

@@ -46,6 +46,18 @@ touches:
   - "packages/translate/src/model-run/library/table.ts"
   - "packages/front/test/support/program-worker.ts"
   - "packages/translate/test/support/translate-worker.ts"
+  - "packages/front/test/support/node-stubs.d.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/model-run/calls.ts"
+  - "packages/translate/src/model-run/evaluation.ts"
+  - "packages/translate/src/model-run/expr/array.ts"
+  - "packages/translate/src/model-run/expr/assume-cast.ts"
+  - "packages/translate/src/model-run/run.ts"
+  - "packages/translate/test/mutation-convert.test.ts"
+  - "packages/tsir/src/graph.ts"
+  - "packages/tsir/src/shared-types.ts"
+  - "packages/tsir/test/graph.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -112,3 +124,15 @@ Branch `tsl/T-P6-435-flat-walks`, four commits on T-P6-410 (cae98a7d3), which is
 
 ### 2026-12-28T05:12Z · obj-O7 · 3df666688 approved by ab8aa09ce4c03d8c2; head 938bac3f6
 3df666688 repairs `walk-guard` and `spread-calls`, which were red on 7fdb9105d. After it come only the two commits of T-P6-410 for recorded programs (tests and recordings). Still open: `record-tsir --check` and `compare-outputs` on the final head of the train.
+
+### 2026-12-28T13:40Z · obj-O7 · on the joint head, c8681b554
+- One conflict, with T-P6-464 in `model-run/statements.ts`: its rule stays (anything but a throw of the program ends the run at once), and the finalizer runs with `yield*`.
+- `constant-depth.test.ts` writes its number with the shared value printer (T-P6-427). The other four commits are unchanged.
+
+**Runs of the four tasks together** (T-P6-410, 435, 476, 484: 25 commits, branch `tsl/O7-gate-1-on-main`). On 8a6f5ce17, over 56b120b04, the join of T-P6-467, 468, 464 and 434:
+- `compare-outputs --base 56b120b04`: 0 of 703 programs changed (outcome 0, TSIR 0, Lean 0), 1 new; 2 have no end on both sides.
+- Step 89, before and after: 27 of 27 properties PROVEN for semver, 82 of 82 for tempo. No declaration lost.
+- 3,074 recorded solver scripts: no answer changed, at most 272 MB.
+- Wide tests of the front end: 1,795 of 1,796. The red one, a row of `lower-panic-fixtures`, is red on 56b120b04 without these commits; its repair comes with that join.
+- Tests of the translator, `drt`, `smt` and the five files of PROTOCOL §9.2: 2,184 passed.
+On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one recording again (f66f3196…, a new sentence of T-P6-467 in the note of an assumption), and the quick checks are green.

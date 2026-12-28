@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 203 |
-| `claimed` | 26 |
+| `claimed` | 25 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 12 |
+| `review` | 13 |
 | `done` | 758 |
 | `dropped` | 24 |
 | **total** | **1038** |
@@ -883,7 +883,7 @@ Sizes: S = 466, M = 419, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-407](phases/P6-generality/tasks/T-P6-407-value-of-a-claimed-literal.md) | A number, a depth or a member name is read off a literal type, which a cast or a type predicate can claim of any other value | front | M |  | T-P6-352 |  | `done` | obj-O9 |
 | [T-P6-408](phases/P6-generality/tasks/T-P6-408-cases-that-do-not-end.md) | A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long | drt | M |  | — |  | `done` | obj-O7 |
 | [T-P6-409](phases/P6-generality/tasks/T-P6-409-cost-of-the-script-tests.md) | The check script-tests of the gate cost 750 processor seconds for 7 changed lines: cut what its test files repeat, and take from a record what did not change | process | M | ★ | — |  | `done` | obj-O3-375 |
-| [T-P6-410](phases/P6-generality/tasks/T-P6-410-long-programs.md) | The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack | front | L |  | — |  | `claimed` | obj-O7 |
+| [T-P6-410](phases/P6-generality/tasks/T-P6-410-long-programs.md) | The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack | front | L |  | — |  | `review` | obj-O7 |
 | [T-P6-411](phases/P6-generality/tasks/T-P6-411-nothing-compared.md) | `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node | drt | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `done` | obj-O9 |
 | [T-P6-413](phases/P6-generality/tasks/T-P6-413-recursive-type-of-another-module.md) | A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration | front | L | ★ | — |  | `done` | obj-O5 |
