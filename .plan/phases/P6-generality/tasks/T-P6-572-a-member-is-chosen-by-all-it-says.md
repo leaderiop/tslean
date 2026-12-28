@@ -3,13 +3,14 @@ id: T-P6-572
 title: "A member of a union goes to the member that every one of its constants fits, not to the one that a single property names"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29
 size: M
 priority: critical-path
 depends_on: [T-P6-398]
 human_gate: null
+ccr: CCR-EL-572
 touches:
   - "packages/translate/src/convert.ts"
   - "packages/translate/src/unions.ts"
@@ -22,6 +23,12 @@ touches:
   - "packages/translate/test/support/unsound-programs.ts"
   - "packages/translate/test/recorded/**"
   - "vitest.config.ts"
+  - "packages/translate/test/support/random-unions.ts"
+  - "packages/translate/test/support/union-answers.ts"
+  - "scripts/random-unions.mjs"
+  - "fixtures/README.md"
+  - "spec/components/009-discriminated-unions.md"
+  - "spec/changes/CCR-EL-572.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -63,3 +70,15 @@ The program is accepted with only the assumption `a:cast.1`. `unionIntoUnion` (`
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-28T23:56Z · obj-O7 · ready for review: `tsl/T-P6-572-all-constants`, one commit ba54bdc38 on 37782cace
+- **The change.** `claimsTag` (`type-relations.ts`) counts a source member that contradicts every member of the target as a claim, so the paths that check claims take it (`tagsApart`). `variantsNarrowing` (`narrowing.ts`) skips the target variants that no variant of the value fits. `s as Circle`, one variant taken out of a union, keeps its text.
+- **Since when.** On d0f8433c9, before the landing series, no hand program was false. On be45a8bc9, inside it, 13 were. The cause is aea81cb17 (every constant leaves the Lean record), on main with 1075e5683 since 2026-12-27 19:24 +0100.
+- **By hand:** 22 functions fail in the model, 24 are refused, 2 with a true claim give Node's value. Four false programs (cast, list, field, function) and one true one are unsound programs (`t572.ts`).
+- **Generated:** seed 7, 12 pairs, 1,122 functions: 507 as Node, 158 fail in the model, 457 refused; 0 false, 0 true claims that fail. By hand also seeds 7/14 pairs (74 false before the change), 11/60, 23/40, 5/2: 0 and 0. `node --experimental-strip-types scripts/random-unions.mjs [<pairs>] [<seed>]` prints its seed.
+- **Refused though true:** 247 of the 457. The two forms that users write are T-P6-576.
+- **The 18 functions of step 4:** 15 are compared in 29 calls, all as Node; `arityMoreSort`, `arityMoreSome` and `throws#ext` hold an external function that Lean does not compute and are unsound programs.
+- **Mutants by hand:** 11. Ten were killed at once; one survived for want of a target without a record, and a direct test of `claimsTag` kills it now.
+- **compare-outputs** 37782cace → ba54bdc38: 2 of 706 programs changed, 1 new (the fixture of this task). `unsound-programs`: only additions, all from `t572.ts`. `unknown-field-by-union-key`: `tagOther` reads `t[k]` after `code === "3"` has returned; the member "3" now fails in the model there instead of being read as "2". It was not false, the test before it returns; its 18 calls over all arguments give Node's value.
+- **Checks:** `source-readers`, `guards`, `static-steps`, `source-rows` green on ba54bdc38; the 125 near files were green but for `variant-cast`, repaired and green since. The whole suites have not run.
+- **Landing:** by a small gate of its own, after a16a6959638695214's.

@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 209 |
 | `claimed` | 30 |
-| `in-progress` | 1 |
+| `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 17 |
+| `review` | 18 |
 | `done` | 806 |
 | `dropped` | 27 |
 | **total** | **1105** |
@@ -1045,7 +1045,7 @@ Sizes: S = 505, M = 445, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-569](phases/P6-generality/tasks/T-P6-569-the-ten-costliest-test-files.md) | One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times | process | S |  | — |  | `review` | obj-O3-375 |
 | [T-P6-570](phases/P6-generality/tasks/T-P6-570-the-files-of-the-program-change-from-run-to-run.md) | Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them | front | M | ★ | — |  | `review` | obj-O1-a091 |
 | [T-P6-571](phases/P6-generality/tasks/T-P6-571-an-object-claimed-as-a-text.md) | Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption | front | M | ★ | T-P6-560 |  | `todo` | — |
-| [T-P6-572](phases/P6-generality/tasks/T-P6-572-a-member-is-chosen-by-all-it-says.md) | A member of a union goes to the member that every one of its constants fits, not to the one that a single property names | translate | M | ★ | T-P6-398 |  | `in-progress` | obj-O7 |
+| [T-P6-572](phases/P6-generality/tasks/T-P6-572-a-member-is-chosen-by-all-it-says.md) | A member of a union goes to the member that every one of its constants fits, not to the one that a single property names | translate | M | ★ | T-P6-398 |  | `review` | obj-O7 |
 | [T-P6-573](phases/P6-generality/tasks/T-P6-573-functions-that-throw-nothing-compared.md) | The functions that claim to throw nothing are compared with Node where a value can be compared | drt | M |  | T-P6-322 |  | `todo` | — |
 | [T-P6-574](phases/P6-generality/tasks/T-P6-574-what-the-source-shows.md) | What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library | front | M |  | T-P6-560 |  | `todo` | — |
 | [T-P6-575](phases/P6-generality/tasks/T-P6-575-the-wall-is-asked-for-its-effect.md) | The probe of the wall tries the calls that the filter forbids, instead of counting filters | process | S |  | T-P6-472, T-P6-517 |  | `todo` | — |
