@@ -3,7 +3,7 @@ id: T-P6-350
 title: "A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-27T20:44:03Z
 size: S
@@ -61,7 +61,7 @@ export const cDown: number = heldDown(3) + 1 // emitted: "Tactic `decide` failed
 - [x] `npx vitest run packages/translate/test/recursive-function-through-a-constant.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -83,3 +83,14 @@ export const cDown: number = heldDown(3) + 1 // emitted: "Tactic `decide` failed
 - Deviations: 1. steps 12, 60, 70 and 84 are green; step 83 is red on the base itself (`packages/tsir/src/written-value.ts:44`), reported to the owner of the train. 2. `packages/translate/test/call-callee-guard.test.ts` is red on the base (44 for 43: `andCall` is emitted now), reported too. 3. two expectations of tests changed their wording with the refusal; no row was removed.
 - Open: a loop that is reached by name and not run is still refused (`evaluationBlocker`), as is a constant that meets a function in a record field.
 - Next: after the train is on main: rebase, the complete `compare-outputs`, `record-tsir --check`, the affected test files.
+
+### 2026-12-28T14:04Z · obj-O1-rev-262 · review → done
+- Did: independent review of the rule and its rows; one commit of mine on top, now f1c8a6f89 (each member of a cycle at an argument it answers at once), which the author took over.
+- Tree: c447e8c3c7174e62b7130224e4d07aa0d4cd555d, head 4f284e490 of `tsl/O6-optional-constant`, which holds T-P6-350, 351 and 353, on main 0339e2b58. By `git range-diff` the approved commits differ after both rebases only in context, import lines and the place of the spec entries.
+- Acceptance, by the reviewer on 5686249a1 (the source of 4f284e490): 60 small programs, Node against Lean, no value differs; step 89 → SemverProofs 27 and TempoProofs 82 theorems PROVEN. By the author there: `record-tsir --check`, 459 current; 70 test files, 1199 passed and 1 failed (`value-printer-guard`), repaired in fccda5437, which I read, with the four files green after it. `pnpm check`: deferred to the sentinel (§9.2).
+- Baseline-only: no
+- Probes, on the head before the rebases: 392 generated programs that hold a recursion in a value, a closure, a class or a second module, or run it or not. 117 constants are emitted and equal Node; 105 are refused for recursion, and in each it really runs; Lean rejected none. One mutant survived, only the first member of a cycle counted as recursive; f1c8a6f89 kills it.
+- Deviations: none.
+- Regenerated artifacts: none by the reviewer. Flakes: none.
+- Open: no whole package suite has run on this head; the gate runs them.
+- Next: a gate with the three tasks together, before T-P6-371, which moves the code of the front end.

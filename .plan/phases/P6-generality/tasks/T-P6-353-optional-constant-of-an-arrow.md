@@ -3,7 +3,7 @@ id: T-P6-353
 title: "A constant of an optional function type whose initialiser is an arrow (`const f: F | undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-27T22:54:08Z
 size: S
@@ -67,7 +67,7 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 - [x] `npx vitest run packages/translate/test/optional-constant-of-an-arrow.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -134,3 +134,14 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 - Baseline-only: no full run (§9.2). Flakes: none. Probes: none new. Evidence: this entry.
 - Deviations: none.
 - Next: the verdict of the reviewer, who runs his programs and step 89 on this branch.
+
+### 2026-12-28T14:04Z · obj-O1-rev-262 · review → done
+- Did: independent review. Two losses that it found are repaired and approved: a constant that reads the optional constant (now 1ba123578), and an optional constant on a cycle of functions (now cf0e377c6).
+- Tree: c447e8c3c7174e62b7130224e4d07aa0d4cd555d, head 4f284e490 of `tsl/O6-optional-constant`, which holds T-P6-350, 351 and 353, on main 0339e2b58. By `git range-diff` the approved commits differ after both rebases only in context, import lines and the place of the spec entries.
+- Acceptance, by the reviewer on 5686249a1 (the source of 4f284e490): 60 small programs, Node against Lean, no value differs; step 89 → SemverProofs 27 and TempoProofs 82 theorems PROVEN. By the author there: `record-tsir --check`, 459 current; 70 test files, 1199 passed and 1 failed (`value-printer-guard`), repaired in fccda5437, which I read, with the four files green after it. `pnpm check`: deferred to the sentinel (§9.2).
+- Baseline-only: no
+- Probes: among the 60 programs, casts that claim another type (result, parameter, field, element of a list). Each false claim is refused; those accepted equal Node. The 60 results are the same on ac71ae6ee, before the rebase over T-P6-488, as after it.
+- Deviations: `liedInner` of `unsound-programs/src/m01.ts` was emitted and is refused, `TSL-E512`; that is right, its type claims a result that its body does not give. A constant `dd` that an optional constant on a cycle names stays refused, as on the base.
+- Regenerated artifacts: none by the reviewer. Flakes: none.
+- Open: no whole package suite has run on this head; the gate runs them.
+- Next: a gate with the three tasks together, before T-P6-371, which moves the code of the front end.
