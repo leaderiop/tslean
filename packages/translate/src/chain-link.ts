@@ -16,6 +16,11 @@ export interface LinkEmission {
   readonly name: string
 }
 
+/** A link that is emitted now. The `!` writes the text of the receiver, so its operations are noted there (T-P6-429). */
+export interface EmittedLink extends ChainLink<LinkEmission> {
+  readonly atAssertion: <T>(emit: () => T) => T
+}
+
 /** Is `expr`, of the type `type`, a `!` that more of its chain follows (`o?.a[0]!.b`)? Its type then keeps the `undefined` of a chain that is
  * skipped; the type of any other `!` has no nil. */
 export const assertsInChain = (expr: Extract<TsirExpr, { readonly k: "assumeCast" }>, type: TsirType): boolean =>

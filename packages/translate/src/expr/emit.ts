@@ -83,7 +83,7 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   const link = ctx.link
   if (link?.receiver === recorded) {
     // Before the log of the operations: it keeps the last emission of an expression, and a later read of the receiver is its name only.
-    link.held ??= { emission: emitExpr(recorded, { ...ctx, link: undefined }, override), name: ctx.names.fresh("link") }
+    link.held ??= { emission: link.atAssertion(() => emitExpr(recorded, { ...ctx, link: undefined }, override)), name: ctx.names.fresh("link") }
     return { bindings: [], doc: ident(link.held.name) }
   }
   return ctx.operations.emitted(recorded, () => {

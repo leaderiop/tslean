@@ -123,6 +123,21 @@ export class OperationLog {
     }
   }
 
+  /** Notes what a later `emit` emits as inside the expression that is emitted now. For a text that this expression writes itself, although
+   * one inside it asks for it: noted there, its operations would be this expression's too. */
+  here(): <T>(emit: () => T) => T {
+    const place = this.#inside
+    return (emit) => {
+      const outer = this.#inside
+      this.#inside = place
+      try {
+        return emit()
+      } finally {
+        this.#inside = outer
+      }
+    }
+  }
+
   /** Those of the declaration whose body or value is `node`, in the order of the source: by the end of the expression, so what runs
    * first comes first. */
   operations(node: DeclarationPart): readonly SourceOperation[] {

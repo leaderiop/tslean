@@ -1,7 +1,7 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { assertsInChain, linkOf } from "../chain-link.ts"
-import type { LinkEmission } from "../chain-link.ts"
+import type { EmittedLink, LinkEmission } from "../chain-link.ts"
 import { NARROW_FAIL } from "../convert.ts"
 import { arg, declsOf, indentBlock, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
@@ -30,7 +30,8 @@ export function emitAssumeCast(expr: Extract<TsirExpr, { readonly k: "assumeCast
  * they are told apart where the link reads: a receiver that is nil skips the rest, and with one that is there the assertion is the unwrap it
  * is outside a chain, a model failure on `none`. */
 function emitChainAssertion(expr: Extract<TsirExpr, { readonly k: "assumeCast" }>, ctx: DeclarationScope): Emission {
-  const link = linkOf<LinkEmission>(expr.arg)
+  const found = linkOf<LinkEmission>(expr.arg)
+  const link: EmittedLink | undefined = found && { ...found, atAssertion: ctx.operations.here() }
   const read = link && ctx.emit.expr(expr.arg, { ...ctx, link })
   if (link?.held === undefined || read === undefined) return refuse("TSL-E500", "a `!` inside an optional chain has no emission here: the model cannot tell an absent receiver from an absent member")
   const { emission, name } = link.held

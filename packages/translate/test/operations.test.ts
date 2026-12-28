@@ -50,6 +50,20 @@ describe("what the text of each expression adds", () => {
     log.emitted(node({ k: "eq", negate: true, span: at(0, 5) }), () => log.emitted(node({ k: "num", op: "add", args: [] }), () => text("TsLean.JsNum.add x y")))
     expect(log.operations([])).toEqual([{ operation: "!==", span: at(0, 5), names: ["TsLean.JsNum.add"] }])
   })
+  it("notes a text that an expression writes for one inside it as beside that one, also where it refuses", () => {
+    const log = new OperationLog()
+    const receiver = node({ k: "num", op: "add", args: [], span: at(0, 3) })
+    log.emitted(node({ k: "not", span: at(0, 9) }), () => {
+      const here = log.here()
+      log.emitted(node({ k: "eq", negate: false, span: at(0, 6) }), () => {
+        here(() => log.emitted(receiver, () => text("TsLean.JsNum.add x y")))
+        expect(() => here(() => { throw new Error("refused") })).toThrow("refused")
+        return text("TsLean.JsNum.lt link z")
+      })
+      return text("TsLean.JsNum.lt link z", ["let link ← TsLean.JsNum.add x y"])
+    })
+    expect(log.operations([]).map((o) => [o.operation, o.names])).toEqual([["+", ["TsLean.JsNum.add"]], ["===", ["TsLean.JsNum.lt"]]])
+  })
   it("goes on after an emission that refuses", () => {
     const log = new OperationLog()
     const outer = node({ k: "not", span: at(0, 9) })

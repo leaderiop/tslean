@@ -8,7 +8,7 @@ import { backwardModeOf, callsOf, placeRootId, writeBacksOf } from "./backward-m
 import type { BackwardState } from "./backward-mode.ts"
 import { localBuilderRebindings } from "./builders.ts"
 import type { Rebinding } from "./builders.ts"
-import type { ChainLink, LinkEmission } from "./chain-link.ts"
+import type { EmittedLink } from "./chain-link.ts"
 import type { ConversionOverride, Emission, StmtEmission } from "./emission.ts"
 import type { MatchedCarrier } from "./unknown-match.ts"
 import { leanType } from "./types.ts"
@@ -80,7 +80,7 @@ export interface DeclarationScope {
    * and only the emission of a `try` says otherwise. */
   readonly carrying?: boolean
   /** The link of a chain under a `!` that is emitted now. Absent outside one. */
-  readonly link?: ChainLink<LinkEmission> | undefined
+  readonly link?: EmittedLink | undefined
 }
 
 /** The clock parameter of a function and the supply of its sites (`lean/TsLean/Lib/Clock.lean`). */

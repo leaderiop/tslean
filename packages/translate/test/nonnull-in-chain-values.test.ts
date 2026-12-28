@@ -167,4 +167,13 @@ describe("a `!` inside an optional chain (T-P6-308)", () => {
     expect(["skipped", "claimed", "found", "noFunction", "ofUnion", "ofMember"].map(status)).toEqual(["emitted", "emitted", "emitted", "emitted", "emitted", "emitted"])
     expect(["field", "element", "noResult", "noMember"].map(status)).toEqual(["refused", "refused", "refused", "refused"])
   })
+
+  it("each assertion is the operation of one expression, though the `!` writes the text of the receiver (T-P6-429)", async () => {
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
+    const found = [...translate(program.modules).declarations.values()].flatMap((d) => (d.status === "emitted" && d.kind === "function" ? d.operations.map((o) => ({ ...o, fn: d.id.split("#")[1]! })) : []))
+      .flatMap((o) => o.names.filter((name) => name.includes("a:nonNull.")).map((name) => ({ fn: o.fn, key: `${o.span.file} ${name}` })))
+    expect(found.length).toBeGreaterThan(40)
+    // A table read by a chosen key is a read for each of its entries, each with the assertion.
+    expect(found.filter(({ key }, i) => found.findIndex((o) => o.key === key) !== i).map(({ fn }) => fn)).toEqual(["chosen", "chosenByNumber", "twiceChosen"])
+  })
 })
