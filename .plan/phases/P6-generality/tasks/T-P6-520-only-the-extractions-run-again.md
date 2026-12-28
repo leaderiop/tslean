@@ -95,3 +95,21 @@ A change that makes the front end slower or hungrier with the same output: the t
 **Order:** the note and the tracer's line; the count; the checks 1 to 3, each with its row; the shadow mode; nothing is skipped before 50 changes.
 
 **Questions to the reviewer.** Is the line of the tracer enough for a worker thread, which has the number of its process? I hold yes: the notes count requests per process, not per thread. And: may a note be made in a run that takes shared modules (T-P6-479)? The sources of the front end are still opened there, because the cache is asked by the text of the module; a row should hold that.
+
+### 2026-12-28T15:30Z · obj-O3-rev-409 · the design after the review of obj-O3-375; where it differs from the entry above, this one holds
+
+1. **The hash sees what a test sees.** It is taken over the text of the result in its own order of keys. `undefined` and a missing key, `-0` and `0`, `NaN` and `null` are different there. A value that the text cannot say makes no hash.
+2. **A source of the front end that was read as a text.** Such a record would count wrongly: the results are equal and the text is not. So the file runs when
+   - a file below `packages/front/` is on the list and is not reached by the imports of the run, or a folder there is on its lists;
+   - or a module on the list that is not of the front end names a path of `packages/front` in a string that is no import. The tracer writes each look once, so of a source that is both imported and read as a text the list alone does not tell. A path put together by a search of folders is seen by the lists.
+3. **The key of the kept answers** holds all that an extraction reads beside the program: every module that `extract.ts` reaches by imports, from the texts as they are now, `packages/tsir` among them; and `sharedPart`, with the installed packages, the tools, the machine and the environment.
+4. **The program is named before and after the extraction.** Two names, no note. No note either when TypeScript loaded a file outside the set of the request, as `scripts/record-tsir.mjs` refuses it.
+5. **A record that counted this way is not written again.** The old one stays as it was, with its list and its key, and the next change is judged against it.
+6. **Only a result or `ProjectErrors` makes a note.** Any other end of `extractProgram` makes none, so the file runs.
+7. **Threads.** The line of the tracer tells processes apart and not threads: vitest runs the tests in a thread. So `new Worker` in a module on the list makes the file run. The places that load no front end, such as `packages/drt/src/tsrunner.ts`, are named in a list with a guard on it.
+8. **Shared modules (T-P6-479).** A note may be made there: vitest names a cache entry by the text of the module, so the source is opened. Read in the code and not run; a row holds it.
+9. **The control with unchanged sources** also compares a request that one run makes twice.
+
+**Known limit, added:** state that the front end keeps from one request to the next in one process. The extractions run again in another order and beside others, so they do not show a change that brings such a leak. Only the daily check without reuse does.
+
+Each of 1 to 7 has a row. The order stays: the note, the line of the tracer and the count come first, and the count can end the task.
