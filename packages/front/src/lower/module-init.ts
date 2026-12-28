@@ -229,6 +229,10 @@ const CHOOSERS_NAMED: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) 
 /** A member with one of these names gives back what it is read out of. */
 const GIVES_ITSELF: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, facts }) => ref.placement === "instance" && facts.result.k === "operand" && facts.result.operand === "receiver").map((row) => row.ref.member))
 
+const DESCRIBES_ALL: ReadonlySet<string> = new Set(["getOwnPropertyDescriptors"])
+const DESCRIBES_ONE: ReadonlySet<string> = new Set(["getOwnPropertyDescriptor"])
+const GETS: ReadonlySet<string> = new Set(["get"])
+
 const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
 
 function modifiersOf(node: Node): readonly Node[] {
@@ -1120,8 +1124,7 @@ class ModuleInitAnalysis {
    * whose getter gives the prototype. Where one is not called at once, it can read any member of anything. */
   private memberByName(access: Node, member: string, base: Node, out: Summary): void {
     const every = member === "getOwnPropertyDescriptors" || member === "__lookupGetter__"
-    const reflect = member === "get" && textOf((base as unknown as { readonly name?: Node }).name) === "Reflect"
-    if (!every && !reflect && !this.readsByName(member, base)) return
+    if (!every && !this.readsByName(member, base)) return
     let at = access
     while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
     const call = at.parent as unknown as { readonly expression: Node; readonly arguments: readonly Node[] } | undefined
@@ -1142,6 +1145,19 @@ class ModuleInitAnalysis {
   /** A member that reads the one member it is told the name of. */
   private readsByName(member: string, base: Node): boolean {
     return member === "getOwnPropertyDescriptor" || (member === "get" && this.rootOf(base) === "Reflect")
+  }
+
+  /** What `call` reads out of its first argument under a key nobody knows. One that is not called at once is judged where it is named
+   * ({@link memberByName}). */
+  private readByCall(call: Node): "member" | "description" | undefined {
+    const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+    const callee = strip(view.expression) as Node & { readonly expression: Node }
+    if (callee.kind !== SyntaxKind.PropertyAccessExpression && callee.kind !== SyntaxKind.ElementAccessExpression) return undefined
+    if (this.isNamedIn(callee, DESCRIBES_ALL)) return "description"
+    const key = view.arguments[1]
+    if (key === undefined || this.stringKeys(strip(key)) !== undefined) return undefined
+    if (this.isNamedIn(callee, DESCRIBES_ONE)) return "description"
+    return this.isNamedIn(callee, GETS) && this.readsByName("get", strip(callee.expression)) ? "member" : undefined
   }
 
   /** `call` reads the member `member` out of `from`: `get` of `Reflect` with the arguments `Object` and "assign". */
@@ -2552,7 +2568,7 @@ class ModuleInitAnalysis {
 
   /** Code of these reaches calls what a key nobody knows can have read out of a class: it may be the built-in Function, see T-P6-461. */
   private buildsThroughAKey(reaches: readonly ReadonlySet<string>[]): { readonly unit: Unit; readonly at: Node } | undefined {
-    const reads = new KeyReads({ stringKeys: (key) => this.stringKeys(key), variableOf: (name) => this.variableOf(name), handsOnItsReceiver: (access) => this.isNamedIn(access, GIVES_ITSELF) || this.isNamedIn(access, CALLING_NAMES) })
+    const reads = new KeyReads({ stringKeys: (key) => this.stringKeys(key), variableOf: (name) => this.variableOf(name), readByCall: (call) => this.readByCall(call), handsOnItsReceiver: (access) => this.isNamedIn(access, GIVES_ITSELF) || this.isNamedIn(access, CALLING_NAMES) })
     for (const key of new Set(reaches.flatMap((units) => [...units]))) {
       const unit = this.unitByKey.get(key)
       const at = unit === undefined ? undefined : reads.find(unit.node)
@@ -2912,8 +2928,11 @@ class ModuleInitAnalysis {
   private readUnderAKey(read: Node, where: string): string {
     const text = (read.getSourceFile() as SourceFile).text.slice(read.pos, read.end).trim().replace(/\s+/g, " ")
     const shown = text.length > 80 ? `${text.slice(0, 79)}…` : text
-    return `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. `
-      + `Three changes end this. Test the value: \`const v = ${shown}\`, then use \`v\` only where \`typeof v === "string"\` holds (or another kind that is no function and no object). Read a list with \`.at(i)\`. Keep a dictionary in a \`Map\`. A value that ends in an operator or a template (\`+v\`, \`!!v\`) needs none. This is asked too where the source itself writes the list or the dictionary: what it holds is not followed`
+    const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. `
+    if (read.kind === SyntaxKind.CallExpression && this.readByCall(read) === "description") {
+      return why + "Two changes end this. Read the value itself under the key with `Reflect.get`, keep it in a `const v`, and use `v` only where `typeof v === \"string\"` holds (or another kind that is no function and no object). Or take the members from `Object.entries(o)`: it gives those that `o` has itself and that are enumerable, and Function is never one. A comparison with `undefined` needs no change"
+    }
+    return why + `Three changes end this. Test the value: \`const v = ${shown}\`, then use \`v\` only where \`typeof v === "string"\` holds (or another kind that is no function and no object). Read a list with \`.at(i)\`. Keep a dictionary in a \`Map\`. A value that ends in an operator or a template (\`+v\`, \`!!v\`) needs none. This is asked too where the source itself writes the list or the dictionary: what it holds is not followed`
   }
 
   private describe(unit: Unit): string {

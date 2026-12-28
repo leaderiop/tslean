@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { PROGRAMS } from "./support/function-keys.ts"
+import { BUILT_INS } from "./support/members-given.ts"
 
 /** T-P6-461: what is read under a key that the source does not fix can be Function, and a call of it runs any text. Node runs each program,
  * all in one process: no accepted one changes what `read` gives. */
@@ -42,5 +43,25 @@ describe("Function out of keys that nobody knows", () => {
     expect(given[at]).toBe(node)
     const { outcomes } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
     expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe(status)
+  })
+})
+
+describe("the table of what gives members back (T-P6-497)", () => {
+  it.each(Object.entries({ Object, Reflect, JSON }))("answers for every function of %s that Node has", (owner, object) => {
+    const functions = Object.getOwnPropertyNames(object).filter((name) => typeof (object as unknown as Record<string, unknown>)[name] === "function")
+    expect(functions.filter((name) => !(name in BUILT_INS[owner as keyof typeof BUILT_INS]))).toEqual([])
+  })
+
+  it.each([["Reflect.get(box.d, c)", "Three changes end this. Test the value"], ["Object.getOwnPropertyDescriptor(box.p, c)", "Two changes end this. Read the value itself"], ["Object.getOwnPropertyDescriptors(box.p)", "Two changes end this. Read the value itself"]])("a refusal names %s and a way out", async (read, way) => {
+    const at = PROGRAMS.findIndex(({ text, status }) => status === "refused" && text.includes(read))
+    const { program } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
+    const message = program.diagnostics.find((d) => d.code === "TSL-E244" && d.message.includes("S holds"))!.message
+    expect(message).toContain(`it hands on \`${read}`)
+    expect(message).toContain(way)
+  })
+
+  it("shows each yes", () => {
+    const shown = Object.values(BUILT_INS).flatMap((members) => Object.values(members)).filter((giver) => giver.function === "yes")
+    expect(shown.every(({ programs }) => Object.keys(programs ?? {}).length > 0)).toBe(true)
   })
 })

@@ -17,6 +17,9 @@ export interface ScanFacts {
   /** The names a key can be; `undefined`: any. */
   readonly stringKeys: (key: Node) => readonly string[] | undefined
   readonly variableOf: (name: Node) => Node | undefined
+  /** What a call reads out of its first argument under a key nobody knows: the member (`Reflect.get`), or what describes one or all of them
+   * (`Object.getOwnPropertyDescriptor`, `Object.getOwnPropertyDescriptors`). `undefined`: it is no such call. */
+  readonly readByCall: (call: Node) => "member" | "description" | undefined
   /** The member that `access` reads calls what it is read out of (`call`, `apply`, `bind`), or gives it back (`valueOf`). */
   readonly handsOnItsReceiver: (access: Node) => boolean
 }
@@ -32,21 +35,30 @@ export class KeyReads {
   find(root: Node): Node | undefined {
     const queue = [root]
     for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-      if (node.kind === SyntaxKind.ElementAccessExpression && !storedInto(node) && this.facts.stringKeys(strip((node as unknown as { readonly argumentExpression: Node }).argumentExpression)) === undefined && this.goesOn(node)) return node
+      const read = this.readAt(node)
+      // The member stands in its description, so every read out of that hands it on.
+      if (read !== undefined && this.goesOn(node, read === "member" ? this.facts.handsOnItsReceiver : () => true)) return node
       pushAll(queue, children(node))
     }
     return undefined
   }
 
+  /** `o[k]` in each way to write it (T-P6-497). */
+  private readAt(node: Node): "member" | "description" | undefined {
+    if (node.kind === SyntaxKind.CallExpression) return this.facts.readByCall(node)
+    if (node.kind !== SyntaxKind.ElementAccessExpression || storedInto(node)) return undefined
+    return this.facts.stringKeys(strip((node as unknown as { readonly argumentExpression: Node }).argumentExpression)) === undefined ? "member" : undefined
+  }
+
   /** The value is handed to something: not where it ends in an operator, a test or a template, or where a member is read out of it. Function
    * is called through a member, too: `f.call(null, code)`. (`f.constructor` builds code by itself: `buildsCode`.) */
-  private goesOn(value: Node): boolean {
+  private goesOn(value: Node, handsOnItsReceiver: (access: Node) => boolean): boolean {
     const parent = outermost(value).parent as unknown as (Node & { readonly name?: Node }) | undefined
-    if (!handedOn(value, this.facts.handsOnItsReceiver)) return false
+    if (!handedOn(value, handsOnItsReceiver)) return false
     // `const v = d[k]`: the uses of `v` say it.
     if (parent?.kind !== SyntaxKind.VariableDeclaration || parent.name?.kind !== SyntaxKind.Identifier) return true
     const uses = this.usesOf(parent)
-    return uses === undefined || uses.some((use) => !isChecked(use, blockOf(parent)) && this.goesOn(use))
+    return uses === undefined || uses.some((use) => !isChecked(use, blockOf(parent)) && this.goesOn(use, handsOnItsReceiver))
   }
 
   /** Where a `const` of a block is read; `undefined`: other files can read it, it is no `const`, or it stands in the head of a loop, where a

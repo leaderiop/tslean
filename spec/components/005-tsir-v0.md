@@ -301,6 +301,12 @@ overload, `Object.setPrototypeOf`, a library or a callback makes a function look
 - it is the value of a `const` of a block, and each use of that ends so, or stands where `typeof v === "string"` holds, or another kind that is
   no function and no object. That is a fact of the run.
 
+`Reflect.get(d, k)` is such a read too, and so is a description of a member: `Object.getOwnPropertyDescriptor(d, k)`, that of `Reflect`, and
+`Object.getOwnPropertyDescriptors(d)`, which gives all. Whatever is read out of a description hands it on; a comparison of it does not. What
+gives own enumerable members alone never gives Function, which is inherited, and where it is an own member is not enumerable:
+`Object.values`, `Object.entries`, `Object.assign`, a spread, the rest of a pattern, the functions that `JSON` calls. The table of these is
+`packages/front/test/support/members-given.ts`.
+
 *Refused though right*: a program that hands on `d[k]` has its state refused where all that comes out is a text or a number too, and where the
 source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a
 dictionary in a `Map`. In tempo 51 declarations are refused for it, and 28 lines in place of 22 bring them all back.

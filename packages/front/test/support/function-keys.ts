@@ -1,6 +1,9 @@
 /** Programs that read Function out of an object through keys that the source does not fix (T-P6-461), and programs that look like it and do
  * not; then those of a member that an object holds itself. */
 
+import { ACCEPTED, BUILT_INS, SETTING, SYNTAX } from "./members-given.ts"
+import type { Giver } from "./members-given.ts"
+
 export interface Program {
   readonly name: string
   readonly text: string
@@ -467,6 +470,10 @@ const rows = (table: Readonly<Record<string, string>>, text: (body: string) => s
 
 const inBox = (body: string): string => program(`const box: { d: D } = { d: C as unknown as D }; ${body}`)
 
+/** T-P6-497: a "yes" of the table changes `S` and is refused, a "no" finds no Function and is accepted. */
+const given = (name: string, giver: Giver): readonly Program[] =>
+  rows(giver.programs ?? {}, (body) => program(SETTING + body), `${name}, ${giver.function}`, giver.function === "yes" ? 2 : 1, giver.function === "yes" ? "refused" : "extracted")
+
 export const PROGRAMS: readonly Program[] = [
   ...rows(BUILDS, program, "Function", 2, "refused"),
   ...rows(HELD_AS_A_NUMBER, program, "Function as a number", 2, "refused"),
@@ -485,4 +492,7 @@ export const PROGRAMS: readonly Program[] = [
   ...rows(PRICE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, refused", 1, "refused"),
   { name: "no Function, refused: a table of tables", text: program(TABLES), node: 1, status: "refused" },
   ...rows(NOT_OWN, owned, "a key of Object.keys", 2, "refused"),
+  ...rows(ACCEPTED, (body) => program(SETTING + body), "read by a call, accepted", 1, "extracted"),
+  ...Object.entries(BUILT_INS).flatMap(([owner, members]) => Object.entries(members).flatMap(([name, giver]) => given(`${owner}.${name}`, giver))),
+  ...Object.entries(SYNTAX).flatMap(([name, giver]) => given(name, giver)),
 ]
