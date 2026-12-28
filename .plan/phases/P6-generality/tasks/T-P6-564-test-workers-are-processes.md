@@ -25,6 +25,7 @@ touches:
   - "tests/vitest-projects.test.ts"
   - "tests/gates-on-the-repository.test.ts"
   - "scripts/check-steps/README.md"
+  - "packages/tsir/test/reported-value.test.ts"
 kpis: []
 adrs: []
 evidence: []
