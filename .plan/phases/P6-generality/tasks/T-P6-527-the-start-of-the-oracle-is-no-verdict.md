@@ -12,6 +12,9 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/drt/src/run.ts"
+  - "packages/drt/src/probe.ts"
+  - "packages/cli/test/report.test.ts"
+  - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/drt/src/given-time.ts"
   - "packages/drt/test/endless-cases.test.ts"
   - "packages/drt/src/compare.ts"
