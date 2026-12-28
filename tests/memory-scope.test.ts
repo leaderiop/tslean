@@ -210,7 +210,7 @@ describe("a package suite (T-P6-444)", () => {
     put(path.join(root, "pnpm-lock.yaml"), "lock\n")
     put(path.join(root, ".gitignore"), "node_modules/\n.tmp/\n")
     put(path.join(root, "node_modules/.pnpm/lock.yaml"), "lock\n")
-    for (const name of ["node", "lake", "z3"]) put(path.join(bin, name), "#!/bin/sh\necho version 1\n", 0o755)
+    for (const name of ["node", "lake", "lean", "z3"]) put(path.join(bin, name), "#!/bin/sh\necho version 1\n", 0o755)
     put(path.join(bin, "npx"), `#!/bin/sh\nprintf ' Test Files  1 passed (1)\\n      Tests  7 passed (7)\\n'\n[ -e "${dir}/calm" ] || "${process.execPath}" -e '${EATS}'\nexit 0\n`, 0o755)
     const git = (...args: string[]) => expect(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root, timeout: 60_000, killSignal: "SIGKILL" }).status).toBe(0)
     git("init", "-q")
