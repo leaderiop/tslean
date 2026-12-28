@@ -1,6 +1,6 @@
 ---
 id: T-P6-486
-title: "194 calls in 75 test files still start a command without a limit"
+title: "The calls without a limit in the 27 test files that no open branch changes"
 phase: P6
 lane: process
 status: claimed
@@ -22,19 +22,21 @@ evidence: []
 ccr: null
 ---
 
-# T-P6-486 — The list of the guard is empty
+# T-P6-486 — 27 files less on the list of the guard
 
 > **Filed 2026-12-28T08:26Z under PROTOCOL §16** by obj-O7-rev-421, on the coordinator's order, a slice of O3: what T-P6-483 left. **Assigned to obj-O7-rev-421.**
 >
-> **Claimed; slices.** First: the 27 files of the list that no open branch changes, and one more function of the helper, `outputOf`, for a command that has to succeed. The two key scripts wait, because the second train changes `record-key.mjs`; they come before the tests that expect a reused result. The other files follow when the branches that change them have landed. Reviewer: a1633c41cdf09db76.
+> **One slice, by the coordinator's decision; the rest is T-P6-495.** The 27 files of the list that no open branch changes, and one more function of the helper, `outputOf`, for a command that has to succeed. The two key scripts wait, because the second train changes `record-key.mjs`; they come with T-P6-495, before the tests that expect a reused result, and so do the other files. Reviewer: a1633c41cdf09db76.
 
 ## Goal
-The list `LEFT` in `tests/blocking-calls-guard.test.ts` is empty: no test starts a command that can hold the run for good.
+The 27 files are off the list `LEFT` in `tests/blocking-calls-guard.test.ts`: no test in them starts a command that can hold the run for good.
 
 ## Why
 T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`), the guard, and the calls of 14 files. 194 calls in 75 files are left. This task owns them; other tasks do not convert them on the way.
 
 ## Instructions
+1 and the held files of 3 went to T-P6-495.
+
 1. First the variable. `runCommand` gives each command `TSL_TEST_COMMAND` with a new value. `scripts/lib/step-record.mjs` puts every `TSL_` variable into its key (but for `SCHEDULING`), and `scripts/lib/record-key.mjs` nearly every variable (but for `SESSION_ENV`). Both leave this one out, with a row each: two runs that differ only in it have the same key. Look at `scripts/lib/test-record.mjs` too, which reads `SESSION_ENV`: what it leaves out of the key it also takes away from the run, and the variable has to reach the children, or the helper no longer finds what a killed command had started.
 2. Then the calls that start Node or the CLI, then git, then the small system programs (`chmod` and `mkdir` can be the functions of `node:fs`).
 3. Files that open branches hold come after those have landed.
@@ -44,9 +46,10 @@ T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`), the 
 7. At each call, look for a limit inside a `catch` that has an answer of its own: there a command that was killed at its limit passes for an answer. One is known, from the review of T-P6-483, and is no longer in `LEFT` once that task has landed: `running` in `packages/cli/test/helper-ends.test.ts` takes every failure of `ps` for "not running", which is what its rows want to hear.
 
 ## Acceptance criteria
-- [ ] Two runs that differ only in `TSL_TEST_COMMAND` have the same key in both scripts, and a test that is run under a record still ends what a killed command had started
-- [ ] `LEFT` is empty, and is gone from the guard
-- [ ] A `ps` that is killed at its limit does not count as "not running" in `packages/cli/test/helper-ends.test.ts`
+- [ ] The 27 files are no longer in `LEFT`, and no number of the others is raised
+- [ ] A command that has to succeed throws for any other exit code, and when it is killed
+- [ ] In these files no command that was killed at its limit passes for an answer inside a `catch`
+- [ ] The guard refuses an additional call in a file of the list too
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
