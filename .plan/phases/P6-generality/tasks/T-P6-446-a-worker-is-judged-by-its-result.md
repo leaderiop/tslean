@@ -76,3 +76,7 @@ A census says of a module only what the module did. A worker that something else
 - **`hasModule`** is true for ten odd modules: empty, only a comment, only types, only `export *`, everything refused, only an import, a script, a type error, a syntax error, a path with a space and an accent.
 - **Mutants**: 7 on 3a00e9890, all killed (SIGTERM counted; no wait for the server; nothing keeps the worker alive; the server not watched; 128 + n as a plain failure; a stop that exits 0; the result of another module). 1 on e2681a22a: the filter of step 71 without the indented lines → 1 of 10 fails.
 - **Not run in the review**: steps 14, 71 and 88; the gate of the train runs them.
+
+### 2026-12-28T00:20Z · a091-successor · a hang in the joint gate, repaired
+- **Hung in the joint gate** (script tests, at e335574f8): the tracer of the test records waits for every process that a test file started, and in the cases `killed` and `empty` of `tests/worker-result.test.ts` the stand-in for the TypeScript server outlived its worker. The coordinator found it and stopped the processes left over.
+- **Now** the stand-in ends when its input closes, as the real server does. After each case the file asks that none is alive, and stops one that is, so a red row does not hang either. Red before in exactly those two cases, green after: 10 passed.

@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { degradedOf } from "../scripts/check-steps/71-census-freshness.mjs"
 import { WorkerStopped, requireEnded, workerResult } from "../scripts/lib/worker-result.mjs"
 
@@ -58,7 +58,19 @@ describe("the judgement of a worker", () => {
   })
 })
 
-/** The real census in a repository of its own, whose front end is a stand-in that does what the name of the module says. */
+/** The ids of the stand-ins for the TypeScript server, one on a line. */
+const started = path.join(scratch, "servers")
+const alive = (pid: number): boolean => {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
+/** The real census in a repository of its own, whose front end is a stand-in that does what the name of the module says. Its server is one
+ * too, and ends as the real one does when its input closes, so also after a worker that was killed: what traces a test file
+ * (`scripts/test-record.mjs`) waits for every process that the file started, and one that stays makes it wait for ever. */
 function census(...names: readonly string[]) {
   const dir = mkdtempSync(path.join(scratch, "repo-"))
   const write = (rel: string, text: string): void => {
@@ -72,10 +84,13 @@ function census(...names: readonly string[]) {
   write(
     "packages/front/src/extract.ts",
     `import { spawn } from "node:child_process"
+import { appendFileSync } from "node:fs"
 export async function extractProgram(_tsconfig: string, { onlyModule }: { onlyModule: string }) {
   const kind = onlyModule.replace(/.*\\/|\\.ts$/g, "")
-  const server = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" })
+  const server = spawn(process.execPath, ["-e", "process.stdin.resume().on('end', () => process.exit())"], { stdio: ["pipe", "ignore", "ignore"] })
   server.unref()
+  server.stdin.unref()
+  appendFileSync(${JSON.stringify(started)}, server.pid + "\\n")
   if (kind === "line") console.error("context canceled")
   if (kind === "killed") process.kill(process.pid, "SIGKILL")
   if (kind === "empty") process.exit(0)
@@ -98,6 +113,16 @@ export async function extractProgram(_tsconfig: string, { onlyModule }: { onlyMo
 }
 
 describe("tsl-census.mjs", () => {
+  afterEach(async () => {
+    const servers = readFileSync(started, "utf8").trim().split("\n").map(Number)
+    rmSync(started)
+    try {
+      await vi.waitFor(() => expect(servers.filter(alive), "a stand-in for the server outlives its worker").toEqual([]), { timeout: 5000 })
+    } finally {
+      for (const pid of servers.filter(alive)) process.kill(pid, "SIGKILL")
+    }
+  })
+
   it("a good run with the line of the server is a good module, and a failed extraction is a row with its log", () => {
     const run = census("fails", "good", "line")
     expect(run.status, run.stderr).toBe(0)
