@@ -220,6 +220,7 @@ Cases:
 - T-P6-399 — A test that is not a boolean is emitted raw in a conditional spread (`...(x.o ? { b: x.o } : {})`), and Lean rejects the module
 
 Found on the way (one line each: the program, what happens, what should happen):
+- `const c = ((n: number) => n + 1) as F` (and `as F | undefined`, or `five as F | undefined`): the constant is refused, `TSL-E502`, and all that reads it; the same cast in a function is accepted, and so is `5 as number | undefined` in a constant. A cast that only widens should be accepted (seen in T-P6-353).
 
 - A recursive function that is called in the callback or the generator of an Effect value (`const loop = (n: number): Effect.Effect<number> => n <= 0 ? Effect.succeed(0) : Effect.flatMap(Effect.succeed(n - 1), (x) => loop(x))`) made Lean reject the module; refused TSL-E500 since T-P6-358. It should be emitted: an Effect value is in no order that knows the function inside it.
 - A recursive function given to an optional callback parameter (`f?: Step`), in a record (`{ step: f }`) or in a list is refused TSL-E500 since T-P6-358 (Lean rejected the module). A lemma for a callback in `some` and in the field of a record would accept the first two.

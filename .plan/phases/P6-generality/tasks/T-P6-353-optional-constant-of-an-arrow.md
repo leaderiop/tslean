@@ -3,7 +3,7 @@ id: T-P6-353
 title: "A constant of an optional function type whose initialiser is an arrow (`const f: F | undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-27T22:54:08Z
 size: S
@@ -59,9 +59,9 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 2. Decide by the declared type of the constant, in one place. Its result is part of it: `read` above, with a literal, a named value whose type lacks the field (`TSL-E305`), and an arrow with an annotation of its own. A constant declared at a plain function type, or at none, stays a function of the module.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/optional-constant-of-an-arrow.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/optional-constant-of-an-arrow.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -69,3 +69,20 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 
 ### 2026-12-27T22:54Z · obj-O6 · todo → claimed
 - `packages/front/src/lower/module.ts` is named by other claimed tasks too (T-P6-303, 371, 382, 410, 413, 441). This one changes `lowerConstDeclarator` and the result in `lowerFunctionLikeBound` only.
+
+### 2026-12-28T01:16Z · obj-O6 · claimed → review
+- Did, in `packages/front/src/lower/module.ts`: a constant whose declared type admits `undefined` or `null` stays a constant when its initialiser is an arrow or a function expression (`lowerConstDeclarator`). One declared at a function type stays a function of the module, now with the declared result (`unannotatedResult`), so each `return` is a flow site of its own; an annotation on the function itself still decides, and a declared `void` says nothing about the value.
+- Acceptance:
+  - `packages/translate/test/optional-constant-of-an-arrow.test.ts` → 4 passed: 19 functions at three arguments and one Effect computation, Node against `#guard`s in Lean. With the old lowering the first forms are rejected or refused.
+  - `gen-tsir-goldens.mjs --check` → exit 0; `gen-corpus-lean.mjs --check` → exit 0. Static steps 12, 60, 70, 83, 84 → ok.
+  - 23 affected test files → 431 passed, 3 failed, all three of the old train below (the handoff of T-P6-351 names them).
+- Tree: abd78fc96dd4c11eec05fc8d58249c3d940a4c06, head 0d407ff6b of `tsl/O6-optional-constant`, on T-P6-351 and T-P6-350, on 6d2763eaf, an old head of the second train. To be rebased once, on its final head.
+- Outputs, T-P6-350, 351 and 353 together: `compare-outputs: 7 of 668 programs changed (outcome 6, TSIR 4, Lean 6); 3 new, 0 gone; 1 without an end on both sides; 6d2763eaf → worktree`. It ran on a7f304b2a; after that a step through aliases went, which changed no type of the fixture. No declaration of the front end is lost or won. One is refused by the translator that was emitted: `liedInner` of `unsound-programs/src/m01.ts`, `(): () => unknown` that gives a function of result `void`, a lie on purpose; its only reader was refused before too. Two async arrows are refused with another message.
+- Baseline-only: no full run (§9.2).
+- Probes: 6 hand mutants, by the outcomes and types of the fixture. 4 are killed, one of them after a row was added. One showed that a step through aliases was needless, and it is gone. One survives: asking any parent with an annotation and not only a variable declaration; the other such place, a field of a class, is refused earlier.
+- Regenerated artifacts: one recording.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: an initialiser under a cast (`((n) => n + 1) as F | undefined`) stays refused, `TSL-E502`, as before. It is not of this rule: `((n) => n + 1) as F` and `five as F | undefined` are refused in the same way in a constant and accepted in a function. It stands under O6, "Found on the way".
+- Open: `record-tsir --check` has not finished on this base; it is to run after the rebase, as are the affected files. The recording of `claimed-module-function` is to be made again there: its assumptions change their order.
+- Next: a review of the head.
