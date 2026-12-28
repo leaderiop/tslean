@@ -306,7 +306,7 @@ Cite affected BEH/INV/ADR/REQ ids and the gates updated.> |
 
 Style rule: the register is a forensic log, not a changelog — qadi's entries name the defect, the mechanism that let it ship, and the gate that now catches it (see `../qadi/spec/README.md` CCR-QD-052/057/058/059 for the register's voice). Register coverage is script-enforced (`check-ccr`, artifact 07 SPD-C1 #9).
 
-## T-16. Fixture provenance row (`fixtures/README.md`)
+## T-16. Fixture provenance row (`fixtures/provenance/<path with _ for />.md`, a file for each)
 
 ```markdown
 | Fixture | Kind | Owning IDs | Determinism notes | Born via |

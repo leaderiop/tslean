@@ -160,7 +160,7 @@ Rule: invalid transfers are rejected without state changes
 - Determinism is a rule, not a habit: fixed clock and deterministic ID counter in the world — **never `Date.now()`** (SPD-B7). Note the wrinkle in the adopted model itself: hex-di's frozen archetypes pin timestamps, but `createTestSubject`'s default is still `new Date().toISOString()` (`subjects.ts` line 80). Our builders do not get that loophole: default `authenticatedAt` is a fixed constant; only an explicit override may vary it.
 - Deep-frozen exports where shared; builders return fresh frozen state compositionally (`givenAccount("alice", { balance: 100 })`), so `Examples:` rows stay data-only and scripting lives in reviewed builder code (SPD-F3, preserving AP8).
 - Named for *content*, not test (`payment_reordered.ts`, not `test3.ts`) — names appear in diagnostics and evidence logs.
-- **Only two births**: planned with its scenario (listed in `fixtures/README.md` in the same change), or promoted from a shrunk PBT failure (SPD-F4; TEST-P10). A golden changes only via `pnpm fixtures:update <name>` which prints the diff for the PR description; a golden diff inside an unrelated change is a review defect (SPD-F5).
+- **Only two births**: planned with its scenario (listed in `fixtures/provenance/` in the same change), or promoted from a shrunk PBT failure (SPD-F4; TEST-P10). A golden changes only via `pnpm fixtures:update <name>` which prints the diff for the PR description; a golden diff inside an unrelated change is a review defect (SPD-F5).
 
 **Precedent.** `../hex-di/libs/guard/testing/src/fixtures/subjects.ts`; `../hex-di/tooling/testing/src/index.ts` (dedicated `@hex-di/testing` package surface: builders, partial mocks that throw on unstubbed, graph snapshots); `../qadi/spec/process/definitions-of-done.md` §"What done excludes"; artifact 07 §8.
 
@@ -234,7 +234,7 @@ Additional enforcement surfaces:
 | Feature files + step definitions | `features/**/*.feature`, `features/step-definitions/{SharedWorld,SharedWorldLive,Bridge,*Steps}.ts` | tier-4 gates; `check-traceability` (tags) |
 | Step-map runner + per-scenario logs | `tools/bdd/run.sh`, `.reports/bdd/out/<scenario>.log` | `check-verdicts`; evidence pack |
 | Scenario logs and reports | `out/report.json` (`status`, `gate`) | BDD-D6 checks; `EV:verification-report` |
-| Fixtures + provenance table | `fixtures/{apps,golden,negative,worlds}/`, `fixtures/README.md` | BDD-F07..F09; `check-traceability` (both directions) |
+| Fixtures + provenance table | `fixtures/{apps,golden,negative,worlds}/`, `fixtures/provenance/` | BDD-F07..F09; `check-traceability` (both directions) |
 | Golden updates | `pnpm fixtures:update <name>` diffs in PR descriptions | review; `EV:golden-diff` |
 | PBT suites + promoted fixtures | `pnpm test:properties` logs; shrunk reproducers → `fixtures/negative/` + `BDD-S` scenario | TEST-P10 promotion path |
 | Mutation reports + survivor sweeps | `reports/mutation/{index.html,mutation.json}`, per-package `stryker.<pkg>.mjs` | ADRs for surviving-but-correct mutants |
@@ -269,7 +269,7 @@ Additional enforcement surfaces:
 - [ ] PBT runs with fixed seeds and iteration counts; every shrunk failure to date is either a promoted fixture+scenario or a recorded open finding.
 - [ ] Zero flaky tests below E2E on `main`; any quarantine has an issue, a `.skip` reference, and a sprint-bounded resolution.
 - [ ] Coverage thresholds fail the run; every currently-uncovered branch has a cover/delete/justify decision recorded.
-- [ ] `fixtures/README.md` provenance table complete and verified both directions; no fixture uses wall-clock time or unreset counters.
+- [ ] `fixtures/provenance/` complete and verified both directions; no fixture uses wall-clock time or unreset counters.
 - [ ] "Done" for this stage's own requirements means TEST-P1's definition: each practice above is falsifiable by a check that would fail if the practice regressed.
 
 ## 7. Evidence index
