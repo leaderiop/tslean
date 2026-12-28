@@ -11,8 +11,8 @@
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 15 |
-| `done` | 708 |
+| `review` | 14 |
+| `done` | 709 |
 | `dropped` | 23 |
 | **total** | **994** |
 
@@ -927,7 +927,7 @@ Sizes: S = 442, M = 401, L = 151 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-451](phases/P6-generality/tasks/T-P6-451-a-field-name-read-as-ours.md) | A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null` | front | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-452](phases/P6-generality/tasks/T-P6-452-processes-left-behind-by-a-test.md) | A test file that leaves a process alive holds its traced run for ever, and nothing names it: the run ends what is left, is red, and names the file and each process | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
 | [T-P6-453](phases/P6-generality/tasks/T-P6-453-spec-changes-that-do-not-conflict.md) | Independent spec changes conflict because each writes the next revision number and a row at the same place: one file per change record and per fixture row, numbers and order made by the landing | process | M |  | — |  | `claimed` | obj-O3-rev-409 |
-| [T-P6-454](phases/P6-generality/tasks/T-P6-454-assumptions-hidden-in-a-statement.md) | The report leaves out an assumption on an external when the statement holds it in a definition, in the type of an input or in its conclusion, or calls it a premise | translate | M | ★ | — |  | `review` | obj-O9 |
+| [T-P6-454](phases/P6-generality/tasks/T-P6-454-assumptions-hidden-in-a-statement.md) | The report leaves out an assumption on an external when the statement holds it in a definition, in the type of an input or in its conclusion, or calls it a premise | translate | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-455](phases/P6-generality/tasks/T-P6-455-a-class-reached-by-a-computed-key.md) | A method is replaced through a key the code computes, and the read stays proven: `h[k][c].make = () => 2` with `k` = "__proto__" and `c` = "constructor" at run time | front | S | ★ | T-P6-321 |  | `review` | obj-O6 |
 | [T-P6-456](phases/P6-generality/tasks/T-P6-456-one-file-for-each-fixture-row.md) | The rows of fixtures/README.md become one file for each fixture, so that two branches with new fixtures do not conflict | process | S |  | T-P6-439, T-P6-453 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-457](phases/P6-generality/tasks/T-P6-457-roots-in-a-known-form.md) | `Object`, `Reflect` and the global object are harmless only in a form the scan knows in full; `const { keys } = Object` is accepted again | front | S | ★ | T-P6-321, T-P6-441, T-P6-449 |  | `review` | obj-O1 |
