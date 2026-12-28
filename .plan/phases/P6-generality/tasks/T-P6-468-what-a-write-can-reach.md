@@ -133,4 +133,16 @@ Base: `tsl/T-P6-466`, on the joint head of T-P6-455 and T-P6-457. Review: a868d9
 ### 2026-12-28T12:10Z · obj-O6-rev-382 · done → done
 - Did: a false result found by obj-O1-rev-430 on the joint branch with T-P6-467 is closed. `class D extends B {}`, `D` handed on, `D.m = …` there: `D.m()` was kept, because the names read of a class were its own only, and a member put on `D` hides the one of `B` without a change of `B`. Now the names are those of the whole chain; a base that is not a class of the program still means every name. §2.1 of EL-COMP-005 said the wrong reason and is corrected.
 - Tests: 14 rows in `module-state-package.test.ts`, "a class handed on, whose member the base declares"; 12 change `read` in Node and are refused, 2 write a name of no class of the chain and are kept. Without the repair 7 of the 12 are extracted.
-- Open: the difference waits for the reading of obj-O1-rev-430; without it T-P6-468 does not land.
+- Open: the reading of the difference by obj-O1-rev-430, below.
+
+### 2026-12-28T12:20Z · obj-O1-rev-430 · done → done
+- Did: independent review of the repair for inherited names, da563390a on dad26d853, and of the join with T-P6-467 in `packages/front/src/lower/module-init.ts`. The review of 07:26Z missed the fault: a class handed on is read under the names of its bases too, and those were left to the base.
+- Acceptance, by the reviewer: six test files (`module-state-doubt`, `module-state-package`, `panic-survivors`, `refused-writers`, `regexp-constants`, `what-a-write-reaches`) → 558 passed, on dad26d853 with the same code change; the 14 new rows were read and not run by the reviewer. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: b69476b027617bceb77591747e251191778456df; base dad26d853.
+- Baseline-only: no
+- Probes: 78 programs on da563390a, compared with Node, most with a class or a constant handed to a package, a stored function, or a base of a package. In 72 Node shows a change, and none of these is accepted. 3 change nothing, and Node cannot run 3 (a namespace, a parameter property); of those `read` is refused. Before the repair 7 of the first 45 were false.
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: T-P6-461 was not reviewed here, only where it meets the other two.
+- Open: `compare-outputs`, the recordings, reports and the census on the final head.
+- Next: the landing.
