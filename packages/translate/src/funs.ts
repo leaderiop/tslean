@@ -115,8 +115,8 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     // result would drop. A function whose every written parameter is proven uniquely owned (and does not escape) is
     // emitted in BACKWARD mode (`backward-mode.ts`): it returns the parameters with the result and on the throw
     // channel. Any other producer of a written parameter gets a loud refusal (`TSL-E501`, and `TSL-E507` for its
-    // users), never a silent forward def. (`mutatesCaptures` is not consulted: the front-end sets it for any local
-    // reassignment, and R-Capture is enforced at lowering, TSL-E302.)
+    // users), never a silent forward def. (`mutatesCaptures` is not consulted: R-Capture is
+    // enforced at lowering, TSL-E302.)
     const mode = backwardModeOf(fn)
     if (mode.k === "refused") refuse("TSL-E501", mode.detail)
     const mutated = mode.k === "backward" ? mode.mutated : []

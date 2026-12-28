@@ -723,7 +723,7 @@
       "effects": {
         "async": true,
         "libEffects": [],
-        "mutatesCaptures": true,
+        "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": true
       },

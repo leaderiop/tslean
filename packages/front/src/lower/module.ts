@@ -2370,11 +2370,17 @@ function lowerServiceClass(
  * parameter and from `paramMutationFacts` (T-P0-40: writes through an alias,
  * calls of the mutating-member table; mutation through a callee is resolved
  * program-wide by `refineMutationEffects`), and lib effects from the `libCall`
- * models actually called. */
+ * models actually called.
+ *
+ * `mutatesCaptures` is false only where it is known that no write outlives the call: every other write counts. A new value for
+ * a local that the body itself declares is such a one. A write below a local (`c.n = x`) is not: the local may be another
+ * name for a value of the module. The DRT gate runs each case of such a module in a fresh thread (T-P6-565). */
 export function effectSummary(statements: readonly TsirStmt[], paramIds: readonly LocalId[], async = false): TsirFunction["effects"] {
   let throws = false
   const mutates = new Set<LocalId>()
   let mutatesCaptures = false
+  const declared = new Set<LocalId>()
+  const rebound = new Set<LocalId>()
   const libEffects = new Set<string>()
   // A lambda's own parameters are not captures of the enclosing function.
   const lambdaParams = new Set<LocalId>()
@@ -2385,6 +2391,7 @@ export function effectSummary(statements: readonly TsirStmt[], paramIds: readonl
   walkStmts(statements, {
     stmt: (statement) => {
       if (statement.k === "throw") throws = true
+      if (statement.k === "let") declared.add(statement.id)
       if (statement.k === "assign") {
         const root = placeRoot(statement.target)
         // A whole-parameter assignment (`x = x + 1`) rebinds the callee's own
@@ -2394,7 +2401,10 @@ export function effectSummary(statements: readonly TsirStmt[], paramIds: readonl
         // place below the parameter reaches the caller's storage.
         if (root !== undefined && paramIds.includes(root)) {
           if (statement.target.k !== "local") mutates.add(root)
-        } else if (root !== undefined && !lambdaParams.has(root)) mutatesCaptures = true
+        } else if (root !== undefined && !lambdaParams.has(root)) {
+          if (statement.target.k === "local") rebound.add(root)
+          else mutatesCaptures = true
+        }
       }
     },
     expr: (expr) => {
@@ -2406,7 +2416,7 @@ export function effectSummary(statements: readonly TsirStmt[], paramIds: readonl
   return {
     throws,
     mutatesParams: paramIds.filter((id) => mutates.has(id)),
-    mutatesCaptures,
+    mutatesCaptures: mutatesCaptures || [...rebound].some((local) => !declared.has(local)),
     async,
     libEffects: [...libEffects] as LibModelId[],
   }

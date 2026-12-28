@@ -82,6 +82,18 @@ describe("module effect summary reaches every TSIR position (T-P0-38)", () => {
     const lambda: TsirExpr = { k: "lambda", params: [{ id: "l:f_q" as never, name: "q", type: NUM }], body: [writeTo("l:f_q")], captures: [], ...meta }
     expect(effectSummary([{ k: "expr", expr: lambda }], []).mutatesCaptures).toBe(false)
   })
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a new value for a local declared in block position %s ends with the call (T-P6-565)", (_name, host) => {
+    const O = "l:f_own" as never
+    const declare: TsirStmt = { k: "let", id: O, name: "own", type: NUM, mutable: true, init: lit(0) }
+    const rebind: TsirStmt = { k: "assign", target: { k: "local", local: O }, value: lit(1) }
+    const captures = (body: readonly TsirStmt[]): boolean => effectSummary(body, []).mutatesCaptures
+    expect(captures([host(declare), host(rebind)])).toBe(false)
+    // Not declared here: it may be a value of the module.
+    expect(captures([host(rebind)])).toBe(true)
+    // The local may be another name for a value of the module, and one harmless write says nothing of the next.
+    expect(captures([host(declare), host(writeTo(O))])).toBe(true)
+    expect(captures([host(declare), host(rebind), host(writeTo("l:f_other"))])).toBe(true)
+  })
   it("control: no lib call, no writes, no throw", () => {
     expect(effectSummary([{ k: "return", value: lit(1) }], [])).toEqual({ throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] })
   })
