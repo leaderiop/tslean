@@ -60,3 +60,11 @@ Since T-P6-422 a Lean build holds a lock on its worktree. In the gate of the sec
 - Probes: 7 changes taken out by hand (the adapter for two rows, the look at the trace, the missing trace, three tries for ten, the lane of the gate, one mark), each red.
 - **Not tried: `dash`.** Neither it nor busybox is on this machine, where `/bin/sh` is bash. The step uses plain POSIX shell but for `-nt`, which dash has. The first CI run on Ubuntu is the proof; obj-O2 looks at it.
 - Open: none.
+
+### 2026-12-28T11:56Z · a091-successor · review: approved at e2a4f96d8
+- Read: the whole difference to main at d6278e080, then `d6278e080..a9ebaa428` and `a9ebaa428..e2a4f96d8`.
+- Found and repaired: at a9ebaa428 the look at the traces took modules of other targets for unfinished (real Lake 4.34.0, 60 looks each: 30 not clean in a first build, 18 in a rebuild), so a finished build could still queue. Now a missing trace does not count, and it looks for up to 10 s.
+- Measured at e2a4f96d8, real Lake, 120 modules built under the lock: 25 of 25 builds of a finished target answered beside a first build (at most 1.0 s), 21 of 21 beside a rebuild (at most 7.8 s; the last answer came after the holder had ended).
+- Run at e2a4f96d8: the describe "two builds of one workspace" in lean-toolchain.test.ts, 9 of 9 green. At d6278e080: both doors, abort, time limit, killed callers, and a source changed back during the build.
+- Accepted: beside a rebuild in which some module lacks its new trace for 10 s without a break, a finished build waits and says for whom. File times of 120 worktrees show 7 such stretches, all in corpus and proofs, none in TsLean.Tests.
+- Not run: the rest of the two test files, the rows of helper-ends at e2a4f96d8, a real executable link, packages below .lake/packages, dash. The two probes at e2a4f96d8 (missing trace, three tries) are the author's; I did not repeat them. The joint gate runs the affected suites.
