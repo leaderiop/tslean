@@ -344,7 +344,7 @@ the code the model does not run can change it. The same holds of a declaration u
 global, a namespace. A base class of a package that gets an object can return it, and the fields and the stores of the constructors are then writes of it.
 
 A package function is known only when its code was read: a list in the front end has the function, what it calls, and the SHA-256 of its file for each
-version. It has `Record.keys` of Effect, which is `Object.keys(self)`. Another version or another file is unknown again, and the message
+version. It has `Record.keys` of Effect, which is `Object.keys(self)`, and `Record.size`, the length of that. Another version or another file is unknown again, and the message
 says so. The list counts for a constant that keeps its value under the exceptions above, which is no proxy and has no getter, so nothing runs when it is read.
 
 Where the code hands on a literal and writes nothing itself, the message names the way out: one under `Object.freeze`, all the way down, cannot be written and is never refused.

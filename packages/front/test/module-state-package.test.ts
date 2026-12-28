@@ -149,7 +149,7 @@ console.log(JSON.stringify([before, m.read()]))`)
 }
 
 describe("a constant handed to code nobody shows (T-P6-467)", () => {
-  it.each(FALSE.map(([title, source, files]) => ({ title, source, files })))("is refused: $title", async ({ source, files }) => {
+  it.each(FALSE.map(([title, source, files]) => [title, { source, files }] as const))("is refused: %s", async (_title, { source, files }) => {
     const dir = write({ "src/a.ts": source, ...files })
     const e = await extract(dir)
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
@@ -193,7 +193,7 @@ describe("a function of a package whose code was read (T-P6-467)", () => {
   const sha = (text: string): string => createHash("sha256").update(text).digest("hex")
   const effect = (v: string, code: string | undefined): Record<string, string> => ({
     "node_modules/effect/package.json": JSON.stringify({ name: "effect", version: v, type: "module", exports: { "./*": { types: "./dist/*.d.ts", default: "./dist/*.js" } } }),
-    "node_modules/effect/dist/Record.d.ts": "export declare const keys: <K extends string>(self: Readonly<Record<K, unknown>>) => K[]\nexport declare const values: <A>(self: Readonly<Record<string, A>>) => A[]",
+    "node_modules/effect/dist/Record.d.ts": "export declare const keys: <K extends string>(self: Readonly<Record<K, unknown>>) => K[]\nexport declare const size: (self: object) => number\nexport declare const values: <A>(self: Readonly<Record<string, A>>) => A[]",
     ...(code === undefined ? {} : { "node_modules/effect/dist/Record.js": code }),
   })
   const program = (given = "R.keys(K)", constant = "{ x: 1 }"): string => `import * as R from "effect/Record"
@@ -212,6 +212,12 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
     const e = await extract(withInstalled(write(files(version, installed))))
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["extracted", "extracted"])
     expect(entry(e)).toContain(` It is handed to \`Record.keys\` of effect@${version} (dist/Record.js, SHA-256 ${sha(installed)}; it calls \`Object.keys\`), whose code was read and only reads it. One write `)
+  })
+
+  it("keeps it for a function that calls another read one, and says so", async () => {
+    const e = await extract(withInstalled(write(files(version, installed, program("R.size(K)")))))
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["extracted", "extracted"])
+    expect(entry(e)).toContain(` It is handed to \`Record.size\` of effect@${version} (dist/Record.js, SHA-256 ${sha(installed)}; it calls \`Record.keys\`, which calls \`Object.keys\`), whose code was read and only reads it. One write `)
   })
 
   it.each([
@@ -236,6 +242,7 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
 
   it("the list has the code of the installed version", () => {
     expect(installed).toContain("export const keys = self => Object.keys(self);")
+    expect(installed).toContain("export const size = self => keys(self).length;")
     expect(sha(installed)).toBe("c5e031b0b29b02fd1760da23843d04c3d288809c56af47e4443a4b567fc2154d")
   })
 })

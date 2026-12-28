@@ -136,16 +136,17 @@ function effectNameOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefin
   return declared?.module === undefined || declared.ungoverned !== undefined ? undefined : { module: declared.module, name: adapter.symbolName(symbol) }
 }
 
-/** The functions of Effect whose code was read (T-P6-467): each reads its argument, keeps no reference to it and gives it to nobody. `sha256`:
- * the files the code was read in, by version. Any other version or file is code nobody has read. A row is added after the function and
- * all that it calls were read; `calls` says what that is. */
-const READ_FUNCTIONS: readonly { readonly module: string; readonly name: string; readonly written: string; readonly file: string; readonly calls: string; readonly sha256: ReadonlyMap<string, string> }[] = [
+/** The functions of Effect whose code was read (T-P6-467), by the file they are in: each reads its argument, keeps no reference to it and
+ * gives it to nobody. `functions`: how a user writes each, and what it calls, which was read too. `sha256`: the file, by version. Any other
+ * version or file is code nobody has read. */
+const READ_FILES: readonly { readonly module: string; readonly file: string; readonly functions: ReadonlyMap<string, readonly [written: string, calls: string]>; readonly sha256: ReadonlyMap<string, string> }[] = [
   {
     module: "record",
-    name: "keys",
-    written: "Record.keys",
     file: "dist/Record.js",
-    calls: "`Object.keys`",
+    functions: new Map([
+      ["keys", ["Record.keys", "`Object.keys`"]],
+      ["size", ["Record.size", "`Record.keys`, which calls `Object.keys`"]],
+    ]),
     sha256: new Map([
       ["4.0.0-rc.117", "c5e031b0b29b02fd1760da23843d04c3d288809c56af47e4443a4b567fc2154d"],
       ["4.1.2", "a696412bf2fe9bd785f5454caa4be6325d0fd927e6b8df86bccc6b21a611ae8b"],
@@ -161,13 +162,14 @@ export interface ReadFunction {
   readonly differs: string | undefined
 }
 
-/** The row of {@link READ_FUNCTIONS} that `symbol` is, judged by the file that is installed. */
+/** The function of {@link READ_FILES} that `symbol` is, judged by the file that is installed. */
 export function readFunctionAt(adapter: CheckerAdapter, symbol: SymbolRef): ReadFunction | undefined {
   const name = effectNameOfSymbol(adapter, symbol)
-  const row = name === undefined ? undefined : READ_FUNCTIONS.find((r) => r.module === name.module && r.name === name.name)
-  const manifest = row === undefined ? undefined : declarationPackage(adapter, adapter.declarationPaths(symbol)[0] as string)?.manifest
+  const row = name === undefined ? undefined : READ_FILES.find((r) => r.module === name.module)
+  const [written, calls] = row?.functions.get(name?.name ?? "") ?? []
+  const manifest = row === undefined || written === undefined ? undefined : declarationPackage(adapter, adapter.declarationPaths(symbol)[0] as string)?.manifest
   if (row === undefined || manifest === undefined) return undefined
-  const label = `\`${row.written}\` of effect@${manifest.version} (${row.file}`
+  const label = `\`${written}\` of effect@${manifest.version} (${row.file}`
   const read = row.sha256.get(manifest.version ?? "")
   if (read === undefined) return { what: `${label})`, differs: `it was read in ${[...row.sha256.keys()].join(" and ")}` }
   let installed: string
@@ -176,7 +178,7 @@ export function readFunctionAt(adapter: CheckerAdapter, symbol: SymbolRef): Read
   } catch {
     return { what: `${label})`, differs: "the file cannot be read" }
   }
-  return installed === read ? { what: `${label}, SHA-256 ${read}; it calls ${row.calls})`, differs: undefined } : { what: `${label})`, differs: `the file has the SHA-256 ${installed}` }
+  return installed === read ? { what: `${label}, SHA-256 ${read}; it calls ${calls})`, differs: undefined } : { what: `${label})`, differs: `the file has the SHA-256 ${installed}` }
 }
 
 /** The found version of an un-governed `effect` package a symbol is declared in, `undefined` for every other symbol
