@@ -9,6 +9,7 @@
 **Done when:** Every statement TSLean proves is true of the program in Node. Ends with gate T-P6-316.
 
 Cases:
+- T-P6-513 — A result rests only on compiled files that this run made: shipped ones prove a false statement on main (before T-P6-472)
 - T-P6-472 — The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find
 - T-P6-474 — The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved
 - T-P6-491 — The packages of a workspace are fetched without running them, and their configuration is read behind the wall (after T-P6-472)
