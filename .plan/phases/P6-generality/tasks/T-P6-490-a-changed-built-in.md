@@ -11,19 +11,18 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
-  - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/changed-built-in.ts"
-  - "packages/front/test/changed-built-in.test.ts"
-  - "packages/front/src/builtin-at.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/syntax-shape.ts"
   - "packages/front/src/extract.ts"
-  - "packages/front/src/lower/module.ts"
-  - "packages/front/src/ownership/realm.ts"
-  - "packages/tsir/src/builtins/catalogue.ts"
-  - "packages/cli/test/unsound-programs.test.ts"
-  - "fixtures/"
+  - "packages/front/test/changed-built-in.test.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "docs/getting-started.md"
   - "spec/changes/CCR-EL-504.md"
-  - "spec/components/005-tsir.md"
-  - "spec/components/007-ownership-effects.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
