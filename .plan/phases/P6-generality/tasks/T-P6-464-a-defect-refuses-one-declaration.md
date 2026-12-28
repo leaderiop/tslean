@@ -159,3 +159,7 @@ An internal error while one function or constant is emitted refuses that declara
 - `analyze`: the end of T-P6-459 (`leftEnded`) runs inside `failingOnDefects`. `scripts/check-corpus-sourcemaps.mjs`: the decoded modules are translated inside `withoutDefects`.
 - Checks: 17 test files on 3085d62cf, 413 passed; 11 on f287cabf3, 277 passed; `tsc` 0; compare-outputs against 3085d62cf: 0 of 697 programs changed (not repeated for f287cabf3 and the new row).
 - Not run: `pnpm check`, the 14336 throws of the sweep a second time.
+
+### 2026-12-28T12:55Z · obj-O6-rev-382 · done → done (landing)
+
+- Done: lands together with T-P6-467; its landing entry has the checks and the changed programs.

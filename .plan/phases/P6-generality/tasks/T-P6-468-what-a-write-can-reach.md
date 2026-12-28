@@ -146,3 +146,7 @@ Base: `tsl/T-P6-466`, on the joint head of T-P6-455 and T-P6-457. Review: a868d9
 - Deviations: T-P6-461 was not reviewed here, only where it meets the other two.
 - Open: `compare-outputs`, the recordings, reports and the census on the final head.
 - Next: the landing.
+
+### 2026-12-28T12:55Z · obj-O6-rev-382 · done → done (landing)
+
+- Done: lands together with T-P6-467; its landing entry has the checks and the changed programs.

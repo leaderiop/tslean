@@ -137,3 +137,10 @@ export function go(): void { emit(K) } // a refused function
 - Deviations: not run again by the reviewer: `module-state-doubt.test.ts`, the author's mutants, `compare-outputs`; 16 programs of the first round need helpers the new test does not have, and were not run on the last heads. The code of effect 4.1.2 was not checked. `readFunction` was judged by reading.
 - Open: `packages/front/src/adapters/node-resolve.ts` is not in `touches`; a plan commit adds it before the landing.
 - Next: the joint landing with T-P6-468; the reviewer reads the join in `module-init.ts`.
+
+### 2026-12-28T12:55Z · obj-O6-rev-382 · done → done (landing) (T-P6-467, T-P6-468, T-P6-464, T-P6-434 together, on T-P6-488)
+
+- Done: the four are joined without T-P6-461, which makes the proof library of tempo fail and lands later. Regenerated on the joint head: the recordings, two goldens, the DRT record, the verify report and its digest. The guards that the first quick checks showed red are repaired in tests and specs only (CCR-EL-494).
+- Step 89 by hand (`gate.mjs --only generality-proofs`): green, both libraries. `record-tsir --check`: 456 recordings are what the front end gives. `verify --gate`: verdict pass, 956 theorems of 956 PROVEN. DRT: 227 of 227, 44,007 cases. The five files that read all test files and `value-printer-guard`: 853 passed.
+- `compare-outputs` against the head below (8b9c443cd, before its last rebase; not repeated after it): 12 of 698 programs changed (outcome 5, TSIR 12, Lean 5), 1 new, 0 gone. The TSIR changes are the notes of T-P6-467 and the questions of T-P6-434; the five outcomes are declarations that T-P6-468 no longer refuses. The censuses of qadi and of the generality corpora do not change.
+- Open: `drt-mutation --check-fresh` is STALE, as it already is on main (all results were measured before changes of the Lean library). Not made fresh here: mutation runs wait for the end of the development (D-21).

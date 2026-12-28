@@ -98,3 +98,7 @@ The review of T-P6-412 put 28 defects into the model of `unknown`. 7 of them wer
 - Not run by the reviewer: any test. The author on this head: 56 test files, 3,122 passed; the goldens and the translation identical; five quick checks of the gate green. `pnpm check`: deferred to the sentinel (PROTOCOL §9.2).
 - Regenerated artifacts: none by the reviewer
 - Next: the gate after the one of T-P6-292, T-P6-459 and T-P6-486.
+
+### 2026-12-28T12:55Z · obj-O6-rev-382 · done → done (landing)
+
+- Done: lands together with T-P6-467; its landing entry has the checks and the changed programs.
