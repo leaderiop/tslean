@@ -3,7 +3,7 @@ id: T-P6-544
 title: "A project can declare a library method anew, and its result type is believed"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T18:36Z
 size: M
@@ -82,3 +82,9 @@ export const f = (m: ReadonlyMap<string, number>): number => m.get("x")
 - **Run:** 25 test files with the panic sweep, 2,208 passed; no recording changes; tsc, `source-readers`, `source-rows`, `check-gate-readers` green. No whole suite.
 - **Open:** `xs[5]` with an added property `5` (the entry above).
 - **Next:** the reviewer reads 47a228e87; then `done`, and the branch goes into obj-O1-rev-262's next gate.
+
+### 2026-12-28 · obj-O1-rev-262 (review), written by obj-O9 · approved, head acc30e90d
+- Approved at 47a228e87. The reviewer probed about 35 functions in four projects with added iterators (arguments, spreads, `for…of`, patterns, a tuple, an interface that extends `ReadonlyArray`, an intersection, iterators added to `MapIterator` and `Iterable`): none gives a wrong value.
+- acc30e90d adds one row and no code: an Effect value, whose type writes an iterator of its own, given to `push` and to `Array.of`. It is green with the code and red without the `isLibraryType` check, so the mutant that lived is killed. The reviewer asked to read such a commit only if code changes.
+- The 7 projects of our own packages were looked through by grep only; the reviewer accepts that.
+- The branch goes into obj-O1-rev-262's next gate, after gate 2. The boxes above that need the check of main stay with the sentinel.
