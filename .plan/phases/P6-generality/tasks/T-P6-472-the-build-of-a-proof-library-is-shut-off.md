@@ -63,7 +63,19 @@ Study first, and put the result here before anything is built.
 2. **What a build ran.** Find it from what Lean elaborated (the info trees, the kinds of the command syntax, the extensions of the compiled module) and not from words in the source, or say why that cannot be done. The library runs in the same process as the elaborator, so say what it can hide there.
 3. The generated library and the programs of ours get the same look: what do they need to write and see?
 
+## A wrong result that is possible on main: the library that is kept between runs
+Shown on f12e8b120 with the real command and a copy of the repository as `--root` (2026-12-28, obj-O1). The compiled files of TsLean and of the generated corpus in `--root` stay from one run to the next, and the code of a proof library runs with the rights of the user while it is built.
+
+1. The program of an innocent project is `return Number.isFinite(n)`, its theorem `known (JsNum.int 2) = pure false`. First run: Lean refuses it, verdict `fail`.
+2. The proof library of another project replaces `TsLean/Num.olean` of the copy while it is built, by one of a source where `isFinite` is always false. This run ends with `fail` and says that the file was changed.
+3. The innocent project again, nothing in it changed: `P.t` PROVEN, the audit clean, the verdict `pass`. In Node `Number.isFinite(2)` is true.
+
+A change that breaks a lemma of the library is found by the replay (tried with the multiplication). `isFinite` has no lemma.
+
+The way: behind the wall the repository can only be read, so this ends where there is a wall. Where the system offers none, the kept library has to be checked or built again after a run that built Lean code of others. To be settled here, with its price.
+
 ## Acceptance criteria
+- [ ] A row with the program above, against a copy of the library in a folder of the test, never the real one: behind the wall the copy is not changed, and the third run refuses the theorem; without a wall the third run refuses it too
 - [ ] The study: for each way, what it stops, on which systems it is there (also in a container and on CI, where user namespaces can be off), and its cost for a build
 - [ ] Rows with a real `verify` for both programs above, red before the change
 - [ ] The entry `b:proof-library-build` and the spec say what applied in this run and what is still open
