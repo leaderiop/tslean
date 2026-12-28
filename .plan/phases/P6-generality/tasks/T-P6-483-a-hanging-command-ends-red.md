@@ -3,17 +3,33 @@ id: T-P6-483
 title: "A command that hangs in a test holds the run for good: the blocking call has no limit, and the row's own limit cannot speak"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-28T08:06Z
 size: S
 priority: normal
-depends_on: [T-P6-464]
+depends_on: []
 human_gate: null
 touches:
-  - "tests/**"
-  - "packages/*/test/**"
-  - "features/step-definitions/**"
+  - "features/step-definitions/AuthorizationSteps.ts"
+  - "features/step-definitions/PaymentSteps.ts"
+  - "features/step-definitions/TransferSteps.ts"
+  - "features/step-definitions/VerifySteps.ts"
+  - "packages/cli/test/analyze-bigint.test.ts"
+  - "packages/cli/test/analyze-type-valid.test.ts"
+  - "packages/cli/test/extract-crash-freedom.test.ts"
+  - "packages/cli/test/extract.test.ts"
+  - "packages/cli/test/main.test.ts"
+  - "packages/drt/test/date-zones.test.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/blocking-calls-guard.test.ts"
+  - "tests/check-step-10-adapter.test.ts"
+  - "tests/contract-command.test.ts"
+  - "tests/mutation-guard-census.test.ts"
+  - "tests/run-command.test.ts"
+  - "tests/spec-gate.test.ts"
+  - "tests/support/run-command.d.mts"
+  - "tests/support/run-command.mjs"
   - "vitest.config.ts"
 kpis: []
 adrs: []
@@ -24,6 +40,8 @@ ccr: null
 # T-P6-483 — A command that a test starts always has a limit
 
 > **Filed 2026-12-28T08:03Z under PROTOCOL §16** by obj-O7-rev-421, on the coordinator's order, a slice of O3.
+
+> **Claimed by obj-O7-rev-421; first slice, on the coordinator's order:** the helper (a kill limit always, the whole process tree ends, a killed command never looks like an exit code), the guard with its shrinking list, and the calls that start Node or the CLI in files that no open branch touches. The git calls and the small system programs follow; files that are held stay on the list. T-P6-464 is no dependency any more: `analyze.test.ts` is on the list until it lands. Reviewer: a1633c41cdf09db76.
 
 ## Goal
 A command that hangs in a test ends red, in each test file, and no new blocking call without a limit gets in.
