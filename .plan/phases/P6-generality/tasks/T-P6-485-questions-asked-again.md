@@ -124,3 +124,21 @@ The three that were looked at differ in the id of the symbol or in its `checkFla
 3. The third kind of fault of instruction 6: the first asking of a question fails, and so does each later read of the same question, wherever it is. The probe gets the question for that.
 4. **Question to the reviewer:** one such fault for each question would add hundreds of runs to a target. I propose one for each place of the code that asks first, as the recurring faults are chosen today, and all questions of that place in one full run by hand before the landing.
 5. The gain is measured in the quiet time. Under about 5 % of the processor time of an extraction of a large program the memory is not built in, and the batch lands alone.
+
+### 2026-12-28T16:49Z · obj-O3-rev-409 · the batch is ready for review; the memory after the review of obj-O3-375
+**The batch, 8aef3073a.** `lower-panic.test.ts` 145 of 145; `node scripts/record-tsir.mjs --check`: all 463 recordings are what the front end gives; the core package of qadi: the whole result has the same bytes as on main. Not run: `lower-panic-classes` and `lower-panic-fixtures` (in the gate). Not timed.
+
+| requests | main | with the batch | of these, a plain name asked again |
+| --- | --- | --- | --- |
+| fixture panic | 8,357 | 6,528 | not counted |
+| qadi core | 296,636 | 248,359 | 62,827 |
+
+**The memory: the gain comes first** (condition 1). A quarter of the requests left on qadi are such repeats. Their processor time is measured in the quiet time, with a trial patch; under 5 % of an extraction nothing below is built.
+
+**The proof, from the source of the checker** (microsoft/typescript-go, tag `typescript/v7.0.2`, `internal/checker/checker.go`), for an identifier that is an expression of its own:
+- `getSymbolAtLocation` goes to `getSymbolOfNameOrPropertyAccessExpression`, and that to `resolveEntityName` with the meaning "value", without errors and with `dontResolveAlias`. The checker does **not** keep this answer at the node, against what was supposed: it walks the tables of declarations again and gives the merged symbol it finds there.
+- It makes no type and no symbol on this way, and follows no alias itself. What it marks (the name is used, the alias is for types only), the first asking has marked already. So a repeat changes nothing that a later question sees.
+- The name of a member goes another way: the access is checked, and its symbol can be one made on demand. That is where all 24 other answers come from.
+- **Still to show, with a row each** (condition 3): a name that means an import, `arguments`, `undefined`, a merged declaration, a `let` whose type is still being found. What cannot be shown stays off the list. So do names of types, of a pattern's properties, of an `export =`, of JSX and of JSDoc: they go other ways in the source.
+
+**Conditions 4 and the faults, taken over:** the list has only places that were compared, and a row goes red when a place is asked that is on neither list. One fault for each different set of places that read a question; I count these sets first. If they are too many: one for each first place, with the question that has the most readers, and the sets not covered in the handoff. The full run by hand is made again at each change of the list. The third kind of fault can also stand alone, without the memory.
