@@ -629,6 +629,11 @@ describe("the outcome holds every value in full", () => {
   it("whatever is thrown is told in full", async () => {
     const result = await pairs("raise", [['"one"', '"two"'], ['Object.assign(new Error("x"), { code: 1 })', 'Object.assign(new Error("x"), { code: 2 })']])
     expect(outcomes(result).map(([, text]) => text)).toEqual(['front throws "two"', 'front throws Error {"name":"Error","message":"x","code":2}'])
+    // A long part of what is thrown stands below it, as in a result.
+    const long = `{"text":"${"x".repeat(5000)}"}`
+    fixture(A, `!raise Object.assign(new Error("x"), { why: ${long} })\n`)
+    const { changed } = await compare({ stage: "front", filters: [A] })
+    expect(changed[0]?.parts.find(({ kind }) => kind === "outcome")?.to).toBe(`front throws Error {"name":"Error","message":"x","why":#${sha256(long)}}\n#${sha256(long)} = ${long}`)
   })
 
   it.each([
