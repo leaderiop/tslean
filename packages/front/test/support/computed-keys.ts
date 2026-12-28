@@ -195,6 +195,16 @@ const ASKED: Readonly<Record<string, string>> = {
   "a member that is compared": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; void (o[w] === undefined)',
   "a member as a key": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; const t: { [key: string]: number } = {}; void t[o[w]!]',
   "a text of a member": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; void o[w]?.toFixed()',
+  "a member that is negated": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; const m = !o[w]; void m',
+  "a member that is counted up": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; o[w]!++',
+  "the kind of a member": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; void (typeof o[w] === "number")',
+  "a member that is dropped": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; o[w]',
+  "a member that a loop asks": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; while (o[w]) break',
+  "a member that a loop asks at its end": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; do { void 0 } while (o[w])',
+  "a member that is chosen by": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; switch (o[w]) { default: }',
+  "a member under a cast": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; if (o[w] as unknown) void 0',
+  "a member under satisfies": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; if (o[w] satisfies unknown) void 0',
+  "a member under an old cast": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; if (<unknown>o[w]) void 0',
   "a member that is added": 'const w = ["pu", "sh"].join(""); const o: { [key: string]: number } = {}; const a = [KS]; void a; let n = 0; n += o[w]!',
 }
 const taken = (body: string): string => `const KS: readonly number[] = [1]
