@@ -51,9 +51,9 @@ Nobody does: each local check runs on the Node of the machine, so a row that is 
 Proposed: before its push the sentinel runs, under the pinned Node, the test files that were added or changed since the last pushed commit, and nothing else. Both rows would have been found so if they came with a new or changed file, as `compile-cache.test.ts` did (T-P6-405). The four files of this task took 38 s under 22.22.0 in a container, with two workers. What it does not see: a change of the sources that breaks an old test only on 22.22.0; that stays with `check`. Not proposed: the whole local check on 22.22.0, because the results that are kept from runs on 26 could perhaps not be used for it (not checked).
 
 ## Acceptance criteria
-- [ ] Rows, red before: a `timeout` that answers 143 stands first in the PATH, and lake's code arrives; the shell is killed, and the limit still ends lake and what it started; no `sleep` is left after a normal end
-- [ ] `built-ins-that-cannot-throw` and `compile-cache` are green on 22.22.0 and on 26
-- [ ] The trial run on GitHub is green in `89-unsound-programs`, in these files and in `vitest-projects`, and says what the solver takes there
+- [x] Rows, red before: a `timeout` that answers 143 stands first in the PATH, and lake's code arrives; the shell is killed, and the limit still ends lake and what it started; no `sleep` is left after a normal end
+- [x] `built-ins-that-cannot-throw` and `compile-cache` are green on 22.22.0 and on 26
+- [x] The trial run on GitHub is green in `89-unsound-programs`, in these files and in `vitest-projects`, and says what the solver takes there
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -74,3 +74,8 @@ Proposed: before its push the sentinel runs, under the pinned Node, the test fil
 - Cause of `solver-memory`, by reading: the rows took `maxRSS`, which survives `exec` (getrusage(2); `exec_mm_put_old` in the kernel). Node starts a child with `fork`, so the child begins with the size of the process that runs the tests, and in a whole run that is one process for all files. Both rows said nearly the same number (1,153 and 1,161 MB in run 52265070259), although one does far less. They now read `VmHWM`, which starts anew with each program, and print the parts of the memory when they are red.
 - Also changed: the row about the killed shell gives the parent 5 s instead of 1 s (review of a6787355dd8cca3ec).
 - Not run after these changes: `tsc`, `solver-memory`, `helper-ends`. That a big parent makes the old reading red and leaves the new one green is still to be shown.
+
+### 2026-12-28T14:38Z · a091-successor · the run on the final head
+- On 2fd582eb4, Node 26.13.0; after it only this entry and the boxes were changed. `tsc -p packages/tsconfig.json` exit 0. `helper-ends` and `solver-memory`, both whole: 55 of 55. `89-unsound-programs`: ok, 190 s.
+- The cause of `solver-memory` is shown: one and the same child, which does nothing, of a parent with 1,154 MB: `maxRSS` 1,079 MB (over the limit of 600), `VmHWM` 45 MB. With a small parent 44 and 45.
+- Open: the memory rows inside a whole run on GitHub, to be seen first on main; the tracer rows (T-P6-479); the full check (sentinel).
