@@ -12,10 +12,12 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/lib/gate-rules.mjs"
-  - "scripts/check-steps/69-gate-readers.mjs"
-  - "scripts/check-steps/README.md"
+  - "scripts/check-gate-readers.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/hand-mutants.mjs"
   - "tests/gate.test.ts"
   - "tests/gate-readers.test.ts"
+  - "tests/long-run-options.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
@@ -31,19 +33,31 @@ ccr: null
 A change of a data file asks for the checks whose tests and steps read it, and no red test hides behind that rule.
 
 ## Why
-`scripts/gate.mjs` asks for every check when a path has no rule. No rule knows `fixtures/golden/tsir/`: the landing of T-P6-429 took 64 minutes and 344 minutes of processor time for two goldens and one part of the translator. Of the 251 landings of the last eight days the table of today would have asked for everything at 14: 11 times because of a golden, 3 times because of `vitest.config.ts`, which has no rule on purpose.
+`scripts/gate.mjs` asks for every check when a path has no rule. No rule knows `fixtures/golden/tsir/`: the landing of T-P6-429 took 64 minutes and 344 minutes of processor time for two goldens and one part of the translator. Of the 251 landings of the last eight days the table of today would have asked for everything at 14: 11 times because of a golden (10 alone, 1 with other files), 3 times because of `vitest.config.ts`, which has no rule on purpose.
 
 ## Instructions
 1. List the tracked data files that have no rule, from the table and `git ls-files`.
 2. A rule for each kind that says which checks read it: from the records of what each test file reads, and from the scripts for the steps. What stays unknown still asks for everything.
 3. A guard that is red when a recorded test reads a data file and the rule does not choose it.
 4. The last ten landings: checks and processor time before and after.
+5. (Added 2026-12-28 by the coordinator: `run-check.mjs --list` ran the whole check of `main` for six minutes.) Each script that can start a long run ends at an argument it does not know; `run-check.mjs --list` prints the steps.
 
 ## Acceptance criteria
 - [ ] Rows: a golden asks for what reads it; a file of an unknown kind asks for everything
 - [ ] The guard is red for a reader the rule leaves out, and says when it could not compare
 - [ ] The checks and the processor time of the last ten landings, before and after
+- [ ] Rows: an unknown argument ends run-check, gate, gate-together, heavy, hand-mutants, drt-mutation and record-tsir with exit 2 and starts nothing; `run-check.mjs --list` names every step
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T07:49Z · obj-O1-rev-262 · claimed → claimed (built, for review by af5dd0310fcfda82d)
+- Did: `DATA_READERS` and `DOCUMENT_READERS` in `scripts/lib/gate-rules.mjs` name the test files that read each kind of data file, and the checks `data-readers` and `document-readers` run them; the goldens and the corpus are also asked of the check-steps that read them. `scripts/check-gate-readers.mjs` compares the table with the records of what each test read; the full check runs it after its tests, and the gate when the table or a test changes. `run-check.mjs` refuses an unknown argument and has `--list`; `hand-mutants.mjs` prints its usage in place of a stack.
+- Without a rule on purpose, so they ask for everything: `fixtures/apps/`, `fixtures/worlds/`, `fixtures/negative/`, `fixtures/assumptions/`, `fixtures/tsconfig.json`, `fixtures/type-baseline.json`, `src/`, `patches/`, `tools/`, the lock file, the package, compiler and Lean settings, `vitest.config.ts` beyond its rows, and each kind nobody has looked at.
+- Landings, checks and processor minutes before → after: be0e1fce1 25→28, 185→186; a8006a580 24→27, 108→111; 8f01e44b3 8→9, 21→22; e3a78a830 20→22, 76→77; 61dabb4b3 8→9, 21→22; 84b18337e 22→25, 168→169; 699062c6b 30→24, 201→151; e2a0490ad 17→19, 159→161; 5f41d5873 20→22, 76→77; 46c87ea9b 30→24, 201→168; fcb5325dd 15→18, 39→40. The minutes are an estimate: the median processor time of each check in the past gates of this machine, and for the readers their recorded time alone. Only the two landings with goldens get cheaper; the others pay about a minute for readers that no rule chose before.
+- Of 253 landings in eight days 4 still ask for everything: 3 for `vitest.config.ts`, 1 for a file `goal.txt` in the root.
+- Found on the way: the DRT records under `.reports/tsl/drt/` were read by `verify`, `drt-gate` and others, and a change of them asked for none of these. And the guard named `operations.test.ts` and `model-stops.test.ts`, which had landed the same morning.
+- Limits: the guard knows what a recorded run read, so a test without a record is not compared (4 of 981 now). In the gate it takes the newest record of the same test text, from any tree, which can be older than the code: a reader that a change of the code brings is seen after the test has run, at the latest by the full check. Check-steps have no record: their inputs were traced once by hand. `packages/*/test/` and the sources have rules of folders and are not compared.
+- Tracker check: built on `main` meanwhile by T-P6-453 in `with-main-lock.mjs`; mine is dropped.
+- Next: the review; then a gate.
