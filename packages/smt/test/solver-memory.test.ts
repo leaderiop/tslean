@@ -10,7 +10,16 @@ const inOwnProcess = (program: string): unknown => {
   const text = `import { runCheck } from ${at("check.ts")}\nimport { startZ3 } from ${at("z3-instance.ts")}\n${program}\nprocess.exit(0)`
   return JSON.parse(execFileSync("node", ["--expose-gc", "--no-warnings", "--input-type=module", "-e", text], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }))
 }
-const PEAK = "Math.round(process.resourceUsage().maxRSS / 1000)"
+/** The most memory the process had, in MB. Not `maxRSS`: that counts from before the program started, when the child was still a copy of
+ * the process that runs the tests, and in a whole run it said how big that one was: 1,053 to 1,473 MB on GitHub (T-P6-516). */
+const PEAK = `(() => {
+  const maxRSS = Math.round(process.resourceUsage().maxRSS / 1000)
+  const own = process.platform === "linux" ? /VmHWM:\\s+(\\d+) kB/.exec(process.getBuiltinModule("node:fs").readFileSync("/proc/self/status", "utf8")) : null
+  return { mb: own === null ? maxRSS : Math.round(Number(own[1]) / 1000), maxRSS, now: process.memoryUsage() }
+})()`
+interface Peak {
+  readonly mb: number
+}
 
 describe("the memory of the solver does not grow with the number of checks (T-P6-470)", () => {
   it("300 checks, on seven instances, stay under 600 MB (2,700 MB before)", () => {
@@ -20,18 +29,18 @@ describe("the memory of the solver does not grow with the number of checks (T-P6
         const { status } = await runCheck(\`(declare-const y Int)(assert (= y \${i}))\${i % 3 === 0 ? "(assert (= y -1))" : ""}\`)
         if (status === (i % 3 === 0 ? "unsat" : "sat")) right++
       }
-      console.log(JSON.stringify({ right, peak: ${PEAK} }))`) as { right: number; peak: number }
+      console.log(JSON.stringify({ right, peak: ${PEAK} }))`) as { right: number; peak: Peak }
     expect(said.right).toBe(300)
-    expect(said.peak).toBeLessThan(600)
+    expect(said.peak.mb, JSON.stringify(said.peak)).toBeLessThan(600)
   }, 120_000)
 
   it("nor do scripts that Z3 refuses", () => {
     const said = inOwnProcess(`
       let refused = 0
       for (let i = 0; i < 150; i++) await runCheck(\`(declare-const y Int)(assert (undeclared \${i}))\`).catch((e) => { if (/undeclared/.test(e.message)) refused++ })
-      console.log(JSON.stringify({ refused, peak: ${PEAK} }))`) as { refused: number; peak: number }
+      console.log(JSON.stringify({ refused, peak: ${PEAK} }))`) as { refused: number; peak: Peak }
     expect(said.refused).toBe(150)
-    expect(said.peak).toBeLessThan(600)
+    expect(said.peak.mb, JSON.stringify(said.peak)).toBeLessThan(600)
   }, 120_000)
 
   /** The answers of `first` and of two checks that wait behind it, how many instances those took, and the answer of one more. */
