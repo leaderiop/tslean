@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 194 |
-| `claimed` | 29 |
+| `todo` | 193 |
+| `claimed` | 30 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -952,7 +952,7 @@ Sizes: S = 454, M = 410, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435, T-P6-475 |  | `review` | obj-O7 |
 | [T-P6-477](phases/P6-generality/tasks/T-P6-477-small-programs-share-the-library.md) | Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own | front | M | ★ | T-P6-393 |  | `done` | obj-O3-375 |
 | [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M | ★ | — |  | `todo` | — |
-| [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `todo` | — |
+| [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `claimed` | obj-O3-375 |
 | [T-P6-480](phases/P6-generality/tasks/T-P6-480-data-files-the-gate-knows.md) | The gate knows no rule for the goldens and other data files, so one changed golden asks for every check | process | S |  | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-481](phases/P6-generality/tasks/T-P6-481-library-files-are-not-fetched.md) | Opening a project fetches the syntax tree of every library file and throws it away | front | S | ★ | T-P6-477 |  | `review` | obj-O3-375 |
 | [T-P6-482](phases/P6-generality/tasks/T-P6-482-full-temporary-folder.md) | A full temporary folder looks like a red test | process | S |  | — |  | `done` | obj-O3-375 |

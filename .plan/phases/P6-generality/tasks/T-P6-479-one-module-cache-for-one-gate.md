@@ -3,14 +3,20 @@ id: T-P6-479
 title: "Each test file that runs alone translates the same modules to JavaScript again; one gate does it once"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-28T09:49Z
 size: M
 priority: critical-path
 depends_on: [T-P6-477]
 human_gate: null
 touches:
+  - "scripts/lib/shared-modules.mjs"
+  - "scripts/lib/shared-modules-run.mjs"
+  - "scripts/lib/shared-modules-plugin.mjs"
+  - "scripts/lib/declared-inputs.mjs"
+  - "tests/test-reuse-modules.test.ts"
+  - "vitest.config.ts"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/test-record-run.mjs"
   - "scripts/lib/test-reuse.mjs"
