@@ -607,24 +607,31 @@ export function buildTracer(dir) {
 
 const HARD_LIMIT_MS = 30 * 60_000
 
-/** The limit and `signal` end the whole tree: vitest's workers are processes (T-P6-564), and one whose test hangs would go on without the program that started it.
- * They always give an answer, which is never green: a program that left the tree may hold the output open for as long as it lives, so it is closed here. */
+/**
+ * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
+ * Vitest's workers are processes (T-P6-564): one whose test hangs would go on without the program that started it, so both end the whole tree, inside `abort()`, since an
+ * interrupted check exits right after it. The answer is never green then.
+ */
 const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, ...options }) =>
   new Promise((resolve) => {
     let ended = false
-    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28 }, (error, stdout, stderr) => {
-      clearTimeout(timer)
+    let givenUp
+    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, killSignal: "SIGKILL" }, (error, stdout, stderr) => {
+      clearTimeout(limit)
+      clearTimeout(givenUp)
       signal?.removeEventListener("abort", end)
       resolve({ status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() })
     })
+    const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
     const end = () => {
       ended = true
-      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) killTree(child.pid)
-      child.stdout.destroy()
-      child.stderr.destroy()
+      if (child.pid === undefined) return
+      // Once Node has collected the command, its number is free, and can be that of somebody else.
+      if (child.exitCode === null && child.signalCode === null) killTree(child.pid)
+      // What has left the tree can hold the output open for as long as it lives: the answer waits a moment for the last lines, and not for that.
+      givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), 5_000)
     }
-    const timer = setTimeout(end, limitMs)
-    const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
+    const limit = setTimeout(end, limitMs)
     if (signal?.aborted) end()
     else signal?.addEventListener("abort", end, { once: true })
   })

@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { readRecord, readRecords, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { readRecord, readRecords, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
@@ -20,6 +20,20 @@ import { useUserSystemd } from "./support/user-systemd.ts"
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
 const HAS_SYSTEMD = useUserSystemd()
+/** Not one that has ended and waits for its parent to collect it: that one runs no more. */
+const runs = (pid: number) => {
+  try {
+    return !/^\d+ \(.*\) [ZX]/s.test(readFileSync(`/proc/${pid}/stat`, "utf8"))
+  } catch {
+    return false
+  }
+}
+/** The process ends within a time that no busy machine needs. */
+const ends = (pid: number) => expect.poll(() => runs(pid), { timeout: 60_000, interval: 20 }).toBe(false)
+const written = async (file: string) => {
+  await expect.poll(() => existsSync(file) && readFileSync(file, "utf8"), { timeout: 60_000, interval: 20 }).toMatch(/^\d+$/)
+  return Number(readFileSync(file, "utf8"))
+}
 
 describe.runIf(linux)("what runs, and what is reused", () => {
   it("everything runs once; then only what can have no key; the output names each file, and the commit of a result", async () => {
@@ -236,13 +250,29 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const startedAt = Date.now()
     const run = start({ signal: interrupt.signal, select: (file) => file === LEAF })
     const ended = expect(run).rejects.toThrow("aborted")
-    while (!existsSync(path.join(dir, "pid")) && Date.now() - startedAt < 30_000) await new Promise((resolve) => setTimeout(resolve, 20))
+    const pid = await written(path.join(dir, "pid"))
     interrupt.abort()
     await ended
-    expect(Date.now() - startedAt, "it does not wait for the end of the test").toBeLessThan(60_000)
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(() => process.kill(Number(readFileSync(path.join(dir, "pid"), "utf8")), 0)).toThrow("ESRCH")
+    expect(Date.now() - startedAt, "it does not wait for the end of the test").toBeLessThan(100_000)
+    await ends(pid)
     expect(readRecord(store, LEAF)).toBeNull()
+  })
+
+  it("a run that is interrupted has ended when the answer comes, and what it started ends too, also without the tracer", async () => {
+    const child = path.join(dir, "child")
+    test(LEAF, `  fs.writeFileSync(${JSON.stringify(child)}, String(spawn("sleep", ["150"], { detached: true, stdio: "ignore" }).pid))\n  fs.writeFileSync(${JSON.stringify(path.join(dir, "pid"))}, String(process.pid))\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150000)`, 'import { spawn } from "node:child_process"')
+    const interrupt = new AbortController()
+    const run = runAlone({ root, file: LEAF, settings: (await testFiles(root)).get(LEAF), env: environment(), signal: interrupt.signal })
+    const [pid, started] = [await written(path.join(dir, "pid")), await written(child)]
+    try {
+      expect([pid, started].map(runs)).toEqual([true, true])
+      interrupt.abort()
+      expect(await run).toMatchObject({ green: false, ended: 128 })
+      expect(existsSync(`/proc/${pid}`), "collected, not only told to end").toBe(false)
+      await ends(started)
+    } finally {
+      if (runs(started)) process.kill(started, "SIGKILL")
+    }
   })
 })
 
