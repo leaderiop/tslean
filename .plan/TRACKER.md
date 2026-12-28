@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 205 |
-| `claimed` | 28 |
+| `claimed` | 26 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 12 |
-| `done` | 760 |
+| `review` | 10 |
+| `done` | 764 |
 | `dropped` | 24 |
 | **total** | **1044** |
 
@@ -907,7 +907,7 @@ Sizes: S = 467, M = 422, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-431](phases/P6-generality/tasks/T-P6-431-the-recordings-are-checked-in-shares.md) | One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each | process | S |  | T-P6-418 |  | `done` | obj-O3-375 |
 | [T-P6-432](phases/P6-generality/tasks/T-P6-432-a-dictionary-with-a-prototype-of-its-own.md) | `d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so | front | M | ★ | T-P6-421, T-P6-440 |  | `done` | obj-O9 |
 | [T-P6-433](phases/P6-generality/tasks/T-P6-433-the-idle-processor-decides-how-many-suites-run.md) | Six suites waited while 58 % of the processor was idle, because one suite only may run beside a full check: the idle processor and the memory decide, up to the number of runs the idle rule can carry | process | S | ★ | — |  | `done` | obj-O3-375 |
-| [T-P6-434](phases/P6-generality/tasks/T-P6-434-one-function-per-question-to-an-unknown.md) | One corpus function per question to an `unknown` value, so that Node and Lean are compared on each | drt | M | ★ | T-P6-412, T-P6-421 |  | `review` | obj-O9 |
+| [T-P6-434](phases/P6-generality/tasks/T-P6-434-one-function-per-question-to-an-unknown.md) | One corpus function per question to an `unknown` value, so that Node and Lean are compared on each | drt | M | ★ | T-P6-412, T-P6-421 |  | `done` | obj-O9 |
 | [T-P6-435](phases/P6-generality/tasks/T-P6-435-no-run-ends-in-a-stack-overflow.md) | Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before | translate | M |  | T-P6-410 |  | `done` | obj-O7 |
 | [T-P6-436](phases/P6-generality/tasks/T-P6-436-the-tracer-does-not-read-a-path-again.md) | 95 % of the calls the tracer looks at say what its log already holds, and it resolves their paths again each time: it skips a call it has recorded, as long as no name has changed since | process | M |  | T-P6-420 |  | `dropped` | obj-O3-375 |
 | [T-P6-437](phases/P6-generality/tasks/T-P6-437-the-gate-follows-main.md) | gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges | process | S |  | T-P6-418, T-P6-433 |  | `done` | obj-O3-375 |
@@ -937,11 +937,11 @@ Sizes: S = 467, M = 422, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-461](phases/P6-generality/tasks/T-P6-461-function-through-two-keys.md) | Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time | front | M | ★ | T-P6-455, T-P6-457 |  | `claimed` | obj-O6 |
 | [T-P6-462](phases/P6-generality/tasks/T-P6-462-literal-at-a-union.md) | An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program | front | S |  | T-P6-438 |  | `done` | obj-O5 |
 | [T-P6-463](phases/P6-generality/tasks/T-P6-463-names-in-the-solvers-model.md) | `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug | smt | S |  | T-P6-448 |  | `review` | obj-O7 |
-| [T-P6-464](phases/P6-generality/tasks/T-P6-464-a-defect-refuses-one-declaration.md) | A defect of the translator in one declaration ends the run for the whole program | translate | M |  | T-P6-462, T-P6-459 |  | `claimed` | obj-O5 |
+| [T-P6-464](phases/P6-generality/tasks/T-P6-464-a-defect-refuses-one-declaration.md) | A defect of the translator in one declaration ends the run for the whole program | translate | M |  | T-P6-462, T-P6-459 |  | `done` | obj-O5 |
 | [T-P6-465](phases/P6-generality/tasks/T-P6-465-no-code-of-a-library-in-the-process-we-believe.md) | A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe | process | L | ★ | T-P6-429, T-P6-454 |  | `done` | obj-O2 |
 | [T-P6-466](phases/P6-generality/tasks/T-P6-466-a-class-is-state-too.md) | A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2` | front | S | ★ | T-P6-441, T-P6-455, T-P6-457 |  | `done` | obj-O1 |
-| [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `claimed` | obj-O1 |
-| [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `review` | obj-O1 |
+| [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `done` | obj-O1 |
+| [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `done` | obj-O1 |
 | [T-P6-469](phases/P6-generality/tasks/T-P6-469-what-a-statement-does-not-show.md) | A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show | process | M |  | T-P6-465 |  | `review` | obj-O9 |
 | [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-471](phases/P6-generality/tasks/T-P6-471-stacked-branches-land-together.md) | One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour | process | S | ★ | T-P6-443 |  | `done` | obj-O3-375 |
