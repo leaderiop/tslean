@@ -3,9 +3,9 @@ id: T-P6-490
 title: "A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-28T09:18Z
 size: M
 priority: critical-path
 depends_on: []
@@ -14,6 +14,16 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/changed-built-in.ts"
   - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/src/builtin-at.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/ownership/realm.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/cli/test/unsound-programs.test.ts"
+  - "fixtures/"
+  - "spec/changes/CCR-EL-504.md"
+  - "spec/components/005-tsir.md"
+  - "spec/components/007-ownership-effects.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
@@ -64,3 +74,6 @@ A write that nobody can see stays with the reported assumption: in a package, in
 - [ ] The loss in the real projects is counted
 
 ## Handoff notes
+
+### 2026-12-28T09:18Z · obj-O5 · todo → claimed
+- Branch `tsl/O5-changed-built-in`, on the second train (10eefad43), which stands on landing 3 and changes `extract.ts`, `module.ts` and `realm.ts`. The change of the spec is CCR-EL-504. Reviewer: a868d9042a7000864.
