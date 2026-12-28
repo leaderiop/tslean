@@ -382,7 +382,7 @@ serialized):
   "steps": [ { "step": "extract", "status": "pass", "detail": "…", "failures": [] } ],
   "summary": { "declarations": 323, "extracted": 248, "extractionRefused": 75, "translated": 248,
                "translationRefused": 0, "built": 248, "declarationsWithProvenTheorems": 155,
-               "theorems": 595, "proven": 595, "unproven": 0, "provenNotCompared": 188,
+               "theorems": 595, "proven": 595, "unproven": 0, "provenNotCompared": 188, "provenUnderKeyedReads": 0,
                "theoremsAboutNoDeclaration": 125, "theoremsWithExternalHypotheses": 49 },
   "assumptions": [ { "id": "a:realm.6.simplify.1", "kind": "realm-reliance", "level": "ASSUMED", "statement": "…",
                      "scope": "declaration", "modules": ["apps/simplify-policy.ts"],
@@ -939,6 +939,11 @@ assumption, `a:prototype.<name>.<n>`, for each value from outside that can get t
 (*The prototype of a value from outside*) has the rule. Differential testing cannot test it: every object the
 generator makes has `Object.prototype`.
 
+**Reads under a key nobody knows (T-P6-498).** Such a read can give the built-in Function. The front end records one `external` assumption,
+`a:keyed-reads.<name>.1`, for each declaration that a text run by it could make false; EL-COMP-005 §2.1 (*A stated condition*) has the rule. What
+rests on it is counted apart: `summary.provenUnderKeyedReads` counts the proven theorems that have it, the text report names both numbers, and the
+line of TSL-C3 says how many declarations count only under it, and the rate without them.
+
 **Rests on.** A theorem's `assumptions` are the union, over the declarations
 it is about and every corpus declaration they reach (`deps`), of those
 declarations' assumptions, plus its external hypotheses. `boundaries` holds
@@ -972,7 +977,7 @@ register entry `b:not-compared` gives the reason.
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
-| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
+| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a row of `fixtures/DEVIATIONS.md` saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of it (T-TRK-19); `check-plan` refuses such a row anywhere else under `fixtures/` (T-P6-439) |
 | `caller-input` | `c:callers` | each declaration that takes values | *The caller*, below |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
@@ -1023,7 +1028,7 @@ The other ways in which a wrong value can come, and what covers each:
 A TSIR module assumption's `source` is `null` only for the module-wide
 `a:realm.<n>`: an entry located at one declaration has its location, of kind
 `realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79). These
-two, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>` and `a:prototype.<name>.<n>` are of the declaration `<name>`, whatever
+two, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>` and `a:keyed-reads.<name>.<n>` are of the declaration `<name>`, whatever
 their span: the instances of one generic share theirs (T-P6-91).
 
 **Declarations that share a span (T-P6-101).** The instances of one generic
@@ -1038,7 +1043,7 @@ sibling; none loses its own.
 
 **One id in several modules (T-P6-78, T-P6-79).** A TSIR assumption id that
 names a declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
-`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
+`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
 (`a:cast.<n>`, `a:nonNull.<n>`, …: a kind and a number, no name) does not name
 its module, so two modules can carry the same id. Its register id is the
 TSIR's when one verified module carries it, and `<id>@<module>`

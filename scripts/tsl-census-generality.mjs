@@ -83,7 +83,7 @@ function verifyLibrary(repoRoot, name, project, scratch) {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "workspace", "tsir", "manifest.json"), "utf8"))
   return {
     manifest: { refused: manifest.refused.map((r) => ({ decl: r.decl })), typeSpans: manifest.typeSpans.map((t) => ({ decl: t.decl })) },
-    declarations: declarations.map((d) => ({ id: d.id, extraction: { status: d.extraction.status }, translation: { status: d.translation.status }, build: d.build })),
+    declarations: declarations.map((d) => ({ id: d.id, extraction: { status: d.extraction.status }, translation: { status: d.translation.status }, build: d.build, assumptions: d.assumptions.filter((id) => id.startsWith("a:keyed-reads.")) })),
     // The TSL-C3 line the tool printed: the pure half holds it to the census's own count (H-15).
     printed: line ?? null,
     // Its realm-reliance line, held to the census's own count likewise (T-P6-59).

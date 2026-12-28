@@ -33,7 +33,13 @@ export interface C3Declaration {
   readonly extraction: C3Extraction
   readonly translation: string
   readonly build: string
+  /** The front end extracted it under the condition of the keyed reads alone (T-P6-498). */
+  readonly underKeyedReads?: boolean
 }
+
+/** `a:keyed-reads.<name>.<n>`: "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text." What rests on it is
+ * counted apart, in the report and in TSL-C3 (T-P6-498, EL-COMP-005 §2.1). */
+export const restsOnKeyedReads = (assumptions: readonly string[]): boolean => assumptions.some((id) => id.startsWith("a:keyed-reads."))
 
 export interface TslC3 {
   readonly definition: string
@@ -51,6 +57,8 @@ export interface TslC3 {
   /** The TypeScript modules with a translated declaration Lean did not build, because it rejects the module or one it
    * imports; sorted. Absent when there is none. */
   readonly notBuilt?: readonly string[]
+  /** How many of {@link TslC3.endToEnd} are there only under the condition of the keyed reads. Absent when there is none. */
+  readonly underKeyedReads?: number
 }
 
 /** The key of {@link TslC3.notBuilt}: present only when a module is named. */
@@ -58,6 +66,8 @@ const listed = (modules: Iterable<string>): { readonly notBuilt?: readonly strin
   const names = [...new Set(modules)].sort()
   return names.length === 0 ? {} : { notBuilt: names }
 }
+
+const conditional = (count: number): { readonly underKeyedReads?: number } => (count === 0 ? {} : { underKeyedReads: count })
 
 const rate = (n: number, d: number): number => (d === 0 ? 0 : Number((n / d).toFixed(4)))
 
@@ -72,6 +82,7 @@ export function tslC3(rows: readonly C3Declaration[]): TslC3 {
   const values = { declarations: 0, extracted: 0, translated: 0, endToEnd: 0, frontRefused: 0, translatorRefused: 0 }
   const types = { declarations: 0, typeOnly: 0, translated: 0, endToEnd: 0, refused: 0 }
   const notBuilt: string[] = []
+  let underKeyedReads = 0
   let reexports = 0
   for (const d of rows) {
     if (seen.has(d.id)) throw new Error(`tslC3: declaration ${d.id} is counted twice`)
@@ -81,6 +92,7 @@ export function tslC3(rows: readonly C3Declaration[]): TslC3 {
       continue
     }
     const ok = isEndToEnd(d)
+    if (ok && d.underKeyedReads === true) underKeyedReads += 1
     const translated = d.extraction !== "refused" && d.translation === "translated"
     if (translated && d.build === "not-built") notBuilt.push(idModule(d.id) ?? d.id)
     if (d.id.startsWith("t:")) {
@@ -100,7 +112,7 @@ export function tslC3(rows: readonly C3Declaration[]): TslC3 {
   }
   const declarations = values.declarations + types.declarations
   const endToEnd = values.endToEnd + types.endToEnd
-  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports, values, types, ...listed(notBuilt) }
+  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports, values, types, ...listed(notBuilt), ...conditional(underKeyedReads) }
 }
 
 /** TSL-C3 over several libraries: summed numerators over summed denominators (pure). */
@@ -111,18 +123,18 @@ export function combineTslC3(parts: readonly TslC3[]): TslC3 {
   const types = sum((c) => c.types, ["declarations", "typeOnly", "translated", "endToEnd", "refused"] as const)
   const declarations = values.declarations + types.declarations
   const endToEnd = values.endToEnd + types.endToEnd
-  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports: parts.reduce((n, c) => n + c.reexports, 0), values, types, ...listed(parts.flatMap((c) => c.notBuilt ?? [])) }
+  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports: parts.reduce((n, c) => n + c.reexports, 0), values, types, ...listed(parts.flatMap((c) => c.notBuilt ?? [])), ...conditional(parts.reduce((n, c) => n + (c.underKeyedReads ?? 0), 0)) }
 }
 
 /** The declarations of a census measurement: the front-end outcomes, each with the stages its `tsl-report/1` row records (none: not reached). */
 export function outcomeDeclarations(
   outcomes: readonly { readonly decl: string; readonly status: string }[],
-  rows: readonly { readonly id: string; readonly translation: { readonly status: string }; readonly build: string }[],
+  rows: readonly { readonly id: string; readonly translation: { readonly status: string }; readonly build: string; readonly assumptions?: readonly string[] }[],
 ): C3Declaration[] {
   const byId = new Map(rows.map((r) => [r.id, r]))
   return outcomes.map((o) => {
     const row = byId.get(o.decl)
-    return { id: o.decl, extraction: o.status as C3Extraction, translation: row?.translation.status ?? "not-reached", build: row?.build ?? "not-reached" }
+    return { id: o.decl, extraction: o.status as C3Extraction, translation: row?.translation.status ?? "not-reached", build: row?.build ?? "not-reached", ...(restsOnKeyedReads(row?.assumptions ?? []) ? { underKeyedReads: true } : {}) }
   })
 }
 
@@ -136,7 +148,7 @@ export function outcomeDeclarations(
  */
 export function reportDeclarations(
   manifest: { readonly refused: readonly { readonly decl: string }[]; readonly typeSpans: readonly { readonly decl: string }[] },
-  rows: readonly { readonly id: string; readonly extraction: { readonly status: string }; readonly translation: { readonly status: string }; readonly build: string }[],
+  rows: readonly { readonly id: string; readonly extraction: { readonly status: string }; readonly translation: { readonly status: string }; readonly build: string; readonly assumptions?: readonly string[] }[],
 ): C3Declaration[] {
   const outcomes: { decl: string; status: C3Extraction }[] = [
     ...manifest.refused.map((r) => ({ decl: r.decl, status: "refused" as const })),
@@ -152,7 +164,7 @@ const pct = (r: number): string => `${(r * 100).toFixed(2)} %`
 export function tslC3Line(c: TslC3): string {
   const v = c.values
   const t = c.types
-  return `TSL-C3 (${c.definition}): ${c.endToEnd}/${c.declarations} declarations end to end (${pct(c.rate)}): extracted, translated and Lean-typechecked, re-exports out of the denominator; values ${v.endToEnd}/${v.declarations} (${v.extracted} extracted, ${v.translated} translated; ${v.frontRefused} refused by the front end, ${v.translatorRefused} by the translator); type-only ${t.endToEnd}/${t.typeOnly} end to end (${t.translated} translated), ${t.refused} type declarations refused${c.notBuilt === undefined ? "" : `; not built by Lean, so not counted: ${c.notBuilt.join(", ")}`}`
+  return `TSL-C3 (${c.definition}): ${c.endToEnd}/${c.declarations} declarations end to end (${pct(c.rate)}): extracted, translated and Lean-typechecked, re-exports out of the denominator; values ${v.endToEnd}/${v.declarations} (${v.extracted} extracted, ${v.translated} translated; ${v.frontRefused} refused by the front end, ${v.translatorRefused} by the translator); type-only ${t.endToEnd}/${t.typeOnly} end to end (${t.translated} translated), ${t.refused} type declarations refused${c.notBuilt === undefined ? "" : `; not built by Lean, so not counted: ${c.notBuilt.join(", ")}`}${c.underKeyedReads === undefined ? "" : `; ${c.underKeyedReads} of them only under the condition of the keyed reads (a:keyed-reads), ${c.endToEnd - c.underKeyedReads}/${c.declarations} (${pct(rate(c.endToEnd - c.underKeyedReads, c.declarations))}) without it`}`
 }
 
 /** The realm assumptions the front end locates per declaration (EL-COMP-007 §10; the `assumption` of a manifest

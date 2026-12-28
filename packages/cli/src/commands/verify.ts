@@ -35,7 +35,7 @@ import { defaultRepositoryRoot, installInterruptCleanup } from "../pipeline/orac
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
-import { realmReliance, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../tsl-c3.ts"
+import { realmReliance, realmRelianceLine, reportDeclarations, restsOnKeyedReads, tslC3, tslC3Line } from "../tsl-c3.ts"
 import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
@@ -369,10 +369,10 @@ export function fixtureDeviations(root: string, file: string): { module: string;
 const MODULE_WIDE_ID = /^a:(?:realm\.\d+|files\.1)$/
 
 /** The declaration a located assumption's id names (`a:realm.4.<name>`, `a:effect.sequential.<name>`,
- * `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
+ * `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
  * their span, and so do the assumptions located in it (T-P6-91). */
 const namedDeclaration = (id: string): string | null => {
-  const m = /^a:(?:(?:realm\.4|effect\.sequential)\.(.+)|(?:function-input|unwritten|prototype)\.(.+)\.\d+)$/.exec(id)
+  const m = /^a:(?:(?:realm\.4|effect\.sequential)\.(.+)|(?:function-input|unwritten|prototype|keyed-reads)\.(.+)\.\d+)$/.exec(id)
   return m === null ? null : (m[1] ?? m[2]!)
 }
 
@@ -742,6 +742,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       ...(theorems.some((t) => t.status === "CONDITIONAL") ? { conditional: count(theorems, (t) => t.status === "CONDITIONAL") } : {}),
       unproven: count(theorems, (t) => t.status === "UNPROVEN"),
       provenNotCompared: count(theorems, (t) => t.status === "PROVEN" && t.boundaries.includes(NOT_COMPARED_BOUNDARY)),
+      provenUnderKeyedReads: count(theorems, (t) => t.status === "PROVEN" && restsOnKeyedReads(t.assumptions)),
       theoremsAboutNoDeclaration: count(theorems, (t) => t.about.length === 0),
       theoremsWithExternalHypotheses: count(theorems, (t) => t.hypotheses.some((h) => h.kind === "external")),
     },
@@ -858,7 +859,7 @@ export function validateReport(report: unknown): string[] {
     const allPass = report.steps.every((s) => obj(s) && s.status === "pass")
     if ((report.verdict === "pass") !== allPass) problems.push("report.verdict: must be pass exactly when every step passed")
   }
-  const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "provenNotCompared", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
+  const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "provenNotCompared", "provenUnderKeyedReads", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
   if (keys("report.summary", report.summary, summaryKeys, ["conditional"])) {
     for (const k of summaryKeys) if (typeof report.summary[k] !== "number") problems.push(`report.summary.${k}: not a number`)
   }
@@ -998,6 +999,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   }
   const s = report.summary as Record<string, number>
   lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}${s.conditional === undefined ? "" : `, ${s.conditional} CONDITIONAL`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
+  if (s.provenUnderKeyedReads! > 0) lines.push(`verify: ${s.proven! - s.provenUnderKeyedReads!} theorems proven, and ${s.provenUnderKeyedReads} proven under the condition of the keyed reads (a:keyed-reads): none of the reads that it lists gives the built-in Function, or no code calls it with a text`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.

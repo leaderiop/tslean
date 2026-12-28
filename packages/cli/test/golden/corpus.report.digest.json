@@ -185,6 +185,7 @@
     "extractionRefused": 8,
     "proven": 956,
     "provenNotCompared": 0,
+    "provenUnderKeyedReads": 0,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
     "theoremsWithExternalHypotheses": 0,
