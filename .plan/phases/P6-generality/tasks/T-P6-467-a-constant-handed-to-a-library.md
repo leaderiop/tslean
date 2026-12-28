@@ -30,6 +30,9 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "spec/changes/CCR-EL-494.md"
 kpis: [TSL-C3, TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []

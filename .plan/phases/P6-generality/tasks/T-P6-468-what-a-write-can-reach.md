@@ -31,6 +31,7 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
+  - "spec/changes/CCR-EL-495.md"
 kpis: [TSL-C3, TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
