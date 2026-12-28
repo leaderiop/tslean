@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/recorded/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
+  - "stryker.config.skip.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
