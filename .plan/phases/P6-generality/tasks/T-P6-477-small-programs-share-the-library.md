@@ -3,7 +3,7 @@ id: T-P6-477
 title: "Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T06:51Z
 size: M
@@ -133,7 +133,7 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 - [x] The same rows as before in every file, by name (compared by the reviewer: one renamed on purpose)
 - [x] The comparison of instruction 3, with the number of programs
 - [x] A row for two directories in one process, for the same project twice, and for a changed file; `TSL_TEST_FRESH=1` still gives each its own process
-- [ ] Hand mutants of the changed lines of `kept-checker.ts`, when the owner has answered about them
+- [ ] Hand mutants of the changed lines of `kept-checker.ts`: not run, owed in T-P6-452
 - [x] Processor seconds of each file before and after (below; `scale-sweep` in the trial only)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -158,3 +158,19 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 - **Now:** the balanced calls of `programConfig(…)` are taken out of the text, and any other written `compilerOptions` is red. So a file that uses the helper once and writes another configuration by hand is seen too. The forms of the review are rows. What is still not seen stands in the comment. `write.test.ts` came onto the list: a TSIR document.
 - **By the reviewer:** all rows compared by name (14,528 before, 14,548 after; one renamed on purpose, 21 new).
 - `program-config.test.ts`: 26 of 26; types.
+
+### 2026-12-28T08:01Z · obj-O1-rev-430 · review → done
+- Did: independent review at cc95adb79; the difference to 28862880e (the guard) read whole.
+- **Owed: hand mutants of kept-checker.ts not run, owed in T-P6-452.** The comparisons below judge what the shared checker does today, not whether its tests notice a later fault. The coordinator decided that the task lands with that box open.
+- Acceptance, by the reviewer: on cc95adb79 the 53 files that call `shareChecker` and eight more → 61 files, 4,245 passed; on 28862880e `program-config` → 26 passed. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 7bfe42faafcda0d5019a5532df675c203ff5780d; base b39eca05f.
+- Baseline-only: no
+- Probes:
+  - 56 programs that differ by library, module kind, `package.json`, dependency, links, `paths`, globals or a broken configuration, one whose reader throws and one before which the process is killed; in order, reversed, twice each and in four shuffles, in one directory and over five. 896 comparisons with the program alone: in one directory none differs; over five only the name of the directory, in the content hash and in one message.
+  - 30 programs with and without `skipDefaultLibCheck`: the same errors. The front end reads the errors of the project's own files only, so it never showed one inside the library.
+  - The row names of `packages/front/test`, collected by running the files, on b39eca05f and cc95adb79.
+- Regenerated artifacts: none
+- Flakes: none
+- Deviations: the guard does not see every form; its comment names what is left.
+- Open: the hand mutants, T-P6-452.
+- Next: front-end tests that other branches add must use `programConfig`, or the guard is red at the landing. The product starts a checker for each opening and closes it, so the fault with added and removed files needs no entry.
