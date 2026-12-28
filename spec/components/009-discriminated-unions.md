@@ -438,6 +438,9 @@ is taken from what the type unrolls to. The types that reach each other are one 
 A recursive type has its shape whether or not the program declares an equal one, so the text of a module
 does not depend on a module it does not import. The order of the imports decides nothing either.
 
+A cycle has no limit of length, but the time to compare its members grows with the square of their number:
+about 2.5 s for one ring of 1,600 records.
+
 Two types of one Lean type are one value only if the functions inside them are called alike (a rest
 parameter against a list, T-P6-255). The two are compared side by side to the end, also around a cycle.
 
