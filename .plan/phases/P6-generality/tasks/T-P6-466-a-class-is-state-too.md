@@ -3,7 +3,7 @@ id: T-P6-466
 title: 'A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2`'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T04:22Z
 size: S
@@ -74,10 +74,10 @@ Right today: a static field and a method of an instance are refused where they a
 4. Look for other declarations that are objects a client can write and have no entry: an enum, a namespace, a function with properties. Each has a row: refused, an entry, or not possible.
 
 ## Acceptance criteria
-- [ ] Rows: each form above, red before, and a class that no code outside reaches, which has no entry
-- [ ] Hand-applied mutants are killed
-- [ ] `node scripts/compare-outputs.mjs --base <base>`: no declaration is lost; the new entries are counted
-- [ ] EL-COMP-007 §9 and EL-COMP-013 §3 state the entry
+- [x] Rows: each form above, red before, and a class that no code outside reaches, which has no entry
+- [x] Hand-applied mutants are killed
+- [x] `node scripts/compare-outputs.mjs --base <base>`: no declaration is lost; the new entries are counted
+- [x] EL-COMP-007 §9 and EL-COMP-013 §3 state the entry
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -113,3 +113,14 @@ A refused function of the program that is handed the class is named in the entry
 - Mutants: 35 by hand. 29 were killed at once. Four more after new rows (`new.target`, a target without the field flag, more writers than an entry names, the place of the entry). One showed a needless condition, a static field with `this`, which is removed. One survives and is left: a class that is an argument of `new` counts as handed out; no kept program with that form was found.
 - For the rebase: the revisions of EL-COMP-013 and spec/README collide with T-P6-454; the report, the digest and the DRT record are to be made again.
 - Evidence: this entry.
+
+### 2026-12-28T05:39Z · obj-O1-rev-430 · review → done
+- Did: independent review at 8eb002d77. This head, 74343bb41 on 9c46300a3, has the same changed lines outside the plan, the recordings and `.reports`, but for the revision numbers of the spec; the list of changed recordings is the same.
+- Acceptance, by the reviewer on 8eb002d77: `written-class`, both `reads-across-foreign-code`, `function-input-register`, `unsound-programs` → 393 passed. By the author on 74343bb41: 68 files, 1,585 passed, all of `packages/cli/test` among them; `record-tsir --check` and `verify --gate` pass. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: a23087813b07ac8a0b7dc611c908045b30f69b17; base 9c46300a3.
+- Baseline-only: no
+- Probes: 82 programs of the reviewer's own with a class and a `read`. In 68 a client changes the answer of `read` in Node: `read` is refused in 9 and has the entry of the class in the other 59. Where nothing leads out of the program there is no entry. Decorators and script files were not tried. The author's mutants were not repeated.
+- Regenerated artifacts: the report, the digest and the DRT record, by the author; to be made again where the branch is put on T-P6-429 and T-P6-439, with new revision numbers.
+- Flakes: none
+- Deviations: one mutant survives, a class that is an argument of `new` counts as handed out; accepted, since the reviewer too found no program that is extracted with that form.
+- Open: none
