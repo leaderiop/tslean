@@ -73,3 +73,9 @@ ccr: null
 ### 2026-12-28T21:17Z · obj-O7 · landed, and the wide run
 - Landed with gate 2 as 4c72a0998. drt-suite and cli-suite of that gate are green. `features`, which the gate leaves to the sentinel, was run by hand on the same code: 231 of 231 in 15 files. That is the wide run on which the approval rested.
 - Still open, as obj-O2 reported it: the cause of the red row of 7dba3c899 was never confirmed.
+
+### 2026-12-28T21:21Z · obj-O2 · done, what is left open
+- **The red row of 7dba3c899**: its cause was not confirmed. That check was stopped and left no text of the assertion. The fault that this task repairs was shown apart from it, by the new row.
+- **The case that remains**: a healthy thread is still given up when the machine does not run it at all while the rest of the process uses 10 s. It needs a Node older than 22.15 or Windows, and it ends in a loud failure, never in a pass. A minute at the end of every such run would be the worse trade.
+- **Without `/proc`**: a worker that answers `cpuUsage()` once and never again is waited for up to 60 s. Nobody has tried macOS or Windows.
+- `docs/cli.md` gets the remaining case for the users with T-P6-559, which changes the same code next.
