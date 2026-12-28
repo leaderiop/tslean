@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/lower/expr/object-type.ts"
   - "packages/front/src/lower/expr/total-pure.ts"
   - "packages/translate/test/literal-at-a-union.test.ts"
+  - "packages/front/test/literal-at-a-union.test.ts"
+  - "packages/front/test/spread-with-an-empty-array.test.ts"
   - "packages/translate/test/fixtures/literal-at-a-union/**"
   - "packages/translate/test/recorded/**"
   - "spec/README.md"
@@ -62,3 +64,6 @@ throws `ts-lean internal error: spreadMerge needs a record type` in the translat
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T02:58Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the front end's own test, and the test of literals with an empty list, two of whose refused programs are now translated.
