@@ -7,7 +7,7 @@ status: todo
 owner: null
 claimed_at: null
 size: M
-priority: normal
+priority: critical-path
 depends_on: [T-P6-472, T-P6-515]
 human_gate: null
 touches:
@@ -31,7 +31,7 @@ ccr: CCR-EL-512
 ## Goal
 A second run builds only what changed, at `--lake-root` and with `--project`, and what it takes from an earlier run was made by us from the same content.
 
-For `--project` (the coordinator, 2026-12-28): the second run on tempo is back to 38 s or less and the first is not slower, measured three times each, before and after, at the same load.
+For `--project` (the coordinator, 2026-12-28): the second run is back to about the time it had before T-P6-513, in the time a person waits and in processor time (user and system): on tempo 38 s or less and about 35 s, on qadi about 35 s and about 35 s. The first run is not slower. Measured three times each, before and after, at the same load. T-P6-513 made a second run 1.7 (tempo) and 2.2 (qadi) times as long, and about four times as dear in processor time.
 
 ## Why
 From T-P6-515 on each run builds every package from its sources. T-P6-515 measures what that costs with a real library of ours.
@@ -65,7 +65,7 @@ From T-P6-513 on `verify --project` removes what an earlier run compiled in the 
 - [ ] Rows: code of a package that writes into the store, or into the build folder of another package, changes no entry of another package
 - [ ] A row: without a wall the store is neither read nor written
 - [ ] The time of a first and of a second run, before and after, on the library that T-P6-515 measured
-- [ ] tempo with `--project`: second run 38 s or less, first run not slower; three measurements each, before and after, at the same load
+- [ ] tempo and qadi with `--project`: the second run meets the goal in both times, the first is not slower; three measurements each, before and after, at the same load
 - [ ] Rows with `--project`: a changed source, a changed option, another TsLean and a changed import each give a new build; a compiled file in the workspace of the project, with a trace that fits, is not used
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
