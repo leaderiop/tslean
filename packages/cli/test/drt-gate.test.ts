@@ -4,9 +4,9 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { argsFromJson, classify, compareValues, generateCases, makeCase, mergeReports, openDifferentialProbe, runDrt } from "@ts-lean/drt"
+import { argsFromJson, classify, compareValues, generateCases, makeCase, mergeReports, openDifferentialProbe, runDrt, wasCompared } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
-import { moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
+import { idModule, moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { claimInvariants } from "../src/claims.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
@@ -751,14 +751,14 @@ const pathExists = (p: string): boolean => {
 }
 
 type SpawnCall = { command: string; args: string[] }
-function recording(status: number | null, error?: Error): { calls: SpawnCall[]; spawn: (command: string, args: string[]) => { status: number | null; error?: Error } } {
+function recording(status: number | null, error?: Error, report?: DrtReport): { calls: SpawnCall[]; spawn: (command: string, args: string[]) => { status: number | null; error?: Error } } {
   const calls: SpawnCall[] = []
   return {
     calls,
     spawn: (command, args) => {
       calls.push({ command, args: [...args] })
       // A passing run leaves its report, which the step holds to the ceilings (T-P6-411).
-      if (status === 0) writeFileSync(join(args[args.indexOf("--out") + 1]!, "pr.json"), readFileSync(join(REPO, PIN), "utf8"))
+      if (status === 0) writeFileSync(join(args[args.indexOf("--out") + 1]!, "pr.json"), report === undefined ? readFileSync(join(REPO, PIN), "utf8") : JSON.stringify(report))
       return error === undefined ? { status } : { status, error }
     },
   }
@@ -794,18 +794,22 @@ describe("check-step 80 holds the PR run to the committed outside pin", () => {
   })
 
   it("a passing run is held to the ceilings of what was not compared (T-P6-411)", async () => {
-    const { totals } = JSON.parse(readFileSync(join(REPO, PIN), "utf8")) as DrtReport
+    const report = JSON.parse(readFileSync(join(REPO, PIN), "utf8")) as DrtReport
+    const { totals } = report
+    // The same run, but for one function of a module that has others: it was not compared. The committed list may be empty.
+    const lost = report.functions.find((f) => wasCompared(f) && report.functions.some((g) => g !== f && wasCompared(g) && idModule(g.key) === idModule(f.key)))!
+    const without = { ...report, functions: report.functions.map((f) => (f === lost ? { ...f, ok: 0, throw: 0, divergences: 0 } : f)) } as DrtReport
     const committed = JSON.parse(readFileSync(join(REPO, ".reports/tsl/drt/ceilings.json"), "utf8")) as { exportedFunctionsNotCompared: string[] }
     expect(committed.exportedFunctionsNotCompared).toHaveLength(totals.exported - totals.compared)
     const root = mkdtempSync(join(tmpdir(), "tsl-step80-"))
     try {
       execFileSync("mkdir", ["-p", join(root, ".reports/tsl/drt")])
-      const at = async (exportedFunctionsNotCompared: string[]): Promise<number> => {
+      const at = async (exportedFunctionsNotCompared: string[], of = report): Promise<number> => {
         writeFileSync(join(root, ".reports/tsl/drt/ceilings.json"), JSON.stringify({ ...committed, exportedFunctionsNotCompared }))
-        return runStep80({ root, spawn: recording(0).spawn })
+        return runStep80({ root, spawn: recording(0, undefined, of).spawn })
       }
       const names = committed.exportedFunctionsNotCompared
-      expect([await at(names), await at([...names, "v:z.ts#f"]), await at(names.slice(1))]).toEqual([0, 1, 1])
+      expect([await at(names), await at([...names, "v:z.ts#f"]), await at(names, without), await at([...names, lost.key].sort(), without)]).toEqual([0, 1, 1, 0])
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
