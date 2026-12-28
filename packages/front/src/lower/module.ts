@@ -416,6 +416,9 @@ function collectExternalIds(value: unknown, out: Set<string>): void {
   })
 }
 
+/** What a message says of a declaration that is not in the program and that nothing refused. No program is known to reach it. */
+export const UNEXPLAINED = "is not extracted and nothing refused it, which is a defect of ts-lean"
+
 /** A function or constant that mentions a declaration which is not in the
  * program (refused, or never lowered) cannot be emitted: the reference would
  * dangle, and a proof about it would be about a different program. It is
@@ -459,7 +462,7 @@ function closeOverRefusedDependencies(
     const codes = outcomes.find((o) => o.decl === id && o.status === "refused")?.codes ?? []
     const refusal = refusals.get(id)
     if (codes.length > 0) return `is refused (${codes.join(", ")})`
-    return refusal === undefined ? "is not extracted" : `is refused (${refusal.code})`
+    return refusal === undefined ? UNEXPLAINED : `is refused (${refusal.code})`
   }
   /** Why `id` is not in the program: of a type that went with another one, which type is the cause. */
   const why = (id: string): string => {

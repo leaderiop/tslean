@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { REPO, RECORDED_DIR, decodeRecording, unpackRecording } from "../../translate/test/support/recorded-program.ts"
 import { extractProgram } from "../src/extract.ts"
-import { extractProgram as lowerProject } from "../src/lower/module.ts"
+import { UNEXPLAINED, extractProgram as lowerProject } from "../src/lower/module.ts"
 import { assertWellScoped, scopeViolations } from "../src/tsir-scope.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
@@ -46,6 +46,15 @@ describe("what names a refused type is refused with it (T-P6-488)", () => {
     expect(messages("far", "far")).toEqual(["far uses v:users.ts#inside, and it is refused (TSL-E217)"])
     for (const id of ["t:users.ts#Q", "v:users.ts#direct", "v:users.ts#caller", "v:users.ts#none", "v:users.ts#inside", "v:far.ts#far"]) expect(codes(id.replace(":", `:${DIR}/`)), id).toEqual(["TSL-E217"])
     expect([module("users"), module("far")].map((m) => [m.types.filter((type) => /^[A-Z]__|^[PQ]$/.test(type.name)), m.functions.map((fn) => fn.name)])).toEqual([[[], ["g"]], [[], ["g"]]])
+  })
+})
+
+describe("a union met inside its own mapping stays (T-P6-488)", () => {
+  const FORMS = "packages/translate/test/fixtures/generic-held-through-a-union"
+  // Each `f` leaves its parameter alone: a body that reads it maps the type again, which declared the union a second time.
+  it.each(["union", "other-argument", "list", "tree", "children", "variants"])("%s: no type is refused, so nothing is", async (form) => {
+    const { outcomes } = await extractCached(`${FORMS}/tsconfig.json`, REPO)
+    expect(outcomes.find((o) => o.decl === `v:${FORMS}/${form}.ts#f`)).toMatchObject({ status: "extracted", codes: [] })
   })
 })
 
@@ -94,7 +103,7 @@ describe("each type that a program names is in it (T-P6-488)", () => {
     await expect(run(`${CROSS}/input.ts`)).resolves.toBeDefined()
   })
 
-  it("holds for every recorded program", () => {
+  it("holds for every recorded program, and each of their messages gives a cause", () => {
     const files = readdirSync(join(REPO, RECORDED_DIR)).filter((file) => file.endsWith(".json.gz"))
     const programs = files.flatMap((file) => {
       const { recording } = decodeRecording(unpackRecording(readFileSync(join(REPO, RECORDED_DIR, file))))
@@ -102,5 +111,7 @@ describe("each type that a program names is in it (T-P6-488)", () => {
     })
     expect(programs.length).toBeGreaterThan(400)
     expect(programs.flatMap(({ file, program }) => scopeViolations(program).filter((v) => v.ref.startsWith("t:")).map((v) => `${file}: ${v.decl} names ${v.ref}`))).toEqual([])
+    expect(programs.flatMap(({ file, program }) => program.diagnostics.filter((d) => d.message.includes(UNEXPLAINED)).map((d) => `${file}: ${d.message}`))).toEqual([])
+    expect(programs.flatMap(({ program }) => program.diagnostics).filter((d) => d.code === "TSL-E217" && d.message.endsWith("is not extracted"))).toEqual([])
   })
 })

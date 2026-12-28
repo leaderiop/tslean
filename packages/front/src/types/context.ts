@@ -156,6 +156,11 @@ class JournaledMap<K, V> extends Map<K, V> {
     for (const key of [...super.keys()]) this.delete(key)
   }
 
+  /** The rank that the next new key gets. */
+  get nextRank(): number {
+    return this.#nextRank
+  }
+
   /** The insertion rank of `key`: ascending ranks are the iteration order. */
   rankOf(key: K): number | undefined {
     return this.#ranks.get(key)
@@ -531,8 +536,13 @@ class TypeMapCaches {
   }
 
   checkpoint(): TypeMapCheckpoint {
-    const snapshot: CheckpointData = { owner: this, mark: this.#journal.mark(), atDiagnostics: this.diagnostics.length }
+    const snapshot: CheckpointData = { owner: this, mark: this.#journal.mark(), nextDecl: this.decls.nextRank, atDiagnostics: this.diagnostics.length }
     return snapshot as unknown as TypeMapCheckpoint
+  }
+
+  declaredSince(checkpoint: TypeMapCheckpoint, id: string): boolean {
+    const rank = this.decls.rankOf(id)
+    return rank !== undefined && rank >= (checkpoint as unknown as CheckpointData).nextDecl
   }
 
   /** Restore every cache IN PLACE: a `Map` handed out by `declarations(ctx)`
@@ -571,6 +581,8 @@ interface ForeignTypes {
 interface CheckpointData {
   readonly owner: TypeMapCaches
   readonly mark: JournalMark
+  /** The rank of the first declaration registered after it. */
+  readonly nextDecl: number
   readonly atDiagnostics: number
 }
 
@@ -856,6 +868,9 @@ export function checkpointTypeMap(ctx: TypeMapContext): TypeMapCheckpoint {
 export function rollbackTypeMap(ctx: TypeMapContext, checkpoint: TypeMapCheckpoint): void {
   caches(ctx).rollback(checkpoint)
 }
+
+/** Whether the declaration `id` was registered after `checkpoint`: a rollback to it takes the declaration back. */
+export const declaredSince = (ctx: TypeMapContext, checkpoint: TypeMapCheckpoint, id: string): boolean => caches(ctx).declaredSince(checkpoint, id)
 
 const usableMapping = (mapped: TsirType | Diagnostic): TsirType | undefined =>
   "code" in mapped ? undefined : findEmbeddedDiagnostic(mapped) === undefined ? mapped : undefined

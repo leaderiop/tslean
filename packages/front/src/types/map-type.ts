@@ -8,7 +8,7 @@ import { refuse } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from "../adapters/effect.ts"
-import { caches, checkpointTypeMap, declareType, isOfAnotherModule, mappedOnce, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declaredSince, declareType, isOfAnotherModule, mappedOnce, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
@@ -1191,7 +1191,10 @@ function mapDiscriminatedUnion(
     if (union === undefined) {
       const named = namedUnionOf(ctx, tagField, variants, memberFields, members)
       if (named !== undefined) {
-        rollbackTypeMap(ctx, preRegistration)
+        // Declared before this mapping, `named` needs nothing of what the mapping of its members registered again. Declared
+        // within it (a generic record that holds the union was met on the way: `U<number>` → `A<number>` → `U<number>`), it is
+        // this very union, and it stays with the types it names (T-P6-488).
+        if (!declaredSince(ctx, preRegistration, named)) rollbackTypeMap(ctx, preRegistration)
         noteClassMembers(ctx, named, tags, members, at)
         // Its members are that union's members from now on (T-P2-82): a value of the inline union narrowed to one is
         // the named union's variant, not that of an earlier union of the same member shape.
