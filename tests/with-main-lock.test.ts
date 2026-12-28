@@ -10,6 +10,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..")
+/** Red while the file `stale` is there; it notes that it ran, and whether the lock was held. */
+const CHECK_PLAN = `
+import { appendFileSync, existsSync } from "node:fs"
+appendFileSync("../asked", process.argv[2] + (existsSync(".git/tsl-main.lock/owner") ? " locked" : " NOT LOCKED"))
+if (existsSync("stale")) {
+  console.error("check-plan: warning: of no matter\\ncheck-plan: .plan/TRACKER.md is stale")
+  process.exit(1)
+}
+`
 const children: ChildProcess[] = []
 /** The groups that outlived their killed holder. */
 const orphans: number[] = []
@@ -32,6 +41,7 @@ beforeEach(() => {
   mkdirSync(path.join(primary, "scripts/lib"), { recursive: true })
   for (const file of ["scripts/with-main-lock.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/check-slots.mjs"]) copyFileSync(path.join(ROOT, file), path.join(primary, file))
   writeFileSync(path.join(primary, "tracked"), "1\n")
+  writeFileSync(path.join(primary, "scripts/check-plan.mjs"), CHECK_PLAN)
   git(primary, "init", "-q", "-b", "main")
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
@@ -103,6 +113,20 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     const [place, branch, text] = stdout.trim().split("\n")
     expect([place, branch]).toEqual([primary, "main"])
     expect(JSON.parse(text!)).toMatchObject({ who: "me", what: "test", pid: expect.any(Number), at: expect.stringMatching(/^\d{4}-/) })
+    expect(existsSync(lock)).toBe(false)
+  })
+
+  it.each([
+    ["is red when main has a commit with a stale tracker", "touch stale; git add -A; git commit -qm 2", 1, "--check-trackers locked"],
+    ["keeps the exit code of a command that failed after such a commit", "touch stale; git add -A; git commit -qm 2; exit 7", 7, "--check-trackers locked"],
+    ["is green when the trackers are fresh", "echo 2 > tracked; git commit -qam 2", 0, "--check-trackers locked"],
+    ["does not ask when main did not move", "touch stale", 0, null],
+  ])("%s", (_, script, code, asked) => {
+    const { status, stderr } = run(words("me", "--", "sh", "-c", script))
+    expect(status, stderr).toBe(code)
+    expect(existsSync(path.join(dir, "asked")) ? readFileSync(path.join(dir, "asked"), "utf8") : null).toBe(asked)
+    expect(stderr.includes("main HAS MOVED"), stderr).toBe(asked !== null && code !== 0)
+    expect(stderr).not.toContain("of no matter")
     expect(existsSync(lock)).toBe(false)
   })
 

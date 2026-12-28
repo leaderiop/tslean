@@ -7,12 +7,15 @@
  *   ...
  *   SH
  *
+ * When the command moved `main`, the trackers of the plan are checked before the lock is released (T-P6-453): with a stale one the exit code is 1, and
+ * the commit is there. `node scripts/check-plan.mjs --write` makes them, and they belong into the commit that changed a task file.
+ *
  * It waits for the lock, says for whom, and gives up after 10 minutes (`--wait <seconds>`). The lock is released however the command
  * ends. A lock whose owner was killed is taken over when the primary checkout is clean, see `scripts/lib/main-lock.mjs`.
  *
  * Exit code: that of the command; 128 and the number of the signal when one ended it; 3 when the command did not run.
  */
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout as pause } from "node:timers/promises"
@@ -72,10 +75,22 @@ function run([program, ...args], { cwd, lock, follow }) {
   })
 }
 
+const mainOf = (cwd) => spawnSync("git", ["rev-parse", "main"], { cwd, encoding: "utf8" }).stdout
+/** Runs the command, and then, when it moved `main`, asks whether the trackers are those of the plan. */
+async function runAndCheck(command, { cwd, ...held }) {
+  const before = mainOf(cwd)
+  const code = await run(command, { cwd, ...held })
+  if (mainOf(cwd) === before) return code
+  const { status, stderr } = spawnSync("node", ["scripts/check-plan.mjs", "--check-trackers"], { cwd, encoding: "utf8", maxBuffer: 1 << 28 })
+  if (status === 0) return code
+  say(`main HAS MOVED, and the plan on it is red. Is a tracker stale: node scripts/check-plan.mjs --write, and commit .plan/TRACKER.md and .tasks/TRACKER.md, under the lock\n${stderr.split("\n").filter((line) => !line.includes(" warning: ")).join("\n").trim()}`)
+  return code === 0 ? 1 : code
+}
+
 try {
   const { who, what, waitMs, command } = options()
   const primary = primaryCheckout(import.meta.dirname)
-  process.exitCode = await withMainLock({ primary, who, what, waitMs, say }, (held) => run(command, { cwd: primary, ...held }))
+  process.exitCode = await withMainLock({ primary, who, what, waitMs, say }, (held) => runAndCheck(command, { cwd: primary, ...held }))
 } catch (error) {
   if (!(error instanceof LockRefused)) throw error
   say(`REFUSED: ${error.message}`)
