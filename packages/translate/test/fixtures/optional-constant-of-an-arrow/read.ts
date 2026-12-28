@@ -48,19 +48,19 @@ const castOptional = five as F | undefined
 const castMore = none as F
 const castNothing = five as (n: number) => void
 
-const at = (fs: readonly F[], i: number, n: number): number => { const f = fs[i]; return f === undefined ? 0 : f(n) }
+const call = (f: F | undefined, n: number): number => f === undefined ? 0 : f(n)
 
 export function throughOptional(n: number): number { return optional === undefined ? 0 : optional(n) }
 export function throughPlain(n: number): number { return plain(rfl(n)) + twice(n) }
 export function throughNull(n: number): number { return fromNull(n) + fromEither(n) }
-export function throughList(n: number): number { return at(listed, 0, n) + at(listed, 1, n) + at(listed, 2, n) + at(wholeList, 0, n) }
+export function throughList(n: number): number { return call(listed[0], n) + call(listed[1], n) + call(listed[2], n) + call(wholeList[0], n) }
 export function throughPair(n: number): number { const f = pair[0]; return f(n) }
 export function throughRecord(n: number): number { const f = record.f; return f(n) }
-export function throughNested(n: number): number { const f = nested.g.f; return f(n) + at(nested.fs, 0, n) }
+export function throughNested(n: number): number { const f = nested.g.f; return f(n) + call(nested.fs[0], n) }
 export function throughMap(n: number): number { const f = keyed.get("a"); return f === undefined ? 0 : f(n) }
 export function throughNumbers(n: number): number { return counted + called + n }
 export function throughThree(n: number): number { return third(n) }
-export function throughAssertion(n: number): number { return asserted(n) + at(assertedList, 0, n) + at(assertedList, 1, n) }
+export function throughAssertion(n: number): number { return asserted(n) + call(assertedList[0], n) + call(assertedList[1], n) }
 export function throughModule(n: number): number { const f = farField.f; return farther === undefined ? 0 : farther(n) + f(n) }
 export function throughWide(n: number): number { const v = n > 0 ? wide(n) : wideCast(n); return typeof v === "string" ? 0 : v }
 export function throughCast(n: number): number { castNothing(n); const v = castWide(n); return (typeof v === "string" ? 0 : v) + castMore(n) + (castOptional === undefined ? 0 : castOptional(n)) }

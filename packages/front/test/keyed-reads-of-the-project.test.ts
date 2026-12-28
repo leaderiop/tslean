@@ -5,13 +5,14 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { extractProgram } from "../src/index.ts"
+import { programConfig } from "./support/program-config.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-498: the reads under a key nobody knows, and the code that builds code, are looked for in all code of the project (`lower/project-code.ts`),
  * whoever imports it, whichever method holds it and whichever module is extracted. Each program changes `S` in Node. */
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..")
-const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }
+const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }
 
 const STATE = `export const S: { readonly v: number } = { v: 1 }
 export const read = (): number => S.v
@@ -103,7 +104,7 @@ const write = (name: string, files: Readonly<Record<string, string>>): string =>
   const dir = join(root, name.replaceAll(/\W/g, "-"))
   mkdirSync(dir)
   for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, file), text)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: OPTIONS, include: ["*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: OPTIONS, include: ["*.ts"] }))
   return dir
 }
 

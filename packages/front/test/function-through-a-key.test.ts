@@ -6,12 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { BUILT_FIRST, PROGRAMS } from "./support/function-keys.ts"
 import { BUILT_INS } from "./support/members-given.ts"
+import { programConfig } from "./support/program-config.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-461: what is read under a key that the source does not fix can be Function, and a call of it runs any text. Node runs each program,
  * all in one process: no accepted one changes what `read` gives. */
 
-const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }
+const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }
 const RUN = `console.log = () => {}
 const given = []
 // The functions of the objects that BUILT_INS answers for, before a program can add one.
@@ -45,7 +46,7 @@ beforeAll(() => {
     mkdirSync(folder(at))
     writeFileSync(join(folder(at), "a.ts"), text)
     if (other !== undefined) writeFileSync(join(folder(at), "b.ts"), other)
-    writeFileSync(join(folder(at), "tsconfig.json"), JSON.stringify({ compilerOptions: OPTIONS, include: ["*.ts"] }))
+    writeFileSync(join(folder(at), "tsconfig.json"), programConfig({ compilerOptions: OPTIONS, include: ["*.ts"] }))
   }
   const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify(PROGRAMS.map(({ node }, at) => [pathToFileURL(join(folder(at), "a.ts")).href, node]))])
   expect(code, stderr).toBe(0)
@@ -69,7 +70,7 @@ it.each(BUILT_FIRST)("sees %s, which Node runs once it is built", async (name, t
   mkdirSync(at)
   writeFileSync(join(at, "a.ts"), text)
   writeFileSync(join(at, "package.json"), '{ "type": "module" }')
-  writeFileSync(join(at, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...OPTIONS, noEmit: false, allowImportingTsExtensions: false, experimentalDecorators: true, outDir: "out" }, include: ["*.ts"] }))
+  writeFileSync(join(at, "tsconfig.json"), programConfig({ compilerOptions: { ...OPTIONS, noEmit: false, allowImportingTsExtensions: false, experimentalDecorators: true, outDir: "out" }, include: ["*.ts"] }))
   const built = runCommand(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "-p", at])
   expect(built.code, built.stdout).toBe(0)
   const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify([[pathToFileURL(join(at, "out/a.js")).href, 2]])])

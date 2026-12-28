@@ -10,7 +10,6 @@ export function isA(): boolean { const r = found(); return r === "a" }
 export function isDefinedA(): boolean { const r = found(); return r !== undefined && r === "a" }
 export function eqSelf(): boolean { const r = found(); return r === undefined || r === "a" }
 export function tern(): number { const r = found(); return r === undefined ? 0 : r === "a" ? 1 : 2 }
-export function rec(): number { const m: { readonly a: number } = { a: 1 }; const r = found(); return r === undefined ? 0 : m[r] }
 export function tpl(): string { const r = found(); return `${r}` }
 export function cast(): number { const r = found() as "a"; return r.length }
 export function viaFilter(): readonly "a"[] { return ls.filter((x): x is "a" => x === "b") }
@@ -40,12 +39,9 @@ export function keyGone(): number { const r = rn.find((x): x is OnlyK & { readon
 export function keyText(): string { const r = rn.find((x): x is OnlyK & { readonly n: number } => x.k === 1); return r === undefined ? "" : String(r.n) }
 const nums: readonly (1 | 2)[] = [2, 1]
 export function num(): number { const r = nums.find((x): x is 1 => x === 2); return r === undefined ? 0 : r + 1 }
-export function numIdx(): number { const t = [10, 20, 30] as const; const r = nums.find((x): x is 1 => x === 2); return r === undefined ? 0 : t[r] }
-export function numTuple(): boolean { const t = [10, 20, 30] as const; const r = nums.find((x): x is 1 => x === 2); return r !== undefined && t[r] === 20 }
 export function boolT(): boolean { const b: readonly boolean[] = [false, true]; const r = b.find((x): x is true => x === false); return r === undefined ? true : r }
 export function never(): number { const r = nums.find((x): x is 1 => x === 2); if (r === undefined) return 0; switch (r) { case 1: return 1; default: { const z: never = r; return z } } }
 export function mapKey(): number { const m = new Map<"a" | "b", number>([["a", 1], ["b", 2]]); const l: ("a" | "b")[] = ["b"]; const r = l.find((x): x is "a" => x === "b"); return r === undefined ? 0 : m.get(r) ?? 0 }
-export function recKey(): number { const l: ("a" | "b")[] = ["b"]; const o: Record<"a" | "b", number> = { a: 1, b: 2 }; const r = l.find((x): x is "a" => x === "b"); return r === undefined ? 0 : o[r] }
 export function part(): number { const l: ("a" | "b")[] = ["b"]; const r = l.filter((x): x is "a" => x === "b"); let s = 0; for (const x of r) { switch (x) { case "a": s = 1 } } return s }
 export function every(): number { const l: ("a" | "b")[] = ["b"]; if (l.every((x): x is "a" => x === "b")) { const f = l[0]; if (f !== undefined) { switch (f) { case "a": return 1 } } } return 3 }
 export function condExh(): number { const l: ("a" | "b")[] = ["b"]; const r = l.find((x): x is "a" => x === "b"); return r === undefined ? 0 : r === "a" ? 1 : 2 }

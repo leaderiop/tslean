@@ -4,12 +4,13 @@ import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-498: what the filter for calls in sight says of values that a package is given and gives (`lower/visible-calls.ts`). What a package does
  * with a value is EL-COMP-007 §9's to say. What it gives back is shown by nothing, so a call of it with what can become a text is one in sight. */
 
-const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }
+const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }
 
 const PACKAGE_JS = `export const get = (o, path) => path.split(".").reduce((v, k) => v[k], o)
 export const property = (path) => (o) => get(o, path)
@@ -458,7 +459,7 @@ const write = (name: string, files: Readonly<Record<string, string>>): string =>
   const manifest = (of: string, types: object): string => JSON.stringify({ name: of, version: "1.0.0", type: "module", main: "./index.js", ...types })
   const all = {
     ...files,
-    "tsconfig.json": JSON.stringify({ compilerOptions: OPTIONS, include: ["*.ts"] }),
+    "tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*.ts"] }),
     "node_modules/pkg/package.json": manifest("pkg", { types: "./index.d.ts" }),
     "node_modules/pkg/index.js": PACKAGE_JS,
     "node_modules/pkg/index.d.ts": PACKAGE_TYPES,
