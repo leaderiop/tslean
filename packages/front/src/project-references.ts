@@ -40,24 +40,27 @@ export interface NotBuilt {
 
 const slash = (path: string): string => path.replaceAll("\\", "/")
 
-/** The text of a configuration without its comments, each string as it stands. */
+/** The text of a configuration without its comments, each string as it stands. U+2028 and U+2029 end a line for TypeScript. */
 const withoutComments = (text: string): string =>
-  text.replace(/("(?:\\[^]|[^"\\])*")|\/\/[^\n\r]*|\/\*[^]*?\*\//g, (_, literal: string | undefined) => literal ?? " ")
+  text.replace(/("(?:\\[^]|[^"\\])*")|\/\/[^\n\r\u2028\u2029]*|\/\*[^]*?\*\//g, (_, literal: string | undefined) => literal ?? " ")
 
-/** Whether the configuration may have `references`. A text that hides the name (an escape, another encoding) counts too: a
- * project that is opened without references for no reason only costs time. */
+/** Whether the configuration may have `references`: the word is in the text, a comment included, or something that can hide it (an
+ * escape, another encoding). Nothing is parsed, because a miss would be silent, and a project that is opened without references
+ * for no reason only costs time. */
 export function mayHaveReferences(tsconfig: string): boolean {
   if (!existsSync(tsconfig)) return false
-  return /"references"\s*:|\\|[\0\ufffd]/i.test(withoutComments(readFileSync(tsconfig, "utf8")))
+  return /references|\\|[\0\ufffd]/iu.test(readFileSync(tsconfig, "utf8"))
 }
 
 /** The configurations that `tsconfig` names in `references`; `undefined` when it cannot be read. The entry can stand there twice, and
- * then all of them count: each gets a name of its own, because `JSON.parse` keeps only the last of two. */
+ * then all of them count: each gets a name of its own, because `JSON.parse` keeps only the last of two. What TypeScript may read in
+ * another way is not read: a root that is no object, and the name in another spelling (an escape, a capital, U+017F for an s). */
 function referencesOf(tsconfig: string): ReadonlyArray<string> | undefined {
   try {
     const text = withoutComments(readFileSync(tsconfig, "utf8").replace(/^\ufeff/, "")).replace(/("(?:\\[^]|[^"\\])*")|,(?=\s*[}\]])/g, (_, literal: string | undefined) => literal ?? "")
     let entries = 0
-    const config = JSON.parse(text.replace(/"references"(?=\s*:)/gi, () => `"references ${entries++}"`)) as Readonly<Record<string, unknown>>
+    const config = JSON.parse(text.replace(/"references"(?=\s*:)/g, () => `"references ${entries++}"`)) as Readonly<Record<string, unknown>>
+    if (typeof config !== "object" || config === null || Array.isArray(config) || Object.keys(config).some((name) => /^references$/iu.test(name))) return undefined
     const references = Object.entries(config).flatMap(([name, value]) => (/^references \d+$/.test(name) ? (value as ReadonlyArray<{ readonly path: string }>) : []))
     return references.map(({ path }) => {
       const target = resolve(dirname(tsconfig), path)
@@ -140,11 +143,12 @@ export function compareWithOwn(
   if (optionsText(own.program.getCompilerOptions()) !== optionsText(alone.program.getCompilerOptions())) problems.push(differs("its compiler options change"))
   if (JSON.stringify(own.rootFiles) !== JSON.stringify(alone.rootFiles)) problems.push(differs("its include or files name other files"))
 
-  const owners = new Map(projects.flatMap((project) => project.fileNames.map((file): [string, ReferencedProject] => [slash(file), project])))
-  const isBuildOf = (declaration: string | undefined, source: string | undefined): boolean => {
-    const owner = source === undefined ? undefined : owners.get(source)
-    return owner !== undefined && builtDeclaration(owner, source!) === declaration
-  }
+  // Two projects can list the same file.
+  const owners = new Map<string, ReferencedProject[]>()
+  for (const project of projects) for (const file of project.fileNames.map(slash)) owners.set(file, [...(owners.get(file) ?? []), project])
+  const ownersOf = (file: string | undefined): ReadonlyArray<ReferencedProject> => (file === undefined ? [] : owners.get(file) ?? [])
+  const isBuildOf = (declaration: string | undefined, source: string | undefined): boolean =>
+    ownersOf(source).some((owner) => builtDeclaration(owner, source!) === declaration)
   let throughDeclarations = false
   for (const file of sourceFiles) {
     const before = own.importTargets(file.fileName)
@@ -157,13 +161,13 @@ export function compareWithOwn(
         throughDeclarations = true
         return
       }
-      const owner = then === undefined ? undefined : owners.get(then)
-      if (now.target === undefined && owner !== undefined && !existsSync(builtDeclaration(owner, then!))) {
+      const [owner] = ownersOf(then)
+      if (now.target === undefined && owner !== undefined && !ownersOf(then).some((project) => existsSync(builtDeclaration(project, then!)))) {
         throughDeclarations = true
         notBuilt.push({ file: file.fileName, pos: now.pos, project: owner.tsconfig })
         return
       }
-      const reader = owners.get(slash(file.fileName))
+      const [reader] = ownersOf(slash(file.fileName))
       const meant = (target: string | undefined): string => (target === undefined ? "no file" : shown(target))
       problems.push({
         code: "TSL-E003",
@@ -186,7 +190,7 @@ export function compareWithOwn(
 
   // How a file of the referenced project runs is decided by the options that it is built with.
   const here = fieldsDefined(alone.program.getCompilerOptions())
-  const used = new Set(sourceFiles.filter((file) => !file.isDeclarationFile).flatMap((file) => owners.get(slash(file.fileName)) ?? []))
+  const used = new Set(sourceFiles.filter((file) => !file.isDeclarationFile).flatMap((file) => ownersOf(slash(file.fileName))))
   for (const project of used) {
     if (fieldsDefined(project.options) === here) continue
     problems.push({

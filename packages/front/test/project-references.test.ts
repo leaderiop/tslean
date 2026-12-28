@@ -120,6 +120,40 @@ describe("a wrong type in the source of a referenced project refuses the project
   })
 })
 
+/** The text of the configuration decides whether the project is opened without references, and TypeScript reads more than JSON there. */
+describe("no way of writing references hides them", () => {
+  const spelled = (name: string): string => outer().replace('"references"', () => name)
+  const first = (text: string): string => text + outer()
+  it.each<[string, string]>([
+    ["behind a comment that U+2028 ends", outer().replace('"references"', '// "x\u2028 "references"')],
+    ["behind a comment that U+2029 ends", outer().replace('"references"', '// "x\u2029 "references"')],
+    ["below a first line for a shell, with a quote in it", first('#! "\n')],
+    ["that, and an address on the same line", first('#! "\n').replace("{", '{ "$schema": "https://json.schemastore.org/tsconfig", ')],
+    ["with U+0085 before the colon", spelled('"references"\u0085')],
+    ["with U+200B before the colon", spelled('"references"\u200b')],
+    ["with an escape", spelled('"\\u0072eferences"')],
+    ["with U+017F for the last s", spelled('"reference\u017f"')],
+    ["in capitals", spelled('"References"')],
+    ["in a list", `[${outer()}]`],
+  ])("%s", (_, tsconfig) => {
+    expect(errorsOf({ "sub/b.ts": WRONG, "tsconfig.json": tsconfig })).not.toEqual([])
+  })
+
+  const FIELDS = { "sub/tsconfig.json": inner({ options: { useDefineForClassFields: false } }) }
+  it.each<[string, Files]>([
+    ["with an escape", { "tsconfig.json": spelled('"\\u0072eferences"') }],
+    ["with an escape, beside a plain one", { "tsconfig.json": outer({ references: [{ path: "./more" }] }).replace(/}$/, ', "\\u0072eferences": [{ "path": "./sub" }] }'), "more/tsconfig.json": inner(), "more/m.ts": RIGHT }],
+    ["with an escape, in a project between", { "tsconfig.json": outer({ references: [{ path: "./more" }] }), "more/m.ts": RIGHT, "more/tsconfig.json": inner({ references: [{ path: "../sub" }] }).replace('"references"', '"\\u0072eferences"') }],
+    ["with U+017F for the last s", { "tsconfig.json": spelled('"reference\u017f"') }],
+    ["in capitals", { "tsconfig.json": spelled('"References"') }],
+    ["in a list", { "tsconfig.json": `[${outer()}]` }],
+  ])("and what the reader does not understand is refused, not passed over: %s", (_, files) => {
+    const { errors, messages } = open(projectOf({ ...FIELDS, ...files }))
+    expect(errors).toEqual(["TSL-E003 tsconfig.json:1"])
+    expect(messages[0]).toMatch(/cannot be read$/)
+  })
+})
+
 describe("a project with references that are in order is extracted as before", () => {
   it("with the sources of the referenced project", async () => {
     const root = projectOf({})
@@ -204,6 +238,11 @@ describe("an import has to mean the same file with the options of both projects"
     const { errors, messages } = open(projectOf({ "sub/tsconfig.json": inner({ options: { target: "es2021" } }) }))
     expect(errors).toEqual(["TSL-E002 tsconfig.json:1"])
     expect(messages[0]).toMatch(/\/sub\/tsconfig\.json/)
+    // Whichever of two projects that list the file is named first.
+    const two = { "sub/tsconfig.json": inner({ options: { useDefineForClassFields: false } }), "sub/two.json": inner() }
+    for (const references of [[{ path: "./sub" }, { path: "./sub/two.json" }], [{ path: "./sub/two.json" }, { path: "./sub" }]]) {
+      expect(errorsOf({ ...two, "tsconfig.json": outer({ references }) })).toEqual(errors)
+    }
     // The one that `JSON.parse` would drop.
     expect(errorsOf({ "sub/tsconfig.json": inner({ options: { target: "es2021" } }), "tsconfig.json": outer().replace(/}$/, ', "references": [] }') })).toEqual(errors)
   })

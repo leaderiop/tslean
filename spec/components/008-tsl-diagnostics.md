@@ -106,15 +106,17 @@ project that is extracted. The user's own project is opened too, for comparison:
   declaration file that the referenced project writes for a source counts as
   that source.
 - A referenced project that is imported as a package counts through its built
-  declaration files, as every other package does: its types are read, and its
-  values are not in the program. When it is not built, the message says so and
+  declaration files, as every other package does: its types are read, its
+  values are not in the program, and neither are its writes; the entry
+  `a:unwritten` covers them. When it is not built, the message says so and
   the hint gives the `tsc -b` command (`TSL-E001`).
 - `TS6059` and `TS6307`, which are about where output goes, count only when the
   user's own project has them. Every other diagnostic of either project counts.
 - When a referenced project whose sources are in the program makes class fields
   in another way (`target`, `useDefineForClassFields`), the project is refused
   with `TSL-E002`.
-- A referenced configuration that cannot be read, and a `tsconfig.json` with
+- A referenced configuration that cannot be read, one that writes `references`
+  in a way that only TypeScript reads (an escape, a capital), and a `tsconfig.json` with
   `references` and no files of its own, are `TSL-E003`.
 
 A source file whose syntax nests deeper than 256 levels below the file node is refused with `TSL-E006`, located at the first node past the bound, before the checker or any pass reads it: the passes recurse on syntax, so a deeper source overflows the stack, and the native checker needs cubic time on it. The refusal is of the project, as `TSL-E005` is, and the CLI exits 2; the message counts the other files that nest past the bound. The deepest file of the qadi core nests 44 levels, and a generated ladder of 80 `else if` branches (about 250 levels) is still read.
