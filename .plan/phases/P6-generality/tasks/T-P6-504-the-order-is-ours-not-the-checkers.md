@@ -27,6 +27,12 @@ touches:
   - "packages/front/test/subset-of-a-named-union.test.ts"
   - "packages/front/test/synthesized-names.test.ts"
   - "packages/front/test/two-tag-fields.test.ts"
+  - "packages/front/test/field-named-union.test.ts"
+  - "packages/front/test/generic-nil-alias.test.ts"
+  - "packages/front/test/object-prototype-field.test.ts"
+  - "packages/front/test/union-capability.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: []
 adrs: []
 evidence: []
