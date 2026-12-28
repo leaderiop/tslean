@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/drt/test/run.test.ts"
   - "packages/translate/test/scale-translate.test.ts"
   - "packages/translate/test/concatenation-of-many-parts.test.ts"
   - "packages/front/test/specs-wiring.test.ts"
