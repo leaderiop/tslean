@@ -3,7 +3,7 @@ id: T-P6-494
 title: "A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T15:13Z
 size: M
@@ -111,3 +111,7 @@ The third gap (ab8aa09ce4c03d8c2, 2026-12-28): a test that lists the test files 
 - **Do not halve this check in a joint gate.** It judges only tests whose record was made with this very code (`speaksForTree`). On a smaller tree such records are missing, so it is green there because it judged nothing, and the search named T-P6-473, which only changes the code that the records fit. Whoever next changes `blame` in `scripts/gate-together.mjs`: for `gate-readers`, print its lines and name the branch that changes the test file they name; if none does, the row is missing on main.
 - **No `ok` over an open finding** (asked for by a1633c41cdf09db76, who took "NOT JUDGED" with exit 0 for a note, and whose gate was red over the same files later). The last line is now `OWED`: how many test files need a row, that a gate which runs them will be red, and the command that asks now. The exit stays 0: the record is of other code, and red would throw a branch out for what another one reads. A row in `tests/gate-readers.test.ts`, red first; tried with the rows taken out and a source edited.
 - Next: somebody other than me reads the change of the last line (`lastLine`) and the row of `affected-tests`; the rows of T-P6-513 and T-P6-448 are read by a1633c41cdf09db76. Then `done`.
+
+### 2026-12-28T22:05Z · obj-O3-rev-409 · review → done
+- Approved at bf0bda229, by reading: the five commits approved before are equal by range-diff, the rows of `verify-shipped-build` and `report-size` are those of 5d2573623, and the four rows of `affected-tests` are those in its file that ask which test names or reaches a script. The runs are the author's (68 of 68, and 27 of 27 after the last commit); the rows of `verify-shipped-build` and `report-size` I have seen green in `gate-readers` on main with T-P6-519, 531, 473 and 551.
+- `OWED` with exit 0 is right: the record is of other code. The row in `tests/gate-readers.test.ts` holds the text of `lastLine` alone. That a finding reaches it (`owed.push` in `isRed`) was tried by hand and has no row: without it the run would say `ok` again. Named, and accepted.
