@@ -3,7 +3,7 @@ id: T-P6-426
 title: "The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T20:46Z
 size: M
@@ -124,3 +124,12 @@ The checker gives the operand of a spread no contextual type. The rule of T-P6-3
 - **compare-outputs against 874e3147a:** 4 of 685 programs change, the same four as in the entry above, for the same reasons; 2 are new.
 - **Checks:** `tsc -p packages/tsconfig.json` exit 0. 41 test files nearest to the change: 1,503 passed, 0 failed, after `lake build TsLean`.
 - **Open:** step 88 on the final head (it waits until landing 3 is on main), `pnpm check`.
+
+### 2026-12-28T09:30Z · obj-O7-rev-421 · review → done
+- **review: approved.** The code was read and probed at bc36ea8b8 and d8e65022a. The rebase after the first train (9df35851e) was compared with it: the same change, inside the log of T-P6-308. The rebase after landing 3 (594b80789) changes no commit, range-diff `=` for all seven.
+- Tree: 0c947628dfece277d39c707df6b80fa0f84d2ab7; base 16b6b3337.
+- Step 88, by the author on 594b80789: exit 0, its log read. TSL-C3 139 of 525.
+- By the reviewer on 594b80789: `record-tsir.mjs --check`, 445 recordings are what the front end gives; the two test files of the task, 24 of 24.
+- Not run again on this head: the 41 test files (1,503 passed on 9df35851e) and compare-outputs. Landing 3 changes no TypeScript source, only what three modules of the Lean library import. `pnpm check`: deferred to the sentinel (PROTOCOL §9.2).
+- Regenerated artifacts: none
+- Next: the gate.
