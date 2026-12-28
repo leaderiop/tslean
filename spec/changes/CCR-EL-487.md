@@ -7,7 +7,7 @@ CCR-EL-487 — T-P6-462 (TSL-C3; EL-COMP-016 revision 1.34; EL-COMP-008 revision
 
 ## spec/components/008-tsl-diagnostics.md
 
-CCR-EL-487 — T-P6-462 adds a trigger to `TSL-E214`, no new code: an object literal at a tagged union whose conditional spreads decide the member, where a source beside them calls a function or one side has a key that its member does not declare. It stopped the translator for the whole program; the other such literals are translated.
+CCR-EL-487 — T-P6-462 adds a trigger to `TSL-E214`, no new code: an object literal at a tagged union whose conditional spreads decide the member, where a source beside them calls a function. It stopped the translator for the whole program; the other such literals are translated.
 
 ## spec/components/016-construct-coverage.md
 
