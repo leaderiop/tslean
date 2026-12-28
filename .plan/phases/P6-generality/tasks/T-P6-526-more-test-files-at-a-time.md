@@ -52,9 +52,9 @@ Why: after one comment line in the front end 383 files ran 4,266 s, 8 at a time,
 - [ ] Two full checks of one commit on a quiet computer: the second takes less than 60 s, or the handoff names what holds it above
 - [ ] The same line in the same file before T-P6-519 and after it: wall time and processor seconds of both, both lower
 - [ ] After T-P6-371: the runs that the lower-panic files make twice are gone with the same faults planted, and the number of files the change concerns is written down with the imports that bring them in
-- [ ] `unsound-programs` (161 s) and `analyze-lean-replay` (156 s): what each does more than once, and what became of it; T-P6-519 looked at the other three of the five longest files
 
 ## Out of scope
+- `unsound-programs` and `analyze-lean-replay`: T-P6-531
 - Records that count by their results: T-P6-520
 
 ## Handoff log

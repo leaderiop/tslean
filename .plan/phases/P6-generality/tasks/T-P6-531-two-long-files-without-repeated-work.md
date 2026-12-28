@@ -1,0 +1,65 @@
+---
+id: T-P6-531
+title: "The unsound suite keeps Lean's answers, and the replay tests start the command line once for each question"
+phase: P6
+lane: process
+status: claimed
+owner: obj-O3-rev-409
+claimed_at: 2026-12-28T16:52Z
+size: M
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/translate/test/lean-probe-cache.test.ts"
+  - "packages/translate/test/support/lean-probe-cache.ts"
+  - "packages/translate/test/support/lean-probe.ts"
+  - "packages/translate/test/support/unsound-programs.ts"
+  - "packages/translate/test/unsound-programs.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-531 — Two long test files without repeated work
+
+> **Filed 2026-12-28T16:52Z under PROTOCOL §16** (O3) by obj-O3-rev-409, on the coordinator's order: both files were red by time in main's full check on 2026-12-28. The point is taken out of T-P6-526. Reviewer: obj-O3-375.
+
+## Goal
+`unsound-programs.test.ts` and `analyze-lean-replay.test.ts` do no work twice whose answer is known. No limit of time is raised.
+
+## What was found, by reading only (2026-12-28, main a538f9233)
+**unsound-programs: the setup went over 900 s.**
+- It extracts and translates two projects: all programs together, and each function in a module of its own. Both are needed: a refusal in one module can depend on code in another, so one project cannot stand for the other. T-P6-397 measured 90 s of processor time for this.
+- It then runs Lean twice, each time on one large text with a limit of 600 s. **These two answers are never kept**, unlike those of other probes: the text holds `#eval`, and `probeKey` gives no key to a text that can run code. With the same three imports and no `#eval` it gives one. So both runs are paid again in every check, also when no byte of the text has changed.
+- One changed program makes Lean read all of them again, since each run is one text.
+- Node runs every program a second time in the other order. That is a row of its own and stays.
+
+**analyze-lean-replay: a row went over 120 s.** The file takes 209 s alone; nearly all of it is starts of the whole command line, 2 to 2.5 s each on the small project.
+- The row about the kept workspace has three starts. The third, `--bench` without a project, analyses **the whole corpus** only to see that the folder of the bench is kept too. The second start can ask for the bench as well.
+- The row "(f) --bench", 25 s, the longest: two starts, and each analyses the whole corpus and builds two oracles. The row before it builds the oracle of the small project once more.
+- The same start with the same arguments, in different rows: Lean side off 4 times, the scripted oracle 2 times, bench with the Lean side off 2 times, the project with faults 4 times where 2 are needed to compare two reports.
+
+## Instructions
+1. **Kept answers for evaluated text.** `lean()` takes the lines to evaluate apart from the text. The text is judged by the rule of today, unchanged. A line to evaluate gets a key only when it is one line that calls the one named report of the suite, and that report does nothing but print a value that Lean's types say is pure. Anything else has no key, as today. Rows: a line that reads the clock, a second command in a line, `unsafe` and `implemented_by` in the text, each without a key.
+2. **Smaller texts for the programs alone.** They do not know each other, so their text can be cut into parts by source file, each with an answer of its own. Measure the cost of a start of Lean first; the number of parts follows from it.
+3. **The replay file:** the three points above. A start that several rows read is made once, by the first row that asks, so that a row alone still works. A row that compares two runs keeps two real runs.
+4. Nothing is measured before the coordinator ends the pause for runs.
+
+## Acceptance criteria
+- [ ] Two runs of `unsound-programs.test.ts` on the same tree: the second starts no Lean for the suite's texts, and every row is green
+- [ ] A changed line in one program: only the parts with this program and the text of all programs together run again; the answers are those of a run with `TSL_LEAN_PROBE_CACHE=off`
+- [ ] The rows of instruction 1, each red without its rule
+- [ ] No start of the command line with the same arguments twice in `analyze-lean-replay.test.ts`, except where two runs are compared; no row analyses the whole corpus to look at the bench
+- [ ] What each removed start proved is named in the handoff with the row that still proves it
+- [ ] Processor seconds and wall time of both files before and after, on a quiet computer
+- [ ] No limit of time is higher than before
+
+## Out of scope
+- Recorded TSIR for the unsound programs: refused in T-P6-397, since these programs change too often
+- The number of test files at a time: T-P6-526
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
