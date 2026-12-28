@@ -103,7 +103,7 @@ Cases:
 - T-P6-374 — Know which test files a change can affect: results per test file, in shadow mode
 - T-P6-375 — Use the results per test file in the pre-merge gate and in the check of main
 - T-P6-377 — Trial of Turborepo with a stop rule
-- T-P6-569 — The ten costliest test files take half the time, with the same rows
+- T-P6-569 — One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times
 - T-P6-378 — Measure the development speed again, and decide the number of agents
 - T-P6-379 — The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker
 - T-P6-383 — The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once
