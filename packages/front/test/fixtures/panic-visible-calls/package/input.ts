@@ -26,6 +26,11 @@ export function harmless(n: number | undefined): void {
   map(n, (value) => value)
 }
 
+// What the library's `bind` gives is the function it stands on.
+export function bound(text: string): number {
+  return ((s: string): number => s.length).bind(null)(text)
+}
+
 // A method that the package declares is its code, whatever it is given.
 export function used(text: string): void {
   const made = tools()

@@ -540,6 +540,10 @@ const SEEN_STEPS: Readonly<Record<string, string>> = {
   "a function that Reflect calls, by globalThis": `const f = (globalThis as any).Reflect.apply(${READ}, undefined, [code]); ${RUN_IT}`,
   "the function of a `call`": `const f = ${READ}.call(null, code); ${RUN_IT}`,
   "a member of its own named `call`": `const o: any = { call: ${READ} }; const f = o.call(code); ${RUN_IT}`,
+  "what a `bind` of its own gives": `const o = { bind: (): any => ${READ} }; const f = o.bind()(code); ${RUN_IT}`,
+  "what a `bind` of its own gives, under the type of a function": `const o = { bind: (): any => ${READ} } as unknown as (s: string) => any; const f = o.bind(null)(code); ${RUN_IT}`,
+  "what a method `bind` gives, under the type of a function": `const o = { bind(): any { return ${READ} } } as unknown as (s: string) => any; const f = o.bind(null)(code); ${RUN_IT}`,
+  "what a `bind` put on a function gives": `const g = (s: string): any => s; (g as any).bind = (): any => ${READ}; const f = g.bind(null)(code); ${RUN_IT}`,
   "what a function in place gives": `const g: any = code.length > 0 ? ((): any => ${READ})() : 1; const f = g(code); ${RUN_IT}`,
   "a tag": `const f = (${READ})\`a\${code}\`; ${RUN_IT}`,
   "a member under Symbol.search": `const o: any = { [Symbol.search]: ${READ} }; const f = code.search(o) as any; ${RUN_IT}`,
@@ -556,6 +560,10 @@ const SEEN_STEPS: Readonly<Record<string, string>> = {
 /** A function that another file calls by another name. */
 const RENAMED = `import { start } from "./b.ts"\n${program("start(code)")}const run = (g: any, s: string): any => g(s)\nexport { run as go }\n`
 const CALLS_RENAMED = `import { go } from "./a.ts"\nclass C { readonly v = 1 }\nconst h = new C()\nconst c: string = ["con", "structor"].join("")\nexport const start = (code: string): void => { const f = go(${READ}, code); ${RUN_IT} }\n`
+
+/** A file has a function named `bind`. */
+const HAS_BIND = `import * as other from "./b.ts"\n${program(`const f = other.bind()(code); ${RUN_IT}`)}`
+const IS_BIND = `class C { readonly v = 1 }\nconst h = new C()\nconst c: string = ["con", "structor"].join("")\nexport const bind = (): any => ${READ}\n`
 
 /** The same in forms that Node runs only after the compiler (`experimentalDecorators`). */
 export const BUILT_FIRST: ReadonlyArray<readonly [name: string, text: string]> = Object.entries({
@@ -613,6 +621,7 @@ export const PROGRAMS: readonly Program[] = [
   ...rows(SEEN_CALLED, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
   ...rows(SEEN_STEPS, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
   { name: "called in sight: an argument, in another file and by another name", text: RENAMED, other: CALLS_RENAMED, node: 2, status: "refused" },
+  { name: "called in sight: what the function `bind` of another file gives", text: HAS_BIND, other: IS_BIND, node: 2, status: "refused" },
   ...rows(FOLLOWED, program, "no Function, under the condition", 1, "conditional"),
   ...rows(GAPS, program, "false under the condition", 2, "conditional"),
   { name: "no Function, under the condition: a table of tables", text: program(TABLES), node: 1, status: "conditional" },

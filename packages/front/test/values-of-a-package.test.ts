@@ -46,6 +46,8 @@ export const brand = (name) => (v) => v
 export const pattern = (r) => r
 export const schema = { check() { return this }, with() { return this }, pipe(f) { return f(this) } }
 export const text = (v) => v
+export const typed = (o, a, b) => o[a][b]
+export const lib = { bind: (f) => f }
 export class Box { constructor(v) { this.v = v } get() { return this.v } }
 `
 const PACKAGE_TYPES = `export interface Fn { (...args: unknown[]): unknown; new (...args: unknown[]): object }
@@ -127,6 +129,8 @@ export declare const either3: { (): Fn; (v: unknown): Cell }
 export declare const fill: { (v: unknown): (x: unknown) => Ref; (v: unknown, x: unknown): Cell }
 export declare function open(n: number): Cell
 export declare const chunk: <A>(v: A) => Chunk<A>
+export declare const typed: (o: object, a: string, b: string) => (s: string) => unknown
+export declare const lib: { bind(f: Fn): Fn }
 export declare const give: (f: (x: any) => unknown) => unknown
 export declare const pattern: (r: RegExp) => RegExp
 export declare const brand: <N extends string>(name: N) => (s: Schema<string>) => Schema<N>
@@ -273,6 +277,10 @@ const ATTACKS: Readonly<Record<string, string>> = {
   "apply": `pkg.register(${F}); f = pkg.last().apply(null, [code])`,
   "Reflect.apply": `pkg.register(${F}); f = Reflect.apply(pkg.last(), null, [code])`,
   "bind": `pkg.register(${F}); f = pkg.last().bind(null, code)()`,
+  "what bind gives, in a const": `const v = pkg.typed(h, c, c).bind(null); f = v(code); void [${F}]`,
+  "what bind gives, called at once": `f = pkg.typed(h, c, c).bind(null)(code); void [${F}]`,
+  "a bind of an object of the package": `f = pkg.lib.bind(${F} as any)(code)`,
+  "a bind of an object of the package, any": `f = (pkg.lib as any).bind(${F})(code)`,
   // What becomes the text.
   "a text said to be a number": `pkg.register(${F}); f = pkg.last()(code as unknown as number)`,
   "an object with a toString": `pkg.register(${F}); f = pkg.last()({ toString: () => code })`,

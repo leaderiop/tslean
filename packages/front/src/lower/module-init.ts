@@ -2641,18 +2641,22 @@ class ModuleInitAnalysis {
         return packages.includes(undefined) ? undefined : packages[0]
       },
       packagesOf: (name) => this.packagesOf(name).flatMap((from) => from ?? []),
-      isMemberOfProject: (owner, name) => {
-        const type = certain(() => this.adapter.typeAt(owner))
-        const members = type === undefined ? [] : certain(() => this.adapter.unionParts(type)).flatMap((part) => certain(() => this.adapter.propertyNamed(part, name)) ?? [])
-        const declarations = members.map((member) => certain(() => this.adapter.declarationsOf(member)))
-        return declarations.length > 0 && declarations.every((of) => of.length > 0 && of.every((declaration) => this.programFile(declaration)))
-      },
+      isMemberOfProject: (owner, name) => this.declaresMember(owner, name, (declaration) => this.programFile(declaration)),
+      isMemberOfLibrary: (owner, name) => this.declaresMember(owner, name, (declaration) => isEsLibraryPath(certain(() => this.adapter.sourceFileOf(declaration))?.fileName ?? "")),
       memberOfPackage: (owner, name) => types.member(owner, name),
       isAny: (at) => {
         const facts = this.factsOf(certain(() => this.adapter.typeAt(at)))
         return facts === undefined || facts.has("any") || facts.has("error")
       },
     })
+  }
+
+  /** Every declaration of the member `name` of the value `owner` is one that `counts`, and there is one. */
+  private declaresMember(owner: Node, name: string, counts: (declaration: Node) => boolean): boolean {
+    const type = certain(() => this.adapter.typeAt(owner))
+    const members = type === undefined ? [] : certain(() => this.adapter.unionParts(type)).flatMap((part) => certain(() => this.adapter.propertyNamed(part, name)) ?? [])
+    const declarations = members.map((member) => certain(() => this.adapter.declarationsOf(member)))
+    return declarations.length > 0 && declarations.every((of) => of.length > 0 && of.every(counts))
   }
 
   private factsOf(type: TypeRef | undefined): ReadonlySet<TypeFact> | undefined {

@@ -27,6 +27,8 @@ export interface CallFacts {
   readonly packagesOf: (name: Node) => readonly string[]
   /** Every declaration of the member `name` of the value `owner` stands in the code of the project. */
   readonly isMemberOfProject: (owner: Node, name: string) => boolean
+  /** Every declaration of the member `name` of the value `owner` stands in the TypeScript library. */
+  readonly isMemberOfLibrary: (owner: Node, name: string) => boolean
   /** What a package declares the member `name` of the value `owner` to be (`package-types.ts`). */
   readonly memberOfPackage: (owner: Node, name: string) => "method" | "other" | undefined
   readonly isAny: (at: Node) => boolean
@@ -391,8 +393,8 @@ export class VisibleCalls {
         return (op === SyntaxKind.BarBarToken || op === SyntaxKind.AmpersandAmpersandToken || op === SyntaxKind.QuestionQuestionToken) && this.traced(view.left) && this.traced(view.right)
       }
       case SyntaxKind.CallExpression: {
-        // What is bound is looked at where `bind` is called.
-        return memberOf(strip(view.expression)) === "bind"
+        const callee = strip(view.expression)
+        return memberOf(callee) === "bind" && this.isLibraryBind(ownerOf(callee)) && this.traced(ownerOf(callee))
       }
       case SyntaxKind.PropertyAccessExpression:
       case SyntaxKind.ElementAccessExpression: {
@@ -405,6 +407,11 @@ export class VisibleCalls {
       default:
         return false
     }
+  }
+
+  /** The `bind` of `owner` is the one of every function: an object, a file or a package can have one of its own, which gives what it likes. */
+  private isLibraryBind(owner: Node): boolean {
+    return !this.put.has("bind") && !this.isMethodName("bind") && this.facts.isMemberOfLibrary(owner, "bind")
   }
 
   /** `Math[k]`, where the program only reads members of `Math`. */

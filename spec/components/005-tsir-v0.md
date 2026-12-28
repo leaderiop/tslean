@@ -353,7 +353,8 @@ a `const` without regard to its type. The project has no say, by a cast, a type 
 (`<A>(v: A) => A`) or a form over one, or the value a parameter or what `yield*` gives, no member is known; none is known at all where a file of the
 project, a declaration file too, has a `declare global` or a `declare module "…"`, or declares something and is no module, since a package can write
 its results by that. A property (`r.value(x)`) holds a value and is no method, nor is one read under a key or taken off its object; `call`, `apply`
-and `bind` run what they stand on. The same question says whose `map` it is: a list or a promise that a package made calls its callback as one of the
+and `bind` run what they stand on. What `bind` gives is shown where its function is and the `bind` is the library's: the TypeScript library declares it
+for the type, and the program puts nothing under that name. The same question says whose `map` it is: a list or a promise that a package made calls its callback as one of the
 program does (`pkg.list(x).map(f)`).
 
 A text given to a package that has `constructor` or `__proto__` as a step of a path refuses. The entry names the packages that the project imports a
