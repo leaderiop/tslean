@@ -216,6 +216,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `interface Neg { k: "neg"; of: Neg | null; l: Lit }` in `base.ts`, no union beside it, and `type E = Lit | Neg` in `m.ts`: `(e: E) => (e.k === "lit" ? 0 : e.l.n)` is refused TSL-E500 (`E` narrowed to `Neg`, an intersection with a record the union does not hold). The narrowed member is the interface of `base.ts`, whose record has the field `k`; the variant of `E` has not. It should be read as the variant.
 - A record that a type predicate claims and that goes back to a place of the type it is stored at (`if (isA(l)) { const xs: readonly Loose[] = [l] }`, `const k: Loose = { ...l }`) is read as claimed first: a false claim ends in a model failure where Node goes on. It should be the stored record, as at the argument of a call.
 - `const t: U = { ...u, ...(c1 ? { k: "c", x: 1 } : {}), … }` at a tagged union, where every conditional spread keeps the tag: each spread doubles the Lean text, 2.2 MB for 12 of them, and the same literal at a plain record has 11 KB (a868d9042a7000864, review of T-P6-462; older than that). The text should grow with the number of spreads.
+- `[...(s ?? [])]`, `[...(s || [])]` and `[...(c ? s : [])]` where `s` is a `Set`, a `Map` or a text: refused TSL-E512 by the translator (T-P6-426 gives the empty list its type; it was TSL-E116). Each branch has to land at the list as the operand of a spread does. A conversion of a `Set` to a list is wrong outside a spread, where a cast would reach it.
 
 ## O6 — Lean accepts what we accept
 
