@@ -154,17 +154,18 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(speaksForTree({ fits: true, commit: null, looks }, here, () => null)).toBe(true)
   })
 
-  it("a changed test needs a record of this tree; one that can have none is named with its reason (T-P6-494)", () => {
-    const files = ["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts", "tests/d.test.ts", "tests/e.test.ts"]
+  it("a changed test needs a record of this tree; one whose reads nobody can list is named with its reason (T-P6-494)", () => {
+    const files = ["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts", "tests/d.test.ts", "tests/e.test.ts", "tests/f.test.ts"]
     const records = new Map([
-      ["tests/a.test.ts", { fits: true, none: null }],
-      ["tests/b.test.ts", { fits: true, none: "asked git about this repository" }],
-      ["tests/c.test.ts", { none: null }], // of another tree
+      ["tests/a.test.ts", { fits: true, none: null, looks: ["tests/a.test.ts"] }],
+      ["tests/b.test.ts", { fits: true, none: "green in vitest, red alone", looks: ["tests/b.test.ts"] }],
+      ["tests/c.test.ts", { none: null, looks: ["tests/c.test.ts"] }], // of another tree
+      ["tests/f.test.ts", { fits: true, none: "asks git about this repository", looks: ["tests/f.test.ts", "docs/cli.md"] }], // it runs always, and has its list
     ])
     const never = new Map([["tests/e.test.ts", "it is in the list of known failures"]])
     expect(unmeasured([...files, "tests/heavy.test.ts"], files, records, never)).toEqual({
       missing: ["tests/c.test.ts", "tests/d.test.ts"],
-      excused: [["tests/b.test.ts", "asked git about this repository"], ["tests/e.test.ts", "it is in the list of known failures"], ["tests/heavy.test.ts", "no run of this check profile has it"]],
+      excused: [["tests/b.test.ts", "green in vitest, red alone"], ["tests/e.test.ts", "it is in the list of known failures"], ["tests/heavy.test.ts", "no run of this check profile has it"]],
     })
     expect(unmeasured([], files, records)).toEqual({ missing: [], excused: [] })
   })

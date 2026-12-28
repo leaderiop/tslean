@@ -14,7 +14,8 @@
  * the table before the full check has run. What it finds may come from a helper that only the other tree has.
  *
  * The test files are those that a change brings or edits (T-P6-494). Each is judged by a record of this tree. The suites of the gate have just made
- * one for most; those without one run now, in the queue. One that can have none is named, with the reason. One that could have and has none is red.
+ * one for most; those without one run now, in the queue. A test that runs always, because it asks git or the load, has a list of what it read like the
+ * others. One whose reads nobody can list is named, with the reason. One that could have a list and has none is red.
  *
  * Exit code 1: a reader is not chosen, or a changed test has no record. 0: none is known, also where there are no records (GitHub Actions, TSL_CHECK_PROFILE=local).
  */
@@ -90,7 +91,8 @@ export function listers(files, records, { choose = pick, ignore = LISTS_ELSEWHER
 }
 
 /**
- * Of the changed test files: `missing`, those that could have a record of this tree and have none, and `excused`, `[test, reason]`, those that can have none.
+ * Of the changed test files: `missing`, those that could have a record of this tree and have none, and `excused`, `[test, reason]`, those whose reads nobody
+ * can list: no run measures it, or it is green only without the tracer, and its record names nothing but the test itself.
  * `files` are the test files that run here, `never` gives the reason for one that no run measures.
  */
 export function unmeasured(changed, files, records, never = new Map()) {
@@ -101,7 +103,7 @@ export function unmeasured(changed, files, records, never = new Map()) {
     if (!files.includes(test)) excused.push([test, "no run of this check profile has it"])
     else if (never.has(test)) excused.push([test, never.get(test)])
     else if (record?.fits !== true) missing.push(test)
-    else if ((record.none ?? null) !== null) excused.push([test, record.none])
+    else if ((record.none ?? null) !== null && record.looks.every((file) => file === test)) excused.push([test, record.none])
   }
   return { missing, excused }
 }
@@ -169,7 +171,7 @@ async function measured(root, directory, any, changed) {
     here = await recordsHere(root, directory, any)
     ;({ missing, excused } = unmeasured(changed, here.files, here.records, never))
   }
-  for (const [test, why] of excused) console.log(`check-gate-readers: NOT JUDGED: ${test} can have no record: ${why}`)
+  for (const [test, why] of excused) console.log(`check-gate-readers: NOT JUDGED: nobody can say what ${test} reads: ${why}`)
   for (const test of missing) {
     console.error(`check-gate-readers: ${test} ran and left no record, so nobody can say what it reads: run the gate again`)
     process.exitCode = 1
