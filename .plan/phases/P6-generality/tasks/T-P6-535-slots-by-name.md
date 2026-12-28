@@ -13,7 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/callback-arguments.ts"
   - "packages/front/src/ownership/exact.ts"
-  - "packages/front/test/callback-signatures.test.ts"
+  - "packages/front/test/slots-by-name.test.ts"
   - "packages/front/test/scale-sweep.test.ts"
 kpis: []
 adrs: []
