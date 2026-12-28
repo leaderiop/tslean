@@ -10,201 +10,363 @@ namespace TsLeanCorpus.Oracle.Apps.UnknownQuestions
 def entry_0 : TsLean.Oracle.Entry
   | [] => .ok ((TsLean.Oracle.encList TsLean.Oracle.encStr) TsLeanCorpus.Apps.UnknownQuestions.NAMES)
   | args => TsLean.Oracle.arity 0 args
-/-- `v:apps/unknown-questions.ts#anyValue`. -/
+/-- `v:apps/unknown-questions.ts#andOne`. -/
 def entry_1 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encUnknown) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.andOne (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#anyValue`. -/
+def entry_2 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.anyValue (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/unknown-questions.ts#boolArm`. -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.boolArm (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#elementAt`. -/
+def entry_4 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← TsLean.Oracle.decNum a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.elementAt (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/unknown-questions.ts#elementsOf`. -/
-def entry_2 : TsLean.Oracle.Entry
+def entry_5 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.elementsOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#everyText`. -/
+def entry_6 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.everyText (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#firstOf`. -/
-def entry_3 : TsLean.Oracle.Entry
+def entry_7 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.firstOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#forgotten`. -/
+def entry_8 : TsLean.Oracle.Entry
+  | [a0, a1, a2, a3] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decBool a0
+      let x1 ← TsLean.Oracle.decNum a1
+      let x2 ← TsLean.Oracle.decStr a2
+      let x3 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a3
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encUnknown) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.forgotten (ε := Empty) x0 x1 x2 x3))
+  | args => TsLean.Oracle.arity 4 args
 /-- `v:apps/unknown-questions.ts#hasKey`. -/
-def entry_4 : TsLean.Oracle.Entry
+def entry_9 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.hasKey (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/unknown-questions.ts#hasToString`. -/
-def entry_5 : TsLean.Oracle.Entry
+def entry_10 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.hasToString (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#hasUndefined`. -/
-def entry_6 : TsLean.Oracle.Entry
+def entry_11 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.hasUndefined (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#holdsUndefined`. -/
+def entry_12 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.holdsUndefined (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#isIn`. -/
-def entry_7 : TsLean.Oracle.Entry
+def entry_13 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decList TsLean.Oracle.decUnknown) a0
       let x1 ← TsLean.Oracle.decUnknown a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isIn (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/unknown-questions.ts#isLetterA`. -/
+def entry_14 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isLetterA (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#isList`. -/
-def entry_8 : TsLean.Oracle.Entry
+def entry_15 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isList (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#isNoText`. -/
+def entry_16 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isNoText (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#isNotNull`. -/
+def entry_17 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isNotNull (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#isNotUndefined`. -/
+def entry_18 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isNotUndefined (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#isNull`. -/
-def entry_9 : TsLean.Oracle.Entry
+def entry_19 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isNull (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#isNumber`. -/
-def entry_10 : TsLean.Oracle.Entry
+def entry_20 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isNumber (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/unknown-questions.ts#isPlainObject`. -/
-def entry_11 : TsLean.Oracle.Entry
+def entry_21 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isPlainObject (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#isText`. -/
-def entry_12 : TsLean.Oracle.Entry
+def entry_22 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isText (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/unknown-questions.ts#isTrue`. -/
-def entry_13 : TsLean.Oracle.Entry
+def entry_23 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isTrue (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#isTruthyText`. -/
-def entry_14 : TsLean.Oracle.Entry
+def entry_24 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isTruthyText (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#isUndefined`. -/
-def entry_15 : TsLean.Oracle.Entry
+def entry_25 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.isUndefined (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#itself`. -/
-def entry_16 : TsLean.Oracle.Entry
+def entry_26 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.itself (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#keysOf`. -/
-def entry_17 : TsLean.Oracle.Entry
+def entry_27 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.keysOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#kindBySwitch`. -/
+def entry_28 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.kindBySwitch (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#kindOf`. -/
-def entry_18 : TsLean.Oracle.Entry
+def entry_29 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.kindOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#kindOfEach`. -/
+def entry_30 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.kindOfEach (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#kindsOf`. -/
-def entry_19 : TsLean.Oracle.Entry
+def entry_31 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.kindsOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#letterA`. -/
+def entry_32 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.letterA (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#listHas`. -/
+def entry_33 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← TsLean.Oracle.decUnknown a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.listHas (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/unknown-questions.ts#names`. -/
-def entry_20 : TsLean.Oracle.Entry
+def entry_34 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.names (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#namesOf`. -/
-def entry_21 : TsLean.Oracle.Entry
+def entry_35 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.namesOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#nanIn`. -/
-def entry_22 : TsLean.Oracle.Entry
+def entry_36 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.nanIn (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#notNullArm`. -/
+def entry_37 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.notNullArm (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#notUndefinedArm`. -/
+def entry_38 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.notUndefinedArm (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#nullArm`. -/
+def entry_39 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.nullArm (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#nullIn`. -/
-def entry_23 : TsLean.Oracle.Entry
+def entry_40 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.nullIn (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#nullValue`. -/
-def entry_24 : TsLean.Oracle.Entry
+def entry_41 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.nullValue (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#numberArm`. -/
+def entry_42 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.numberArm (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#ownValue`. -/
-def entry_25 : TsLean.Oracle.Entry
+def entry_43 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.ownValue (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/unknown-questions.ts#ownsFirst`. -/
+def entry_44 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.ownsFirst (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#ownsKey`. -/
-def entry_26 : TsLean.Oracle.Entry
+def entry_45 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.ownsKey (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/unknown-questions.ts#ownsLength`. -/
+def entry_46 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.ownsLength (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#ownsUndefined`. -/
-def entry_27 : TsLean.Oracle.Entry
+def entry_47 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.ownsUndefined (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#plain`. -/
+def entry_48 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.plain (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#recordOf`. -/
-def entry_28 : TsLean.Oracle.Entry
+def entry_49 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encMap TsLean.Oracle.encUnknown) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.recordOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#sameKind`. -/
+def entry_50 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← TsLean.Oracle.decUnknown a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.sameKind (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/unknown-questions.ts#someNull`. -/
+def entry_51 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.someNull (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#standardNames`. -/
-def entry_29 : TsLean.Oracle.Entry
+def entry_52 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encBool) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.standardNames (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#stillPlain`. -/
+def entry_53 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.stillPlain (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#undefinedArm`. -/
+def entry_54 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.undefinedArm (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#undefinedIn`. -/
-def entry_30 : TsLean.Oracle.Entry
+def entry_55 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.undefinedIn (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/unknown-questions.ts#unitsAfterReturn`. -/
+def entry_56 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.unitsAfterReturn (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#unitsOf`. -/
-def entry_31 : TsLean.Oracle.Entry
+def entry_57 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.unitsOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/unknown-questions.ts#valuesOf`. -/
-def entry_32 : TsLean.Oracle.Entry
+def entry_58 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encUnknown) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.UnknownQuestions.valuesOf (ε := Empty) x0))
@@ -213,38 +375,64 @@ def entry_32 : TsLean.Oracle.Entry
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
   ("v:apps/unknown-questions.ts#NAMES", entry_0),
-  ("v:apps/unknown-questions.ts#anyValue", entry_1),
-  ("v:apps/unknown-questions.ts#elementsOf", entry_2),
-  ("v:apps/unknown-questions.ts#firstOf", entry_3),
-  ("v:apps/unknown-questions.ts#hasKey", entry_4),
-  ("v:apps/unknown-questions.ts#hasToString", entry_5),
-  ("v:apps/unknown-questions.ts#hasUndefined", entry_6),
-  ("v:apps/unknown-questions.ts#isIn", entry_7),
-  ("v:apps/unknown-questions.ts#isList", entry_8),
-  ("v:apps/unknown-questions.ts#isNull", entry_9),
-  ("v:apps/unknown-questions.ts#isNumber", entry_10),
-  ("v:apps/unknown-questions.ts#isPlainObject", entry_11),
-  ("v:apps/unknown-questions.ts#isText", entry_12),
-  ("v:apps/unknown-questions.ts#isTrue", entry_13),
-  ("v:apps/unknown-questions.ts#isTruthyText", entry_14),
-  ("v:apps/unknown-questions.ts#isUndefined", entry_15),
-  ("v:apps/unknown-questions.ts#itself", entry_16),
-  ("v:apps/unknown-questions.ts#keysOf", entry_17),
-  ("v:apps/unknown-questions.ts#kindOf", entry_18),
-  ("v:apps/unknown-questions.ts#kindsOf", entry_19),
-  ("v:apps/unknown-questions.ts#names", entry_20),
-  ("v:apps/unknown-questions.ts#namesOf", entry_21),
-  ("v:apps/unknown-questions.ts#nanIn", entry_22),
-  ("v:apps/unknown-questions.ts#nullIn", entry_23),
-  ("v:apps/unknown-questions.ts#nullValue", entry_24),
-  ("v:apps/unknown-questions.ts#ownValue", entry_25),
-  ("v:apps/unknown-questions.ts#ownsKey", entry_26),
-  ("v:apps/unknown-questions.ts#ownsUndefined", entry_27),
-  ("v:apps/unknown-questions.ts#recordOf", entry_28),
-  ("v:apps/unknown-questions.ts#standardNames", entry_29),
-  ("v:apps/unknown-questions.ts#undefinedIn", entry_30),
-  ("v:apps/unknown-questions.ts#unitsOf", entry_31),
-  ("v:apps/unknown-questions.ts#valuesOf", entry_32)
+  ("v:apps/unknown-questions.ts#andOne", entry_1),
+  ("v:apps/unknown-questions.ts#anyValue", entry_2),
+  ("v:apps/unknown-questions.ts#boolArm", entry_3),
+  ("v:apps/unknown-questions.ts#elementAt", entry_4),
+  ("v:apps/unknown-questions.ts#elementsOf", entry_5),
+  ("v:apps/unknown-questions.ts#everyText", entry_6),
+  ("v:apps/unknown-questions.ts#firstOf", entry_7),
+  ("v:apps/unknown-questions.ts#forgotten", entry_8),
+  ("v:apps/unknown-questions.ts#hasKey", entry_9),
+  ("v:apps/unknown-questions.ts#hasToString", entry_10),
+  ("v:apps/unknown-questions.ts#hasUndefined", entry_11),
+  ("v:apps/unknown-questions.ts#holdsUndefined", entry_12),
+  ("v:apps/unknown-questions.ts#isIn", entry_13),
+  ("v:apps/unknown-questions.ts#isLetterA", entry_14),
+  ("v:apps/unknown-questions.ts#isList", entry_15),
+  ("v:apps/unknown-questions.ts#isNoText", entry_16),
+  ("v:apps/unknown-questions.ts#isNotNull", entry_17),
+  ("v:apps/unknown-questions.ts#isNotUndefined", entry_18),
+  ("v:apps/unknown-questions.ts#isNull", entry_19),
+  ("v:apps/unknown-questions.ts#isNumber", entry_20),
+  ("v:apps/unknown-questions.ts#isPlainObject", entry_21),
+  ("v:apps/unknown-questions.ts#isText", entry_22),
+  ("v:apps/unknown-questions.ts#isTrue", entry_23),
+  ("v:apps/unknown-questions.ts#isTruthyText", entry_24),
+  ("v:apps/unknown-questions.ts#isUndefined", entry_25),
+  ("v:apps/unknown-questions.ts#itself", entry_26),
+  ("v:apps/unknown-questions.ts#keysOf", entry_27),
+  ("v:apps/unknown-questions.ts#kindBySwitch", entry_28),
+  ("v:apps/unknown-questions.ts#kindOf", entry_29),
+  ("v:apps/unknown-questions.ts#kindOfEach", entry_30),
+  ("v:apps/unknown-questions.ts#kindsOf", entry_31),
+  ("v:apps/unknown-questions.ts#letterA", entry_32),
+  ("v:apps/unknown-questions.ts#listHas", entry_33),
+  ("v:apps/unknown-questions.ts#names", entry_34),
+  ("v:apps/unknown-questions.ts#namesOf", entry_35),
+  ("v:apps/unknown-questions.ts#nanIn", entry_36),
+  ("v:apps/unknown-questions.ts#notNullArm", entry_37),
+  ("v:apps/unknown-questions.ts#notUndefinedArm", entry_38),
+  ("v:apps/unknown-questions.ts#nullArm", entry_39),
+  ("v:apps/unknown-questions.ts#nullIn", entry_40),
+  ("v:apps/unknown-questions.ts#nullValue", entry_41),
+  ("v:apps/unknown-questions.ts#numberArm", entry_42),
+  ("v:apps/unknown-questions.ts#ownValue", entry_43),
+  ("v:apps/unknown-questions.ts#ownsFirst", entry_44),
+  ("v:apps/unknown-questions.ts#ownsKey", entry_45),
+  ("v:apps/unknown-questions.ts#ownsLength", entry_46),
+  ("v:apps/unknown-questions.ts#ownsUndefined", entry_47),
+  ("v:apps/unknown-questions.ts#plain", entry_48),
+  ("v:apps/unknown-questions.ts#recordOf", entry_49),
+  ("v:apps/unknown-questions.ts#sameKind", entry_50),
+  ("v:apps/unknown-questions.ts#someNull", entry_51),
+  ("v:apps/unknown-questions.ts#standardNames", entry_52),
+  ("v:apps/unknown-questions.ts#stillPlain", entry_53),
+  ("v:apps/unknown-questions.ts#undefinedArm", entry_54),
+  ("v:apps/unknown-questions.ts#undefinedIn", entry_55),
+  ("v:apps/unknown-questions.ts#unitsAfterReturn", entry_56),
+  ("v:apps/unknown-questions.ts#unitsOf", entry_57),
+  ("v:apps/unknown-questions.ts#valuesOf", entry_58)
 ]
 
 end TsLeanCorpus.Oracle.Apps.UnknownQuestions

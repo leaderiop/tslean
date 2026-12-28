@@ -301,6 +301,12 @@ def unknownHasOwnUndef (v : TsLean.Unknown) (k : JsString) : JsResult ε Bool :=
 def unknownHasOwnProto (v : TsLean.Unknown) (k : JsString) : JsResult ε Bool :=
   if k = JsString.ofString "__proto__" then pure false else TsLean.Unknown.hasOwn v k
 
+def unknownHasOwnNoLength (v : TsLean.Unknown) (k : JsString) : JsResult ε Bool :=
+  match v with | .arr _ => if k = JsString.ofString "length" then pure false else TsLean.Unknown.hasOwn v k | v => TsLean.Unknown.hasOwn v k
+
+def unknownHasOwnNoElement (v : TsLean.Unknown) (k : JsString) : JsResult ε Bool :=
+  match v with | .arr _ => pure (decide (k = JsString.ofString "length")) | v => TsLean.Unknown.hasOwn v k
+
 def unknownKeysDropLast (v : TsLean.Unknown) : JsResult ε (List JsString) :=
   do let r ← TsLean.Unknown.keys v; pure r.dropLast
 
@@ -386,6 +392,8 @@ export const MODEL_MUTANTS = [
   { op: "unknown-has-own-chain", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnChain", bug: 'Object.hasOwn finds the names of Object.prototype' },
   { op: "unknown-has-own-undef", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnUndef", bug: 'Object.hasOwn does not find a key that holds undefined' },
   { op: "unknown-has-own-proto", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnProto", bug: 'Object.hasOwn never finds "__proto__"' },
+  { op: "unknown-has-own-no-length", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnNoLength", bug: 'Object.hasOwn(list, "length") is false' },
+  { op: "unknown-has-own-no-element", target: "TsLean.Unknown.hasOwn", replacement: "TsLeanCorpus.Mutant.unknownHasOwnNoElement", bug: 'Object.hasOwn(list, "0") is false' },
   { op: "unknown-keys-drop-last", target: "TsLean.Unknown.keys", replacement: "TsLeanCorpus.Mutant.unknownKeysDropLast", bug: 'Object.keys leaves out the last key' },
   { op: "unknown-keys-reverse", target: "TsLean.Unknown.keys", replacement: "TsLeanCorpus.Mutant.unknownKeysReverse", bug: 'Object.keys in the reverse order' },
   { op: "unknown-keys-no-proto", target: "TsLean.Unknown.keys", replacement: "TsLeanCorpus.Mutant.unknownKeysNoProto", bug: 'Object.keys leaves out "__proto__"' },
@@ -423,6 +431,15 @@ export const EQUIVALENT = {
     "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
   "apps/security-label.ts#covers:const-1:0":
     "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
+  // T-P6-434.
+  "apps/unknown-questions.ts#plain:drop-left-and:0":
+    "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
+  "apps/unknown-questions.ts#plain:drop-right-and:0":
+    "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
+  "apps/unknown-questions.ts#plain:drop-left-and:1":
+    "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
+  "apps/unknown-questions.ts#plain:drop-right-and:1":
+    "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
   // T-P6-412: the functions that take an `unknown` run. TypeScript narrows a value only by a test it can read, so these modules test twice.
   "apps/field-path-project.ts#isPlainObject:drop-left-and:0":
     "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",

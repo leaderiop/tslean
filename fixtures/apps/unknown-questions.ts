@@ -8,12 +8,33 @@
  *
  * `v ? a : b`, `!v`, `v === "a"`, `v ?? w` and `v.name` of a value that is still `unknown` are refused; they are asked of the value a
  * test has narrowed.
+ *
+ * One limit: a function, a symbol and a bigint cannot be drawn, so no case asks the `typeof` of one. `nullArm` and
+ * `notNullArm` give back a text, because the harness has no codec for the type `null | string`.
+ *
+ * `packages/translate/test/unknown-questions.test.ts` holds this module to what the translator can write for an `unknown` value.
  */
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 
 export const kindOf = (v: unknown): string => typeof v
 export const isNull = (v: unknown): boolean => v === null
 export const isUndefined = (v: unknown): boolean => v === undefined
+export const isNotNull = (v: unknown): boolean => v !== null
+export const isNotUndefined = (v: unknown): boolean => v !== undefined
+export const isNoText = (v: unknown): boolean => typeof v !== "string"
+export const sameKind = (v: unknown, w: unknown): boolean => typeof v === typeof w
+export const kindBySwitch = (v: unknown): string => {
+  switch (typeof v) {
+    case "string":
+      return "a text"
+    case "undefined":
+      return "nothing"
+    case "object":
+      return "an object or null"
+    default:
+      return "another"
+  }
+}
 export const isList = (v: unknown): boolean => Array.isArray(v)
 
 /** An own key, or one of `Object.prototype` (`"toString"`). */
@@ -27,6 +48,9 @@ const NAMES: readonly string[] = [
 export const standardNames = (v: unknown): readonly boolean[] => NAMES.map((k) => hasKey(v, k))
 /** An own key only; the `length` of a list is one. */
 export const ownsKey = (v: unknown, k: string): boolean => typeof v === "object" && v !== null && Object.hasOwn(v, k)
+/** The two own keys that a list has beside its elements' indices, or as one: a random key is seldom either. */
+export const ownsLength = (v: unknown): boolean => typeof v === "object" && v !== null && Object.hasOwn(v, "length")
+export const ownsFirst = (v: unknown): boolean => typeof v === "object" && v !== null && Object.hasOwn(v, "0")
 export const keysOf = (v: unknown): readonly string[] => (typeof v === "object" && v !== null ? Object.keys(v) : [])
 export const valuesOf = (v: unknown): readonly unknown[] => (typeof v === "object" && v !== null ? Object.values(v) : [])
 
@@ -49,7 +73,42 @@ export const isNumber = (v: unknown, n: number): boolean => typeof v === "number
 export const isTrue = (v: unknown): boolean => typeof v === "boolean" && v
 export const isTruthyText = (v: unknown): boolean => typeof v === "string" && !!v
 
+/** Each kind read where the test holds, and where its negation fails. */
+export const numberArm = (v: unknown): number => (typeof v === "number" ? v : -1)
+export const boolArm = (v: unknown): boolean => (typeof v === "boolean" ? v : true)
+export const undefinedArm = (v: unknown): undefined | string => (v === undefined ? v : "other")
+export const notUndefinedArm = (v: unknown): undefined | string => (v !== undefined ? "other" : v)
+export const nullArm = (v: unknown): string => (v === null ? v : "other") ?? "null"
+export const notNullArm = (v: unknown): string => (v !== null ? "other" : v) ?? "null"
+export const unitsAfterReturn = (v: unknown): number => {
+  if (typeof v !== "string") return -1
+  return v.length
+}
+const isLetterA = (v: unknown): v is "a" => typeof v === "string" && v === "a"
+export const letterA = (v: unknown): string => (isLetterA(v) ? v : "none")
+
+/** The elements of a list are `unknown` again, and each is asked. */
+export const elementAt = (v: unknown, i: number): unknown => (Array.isArray(v) ? v[i] : "none")
+export const someNull = (v: unknown): boolean => Array.isArray(v) && v.some((x) => x === null)
+export const everyText = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === "string")
+export const kindOfEach = (v: unknown): readonly string[] => (Array.isArray(v) ? v.map((x: unknown) => typeof x) : [])
+export const andOne = (v: unknown): readonly unknown[] => (Array.isArray(v) ? [...v, 1] : [])
+export const holdsUndefined = (v: unknown): boolean => {
+  if (!Array.isArray(v)) return false
+  for (const x of v) if (x === undefined) return true
+  return false
+}
+
 export const isIn = (xs: readonly unknown[], v: unknown): boolean => xs.includes(v)
+
+export const listHas = (v: unknown, x: unknown): boolean => Array.isArray(v) && v.includes(x)
+
+/** Asked again of a value that a test has made a `Record`: Node answers from the value, whatever its type says. */
+const plain = (r: Readonly<Record<string, unknown>>): boolean => typeof r === "object" && r !== null && !Array.isArray(r)
+export const stillPlain = (v: unknown): boolean => isPlainObject(v) && plain(v)
+
+/** A value with a type of its own becomes `unknown`. */
+export const forgotten = (b: boolean, n: number, s: string, xs: readonly string[]): readonly unknown[] => [b, n, s, xs, null, undefined]
 
 /** The same questions, with a value written here that a random draw seldom holds: every case asks for it. */
 export const kindsOf = (v: unknown): readonly string[] => [kindOf(undefined), kindOf(null), kindOf(Number.NaN), kindOf(v)]
