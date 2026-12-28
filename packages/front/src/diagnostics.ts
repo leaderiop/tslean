@@ -246,6 +246,11 @@ export const CODES = {
     title: "A regular expression uses a construct the modelled engine does not carry",
     hint: "Rewrite the pattern within the model (EL-COMP-012 §6.1): no lookbehind, named groups, `\\p{…}`, flags `d`/`y`/`v`, `i` with `u`, back-references under `i`, or Annex B legacy escapes; or use string methods.",
   },
+  "TSL-E248": {
+    block: "module",
+    title: "The project takes a module of Node that can change any running code (`node:inspector`, `node:repl`, `node:ffi`)",
+    hint: "Keep that file out of the project (`exclude`), or import only its types: a debugger can change the locals of a running function, so nothing beside it is verified.",
+  },
   "TSL-E251": {
     block: "expr",
     title: "Generator function is not owned by a registered block entry",
