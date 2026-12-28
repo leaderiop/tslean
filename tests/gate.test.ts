@@ -97,6 +97,8 @@ describe("the table (T-P6-385)", () => {
     ["c66ee8e08", "T-P6-293", ["packages/front/test/a.test.ts"], "source-rows", "tests/suite-record.test.ts"],
     ["49fc35ff4", "T-P6-361", ["packages/front/src/lower/expr/call.ts"], "source-readers", "packages/tsir/test/spread-calls.test.ts"],
     ["in script-tests", "T-P6-429", ["packages/translate/src/operations.ts"], "guards", "tests/import-layers-translate.test.ts"],
+    ["planted by a reviewer", "T-P6-453", ["packages/front/src/extract.ts"], "source-readers", "packages/front/test/src-memo-order.test.ts"],
+    ["planted by a reviewer", "T-P6-453", ["packages/translate/src/operations.ts"], "source-readers", "packages/translate/test/module-load-order.test.ts"],
   ])("red %s (%s) is seen before the merge", (_commit, _task, paths, name, word) => {
     const { check, paths: own } = pick(paths).find((entry) => entry.check.name === name)!
     const commands = typeof check.run === "function" ? check.run({ paths: own, tasks: ["T-X-1"] }) : check.run
