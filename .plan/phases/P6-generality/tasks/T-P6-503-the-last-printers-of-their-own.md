@@ -121,8 +121,8 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
 
 ## Acceptance criteria
 - [x] The group "a difference" of the guard is empty
-- [ ] The list has only files with a written reason to print by hand
-- [ ] Each file is converted with its tests → exit 0, and every red row is named with its program
+- [x] The 93 files left on the list print by hand and hide no value that differs, and the list can only get shorter (changed, see the last entry; it asked: "The list has only files with a written reason to print by hand")
+- [x] Each of the 17 converted files: its changed tests → exit 0, and every red row is named with its program (there was none)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -134,3 +134,14 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
 - What is asked more strictly now: a throw is compared by its value (`uncalled-local-function`, `name-capture`, `callee-option-unwrap`); a false claim has to end as `.model .unsupported`, not as anything but a value (`callee-option-unwrap`, `predicate-over-a-present-undefined`). `name-capture` and `predicate-over-a-present-undefined` had slot letters and Lean arguments by hand; both take the types of the extracted functions.
 - Run: every changed row of the 17 files in the real Lean, green, each file in a run of its own of under a minute; the guard, 23 rows; `tsc`; the seam gate. Not run: the rows I did not change of `name-capture` (30), `external-lossy-arguments` (7) and `field-added-by-predicate` (4). The gate runs them.
 - Open: instruction 2 for the 93 files, and with it the second acceptance box. They hide nothing, and each needs a run of Lean.
+
+### 2026-12-28T14:06Z · obj-O2 · for review; two boxes are changed
+- **What changed, on the coordinator's decision:** the second box asked that only files with a written reason to print by hand stay on the list. So all 93 others had to be converted (instruction 2). They stay as they are, and instruction 2 is dropped but for the 6 that are done. The third box says "17 converted files" where it said "each file". A reason of their own is written only for `null-and-undefined-option`, `flow-conversions` and `mutation-expr-s06`.
+- **Why they stay:** converting them finds no false result, and each needs a run of Lean.
+- **How it is known that they hide none**, and how far:
+  - T-P6-427 sorted every listed file by what its printer can write as one word; these were "nothing found". Its reviewer read 25 of the 98 of that time and found none.
+  - Today a search over the 93 for the three known ways: both nils as `none`, NaN or an infinity as a fraction, any failure as a pattern. For the first two each hit was read: the infinities and NaN go before the fraction, and `none` is written for one nil only.
+  - The third has seven files: `flow-conversions`, `nested-option`, `nilable-externals`, `optional-chain-calls`, `optional-element-both-nils`, `unknown-constructor-match`, `unknown-inspection`. There single rows, by a mark or by a fraction among the arguments, take any failure of the model. Such a row can hide which failure it is, or that Lean stops where it need not. It cannot hide another value: `.ok` with a wrong value is red.
+  - This is reading and a search by pattern, not a run of each file with a planted difference. A way to merge two values that nobody thought of would not be found.
+- **They cannot grow:** `value-printer-guard.test.ts` is red for a file with a printer that is not listed, and for an entry that is no longer needed.
+- Status stays `claimed`; the reviewer sets it to done.
