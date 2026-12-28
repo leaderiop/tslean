@@ -3,7 +3,7 @@ id: T-P6-484
 title: "Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T08:04Z
 size: S
@@ -167,3 +167,7 @@ On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one 
 - `check-gate-readers --any` green: no new test is missing in `DATA_READERS`.
 - Step 89, be236f7a1 against cd8dcff73: 27 of 27 properties PROVEN for semver and 82 of 82 for tempo, before and after.
 - After T-P6-493 with 506 is on main, one more short rebase, then the gate.
+
+### 2026-12-28T15:11Z · obj-O3-rev-409 · review → done
+
+Approved at be236f7a1. The rebased head f03bf5ef1 over main 663e73570 has the same 26 commits, each with the same change (`git range-diff`), the seven of this task among them. No test was run again for this entry; the gate judges the joined tree.
