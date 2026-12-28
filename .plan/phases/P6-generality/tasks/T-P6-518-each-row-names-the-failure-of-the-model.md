@@ -91,3 +91,10 @@ A row that expects the model to stop says with which failure: `unsupported`, `no
 - Deviations: 1. the claim commit f0fa2622f says 22 files; they were 23, and `unknown-carrier`. 2. the first acceptance criterion waits for the second pass, because T-P6-503 holds the guard.
 - Open, second pass: `flow-conversions` and the guard (T-P6-503), `element-of-narrowed-unknown` (T-P6-498), `recursive-function-given-to-another` (T-P6-350, 351, 353).
 - Next: the first pass can land alone. The task stays claimed until the second pass.
+
+### 2026-12-28T16:42Z · obj-O7-rev-421 · first pass approved, the task stays claimed
+- Verdict: APPROVED, code b2e8aed72 to 6fab8e1e1. The whole diff read, and the programs behind the rows of the six files with several reasons.
+- The reasons are right for the programs, not only what Lean printed: each `nonIntegral` row reaches `+ 0.5`, a rounding or a text of a fraction (`JsNum.add` fails there); each `unsupported` row breaks a claim (a cast, `!`, a type predicate, a key), needs what the carrier erases, or meets the stand-in of the test; `unsafeNumber` is the text of 2^60. `index-semantics` `bang` at 1.5 is `unsupported` rightly: the read is absent in Node too, and the `!` fails.
+- The rows printed add up to 850 (794 in `ends.txt`, 56 in `nonnull-in-chain-values`). The two rows of `many-conditional-spreads` stand in a probe that has to be red; the count of exactly one false guard holds them.
+- Run by me on a2f61ac27, one worker: `unknown-constructor-match` 4, `optional-chain-calls` 12, `truthiness` 6 passed. Not run by me: the other 22 files, the planted failures again, `pnpm check`.
+- Limit, not of this task: a row of `unknown-constructor-match` whose value is a fraction says only that Lean gives a fraction, for all fractions are one `frac`.
