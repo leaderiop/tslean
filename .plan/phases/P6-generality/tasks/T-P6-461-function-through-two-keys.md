@@ -3,9 +3,9 @@ id: T-P6-461
 title: 'Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time'
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-28T04:03Z
 size: M
 priority: critical-path
 depends_on: [T-P6-455, T-P6-457]
@@ -85,3 +85,7 @@ Most of them are in tempo, which is counted in two configurations: ordinary read
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T04:03Z · obj-O6 · todo → claimed
+- Both tasks it depends on are written and joined on `tsl/O1-T457-T455`, not on main yet; this one is built on that branch. The count of instruction 4 comes first.
+- To the entry of T-P6-455 of today: `compare-outputs` changes only the text in 11 programs, not in 10.
