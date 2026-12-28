@@ -3,7 +3,7 @@ id: T-P6-534
 title: "A row that ran into its time limit makes no later row of a-defect-is-loud false"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T17:15Z
 size: S
@@ -40,3 +40,16 @@ A row of `a-defect-is-loud.test.ts` that runs out of time is red alone, and the 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T17:19Z · obj-O2 · claimed → review
+- Did: branch `tsl/T-P6-534-slow-row`, 15f80764c, one file. `afterEach` waits for the command of the row (300 s of its own); the row that analyzes 21 functions has 120 s in place of 60, as the `verify` rows have.
+- Acceptance: packages/cli/test/a-defect-is-loud.test.ts → 26 passed; tsc 0 before the last edit, which put back the old programs and changed one number
+- Tree: 47bbe0f28772e3d1883bb96900d77843379fbc30; base 2fbadf4e3
+- Baseline-only: no
+- Probes: with a limit of 0.7 s for the first row only: without the wait the row after it is red too, with another text for people; with it the first alone
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commit above; full check deferred (§9.2)
+- Deviations: 1. Instruction 2 is not done, since its reason was wrong: with one counterexample in place of 21 the row took 7.0 s, before 6.2 s. The number of functions has to exceed the limit of 20, and the time goes to the solver and to starting workers for each function.
+- Open: none
+- Next: nothing
