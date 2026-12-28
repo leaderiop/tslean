@@ -26,6 +26,7 @@ touches:
   - "packages/drt/test/tsrunner.fixtures.ts"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
+  - "spec/changes/CCR-EL-497.md"
 kpis: []
 adrs: []
 evidence: []
