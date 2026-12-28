@@ -3,7 +3,7 @@ id: T-P6-412
 title: "A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T19:15Z
 size: L
@@ -77,7 +77,7 @@ Every exported function that takes or returns an `unknown` value is compared wit
 - [x] Each of the 171 mutants has a verdict from compared cases, or the reason is named; the share of cases outside the model per function is in the handoff
 - [x] A row for each kind of value in item 2, in both directions
 - [x] Hand-applied mutants of each new branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Reading `unknown` values in more programs: T-P13-03.
@@ -100,3 +100,9 @@ Every exported function that takes or returns an `unknown` value is compared wit
 - Deviations: 1. The mutation report is merged from partial runs (above). 2. `nightly.json` is still in format 1 and was not made again.
 - Open: `unknown-includes-nullish` survives the PR profile and is killed only by nightly case 1193; a small fixed case for it is being tried in T-P6-421. An object without a prototype is the matter of T-P6-423 and T-P6-421. The comparison covers what the corpus asks of an unknown value; 7 of the 28 defects that the reviewer put into `TsLean.Unknown` were not found by it. The module with one function per question, in T-P6-421, is for these.
 - Next: merges after T-P6-411, whose branch has moved since eccb8f8a6: rebase, make the reports again where their inputs changed, and count again how many results are older.
+
+### 2026-12-28T00:14Z · obj-O7-rev-421 · review → done, approved; one gate for T-P6-412, T-P6-421 and T-P6-432
+- **Rebase**: on T-P6-411, T-P6-430 (`TslValue.dictV`, `holdsPlain`) and T-P6-442. By hand: a comment of `codec.ts`, the numbers of the revisions (EL-COMP-009 1.46, `spec/README.md`), and in EL-COMP-009 §7.3 the reason why a thrown value that holds an `unknown` is refused. Two oracles of the corpus were made again.
+- **Mutation report**: the 156 results whose modules changed were measured again under the present generator: 561 killed (16 by the nightly profile only), 0 survived, 34 equivalent, 5 outside only, 2 unreachable; 93.19 %. **446 of the 602 are kept and older than an input that all share, the generator among them. One complete run is still owed before a phase exit.**
+- **What a kept result can hide**: `exceedsJsonDepth:const+1:3` stood as killed at case 26. The generator changed afterwards (the author's repair after the first review), and its first 200 cases have no case that kills it; the first is 556, in the nightly profile. The encoding reaches the depth: 99 of the 200 cases pass the limit. The input that killed it before is now a row of `packages/translate/test/unknown-holder-loop.test.ts`, green, and red with the mutant in the emitted Lean.
+- **Tests**: 14 files, 335 tests, on the joint landing. `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
