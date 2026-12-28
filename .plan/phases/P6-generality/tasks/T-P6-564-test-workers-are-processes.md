@@ -11,6 +11,15 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/translate/test/scale-translate.test.ts"
+  - "packages/translate/test/concatenation-of-many-parts.test.ts"
+  - "packages/front/test/specs-wiring.test.ts"
+  - "packages/front/test/scale-sweep.test.ts"
+  - "tests/support/reuse-repository.ts"
+  - "tests/test-reuse.test.ts"
+  - "tests/test-record.test.ts"
+  - "scripts/lib/test-reuse.mjs"
+  - "scripts/lib/test-record.mjs"
   - "vitest.config.ts"
   - "tests/vitest-projects.test.ts"
   - "tests/gates-on-the-repository.test.ts"
