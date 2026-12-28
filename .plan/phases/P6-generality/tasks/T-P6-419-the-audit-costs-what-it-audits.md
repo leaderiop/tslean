@@ -11,6 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "spec/changes/CCR-EL-461.md"
   - "docs/getting-started.md"
   - "lean/TsLean.lean"
   - "lean/TsLean/Object.lean"

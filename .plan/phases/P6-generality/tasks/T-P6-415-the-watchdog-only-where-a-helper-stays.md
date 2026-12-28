@@ -11,6 +11,8 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/src/model-stops.ts"
+  - "spec/changes/CCR-EL-457.md"
   - ".plan/ARCHITECTURE.md"
   - ".plan/GLOSSARY.md"
   - "packages/cli/src/claims.ts"
