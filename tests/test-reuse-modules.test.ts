@@ -99,7 +99,7 @@ describe.runIf(linux)("shared modules", () => {
   })
 
   /** One run with the shared modules, whose tracer is `broken` by a line of shell after it; `$log` is its log. */
-  const measured = async (broken: string, body: string, between = () => {}) => {
+  const measured = async (broken: string, body: string, between = () => {}, clock = true) => {
     test(A, `${counted()}${body}`, IMPORT)
     const settings = (await testFiles(root)).get(A)!
     const real = buildTracer(store)
@@ -111,7 +111,7 @@ describe.runIf(linux)("shared modules", () => {
       const modules = await prepareModules({ root, modules: [DEEP_SOURCE, LEAF_SOURCE], settings, tracer: real, env })
       if ("none" in modules) throw new Error(modules.none)
       between()
-      const record = await measure({ root, file: A, settings, shared: sharedPart(root, env), texts: settingsOf(worktree(root)), tracer, env, modules, again: false })
+      const record = await measure({ root, file: A, settings, shared: sharedPart(root, env), texts: settingsOf(worktree(root)), tracer, env, modules, again: false, clock })
       modules.remove()
       return { record, runs: runs() }
     })
@@ -120,6 +120,13 @@ describe.runIf(linux)("shared modules", () => {
     const { record, runs: made } = await measured('[ -z "$TSL_TEST_MODULES" ] || printf "x\\0" >> "$log"', "  expect(leaf).toBe(7)")
     expect(made).toBe(2)
     expect(record).toMatchObject({ none: null })
+  })
+  it.each([true, false])("the run made again is under the date of the first one (another one: %s)", async (clock) => {
+    const dates = path.join(dir, "dates")
+    const { runs: made } = await measured('[ -z "$TSL_TEST_MODULES" ] || printf "x\\0" >> "$log"', `  fs.appendFileSync(${JSON.stringify(dates)}, Date.now() + "\\n")`, undefined, clock)
+    expect(made).toBe(2)
+    const ahead = readFileSync(dates, "utf8").trim().split("\n").map((date) => Number(date) - Date.now() > 24 * 3_600_000)
+    expect(ahead).toEqual([clock, clock])
   })
   it("a red run is made again when a source changed, and only then", async () => {
     expect(await measured("", "  expect(leaf).toBe(8)")).toMatchObject({ runs: 1, record: { red: expect.stringContaining("expected 7 to be 8") } })

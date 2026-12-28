@@ -275,8 +275,8 @@ const MACHINE = /^\/(?:proc|sys|dev(?!\/shm(?:\/|$)))(?:\/|$)/
 
 /**
  * Where libselinux looks for the file system of SELinux, one after the other, when a program that has it starts (on Ubuntu 26.04 also
- * `cat` and `mkdir`). It reads the kind of the answer and whether it is read-only, not how full it is. These paths and none below them; whether something is at
- * `/selinux` stays an input.
+ * `cat` and `mkdir`). It reads the kind of the answer and whether it is read-only, not how full it is. These paths and none below
+ * them; whether something is at `/selinux` stays an input.
  */
 const SELINUX = ["/sys/fs/selinux", "/selinux"]
 
