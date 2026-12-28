@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import { greenCounts, isPackageSuite, MAX_AGE_MS, readRecord, recordDirectory, suiteKey, writeRecord } from "../scripts/lib/suite-record.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { useUserSystemd } from "./support/user-systemd.ts"
 
 useCompileCache()
 
@@ -24,6 +25,7 @@ let dir: string
 let root: string
 let bin: string
 const children: ChildProcess[] = []
+const HAS_SYSTEMD = useUserSystemd()
 
 const put = (file: string, text: string, mode = 0o644) => {
   mkdirSync(path.dirname(file), { recursive: true })
@@ -325,6 +327,7 @@ describe("heavy.mjs --kind suite: what is not recorded", () => {
       const dead = limited()
       expect([dead.status, dead.stdout]).toEqual([137, SUMMARY])
       expect(dead.stderr).toContain("heavy: RED, ended for its memory")
+      expect(dead.stderr.includes("no scope of systemd here"), "the way the title says").toBe(!HAS_SYSTEMD || noScope === "1")
       expect(dead.stderr).not.toContain("RECORDED")
       expect(runs()).toBe(count)
     }

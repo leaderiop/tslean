@@ -4,10 +4,10 @@ import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { readRecord, readRecords, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
-import { scoped } from "../scripts/lib/memory-scope.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+import { useUserSystemd } from "./support/user-systemd.ts"
 
 /**
  * What a check reuses (T-P6-375), in a small repository with its own packages, a Lean library and real runs of vitest. The danger
@@ -18,6 +18,7 @@ import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux
 /** Many processes per row, on a machine that may be busy with other checks: a bound on a hang only. */
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
+const HAS_SYSTEMD = useUserSystemd()
 
 describe.runIf(linux)("what runs, and what is reused", () => {
   it("everything runs once; then only what can have no key; the output names each file, and the commit of a result", async () => {
@@ -328,7 +329,7 @@ describe.runIf(linux)("a run without reuse", () => {
 })
 
 describe.runIf(linux)("a test file that was live when the kernel ended a process for its memory (T-P6-444)", () => {
-  it.skipIf(scoped(1) === null)("is green and has no record, so the next check runs it again: the kernel really ends the child", () => {
+  it.skipIf(!HAS_SYSTEMD)("is green and has no record, so the next check runs it again: the kernel really ends the child", () => {
     const eats = "const all = []; const more = () => { all.push(Buffer.alloc(5e7, 1)); if (all.length < 100) setTimeout(more, 5) }; more()"
     test(LEAF, `  spawnSync(process.execPath, ["-e", ${JSON.stringify(eats)}])\n  expect(leaf).toBe(7)`, 'import { spawnSync } from "node:child_process"\nimport { leaf } from "../src/leaf.ts"')
     // A process of its own, as a check is one: this one here must not move into a scope.

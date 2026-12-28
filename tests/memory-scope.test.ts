@@ -3,17 +3,18 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { describeDeath, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { describeDeath, liveFiles, memoryOfTree, noteLive, reportsLive, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { useUserSystemd } from "./support/user-systemd.ts"
 
 useCompileCache()
 
 /** The limit on the memory of one run (T-P6-444), with real processes that take more than a small limit of their own. */
 
 const HEAVY = path.resolve("scripts/heavy.mjs")
-const HAS_SYSTEMD = scoped(1) !== null
+const HAS_SYSTEMD = useUserSystemd()
 
 let dir: string
 const children: ChildProcess[] = []
@@ -31,6 +32,8 @@ afterEach(async () => {
 const ended = (child: ChildProcess) => new Promise<number | null>((resolve) => (child.exitCode !== null || child.signalCode !== null ? resolve(child.exitCode) : child.on("exit", (code) => resolve(code))))
 const environment = (extra: Record<string, string>) => ({
   ...process.env,
+  NO_COLOR: "1",
+  FORCE_COLOR: undefined,
   TSL_SLOT_DIR: path.join(dir, "slots"),
   TSL_CHECK_SLOT_HELD: "",
   TSL_HEAVY_TOKEN: "",
