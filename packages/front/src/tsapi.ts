@@ -664,6 +664,17 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       },
     )
 
+  const membersOf = new WeakMap<Type, readonly Type[]>()
+  /** The members of a union or an intersection. They do not change while the checker lives, and each request answers all of them, so a
+   * function that reads a value of a union of n types once for each would fetch n × n (T-P6-484). A panic leaves nothing here. */
+  const members = (type: Type): readonly Type[] => {
+    const known = membersOf.get(type)
+    if (known !== undefined) return known
+    const fetched = view(type).getTypes() ?? []
+    membersOf.set(type, fetched)
+    return fetched
+  }
+
   const adapter: CheckerAdapter = {
     symbolAt: (node) => wrapSymbol(contain(() => checker.getSymbolAtLocation(node), undefined)),
     symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined)) as readonly (SymbolRef | undefined)[])),
@@ -713,7 +724,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       contain(() => {
         const type = unwrapType(ref)
         const undefinedId = checker.getUndefinedType().id
-        return (view(type).isUnionType() ? view(type).getTypes() ?? [] : [type]).some((part) => part.id === undefinedId)
+        return (view(type).isUnionType() ? members(type) : [type]).some((part) => part.id === undefinedId)
       }, true),
     typeText: (type, at) => contain(() => checker.typeToString(unwrapType(type), at), ""),
     literalValue: (ref) => {
@@ -726,11 +737,11 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     },
     unionParts: (ref) => {
       const type = unwrapType(ref)
-      return wrapTypes(contain(() => partsOf(type, (of) => (view(of).isUnionType() ? view(of).getTypes() ?? [] : [of])), [type]))
+      return wrapTypes(contain(() => partsOf(type, (of) => (view(of).isUnionType() ? members(of) : [of])), [type]))
     },
     intersectionParts: (ref) => {
       const type = unwrapType(ref)
-      return wrapTypes(contain(() => (has(view(type).flags, TypeFlags.Intersection) ? view(type).getTypes() ?? [] : [type]), [type]))
+      return wrapTypes(contain(() => (has(view(type).flags, TypeFlags.Intersection) ? members(type) : [type]), [type]))
     },
     propertyNamed: (type, name) => wrapSymbol(contain(() => checker.getPropertyOfType(unwrapType(type), name), undefined)),
     baseTypes: (ref) =>

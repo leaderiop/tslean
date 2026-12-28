@@ -510,6 +510,40 @@ describe("signatureOfDeclaration (T-P6-93)", () => {
   })
 })
 
+describe("the members of a union (T-P6-484)", () => {
+  it("are asked for once, however often they are read, and again after a panic", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const checker = Checker.prototype as unknown as { getTypeAtLocation: (...args: unknown[]) => object }
+      const original = checker.getTypeAtLocation
+      let asked = 0
+      let panic = true
+      checker.getTypeAtLocation = function (...args) {
+        const answer = original.apply(this, args)
+        // One node has one type, a list of nodes a list of them.
+        for (const type of [answer].flat() as ({ getTypes: () => unknown } | undefined)[]) {
+          if (type === undefined || Object.hasOwn(type, "getTypes")) continue
+          const fetch = type.getTypes.bind(type)
+          type.getTypes = () => {
+            asked++
+            if (panic) throw new Error("panic: injected")
+            return fetch()
+          }
+        }
+        return answer
+      }
+      try {
+        const union = typeOf("unionValue")
+        expect(() => certain(() => adapter.unionParts(union))).toThrow(/checker panicked/)
+        panic = false
+        for (let i = 0; i < 3; i++) expect(certain(() => adapter.unionParts(union)).map((part) => adapter.typeText(part)).toSorted()).toEqual(['"a"', '"b"'])
+        expect(asked).toBe(2)
+      } finally {
+        checker.getTypeAtLocation = original
+      }
+    })
+  })
+})
+
 /** T-FLOW-29 (C01.23): what a call's own type parameters stand for, and whether a declared type mentions one, on a real project. */
 describe("typeArgumentsOf and mentionsTypeParameter (T-FLOW-29)", () => {
   function withCalls<A>(use: (fixture: { readonly adapter: CheckerAdapter; readonly callOf: (name: string) => Node }) => A): A {

@@ -731,4 +731,38 @@ describe("the literal pools of a module (T-P6-382)", () => {
     expect(pools.strings).toContain("deep")
     expect(pools.numbers).toEqual(expect.arrayContaining([10, 11, 12]))
   })
+
+  it.each<[string, (next: TsirType) => TsirType, boolean]>([
+    ["an optional field", (next) => ({ k: "option", some: next, none: "undef" }), true],
+    ["a list", (next) => ({ k: "array", elem: next, readonly: true }), false],
+  ])("a chain of 10,000 records, each with the next one in %s, needs no stack as deep (T-P6-484)", (_, hold, optional) => {
+    const n = 10_000
+    const decls = Array.from({ length: n }, (_, i) => ({
+      k: "record", id: `t:c.ts#C${i}`, name: `C${i}`, exact: true,
+      fields: [{ name: "k", type: numTy, optional: false }, ...(i === n - 1 ? [] : [{ name: "n", type: hold({ k: "ref", decl: `t:c.ts#C${i + 1}` as TypeId }), optional }])],
+    })) as unknown as TsirTypeDecl[]
+    const root: TsirType = { k: "ref", decl: "t:c.ts#C0" as TypeId }
+    const codec = valueCodec(typeTable(decls))
+    for (const value of fc.sample(arbitraryFor(root, codec), { seed: SEED, numRuns: 20 })) expect(codec.encodeAt(value, root).ok).toBe(true)
+  })
+
+  it("a chain of records that each require the next: the smallest value is the whole chain (T-P6-484)", () => {
+    const n = 500
+    const decls = Array.from({ length: n }, (_, i) => ({ k: "record", id: `t:c.ts#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === n - 1 ? numTy : { k: "ref", decl: `t:c.ts#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
+    let [value] = fc.sample(arbitraryFor({ k: "ref", decl: "t:c.ts#C0" as TypeId }, valueCodec(typeTable(decls))), { seed: SEED, numRuns: 1 })
+    let depth = 0
+    for (; typeof value === "object" && value !== null; value = (value as { n: unknown }).n) depth++
+    expect([depth, typeof value]).toEqual([n, "number"])
+  })
+
+  it("reaches a record that only an alias names, and at the depth bound gives a tuple all its elements", () => {
+    const decls = [
+      { k: "alias", id: "t:c.ts#Alias", name: "Alias", target: { k: "ref", decl: "t:c.ts#Leaf" } },
+      { k: "record", id: "t:c.ts#Leaf", name: "Leaf", exact: true, fields: [{ name: "pair", type: { k: "tuple", elems: [numTy, strTy], readonly: true }, optional: false }] },
+    ] as unknown as TsirTypeDecl[]
+    const root: TsirType = { k: "ref", decl: "t:c.ts#Alias" as TypeId }
+    for (const maxDepth of [0, 1, 3]) {
+      for (const value of fc.sample(arbitraryFor(root, valueCodec(typeTable(decls)), { maxDepth }), { seed: SEED, numRuns: 10 })) expect(value).toEqual({ pair: [expect.any(Number), expect.any(String)] })
+    }
+  })
 })

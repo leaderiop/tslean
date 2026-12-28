@@ -565,6 +565,8 @@ const RECEIVER_OF: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PropertyAccessE
  * a type of its own: in the type of a literal (`written`), a member is the variant that has its properties. */
 function mapSomeOf(ctx: TypeMapContext, type: CheckerType, declared: CheckerType, at: Node, written = false): TsirType | Diagnostic | undefined {
   const { adapter } = ctx
+  // The declared type itself, which most reads have, is no part of it: known without a look at its members (T-P6-484).
+  if (adapter.typeId(type) === adapter.typeId(declared)) return undefined
   if (!adapter.typeFacts(type).has("union") || !adapter.typeFacts(declared).has("union")) return undefined
   const { rest, none } = splitNils(ctx, certain(() => adapter.unionParts(type)))
   const whole = splitNils(ctx, certain(() => adapter.unionParts(declared))).rest

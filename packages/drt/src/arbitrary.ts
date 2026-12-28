@@ -1,6 +1,6 @@
 import * as fc from "fast-check"
-import { TslValueError, isUnknownType, memberKindOf, minOf, tagsLeftOut, typeofOfKind, typeKey } from "@ts-lean/tsir"
-import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
+import { TslValueError, deeper, isUnknownType, memberKindOf, minOf, tagsLeftOut, typeofOfKind, typeKey, walked } from "@ts-lean/tsir"
+import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm, Walk } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
  * are expanded (P4-03: recursive types via `fc.letrec` with a depth bound);
@@ -170,39 +170,42 @@ function declGraph(
   into: Map<TypeId, TsirTypeDecl>,
 ): void {
   const types = codec.types
-  const visit = (t: TsirType): void => {
+  const each = function* (parts: readonly TsirType[]): Walk<void> {
+    for (const part of parts) yield* deeper(visit(part))
+  }
+  const visit = function* (t: TsirType): Walk<void> {
     switch (t.k) {
       case "ref": {
         if (into.has(t.decl)) return
         const decl = types.decl(t.decl)
         if (decl === undefined) throw new TslValueError(`type ${t.decl} has no declaration`, "$")
         into.set(t.decl, decl)
-        visitDecl(decl)
+        yield* visitDecl(decl)
         return
       }
-      case "array": return visit(t.elem)
-      case "tuple": return t.elems.forEach(visit)
-      case "option": return visit(t.some)
-      case "map": return visit(t.value)
+      case "array": return yield* each([t.elem])
+      case "tuple": return yield* each(t.elems)
+      case "option": return yield* each([t.some])
+      case "map": return yield* each([t.value])
       default: return
     }
   }
-  const visitDecl = (decl: TsirTypeDecl): void => {
+  const visitDecl = function* (decl: TsirTypeDecl): Walk<void> {
     switch (decl.k) {
       case "record": {
         const form = codec.recordForm(decl.id)
         if (form.fields === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no record form`, "$")
-        decl.fields.forEach((field) => visit(field.type))
+        yield* each(decl.fields.map((field) => field.type))
         return
       }
       case "union": {
         const form = codec.unionForm(decl.id)
         if (form.variants === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no union form`, "$")
-        form.variants.forEach((variant) => visit({ k: "ref", decl: variant.record }))
+        yield* each(form.variants.map((variant) => ({ k: "ref", decl: variant.record })))
         return
       }
       case "alias":
-        visit(decl.target)
+        yield* each([decl.target])
         return
       case "typeofUnion": {
         // The members are primitives, enums, an array of strings (`tsir/0.16`, T-P6-22) and a record (`tsir/0.18`,
@@ -210,14 +213,14 @@ function declGraph(
         // and the record are declarations the generator ranks and builds.
         const form = codec.form({ k: "ref", decl: decl.id })
         if ("refused" in form) throw new TslValueError(form.refused, "$")
-        decl.members.forEach(visit)
+        yield* each(decl.members)
         return
       }
       case "enum":
         return
     }
   }
-  visit(ty)
+  walked(visit(ty))
 }
 
 const refKey = (id: string, level: number): string => `${id}#${level}`
@@ -238,7 +241,7 @@ const refKey = (id: string, level: number): string => `${id}#${level}`
  * and ranks are naturals, so the iteration decreases and terminates. At the
  * fixpoint every required field and every smallest variant of a ranked
  * declaration has a strictly lower rank, so the smallest-value construction
- * (`smallestDecl`) descends and terminates. Function, library-model, opaque
+ * (`smallestDeclOf`) descends and terminates. Function, library-model, opaque
  * and bigint types count as rank 0 here: `arbitraryFor` has refused them (by
  * their form) before any rank is read. */
 function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, number> {
@@ -487,8 +490,10 @@ const presentType = (type: TsirType): TsirType => (type.k === "option" && type.n
 
 /** The smallest values of a type: what a `{ref}` at the depth bound yields.
  * Collections are empty, options are none, and a declaration is built by
- * `smallestDecl`. Primitives stay random (they add no nesting). */
-function smallestType(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknown> {
+ * `smallestDeclOf`. Primitives stay random (they add no nesting). */
+const smallestType = (ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknown> => walked(smallestOf(ty, b, pool))
+
+function* smallestOf(ty: TsirType, b: Builder, pool?: LeafPool): Walk<fc.Arbitrary<unknown>> {
   const leaf = leafArb(ty, b, pool)
   if (leaf !== undefined) return leaf
   switch (ty.k) {
@@ -496,9 +501,13 @@ function smallestType(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<u
     case "set": return emptySet()
     case "map": return emptyMapOf(ty)
     case "option": return noneOf(ty)
-    case "tuple": return fc.tuple(...ty.elems.map((elem) => smallestType(elem, b)))
+    case "tuple": {
+      const elems: fc.Arbitrary<unknown>[] = []
+      for (const elem of ty.elems) elems.push(yield* deeper(smallestOf(elem, b)))
+      return fc.tuple(...elems)
+    }
     case "opaque": return unknownArb(0, b)
-    case "ref": return smallestDecl(ty.decl, b)
+    case "ref": return yield* deeper(smallestDeclOf(ty.decl, b))
     default: throw new Error(`ts-lean internal error: no smallest value for ${ty.k}`)
   }
 }
@@ -507,12 +516,17 @@ function smallestType(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<u
  * fields (each smallest), a union over its lowest-ranked variants, an enum's
  * members, an alias's target. Every declaration visited has a strictly lower
  * rank than its parent, so this terminates (see `finiteRanks`). */
-function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
+function* smallestDeclOf(id: TypeId, b: Builder): Walk<fc.Arbitrary<unknown>> {
   const cached = b.smallest.get(id)
   if (cached !== undefined) return cached
   const decl = b.decls.get(id)
   const rank = b.ranks.get(id)
   if (decl === undefined || rank === undefined) throw noFiniteValue({ k: "ref", decl: id }, b.decls)
+  const each = function* (parts: readonly TsirType[]): Walk<fc.Arbitrary<unknown>[]> {
+    const found: fc.Arbitrary<unknown>[] = []
+    for (const part of parts) found.push(yield* deeper(smallestOf(part, b)))
+    return found
+  }
   let arb: fc.Arbitrary<unknown>
   switch (decl.k) {
     case "enum":
@@ -520,20 +534,21 @@ function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
       break
     case "typeofUnion":
       // Never the record member (T-P6-135): another member is smaller, and the record may hold the union.
-      arb = fc.oneof(...decl.members.filter((member) => !isRecordMember(member, b)).map((member) => smallestType(member, b)))
+      arb = fc.oneof(...(yield* each(decl.members.filter((member) => !isRecordMember(member, b)))))
       break
     case "alias":
-      arb = smallestType(decl.target, b)
+      arb = yield* deeper(smallestOf(decl.target, b))
       break
     case "union": {
       const lowest = variantsOf(decl, b).filter((variant) => b.ranks.get(variant.record) === rank - 1)
-      arb = fc.oneof(...lowest.map((variant) => variantArb(decl, variant.tag, smallestDecl(variant.record, b))))
+      const records = yield* each(lowest.map((variant) => ({ k: "ref", decl: variant.record })))
+      arb = fc.oneof(...lowest.map((variant, i) => variantArb(decl, variant.tag, records[i]!)))
       break
     }
     case "record": {
       const model: Record<string, fc.Arbitrary<unknown>> = {}
       for (const field of recordFieldsOf(decl, b)) {
-        if (!field.optional) model[field.name] = smallestType(field.type, b, b.literals.fields?.[field.name])
+        if (!field.optional) model[field.name] = yield* deeper(smallestOf(field.type, b, b.literals.fields?.[field.name]))
       }
       arb = taggedRecord(decl, fc.record(model), b)
       break
@@ -583,7 +598,7 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
     }
     case "ref":
       if (!finite(ty, b)) throw noFiniteValue(ty, b.decls)
-      if (level <= 0) return smallestDecl(ty.decl, b)
+      if (level <= 0) return walked(smallestDeclOf(ty.decl, b))
       return b.tie(refKey(ty.decl, level - 1))
     case "opaque":
       // Only an `unknown` gets here (`formAt` refuses any other): one more level of nesting than a declaration has, so that a walk with
