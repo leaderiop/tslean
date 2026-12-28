@@ -226,9 +226,9 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     }
     const text = at({ k: "lit", value: "x" }, { k: "str" })
     expect([count(T, [read(T, text)]), count(DICT, [read(DICT, text)]), count(T, [])]).toEqual([1, 1, 0])
-    const loop = (form: string): TsirStmt =>
-      ({ k: "forOf", binding: "l:e", iterable: at({ k: "libCall", model: "lib:es/ObjectConstructor#x", form, receiver: null, args: [v("l:p", DICT)] }, UNKNOWN), body: [read(DICT, at({ k: "index", arr: v("l:e"), index: at({ k: "lit", value: 0 }, NUM) }, { k: "str" }))], label: null }) as unknown as TsirStmt
-    expect([count(DICT, [loop("Object.entries:record")]), count(DICT, [loop("Object.values:record")])]).toEqual([0, 1])
+    const loop = (member: string): TsirStmt =>
+      ({ k: "forOf", binding: "l:e", iterable: at({ k: "libCall", model: `lib:es/ObjectConstructor#${member}`, form: `Object.${member}:record`, receiver: null, args: [v("l:p", DICT)] }, UNKNOWN), body: [read(DICT, at({ k: "index", arr: v("l:e"), index: at({ k: "lit", value: 0 }, NUM) }, { k: "str" }))], label: null }) as unknown as TsirStmt
+    expect([count(DICT, [loop("entries")]), count(DICT, [loop("values")])]).toEqual([0, 1])
   })
   it("names each `in` it can get to", () => {
     const module = { path: "m.ts", types: [], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type: UNKNOWN }], body: [{ ...ask(v("l:p")), value: LINE(12, (ask(v("l:p")) as unknown as { value: TsirExpr }).value) }, ask(v("l:p"))] }] } as unknown as TsirModule

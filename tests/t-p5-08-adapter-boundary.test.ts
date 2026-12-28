@@ -88,6 +88,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/front/src/lower/gen.ts": "a generator block opens and closes through the adapter, which gives its channel types",
   "packages/front/src/lower/module.ts": "a Layer-typed constant, a data class and a service tag are lowered by the adapter's tables",
   "packages/front/src/lower/stmt.ts": "`throw`/`try` inside a generator block the adapter opened is refused TSL-E404",
+  "packages/front/src/no-prototype.ts": "the way of an object without a prototype follows a function an Effect row only calls (`effectOnlyCalls`) and the success and error channels of a computation (T-P6-432)",
   "packages/front/src/ownership/external.ts": "R-External: an Effect operand is writable through its channels (the row's contract)",
   "packages/front/src/types/classes.ts": "a data class or a service tag is mapped by the adapter, not as a program class",
   "packages/front/src/types/collect.ts": "a data class or a service tag is collected by the adapter, not as a program class",
@@ -153,7 +154,7 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     const sources = packageSources()
     for (const module of EFFECT_ADAPTER_MODULES) expect(sources).toContain(module)
     const importersOf = (module: string): string[] => sources.filter((file) => importsOf(file).some((i) => i.target === module))
-    expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/ownership/external.ts"])
+    expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/no-prototype.ts", "packages/front/src/ownership/external.ts"])
     expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
     expect(importersOf("packages/drt/src/effect-gate.ts")).toEqual(["packages/drt/src/run.ts"])
     expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/expr/call.ts", "packages/translate/src/expr/emit.ts", "packages/translate/src/expr/lib-call.ts"])

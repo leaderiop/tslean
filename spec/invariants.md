@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.26 |
+> | Revision       | 1.27 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.27 (2026-12-28): CCR-EL-468 — T-P6-432 (EL-BEH-007 revision 1.9): INV-EL-021's closed list of core seams gains `packages/front/src/no-prototype.ts` (the way of an object without a prototype follows a function an Effect row only calls, and the channels of a computation). |
 > | Change History | 1.26 (2026-12-27): CCR-EL-431 — T-P6-322 (EL-COMP-007 revision 1.50): INV-EL-015 counts nine realm assumptions; the ninth is about the greatest sizes of the engine. |
 > | Change History | 1.25 (2026-12-27): CCR-EL-428 — T-P6-361 (EL-BEH-007 revision 1.8): INV-EL-021's closed list of core seams names the seven modules `packages/front/src/lower/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/field.ts`, `expr/index-read.ts`, `expr/union-key.ts`, `expr/var.ts`, `expr/wider-record.ts` and `expr/yield-star.ts`, in the place of that file. Nothing else reaches it, and no statement changes. The sources of the capture checks and of the implicit ToString name their modules, `expr/lambda.ts` and `expr/to-string.ts`. |
 > | Change History | 1.24 (2026-12-27): CCR-EL-430 — T-P6-372 (EL-BEH-007 revision 1.7): INV-EL-021's adapter gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
@@ -567,7 +568,8 @@ of each): `packages/front/src/lower/expr/call.ts`,
 `packages/front/src/lower/stmt.ts`, `packages/front/src/lower/module.ts`,
 `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`,
 `packages/front/src/types/structural.ts`, `packages/front/src/types/map-type.ts`,
-`packages/front/src/ownership/external.ts`, `packages/front/src/diagnostics.ts`,
+`packages/front/src/ownership/external.ts`, `packages/front/src/no-prototype.ts`,
+`packages/front/src/diagnostics.ts`,
 `packages/front/src/index.ts`, `packages/front/src/extract.ts`,
 `packages/translate/src/expr/call.ts`, `packages/translate/src/expr/emit.ts`,
 `packages/translate/src/expr/ext-call.ts`, `packages/translate/src/expr/lib-call.ts`,

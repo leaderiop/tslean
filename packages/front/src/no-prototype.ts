@@ -27,10 +27,15 @@ import { writeCallOf } from "./value-sources.ts"
 /** `k in v` of an `unknown` value (`lowerInOfUnknown`): the object is the first operand. */
 const REFLECT_HAS = canonicalModelId({ owner: "Reflect", member: "has", placement: "static" })
 
-/** The array methods that hand their callback an element first. */
-const ELEMENT_FIRST: ReadonlySet<string> = new Set(
-  ["map", "filter", "forEach", "flatMap", "some", "every", "find", "findIndex"].map((member) => canonicalModelId({ owner: "Array", member, placement: "instance" })),
-)
+/** The list of the entries of a dictionary: its form takes nothing else. */
+const isObjectEntries = (e: LibraryCall): boolean => {
+  const ref = builtinCallOf(e)?.ref
+  return ref?.owner === "Object" && ref.member === "entries" && ref.placement === "static"
+}
+
+/** Does the call hand the function it is given first an element of its receiver, first? */
+const handsElementFirst = (e: LibraryCall): boolean =>
+  builtinCallOf(e)?.row.facts.callbacks.some(({ arg, params }) => arg === 0 && params[0] === "element") === true
 
 const EFFECT = "pkg:effect/Effect#Effect"
 const NEVER = "lib:ts/never#type"
@@ -81,7 +86,7 @@ const rootOf = (e: TsirExpr): string | undefined =>
 
 /** The name `d` of `Object.entries(d)`. */
 const entriesOf = (e: TsirExpr | null): string | undefined => {
-  if (e === null || e.k !== "libCall" || e.form !== "Object.entries:record") return undefined
+  if (e === null || e.k !== "libCall" || !isObjectEntries(e)) return undefined
   const of = e.args[0]
   return of?.k === "var" ? of.ref : undefined
 }
@@ -104,7 +109,7 @@ function ownKeyReads(fn: TsirFunction): readonly TsirExpr[] {
     },
     expr: (e) => {
       if (e.k === "index") reads.push(e)
-      if (e.k !== "libCall" || !ELEMENT_FIRST.has(e.model)) return
+      if (e.k !== "libCall" || !handsElementFirst(e)) return
       const of = entriesOf(e.receiver)
       const callback = e.args[0]
       if (of !== undefined && callback?.k === "lambda" && callback.params[0] !== undefined) entry.set(callback.params[0].id, of)

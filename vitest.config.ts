@@ -395,6 +395,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/unknown-inspection.test.ts",
   "packages/translate/test/unknown-holder-loop.test.ts",
   "packages/translate/test/unknown-constructor-match.test.ts",
+  "packages/translate/test/unknown-codec.test.ts",
   "packages/translate/test/unknown-passthrough-params.test.ts",
   "packages/translate/test/unknown-record-entries.test.ts",
   "tests/compare-outputs.test.ts",

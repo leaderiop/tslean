@@ -93,3 +93,11 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 - **Mutants by hand**: 18, all killed. The task's own six test files: 260 green before the rebase; 11 files, 305 tests, after it.
 - **Rebase**: on T-P6-440, T-P6-442 and T-P6-451; the numbers of the revisions (EL-COMP-007 1.60, EL-COMP-013 1.35, whose row named an old revision of EL-COMP-007), and one recording made again. `record-tsir.mjs --check`: 431 recordings are what the front end gives.
 - `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-28T01:14Z · obj-O7-rev-421 · done → done, what the gate's guards found
+- The first run of the gate was red in `source-readers` and `guards`; the tests I had run did not read them. Four causes, repaired on this branch by me, the reviewer:
+  - `no-prototype.ts` kept a list of array methods and compared a form id. It reads both from the catalogue now (`facts.callbacks`, the reference of the row). So `findLast`, `findLastIndex`, `sort` and `toSorted` are in the exemption too: each hands its callback an entry of the same list.
+  - `no-prototype.ts` asks the Effect registry (`effectOnlyCalls`): it is a core seam, in the closed list of `tests/t-p5-08-adapter-boundary.test.ts`, BEH-EL-025, INV-EL-021 and the traceability.
+  - `no-prototype-package.test.ts` extracted in a `beforeAll`; it does so inside its tests.
+  - `unknown-codec.test.ts` of T-P6-412 starts Lean and was missing in `SPAWNING_TESTS`.
+- `typecheck:packages` exit 0; 10 test files, 340 tests, green.

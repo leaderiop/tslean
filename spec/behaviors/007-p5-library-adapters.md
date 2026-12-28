@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-12-28): CCR-EL-468 — T-P6-432: BEH-EL-025's closed list of core seams gains `packages/front/src/no-prototype.ts` (the way of an object without a prototype asks the registry area of the adapter which functions a row only calls, `effectOnlyCalls`, and follows the success and error channels of a computation). |
 > | Change History | 1.8 (2026-12-27): CCR-EL-428 — T-P6-361: BEH-EL-025's closed list of core seams names the seven modules `packages/front/src/lower/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/field.ts`, `expr/index-read.ts`, `expr/union-key.ts`, `expr/var.ts`, `expr/wider-record.ts` and `expr/yield-star.ts`, in the place of that file. Nothing else reaches it, and no statement changes. |
 > | Change History | 1.7 (2026-12-27): CCR-EL-430 — T-P6-372: BEH-EL-025's closed set of adapter modules gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
 > | Change History | 1.6 (2026-12-27): CCR-EL-427 — T-P6-360: BEH-EL-025's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
@@ -100,7 +101,10 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   Effect type is mapped by the adapter first, `mapEffectType`),
   `packages/front/src/ownership/external.ts` (R-External: an Effect operand
   is writable through its success and error channels, the row's contract,
-  CCR-EL-327), `packages/front/src/index.ts` (the package barrel re-exports
+  CCR-EL-327), `packages/front/src/no-prototype.ts` (the way of an object
+  without a prototype follows a function a row only calls, `effectOnlyCalls`,
+  and the success and error channels of a computation, T-P6-432),
+  `packages/front/src/index.ts` (the package barrel re-exports
   the adapter's `schemaInputDomains`, so the CLI records each schema input
   domain, T-P5-12), `packages/front/src/extract.ts` (every surviving
   declaration that holds an Effect computation carries the adapter's
