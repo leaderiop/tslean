@@ -18,7 +18,7 @@
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/structural.ts|const returnType = certain(() => shape.returnType): read 20 in panic",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/lower/expr/constant-value.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined: read 0 recurring in panic-packages/rest",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/mono.ts|return adapter.typeFacts(type).has(\"union\") ? certain(() => adapter.unionParts(type)) : undefined: read 1 in mono-inference",
-    "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))#2: read -2 in mono-inference",
+    "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode)): read -2 in mono-inference",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/mono.ts|const symbol = certain(() => adapter.symbolAt(node)): read 1 in mono-defaults",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/lower/call-flows.ts|const properties = certain(() => walk.adapter.properties(type)).map((symbol) => certain(() => walk.adapter.typeOfSymbol(symbol))): read 0 in panic-packages/rest",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/lower/call-flows.ts|const indexed = certain(() => walk.adapter.indexInfos(type)).map((info) => info.value): read 3 in panic-packages/rest",
