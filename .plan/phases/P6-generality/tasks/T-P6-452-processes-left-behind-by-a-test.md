@@ -69,3 +69,37 @@ In the night of 2026-12-28 `tests/worker-result.test.ts` (T-P6-446) held the gat
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T09:45Z · obj-O3-375 · proposal: how hand mutants of this task would be shut off
+**Nothing of this has run.** It is written for the user, who decides whether any hand mutant runs. Until then nobody runs one, in any way. The permission check has refused them twice: first those of this task, then on 2026-12-28 a list for `kept-checker.ts` of T-P6-477, which ends no process but its own checker.
+
+**The danger.** The code of this task ends processes: `leftovers.mjs` ends what carries the mark of a run, `test-record-trace.c` ends the descendants of a run, `memory-scope.mjs` a tree of processes. A mutant can be wrong in just the condition that says which process is meant. On the open machine it could end any process of this user: other agents' runs, the sentinel, the session itself.
+
+**The box.** The whole runner, tests and mutants with it, starts inside one `bwrap` (installed, version 0.12.0):
+
+| Way out | How it is closed |
+|---|---|
+| A signal to another process | `--unshare-pid --proc /proc`: a process namespace of its own. The kernel finds no process outside it, whatever number the code names; `kill(-1)` reaches the box only |
+| Asking systemd to start or stop something | `--tmpfs /run`: no socket of the user's or the system's manager is there |
+| The files of the control groups (`cgroup.kill`) | `--ro-bind / /`: everything is read-only, `/sys` too |
+| Other worktrees, the primary checkout, the queue of heavy runs, the records | read-only for the same reason; only a copy of the repository made for this, with a git directory of its own, is writable, and a new `/tmp` |
+| Services on this machine and the network | `--unshare-net` |
+| A box that outlives its caller | `--die-with-parent`; when the first process of a process namespace ends, the kernel ends all others in it |
+
+A worktree of the repository is not enough: its git directory belongs to the primary checkout. So it is a clone in a folder of its own, not `tsl-O3-left-mut`.
+
+**What must hold before the first mutant.** A separate check, with no mutant in place, run in the same box. It stops everything unless each line holds:
+1. A `sleep` started outside is not in `/proc` of the box, and a question for its number (signal 0, which ends nothing) says that there is no such process. The number is above every number in the box.
+2. `/proc` of the box lists only the processes of the box.
+3. `systemctl --user` and `systemd-run --user` find no manager.
+4. Opening `cgroup.kill` of the test's own group outside for writing fails, and so does a new file in the home folder, in the primary checkout and in the slot directory.
+5. The tests without a mutant are green in the box.
+6. After the box has ended, the outside `sleep` is still alive.
+
+The runner starts only from the command that made this check, with the same words for `bwrap`, so that nobody can check one box and use another. The outside `sleep` stays through the whole run and is asked again after each mutant; when it is gone, the run stops.
+
+**What such a run cannot judge.** The rows that need systemd (a real scope, its weight, a death of memory in it) find none in the box and are skipped, so a mutant in that code would survive for this reason. Those mutants stay out of the list and are named as not judged; for them a second reader looks at the rows instead. If a test needs more than this box gives, it is left out and named: the box is not opened for it.
+
+**Not known yet:** whether the tracer (`ptrace`), `leftovers.test.ts` and the building of the tracer work in the box. Line 5 answers that before any mutant.
+
+**What the user decides:** (a) no hand mutants for T-P6-447 and T-P6-452, and the criterion says so; (b) the box and its check only, and its result is shown before any mutant; (c) the box, its check, and then the mutants in it.
