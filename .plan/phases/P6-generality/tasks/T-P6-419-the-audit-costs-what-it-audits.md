@@ -36,6 +36,7 @@ touches:
   - "tests/tslean-imports.test.ts"
   - ".reports/tsl/verify/report.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
