@@ -70,3 +70,21 @@ In general a declaration can differ (review of T-P6-504, ab8aa09ce4c03d8c2). Two
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T21:10Z · obj-O1-rev-401 · claimed → claimed (ready for review)
+- Did: `unionParts` of the adapter (`packages/front/src/tsapi.ts`) gives the members of a union by their text, the nils last; each reader takes them there. `orderedProperties` (`types/member-order.ts`) replaces `sortFields`: the properties are mapped in the order of the source, by `collect.ts`, `structural.ts`, `map-type.ts` and the three readers that name the first property (`call.ts`, `spread-merge.ts`, `call-flows.ts`). Of an iterator `Symbol.iterator` is first, any other symbol is last. Spec 009 revision 1.21, CCR-EL-529.
+- Acceptance: every fixture project (660, 58 of them not type-valid) three times: as the checker lists, with the properties reversed (358 projects have such a list), with the members of unions reversed (510): 0 differ in types, bodies, codes and messages. An earlier state of the branch, with the order at the readers, had 3 that differ (`claimed-element-types`, `substitution-base`, `math-computed-member`); they are rows of `type-order.test.ts` now, with the whole corpus as the guard for new code.
+- Acceptance: against T-P6-504, for the same 660: no declaration changes between accepted and refused, and no body differs (`panic-survivors` aside, whose fixture is new). 27 declarations name another code: E103 to E100 14, E230 to E118 4, E118 to E115 3, E118 to E102 3, E100 to E102 2, E310 to E401 1. Each is refused before and after; the code is that of another fault of the same type.
+- Acceptance: 58 test files that read the changed projects ran one at a time. Six had an expectation of an order or a first fault; after the last change of the source the 23 files it can reach ran again, and the two with a stale expectation once more: green. The other files did not run again after it. `source-readers`, `guards`, `source-rows` exit 0; `static-steps` is red in step 86 only (mutants owed, together with T-P6-504).
+- Tree: b4254e7a33727aef7b80c144915c323dd008a233 (3a9b6bf73), on T-P6-504 at 106c92c71
+- Baseline-only: no
+- Probes: `type-order.test.ts` on the source of T-P6-504: 14 rows red (before the last three projects were added)
+- Regenerated artifacts: the 54 goldens are byte-identical. 15 recordings change; in each the bodies and statuses are equal and no type is gone:
+  - the sequence of the types: `external-lossy-arguments`, `untagged-record-union`, `built-ins-that-cannot-throw`, `false-theorems`, `unsound-programs`, `copied-added-member`. The last has one type more, `StringOrNumber`: a refused type maps other fields before its first fault, and what they register stays, as before.
+  - the order of names in a message: `void-element-reads`, `string-or-array-unions`, `number-literal-unions`, `null-and-undefined-option`, `literal-at-a-union`, `primitive-unions`, `null-undef`, the program of `absence-routes`, `unsound-programs`
+  - another fault first: `field-added-by-predicate` (`LaterDate` E230 to E118, `NamedSet` E100 to E102), `unsound-programs` (`y3` E103 to E100)
+- Flakes: none
+- Evidence: commits 52966c5f2, 3a9b6bf73
+- Deviations: 1. the members of a union that an alias writes one by one are mapped as it writes them, not by text; the order is the source's either way. 2. An extended `Set` names E115 (a tuple without element types), which says little; it is refused in any case.
+- Open: after gate 2, with T-P6-504: recordings again, `drt --profile pr`, the stale mutants, report and digest. T-P6-371 changes `tsapi.ts`, `call.ts` and `call-flows.ts` too.
+- Next: review
