@@ -15,6 +15,8 @@ touches:
   - "scripts/gate-together.mjs"
   - "scripts/affected-tests.mjs"
   - "tests/gate.test.ts"
+  - "tests/gate-together.test.ts"
+  - "tests/support/gate-world.ts"
   - "tests/affected-tests.test.ts"
 kpis: []
 adrs: []
@@ -64,3 +66,9 @@ Nobody, and no script, takes a run of the gate that judged nothing for a green o
 
 ### 2026-12-28T20:00Z · obj-O2 · review → review
 - Correction of the entry above: the run on this change was `affected-tests.mjs --run`, without `--all`: 17 test files, exit 0. The 6 files that reach the changed scripts only through another script have not been run; the gate runs them.
+
+### 2026-12-28T20:13Z · obj-O2 · review → review
+- Did: the three points of a23725fad9c9aea9e, in d70087ef3. `redAlone` of gate-together.mjs has three answers: red, green, nothing to run. The texts say which one was seen below a branch, and without the others. When the check has nothing to run on the tree where it was red, the gate refuses. `gate.mjs --only` ends with 3 when what the check reads changed while it ran; the whole gate still ends with 1 there, and gate-together.mjs refuses that as before.
+- Acceptance: tests/gate and gate-together → 54 passed; tsc 0
+- Probes: with the old gate-together.mjs the two new rows there are red; with the gate.mjs of 6dc16fef9 the new row in tests/gate.test.ts is red
+- Open: no row for the refusal on the same tree; nobody found a way to get there.

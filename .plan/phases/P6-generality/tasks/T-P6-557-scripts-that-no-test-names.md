@@ -15,6 +15,7 @@ touches:
   - "tests/affected-tests.test.ts"
   - "scripts/check-assumptions.d.mts"
   - "scripts/check-assumptions.mjs"
+  - "scripts/check-corpus-sourcemaps.mjs"
   - "scripts/check-determinism.mjs"
   - "scripts/check-front-hygiene.mjs"
   - "scripts/check-translate-imports.mjs"
@@ -90,7 +91,7 @@ All 25 only start something else and pass its exit code on (52 also searches the
 | 73 | check-assumptions | **green**: a module whose source is not found counted as one without a trust point. All 53 are found today | fixed, test |
 | 77 | check-regeneration | as 74 | proposed for removal, below |
 | 78 | check-determinism --lean | red; tests its own comparison | nothing more |
-| 79 | check-corpus-sourcemaps | red: each committed map is an orphan | nothing more |
+| 79 | check-corpus-sourcemaps | red while maps are left; **green**, "0 modules", when the goldens are gone too (found by the reviewer; step 74 is red there) | fixed, test |
 | 80 | Lake, check-lean-axioms, one request | red | the shared test |
 | 81 | lean-scenarios | **green**, "0 scenario(s) equal" | slice 2 |
 | 82 | check-lean-seam | **green**, "0 source files" | slice 2 |
@@ -113,7 +114,9 @@ None of them is unable to become red.
 | `pilot-evidence-pack.mjs` | removal proposed | no other file uses it |
 | `qadi-e043-subcensus.mjs` | removal proposed, with the one above | only that one uses it |
 
-Slice 1 is 14, 49, 70, 71, 73, 84, the shared test and the guard for Lean files. Slice 2 is 53, 81, 82, the guard for the types, and the reasons in `affected-tests.mjs`; it waits for T-P6-555, 473, 472 and 515, which hold three of these files.
+The coordinator decided on the removals, 2026-12-28. **Step 77 with `check-regeneration.mjs`** goes, after it was shown once that the fault it catches makes step 74 red; rows 28 and 31 of the merge gate then name step 74, with a line why it is one check; PROTOCOL only in a plan commit. **`pilot-evidence-pack.mjs` and `qadi-e043-subcensus.mjs`** go if no document tells a reader to run them (`.reports/pilot/EVIDENCE.md` and `E043-SUBCENSUS.md` name them, as what wrote them); what they wrote stays, with the commit that held the script. **`g3-pack.mjs`** stays until P7. All in slice 2.
+
+Slice 1 is 14, 49, 70, 71, 73, 79, 84, the shared test and the guard for Lean files. Slice 2 is 53, 81, 82, the guard for the types, and the reasons in `affected-tests.mjs`; it waits for T-P6-555, 473, 472 and 515, which hold three of these files.
 
 ## Instructions
 1. For each file one of three answers. **Test:** its logic can be wrong and still end green. **Guard:** a small check that it is run, or that it fails on a planted fault. **Nothing:** say who sees a fault in it.
@@ -142,3 +145,9 @@ Slice 1 is 14, 49, 70, 71, 73, 84, the shared test and the guard for Lean files.
 - Deviations: check-determinism.mjs loses a branch for `--tsir` that could never be reached and would have ended with 0.
 - Open: step 14 itself was not run on the whole corpus, only on small fixtures. One test file that reaches these scripts only through another script is left to the gate.
 - Next: slice 2, when T-P6-555, 473, 472 and 515 have given up their files.
+
+### 2026-12-28T20:13Z · obj-O2 · claimed → claimed (slice 1, after the review)
+- Did: a23725fad9c9aea9e approved the code of 8d20e89d2 and ran the checkers on emptied folders. Step 79 was green when the goldens and the maps are both gone: red now, with a row (a0fe65978). The branch stands on d70087ef3 (T-P6-558); the range-diff of the first commit is equal.
+- Acceptance: check-steps-empty, lean-files-are-built, sourcemap → 34 passed before the rebase; tsc 0
+- Probes: the old check-corpus-sourcemaps.mjs → its row is red
+- Deviations: vitest.config.ts is not in the touches: PROTOCOL §5.1 leaves out a change of `SPAWNING_TESTS` alone.
