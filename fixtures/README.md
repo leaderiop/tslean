@@ -8,9 +8,9 @@
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 
-Rules (artifact 07 SPD-F2, binding): every fixture is (a) traced to ≥1 scenario/DoD id in the provenance table below — checked both directions by `check-traceability` from DP-1; (b) deterministic — fixed clock, fixed IDs, no network; (c) deep-frozen where shared; (d) named for its *content*, not its test.
+Rules (artifact 07 SPD-F2, binding): every fixture is (a) traced to ≥1 scenario/DoD id in its provenance file (below) — checked both directions by `check-traceability` from DP-1; (b) deterministic — fixed clock, fixed IDs, no network; (c) deep-frozen where shared; (d) named for its *content*, not its test.
 
-A fixture is born only two ways: **planned** (written with its scenario, registered here in the same change) or **promoted** (a shrunk PBT failure becomes a named negative fixture plus a scenario — never a loosened property).
+A fixture is born only two ways: **planned** (written with its scenario, registered in the same change with its provenance file) or **promoted** (a shrunk PBT failure becomes a named negative fixture plus a scenario — never a loosened property).
 
 ## Layout
 
