@@ -140,6 +140,12 @@ describe("the report of analyze stays small whatever its values are", () => {
     expect(left.lean.ts).toMatch(/^t{400}… \(cut: 400 of 9000 characters, sha256 [0-9a-f]{16}\)$/)
     expect(counterexampleLine(rows[2]!)).toContain("f  REFUTED [spec]  input {x: … (cut: 0 of 20002 characters, sha256 ")
     expect(withinReport([big(20_000)]).leftOut).toBe(0)
+    // A value that is cut already keeps its own length and hash.
+    const cut = { cut: { begins: "z".repeat(5000), written: 5000, of: 90_000, sha256: "a".repeat(64) } }
+    const again = big(5)
+    const row = withinReport([{ ...again, counterexample: { ...again.counterexample!, input: [["x", cut]] }, replay: { ...again.replay!, findings: [{ json: { k: "fault", args: [cut] }, text: "" }] } }], 0).rows[0]!
+    const none = { cut: { ...cut.cut, begins: "", written: 0 } }
+    expect(rowJson(row)).toMatchObject({ input: { x: none }, findings: [{ args: [none] }] })
     expect(withinReport([small], 0).rows[0]).toBe(small)
   })
 })
