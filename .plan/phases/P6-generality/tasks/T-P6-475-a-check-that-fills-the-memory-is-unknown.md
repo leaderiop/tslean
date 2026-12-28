@@ -3,7 +3,7 @@ id: T-P6-475
 title: "A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on"
 phase: P6
 lane: smt
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T06:25Z
 size: S
@@ -77,3 +77,12 @@ Not run: whole suites of the other packages.
 - Not repaired: at the first limit Z3 sometimes says only "canceled" or "unknown"; the report then says "timeout … or undecided", without the memory.
 - Report: with limits set very low all six functions are unknown, "solver returned unknown: out of memory", none is BOUNDED. The exit code is 0, as `analyze` has it for every report, also with REFUTED.
 - On 58f470fb1: `packages/smt` 375 passed; `guards` 329, `source-readers` 135, `static-steps` all 17 steps ok.
+
+### 2026-12-28T06:59Z · obj-O1-rev-262 · review → done
+- Did: the author (agent ae1bee9ebdd48c5d7) has read my repair 58f470fb1 and approves it. The branch is put on main b90bf15b1: code head 82b440aac. It holds the four commits of T-P6-470; the two land together. One conflict, in `vitest.config.ts`: main and T-P6-470 each added a line to `SPAWNING_TESTS` at the same place, and both stay. Else the commits are unchanged (`git range-diff`).
+- Acceptance, by the reviewer: a search and a script that fill the memory are unknown and the next checks are answered (`solver-memory`, and the probes of the entry above); each of the two branches I added has a row that was red without it. By the author: the 3,074 recorded scripts, counted before my repair, and the mutants.
+- Tests, on 82b440aac: `packages/smt`, `analyze`, `report` and `vitest-projects`, 473 passed. Two files were red in that first run and are green alone, 52 and 44: one row of `analyze` met its limit of 30 s; `report` failed in its `verify` step, as T-P6-470 notes for a new worktree. `guards`, `source-readers` and `static-steps` were green on 58f470fb1 and are not run again on this base.
+- `pnpm check`: deferred to the sentinel (§9.2).
+- Baseline-only: no
+- Regenerated artifacts: none
+- Open: at the first limit Z3 sometimes says only "canceled"; the report then says "timeout or undecided". Accepted, the verdict is right.
