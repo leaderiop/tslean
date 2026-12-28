@@ -2,11 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, describe, expect, it } from "vitest"
-import { extractProgram } from "../../front/src/extract.ts"
-import { translate } from "../src/index.ts"
-import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { declarationsAt, translate } from "../src/index.ts"
+import type { Translation } from "../src/index.ts"
 import { TYPE_TREE_LIMIT, typeTree } from "../src/large-types.ts"
-import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { lean } from "./support/lean-probe.ts"
 
 /** T-P6-448: Lean's compiler writes the arguments of a parameterised type out, so a type that many paths lead through is refused by name, and
  * the rest of the program is emitted. */
@@ -19,13 +19,13 @@ afterEach(() => {
 const pairs = (levels: number, at: (i: number) => string = (i) => `readonly [T${i + 1}, T${i + 1}]`): string =>
   Array.from({ length: levels }, (_, i) => `export type T${i} = ${at(i)}\n`).join("") + `export type T${levels} = number\n`
 
-async function translated(text: string) {
+async function translated(text: string, gaveUp: ReadonlyMap<string, string> = new Map()) {
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "a.ts"), text)
-  const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
-  const translation = translate(program.modules)
+  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const translation = translate(program.modules, { gaveUp })
   const outcomes = Object.fromEntries([...translation.declarations].map(([id, outcome]) => [id.slice(id.indexOf("#") + 1), outcome.status === "refused" ? `${outcome.code} ${outcome.detail}` : outcome.status]))
-  return { outcomes, translation, modules: program.modules }
+  return { outcomes, translation }
 }
 
 describe("a type over the limit", () => {
@@ -70,15 +70,68 @@ describe("a type over the limit", () => {
     expect((await translated("export interface P { readonly a: T3; readonly b: T3 }\n" + pairs(6, (i) => (i === 2 ? "P" : `readonly [T${i + 1}, T${i + 1}]`)) + body)).outcomes["f"]).toBe("emitted")
   })
 
-  it("Lean builds a program just below the limit, and one with the interface that the refusal asks for", async () => {
-    // 12 levels of triples: 1,062,881 parts, the largest that was measured to build.
-    const below = await translated(`${pairs(12, (i) => `readonly [T${i + 1}, T${i + 1}, T${i + 1}]`)}export function first(x: T0): T1 { return x[0] }\n`)
-    expect(below.outcomes["first"]).toBe("emitted")
-    const helped = await translated(`export interface P { readonly a: T11; readonly b: T11 }\nexport interface Q { readonly a: T21; readonly b: T21 }\n${pairs(30, (i) => (i === 10 ? "P" : i === 20 ? "Q" : `readonly [T${i + 1}, T${i + 1}]`))}export function first(x: T0): T1 { return x[0] }\nexport function deep(x: T10): T11 { return x.a }\n`)
+  it("Lean builds a program with the interface that the refusal asks for", async () => {
+    const helped = await translated(`export interface P { readonly a: T11; readonly b: T11 }\nexport interface Q { readonly a: T21; readonly b: T21 }\n${pairs(30, (i) => (i === 10 ? "P" : i === 20 ? "Q" : `readonly [T${i + 1}, T${i + 1}]`))}export function first(x: T0): T1 { return x[0] }\nexport function deep(x: T20): Q { return x }\n`)
     expect(helped.outcomes).toMatchObject({ first: "emitted", deep: "emitted" })
-    for (const { modules } of [below, helped]) {
-      const outcome = await lean([HEADER(modules), ...moduleText(modules[0]!), `#check ${namespacePrefix("a.ts", DEFAULT_LEAN_ROOT)}.first`].join("\n"), { name: "LargeTypes" })
-      expect({ status: outcome.status, errors: outcome.output.split("\n").filter((line) => line.includes("error")) }).toEqual({ status: 0, errors: [] })
-    }
+    expect(await saidOf(helped)).toEqual([])
   }, 600_000)
+
+  it("the limit is the smallest size that no place builds", async () => {
+    const { outcomes } = await translated(`${chain("A", PAIR, 20, 1)}${chain("B", PAIR, 20)}export function under(x: A0): number { return 1 }\nexport function over(x: B0): number { return 1 }\n`)
+    expect(outcomes["under"]).toBe("emitted")
+    expect(outcomes["over"]).toMatch(/^TSL-E500 has the parameter `x` of the type .* in 2097151 parts, over the limit of 2097150: /)
+  })
+})
+
+const PAIR = (t: string, u: string): string => `readonly [${t}, ${u}]`
+const FN = (t: string, u: string): string => `(x: ${t}) => ${u}`
+
+/** `levels` types, each of the next one twice; the first one's second part is `cut` levels further down, for the sizes between two chains. */
+const chain = (name: string, of: (t: string, u: string) => string, levels: number, cut = 0): string =>
+  `${Array.from({ length: levels }, (_, i) => `type ${name}${i} = ${of(`${name}${i + 1}`, `${name}${i === 0 ? 1 + cut : i + 1}`)}\n`).join("")}type ${name}${levels} = Point\n`
+
+/** What real Lean says of a translated program: its errors, each with the declarations it is of and what is written there. */
+async function saidOf({ translation }: { readonly translation: Translation }) {
+  const { root, files, modules } = translation
+  const probe = [
+    "import TsLean",
+    "import TsLean.Value",
+    ...[`${root}/Shapes.lean`, `${root}/External.lean`, ...[...modules.values()].map((m) => m.file)].flatMap((file) => files[file]!.split("\n").filter((l) => !l.startsWith("import "))),
+  ].join("\n")
+  const { output } = await lean(probe, { name: "LargeTypes" })
+  return output.split("\n").flatMap((line) => {
+    const error = /^[^:]+:(\d+):\d+: error: (.*)$/.exec(line)
+    if (error === null) return []
+    const at = probe.split("\n")[Number(error[1]) - 1]!
+    const ids = Object.entries(files).flatMap(([file, text]) => text.split("\n").flatMap((l, i) => (l === at ? declarationsAt(translation, file, i + 1) : [])))
+    return [{ ids: [...new Set(ids)], said: error[2]! }]
+  })
+}
+
+/* Each row is measured with the Lean of `lean-toolchain`. One that fails after a new Lean says that the table at `TYPE_TREE_LIMIT` is to be
+ * measured again; what a user gets does not depend on it. */
+describe("a type that Lean builds or gives up on, by the place it stands in", () => {
+  const POINT = "export interface Point { readonly a: number; readonly b: number }\n"
+  it.each([
+    ["pairs, a list as a parameter", chain("A", PAIR, 20, 3), chain("B", PAIR, 20, 1), (n: string, t: string) => `export function ${n}(x: readonly ${t}[]): number { return x.length }\n`],
+    ["pairs, a field", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
+    ["pairs, parameter and result", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export function ${n}(x: ${t}): ${t} { return x }\n`],
+    ["functions, a parameter", chain("A", FN, 17), chain("B", FN, 18), (n: string, t: string) => `export function ${n}(n: number, x: ${t}): number { return n }\n`],
+    ["functions, a field", chain("A", FN, 17), chain("B", FN, 18), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
+    ["functions, parameter and result", chain("A", FN, 16), chain("B", FN, 17), (n: string, t: string) => `export function ${n}(x: ${t}): ${t} { return x }\n`],
+  ])("%s: the one below builds, the one above is refused by name, and the rest is built", async (_, below, above, holding) => {
+    const source = `${POINT}${below}${above}${holding("under", "A0")}${holding("over", "B0")}export function rest(n: number): number { return n + 1 }\n`
+    const whole = await translated(source)
+    expect(whole.outcomes).toMatchObject({ under: "emitted", over: "emitted", rest: "emitted" })
+    const said = await saidOf(whole)
+    // One error at the least, and none that is not about `over` or the record it takes.
+    expect(said.length).toBeGreaterThan(0)
+    expect(said[0]!.said).toMatch(/^\(deterministic\) timeout at .*maximum number of heartbeats/)
+    const gaveUp = new Map(said.flatMap(({ ids, said: why }) => ids.map((id) => [id, why] as const)))
+    for (const id of gaveUp.keys()) expect(id).toMatch(/#(?:over|Ofover)$/)
+    const without = await translated(source, gaveUp)
+    expect(without.outcomes).toMatchObject({ under: "emitted", rest: "emitted" })
+    expect(without.outcomes["over"]).toMatch(/^TSL-E500 .*Lean gave up on/)
+    expect(await saidOf(without)).toEqual([])
+  }, 900_000)
 })

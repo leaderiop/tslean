@@ -8,6 +8,7 @@
 export { translate } from "./translation.ts"
 export { withoutDefects } from "./defects.ts"
 export type { Defect } from "./defects.ts"
+export { declarationsAt } from "./gave-up.ts"
 export type { DeclarationOutcome, ModuleOutcome, OracleEntry, ProjectRefusal, TranslateOptions, TranslatorCode, Translation } from "./translation.ts"
 export { DEFAULT_LEAN_ROOT, leanRootProblem } from "./lean-names.ts"
 export { servicesOf } from "./types.ts"

@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { declarationsAt } from "@ts-lean/translate"
 import type { ModuleSourceMap, SourceOperation, Translation } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
@@ -39,6 +40,9 @@ export interface TranslatedLean {
   readonly leanImports: ReadonlyMap<string, readonly string[]>
   /** What the Lean text of each expression adds, by declaration id (T-P6-429). */
   readonly operations: ReadonlyMap<string, readonly SourceOperation[]>
+  /** What a translation without some declarations could still build: the ids at a position of a generated file
+   * (`declarationsAt`). `null`: the Lean is committed, so nothing is left out of it. */
+  readonly declarationsAt: ((file: string, line: number) => readonly string[]) | null
 }
 
 const operationsOf = (translation: Translation): ReadonlyMap<string, readonly SourceOperation[]> =>
@@ -51,7 +55,7 @@ export interface VerifyTarget {
   /** Whether translation consumes extraction's output (project) or committed goldens (corpus). */
   readonly translateNeedsExtract: boolean
   extract(): Promise<StepOutcome<ExtractedTsir>>
-  translate(tsir: ExtractedTsir | null): StepOutcome<TranslatedLean>
+  translate(tsir: ExtractedTsir | null, gaveUp: ReadonlyMap<string, string>): StepOutcome<TranslatedLean>
   /** Project: `prepareWorkspace`; corpus: `null`. Runs between translation and build. */
   prepare(): WorkspaceProblem | null
   /** The generated library first, and the proof library, whose build runs its own code, in a build after it. */
@@ -154,9 +158,9 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
           ...diff.orphan.map((f) => `orphan Lean corpus file ${CORPUS.leanDir}/${f}`),
         ].map((message): ReportFailure => ({ message, lean: null, theorem: null, ts: [] })).concat(defectFailures(translation, CORPUS.layout.sourceRoot))
         const { count, refusedT } = translatedCounts(maps)
-        return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; committed Lean corpus ${failures.length === 0 ? "identical" : "STALE"}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
+        return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; committed Lean corpus ${failures.length === 0 ? "identical" : "STALE"}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations, declarationsAt: null })
       } catch (error) {
-        return step("translate", "fail", noTranslation(error), [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
+        return step("translate", "fail", noTranslation(error), [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations, declarationsAt: null })
       }
     },
     prepare: () => otherToolchain(root, lakeRoot),
@@ -232,12 +236,12 @@ export function projectTarget(root: string, tsconfig: string, options: {
         return refusedExtract(error, layout.sourceRoot)
       }
     },
-    translate(tsir) {
+    translate(tsir, gaveUp) {
       // That TSIR, read back through the strict decoder (as `ts-lean translate
       // --tsir` reads it), to <workspace>/<Root>.lean + <Root>/**.
       try {
         const golden = readTsirGoldens((tsir ?? { tsirDir }).tsirDir)
-        const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: leanRoot })
+        const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: leanRoot, gaveUp })
         const leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
         const leanImports = generatedGraph(leanRoot, translation.modules.values())
         const operations = operationsOf(translation)
@@ -245,7 +249,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
         const removed = writeLeanTree(workspace, files, leanRoot).removed
         const { count, refusedT } = translatedCounts(maps)
         const failures = defectFailures(translation, layout.sourceRoot)
-        return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; ${Object.keys(files).length} files written under ${leanRoot}${removed.length === 0 ? "" : `, ${removed.length} no longer generated removed`}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
+        return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; ${Object.keys(files).length} files written under ${leanRoot}${removed.length === 0 ? "" : `, ${removed.length} no longer generated removed`}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations, declarationsAt: (file, line) => declarationsAt(translation, file, line) })
       } catch (error) {
         if (error instanceof ProjectRefused) return step("translate", "fail", `${error.what}: ${error.diagnostics.length} module(s)`, refusalFailures(error, layout.sourceRoot))
         return step("translate", "fail", noTranslation(error))

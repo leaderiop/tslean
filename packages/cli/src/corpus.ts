@@ -177,14 +177,14 @@ export function readTsirGoldens(dir: string): { readonly manifest: GoldenManifes
 export function leanCorpusTranslation(
   manifest: Pick<GoldenManifest, "refused">,
   decoded: readonly TsirModule[],
-  options: { readonly reverse?: boolean; readonly prefix?: string; readonly root: string },
+  options: { readonly reverse?: boolean; readonly prefix?: string; readonly root: string; readonly gaveUp?: ReadonlyMap<string, string> },
 ): { readonly files: Readonly<Record<string, string>>; readonly translation: Translation } {
   const prefix = options.prefix ?? CORPUS.scopePrefix
   const root = options.root
   const ordered = [...decoded].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   if (options.reverse === true) ordered.reverse()
   const covered = ordered.filter((mod) => mod.path.startsWith(prefix))
-  const translation = translating(covered, { root })
+  const translation = translating(covered, { root, ...(options.gaveUp === undefined ? {} : { gaveUp: options.gaveUp }) })
   if (translation.projectRefusals.length > 0) {
     const layout = translation.projectRefusals.filter((r) => r.code === LAYOUT_CODE)
     const refusals = layout.length > 0 ? layout : translation.projectRefusals

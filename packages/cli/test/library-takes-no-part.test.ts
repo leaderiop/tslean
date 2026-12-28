@@ -54,7 +54,7 @@ function targetOf({ proofs, header = "", files = {}, lakefile = "" }: Library): 
     layout: { ...base.layout, leanRoot: "G" },
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
-    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map() }),
+    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
     builds: ["G", "P"].map((lib) => ({ cwd: dir, targets: [lib] })),
     audits: ["G", "P"].map((lib) => ({ cwd: dir, lib })),
     proofs: "P",

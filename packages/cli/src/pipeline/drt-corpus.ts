@@ -167,12 +167,15 @@ const hasLakefile = (root: string): boolean => {
 export const boundedToolchain = (timeoutSeconds: number | undefined): LeanToolchain =>
   processToolchain(resolveLake(), { timeoutMs: Math.max(1, Math.round(oracleBuildTimeoutSeconds(timeoutSeconds) * 1000)) })
 
+/** What Lean gave up on in a failed build, by TSIR id (`gaveUpIn`). */
+export type GaveUp = (build: LeanRun) => ReadonlyMap<string, string>
+
 /** `lake build tsl-oracle` in `root` through the port (after
  * `checkToolchainVersion`): the executable's `OracleCommand`, or a failed
  * `build` outcome whose detail is the message (the toolchain problem, or the
  * build's diagnostics and output). A failing build or an unusable toolchain
  * is data, never a throw; any other error propagates. */
-export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | StepOutcome<never> {
+export function buildOracle(tc: LeanToolchain, root: string, gaveUp: GaveUp = () => new Map()): OracleCommand | StepOutcome<never> {
   let build
   try {
     checkToolchainVersion(tc, root)
@@ -182,13 +185,13 @@ export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | St
     if (problem === null) throw error
     return step("build", "fail", problem)
   }
-  return oracleOrFailure(build, root)
+  return oracleOrFailure(build, root, gaveUp)
 }
 
-function oracleOrFailure(build: LeanRun, root: string): OracleCommand | StepOutcome<never> {
+function oracleOrFailure(build: LeanRun, root: string, gaveUp: GaveUp): OracleCommand | StepOutcome<never> {
   if (build.exit !== 0) {
     const shown = [...build.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`), ...build.lines]
-    return step("build", "fail", `lake build tsl-oracle failed (exit ${build.exit}):\n${shown.join("\n")}`)
+    return { ...step("build", "fail", `lake build tsl-oracle failed (exit ${build.exit}):\n${shown.join("\n")}`), gaveUp: gaveUp(build) }
   }
   return { command: resolve(root, ".lake/build/bin/tsl-oracle"), args: [], cwd: root }
 }
@@ -196,7 +199,7 @@ function oracleOrFailure(build: LeanRun, root: string): OracleCommand | StepOutc
 /** {@link buildOracle} that does not block the event loop (through the adapter's `buildAsync` and `versionAsync` when it
  * has them), so a signal reaches the caller while `lake` runs and `options.signal` can stop the build. An interrupted
  * build rejects (it is not data: the run is ending). */
-export async function buildOracleAsync(tc: LeanToolchain, root: string, options: { readonly signal?: AbortSignal } = {}): Promise<OracleCommand | StepOutcome<never>> {
+export async function buildOracleAsync(tc: LeanToolchain, root: string, options: { readonly signal?: AbortSignal } = {}, gaveUp: GaveUp = () => new Map()): Promise<OracleCommand | StepOutcome<never>> {
   let build
   try {
     await checkToolchainVersionAsync(tc, root, options)
@@ -207,7 +210,7 @@ export async function buildOracleAsync(tc: LeanToolchain, root: string, options:
     if (problem === null) throw error
     return step("build", "fail", problem)
   }
-  return oracleOrFailure(build, root)
+  return oracleOrFailure(build, root, gaveUp)
 }
 
 /** Narrows `buildOracle`'s result. */

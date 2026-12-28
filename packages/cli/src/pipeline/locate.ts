@@ -180,6 +180,23 @@ function missingImport(message: string, lakeRoot: string, file: string, leanRoot
   return ` (the proof uses a part of Lean's compiler, which \`TsLean\` does not import: add \`import Lean\` at the top of the file${refused})`
 }
 
+/** What Lean says of a declaration whose work passed `maxHeartbeats`: the work, not the time, so it says the same each time. */
+const GAVE_UP = /^\(deterministic\) timeout at .*maximum number of heartbeats/
+
+/** The declarations that Lean gave up on in `run`, by TSIR id, with its message (T-P6-448); `at` gives the ids at a position of a
+ * file of the library `root`. An error that is none of these, or at a place of no declaration, is not in the answer. */
+export function gaveUpIn(run: LeanRun, root: string, at: (file: string, line: number) => readonly string[]): ReadonlyMap<string, string> {
+  const found = new Map<string, string>()
+  for (const d of run.diagnostics) {
+    const said = (d.message.split("\n")[0] ?? "").trim()
+    if (d.severity !== "error" || !GAVE_UP.test(said)) continue
+    const file = toPosix(d.file)
+    const from = file.startsWith(`${root}/`) ? 0 : file.lastIndexOf(`/${root}/`) + 1
+    for (const id of at(file.slice(from), d.line)) if (!found.has(id)) found.set(id, said)
+  }
+  return found
+}
+
 /** A failed `lake build`'s error diagnostics → located failures. Each message
  * is the first line of the diagnostic's (a continuation is not reported). A
  * target `lake` lists as failed with no located error is a failure too, by its

@@ -38,7 +38,7 @@ function targetOf(dir: string, gen: string, proofs: string | null): VerifyTarget
     layout: { ...base.layout, leanRoot: gen },
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
-    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map() }),
+    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
     builds: [{ cwd: dir, targets: libs }],
     audits: libs.map((lib) => ({ cwd: dir, lib })),
     proofs,

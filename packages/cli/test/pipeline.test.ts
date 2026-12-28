@@ -434,16 +434,18 @@ describe("runSteps: the skip rule, once", () => {
   })
 })
 
+/** The project target of `tsconfig` in `workspace`. */
+const target = (tsconfig: string, workspace: string) => {
+  const t = projectTarget(REPO, tsconfig, { workspace, namespace: PROJECT_LEAN_ROOT, proofs: null })
+  if ("problem" in t) throw new Error(t.problem)
+  return t
+}
+
 describe("runVerifyPipeline on the real extraction and translation (no Lean)", () => {
   const project = (files: Readonly<Record<string, string>>): { readonly dir: string; readonly tsconfig: string } => {
     const dir = temp("tsl-pipeline-project-")
     write(dir, { "tsconfig.json": TSCONFIG, ...files })
     return { dir, tsconfig: join(dir, "tsconfig.json") }
-  }
-  const target = (tsconfig: string, workspace: string) => {
-    const t = projectTarget(REPO, tsconfig, { workspace, namespace: PROJECT_LEAN_ROOT, proofs: null })
-    if ("problem" in t) throw new Error(t.problem)
-    return t
   }
 
   it("a run empties the workspace once, when it extracted: what a build of this run compiled is there for the next one (T-P6-513)", async () => {
@@ -562,7 +564,7 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
     const root = temp("tsl-pipeline-corpus-")
     write(root, { "fixtures/tsconfig.json": TSCONFIG, "fixtures/apps/a.ts": 'export const a: number = "x"\n' })
     const real = corpusTarget(root, { lakeRoot: root, proofs: "TsLeanProofs" })
-    const decoded = corpusTarget(REPO, { lakeRoot: REPO, proofs: "TsLeanProofs" }).translate(null)
+    const decoded = corpusTarget(REPO, { lakeRoot: REPO, proofs: "TsLeanProofs" }).translate(null, new Map())
     expect(decoded.value).not.toBeNull()
     const stop: LeanToolchain = { ...NO_LEAN, build: () => ({ exit: 1, diagnostics: [], lines: ["error: stop"] }) }
     const evidence = await runVerifyPipeline({ ...real, translate: () => decoded }, { toolchain: stop })
@@ -596,6 +598,51 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
   })
 })
 
+describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
+  const HEARTBEATS = "(deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached"
+  const SOURCE = "export function first(n: number): number { return n + 1 }\nexport function caller(n: number): number { return first(n) }\nexport function rest(n: number): number { return n + 2 }\n"
+
+  /** Runs verify on SOURCE with a Lean that says `said` at `first` whenever the module has it; `builds` are the module's texts, each once. */
+  const verified = async (said: string) => {
+    const root = temp("tsl-pipeline-gave-up-")
+    write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE })
+    const workspace = join(root, "ws")
+    const builds: string[] = []
+    const toolchain: LeanToolchain = {
+      ...NO_LEAN,
+      build: () => {
+        const text = readFileSync(join(workspace, "TsLeanProject/Src/A.lean"), "utf8")
+        if (!builds.includes(text)) builds.push(text)
+        const at = text.split("\n").findIndex((l) => l.startsWith("def first "))
+        return at < 0
+          ? { exit: 0, diagnostics: [], lines: [] }
+          : { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: at + 2, column: 4, message: `${said}\nUse set_option` }], lines: [] }
+      },
+      elaborate: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"] }),
+    }
+    const evidence = await runVerifyPipeline(target(join(root, "tsconfig.json"), workspace), { toolchain })
+    return { evidence, builds, refused: evidence.maps.flatMap((m) => m.refused).map((r) => [r.tsirId, ...r.codes]) }
+  }
+
+  it("is refused with what uses it, and the program is built once more without them", async () => {
+    const { evidence, builds, refused } = await verified(HEARTBEATS)
+    expect(builds).toHaveLength(2)
+    expect(refused).toEqual([["v:src/a.ts#first", "TSL-E500"], ["v:src/a.ts#caller", "TSL-E507"]])
+    expect(builds[1]).toMatch(/^-- TSL-E500: function first: is one that Lean gave up on \(\(deterministic\) timeout at `whnf`, maximum number of heartbeats \(200000\) has been reached\)/m)
+    expect(builds[1]).toMatch(/^def rest /m)
+    expect(evidence.steps[1]!.detail).toContain("1 declarations translated, 2 refused by the translator")
+    expect(evidence.steps[2]!.detail).toBe("lake build TsLeanProject: ok")
+  })
+
+  it("any other error stays the failure of the build", async () => {
+    const { evidence, builds, refused } = await verified("unknown identifier 'x'")
+    expect(refused).toEqual([])
+    expect(builds).toHaveLength(1)
+    expect(evidence.steps[2]!.status).toBe("fail")
+    expect(evidence.steps[2]!.failures[0]!.message).toBe("unknown identifier 'x'")
+  })
+})
+
 /* T-PIPE-08: two behaviours of runVerifyPipeline that no test failed for
  * (the T-PIPE-04 reviewer's survivors M1 and M6). An in-memory toolchain, no
  * Lean; the extraction and translation steps are fixed values (the seam is the
@@ -606,7 +653,7 @@ const withFixedFront = (base: VerifyTarget, over: Partial<VerifyTarget>): Verify
   ...base,
   translateNeedsExtract: false,
   extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
-  translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map() }),
+  translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
   ...over,
 })
 

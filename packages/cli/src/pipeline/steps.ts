@@ -27,6 +27,8 @@ export interface StepOutcome<T> {
   readonly detail: string
   readonly failures: readonly ReportFailure[]
   readonly value: T | null
+  /** Of a failed build: what Lean gave up on, by TSIR id, with its message (T-P6-448). The steps go on without it. */
+  readonly gaveUp?: ReadonlyMap<string, string>
 }
 
 export function step<T = never>(name: StepName, status: StepStatus, detail: string, failures: readonly ReportFailure[] = [], value: T | null = null): StepOutcome<T> {
@@ -41,8 +43,8 @@ export interface StepPlan<X, T, B> {
   /** Whether translation consumes extraction's output (a project) or committed goldens (the corpus). */
   readonly translateNeedsExtract: boolean
   extract(): Promise<StepOutcome<X>>
-  /** `null` when extraction produced nothing. */
-  translate(extracted: X | null): StepOutcome<T>
+  /** `null` when extraction produced nothing. `gaveUp`: what is left out, for Lean gave up on it. */
+  translate(extracted: X | null, gaveUp: ReadonlyMap<string, string>): StepOutcome<T>
   /** Steps 3-5 on a translation that produced a value. Asynchronous when it waits on `lake` without blocking the event
    * loop (so a signal is handled while it runs, T-RUN-13). */
   build(translated: T): StepOutcome<B> | Promise<StepOutcome<B>>
@@ -62,12 +64,16 @@ export interface StepPlan<X, T, B> {
  *   complete); the corpus says it has no decodable TSIR.
  * - audit and theorems: skipped when the build did not pass.
  *
+ * A build that names what Lean gave up on is no answer yet: the program is translated and built once more without it, as often as
+ * the build names something new.
+ *
  * Returns exactly five outcomes, in step order. */
 export async function runSteps<X, T, B>(plan: StepPlan<X, T, B>): Promise<readonly [StepOutcome<X>, StepOutcome<T>, StepOutcome<B>, StepOutcome<unknown>, StepOutcome<unknown>]> {
   const extracted = await plan.extract()
   const refused = plan.translateNeedsExtract && extracted.value === null
-  const translated: StepOutcome<T> = refused ? skipped("translate", "the project was refused, so it has no TSIR") : plan.translate(extracted.value)
-  const translation = translated.value
+  const gaveUp = new Map<string, string>()
+  let translated: StepOutcome<T> = refused ? skipped("translate", "the project was refused, so it has no TSIR") : plan.translate(extracted.value, gaveUp)
+  let translation = translated.value
   if (translation === null) {
     const why = plan.translateNeedsExtract ? (extracted.value === null ? "the project was refused" : "the translation did not complete") : null
     return [
@@ -78,7 +84,15 @@ export async function runSteps<X, T, B>(plan: StepPlan<X, T, B>): Promise<readon
       skipped("theorems", why ?? "the build did not pass, so no theorem can be read from the environment"),
     ]
   }
-  const built = await plan.build(translation)
+  let built = await plan.build(translation)
+  while ([...(built.gaveUp ?? [])].some(([id]) => !gaveUp.has(id))) {
+    for (const [id, said] of built.gaveUp!) gaveUp.set(id, said)
+    const without = plan.translate(extracted.value, gaveUp)
+    if (without.value === null) break
+    translated = without
+    translation = without.value
+    built = await plan.build(translation)
+  }
   if (built.status !== "pass" || built.value === null) {
     return [extracted, translated, built, skipped("audit", "the build did not pass"), skipped("theorems", "the build did not pass, so no theorem can be read from the environment")]
   }

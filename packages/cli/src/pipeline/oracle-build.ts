@@ -2,15 +2,18 @@ import { rmSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { dropCompileCache } from "@ts-lean/drt"
 import type { OracleCommand } from "@ts-lean/drt"
+import { declarationsAt } from "@ts-lean/translate"
 import type { Translation } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { writeLeanTree } from "../corpus.ts"
 import { prepareWorkspace, readLakefile } from "../lean/index.ts"
 import { failureOf, translating } from "./defects.ts"
 import type { LeanToolchain } from "../lean/index.ts"
+import { gaveUpIn } from "./locate.ts"
 import { boundedToolchain, buildOracle, buildOracleAsync, isOracleCommand, noRepositoryReason, toolchainProblem } from "./drt-corpus.ts"
-import type { OracleBuildOptions } from "./drt-corpus.ts"
+import type { GaveUp, OracleBuildOptions } from "./drt-corpus.ts"
 import { PROJECT_LEAN_ROOT } from "./layout.ts"
+import type { StepOutcome } from "./steps.ts"
 
 /** The oracle of an analyzed program (D-06 Decision 6, D-07 Decision 2): the program's own translation, the
  * `tsl-oracle` executable the translator generates for it, built in a generated Lake workspace through the Lean
@@ -33,8 +36,9 @@ export const unavailableBecause = (lines: readonly string[]): { readonly unavail
 })
 
 /** Translates `program` (as ONE program, under {@link PROJECT_LEAN_ROOT}), writes the module and oracle files into
- * `dir` and prepares `dir` as a generated workspace with a `tsl-oracle` executable stanza: why there is no oracle yet, or `null`. */
-function prepareProgramOracle(program: OracleProgram, dir: string): { readonly unavailable: string } | null {
+ * `dir` and prepares `dir` as a generated workspace with a `tsl-oracle` executable stanza: why there is no oracle yet, or how to
+ * read from a failed build what Lean gave up on. `without`: what it gave up on before, left out. */
+function prepareProgramOracle(program: OracleProgram, dir: string, without: ReadonlyMap<string, string>): { readonly unavailable: string } | { readonly gaveUp: GaveUp } {
   let packageName: string | null
   let hasTsLean: boolean
   try {
@@ -48,7 +52,7 @@ function prepareProgramOracle(program: OracleProgram, dir: string): { readonly u
   const root = PROJECT_LEAN_ROOT
   let translation: Translation
   try {
-    translation = translating(program.modules, { root })
+    translation = translating(program.modules, { root, gaveUp: without })
   } catch (error) {
     // The command says it and ends with its own code (`failingOnDefects`); here it is the reason of each side that Lean does not answer.
     return unavailableBecause([failureOf(error).message])
@@ -59,11 +63,26 @@ function prepareProgramOracle(program: OracleProgram, dir: string): { readonly u
   const problem = prepareWorkspace(dir, { repository: program.repository, packageName, root, proofs: null, oracle: { exe: "tsl-oracle", root: `${root}.Oracle` } })
   if (problem !== null) return unavailableBecause([problem.problem])
   try {
-    writeLeanTree(dir, files, root)
+    writeLeanTree(dir, translation.files, root)
   } catch (error) {
     return unavailableBecause([error instanceof Error ? error.message : String(error)])
   }
-  return null
+  return { gaveUp: (build) => gaveUpIn(build, root, (file, line) => declarationsAt(translation, file, line)) }
+}
+
+/** The builds of a program's oracle, each without what Lean gave up on in the one before (T-P6-448): `build` runs one. It ends, for
+ * every further build leaves out a declaration more. */
+function* oracleBuilds(program: OracleProgram, dir: string): Generator<GaveUp, OracleCommand | { readonly unavailable: string }, OracleCommand | StepOutcome<never>> {
+  const without = new Map<string, string>()
+  for (;;) {
+    const prepared = prepareProgramOracle(program, dir, without)
+    if ("unavailable" in prepared) return prepared
+    const built = yield prepared.gaveUp
+    if (isOracleCommand(built)) return built
+    const more = [...(built.gaveUp ?? [])].filter(([id]) => !without.has(id))
+    if (more.length === 0) return unavailableBecause(built.detail.split("\n"))
+    for (const [id, said] of more) without.set(id, said)
+  }
 }
 
 /** Translates `program` (as ONE program, under {@link PROJECT_LEAN_ROOT}), writes the module and oracle files into
@@ -73,21 +92,19 @@ function prepareProgramOracle(program: OracleProgram, dir: string): { readonly u
  * build that fails, with its first error). A failing build is data, never a throw; only an error that is none of
  * these (a bug in the adapter) propagates. `dir` is the caller's: it is not removed here. */
 export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, dir: string): OracleCommand | { readonly unavailable: string } {
-  const unavailable = prepareProgramOracle(program, dir)
-  if (unavailable !== null) return unavailable
-  const built = buildOracle(tc, dir)
-  if (isOracleCommand(built)) return built
-  return unavailableBecause(built.detail.split("\n"))
+  const builds = oracleBuilds(program, dir)
+  let next = builds.next()
+  while (next.done !== true) next = builds.next(buildOracle(tc, dir, next.value))
+  return next.value
 }
 
 /** {@link buildProgramOracle} that does not block the event loop (`analyze`'s way: a signal interrupts it, and
  * `signal` stops the build). An interrupted build rejects. */
 export async function buildProgramOracleAsync(tc: LeanToolchain, program: OracleProgram, dir: string, options: { readonly signal?: AbortSignal } = {}): Promise<OracleCommand | { readonly unavailable: string }> {
-  const unavailable = prepareProgramOracle(program, dir)
-  if (unavailable !== null) return unavailable
-  const built = await buildOracleAsync(tc, dir, options)
-  if (isOracleCommand(built)) return built
-  return unavailableBecause(built.detail.split("\n"))
+  const builds = oracleBuilds(program, dir)
+  let next = builds.next()
+  while (next.done !== true) next = builds.next(await buildOracleAsync(tc, dir, options, next.value))
+  return next.value
 }
 
 /** {@link buildProgramOracle} through the real toolchain (`lake`, found as everywhere else), bounded

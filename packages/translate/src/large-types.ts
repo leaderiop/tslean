@@ -7,15 +7,21 @@ import type { TypeDecls } from "./types.ts"
  * next one twice, costs 2^n steps though its text has n lines. It stops at the name of a type without parameters, so a record, a union and
  * an enum count once. Lean's elaborator does not write types out. */
 
-/** How many parts of one type Lean's compiler gets to write out.
+/** How many parts of one type Lean's compiler is asked to write out. Over it no program builds, wherever the type stands; under it Lean
+ * decides, and what it gives up on is left out by name (`gave-up.ts`).
  *
- * Measured on Lean 4.34 with `def f (x : T) : T := x`, for chains of pairs, triples, tuples of five, lists and options of pairs: it builds
- * all up to 1,062,881 parts (12 levels of triples, 10 s) and none from 1,179,646 on (lists of pairs), where it is past the heartbeats of a
- * declaration (`maxHeartbeats`, 200000). Those count its work and not the time, so the limit is the same on every machine. The time to that
- * error doubles with each level: 10 s at 20 levels of pairs, 2 minutes at 24, and 30 did not end in 4 minutes, with 5.4 GB. The limit is the
- * smallest size that failed, less one: nothing that Lean builds is refused. A chain of function types fails from 524,287 parts on; between
- * the two it is Lean that says so, at the declaration. */
-export const TYPE_TREE_LIMIT = 1_179_645
+ * Measured on Lean 4.34.0 with the text that the translator emits: the parts of the largest type that builds, and of the smallest that
+ * does not (`(deterministic) timeout`, the heartbeats of a declaration: they count its work and not the time, so every machine agrees):
+ *
+ *     where the type stands   pairs                    functions
+ *     a parameter             1,572,863 / 2,097,151    131,072 / 262,144
+ *     a list as a parameter   1,179,647 / 1,572,863    131,072 / 262,144
+ *     a field of a record       589,823 / 1,048,575    131,072 / 262,144
+ *     parameter and result      589,823 / 1,048,575     65,536 / 131,072
+ *
+ * The limit is the smallest size that fails in every place, less one: nothing that Lean builds is refused. The time to Lean's error
+ * doubles with each level: some 15 s at the limit, 2 minutes at 24 levels of pairs, and 30 did not end in 4 minutes, with 5.4 GB. */
+export const TYPE_TREE_LIMIT = 2_097_150
 
 /** The check: another `limit` is the tests' control. */
 export const typeTree = { limit: TYPE_TREE_LIMIT }
@@ -27,10 +33,11 @@ class LargeTypes {
   readonly #sizes = new Map<TsirType, number>()
   readonly #large = new Map<string, string>()
 
-  constructor(decls: TypeDecls) {
+  constructor(decls: TypeDecls, gaveUp: ReadonlyMap<string, string>) {
     this.#decls = decls
     for (const [id, decl] of decls) {
-      const why = this.#own(decl)
+      const said = gaveUp.get(id)
+      const why = said === undefined ? this.#own(decl) : gaveUpOn(said)
       if (why !== undefined) this.#large.set(id, why)
     }
     const next = (id: string): readonly string[] => declEdges(decls.get(id)!).map((edge) => edge.id)
@@ -109,8 +116,16 @@ const programs = new WeakMap<TypeDecls, LargeTypes>()
 
 function largeTypes(decls: TypeDecls): LargeTypes {
   let known = programs.get(decls)
-  if (known === undefined) programs.set(decls, (known = new LargeTypes(decls)))
+  if (known === undefined) programs.set(decls, (known = new LargeTypes(decls, new Map())))
   return known
+}
+
+/** Why a declaration that Lean gave up on is not emitted; `said` is Lean's own message. */
+export const gaveUpOn = (said: string): string => `is one that Lean gave up on (${said}): it is left out, with what uses it, so that the others keep their answers; make its types smaller`
+
+/** Takes the types of `decls` that `gaveUp` names for types with no Lean emission. Before anything asks about a type of `decls`. */
+export function withoutTypes(decls: TypeDecls, gaveUp: ReadonlyMap<string, string>): void {
+  programs.set(decls, new LargeTypes(decls, gaveUp))
 }
 
 /** Why the type declaration `id` of `decls` has no emission: it holds a type over the limit, itself or in a declaration it mentions. */

@@ -126,7 +126,7 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
   it("the corpus fails its translation step for the defect itself, beside the stale files", async () => {
     const target = corpusTarget(REPO, { lakeRoot: REPO, proofs: "TsLeanProofs" })
     let step: ReturnType<typeof target.translate> | undefined
-    await met(EQ, async () => ((step = target.translate(null)), 0))
+    await met(EQ, async () => ((step = target.translate(null, new Map())), 0))
     expect(step!.status).toBe("fail")
     expect(step!.failures.at(-1)).toMatchObject({ message: said(EQ), ts: [{ decl: EQ, file: expect.stringMatching(/apps\/matcher-union\.ts$/) }] })
   })
@@ -190,7 +190,7 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
     it("verify of the corpus", async () => {
       const target = corpusTarget(REPO, { lakeRoot: REPO, proofs: "TsLeanProofs" })
       let step: ReturnType<typeof target.translate> | undefined
-      await met(where(inCorpus()), async () => ((step = target.translate(null)), 0))
+      await met(where(inCorpus()), async () => ((step = target.translate(null, new Map())), 0))
       expect(step).toMatchObject({ status: "fail", detail: expect.stringMatching(/^ts-lean internal error: .*TypeError: planted$/) })
     })
 

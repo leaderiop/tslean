@@ -228,7 +228,7 @@ describe("runVerifyPipeline: the build of the generated library decides, and onl
   /** The committed corpus' translation, and a Lake root of its own for the proofs: two builds. */
   const setting = () => {
     const base = corpusTarget(REPO, { lakeRoot: "/proofs", proofs: "Proofs" })
-    const translated = base.translate(null) as StepOutcome<TranslatedLean>
+    const translated = base.translate(null, new Map()) as StepOutcome<TranslatedLean>
     const target: VerifyTarget = { ...base, extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }), translate: () => translated }
     const leaf = [...translated.value!.leanImports.keys()].find((m) => m.startsWith("TsLeanCorpus.Apps.") && ![...translated.value!.leanImports.values()].some((i) => i.includes(m)))!
     return { target, translated: translated.value!, leaf }

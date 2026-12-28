@@ -135,6 +135,38 @@ describe("buildProgramOracle through the recorded toolchain (no Lean)", () => {
     expect(built).toEqual({ unavailable: "oracle unavailable: lake build tsl-oracle failed (exit 1): - error: TsLeanProject/Src/B.lean:7:3: unknown identifier 'x'" })
   })
 
+  it("what Lean gave up on is left out and the oracle is built without it; the same answer twice ends it (T-P6-448)", () => {
+    const repository = fakeRepository()
+    /** A Lean that gives up at the body of `twice`, `times` times. */
+    const giving = (dir: string, times: number): { readonly tc: LeanToolchain; readonly builds: string[] } => {
+      const builds: string[] = []
+      return {
+        builds,
+        tc: {
+          ...recorded(dir, []).tc,
+          version: () => VERSION,
+          build: () => {
+            builds.push(readFileSync(join(dir, "TsLeanProject/Src/B.lean"), "utf8"))
+            return builds.length > times ? RUN_OK : {
+              exit: 1,
+              diagnostics: [{ file: "TsLeanProject/Src/B.lean", line: 1 + builds[0]!.split("\n").findIndex((l) => l.startsWith("def twice ")), column: 4, severity: "error", message: "(deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached" }],
+              lines: [],
+            }
+          },
+        },
+      }
+    }
+    const dir = temp()
+    const once = giving(dir, 1)
+    expect(buildProgramOracle(once.tc, { modules, repository }, dir)).toMatchObject({ command: join(dir, ".lake/build/bin/tsl-oracle") })
+    expect(once.builds).toHaveLength(2)
+    expect(once.builds[1]).toMatch(/^-- TSL-E500: function twice: is one that Lean gave up on /m)
+    const other = temp()
+    const ever = giving(other, 99)
+    expect(buildProgramOracle(ever.tc, { modules, repository }, other)).toMatchObject({ unavailable: expect.stringContaining("timeout at `whnf`") })
+    expect(ever.builds).toHaveLength(2)
+  })
+
   it("a toolchain that is not the pinned Lean is `unavailable` with the mismatch, and nothing is built", () => {
     const repository = fakeRepository()
     const dir = temp()

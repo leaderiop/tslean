@@ -9,6 +9,7 @@ import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
 import { atHeldTypes } from "./held-types.ts"
 import { atKnownVoids } from "./void-values.ts"
+import { gaveUpOn, withoutTypes } from "./large-types.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
@@ -41,6 +42,9 @@ export interface TranslateOptions {
   /** The root namespace of the generated Lean (`<Root>.<M>`, `<Root>.External`, …). Default {@link DEFAULT_LEAN_ROOT};
    * an invalid root throws (`leanRootProblem`). */
   readonly root?: string
+  /** What Lean gave up on when an earlier translation of these modules was built, by TSIR id, with Lean's message: refused
+   * (`TSL-E500`), with what uses it (T-P6-448, `gave-up.ts`). */
+  readonly gaveUp?: ReadonlyMap<string, string>
 }
 
 /** A refusal of the project as a whole: its Lean layout cannot hold the modules (`TSL-E510`, `LeanNames.layoutProblems`),
@@ -285,7 +289,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   const known = new Map<string, Defect>()
   for (;;) {
     try {
-      return translateHeld(held, root, known)
+      return translateHeld(held, root, known, options.gaveUp ?? new Map())
     } catch (error) {
       if (!(error instanceof DefectFound)) throw error
       defectLog.push(error.defect)
@@ -297,8 +301,9 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   }
 }
 
-function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known: ReadonlyMap<string, Defect>): Translation {
+function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known: ReadonlyMap<string, Defect>, gaveUp: ReadonlyMap<string, string>): Translation {
   const program = indexProgram(held.modules)
+  withoutTypes(program.facts.types, gaveUp)
   // Throws when `root` cannot be a root namespace.
   const lean = leanNames(program, root)
   const structural = lean.layoutProblems()
@@ -315,7 +320,11 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
     const emission = emitModule(module, program, lean, flowContext, known)
     emissions.set(module.path, emission)
     for (const table of [emission.constants, emission.functions]) {
-      for (const [id, tried] of table) if ("refusal" in tried) local.set(id, tried.refusal)
+      for (const [id, tried] of table) {
+        const said = gaveUp.get(id)
+        if ("refusal" in tried) local.set(id, tried.refusal)
+        else if (said !== undefined) local.set(id, { code: "TSL-E500", detail: gaveUpOn(said) })
+      }
     }
   }
   const emitted = new Map([...emissions.values()].flatMap((emission) => [...emission.functions].flatMap(([id, tried]) => ("emitted" in tried ? [[id, tried.emitted] as const] : []))))

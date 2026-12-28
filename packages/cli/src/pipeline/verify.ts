@@ -7,7 +7,7 @@ import { LeanToolchainError, LeanToolchainTimeout, compiledPackages } from "../l
 import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, workspaceMarks } from "../lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
-import { byString, entryOf, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
+import { byString, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
 import { runSteps, step } from "./steps.ts"
@@ -147,13 +147,14 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   const steps = await runSteps<ExtractedTsir, TranslatedLean, Built>({
     translateNeedsExtract: target.translateNeedsExtract,
     extract: () => target.extract(),
-    translate: (extracted) => target.translate(extracted),
+    translate: (extracted, gaveUp) => target.translate(extracted, gaveUp),
     // 3. build.
     async build(translated) {
       index = indexMaps(translated.maps, translated.leanModules)
       const problem = target.prepare()
       if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
       const failures: ReportFailure[] = []
+      const gaveUp = new Map<string, string>()
       const graph = translated.leanImports
       // Before `workspaceMarks`: Lake writes a manifest that is missing when it is asked for the folders, and later that would be a change.
       if (target.usersWorkspaceBeside !== null) {
@@ -169,6 +170,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const failed = (run: LeanRun, cwd: string): void => {
         const known = new Set(failures.map((f) => JSON.stringify(f)))
         pushAll(failures, lakeFailures(run, cwd, index, layout).filter((f) => !known.has(JSON.stringify(f))))
+        if (translated.declarationsAt !== null) for (const [id, said] of gaveUpIn(run, layout.leanRoot, translated.declarationsAt)) gaveUp.set(id, said)
       }
       /** `lake build`, or `null` when it gave no answer (then a failure of the step). */
       const built = async (cwd: string, targets: readonly string[]): Promise<LeanRun | null> => {
@@ -192,6 +194,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       }
       const passed = failures.length === 0
       const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`
+      if (gaveUp.size > 0) return { ...step<Built>("build", "fail", detail, failures), gaveUp }
       if (!passed) {
         const ok = [...translated.leanModules.values()].filter((name) => modulesBuilt?.get(name) === "built")
         if (ok.length === 0) return step("build", "fail", detail, failures)
