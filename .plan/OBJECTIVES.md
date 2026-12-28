@@ -54,6 +54,9 @@ Cases:
 - T-P6-468 — One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`
 - T-P6-533 — A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted (after T-P6-490)
 - T-P6-539 — `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it (after T-P6-522)
+- T-P6-547 — A source that comes in through a project reference is checked by nobody: `const n: number = "x" as string` in it is extracted (after T-P6-542)
+- T-P6-548 — One file reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node, so a write through the other path is missed (after T-P6-547)
+- T-P6-549 — An import that TypeScript and Node resolve to different files gives a result about a file that does not run: `types` in `imports`, `customConditions`, `moduleSuffixes`, `paths` (after T-P6-547)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export const T: readonly [number, number] = [1, 1]` has an entry `a:unwritten.T.1` it does not need (T-P6-302): the TSIR records `readonly: false` for every tuple (EL-COMP-005), so each counts as one that can be written. Not false, one assumption too many.

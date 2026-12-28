@@ -1,0 +1,65 @@
+---
+id: T-P6-549
+title: "An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-547, T-P6-542]
+human_gate: null
+touches:
+  - "packages/front/src/project.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/compiler-options.ts"
+  - "packages/front/test/resolved-files.test.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
+kpis: [TSL-S2]
+adrs: [ADR-EL-006]
+evidence: []
+ccr: null
+---
+
+# T-P6-549 — The file that Node loads is the file that was read
+
+> **Filed 2026-12-28T18:38Z under PROTOCOL §16** by obj-O6, a slice of O1, on the coordinator's order. Found in the review of T-P6-542; seen on main at 4efecc34c. Built by a23725fad9c9aea9e in the order T-P6-547, T-P6-548, T-P6-549; reviewed by obj-O6.
+
+## Goal
+A result is about the file that runs, or the report names the import where it may not be.
+
+## Why
+`v1.ts` holds `export const v = (): number => 1`, `v2.ts` the same with 2, and `a.ts` is `import { v } from "…"`, `export const f = (): number => v()`. In each row `f` is extracted with 1, and Node gives 2.
+
+| how | needs an option |
+| --- | --- |
+| `"imports": { "#v": { "types": "./v1.ts", "default": "./v2.ts" } }` in package.json | none |
+| `"imports": { "#v": { "dev": "./v1.ts", "default": "./v2.ts" } }` | `customConditions: ["dev"]` |
+| `v.ts` (2) beside `v.x.ts` (1) | `moduleSuffixes: [".x", ""]` |
+| a package `p` that is installed (2), and a file of the project | `paths: { "p": ["./v1.ts"] }` |
+| `v.ts` (1) beside `v.js` (2), `import "./v.js"` | none; TypeScript means the compiled `v.ts`, so this one may be right as it is |
+
+The specification says with T-P6-542 that a result is about the files that the checker found. Whoever reads the report does not see that.
+
+## Proposal to start from
+For each import between files of the project, compare the file that the checker found with the one that Node would load. They agree: nothing. They differ, or Node finds none: an entry in the report names the import and both files, on what rests on it. One rule for all forms, by what is found and not by which option is set.
+
+## Instructions
+1. Red first: the rows above, compared with Node.
+2. Decide by examples where an entry is enough and where the project is refused. `paths` is common in real projects (`@/*` in Next projects) and Node finds nothing there, because a bundler resolves it: that must stay accepted, with an entry that is short and stands once.
+3. How Node resolves is asked of Node or of one place in the code that rows compare with Node, not written down a second time from memory. No code of the project runs for it.
+4. `import`, `export … from`, `import()`, a side-effect import and `require` of a text that is written there.
+5. The same source under two names is T-P6-548. A file that is missing with `noUncheckedSideEffectImports: false` (`import "./gone.ts"`) is the case "Node finds none".
+6. Name this task's rule in the classes of `paths`, `rootDirs`, `moduleSuffixes`, `customConditions` and `resolvePackageJsonImports` in `compiler-options.ts`.
+
+## Acceptance criteria
+- [ ] No row gives a result about another file than Node runs without an entry or a refusal
+- [ ] `paths` for files of the project: accepted, one entry; the number of entries on our fixtures, the libraries and `examples/nextjs-newsroom` of qadi (a copy, `allowJs` off) in the handoff
+- [ ] `./v.js` for `./v.ts`, with no `v.js` there: no entry
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

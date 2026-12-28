@@ -1,0 +1,67 @@
+---
+id: T-P6-548
+title: "One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-547]
+human_gate: null
+touches:
+  - "packages/front/src/project.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/compiler-options.ts"
+  - "packages/front/test/linked-files.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+kpis: [TSL-S2]
+adrs: [ADR-EL-006]
+evidence: []
+ccr: null
+---
+
+# T-P6-548 — One file has one state
+
+> **Filed 2026-12-28T18:38Z under PROTOCOL §16** by obj-O6, a slice of O1, on the coordinator's order. Found in the review of T-P6-542; seen on main at 4efecc34c. Built by a23725fad9c9aea9e in the order T-P6-547, T-P6-548, T-P6-549; reviewed by obj-O6.
+
+## Goal
+What a program writes to a file through one path is seen by whoever reads it through another.
+
+## Why
+```ts
+// s.ts
+export const S: { v: number } = { v: 1 }
+export const read = (): number => S.v
+// l.ts is a symlink to s.ts
+// a.ts
+import { S } from "./l.ts"
+import { read } from "./s.ts"
+S.v = 2
+export const f = (): number => read()
+```
+`f` and `s.ts#read` are extracted with 1, and Node gives 2: Node goes by the real path, so there is one module with one `S`. The checker keeps `l.ts` and `s.ts` apart, and only `l.ts#S` is refused.
+
+| form | today |
+| --- | --- |
+| `l.ts` a symlink to `s.ts`, only `a.ts` named in `files` | `s.ts#read` extracted; `a:unwritten.S.1` stands, but it speaks of code outside the program |
+| the same with `l.ts` and `s.ts` named in `files` too | extracted, and there is no such entry at all |
+| a folder `l` that links to `s`, and `./l/s.ts` beside `./s/s.ts` | as the first |
+| `node_modules/pk` linked to `../pk`, and `./pk/s.ts` | right with `preserveSymlinks` off (TSL-E217), wrong with it on |
+
+## Instructions
+1. Red first: the four rows, compared with Node.
+2. One rule by the real path of the files that the program holds, with no list of forms. Decide with examples between refusing a program that holds one real file twice, and treating the two as one. The second is right only if state, identity of classes (`instanceof`) and what is exported are all one; if that cannot be shown, refuse and name both paths.
+3. Look at hard links, at a repository root that is a link itself, and at a file system that does not tell `S.ts` from `s.ts`. Try what Node does with each before a rule says it.
+4. `preserveSymlinks`: Node has a switch of the same name that is off by default. The class of the option in `compiler-options.ts` (T-P6-542) says what is decided.
+
+## Acceptance criteria
+- [ ] No row gives a result that Node does not give
+- [ ] A linked package of a workspace, used through one path only, is extracted as before
+- [ ] How many of our fixture projects and libraries hold one real file twice: counted, in the handoff
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
