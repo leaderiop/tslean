@@ -3,7 +3,7 @@ id: T-P6-508
 title: "main is red: a check that looks for started programs does not see the helper of the tests"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T12:34Z
 size: S
@@ -43,3 +43,14 @@ The checks that look for a started program in the text of a file share one list 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T12:37Z · obj-O7-rev-421 · claimed → review (branch tsl/T-P6-508-starters, code 9fcc69f4e, equal to the approved 5029763c8)
+- Did: `scripts/lib/command-starters.mjs` lists the functions of `node:child_process` and of `tests/support/run-command.mjs` that start a program. The guard of T-P6-483, the seam check and the row of `tests/run-check.test.ts` use it.
+- For Stryker that row has no condition on the starter any more: no test file has the text of its command and does not start it. For `scripts/drt-mutation.mjs` it has one, since other tests import that script for its functions.
+- The seam check did not see `lake` started through `runCommand` or `outputOf`. It does now, and finds none in the repository.
+- A row compares the list with what the two modules have. Three mutants by hand, all killed: without `outputOf`, without `fork`, and with the helper's module not recognised.
+- The 24 test files that read other test files, on 5029763c8 at weight 5: 1,535 passed. Which they are comes from what the recorded runs looked at, and from reading.
+- T-P6-428 changes an import line of `scripts/check-lean-seam.mjs` beside mine; a6787355dd8cca3ec settles that in the next gate.
+- Not run: `pnpm check` (the gate and the sentinel, PROTOCOL §9.2).
+- Regenerated artifacts: none
+- Open: the gate does not start a test that reads others by a glob when one of those changes: T-P6-494.
