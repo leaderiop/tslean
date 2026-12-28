@@ -85,6 +85,7 @@ export function sampleLoad(read = () => os.loadavg()[0], everyMs = SAMPLE_MS) {
   const take = () => samples.push({ at: Date.now(), load: read() })
   take()
   const timer = setInterval(take, everyMs)
+  timer.unref() // a caller that fails before `stop` can end
   return { samples, stop: () => clearInterval(timer) }
 }
 

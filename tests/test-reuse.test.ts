@@ -311,6 +311,60 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(await fewer.settle(green({ [LEAF]: { counts: { passed: 0, failed: 0, skipped: 1 } } }), { excused: true }), "the load explains a red test, not a missing one").toHaveLength(1)
   })
 
+  describe("a red file with a record is judged by its own second run, whatever else was red (T-P6-524)", () => {
+    const BUSY = MAX_START_LOAD + 0.1
+    const RED = { green: false, counts: { passed: 0, failed: 1, skipped: 0 } }
+    /** The whole run is over, LEAF was red in it, and another file was red for a real reason; `edit` is what differs when LEAF runs again. */
+    const judged = async ({ load = BUSY as number, during = undefined as [number, number] | undefined, leaf = RED as Parameters<typeof green>[0][string] | null, edit = () => {} }) => {
+      await recorded()
+      const whole = await start({ fresh: "--fresh", loadNow: () => load })
+      const now = Date.now()
+      edit()
+      const results = green({ [LEAF]: leaf === null ? undefined : { ...leaf, during: during ?? [now, now + 1] }, [GIT]: RED })
+      return whole.settle(results)
+    }
+
+    it("red under load, green again with the counts of the record: no difference, named, and the record stays", async () => {
+      expect(await judged({})).toEqual([])
+      expect(out).toContainEqual(expect.stringMatching(/^test-reuse: NO DIFFERENCE, red under load .*leaf\.test\.ts: recorded 1 passed at [0-9a-f]+, now 0 passed, 1 failed; again alone green \(1 passed\); the load was 24\.1 or more while it ran, the guard is 24$/))
+      expect(out).toContain("test-reuse: 4 records would have been used, 0 of them wrong")
+      expect(offReason(store)).toBeNull()
+      expect(readRecord(store, LEAF)).not.toBeNull()
+    })
+    it("two such files are two judgements: the wrong record alone is dropped, and turns the reuse off", async () => {
+      await recorded()
+      const whole = await start({ fresh: "--fresh", loadNow: () => BUSY })
+      const during = [Date.now(), Date.now() + 1]
+      put("packages/p/test/fixtures/in.json", "8\n")
+      const problems = await whole.settle(green({ [LEAF]: { ...RED, during }, [DATA]: { ...RED, during } }))
+      expect(problems).toEqual([expect.stringContaining(`${DATA}: recorded 1 passed`)])
+      expect(offReason(store)).not.toContain(LEAF)
+      expect(readRecord(store, LEAF)).not.toBeNull()
+      expect(readRecord(store, DATA)).toBeNull()
+    })
+    it.each<readonly [string, Parameters<typeof judged>[0], string]>([
+      ["red again", { edit: () => put("packages/p/src/deep.ts", "export const deep = 8\n") }, "again alone red (0 passed, 1 failed)"],
+      ["green again with another number of tests", { edit: () => put(LEAF, `${readFileSync(path.join(root, LEAF), "utf8")}\nit("one more", () => {})\n`) }, "again alone green (2 passed)"],
+      ["that has no second result", { edit: () => put(LEAF, "throw new Error()\n") }, "again alone red"],
+      ["green again only at a second try", { edit: () => put(LEAF, 'import { expect, it } from "vitest"\nlet tries = 0\nit("t", { retry: 1 }, () => { tries += 1; expect(tries).toBe(2) })\n') }, "again alone green (1 passed)"],
+      ["red on a machine that was not overloaded", { load: MAX_START_LOAD }, "again alone green (1 passed)"],
+      ["red at an unknown time", { during: [Number.NaN, Number.NaN] }, "again alone green (1 passed)"],
+      ["red before the load was known", { during: [1, 2] }, "again alone green (1 passed)"],
+      ["green under load with another number of tests", { leaf: { green: true, counts: { passed: 2, failed: 0, skipped: 0 } } }, "again alone green (1 passed)"],
+      ["that did not run", { leaf: null }, "again alone green (1 passed)"],
+    ])("a file %s turns the reuse off", async (_, how, again) => {
+      expect(await judged(how)).toEqual([expect.stringMatching(/^A RECORD WAS WRONG/)])
+      expect(offReason(store)).toContain(`${LEAF}: recorded 1 passed`)
+      expect(offReason(store)).toContain(again)
+      expect(readRecord(store, LEAF)).toBeNull()
+    })
+    it("the times come from the report of vitest, and only of a file with a red test: for another it gives the start of the run", () => {
+      const outside = { name: "/r/b.test.ts", status: "failed", assertionResults: [{ status: "pending" }], startTime: 5, endTime: 5 }
+      expect(resultsOf({ testResults: [outside] }, "/r").get("b.test.ts")).toEqual({ green: false, counts: { passed: 0, failed: 0, skipped: 1 } })
+      expect(resultsOf({ testResults: [{ name: "/r/a.test.ts", status: "failed", assertionResults: [{ status: "failed" }], startTime: 5, endTime: 9 }] }, "/r").get("a.test.ts")).toEqual({ green: false, counts: { passed: 0, failed: 1, skipped: 0 }, during: [5, 9] })
+    })
+  })
+
   it("a check removes the records that are too old", async () => {
     const old = path.join(store, "packages__p__test__gone.test.ts", "x.json")
     mkdirSync(path.dirname(old), { recursive: true })

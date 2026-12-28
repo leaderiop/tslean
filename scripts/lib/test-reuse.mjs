@@ -21,7 +21,10 @@
  * check of a commit of main after `DAILY_MS`. Then `FRESH_TESTS` is set too, so that no test takes an answer that was made before. That run is the test of the reuse itself: it finds what no list holds, as what one test
  * file leaves for another in the memory of a shared worker (`isolate: false`; T-P6-379 removed the cases that were known). Every
  * file whose record would have been used must be green with the same number of tests. When one is not, the reuse is
- * turned off for the machine (`<records>/OFF`) and the check is red, until somebody has looked:
+ * turned off for the machine (`<records>/OFF`) and the check is red, until somebody has looked. Each file is judged by itself (T-P6-524): one that
+ * had a red test while the load was above the guard of the queue, and is green alone on the same tree with the counts of its record, is no wrong record,
+ * whatever else was red in that check. The check stays red for it all the same, unless scripts/lib/load-flakes.mjs explains every failure.
+ *
  * `node scripts/test-record.mjs on` turns it on again and drops the records.
  */
 import { spawnSync } from "node:child_process"
@@ -107,12 +110,15 @@ export function dailyReason({ root, directory, now = Date.now() }) {
   return directory !== null && offReason(directory) === null && isDue(directory, now) && isOfMain(root) ? ONCE_A_DAY : null
 }
 
-/** The files of a vitest JSON report: `Map<file, { green, counts }>`. */
+/**
+ * The files of a vitest JSON report: `Map<file, { green, counts, during? }>`. `during` is when the tests ran, of a file with a red test: for
+ * one that failed outside its tests the report gives the start of the whole run instead.
+ */
 export function resultsOf(report, root) {
-  return new Map(report.testResults.map(({ name, status, assertionResults }) => {
+  return new Map(report.testResults.map(({ name, status, assertionResults, startTime, endTime }) => {
     const counts = { passed: 0, failed: 0, skipped: 0 }
     for (const { status: each } of assertionResults) counts[each === "passed" || each === "failed" ? each : "skipped"] += 1
-    return [path.relative(root, name), { green: status === "passed", counts }]
+    return [path.relative(root, name), { green: status === "passed", counts, ...(counts.failed > 0 && startTime !== undefined ? { during: [startTime, endTime] } : {}) }]
   }))
 }
 
@@ -143,7 +149,7 @@ export async function eachOf(items, jobs, work) {
  * - `env`: the variables that run of vitest gets beside those of the caller;
  * - `reused`, `alone`: `Map<file, counts>` of the green files that vitest does not have to run;
  * - `settle(results, { excused })`: to call with what vitest did (`resultsOf`, or null when it left no report). `excused` says that
- *   every failure was a load flake. Resolves to the reasons why the check is red although its tests may be green.
+ *   every failure was a load flake, and each of these files was green again alone. Resolves to the reasons why the check is red although its tests may be green.
  *
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  */
@@ -177,7 +183,14 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
 
   const daily = ofMain && isDue(directory, now)
   if (fresh !== null || daily) {
+    const load = sampleLoad(loadNow)
+    /** The lowest load while the file ran, or null: an unknown load, or an unknown time, explains nothing. */
+    const lowestLoad = ({ during }) => {
+      const loads = loadsDuring(load.samples, during)
+      return loads.length > 0 ? Math.min(...loads) : null
+    }
     return everything(fresh ?? ONCE_A_DAY, FRESH_TESTS, async (results, { excused = false } = {}) => {
+      load.stop()
       if (results === null) return []
       const differences = []
       for (const [file, { record }] of known) {
@@ -190,7 +203,14 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
           continue
         }
         const again = await withScratch(root, () => runAlone({ root, file, settings: files.get(file), env: { ...env, ...FRESH_TESTS }, clock: false, signal }))
-        differences.push(`${what}; again alone ${again.green ? "green" : "red"}${again.counts === null ? "" : ` (${describe(again.counts)})`}`)
+        const both = `${what}; again alone ${again.green ? "green" : "red"}${again.counts === null ? "" : ` (${describe(again.counts)})`}`
+        // The record says what the file does with its inputs, and it did just that again. A test that is missing, or one more, no load explains.
+        const lowest = result === undefined || result.green ? null : lowestLoad(result)
+        if (lowest !== null && lowest > MAX_START_LOAD && again.green && again.retried === 0 && sameCounts(again.counts, record.counts)) {
+          log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${both}; the load was ${lowest.toFixed(1)} or more while it ran, the guard is ${MAX_START_LOAD}`)
+          continue
+        }
+        differences.push(both)
         dropRecord(directory, file)
       }
       log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)
