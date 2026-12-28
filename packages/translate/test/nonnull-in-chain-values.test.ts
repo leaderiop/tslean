@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { endGuard, ENDS, resultGuard, type TermOf, valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -16,94 +17,80 @@ const DIR = "packages/translate/test/fixtures/nonnull-in-chain/chains"
 const REL = `${DIR}/input.ts`
 const LOADS = `${DIR}/loads.ts`
 
-/** An argument, as Node takes it and as Lean does. */
-type Arg = readonly [node: unknown, lean: string]
-const NONE: Arg = [undefined, "none"]
-const some = ([node, lean]: Arg): Arg => [node, `(some ${lean})`]
-const num = (n: number): Arg => [n, `(.int ${n})`]
-const list = (items: readonly Arg[]): Arg => [items.map(([node]) => node), `[${items.map(([, lean]) => lean).join(", ")}]`]
-const c = (n: number): Arg => [{ c: n }, `{ c := .int ${n} }`]
-/** A record, its absent fields left out in Node and `none` in Lean. */
-const record = (fields: Readonly<Record<string, Arg>>): Arg => [
-  Object.fromEntries(Object.entries(fields).filter(([, [node]]) => node !== undefined).map(([name, [node]]) => [name, node])),
-  `{ ${Object.entries(fields).map(([name, [, lean]]) => `${name} := ${lean}`).join(", ")} }`,
-]
-const b = (own: Arg): Arg => record({ b: own, xs: list([c(5)]), s: ["ab", '(TsLean.JsString.ofString "ab")'], full: c(8) })
-const HAS = b(some(c(3)))
+/** The rows hold Node's values; the printer writes each as Lean takes it, by the type of the parameter. */
+const NONE = undefined
+const c = (n: number) => ({ c: n })
+/** A record, without its absent fields. */
+const record = (fields: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
+const b = (own: unknown) => record({ b: own, xs: [c(5)], s: "ab", full: c(8) })
+const HAS = b(c(3))
 const LACKS = b(NONE)
-const deep = (inner: Arg): Arg => record({ b: inner })
-const DEEP = deep(some(record({ c: some(record({ d: some(c(6)), e: num(7) })) })))
-const NO_B = deep(NONE)
-const NO_C = deep(some(record({ c: NONE })))
-const NO_D = deep(some(record({ c: some(record({ d: NONE, e: num(7) })) })))
-const KEYED: Arg = [new Map([["k", { c: 2 }]]), '(TsLean.JsMap.set TsLean.JsMap.empty (TsLean.JsKey.str (TsLean.JsString.ofString "k")) { c := .int 2 })']
-const PLAIN: Arg = [{ k: { c: 2 } }, KEYED[1]]
-const text = (s: string): Arg => [s, `(TsLean.JsString.ofString ${JSON.stringify(s)})`]
-const wide = (own: Readonly<Record<string, Arg>>): Arg => record({ t: NONE, u: NONE, d: NONE, ...own })
-const answers = (value: Arg): Arg => [() => value[0], `(fun _ => pure ${value[1]})`]
-const NULL: Arg = [null, "none"]
-const NULLISH: Arg = [null, "TsLean.Nilable.null"]
-
-const [YES, NO]: readonly [Arg, Arg] = [[true, "true"], [false, "false"]]
-const TWO_X = (v: Arg): Arg => [v[0] === undefined ? { k: "x" } : { k: "x", v: v[0] }, `(.x { v := ${v[1]} })`]
+const DEEP = { b: { c: { d: c(6), e: 7 } } }
+const NO_B = {}
+const NO_C = { b: {} }
+const NO_D = { b: { c: { e: 7 } } }
+const KEYED = new Map([["k", { c: 2 }]])
+const PLAIN = { k: { c: 2 } }
+const answers = (value: unknown) => () => value
+const TWO_X = (v: unknown) => record({ k: "x", v })
 
 /** The rows of a function `f` of one receiver: absent, the claim true, the claim false. */
-const three = (...more: readonly Arg[]): readonly (readonly Arg[])[] => [[NONE, ...more], [some(HAS), ...more], [some(LACKS), ...more]]
-const ROWS: Readonly<Record<string, readonly (readonly Arg[])[]>> = {
+const three = (...more: readonly unknown[]): readonly (readonly unknown[])[] => [[NONE, ...more], [HAS, ...more], [LACKS, ...more]]
+const ROWS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   middle: three(),
   twiceClaimed: three(),
   ended: three(),
   outside: three(),
-  atEnd: [NONE, DEEP, NO_B, NO_C, NO_D].map((x) => [x === NONE ? x : some(x)]),
-  laterLink: [NONE, DEEP, NO_B, NO_C].map((x) => [x === NONE ? x : some(x)]),
-  bothLinks: [NONE, DEEP, NO_B, NO_C, NO_D].map((x) => [x === NONE ? x : some(x)]),
-  noClaim: [NONE, DEEP, NO_B, NO_C].map((x) => [x === NONE ? x : some(x)]),
-  indexed: [[NONE, num(0)], [some(list([c(4)])), num(0)], [some(list([c(4)])), num(1)], [some(list([])), num(0)]],
-  under: [[NONE, num(0)], [some(HAS), num(0)], [some(HAS), num(1)]],
-  charAt: [[NONE, num(0)], [some(HAS), num(1)], [some(HAS), num(2)]],
-  byCall: [[NONE, num(3)], [some(list([c(1), c(5)])), num(3)], [some(list([c(1)])), num(3)]],
-  byMap: [[NONE, text("k")], [some(KEYED), text("k")], [some(KEYED), text("z")]],
-  byKey: [[NONE, text("k")], [some(PLAIN), text("k")], [some(PLAIN), text("z")]],
-  calledMaybe: [[NONE, num(1)], [some(answers(some(c(4)))), num(1)], [some(answers(NONE)), num(1)]],
+  atEnd: [NONE, DEEP, NO_B, NO_C, NO_D].map((x) => [x]),
+  laterLink: [NONE, DEEP, NO_B, NO_C].map((x) => [x]),
+  bothLinks: [NONE, DEEP, NO_B, NO_C, NO_D].map((x) => [x]),
+  noClaim: [NONE, DEEP, NO_B, NO_C].map((x) => [x]),
+  indexed: [[NONE, 0], [[c(4)], 0], [[c(4)], 1], [[], 0]],
+  under: [[NONE, 0], [HAS, 0], [HAS, 1]],
+  charAt: [[NONE, 0], [HAS, 1], [HAS, 2]],
+  byCall: [[NONE, 3], [[c(1), c(5)], 3], [[c(1)], 3]],
+  byMap: [[NONE, "k"], [KEYED, "k"], [KEYED, "z"]],
+  byKey: [[NONE, "k"], [PLAIN, "k"], [PLAIN, "z"]],
+  calledMaybe: [[NONE, 1], [answers(c(4)), 1], [answers(NONE), 1]],
   noNil: three(),
-  ofNull: [[NULL], [some(HAS)], [some(LACKS)]],
-  ofBoth: [[[undefined, "TsLean.Nilable.undef"]], [NULLISH], [[HAS[0], `(TsLean.Nilable.val ${HAS[1]})`]], [[LACKS[0], `(TsLean.Nilable.val ${LACKS[1]})`]]],
-  undefUnder: [[NONE], [some(record({ b: some(c(3)) }))], [some(record({ b: NONE }))]],
-  fallback: three(num(9)),
+  ofNull: [[null], [HAS], [LACKS]],
+  ofBoth: [[NONE], [null], [HAS], [LACKS]],
+  undefUnder: [[NONE], [record({ b: c(3) })], [record({ b: NONE })]],
+  fallback: three(9),
   typeOf: three(),
   tested: three(),
   compared: three(),
   argument: three(),
-  callArg: [[NONE, list([c(1)])], [some(record({ b: some(list([num(1), num(2)])) })), list([c(1)])], [some(record({ b: NONE })), list([c(1)])], [NONE, list([])], [some(record({ b: some(list([num(1), num(2)])) })), list([])]],
-  effects: [[list([]), NONE], [list([]), some(list([c(4)]))], [list([num(1)]), some(list([c(4)]))]],
-  madeOnce: [[answers(NONE)], [answers(some(HAS))], [answers(some(LACKS))]],
+  callArg: [[NONE, [c(1)]], [record({ b: [1, 2] }), [c(1)]], [record({ b: NONE }), [c(1)]], [NONE, []], [record({ b: [1, 2] }), []]],
+  effects: [[[], NONE], [[], [c(4)]], [[1], [c(4)]]],
+  madeOnce: [[answers(NONE)], [answers(HAS)], [answers(LACKS)]],
   narrowedLink: three(),
-  inLambda: [[list([NONE, some(HAS)])], [list([NONE, some(LACKS)])]],
+  inLambda: [[[NONE, HAS]], [[NONE, LACKS]]],
   statement: three(),
   negated: three(),
   guarded: three(),
-  switched: [[NONE], [some(wide({ u: some([{ k: "x", v: 1 }, "(.x { v := .int 1 })"]) }))], [some(wide({}))]],
-  member: [[NONE], [some(wide({ t: some([[1, { c: 2 }], "(.int 1, { c := .int 2 })"]) }))], [some(wide({}))]],
-  time: [[NONE], [some(wide({}))]],
-  spread: [[NONE], [some(record({ b: some(list([num(1), num(2)])) }))], [some(record({ b: NONE }))]],
+  switched: [[NONE], [record({ u: { k: "x", v: 1 } })], [record({})]],
+  member: [[NONE], [record({ t: [1, { c: 2 }] })], [record({})]],
+  time: [[NONE], [record({})]],
+  spread: [[NONE], [record({ b: [1, 2] })], [record({ b: NONE })]],
   // With the claim false, Node catches its TypeError and gives 5; the model has failed, and nothing is stated of the call.
-  caught: [[NONE], [some(HAS)]],
+  caught: [[NONE], [HAS]],
   present: [[HAS], [LACKS]],
   closed: [[]],
-  tag: [[NONE], [some(TWO_X(some(c(1))))]],
-  widened: [[list([])], [list([NONE, some(record({ b: some(c(3)) }))])], [list([some(record({ b: NONE }))])]],
-  variant: [[list([])], [list([TWO_X(some(c(3)))])], [list([TWO_X(NONE)])]],
-  either: [[YES, NONE], [NO, some(LACKS)], [YES, some(HAS)], [YES, some(LACKS)]],
-  inner: [[NONE, some(LACKS)], [some(list([c(4)])), NONE], [some(list([c(4)])), some(LACKS)], [some(list([c(4)])), some(HAS)]],
-  innerCall: [[NONE, some(LACKS)], [some(KEYED), NONE], [some(KEYED), some(LACKS)], [some(KEYED), some(HAS)]],
+  tag: [[NONE], [TWO_X(c(1))]],
+  widened: [[[]], [[NONE, record({ b: c(3) })]], [[record({ b: NONE })]]],
+  variant: [[[]], [[TWO_X(c(3))]], [[TWO_X(NONE)]]],
+  either: [[true, NONE], [false, LACKS], [true, HAS], [true, LACKS]],
+  inner: [[NONE, LACKS], [[c(4)], NONE], [[c(4)], LACKS], [[c(4)], HAS]],
+  innerCall: [[NONE, LACKS], [KEYED, NONE], [KEYED, LACKS], [KEYED, HAS]],
   plain: [[HAS], [LACKS]],
   cast: three(),
-  chosen: [[text("p")], [text("q")]],
-  twiceCalled: [[NONE, num(1)], [some(answers(some(c(4)))), num(1)], [some(answers(NONE)), num(1)]],
-  twiceChosen: [[text("p")], [text("q")]],
+  chosen: [["p"], ["q"]],
+  twiceCalled: [[NONE, 1], [answers(c(4)), 1], [answers(NONE), 1]],
+  twiceChosen: [["p"], ["q"]],
   thriceMiddle: three(),
-  chosenByNumber: [[num(1)], [num(2)]],
-  byExternal: [[NONE, num(0)], [some(HAS), num(0)], [some(HAS), num(5)]],
+  chosenByNumber: [[1], [2]],
+  byExternal: [[NONE, 0], [HAS, 0], [HAS, 5]],
 }
 /** What `byExternal` calls, for the text "ab". Neither throws, so each has any error type (T-P6-322). */
 const EXTERNALS = `namespace TsLeanCorpus.External
@@ -113,15 +100,6 @@ def ext_es_Number_prototype_toString_933768cb {ε : Type} (_ : TsLean.JsNum) : T
 end TsLeanCorpus.External`
 
 type Fn = (...args: readonly unknown[]) => unknown
-/** What Node answers, as Lean writes it, or that it throws. */
-function answered(f: Fn, args: readonly Arg[]): string {
-  try {
-    return JSON.stringify(f(...args.map(([node]) => node))) ?? "undefined"
-  } catch (e) {
-    expect(e).toBeInstanceOf(TypeError)
-    return "throws"
-  }
-}
 
 const program = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
 
@@ -129,28 +107,28 @@ describe("a `!` inside an optional chain (T-P6-308)", () => {
   it("Lean gives what Node gives, and fails where Node throws", { timeout: 900_000 }, async () => {
     const mod = (await program()).find((m) => m.path === REL)!
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Readonly<Record<string, Fn>>
-    const rows = Object.entries(ROWS).flatMap(([name, calls]) => calls.map((args, i) => ({ label: `${name}[${i}]`, term: [name, ...args.map(([, arg]) => arg)].join(" "), node: answered(exports[name]!, args) })))
-    const probe = [
-      HEADER([mod]),
-      EXTERNALS,
-      ...moduleText(mod),
-      "class Shown (α : Type) where shown : α → String",
-      "open Shown",
-      "instance : Shown JsNum := ⟨fun n => match n with | .int i => toString i | _ => \"?\"⟩",
-      "instance : Shown Bool := ⟨toString⟩",
-      "instance : Shown JsString := ⟨fun s => match s.toString? with | some t => t.quote | none => \"?\"⟩",
-      "instance {α} [Shown α] : Shown (Option α) := ⟨fun o => match o with | none => \"undefined\" | some a => shown a⟩",
-      "instance {α} [Shown α] : Shown (List α) := ⟨fun xs => \"[\" ++ \",\".intercalate (xs.map fun x => match shown x with | \"undefined\" => \"null\" | s => s) ++ \"]\"⟩",
-      "def said {α} [Shown α] (r : JsResult TslValue α) : String := match TsLean.run r with | some (.ok a) => shown a | _ => \"throws\"",
-      `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`,
-      ...rows.map(({ label, term }) => `#eval IO.println s!"ROW ${label} {said (${term})}"`),
-      "",
-    ].join("\n")
-    const outcome = await lean(probe, { name: "NonnullInChainValues" })
+    const term: TermOf = valuePrinter([mod], { given: (v, type) => (typeof v === "function" && type.k === "fn" ? `(fun _ => pure ${term((v as () => unknown)(), type.result)})` : undefined) })
+    let throws = 0
+    const guards = Object.entries(ROWS).flatMap(([name, calls]) => {
+      const f = mod.functions.find((each) => each.name === name)!
+      return calls.map((args) => {
+        const call = `(${[name, ...f.params.map(({ type }, i) => term(args[i], type))].join(" ")} : JsResult TslValue _)`
+        let value: unknown
+        try {
+          value = exports[name]!(...args)
+        } catch (e) {
+          // Node throws a TypeError at the nil under the `!`; the model has no value for it and fails.
+          expect(e).toBeInstanceOf(TypeError)
+          throws++
+          return endGuard(call, ENDS.modelFails())
+        }
+        return resultGuard(call, value, f.result, mod)
+      })
+    })
+    const outcome = await lean([HEADER([mod]), EXTERNALS, ...moduleText(mod), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards, ""].join("\n"), { name: "NonnullInChainValues" })
     expect(outcome.output).not.toContain("error")
-    const said = new Map(outcome.output.split("\n").flatMap((line) => (line.startsWith("ROW ") ? [[line.split(" ")[1]!, line.split(" ").slice(2).join(" ")] as const] : [])))
-    expect(Object.fromEntries(said)).toEqual(Object.fromEntries(rows.map(({ label, node }) => [label, node])))
-    expect(rows.filter(({ node }) => node === "throws").length).toBeGreaterThan(30)
+    expect(outcome.status).toBe(0)
+    expect(throws).toBeGreaterThan(30)
   })
   it("every function of the module has its rows, or is refused", async () => {
     // `nullUnder`: the `null` under the `!` would be read as the `undefined` of the chain; the exactness check says so (T-P6-425).

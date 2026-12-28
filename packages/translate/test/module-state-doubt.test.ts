@@ -5,6 +5,7 @@ import { DEFAULT_LEAN_ROOT, declLeanName, namespacePrefix } from "../src/lean-na
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -26,7 +27,7 @@ const agrees = async (mod: Parameters<typeof moduleText>[0], readers: readonly s
   const guards = readers.flatMap((reader) => [0, 3].map((n) => {
     const spelled = declLeanName(reader, DEFAULT_LEAN_ROOT)
     const errors = text.includes(`def ${spelled} {ε`) ? "(ε := Empty) " : ""
-    return `#guard (match (${spelled} ${errors}(TsLean.JsNum.int ${n})).run with | some (.ok v) => v == TsLean.JsNum.int (${node[reader]!(n)}) | _ => false)`
+    return valueGuard(`${spelled} ${errors}${numberTerm(n)}`, numberTerm(node[reader]!(n)))
   }))
   const outcome = await lean(`${HEADER([mod])}\n${text}\nopen ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name })
   expect(outcome.output).not.toContain("error")
