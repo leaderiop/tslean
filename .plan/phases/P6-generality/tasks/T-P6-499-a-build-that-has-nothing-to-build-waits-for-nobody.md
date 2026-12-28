@@ -3,7 +3,7 @@ id: T-P6-499
 title: "Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T11:25Z
 size: S
@@ -41,11 +41,22 @@ Since T-P6-422 a Lean build holds a lock on its worktree. In the gate of the sec
 4. The same question for the full check goes to T-P6-493.
 
 ## Acceptance criteria
-- [ ] A row that is red without it: a build of what is built ends while another build holds the lock
-- [ ] A build that waits names the process it waits for, through both doors, blocking and not
-- [ ] A row of the gate: two checks that compile do not overlap, and a check that does not runs beside them
+- [x] A row that is red without it: a build of what is built ends while another build holds the lock
+- [x] A build that waits names the process it waits for, through both doors, blocking and not
+- [x] A row of the gate: two checks that compile do not overlap, and a check that does not runs beside them
 - [ ] The time of a gate before and after, from the logs
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T11:55Z · obj-O2 · claimed → done
+- Did: `packages/cli/src/lean/adapter.ts`: a build that finds the lock held asks `lake build --no-build` first, in the same child process, so its limit and its abort hold; when all is built that is the answer. Otherwise it waits, and after 10 s it writes to the error output of the caller which process holds the lock (`WAITING`). `scripts/gate.mjs`: the checks marked `compiles` run one after the other, the longest first, beside all others. `scripts/lib/gate-rules.mjs`: `library`, `first-proofs` and `changed-steps` have the mark.
+- **When "built" is believed.** Lake 4.34.0 takes the outputs of a module away before it makes them again and writes the trace last (`Module.buildLean`, `buildAction`). So a target that the holder is building is not built for Lake, except between its last output and its new trace, when the source is again what the old trace says. That is why nothing is believed while an output of the last minute is newer than its trace, and Lake is asked again after that look. Three rows: the real Lake with a source that is changed back during the build; an old trace beside a new output, and both of one moment; a copied folder, whose times are mixed, still gets its answer.
+- The marks: `builds` was right as "starts Lean, so `lean-build` goes first", and stays. After `lean-build` only `TsLean.Tests` (step 51), `EffectLean` and what a changed step builds are left to compile. A row derives the first two from the steps. `support-readers`, `cli-suite`, `translate-suite`, `drt-suite` and the others ask for what is built.
+- Before, from the logs of the gate at 8e018d002: 11:52:10 to 12:22:07. `library` ran from 11:58:40 to 12:09:47, 666 s of it for `TsLean.Tests`; `support-readers` took 906 s and was red in two tests over 120 s.
+- After: the time of a whole gate comes from the gate that lands this, so that box stays open until then.
+- The full check: by the author of T-P6-493 no Lake step runs beside a test in its new order, and a row of `tests/check-order.test.ts` holds that. When step 51 is reused by its record, tests can still meet at the lock among themselves; the first change covers that.
+- Probes: 5 changes taken out by hand (the adapter for two rows, the look at the trace, the lane of the gate, one mark), each red.
+- **Not tried: `dash`.** Neither it nor busybox is on this machine, where `/bin/sh` is bash. The step uses plain POSIX shell but for `-nt`, which dash has. The first CI run on Ubuntu is the proof; obj-O2 looks at it.
+- Open: none.

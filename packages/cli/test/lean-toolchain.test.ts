@@ -716,18 +716,78 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
   })
 
   // T-P6-499: in the gate a check held the lock for 11 minutes, and tests beside it that needed nothing built reached their limit.
+  /** A module `W` whose trace is `after` seconds younger than its outputs, all written `ago` seconds before now. */
+  const moduleOf = (workspace: string, ago: number, after: number): void => {
+    const [lib, ir, at] = [join(workspace, ".lake/build/lib/lean"), join(workspace, ".lake/build/ir"), Date.now() / 1000 - ago]
+    for (const dir of [lib, ir]) mkdirSync(dir, { recursive: true })
+    for (const [file, time] of [[join(lib, "W.olean"), at], [join(lib, "W.ilean"), at], [join(ir, "W.c"), at], [join(lib, "W.trace"), at + after]] as const) {
+      writeFileSync(file, "")
+      execFileSync("touch", ["-d", `@${time}`, file], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as never)
+    }
+  }
   it("a build of what is built already ends while another one holds the lock; one of the rest waits, and what it asked is not in its answer", async () => {
     const [lake, workspace] = [jealous(), temp()]
+    moduleOf(workspace, 5, 1)
     const tools = processToolchain({ path: lake, source: "PATH" })
     const bounded = boundedToolchain({ path: lake, source: "PATH" }, { timeoutMs: 60_000 })
-    const first = tools.buildAsync!(workspace, ["6"])
+    const stop = new AbortController()
+    const first = tools.buildAsync!(workspace, ["600"], { signal: stop.signal }).catch((error: unknown) => error)
     await until(() => existsSync(join(workspace, "busy")))
     for (const door of [tools, bounded]) {
       for (const answer of [door.build(workspace, ["built"]), await door.buildAsync!(workspace, ["built"])]) expect(answer).toEqual({ exit: 0, diagnostics: [], lines: ["nothing to do", "late"] })
     }
-    expect([existsSync(join(workspace, "busy")), started(workspace)], "the first one is still at work").toEqual([true, 1])
-    expect(bounded.build(workspace, ["0"])).toEqual({ exit: 0, diagnostics: [], lines: [] })
-    expect((await first).exit).toBe(0)
+    // In a copied folder the trace may be the older one.
+    moduleOf(workspace, 600, -1)
+    expect(tools.build(workspace, ["built"]).lines).toEqual(["nothing to do", "late"])
+    const last = tools.buildAsync!(workspace, ["0"])
+    rmSync(join(workspace, "busy"), { recursive: true })
+    stop.abort()
+    expect(await first).toBeInstanceOf(LeanToolchainError)
+    expect(await last).toEqual({ exit: 0, diagnostics: [], lines: [] })
+  })
+
+  // Lake writes the trace of a module after its outputs, so for a moment the old trace stands beside the new ones.
+  it("what the other one is just making again is not built, whatever lake says of it", { timeout: 60_000 }, async () => {
+    const tools = processToolchain({ path: jealous(), source: "PATH" })
+    for (const [ago, after] of [[2, -600], [2, 0]] as const) {
+      const workspace = temp()
+      const stop = new AbortController()
+      const first = tools.buildAsync!(workspace, ["600"], { signal: stop.signal }).catch((error: unknown) => error)
+      await until(() => existsSync(join(workspace, "busy")))
+      moduleOf(workspace, ago, after)
+      let answered = false
+      const second = tools.buildAsync!(workspace, ["built"]).then((run) => ((answered = true), run))
+      await new Promise((done) => setTimeout(done, 4500))
+      expect(answered, `${after}`).toBe(false)
+      rmSync(join(workspace, "busy"), { recursive: true })
+      stop.abort()
+      await first
+      await second
+      expect(started(workspace), "it was built, under the lock").toBe(2)
+    }
+  })
+
+  it("a target that the other one builds again waits for it, in the real Lake, also when its source is again what it was", { timeout: 120_000 }, async () => {
+    const workspace = temp()
+    const put = (text: string): void => writeFileSync(join(workspace, "W.lean"), text)
+    writeFileSync(join(workspace, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+    writeFileSync(join(workspace, "lakefile.toml"), 'name = "w"\n[[lean_lib]]\nname = "W"\n')
+    const tools = processToolchain(resolveLake())
+    const [olean, was] = [join(workspace, ".lake/build/lib/lean/W.olean"), "def a := 1\n"]
+    put(was)
+    expect(tools.build(workspace, ["W"]).exit).toBe(0)
+    const first = readFileSync(olean, "utf8")
+    put("def a := 2\n#eval (do while !(← System.FilePath.pathExists \"go\") do IO.sleep 50 : IO Unit)\n")
+    let ended = false
+    const other = tools.buildAsync!(workspace, ["W"]).then((run) => ((ended = true), run))
+    await until(() => !existsSync(olean))
+    put(was)
+    const asked = tools.buildAsync!(workspace, ["W"]).then((run) => [ended, run.exit])
+    await new Promise((done) => setTimeout(done, 2000))
+    writeFileSync(join(workspace, "go"), "")
+    expect(await asked).toEqual([true, 0])
+    expect((await other).exit).toBe(0)
+    expect(readFileSync(olean, "utf8") === first, "the answer is about the source as it is now").toBe(true)
   })
 
   it("where the lock cannot be taken, lake runs without it", async () => {

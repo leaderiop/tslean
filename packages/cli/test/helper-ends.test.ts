@@ -180,15 +180,19 @@ const HAS_FLOCK = spawnSync("flock", ["--version"], { encoding: "utf8", timeout:
 const lockOf = (workspace: string): readonly string[] => (HAS_FLOCK ? [realpathSync(workspace)] : [])
 
 // T-P6-499: a test that only waits for the lock of another build reaches its time limit, and nothing said why.
-describe.runIf(HAS_FLOCK)("a build that waits for another one", { timeout: 60_000 }, () => {
+describe.runIf(HAS_FLOCK)("a build that waits for another one", { timeout: 240_000 }, () => {
   it("says so after 10 s, with the process that holds the lock, through each door, blocking or not; one that waits less says nothing", async () => {
-    const lake = fakeLake('#!/bin/sh\n[ "$2" = --no-build ] && exit 3\n[ "$2" = long ] && sleep 14\nfor n in 3 4 5 6 7 8 9; do readlink "/proc/$$/fd/$n"; done\nexit 0\n')
+    // The one that holds the lock ends when this test says so, and each that waits has asked `--no-build` before.
+    const [go, askers] = [fresh("go"), fresh("askers")]
+    const lake = fakeLake(`#!/bin/sh\nif [ "$2" = --no-build ]; then echo "$3" >> ${askers}; exit 3; fi\n[ "$2" = long ] && until [ -e ${go} ]; do sleep 0.1; done\nfor n in 3 4 5 6 7 8 9; do readlink "/proc/$$/fd/$n"; done\nexit 0\n`)
     const holder = processToolchain({ path: lake, source: "TSL_LAKE" }).buildAsync!(dir, ["long"])
-    await new Promise((done) => setTimeout(done, 500))
+    const holding = (): boolean => spawnSync("flock", ["--nonblock", dir, "true"], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).status === 1
+    await vi.waitFor(() => expect(holding()).toBe(true), { timeout: 60_000, interval: 50 })
     const waiting = DOORS.flatMap((door) => ["lean.build", "await lean.buildAsync"].map((call) => parent([programOf(door, lake, door.unlimited, `console.error(JSON.stringify(${call}(cwd, ["x", "y"])))`)])))
-    await new Promise((done) => setTimeout(done, 7000))
+    await vi.waitFor(() => expect(waiting.map(({ errors }) => errors().endsWith("\n"))).toEqual([true, true, true, true]), { timeout: 60_000, interval: 50 })
     const late = parent([programOf(DOORS[0], lake, DOORS[0].unlimited, `console.error(JSON.stringify(lean.build(cwd, ["z"])))`)])
-    expect(waiting.map(({ errors }) => errors())).toEqual(["", "", "", ""])
+    await vi.waitFor(() => expect(textOf(askers)).toContain("z\n"), { timeout: 60_000, interval: 50 })
+    writeFileSync(go, "")
     expect((await holder).exit).toBe(0)
     const answer = `${JSON.stringify({ exit: 0, diagnostics: [], lines: lockOf(dir) })}\n`
     for (const { ended, errors } of waiting) {

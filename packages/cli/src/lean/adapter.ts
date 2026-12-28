@@ -123,13 +123,35 @@ const HELD = 75
  * built, lake says so without the lock, and that is the answer. Otherwise it waits, and after 10 s says for whom, on descriptor 4: the
  * error output of the caller, now, since a caller with a time limit may never read what this call prints. What watches the time ends within a
  * second of the wait. `/proc/locks` names who took the lock; it counts only if it works in this folder, since two file systems can have one
- * number for two folders. */
+ * number for two folders.
+ *
+ * Lake takes the outputs of a module away before it makes them again, and writes the trace last: until then the old trace can stand beside
+ * new outputs, and Lake would call them built if the source is again what it was. So nothing is believed while an output of the last minute is
+ * newer than its trace (`rebuilt`), and Lake is asked again after that: if the trace came in between, it is the new one. An older output may be
+ * newer than its trace in a copied folder. The text is for any POSIX shell: `/bin/sh` is dash on Debian and Ubuntu. */
 const WAITING = `flock=$1 inode=$2 lake=$3
 shift 3
-if said=$("$lake" build --no-build "$@" 2>&1 3>&- 4>&-); then
-  [ -z "$said" ] || printf '%s\\n' "$said"
-  exit 0
-fi
+built() { "$lake" build --no-build "$@" 2>&1 3>&- 4>&-; }
+rebuilt() {
+  find .lake -type f -mmin -1 -path '*/build/*' | while read -r file; do
+    of=\${file%.*}
+    case "$file" in
+      *.trace | *.nobuild | *.hash | *.rsp | *.json) continue ;;
+      */build/ir/*.c) trace=\${of%%/build/ir/*}/build/lib/lean/\${of#*/build/ir/}.trace ;;
+      */build/lib/lean/*) trace=$of.trace ;;
+      *) trace=$file.trace ;;
+    esac
+    [ "$trace" -nt "$file" ] || echo "$file"
+  done 2>&1
+}
+for try in 1 2 3; do
+  built "$@" > /dev/null && [ -d .lake/build ] || break
+  if [ -z "$(rebuilt)" ] && said=$(built "$@"); then
+    [ -z "$said" ] || printf '%s\\n' "$said"
+    exit 0
+  fi
+  sleep 1
+done
 (
   for second in 1 2 3 4 5 6 7 8 9 10; do
     sleep 1
@@ -138,7 +160,7 @@ fi
   holder='a process that /proc/locks does not name'
   while read -r _ kind _ _ pid place _; do
     case "$kind $place" in
-      "FLOCK "*":$inode") [ "/proc/$pid/cwd" -ef . ] && holder="process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
+      "FLOCK "*":$inode") [ "$(readlink "/proc/$pid/cwd")" = "$(pwd -P)" ] && holder="process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
     esac
   done < /proc/locks
   echo "ts-lean: lake build $* has waited 10 s for another build in $PWD: $holder. A time limit of this build runs on meanwhile." >&4
