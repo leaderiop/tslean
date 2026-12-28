@@ -207,7 +207,7 @@
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "3e8b1c4afa43f7373ea6b9b4718769d5ab614d43cfa9ea419f792f6d63fd77a8"
+      "tsirHash": "a029d65c683b612ebe723290453261ab0ebbaa74d6d5d047b68135c79593a65b"
     },
     {
       "path": "apps/workflow-effect-rows.ts",
