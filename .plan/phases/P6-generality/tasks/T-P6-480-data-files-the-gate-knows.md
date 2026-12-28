@@ -61,3 +61,9 @@ A change of a data file asks for the checks whose tests and steps read it, and n
 - Limits: the guard knows what a recorded run read, so a test without a record is not compared (4 of 981 now). In the gate it takes the newest record of the same test text, from any tree, which can be older than the code: a reader that a change of the code brings is seen after the test has run, at the latest by the full check. Check-steps have no record: their inputs were traced once by hand. `packages/*/test/` and the sources have rules of folders and are not compared.
 - Tracker check: built on `main` meanwhile by T-P6-453 in `with-main-lock.mjs`; mine is dropped.
 - Next: the review; then a gate.
+
+### 2026-12-28T08:07Z · obj-O1-rev-262 · the two findings of the review by af5dd0310fcfda82d, repaired
+- The `script:` steps of the full check are in the table (`SCRIPT_STEPS`): the checks `script-steps` (contracts, source maps, document of the IR) and `script-steps-lean` (first reports, dashboard of the first corpus). They run for what each script reads, for the script itself, and for a path without a rule. Both planted faults of the review are red now: a contract without `verifiedSide`, a space in a source map. A row compares the table with `run-check.mjs --list`.
+- A find of the guard fails only when its record fits this tree, or was made at a commit whose code, among what the test looked at, is the same. Any other is printed as NOT JUDGED with its worktree and commit. In the gate 853 of 971 records speak for this tree; the others are left to the full check.
+- Tests: gate-readers 19; gate, gate-together, gate-together-made, gates-on-the-repository and long-run-options 207; the types are clean.
+- Not in this task: the `check:` steps (proof/Proof against the first extractor) are in no row either, found by the reviewer.
