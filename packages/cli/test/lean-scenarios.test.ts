@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { SCENARIO_FORMAT, UnrecordedLeanCall, checkingToolchain, decodeScenario, encodeScenario, materializeScenario, normalizeInspection, normalizeRun, recordedToolchain, recordingToolchain, sha256 } from "../src/lean/recording.ts"
+import { SCENARIO_FORMAT, UnrecordedLeanCall, checkingToolchain, decodeScenario, encodeScenario, libraryIsBuilt, materializeScenario, noAnswers, normalizeInspection, normalizeRun, recordedToolchain, recordingToolchain, sha256 } from "../src/lean/recording.ts"
 import type { LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
 import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
@@ -362,6 +362,32 @@ function replay(name: string): { readonly scenario: LeanScenario; readonly resul
 const lineOf = (scenario: LeanScenario, file: string, pattern: RegExp): number => scenario.files[file]!.split("\n").findIndex((l) => pattern.test(l)) + 1
 
 const findings = (a: LeanAudit, kind: string) => a.findings.filter((f) => f.kind === kind)
+
+describe("what --write refuses to record (T-P6-473)", () => {
+  const build = (over: Partial<LeanRun>): RecordedCall => ({ op: "build", workspace: ".", targets: ["P"], result: run(over) })
+  const inspect = (over: Partial<LeanRun>): RecordedCall => ({ op: "inspect", workspace: ".", program: { name: "audit", file: "A.lean", sha256: sha256("") }, result: { ...run(over), report: null } })
+
+  it("a run on a library that is not built, or only half, and one that ended with a code that is no verdict", () => {
+    const missing = "error: no such file or directory (error code: 2)\n  file: {{repo}}/.lake/build/lib/lean/TsLean/Logic.ilean"
+    const olean = "object file '{{repo}}/.lake/build/lib/lean/TsLeanCorpus.olean' of module TsLeanCorpus does not exist"
+    expect(noAnswers([build({}), build({ exit: 1, lines: [missing] })])).toEqual([`call #1 (build) speaks of the build of the repository's library: ${missing}`])
+    expect(noAnswers([inspect({ exit: 1, diagnostics: [diag("<introspection>/I.lean", 1, olean)] })])).toEqual([`call #0 (inspect) speaks of the build of the repository's library: ${olean}`])
+    expect(noAnswers([inspect({ exit: 137 })])).toEqual(["call #0 (inspect) ended with exit code 137"])
+  })
+
+  it("a proof that fails, and a library that the scenario itself does not have, are answers", () => {
+    expect(noAnswers([build({ exit: 1, diagnostics: [diag("P.lean", 3, "Tactic `rfl` failed")] }), { op: "version", workspace: ".", result: "" }])).toEqual([])
+    for (const file of readdirSync(SCENARIO_DIR).filter((f) => f.endsWith(".scenario.json"))) expect(noAnswers(decodeScenario(readFileSync(join(SCENARIO_DIR, file), "utf8")).calls), file).toEqual([])
+  })
+
+  it("the library counts as built only when lake has nothing to build", () => {
+    const asked: unknown[] = []
+    const lake = (exit: number) => ({ build: (dir: string, targets: readonly string[]) => (asked.push([dir, targets]), run({ exit })) })
+    expect(libraryIsBuilt(lake(0), "/repo")).toBe(true)
+    expect(libraryIsBuilt(lake(3), "/repo")).toBe(false)
+    expect(asked).toEqual(Array(2).fill(["/repo", ["--no-build", "TsLean", "TsLeanCorpus"]]))
+  })
+})
 
 describe("the committed Lean scenarios", () => {
   it("are the seven first scenarios and the five project scenarios of T-PIPE-04, each in canonical form, named for its file, recorded under the repository's toolchain", () => {

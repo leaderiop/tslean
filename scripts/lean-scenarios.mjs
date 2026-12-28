@@ -20,6 +20,9 @@
  * `--write` overwrites `calls` (and refreshes `toolchain` and the workspace's
  * own `lean-toolchain` file); the rest of a scenario is its hand-written seed.
  * Run `--write` only to re-record deliberately, and `--check` straight after.
+ * It records nothing while the library of the repository is not built from its
+ * sources as they are, and leaves a scenario as it is when a run ended for a
+ * reason that is no answer of Lean (T-P6-473).
  *
  * Exit 0 all scenarios equal (or written), 1 a difference or a refused scenario, 2 usage.
  */
@@ -29,7 +32,7 @@ import { availableParallelism, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { checkingToolchain, decodeScenario, encodeScenario, materializeScenario, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
+import { checkingToolchain, decodeScenario, encodeScenario, libraryIsBuilt, materializeScenario, noAnswers, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
 import { DRIVERS } from "../packages/cli/test/fixtures/lean/drivers.ts"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -79,6 +82,10 @@ async function main(argv) {
     }
   }
   const selected = names.length === 0 ? all : names
+  if (mode === "--write" && !child && !libraryIsBuilt(processToolchain(resolveLake()), REPO)) {
+    console.error("lean-scenarios: nothing is recorded: the library of this repository is not built from its sources as they are. First: lake build TsLean TsLeanCorpus")
+    return 1
+  }
   if (!child && selected.length > 1) {
     const started = Date.now()
     const results = await inParallel(mode, selected, Math.max(1, Math.min(4, availableParallelism())))
@@ -135,6 +142,11 @@ async function main(argv) {
       } else {
         const tc = recordingToolchain(real, dir, { repo: REPO })
         await driver(tc, dir, scenario.args)
+        const wrong = noAnswers(tc.calls)
+        if (wrong.length > 0) {
+          failures.push(...wrong.map((w) => `${name}: not recorded: ${w}`))
+          continue
+        }
         writeFileSync(file, encodeScenario({ ...seed, calls: tc.calls }), "utf8")
         console.log(`lean-scenarios: ${name}: recorded ${tc.calls.length} calls (${((Date.now() - t0) / 1000).toFixed(1)} s)`)
       }

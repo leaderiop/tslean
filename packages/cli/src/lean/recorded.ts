@@ -175,3 +175,7 @@ export function checkingToolchain(inner: LeanToolchain, s: LeanScenario, dir: st
     },
   }
 }
+
+/** Are the libraries of the repository built from their sources as they are now? The scenarios are recorded side by side, and each
+ * would build what is missing into the one folder of the repository, or record the answers of an older library (T-P6-473). */
+export const libraryIsBuilt = (tc: Pick<LeanToolchain, "build">, repo: string): boolean => tc.build(repo, ["--no-build", "TsLean", "TsLeanCorpus"]).exit === 0

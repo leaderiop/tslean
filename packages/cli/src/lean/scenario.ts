@@ -277,6 +277,20 @@ export function normalizeRun(run: LeanRun, options: { readonly dir: string; read
   return { exit: run.exit, diagnostics, lines }
 }
 
+/** The calls whose answer is none of Lean about the scenario, each with why (T-P6-473): lake or lean ended with another code than
+ * 0 or 1, or did not find a file that the build of the repository's own library makes. Such a recording would make a run on an
+ * unbuilt or half built library the expected one. */
+export function noAnswers(calls: readonly RecordedCall[]): string[] {
+  const made = `${REPO_TOKEN}/.lake/`
+  return calls.flatMap((call, i) => {
+    if (call.op === "version") return []
+    const { exit, diagnostics, lines } = call.result
+    if (exit !== 0 && exit !== 1) return [`call #${i} (${call.op}) ended with exit code ${exit}`]
+    const text = [...diagnostics.flatMap((d) => [d.file, d.message]), ...lines].find((t) => t.includes(made))
+    return text === undefined ? [] : [`call #${i} (${call.op}) speaks of the build of the repository's library: ${text.trim()}`]
+  })
+}
+
 /** {@link normalizeRun} of an inspection, its report included. */
 export function normalizeInspection(run: LeanInspection, options: Parameters<typeof normalizeRun>[1]): LeanInspection {
   return { ...normalizeRun(run, options), report: run.report === null ? null : run.report.map((l) => normalizeText(ownModulesOnly(l, options.ownFile), options)) }
