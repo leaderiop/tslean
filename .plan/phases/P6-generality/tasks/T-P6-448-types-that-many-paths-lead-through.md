@@ -55,13 +55,13 @@ Instruction 1 of the first text, the cause in Lean, is answered in the handoff o
 3. `smt`: try a chain of records as an unbound input of `defaultOf`. It may answer `unknown`, never hang.
 
 ## Acceptance criteria
-- [ ] Tests, red before, for `verify`, `drt` and `defaultOf`: a chain of 30 levels ends, and another function of the program is judged
-- [ ] A row just below the limit builds in real Lean; the time at the limit is stated
-- [ ] The way out that the diagnostic gives is tested in real Lean
-- [ ] `extract` and `analyze` on a program past the limit
-- [ ] The report of `drt` says what was not compared, and `analyze` answers `unknown` where it makes no input
-- [ ] `compare-outputs`: no program that verifies today is refused; each changed program is named, with the reason
-- [ ] Hand-applied mutants of each limit are killed
+- [x] Tests, red before, for `verify`, `drt` and `defaultOf`: a chain of 30 levels ends, and another function of the program is judged
+- [x] A row just below the limit builds in real Lean; the time at the limit is stated
+- [x] The way out that the diagnostic gives is tested in real Lean
+- [x] `extract` and `analyze` on a program past the limit
+- [x] The report of `drt` says what was not compared, and `analyze` answers `unknown` where it makes no input
+- [x] `compare-outputs`: no program that verifies today is refused; each changed program is named, with the reason
+- [x] Hand-applied mutants of each limit are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -105,3 +105,14 @@ Branch `tsl/T-P6-448-large-types`, on T-P6-435. `lean` 4.34.0 alone, nice 19, on
 - So the limit is 1,179,645 parts: the smallest size that failed, less one. For a chain of function types between 524,287 parts and the limit it is Lean that gives the error, at the declaration, in about 10 s.
 - With the refusal switched off and 20 levels, `verify` fails for a record field, a parameter and a list of the type, and passes for an alias that nothing uses; that one is not refused.
 - Files outside `touches` that the branch changes, held by other tasks and amended when those land: `packages/translate/src/{codec,funs,translation,type-decls}.ts`, the new `packages/translate/src/large-types.ts` and its test, `packages/drt/src/run.ts`, `packages/drt/test/run.test.ts`, `tests/import-layers-translate.test.ts`.
+
+### 2026-12-28T00:15Z · obj-O7 · implemented, head eb9270cb4 (CCR-EL-479)
+- `translate`: `large-types.ts` counts the written-out parts, and a declaration past 1,179,645 is refused with its place, its size and the way out. Real Lean builds 12 levels of triples (1,062,881 parts, the largest that was measured to build) and 30 levels of pairs with the advised interface at two of them.
+- `drt`: a value keeps to about 100,000 parts. A type that is only too large when drawn deep is drawn less deep; the report names the parameter and the depth (`shallower`, and a warning). One without a small enough value is in `notRun` with the size. No parameter of the corpus is drawn differently.
+- `analyze`: not only `defaultOf`. Every query declared all records of its module, and Z3 ended out of memory after about 35 s for each function, also for those without such a record. A query declares now only the records it has values of. For 30 levels of records: 2 functions without an answer in 70 s before; 1 refuted and 1 "not replayed: … more than 100000 parts" in 0.8 s now. The report over the corpus (191 functions) is the same file as before. Four pinned hashes of `string-bound.test.ts` changed; the scripts differ only by the declaration that is left out.
+- Commands, `nice -n 19` under `MemoryMax=8G`: `verify` on `shared-types` passes in 25 s; before, Lean did not end in 4 minutes. On 30 levels of pairs with two other functions `extract` takes 1.7 s, `analyze` 9 s, and `verify` passes with one function refused and two built.
+- `compare-outputs --base 79a0b2fa9`: 0 of 660 programs changed, 1 without an end on both sides. That one is `shared-types`: `spell` in `scripts/lib/output-worker.mjs` writes a shared type once for each path. Compared by hand between the two checkouts: the same TSIR but for its hash; 37 declarations more refused, all in `deep.ts` with types of 10^8 parts and more; `input.ts` is as before. The comparison ran before the change of `encode.ts`, which it does not read.
+- Mutants: 19, all killed at the end. `codec-made` survived first and has an assertion now. The kill of `no-size-limit` is by the time limit: without the bound the solver does not end.
+- Targeted tests: `translate` 3 files, `drt` 4, `smt` 11, `cli/analyze`, the import layers; `typecheck:packages` and the front hygiene. No whole suite and no full check (PROTOCOL §9.2).
+- Open: a query that does use a record of 14 levels or more can take Z3 longer than its own time limit (a comparison of two fields of 14 levels, written by hand, was stopped after 60 s). `spell` above. Neither is in this task.
+- `touches` lacks these files too, for the amendment: `packages/smt/src/encode.ts` (T-P6-435 has it), `packages/smt/test/{encode,replay-inputs,string-bound}.test.ts` and `spec/`.

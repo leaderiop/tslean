@@ -74,3 +74,6 @@ Hand-written files with a chain of pairs, `lean` 4.34.0 alone, one measurement e
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T00:15Z · obj-O7 · a first count, from what is in the repository
+Largest type of each module, in parts as TSIR has them, a record as one: 52 modules of `fixtures/golden/tsir`: 9, then 8, 7, 7. 693 modules in the recordings of `packages/translate/test/recorded`: `shared-types` (written for this) up to 6 · 10^9; the next one 12, then 11, 9, 9. No recording of another project is in the repository, so nothing is said of those.
