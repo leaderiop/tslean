@@ -47,9 +47,9 @@ describe("the name of a member that runs while the module loads is the one the p
     expect(outcomeOf("names.ts", name)).toEqual({ status: "refused", codes: ["TSL-E244"], message: expect.stringContaining(`${name} holds module state that the initializer of a`) })
   })
 
-  // `const AT = "at"`: the name is known, but the called member is looked up only where its name is written in the brackets (T-P6-468).
-  it.each([["okWritten", "b1"], ["okSides", "b2"]])("%s is called by the name of a constant, refused until T-P6-468", (name, writer) => {
-    expect(outcomeOf("names.ts", name)).toEqual({ status: "refused", codes: ["TSL-E244"], message: expect.stringContaining(`${name} holds module state that the initializer of ${writer},`) })
+  // `const AT = "at"`: the called member is known by the name that the constant holds, or by both names of a choice (T-P6-468).
+  it.each(["okWritten", "okSides"])("%s is called by the name of a constant, and stays", (name) => {
+    expect(outcomeOf("names.ts", name)).toMatchObject({ status: "extracted", codes: [] })
   })
 
   it.each(["okIndex", "okCast"])("%s stays", (name) => {
