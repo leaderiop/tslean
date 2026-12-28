@@ -12,6 +12,8 @@ depends_on: [T-P6-493]
 human_gate: null
 touches:
   - "scripts/lib/test-record.mjs"
+  - "scripts/lib/memory-scope.mjs"
+  - "scripts/lib/room-for-more.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/lib/step-lanes.mjs"
   - "scripts/lib/step-record.mjs"
@@ -26,6 +28,8 @@ touches:
   - "packages/front/test/lower-panic-classes.test.ts"
   - "packages/front/test/lower-panic-fixtures.test.ts"
   - "packages/translate/test/unsound-programs.test.ts"
+  - "tests/memory-scope.test.ts"
+  - "tests/room-for-more.test.ts"
   - "tests/step-lanes.test.ts"
   - "tests/step-record.test.ts"
   - "tests/test-record.test.ts"
