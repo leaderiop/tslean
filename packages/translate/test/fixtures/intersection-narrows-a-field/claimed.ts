@@ -33,6 +33,12 @@ interface Both { readonly _tag: string | number; readonly at: number | null }
 const isBothText = (b: Both): b is Text => b.at !== null && b._tag !== 0
 export function textOfTwo(n: number): number { const b: Both = { _tag: "A", at: n }; if (isBothText(b)) { const t: Text = { ...b, _tag: "B" }; return t.at } return 0 }
 export function textOfTwoSpread(n: number): number { const b: Both = { _tag: "A", at: n }; const p = { _tag: "B" }; if (isBothText(b)) { const t: Text = { ...b, ...p }; return t.at } return 0 }
+/** Both records say the same tag, which nothing gives again: it is no part of the claim. */
+interface KindLoose { readonly kind: "k"; readonly _tag: string | number; readonly at: number }
+interface KindText { readonly kind: "k"; readonly _tag: string; readonly at: number }
+const isKindText = (l: KindLoose): l is KindText => l.at >= 0
+export function kindKept(n: number): number { const l: KindLoose = { kind: "k", _tag: n > 1 ? n : "A", at: n }; if (isKindText(l)) { const t: KindText = { ...l, _tag: "B" }; return t.at + (t.kind === "k" ? 1 : 2) } return 0 }
+export function kindKeptSpread(n: number): number { const l: KindLoose = { kind: "k", _tag: n > 1 ? n : "A", at: n }; const p = { _tag: "B" }; if (isKindText(l)) { const t: KindText = { ...l, ...p }; return t.at + (t.kind === "k" ? 1 : 2) } return 0 }
 /** Each branch gives the tag again. */
 export function textInBoth(n: number): number { const l = loose(n); if (isText(l)) { const t: Text = { ...l, ...(n > 5 ? { _tag: "B" } : { _tag: "C" }) }; return t.at } return 0 }
 /** Only one branch gives the number again, or a field that may be missing: the claim is checked, and true. */

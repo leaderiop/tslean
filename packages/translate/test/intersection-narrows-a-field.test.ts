@@ -12,7 +12,7 @@ const DIR = "packages/translate/test/fixtures/intersection-narrows-a-field"
 const CHECKED = ["readBefore", "passedBefore", "readInLater", "replacedBefore", "perhaps", "perhapsAt", "inOneBranch"]
 const RUN = {
   checked: [...CHECKED, "readAfter", "byUndefined", "byUndefinedField", "byTextOrUndefined"],
-  claimed: ["tagGiven", "allGiven", "tagSpread", "tagInBoth", "otherGiven", "oneGiven", "oneGivenAgain", "tagAdded", "untaggedGiven", "untaggedSpread", "textGiven", "textSpread", "textOfTwo", "textOfTwoSpread", "textInBoth", "atInOne", "atPerhaps", "many", "manyElse"],
+  claimed: ["tagGiven", "allGiven", "tagSpread", "tagInBoth", "otherGiven", "oneGiven", "oneGivenAgain", "tagAdded", "untaggedGiven", "untaggedSpread", "textGiven", "textSpread", "textOfTwo", "textOfTwoSpread", "kindKept", "kindKeptSpread", "textInBoth", "atInOne", "atPerhaps", "many", "manyElse"],
   input: ["literal", "atMember", "narrowed", "decided", "three", "present", "required", "called", "optional"],
 }
 
@@ -21,7 +21,7 @@ describe("an intersection that narrows a field (T-P6-438)", () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const modules = program.modules.filter((m) => !m.path.endsWith("/refused.ts") && !m.path.endsWith("/lacking.ts"))
     const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ["trace", "checked", "claimed", "input"], RUN, undefined, Object.fromEntries(CHECKED.map((fn) => [`checked.${fn}`, [2, 30]])))
-    expect(ran).toHaveLength(39)
+    expect(ran).toHaveLength(41)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
