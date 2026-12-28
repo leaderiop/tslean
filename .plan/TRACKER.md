@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 204 |
-| `claimed` | 27 |
+| `todo` | 203 |
+| `claimed` | 28 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -967,7 +967,7 @@ Sizes: S = 469, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-491](phases/P6-generality/tasks/T-P6-491-the-configuration-of-a-package-is-code.md) | The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off | process | M | ★ | T-P6-472 |  | `todo` | — |
 | [T-P6-492](phases/P6-generality/tasks/T-P6-492-the-order-of-an-intersection.md) | With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted) | front | S |  | T-P6-488 |  | `todo` | — |
 | [T-P6-493](phases/P6-generality/tasks/T-P6-493-a-check-runs-only-what-changed.md) | A check of an unchanged commit still takes 305 seconds | process | M | ★ | T-P6-477, T-P6-480, T-P6-482, T-P6-483 |  | `done` | obj-O3-rev-409 |
-| [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | M |  | T-P6-493, T-P6-499 |  | `todo` | — |
+| [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | M |  | T-P6-493, T-P6-499 |  | `claimed` | obj-O1-rev-262 |
 | [T-P6-495](phases/P6-generality/tasks/T-P6-495-the-guards-list-is-empty.md) | 64 calls in 25 test files still start a command without a limit | process | M |  | T-P6-486, T-P6-506, T-P6-507 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-496](phases/P6-generality/tasks/T-P6-496-one-depth-for-test-values.md) | How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports | drt | S |  | T-P6-484 |  | `todo` | — |
 | [T-P6-497](phases/P6-generality/tasks/T-P6-497-a-keyed-read-written-as-a-call.md) | `Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class | front | S | ★ | T-P6-461 |  | `claimed` | obj-O6 |

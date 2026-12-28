@@ -3,9 +3,9 @@ id: T-P6-494
 title: "A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-rev-262
+claimed_at: 2026-12-28T15:13Z
 size: M
 priority: normal
 depends_on: [T-P6-493, T-P6-499]
@@ -14,10 +14,10 @@ touches:
   - "scripts/check-gate-readers.mjs"
   - "scripts/gate.mjs"
   - "scripts/lib/gate-rules.mjs"
-  - "scripts/run-check.mjs"
-  - "scripts/hand-mutants.mjs"
   - "tests/gate.test.ts"
   - "tests/gate-readers.test.ts"
+  - "tests/gate-table.test.ts"
+  - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -76,3 +76,7 @@ The third gap (ab8aa09ce4c03d8c2, 2026-12-28): a test that lists the test files 
 - Added on the coordinator's order, from the case that ab8aa09ce4c03d8c2 found: instruction 6 and three acceptance rows. Size M now.
 - Of the 16 files in that report nine are started already: `blocking-calls-guard` by `guards`, the others by `source-readers` or `source-rows`.
 - The gate has a check `gate-readers` since T-P6-480. It runs for a changed test, with `--any`: beside the suites, and by the records of any tree. Instructions 2 to 4 change that check; they do not add a second one.
+
+### 2026-12-28T15:13Z · obj-O1-rev-262 · claimed
+- T-P6-493 and T-P6-499 are on main (8ef64b8a6). Touches: without `run-check.mjs` and `hand-mutants.mjs`, with `tests/gate-table.test.ts` and `tests/support/gate-world.ts`, which T-P6-493 made of `tests/gate.test.ts`.
+- One more case (coordinator): three new tests that read the goldens (T-P6-464, T-P6-434) had no row, and the check turned red only in their second gate.
