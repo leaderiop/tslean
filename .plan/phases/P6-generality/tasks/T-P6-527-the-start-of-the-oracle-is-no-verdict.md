@@ -20,6 +20,9 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "spec/changes/CCR-EL-527.md"
   - "packages/drt/src/effect-gate.ts"
+  - "docs/cli.md"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "packages/drt/test/helper-ends.test.ts"
 kpis: []
 adrs: []
 evidence: []
