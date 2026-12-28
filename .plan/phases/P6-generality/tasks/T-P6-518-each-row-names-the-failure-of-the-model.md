@@ -35,6 +35,7 @@ touches:
   - "packages/translate/test/untagged-presence-test.test.ts"
   - "packages/translate/test/variant-cast.test.ts"
   - "packages/drt/test/unknown-carrier.test.ts"
+  - "packages/translate/test/nonnull-in-chain-values.test.ts"
 kpis: []
 adrs: []
 evidence: []
