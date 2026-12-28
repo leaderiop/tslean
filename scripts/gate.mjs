@@ -32,7 +32,8 @@
  * the diff then stays inside the touches of all of them together, and each has to be `done`.
  *
  * `--whole-front` runs the front suite whole, whatever `--parts` says (a task about panics,
- * containment, recursion depth or growth). Exit codes: 0 green or merged, 1 a red check, 2 usage, 3 refused.
+ * containment, recursion depth or growth). Exit codes: 0 green or merged, 1 a red check, 2 usage, 3 refused, also when the
+ * folder of temporary files is full: that says nothing about the code.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
@@ -45,6 +46,7 @@ import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick
 import { processStart } from "./lib/check-slots.mjs"
 import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
+import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
 const say = (message) => console.log(`gate: ${message}`)
 const seconds = (ms) => `${Math.round(ms / 1000)} s`
@@ -157,12 +159,14 @@ function processorSeconds(log) {
   return system === undefined ? 0 : user + system
 }
 
+/** Runs one check: true when it is green, null when it did not start because the folder of temporary files is full. */
 async function runCheck({ name, check, commands }) {
   const started = Date.now()
   const record = { commands, tree: treeNow(), commit: git(root, "rev-parse", "HEAD"), ok: null, pid: process.pid, started: processStart(process.pid) }
   writeRecord(name, record)
   const log = openSync(fileOf(name, "log"), "w")
   let ok = true
+  let full = false
   let processor = 0
   for (const [program, ...args] of commands) {
     writeFileSync(log, `$ ${program} ${args.join(" ")}\n`)
@@ -176,6 +180,7 @@ async function runCheck({ name, check, commands }) {
       })
       child.on("exit", (code) => {
         running.delete(child)
+        full = code === NO_ROOM
         resolve(code === 0)
       })
     })
@@ -186,12 +191,12 @@ async function runCheck({ name, check, commands }) {
   // A result is about the tree it began with: it is none when what the check reads has changed by now, by a commit or an edit.
   const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
   const moved = affecting(check, [...changedPaths(root, record.tree, treeNow()), ...edited]).length > 0
-  if (moved) rmSync(fileOf(name, "json"), { force: true })
+  if (moved || full) rmSync(fileOf(name, "json"), { force: true })
   else writeRecord(name, { ...record, ok, ms: Date.now() - started, processor })
-  const verdict = moved ? "NO RESULT, the worktree changed while it ran" : ok ? "green" : "RED"
+  const verdict = moved ? "NO RESULT, the worktree changed while it ran" : full ? "NO RESULT, the folder of temporary files is full" : ok ? "green" : "RED"
   say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${ok ? "" : `  ${fileOf(name, "log")}`}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
-  return ok && !moved
+  return full && !moved ? null : ok && !moved
 }
 
 /**
@@ -200,6 +205,9 @@ async function runCheck({ name, check, commands }) {
  */
 const LANES = 3
 const waitsInQueue = ({ commands }) => commands.some((command) => command.includes("scripts/heavy.mjs"))
+
+/** What is short where the checks write: their TMPDIR is in the worktree. */
+const noRoomHere = () => noRoom({ folders: [root, "/tmp"] })
 
 /** Runs the jobs: the quick ones, the build of Lean, then the others, the short ones first. True when all are green. */
 async function runAll(jobs) {
@@ -215,6 +223,7 @@ async function runAll(jobs) {
     const queues = [stage.filter(waitsInQueue), stage.filter((job) => !waitsInQueue(job))]
     await Promise.all(queues.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue))))
     if (results.includes(false)) return false
+    if (results.includes(null)) refuse(noRoomHere() ?? "a check found no room for temporary files, and there is some now: run the gate again")
   }
   return true
 }
@@ -247,7 +256,9 @@ async function only(values) {
   const { jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
   const job = [...jobs, STRESS].find(({ name }) => name === values.only)
   if (job?.name === "front-suite" && values.front === "first") job.commands = FRONT_SUITE.first
-  process.exitCode = job === undefined || known(job, treeNow()).state === "green" || (await runCheck(job)) ? 0 : 1
+  const ok = job === undefined || known(job, treeNow()).state === "green" || (await runCheck(job))
+  if (ok === null) refuse(noRoomHere() ?? "there was no room for temporary files")
+  process.exitCode = ok ? 0 : 1
 }
 
 /** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
@@ -267,6 +278,8 @@ async function judge(values) {
   if (busy.length > 0) refuse(`another gate runs in this worktree: ${busy[0].job.name}, ${busy[0].detail}`)
   for (const { job, state } of states) if (state === "green" || state === "running") say(`kept   ${job.name} (${state})`)
   const open = states.filter(({ state }) => state !== "green" && state !== "running").map(({ job }) => job)
+  const short = open.length === 0 ? null : noRoomHere()
+  if (short !== null) refuse(short)
   if (open.some(({ later }) => later)) {
     spawn(process.execPath, [import.meta.filename, "--stress"], { cwd: root, detached: true, stdio: "ignore" }).unref()
     while (["missing", "stale"].includes(known(STRESS, treeNow()).state)) await setTimeout(100)

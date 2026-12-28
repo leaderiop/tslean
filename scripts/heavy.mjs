@@ -32,7 +32,8 @@
  *
  * The exit code is the command's. A signal that ends the command ends this process too. SIGINT, SIGTERM and SIGHUP are
  * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group, and the
- * slot stays taken until the group is gone. Own exit codes: 2 usage, 6 started inside another heavy run, 127 no such command.
+ * slot stays taken until the group is gone. Own exit codes: 2 usage, 5 the
+ * folder of temporary files has no room (T-P6-482), 6 started inside another heavy run, 127 no such command.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
@@ -46,6 +47,7 @@ import { freshReason } from "./lib/step-record.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
+import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
 const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--train] [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
 
@@ -231,10 +233,18 @@ function keep(suite, startedAt, exitCode, output) {
   }
 }
 
+/** Ends this process, which frees its slot, when a run could not write its temporary files. */
+function requireRoom() {
+  const short = noRoom()
+  if (short !== null) fail(NO_ROOM, short)
+}
+
 const before = lookUp()
 if (before !== null && !everyFile) {
   console.error(`heavy: nothing to reuse: ${before.unknown ?? `no green record for key ${before.key.slice(0, 16)} (command, code, packages, tools, machine and environment)`}`)
 }
+
+requireRoom()
 
 let child
 let interrupted = false
@@ -269,6 +279,7 @@ const slot = await acquireSlot({
 // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
 const startedAt = Date.now()
 const suite = lookUp()
+requireRoom()
 const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile ? FRESH_TESTS : {}) }
 const workers = capTestWorkers(env, kind)
 console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)

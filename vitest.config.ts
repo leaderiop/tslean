@@ -437,6 +437,7 @@ export const SPAWNING_TESTS = [
   "tests/long-run-options.test.ts",
   "tests/heavy-queue.test.ts",
   "tests/memory-scope.test.ts",
+  "tests/temporary-room.test.ts",
   "tests/load-flakes.test.ts",
   "tests/check-step-10-adapter.test.ts",
   "tests/check-step-10-plan-lint.test.ts",
