@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.38 |
+> | Revision | 1.39 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.39 (2026-12-28): CCR-EL-470 — T-P6-439: §4: the `fixture-deviation` rows are read from `fixtures/DEVIATIONS.md`, which holds nothing else, and no longer from the provenance table of `fixtures/README.md`. `check-plan` refuses such a row anywhere else under `fixtures/`, a row there that the report would pass over, and a missing file. The entry keeps its id, its statement and its theorems; `source.file` and the file named in the statement change. |
 > | Change History | 1.38 (2026-12-28): CCR-EL-477 — T-P6-429 (ADR-EL-008): §2.2 is new: a function that the model may stop lists the places and the reasons (`stops`), and its printed line shows them; every other built function cannot be stopped. The old `modelFault` followed types and so was `possible` for every function. A function that a caller supplies, in a parameter or through the result, counts as a place (`given`); a declaration that was not judged has `stops` `null`. `b:model-fault` stands when a function may stop, with or without a theorem, and the `numberInput` entry says which numbers the model holds. |
 > | Change History | 1.37 (2026-12-28): CCR-EL-481 — T-P6-454 (soundness of what the report states): §3 *Hypotheses*, *Assumptions elsewhere in a statement*: every opaque constant that a statement reaches is named, and it counts as assumed unless it is certainly only mentioned. The theorems were true in Lean; what the report said they rest on was not: an assumption inside a definition of the statement, the type of an input or the conclusion was left out, and one beside a mention of an input, or on an opaque of `TsLean` through a definition of `TsLean`, was called a premise. A hypothesis on an input that reaches an external was a premise by rule, because it "holds of the model whatever the external returns"; that was wrong: it holds only for some answers of the external |
 > | Change History | 1.36 (2026-12-27): CCR-EL-472 — T-P6-441: §3: the entry of a module constant names the functions of the program that are not verified and could write it, and the text summary has one row for each theorem with every assumption it rests on. The JSON report has no new key. |
@@ -653,7 +654,7 @@ register entry `b:not-compared` gives the reason.
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
-| `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
+| `fixture-deviation` | `d:fixture.<module>` | the module | a row of `fixtures/DEVIATIONS.md` saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of it (T-TRK-19); `check-plan` refuses such a row anywhere else under `fixtures/` (T-P6-439) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |

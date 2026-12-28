@@ -465,7 +465,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
   const provenanceReport = (readme: string): { text: string; entry: Record<string, unknown> | undefined } => {
     const root = tempDir("tsl-verify-provenance-")
     mkdirSync(join(root, "fixtures"), { recursive: true })
-    writeFileSync(join(root, "fixtures/README.md"), readme)
+    writeFileSync(join(root, "fixtures/DEVIATIONS.md"), readme)
     const report = assembleReport({ ...ctx, root }, steps) as Report
     expect(validateReport(report)).toEqual([])
     return { text: JSON.stringify(report), entry: (report.assumptions as unknown as Record<string, unknown>[]).find((a) => a.id === `d:fixture.${path}`) }
@@ -474,18 +474,28 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
   const readme = (above: number, text = row): string => `# Fixtures\n\n| Path | Kind | Origin | Notes |\n| --- | --- | --- | --- |\n${"| `other.ts` | app | x | a plain row |\n".repeat(above)}${text}\n`
   const sha = (text: string): string => createHash("sha256").update(text).digest("hex")
 
-  it("cites a fixture-deviation row by its module id and the file, never by a line of the README", () => {
+  it("cites a fixture-deviation row by its module id and the file, never by a line of it", () => {
     const base = provenanceReport(readme(1))
-    expect(base.entry).toMatchObject({ kind: "fixture-deviation", level: "ASSUMED", modules: [path], source: { file: "fixtures/README.md", line: 1, column: 1 } })
+    expect(base.entry).toMatchObject({ kind: "fixture-deviation", level: "ASSUMED", modules: [path], source: { file: "fixtures/DEVIATIONS.md", line: 1, column: 1 } })
     expect(base.entry!.statement).toContain("human gate H-11")
     // Inserting lines above the row, in any number, leaves the report byte-identical.
     for (const above of [0, 2, 17, 300]) expect(sha(provenanceReport(readme(above)).text), `${above} rows above`).toBe(sha(base.text))
-    // Control: the report is not blind to the README. A different row text (the human gate) changes it.
+    // Control: the report is not blind to the file. A different row text (the human gate) changes it.
     const changed = provenanceReport(readme(1, row.replace("gate H-11 option A", "gate H-12 option A")))
     expect(sha(changed.text)).not.toBe(sha(base.text))
     expect(changed.entry!.statement).toContain("human gate H-12")
     // ... and so does a deviation row that is no longer one.
     expect(provenanceReport(readme(1, row.replace("**Deviates from qadi**", "Derived from qadi"))).entry).toBeUndefined()
+  })
+
+  it("reads the rows in fixtures/DEVIATIONS.md only: a row of fixtures/README.md changes nothing (T-P6-439)", () => {
+    const root = tempDir("tsl-verify-readme-")
+    mkdirSync(join(root, "fixtures"), { recursive: true })
+    const registered = (): unknown[] => (assembleReport({ ...ctx, root }, steps) as Report).assumptions.filter((a) => a.id.startsWith("d:fixture."))
+    writeFileSync(join(root, "fixtures/README.md"), readme(1))
+    expect(registered()).toEqual([])
+    writeFileSync(join(root, "fixtures/DEVIATIONS.md"), readme(0))
+    expect(registered()).toHaveLength(1)
   })
 
   it("fixtureDeviations returns the module and gate of each Deviates-from row and nothing positional", () => {

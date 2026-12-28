@@ -18,6 +18,7 @@ import {
   main as checkPlanMain,
   renderTasksTracker,
   renderTracker,
+  deviationErrors,
   shimCitationErrors,
   touchesDiff,
   validatePlan,
@@ -2136,5 +2137,51 @@ describe("V12 (T-TRK-10): citations of the retired .tasks tracker shim", () => {
   it("the real repository: the shim is gone and no live text cites it", () => {
     expect(existsSync(path.join(repoRoot, RETIRED_SHIM))).toBe(false)
     expect(checkPlan({ root: repoRoot }).citationErrors).toEqual([])
+  })
+})
+
+describe("the fixtures that deviate from their origin (T-P6-439)", () => {
+  const DEVIATIONS = "fixtures/DEVIATIONS.md"
+  const HEAD = "# Deviations\n\nA row says **Deviates from**.\n\n| Module | Gate | What differs |\n| --- | --- | --- |\n"
+  const ROW = "| `apps/a.ts` | gate H-1 | **Deviates from qadi**: reworked |\n"
+  const planWith = (files: Record<string, string>) => {
+    const root = makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01" }))
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+      writeFileSync(path.join(root, file), text)
+    }
+    return root
+  }
+  const wrong = (files: Record<string, string>) => deviationErrors(planWith(files))
+  const PLAIN = { "fixtures/README.md": "| `apps/a.ts` | app | changed against qadi |\n", [DEVIATIONS]: HEAD + ROW }
+
+  it("one file holds them; a repository without fixtures has none", () => {
+    expect(wrong(PLAIN)).toEqual([])
+    expect(wrong({})).toEqual([])
+  })
+
+  it("the file is missing: refused", () => {
+    expect(wrong({ "fixtures/README.md": "x\n" })).toEqual([expect.stringMatching(/^fixtures\/DEVIATIONS\.md is missing: /)])
+  })
+
+  it("a row in another file under fixtures/ is refused with its line, in a folder too; the same words elsewhere are not", () => {
+    const elsewhere = wrong({ ...PLAIN, "fixtures/README.md": `| a |\n${ROW}`, "fixtures/apps/NOTES.md": ROW, "docs/x.md": ROW, "spec/x.md": ROW, "fixtures/apps/x.ts": `// ${ROW}` })
+    expect(elsewhere).toEqual([expect.stringMatching(/^fixtures\/README\.md:2: .*DEVIATIONS\.md/), expect.stringMatching(/^fixtures\/apps\/NOTES\.md:1: /)])
+  })
+
+  it.each([
+    ["without the words", "| `apps/a.ts` | gate H-1 | differs from qadi |\n"],
+    ["whose module is not in backticks", "| apps/a.ts | gate H-1 | **Deviates from qadi** |\n"],
+    ["about a folder", "| `apps/**` | gate H-1 | **Deviates from qadi** |\n"],
+    ["with two modules", "| `apps/a.ts`, `apps/b.ts` | gate H-1 | **Deviates from qadi** |\n"],
+    ["that is indented", ` ${ROW}`],
+  ])("a row %s is refused: the report would pass over it", (_, row) => {
+    expect(wrong({ ...PLAIN, [DEVIATIONS]: HEAD + ROW + row })).toEqual([expect.stringMatching(/^fixtures\/DEVIATIONS\.md:8: the verify report passes over this row/)])
+  })
+
+  it("main exits 1 with the error and still writes both trackers", () => {
+    const run = capture(() => checkPlanMain(["--write"], planWith({ "fixtures/README.md": ROW, [DEVIATIONS]: HEAD })))
+    expect(run.code).toBe(1)
+    expect(run.out).toEqual([expect.stringMatching(/^error check-plan: error: fixtures\/README\.md:1: /)])
   })
 })

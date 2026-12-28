@@ -319,9 +319,9 @@ const spanContains = (outer: SourceSpan, inner: SourceSpan): boolean =>
   outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end
 
 /** Fixture deviations (e.g. H-11 option A): provenance rows of
- * `fixtures/README.md` that say the fixture **Deviates from** its origin. A row is identified by its module (the
- * register id is `d:fixture.<module>`), never by its line: the README is hand-edited and append-only, so a line number
- * would couple the report (and its committed digest) to every row added above (T-TRK-19). */
+ * `fixtures/DEVIATIONS.md` that say the fixture **Deviates from** its origin; `check-plan` refuses one anywhere else
+ * under `fixtures/` (T-P6-439). A row is identified by its module (the register id is `d:fixture.<module>`), never by its
+ * line: a line number would couple the report (and its committed digest) to every row added above (T-TRK-19). */
 export function fixtureDeviations(root: string, file: string): { module: string; gate: string | null }[] {
   let text: string
   try {

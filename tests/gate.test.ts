@@ -109,6 +109,12 @@ describe("the table (T-P6-385)", () => {
     expect(names).not.toContain("front-suite")
   })
 
+  it("a row about a fixture that deviates asks for the checks of the report, a row of the README for nothing more (T-P6-439)", () => {
+    const names = (file: string) => pick([file]).filter(({ check }) => check.when !== ALWAYS).map(({ check }) => check.name)
+    expect(names("fixtures/DEVIATIONS.md")).toEqual(["lean-build", "digest", "report-claims"])
+    expect(names("fixtures/README.md")).toEqual([])
+  })
+
   it("a pattern is the whole path: no other folder, no deeper one, no other character for a dot", () => {
     for (const file of ["old/packages/front/src/a.ts", "stryker.config.d/a.mjs", "tests-old/gate.test.ts", "fixtures/READMEXmd", "packages/front/srcs/a.ts"]) expect(unknownPaths([file]), file).toEqual([file])
   })

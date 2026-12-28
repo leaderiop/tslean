@@ -169,7 +169,7 @@ export const CHECKS = [
     why: "The first extractor gives the same twice. It reads src/ and the corpus, and a change of those asks for everything.",
   },
   {
-    name: "digest", seconds: 55, builds: true, when: [...ON_THE_CORPUS, "proof/", "packages/cli/test/golden/"], reads: [...SOURCES, ".reports/tsl/", "fixtures/", "scripts/lib/"],
+    name: "digest", seconds: 55, builds: true, when: [...ON_THE_CORPUS, "proof/", "fixtures/DEVIATIONS.md", "packages/cli/test/golden/"], reads: [...SOURCES, ".reports/tsl/", "fixtures/", "scripts/lib/"],
     run: [queued(vitest("packages/cli/test/verify.test.ts", "-t", "exits 0, writes a schema-valid report"))], within: "cli-suite",
     why: `The report counts every declaration of the Lean libraries, so a new lemma moves its digest (red 49d5dcb4b). Regenerate it with its §8 generator and say what moved. ${THROUGH_THE_CORPUS}`,
   },
@@ -183,7 +183,7 @@ export const CHECKS = [
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs"], `The committed census of the foreign projects is what the pipeline gives now. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/"], `The proofs about the foreign projects hold for what the pipeline emits now. ${LEFT_TO_THE_SENTINEL}`],
-    ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, "proof/", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
+    ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
     name: "foreign-extracts", seconds: 30, when: ["fixtures/generality/"], reads: SOURCES, run: [queued(vitest("packages/cli/test/extract-crash-freedom.test.ts"))],

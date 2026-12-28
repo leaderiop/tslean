@@ -38,9 +38,9 @@ export const CORPUS = {
   leanDir: "lean",
   /** The corpus's root namespace. */
   leanRoot: "TsLeanCorpus",
-  provenance: "fixtures/README.md",
+  provenance: "fixtures/DEVIATIONS.md",
   /** The corpus as the report names it. */
-  layout: { tsconfig: "fixtures/tsconfig.json", sourceRoot: "fixtures", scope: "fixtures/apps", leanRoot: "TsLeanCorpus", provenance: "fixtures/README.md" } as ProjectLayout,
+  layout: { tsconfig: "fixtures/tsconfig.json", sourceRoot: "fixtures", scope: "fixtures/apps", leanRoot: "TsLeanCorpus", provenance: "fixtures/DEVIATIONS.md" } as ProjectLayout,
 } as const
 
 /** The only tsconfig → project derivation: the project directory is the

@@ -1203,10 +1203,32 @@ export function shimCitationErrors(plan, { git = gitRunner(plan.root) } = {}) {
   return errors
 }
 
+const DEVIATIONS = "fixtures/DEVIATIONS.md"
+
+/** T-P6-439: the verify report reads the fixtures that deviate from their origin in one file. A row that stands elsewhere
+ * under `fixtures/`, or one in that file that the report would pass over, would leave the assumption out of the report. */
+export function deviationErrors(root, { git = gitRunner(root) } = {}) {
+  if (!existsSync(path.join(root, "fixtures/README.md"))) return []
+  if (!existsSync(path.join(root, DEVIATIONS))) return [`${DEVIATIONS} is missing: the verify report reads the fixtures that deviate from their origin there`]
+  const errors = []
+  for (const file of scannedFiles(root, git).filter((name) => name.startsWith("fixtures/") && name.endsWith(".md") && existsSync(path.join(root, name)))) {
+    for (const [index, line] of readFileSync(path.join(root, file), "utf8").split("\n").entries()) {
+      const marked = line.includes("**Deviates from")
+      if (file !== DEVIATIONS) {
+        if (marked) errors.push(`${file}:${index + 1}: a fixture that deviates has its row in ${DEVIATIONS}, which the verify report reads`)
+      } else if (/^\s*\|/.test(line) && !/^\| Module \||^\|[-| ]+$/.test(line) && !(marked && /^\|\s*`[^`]+\.ts`\s*\|/.test(line))) {
+        errors.push(`${file}:${index + 1}: the verify report passes over this row: its first cell is one module (a path ending in .ts in backticks), and it says **Deviates from**`)
+      }
+    }
+  }
+  return errors
+}
+
 /** Loads, validates and (with `write`) regenerates both trackers. A stale tracker is reported in `stale`
  * (relative paths) and never in `errors`: the caller decides (see `main`). Snippet-lint errors (T-TRK-30) are reported
- * in `snippetErrors` and retired-shim citations (V12) in `citationErrors`, not in `errors`: `errors` gate the render, and
- * a doc edit must never stop a claim from writing the trackers. `main` exits 1 on either. */
+ * in `snippetErrors`, retired-shim citations (V12) in `citationErrors` and deviations of fixtures that the report would
+ * miss (T-P6-439) in `fixtureErrors`, not in `errors`: `errors` gate the render, and a doc edit must never stop a claim
+ * from writing the trackers. `main` exits 1 on each. */
 export function checkPlan({ root = process.cwd(), write = false } = {}) {
   const plan = loadPlan(root)
   const validation = validatePlan(plan)
@@ -1226,7 +1248,7 @@ export function checkPlan({ root = process.cwd(), write = false } = {}) {
     const absolute = path.join(root, file)
     if (existsSync(absolute)) snippetErrors.push(...lintSnippets(readFileSync(absolute, "utf8"), file))
   }
-  return { ...plan, ...validation, stale, snippetErrors, citationErrors: shimCitationErrors(plan) }
+  return { ...plan, ...validation, stale, snippetErrors, citationErrors: shimCitationErrors(plan), fixtureErrors: deviationErrors(root) }
 }
 
 /** The git runner `--touches-diff` reads through: `git <args>` in `root`, stdout as a string; throws on a non-zero exit. */
@@ -1312,7 +1334,7 @@ export function main(argv = process.argv.slice(2), root = process.cwd(), { git }
   const result = checkPlan({ root, write: argv.includes("--write") })
   const staleMessages = result.stale.map((file) => `${file} is stale; run \`node scripts/check-plan.mjs --write\``)
   const warnings = [...result.warnings, ...(strictTrackers ? [] : staleMessages)]
-  const errors = [...result.errors, ...(strictTrackers ? staleMessages : []), ...result.snippetErrors, ...result.citationErrors]
+  const errors = [...result.errors, ...(strictTrackers ? staleMessages : []), ...result.snippetErrors, ...result.citationErrors, ...result.fixtureErrors]
   for (const warning of warnings) console.warn(`check-plan: warning: ${warning}`)
   for (const error of errors) console.error(`check-plan: error: ${error}`)
   if (errors.length > 0) return 1
