@@ -3,7 +3,7 @@ id: T-P6-565
 title: "`tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T21:16Z
 size: M
@@ -53,3 +53,33 @@ A drt run starts a fresh thread for a case only when a value that outlives the c
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T21:42Z · obj-O3-375 · claimed → review
+Branch `tsl/T-P6-565-captures`, head 342add26c, on T-P6-564 (17d9a7abc). Reviewer: a868d9042a7000864.
+
+**What decides.** drt asks one flag, `mutatesCaptures`, for a whole module: one function with it, and each case of every function there gets a fresh thread, as before. What changed is when the front end sets it (`effectSummary`): a new value for a local that a `let` of the same body declares ends with the call and does not count. Every other write counts, also one that nobody understands. A write below a local (`c.n = x`) counts, since the local may be another name for a value of the module.
+
+**Rows**
+- `packages/front/test/writes-that-outlive-a-call.test.ts`: 15 planted leaks (variable, constant, alias, element, push, another module, a call, a closure): never a silent "false". By hand: the front end refuses all of them. And 34 forms of a write to a local, each with its answer.
+- `packages/front/test/tsir-walk.test.ts`: the flag at each position of a statement.
+- None was seen red by a planted fault; the leaks through the loading of a module are only in the row `aClosure`.
+
+**Numbers**, one run each, load 46 to 96
+| | before | after |
+|---|---|---|
+| `drt --profile pr`, 44,007 cases | 35 s | 9 s |
+| drt-primitive-unions.test.ts | 77 s | 19 s |
+| drt-derived-field-names.test.ts | 55 s | 57 and 76 s |
+The last has one function that writes fields of its own record, which still counts.
+
+**The same answers:** `divergences.json` equal; `pr.json` equal but for the hash of the TSIR of volume-quote, which holds the flag, so not byte for byte as the criterion says.
+
+**Regenerated:** the golden of volume-quote; 147 recordings (true to false in 2,073 functions, and `contentHash`); the DRT record, the verify report and its digest; the 33 mutation results of volume-quote, none different (672 of 717 killed). After a rebase over another change of the front end: `node scripts/record-tsir.mjs --all`.
+
+**The start of a thread:** measured in T-P6-405: 13 ms the thread, 27 Node's type stripper, 5 the import. Nothing changed here.
+
+**Open**
+- The whole suites of front, translate, drt and cli did not run on this head; the gate that lands it runs them on the joined tree.
+- A function from outside (`extCall`) may hold state and never sets the flag. It never did; in a module with the flag for another reason the threads hid it by chance.
+- The name of `for (let q of xs)` and a caught error could be let go too: 115 functions of the recordings hold such a write.
+- No change record: what is accepted, emitted and reported stays the same.
