@@ -23,6 +23,10 @@ touches:
   - "spec/components/015-jscollections-semantics.md"
   - "spec/changes/CCR-EL-515.md"
   - "packages/front/test/type-order.test.ts"
+  - "packages/front/test/own-nested-class-types.test.ts"
+  - "packages/front/test/subset-of-a-named-union.test.ts"
+  - "packages/front/test/synthesized-names.test.ts"
+  - "packages/front/test/two-tag-fields.test.ts"
 kpis: []
 adrs: []
 evidence: []
