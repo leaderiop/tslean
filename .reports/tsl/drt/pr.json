@@ -7,7 +7,7 @@
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "acabe3a42fc0b94211f87abc99a750dc67b11bd694827ff7e57ae13c27cf5b8b"
+      "tsirHash": "1c8bbed162012b23c9d44e4c26b34c9ce1d3ddfe30efd39e16f0898a687ad2df"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -179,7 +179,7 @@
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "164f80ea8ba7a6ba52f726418383ad8544536e49379dfd737b7490d484070cb3"
+      "tsirHash": "bea4388aca8f1a054fe3cf395141223908a564129831c98bdfd928c15761987a"
     },
     {
       "path": "apps/simplify-policy.ts",

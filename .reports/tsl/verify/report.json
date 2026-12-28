@@ -2966,7 +2966,7 @@
         "file": "fixtures/apps/class-service-port.ts",
         "line": 26
       },
-      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the class `Directory` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, no code that is not verified writes what it is given. One write (`Directory.m = f`, `Directory.prototype.m = f`) breaks every claim about a declaration that calls a member of it"
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the class `Directory` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, no code that is not verified writes what it is given. It is handed to `use` of the package effect, which is assumed not to write it. One write (`Directory.m = f`, `Directory.prototype.m = f`) breaks every claim about a declaration that calls a member of it"
     },
     {
       "decls": [
@@ -3002,7 +3002,7 @@
         "file": "fixtures/apps/signature-history.ts",
         "line": 40
       },
-      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the class `SignatureHistory` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, no code that is not verified writes what it is given. One write (`SignatureHistory.m = f`, `SignatureHistory.prototype.m = f`) breaks every claim about a declaration that calls a member of it"
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the class `SignatureHistory` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, its prototype or a class that extends it, at any time. In the program, no code that is not verified writes what it is given. It is handed to `succeed` of the package effect, which is assumed not to write it; and to `use` of the package effect, which is assumed not to write it. One write (`SignatureHistory.m = f`, `SignatureHistory.prototype.m = f`) breaks every claim about a declaration that calls a member of it"
     },
     {
       "decls": [
@@ -31568,7 +31568,7 @@
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "acabe3a42fc0b94211f87abc99a750dc67b11bd694827ff7e57ae13c27cf5b8b"
+        "tsirHash": "1c8bbed162012b23c9d44e4c26b34c9ce1d3ddfe30efd39e16f0898a687ad2df"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -31740,7 +31740,7 @@
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "164f80ea8ba7a6ba52f726418383ad8544536e49379dfd737b7490d484070cb3"
+        "tsirHash": "bea4388aca8f1a054fe3cf395141223908a564129831c98bdfd928c15761987a"
       },
       {
         "path": "apps/simplify-policy.ts",
