@@ -109,25 +109,19 @@ function spreadNames(adapter: CheckerAdapter, type: TypeRef): readonly string[] 
   })
 }
 
+/** The checker's name of a member keyed by a symbol (`symbolKeyOf` in `./naming.ts`): `Symbol.iterator`, and any. */
+const ITERATOR_KEY = /^__@iterator@\d+$/
+const SYMBOL_KEY = /^__@.*@\d+$/
+
 /** The properties of `type` in the order of the source. They are mapped in it, so the types a module declares and the fault a refused type
  * names first follow from the source too (T-P6-529). `dataClass`: the class of the type when it is a data class; the constructor of
- * `Data.TaggedClass` and `Data.TaggedError` writes `_tag` after the given fields. */
+ * `Data.TaggedClass` and `Data.TaggedError` writes `_tag` after the given fields. A type with a member keyed by a symbol is refused in any
+ * case. Of an iterator (`m.values()`), which has `next`, `Symbol.iterator` is first, because it says what the value is; any other symbol is
+ * last, because a fault of another member (an `any`, an overload set) says more. */
 export function orderedProperties(adapter: CheckerAdapter, type: TypeRef, dataClass?: { readonly kind: string }): readonly SymbolRef[] {
-  const ordered = inSourceOrder(adapter, type)
-  if (dataClass?.kind.startsWith("Data.") !== true) return ordered
-  const isTag = (prop: SymbolRef): boolean => adapter.symbolName(prop) === "_tag"
-  return [...ordered.filter((prop) => !isTag(prop)), ...ordered.filter(isTag)]
-}
-
-/** The positions of the members of a union in the order they are mapped in (T-P6-529): by their text, the nils last; of two members with
- * one text, by the text of their properties. */
-export function orderedMembers(adapter: CheckerAdapter, members: readonly TypeRef[]): readonly number[] {
-  if (members.length < 2) return members.map((_, i) => i)
-  const isNil = (type: TypeRef): boolean => adapter.typeFacts(type).has("undefined") || adapter.typeFacts(type).has("null")
-  const inner = (type: TypeRef): string => !adapter.typeFacts(type).has("object") ? "" : certain(() => adapter.properties(type)).map((prop) => {
-    const of = certain(() => adapter.typeOfSymbol(prop))
-    return `${adapter.symbolName(prop)}: ${of === undefined ? "" : adapter.typeText(of)}`
-  }).sort().join("; ")
-  const placed = members.map((type, i) => ({ type, i, nil: isNil(type) ? 1 : 0, text: adapter.typeText(type) }))
-  return placed.sort((a, b) => a.nil - b.nil || byName(a.text, b.text) || byName(inner(a.type), inner(b.type))).map(({ i }) => i)
+  const ordered = inSourceOrder(adapter, type).map((prop) => ({ prop, name: adapter.symbolName(prop) }))
+  const isIterator = ordered.some(({ name }) => name === "next")
+  const isTagLast = dataClass?.kind.startsWith("Data.") === true
+  const place = (name: string): number => (isIterator && ITERATOR_KEY.test(name) ? 0 : SYMBOL_KEY.test(name) || (isTagLast && name === "_tag") ? 2 : 1)
+  return ordered.sort((a, b) => place(a.name) - place(b.name)).map(({ prop }) => prop)
 }

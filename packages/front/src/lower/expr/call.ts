@@ -7,6 +7,7 @@ import { resolveOrigin } from "../../origin.ts"
 import { realmOperationRefusal } from "../../ownership/realm.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
+import { orderedProperties } from "../../types/member-order.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { elementNameType, flagEvidence, localOf, moduleDeclId, refuseExpr, resolveModuleDecl } from "../context.ts"
 import type { LowerContext } from "../context.ts"
@@ -67,7 +68,7 @@ function optionalPropertyName(ctx: LowerContext, node: Node): string | undefined
   const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) return undefined
   for (const part of unionMembers(ctx.adapter, type)) {
-    for (const property of certain(() => ctx.adapter.properties(part)) ?? []) {
+    for (const property of orderedProperties(ctx.adapter, part)) {
       if (ctx.adapter.symbolFacts(property).has("optional")) return ctx.adapter.symbolName(property)
     }
   }

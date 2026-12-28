@@ -141,7 +141,7 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
       expect(diagnostic(name)?.message, name).toContain("a cast into `Date` of a value that is not a `Date`")
     }
     expect(outcome("emptyLiteral")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-    expect(typeOutcome("Extended")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
+    expect(typeOutcome("Extended")).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
     expect(outcome("extended")).toMatchObject({ status: "refused" })
     expect(typeOutcome("Shifted")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
     expect(outcome("subclass")).toMatchObject({ status: "refused" })

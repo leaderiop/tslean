@@ -2,6 +2,7 @@ import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type 
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
+import { orderedProperties } from "../types/member-order.ts"
 import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
@@ -804,7 +805,7 @@ function relateUnmapped(walk: Walk, arg: CheckerType, declared: CheckerType, dep
       // An index-signature argument's values may land under ANY key of the parameter: at each of its index signatures (string and
       // number) and at each of its properties (`{ readonly a?: Len; readonly [k: string]: unknown }`), not only at its string index.
       for (const info of certain(() => walk.adapter.indexInfos(param))) verdicts.push(below(relateUnmapped(walk, given.sides.value, info.value, depth + 1), "(value)"))
-      for (const property of certain(() => walk.adapter.properties(param))) {
+      for (const property of orderedProperties(walk.adapter, param)) {
         const type = certain(() => walk.adapter.typeOfSymbol(property))
         verdicts.push(type === undefined ? residualOf(walk, param, UNMAPPED) : below(relateUnmapped(walk, given.sides.value, type, depth + 1), walk.adapter.symbolName(property)))
       }

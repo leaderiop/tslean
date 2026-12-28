@@ -2,6 +2,7 @@ import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node, SymbolRef } from "../../tsapi.ts"
 import { allFields } from "@ts-lean/tsir"
+import { orderedProperties } from "../../types/member-order.ts"
 import { declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { flagEvidence, refuseExpr } from "../context.ts"
@@ -20,7 +21,7 @@ export function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr)
   }
   const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) return refuseExpr(ctx, "TSL-E216", node, "object spread of a value without a checker type")
-  for (const property of certain(() => ctx.adapter.properties(type))) {
+  for (const property of orderedProperties(ctx.adapter, type)) {
     if (!ctx.adapter.symbolFacts(property).has("optional")) continue
     if (!optionalKeyIsAbsentOrValue(ctx, property)) {
       return refuseExpr(

@@ -119,7 +119,7 @@ describe("a union of a string and arrays of strings maps to a typeofUnion with a
     for (const fn of ["numbers", "nested", "twoArrays", "records", "symbols"]) expect(codes.get(`${EDGE}#${fn}`), fn).toEqual(["TSL-E103"])
     // Two differing arrays are refused by their own detail, not the generic "union is not discriminated".
     const twoArrays = details(`${EDGE}#twoArrays`)
-    expect(twoArrays.some((d) => d.startsWith("TSL-E103 ") && d.includes("the array members of a union of a string and arrays differ (string[], readonly string[])")), twoArrays.join("\n")).toBe(true)
+    expect(twoArrays.some((d) => d.startsWith("TSL-E103 ") && d.includes("the array members of a union of a string and arrays differ (readonly string[], string[])")), twoArrays.join("\n")).toBe(true)
     // The mappings tried for the other arrays are rolled back: only the admitted unions remain, and the record of the module.
     const edge = modules.get(EDGE)!
     expect(edge.types.filter((t) => t.k === "record").map((t) => t.name)).toEqual(["RegExpMatchArray"])

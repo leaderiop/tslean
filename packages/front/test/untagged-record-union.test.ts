@@ -105,8 +105,8 @@ describe("what stays refused (T-P6-160)", () => {
   it("members no field tells apart: TSL-E103, naming them", async () => {
     const e = await extracted()
     refused(e, ["bothOptional", "sameKeys", "thirdPair"], "TSL-E103")
-    expect(messages(e, "sameKeys")).toContain("no field tells `{ a: string; }` and `{ a: number; }` apart")
-    expect(messages(e, "thirdPair")).toContain("no field tells `{ a: string; }` and `{ a: string; c?: string; }` apart")
+    expect(messages(e, "sameKeys")).toContain("no field tells `{ a: number; }` and `{ a: string; }` apart")
+    expect(messages(e, "thirdPair")).toContain("no field tells `{ a: string; c?: string; }` and `{ a: string; }` apart")
   })
 
   it("a field with two types or two optionalities, and one that admits a nil where a member leaves it out: TSL-E103", async () => {

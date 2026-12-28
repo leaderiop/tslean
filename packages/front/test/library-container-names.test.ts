@@ -214,7 +214,7 @@ describe("a class of a script that merges with an interface of the library makes
   })
 
   it.each([
-    ["SetAlias", "TSL-E118"], ["MapAlias", "TSL-E118"], ["setSize", "TSL-E118"], ["mapSize", "TSL-E118"], ["setAlias", "TSL-E118"], ["mapAlias", "TSL-E118"], ["arrayLength", "TSL-E104"], ["readonlyLength", "TSL-E104"],
+    ["SetAlias", "TSL-E115"], ["MapAlias", "TSL-E102"], ["setSize", "TSL-E115"], ["mapSize", "TSL-E102"], ["setAlias", "TSL-E115"], ["mapAlias", "TSL-E102"], ["arrayLength", "TSL-E104"], ["readonlyLength", "TSL-E104"],
   ])("%s is refused %s", (name, code) => {
     expect(read.outcome("input.ts", name)).toBe(`refused ${code}`)
   })

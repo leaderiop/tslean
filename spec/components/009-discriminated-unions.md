@@ -213,10 +213,12 @@ one record has its fields by name.
 The name of a union that nobody declares begins with its variants in this order: the one of `Charged` and `Stored` is
 `UnionChargedStored-<digest>`, however the program writes it.
 
-The fields of a type are mapped in this order, and the members of a union in the order of their text, `undefined` and `null`
-last (revision 1.21, T-P6-529). So the sequence of the types in a module, and which of several faults a refused type names
-first, follow from the source too. Two types with no name that have the same fields in two orders (`{ a; b }` and
-`{ b; a }`) are one record, in the order of the one that is met first.
+The fields of a type are mapped in this order. A type with a field keyed by a symbol is refused in any case: that of
+`Symbol.iterator` is read first in an iterator (a type with `next`), because it says what the value is, any other last, because
+a fault of another field says more. The members of a union are read in the order of their text, `undefined` and `null`
+last, or as an alias writes them that writes each one (revision 1.21, T-P6-529). So the sequence of the types in a module,
+and which of several faults a refusal names first, follow from the source too. Two types with no name that have the same
+fields in two orders (`{ a; b }` and `{ b; a }`) are one record, in the order of the one that is met first.
 
 ## The constants of a type (revision 1.17, T-P6-279, T-P6-305, T-P6-349, T-P6-398, T-P6-341)
 

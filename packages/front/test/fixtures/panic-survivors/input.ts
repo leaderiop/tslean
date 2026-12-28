@@ -142,3 +142,7 @@ export type LinkNil = { readonly _tag: "l1"; readonly near: LinkNil } | { readon
 export const linkGone = (l: LinkNil): boolean => l === undefined
 export type BothNil = Both | undefined
 export const bothGone = (b: BothNil): boolean => b === undefined
+// T-P6-529: two members of a union with one text, `Twin`: their order is that of their properties.
+import type { Twin as OtherTwin } from "./twin.ts"
+export interface Twin { readonly right: string }
+export const twins = (x: Twin | OtherTwin | undefined): boolean => x === undefined

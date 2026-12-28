@@ -242,7 +242,7 @@ export interface CheckerAdapter {
   typeText(type: TypeRef, at?: Node): string
   /** `undefined` for a non-literal, and for a string holding U+FFFD (the checker also reports a lone surrogate so: a typed miss). */
   literalValue(type: TypeRef): string | number | bigint | boolean | undefined
-  /** The members of a union type, or `[type]` when it is not a union. */
+  /** The members of a union type in the order of their text, `undefined` and `null` last, or `[type]` when it is not a union. */
   unionParts(type: TypeRef): readonly TypeRef[]
   /** The members of an intersection type, or `[type]` when it is not an intersection. */
   intersectionParts(type: TypeRef): readonly TypeRef[]
@@ -683,6 +683,24 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return fetched
   }
 
+  const orderedOf = new WeakMap<Type, readonly Type[]>()
+  /** The members of a union by their text, `undefined` and `null` last; of two with one text, by the text of their properties. The checker's
+   * own order is that in which it met the types: it follows its version, the imports and the names of the files (T-P6-529). */
+  const orderedMembers = (type: Type): readonly Type[] => {
+    const known = orderedOf.get(type)
+    if (known !== undefined) return known
+    const inner = (member: Type): string =>
+      has(view(member).flags, TypeFlags.Object) ? checker.getPropertiesOfType(member).map((property) => {
+        const of = checker.getTypeOfSymbol(property)
+        return `${property.name}: ${of === undefined ? "" : checker.typeToString(of)}`
+      }).sort().join("; ") : ""
+    const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+    const placed = members(type).map((member) => ({ member, nil: has(view(member).flags, TypeFlags.Undefined) || has(view(member).flags, TypeFlags.Null) ? 1 : 0, text: checker.typeToString(member) }))
+    const ordered = placed.sort((a, b) => a.nil - b.nil || compare(a.text, b.text) || compare(inner(a.member), inner(b.member))).map(({ member }) => member)
+    orderedOf.set(type, ordered)
+    return ordered
+  }
+
   const adapter: CheckerAdapter = {
     symbolAt: (node) => wrapSymbol(contain(() => checker.getSymbolAtLocation(node), undefined)),
     symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined)) as readonly (SymbolRef | undefined)[])),
@@ -745,7 +763,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     },
     unionParts: (ref) => {
       const type = unwrapType(ref)
-      return wrapTypes(contain(() => partsOf(type, (of) => (view(of).isUnionType() ? members(of) : [of])), [type]))
+      return wrapTypes(contain(() => partsOf(type, (of) => (view(of).isUnionType() ? orderedMembers(of) : [of])), [type]))
     },
     intersectionParts: (ref) => {
       const type = unwrapType(ref)

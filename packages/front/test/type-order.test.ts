@@ -216,7 +216,7 @@ describe.each<[Reversed]>([["properties"], ["members"]])("a checker that lists t
   })
 
   // Projects whose list of types, codes or messages followed the checker before T-P6-529.
-  it.each(["front/test/fixtures/adapter-async", "front/test/fixtures/field-callee", "front/test/fixtures/library-container-names/class", "front/test/fixtures/other-modules", "front/test/fixtures/nil-key-at-open-union/calls", "front/test/fixtures/untagged-record-union", "front/test/fixtures/literal-or-record-union", "front/test/fixtures/string-or-array-unions", "front/test/fixtures/types/enum-collision", "translate/test/fixtures/false-theorems"])("gives the same answer for %s, with its refusals", async (project) => {
+  it.each(["front/test/fixtures/adapter-async", "front/test/fixtures/claimed-element-types", "front/test/fixtures/field-callee", "front/test/fixtures/library-container-names/class", "front/test/fixtures/other-modules", "front/test/fixtures/nil-key-at-open-union/calls", "front/test/fixtures/untagged-record-union", "front/test/fixtures/literal-or-record-union", "front/test/fixtures/string-or-array-unions", "front/test/fixtures/substitution-base", "front/test/fixtures/types/enum-collision", "translate/test/fixtures/false-theorems", "translate/test/fixtures/math-computed-member/refused"])("gives the same answer for %s, with its refusals", async (project) => {
     const tsconfig = join(REPO, "packages", project, "tsconfig.json")
     const before = await answer(tsconfig, REPO)
     listBackwards(which)

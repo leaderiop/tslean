@@ -13,7 +13,7 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { CONVENTIONAL_TAGS, absentKinds, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
-import { orderedMembers, orderedProperties } from "./member-order.ts"
+import { orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, constantFields, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
@@ -597,9 +597,7 @@ export function mapUnion(
 ): TsirType | Diagnostic {
   // The checker does not distribute `NoInfer` into a union: `NoInfer<A | undefined> | undefined` has the members `A` and
   // `undefined`, and mapped member by member it would be an option of an option, which no Lean type stands for (T-P6-65).
-  const flat = flatMembers(ctx.adapter, given)
-  const order = orderedMembers(ctx.adapter, flat)
-  const parts = order.map((i) => flat[i]!)
+  const parts = flatMembers(ctx.adapter, given)
   const { rest: present, none } = splitNils(ctx, parts)
   const rest = withoutEmptyLists(ctx, present, at, depth)
   if (rest.length === 0) {
@@ -610,7 +608,7 @@ export function mapUnion(
         : typeDiagnostic(ctx, "TSL-E103", at, "union of only null and undefined")
   }
   // The nodes are read by position: a union that lost a member or gained one has none.
-  const memberNodes = rest.length === present.length && givenNodes?.length === parts.length ? order.map((i) => givenNodes[i]!) : undefined
+  const memberNodes = parts.length === given.length && rest.length === present.length ? givenNodes : undefined
   if (none === undefined && rest.length === 1 && present.length > 1) return mapType(ctx, rest[0]!, at, depth + 1)
   // `T | null | undefined` (T-P6-56): an option whose `none` is `both`, one Lean carrier with two absent values
   // (`TsLean.Nullish`: `undef`, `null`, `val`), so `null === undefined` stays false (ECMA-262 §7.2.15) and `x === null`,

@@ -181,7 +181,7 @@ const SURVIVORS: readonly Survivor[] = [
     key: "types.ts:1004", how: "proof", sites: ["src/types/map-type.ts|return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)"],
     text: "a miss returns `[type]`, the intersection ITSELF; `mapIntersection` starts by refusing TSL-E108 when a member has no `object` fact, and an intersection type carries the `intersection` flag and never the `object` flag, so the single member fails that test before any property is read. Attempts (`panic-survivors`: `Inter2`, `InterOpt`, `InterNarrow`, `InterSame`, `InterConflict`, `InterEmpty`), every read: refused TSL-E108 or identical",
   },
-  { key: "types.ts:1158", how: "fixture", sites: ["src/types/map-type.ts|const props = certain(() => ctx.adapter.properties(member))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: MEMBER_FIELDS },
+  { key: "types.ts:1158", how: "fixture", sites: ["src/types/member-order.ts|const given = certain(() => adapter.properties(type))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: MEMBER_FIELDS },
   { key: "types.ts:1162", how: "fixture", sites: ["src/types/map-type.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
   { key: "types.ts:1203", how: "fixture", sites: ["src/types/map-type.ts|const tables = members.map((m) => new Map(certain(() => ctx.adapter.properties(m)).map((p) => [ctx.adapter.symbolName(p), p] as const)))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
   // T-P6-14: the tag reads of `types.ts:1162` and `types.ts:1206` are one wrap since both call `tagOfSymbol`.
@@ -228,7 +228,7 @@ const NAMED_KILLS: readonly NamedKill[] = [
   // The property table of an object type.
   { site: "src/types/structural.ts|let properties = certain(() => ctx.adapter.properties(type))", target: "panic", read: 0, sticky: true },
   // The tag scan and the field mapping of a union whose members carry two tag candidates (`Both`): a miss leaves a variant without its fields, or leaves `_tag` no tag and the union re-tagged `kind`.
-  { site: "src/types/map-type.ts|const props = certain(() => ctx.adapter.properties(member))", target: "panic-survivors", read: 1, sticky: false },
+  { site: "src/types/member-order.ts|const given = certain(() => adapter.properties(type))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types/map-type.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types/map-type.ts|const tables = members.map((m) => new Map(certain(() => ctx.adapter.properties(m)).map((p) => [ctx.adapter.symbolName(p), p] as const)))", target: "panic-survivors", read: 1, sticky: false },
   // T-P6-139: the parts of an alias with a nil, at a parameter (`linkGone`): lost, the nil is gone and the type is the bare union.
