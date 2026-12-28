@@ -5,7 +5,8 @@ import { parseAst } from "vitest/node"
 /**
  * T-P6-483: no test starts a command with a blocking call that has no limit. The limit of a row is a timer of the process that such a call blocks,
  * so a command that hangs would hold the run for good. `runCommand` of tests/support/run-command.mjs always has a limit, and ends all that the command
- * had started; a call with a `timeout` of its own is left alone.
+ * had started; a call with a `timeout` and `killSignal: "SIGKILL"` of its own is left alone. The signal belongs to it: without it Node sends SIGTERM and
+ * goes on waiting, for good when the program does not listen to that.
  *
  * The files are parsed, so a program inside a string is not meant, and another name for the function (`import { spawnSync as start }`) is.
  */
@@ -54,8 +55,8 @@ const LEFT: Readonly<Record<string, number>> = {
   "tests/gate.test.ts": 6,
   "tests/gates-on-the-repository.test.ts": 1,
   "tests/hand-mutants.test.ts": 3,
-  "tests/heavy-queue.test.ts": 7,
-  "tests/load-flakes.test.ts": 2,
+  "tests/heavy-queue.test.ts": 9,
+  "tests/load-flakes.test.ts": 3,
   "tests/mutation-equivalents.test.ts": 1,
   "tests/mutation-gate.test.ts": 2,
   "tests/mutation-guard-census.test.ts": 2,
@@ -68,13 +69,15 @@ const LEFT: Readonly<Record<string, number>> = {
   "tests/nightly-workflow.test.ts": 4,
   "tests/pipe-11-lean-run.test.ts": 1,
   "tests/pipe-12-lean-scripts.test.ts": 2,
-  "tests/qadi-snapshot.test.ts": 3,
+  "tests/qadi-snapshot.test.ts": 4,
   "tests/record-tsir.test.ts": 1,
   "tests/recorded-tsir-faults.test.ts": 5,
-  "tests/run-check-known-failures.test.ts": 3,
+  "tests/run-check-known-failures.test.ts": 5,
+  "tests/run-check.test.ts": 4,
   "tests/spec-changes.test.ts": 2,
   "tests/step-record.test.ts": 3,
-  "tests/suite-record.test.ts": 2,
+  "tests/stryker-lean-skip.test.ts": 2,
+  "tests/suite-record.test.ts": 3,
   "tests/support/gate-world.ts": 3,
   "tests/support/reuse-repository.ts": 2,
   "tests/support/start-times.ts": 1,
@@ -82,7 +85,7 @@ const LEFT: Readonly<Record<string, number>> = {
   "tests/test-reuse-commands.test.ts": 2,
   "tests/test-reuse-during.test.ts": 1,
   "tests/test-reuse.test.ts": 2,
-  "tests/tsl-census-readonly.test.ts": 1,
+  "tests/tsl-census-readonly.test.ts": 2,
   "tests/with-main-lock.test.ts": 6,
   "tests/worker-result.test.ts": 3,
 }
@@ -99,14 +102,20 @@ const nameOf = (node: unknown): string | undefined => (isNode(node) ? ((node["na
 const bare = (node: Node): Node =>
   ["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "TSTypeAssertion", "ParenthesizedExpression"].includes(node.type) ? bare(node["expression"] as Node) : node
 
-/** An options object with a limit written in it. `0` and `undefined` are none for Node. */
+/** An options object with a limit written in it, and the signal that nothing survives. `0`, `null` and `undefined` are no limit for Node, and a spread
+ * that follows can take back what stands before it. */
 function hasLimit(call: Node): boolean {
-  return (call["arguments"] as readonly Node[]).map(bare).some((argument) =>
-    argument.type === "ObjectExpression" && (argument["properties"] as readonly Node[]).some((property) => {
-      if (property.type !== "Property" || nameOf(property["key"]) !== "timeout") return false
-      const value = bare(property["value"] as Node)
-      return value["value"] !== 0 && value["name"] !== "undefined"
-    }))
+  return (call["arguments"] as readonly Node[]).map(bare).some((argument) => {
+    if (argument.type !== "ObjectExpression") return false
+    const properties = argument["properties"] as readonly Node[]
+    const written = properties.slice(properties.findLastIndex((property) => property.type === "SpreadElement") + 1)
+    const valueOf = (name: string): Node | undefined => {
+      const property = written.find((one) => nameOf(one["key"]) === name && one["computed"] !== true)
+      return property && bare(property["value"] as Node)
+    }
+    const [limit, signal] = [valueOf("timeout"), valueOf("killSignal")]
+    return limit !== undefined && limit["value"] !== 0 && limit["value"] !== null && limit["name"] !== "undefined" && signal?.["value"] === "SIGKILL"
+  })
 }
 
 /** The lines of `source` that name a blocking function and do not call it with a limit. */
@@ -118,7 +127,13 @@ function unlimited(source: string, lang: "ts" | "js" = "ts"): readonly number[] 
     (node.type === "Identifier" && names.has(node["name"] as string)) || (node.type === "MemberExpression" && BLOCKING.has(nameOf(node["property"]) ?? ""))
 
   const visit = (node: Node, parent: Node | null, key: string): void => {
-    if (/^(?:Import|Export).*Declaration$/.test(node.type) && isNode(node["source"])) {
+    if (/^Export/.test(node.type) && isNode(node["source"])) {
+      // Handed on to a file that calls it under any name.
+      const all = node.type === "ExportAllDeclaration" && /^(?:node:)?child_process$/.test(nameOf(node["source"]) ?? "")
+      if (all || ((node["specifiers"] ?? []) as readonly Node[]).some((specifier) => BLOCKING.has(nameOf(specifier["local"]) ?? ""))) lines.push(at(node))
+      return
+    }
+    if (node.type === "ImportDeclaration") {
       for (const specifier of (node["specifiers"] ?? []) as readonly Node[]) if (BLOCKING.has(nameOf(specifier["imported"]) ?? "")) names.add(nameOf(specifier["local"]) as string)
       return
     }
@@ -126,7 +141,10 @@ function unlimited(source: string, lang: "ts" | "js" = "ts"): readonly number[] 
     if (node.type === "ObjectPattern") {
       for (const property of node["properties"] as readonly Node[]) {
         const value = property["value"]
-        if (BLOCKING.has(nameOf(property["key"]) ?? "") && isNode(value) && value.type === "Identifier") names.add(value["name"] as string)
+        if (!isNode(value)) continue
+        const target = value.type === "AssignmentPattern" ? (value["left"] as Node) : value
+        if (BLOCKING.has(nameOf(property["key"]) ?? "") && target.type === "Identifier") names.add(target["name"] as string)
+        if (value.type === "AssignmentPattern") visit(value["right"] as Node, value, "right")
       }
       return
     }
@@ -187,7 +205,10 @@ describe("a command that a test starts has a limit (T-P6-483)", () => {
     const source = (options: string): string => `import { ${name} } from "node:child_process"\n\nconst out = ${name}("node", ["-e", ""]${options})\n`
     expect(unlimited(source(""))).toEqual([3])
     expect(unlimited(source(`, { encoding: "utf8" }`))).toEqual([3])
-    expect(unlimited(source(`, { encoding: "utf8", timeout: 5000 }`))).toEqual([])
+    expect(unlimited(source(`, { encoding: "utf8", timeout: 5000 }`))).toEqual([3])
+    expect(unlimited(source(`, { encoding: "utf8", timeout: 5000, killSignal: "SIGTERM" }`))).toEqual([3])
+    expect(unlimited(source(`, { encoding: "utf8", timeout: 5000, killSignal: "SIGKILL" }`))).toEqual([])
+    expect(unlimited(source(`, { ...options, timeout: 5000, killSignal: "SIGKILL" }`))).toEqual([])
   })
 
   it.each([
@@ -196,12 +217,18 @@ describe("a command that a test starts has a limit (T-P6-483)", () => {
     ["a name from require", `const { execSync: run } = require("node:child_process")\nrun("a")`],
     ["another type", `import { execFileSync } from "node:child_process"\n;(execFileSync as unknown as (command: string) => string)("a")`],
     ["options from elsewhere", `import { spawnSync } from "node:child_process"\nspawnSync("a", [], options)`],
-    ["a limit of 0", `import { spawnSync } from "node:child_process"\nspawnSync("a", [], { timeout: 0 })`],
-    ["a limit that is undefined", `import { spawnSync } from "node:child_process"\nspawnSync("a", [], { timeout: undefined })`],
-    ["a limit of something else", `import { spawnSync } from "node:child_process"\nspawnSync("a", ["timeout: 5"], { env: { timeout: "5" } })`],
+    ["a limit of 0", `import { spawnSync } from "node:child_process"\nspawnSync("a", [], { timeout: 0, killSignal: "SIGKILL" })`],
+    ["a limit of null", `import { spawnSync } from "node:child_process"\nspawnSync("a", [], { timeout: null, killSignal: "SIGKILL" })`],
+    ["a limit that a spread can take back", `import { spawnSync } from "node:child_process"\nspawnSync("a", [], { timeout: 5, killSignal: "SIGKILL", ...options })`],
+    ["the function given to other files", `const a = 1\nexport { spawnSync as start } from "node:child_process"`],
+    ["the whole module given to other files", `const a = 1\nexport * from "node:child_process"`],
+    ["the function as a default", `import { spawnSync } from "node:child_process"\nexport const go = ({ run = spawnSync }) => run("a")`],
+    ["a name with a default", `const { spawnSync: start = other } = cp\nstart("a")`],
+    ["a limit that is undefined", `import { spawnSync } from "node:child_process"\nspawnSync("a", [], { timeout: undefined, killSignal: "SIGKILL" })`],
+    ["a limit of something else", `import { spawnSync } from "node:child_process"\nspawnSync("a", ["timeout: 5"], { env: { timeout: "5", killSignal: "SIGKILL" } })`],
     ["the function handed on", `import { spawnSync } from "node:child_process"\nretry(spawnSync)`],
     ["the function in an object", `import { spawnSync } from "node:child_process"\nretry({ spawnSync })`],
-    ["one call inside another", `import { spawnSync, execSync } from "node:child_process"\nspawnSync("a", [String(execSync("b"))], { timeout: 5 })`],
+    ["one call inside another", `import { spawnSync, execSync } from "node:child_process"\nspawnSync("a", [String(execSync("b"))], { timeout: 5, killSignal: "SIGKILL" })`],
   ])("found: %s", (_, source) => expect(unlimited(source)).toEqual([2]))
 
   it.each([

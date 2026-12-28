@@ -998,7 +998,8 @@ describe("T-P2-155: the selector CLI", () => {
 
   it("a piped stdout gets the whole output: --sites --json over the real front sources (more than 64 KiB) parses", () => {
     // The child's stdout is a pipe here; a process.exit() right after the write used to cut it at the 64 KiB pipe buffer.
-    const text = runCommand(process.execPath, [path.join(REPO, "scripts", "mutation-guard-census.mjs"), "--sites", "--json"], { cwd: REPO }).stdout
+    const { code, stdout: text, stderr } = runCommand(process.execPath, [path.join(REPO, "scripts", "mutation-guard-census.mjs"), "--sites", "--json"], { cwd: REPO })
+    expect(code, stderr).toBe(0)
     expect(text.length).toBeGreaterThan(64 * 1024 * 4)
     const parsed = JSON.parse(text)
     expect(parsed).toMatchObject({ format: FORMAT, package: "front", commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim() })

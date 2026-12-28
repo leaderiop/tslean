@@ -177,3 +177,13 @@ Lines at d4be1de2d (2026-12-28), found by matching brackets in the text, not by 
 - Deviations: `depends_on` T-P6-464 is dropped; `packages/cli/test/analyze.test.ts` is on the list. Once its own repair has landed, the guard asks to take that file out.
 - Open: the git calls, the small system programs, and the files that open branches hold (all in `LEFT`). What ends the tree works on Linux only (`/proc`); elsewhere the first process alone is killed. A program that emptied its environment is found by its parent only, so one whose parent had ended too would stay.
 - Next: whoever changes a file of the list converts its calls and lowers its number.
+
+### 2026-12-28T08:24Z · obj-O7-rev-421 · claimed → claimed (first slice, repaired after the review of a1633c41cdf09db76)
+- Did: (1) three converted rows expect exit code 0 again (`date-zones` twice, `mutation-guard-census` once): they had read only the output. (2) The guard takes a limit only with `killSignal: "SIGKILL"` beside it: without it Node sends SIGTERM and goes on waiting. Reviewer's run: a limit of 1 s on a program that ignores SIGTERM came back after 8 s, when the program ended by itself. That adds 14 calls to the list: 194 calls in 75 files now. (3) The guard also finds `timeout: null`, a spread that follows the limit, a blocking function handed to other files by `export ... from`, and a name or a function given as a default. A template as the key is not seen.
+- Acceptance: `blocking-calls-guard`, `vitest-projects`, `mutation-guard-census`, `date-zones`: green; `tsc -p packages` exit 0
+- Probes: 7 mutants of the new parts of the guard; 6 killed, the last by a row that was added for it.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open: `TSL_TEST_COMMAND` has a new value for each command. `scripts/lib/step-record.mjs` puts every `TSL_` variable into its key, and `record-key.mjs` nearly all variables: before a test that expects a reused result is converted, both have to leave this one out.
+- Next: as before.

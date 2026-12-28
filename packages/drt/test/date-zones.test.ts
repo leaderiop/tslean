@@ -211,8 +211,7 @@ describe("realm.8 runs one zone per process; the canaries are the inputs realm.7
 
   it("TZ reassigned mid-run: one process answers two offset functions (realm.8 excludes it; reported, not enforced)", () => {
     const script = `const a = new Date(0).getHours(); process.env.TZ = "America/New_York"; const b = new Date(0).getHours(); process.stdout.write(JSON.stringify([a, b]))`
-    const out = JSON.parse(runCommand(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" } }).stdout) as number[]
-    expect(out).toEqual([0, 19])
+    expect(runCommand(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" } })).toMatchObject({ code: 0, stdout: "[0,19]" })
   })
 
   it("Object.create(Date.prototype), a Date whose prototype was changed, a cross-realm Date (realm.7 excludes them)", () => {
@@ -221,6 +220,6 @@ describe("realm.8 runs one zone per process; the canaries are the inputs realm.7
     expect(() => moved.getHours()).toThrow(TypeError)
     // a cross-realm Date: not `instanceof Date`, its members are the other realm's %Date.prototype%'s
     const script = `const vm = require("node:vm"); const d = vm.runInNewContext("new Date(0)"); process.stdout.write(JSON.stringify([d instanceof Date, Object.getPrototypeOf(d) === Date.prototype, Date.prototype.getHours.call(d)]))`
-    expect(JSON.parse(runCommand(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" } }).stdout)).toEqual([false, false, 0])
+    expect(runCommand(process.execPath, ["-e", script], { env: { ...process.env, TZ: "UTC" } })).toMatchObject({ code: 0, stdout: "[false,false,0]" })
   })
 })
