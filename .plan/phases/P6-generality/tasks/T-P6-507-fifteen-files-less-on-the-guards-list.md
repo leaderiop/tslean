@@ -27,6 +27,7 @@ touches:
   - "tests/with-main-lock.test.ts"
   - "tests/worker-result.test.ts"
   - "tests/blocking-calls-guard.test.ts"
+  - "scripts/with-main-lock.mjs"
   - "tests/support/run-command.d.mts"
 kpis: []
 adrs: []
@@ -47,7 +48,10 @@ A command without a limit can hold the run for good (T-P6-483). These files are 
 ## Instructions
 Points 2 and 4 to 7 of the instructions of T-P6-495. A row that needs the raw result of a command (`tests/worker-result.test.ts` judges a killed child) keeps `spawnSync`, with a limit and SIGKILL written at the call.
 
+`scripts/with-main-lock.mjs`, found by a red row of one of the fifteen files: it listens for signals after it has started its command. A signal in between ends the script alone, and the command goes on without the lock. It has to listen first.
+
 ## Acceptance criteria
+- [ ] A signal right after the start of the command ends the command too, and releases the lock over `main`
 - [ ] The fifteen files are no longer in `LEFT`, and no number of the others is raised
 - [ ] A command that has to succeed throws for any other exit code, and when it is killed
 - [ ] In these files no command that was killed at its limit passes for an answer inside a `catch`
