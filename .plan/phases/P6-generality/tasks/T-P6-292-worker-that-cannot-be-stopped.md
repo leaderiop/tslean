@@ -97,3 +97,9 @@ The same worker answers no `cpuUsage()` request, so since T-P6-281 the call ends
 - **What remains:** a worker that gets no processor for 60 s after it was told to stop. If the module has calls left, they are `harness` failures that say they were not run, and the run is red. If none are left, the report is complete and right; with `execve` the exit code is too, and without it the process ends with 137 and says on stderr which code it would have had. 60 s is also what the runner grants a healthy worker everywhere else (`DEFAULT_PATIENCE_MS`).
 - Not a case in the repository: a runner closed in an exit listener. The comment of `leave` says why it must not be.
 - Checks: `left-threads.test.ts` and `cli/test/drt.test.ts`, 63 of 63.
+
+### 2026-12-28T07:32Z · obj-O7-rev-421 · approved by af5dd0310fcfda82d at ea7a80b0b, waits for its landing
+- **After the approval:** one sentence in the comment of `leave`, on the reviewer's note: an exit listener that is there before the first remembered worker and calls `process.exit` still leaves the process waiting. No listener in `packages/*/src` does that.
+- **Mutants:** the 38 older ones run again at cf6f7ce84, against the loosened rows: all killed. With the six of `leftEnded`: 44, none lives.
+- **The reviewer's run:** 280 of 281; the red row in `analyze.test.ts` took 32 s against its limit of 30 s on a busy machine, and 9 to 11 s alone, on main and here.
+- **Open:** the rebase over T-P6-453, with the change record in its new form, and `done` by the reviewer on that head; then the gate, in the slot that the coordinator names.
