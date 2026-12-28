@@ -78,3 +78,9 @@ A cache kept BETWEEN runs is decided against (OBJECTIVES, O3): it answered from 
 - **Open, cause unknown:** six rows of `tests/test-reuse.test.ts` were red once on b684a1a35 (2026-12-28, 13:44:58 to 13:46:22) and never since. The line that names the reason stays in place.
 - **Not measured yet:** the processor seconds of a gate before and after. They wait for the quiet time.
 - **Green:** test-reuse 67, -commands 10, -during 18, -changes 21, -modules 15, -answers 1, test-record 175, load-flakes 38, on 71cc519d1, whose `scripts/` and `tests/` are the same bytes as here. The runner of GitHub: 248 of 248 (run 52318218622).
+
+### 2026-12-28T23:10Z · obj-O3-375 · the join with T-P6-564, for one more look
+- **What was joined by hand:** `finished` and `runAlone` in `scripts/lib/test-record.mjs`. From T-P6-564: a run that was interrupted or reached its limit is never green. From here: a command that has ended is not signalled, and the output gets 5 s for its last lines before it is closed.
+- **One expectation changed with it:** a command that ended by itself with 0 and was interrupted while its output was held open gives 128 now, and gave 0 before the join (`tests/test-reuse.test.ts`).
+- **Many processes:** they do not write the shared modules. One process makes all of them before the first run starts, and the folder is read-only after that. Two new rows: three runs at the same moment see the same whole entries and cannot write there (red with the folder left open), and an entry that breaks off is translated again or is an error.
+- **Runs** on 8f8f47848 with these commits, each file alone: ten files on 16ab292e1, `test-reuse.test.ts` (67) on d3660625e, all green. Then moved onto main be8d0de0d and later, every commit "="; there types are green, and `gate-readers`, `gate-table`, `vitest-projects` and `affected-tests` (82).
