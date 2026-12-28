@@ -110,5 +110,5 @@ Instruction 6, a corpus module with one function per question, is T-P6-434 since
 - **My programs**, each extracted alone: about 125 that hand out a kept function. Every accepted one has its entry; only `JSON.parse` of a text and a map of the program's own objects have none, which is right.
 - **Mutants by hand**: 6, all killed. The task's own tests: 134 green.
 - **Added by the review**: `packages/translate/test/unknown-prototype.test.ts` in `SPAWNING_TESTS`; a row that pins the refusal of a package which hands an object to a function it is given.
-- **Rebase**: on T-P6-440 and T-P6-442; the numbers of the revisions only (EL-COMP-007 1.58, EL-COMP-013 1.34).
+- **Rebase**: on T-P6-440, T-P6-442 and T-P6-451; the numbers of the revisions only (EL-COMP-007 1.59, EL-COMP-013 1.34).
 - `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
