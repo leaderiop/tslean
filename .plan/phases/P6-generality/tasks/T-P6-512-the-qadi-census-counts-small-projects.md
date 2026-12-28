@@ -3,7 +3,7 @@ id: T-P6-512
 title: "the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T23:02Z
 size: S
@@ -44,3 +44,27 @@ First figures, not of one state and not to be published: `.reports/tsl/census/qa
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T23:15Z · obj-O9 · in-progress → review
+- Did: branch `tsl/T-P6-512`, head 7e1260899. The census writes `project` beside its numbers and prints the same sentence under its count: each file is a project of its own, code outside it is not looked at. `qadi.json` gains that one line, no number changes. The comment at `writeFileTsconfig` no longer says that the whole core cannot be opened. A row of `tests/tsl-census-readonly.test.ts` holds both places.
+- Measured once: main d219644b2 with this change, qadi e0365e0 (the pin), both from the same export and with the same compiler options. The whole core opened and was lowered in one process in 10 s, without a break.
+
+| | extracted | refused | only types, re-exports | all |
+| --- | --- | --- | --- | --- |
+| the census, 73 small projects | 112 | 503 | 371 | 986 |
+| the core as one project | 115 | 509 | 371 | 995 |
+
+- Accepted in the small project, refused in the whole (the census is too high by these 5): `HydrationMetrics.ts#hydrationDropReasons`, `Permission.ts#SEGMENT_PATTERN`, `SinkWire.ts#WIRE_VERSIONS` (TSL-E244); `HydrationMetrics.ts#isHydrationDropReason`, `Permission.ts#isValidSegment` (TSL-E217).
+- Refused in the small project, accepted in the whole (7): `Explanation.ts#isDefaultFieldStrategy`, `PortAccess.ts#MAX_RELATIONSHIP_DEPTH`, `PortWireEncode.ts#WIRE_MAX_DEPTH`, `Question.ts#questionOf`, `Role.ts#flattenPermissions` (TSL-E213); `PortAccess.ts#clampRelationshipDepth`, `Role.ts#flattenAll` (TSL-E217).
+- The rest is how generic functions are counted: six are one refused row each in the census (TSL-E122: `foldMatcherCases`, `permissionKey`, `foldPolicyCases`, `portWire`, `sameAnswer`, `forEveryPort`). In the whole there are 15 rows, one for each use with other types, two of them of `foldPolicy`; 1 is extracted (`permissionKey__str_str`), 14 are refused. 112 - 5 + 7 + 1 = 115. 74 more declarations are refused both times, with other codes.
+- Proposal, for the coordinator: the published figure should be the core as one project, 115 of 995 (11.6 %), because that is what a user of qadi gets. 112 of 986 holds five declarations that qadi as a whole does not get. This task changes no published number; the change needs a task of its own, for it moves `qadi.json`, check step 71 and the rows that count by file. T-P6-498 and others move both counts, so it is measured again then.
+- Acceptance: `node scripts/affected-tests.mjs --run` exit 0 (12 files; its 3 known failures are those of the list). Before it 12 files that name the census, 706 of 707: the one failure is under Flakes. Check step 71 fresh. `source-readers`, `source-rows`, `static-steps`, `guards` of the gate green, `check-gate-readers --any` ok, `--touches-diff` ok. `pnpm check` deferred to the sentinel.
+- Tree: 5a536e454888c3b0b68f23665808fc93b9e90b4f; base 47067eb76
+- Baseline-only: no
+- Probes: none
+- Regenerated artifacts: `.reports/tsl/census/qadi.json`, one line
+- Flakes: `tests/qadi-snapshot.test.ts` (b, c, e, h): ENOENT for `.git/objects/maintenance.lock` of its stand-in repository, which it lists while git's own maintenance runs. Passed in the next run. One line under O9.
+- Evidence: the names come from the outcomes of the census workers and of one run over the whole, compared by a script; the result files are not committed
+- Deviations: none
+- Open: T-P6-498, on which this depends, is not done on main, so this can not be done before it. Whoever makes `qadi.json` again keeps the line `project`.
+- Next: review.
