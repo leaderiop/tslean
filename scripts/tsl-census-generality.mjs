@@ -42,6 +42,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { ProjectRefused, leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
+import { hasCheckPragma } from "../packages/front/src/project.ts"
 import { withoutDefects } from "../packages/translate/src/index.ts"
 import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
 import { WorkerStopped, requireEnded } from "./lib/worker-result.mjs"
@@ -98,6 +99,12 @@ function typeInputOf(repoRoot, project) {
   const tsc = spawnSync(path.join(repoRoot, "node_modules", ".bin", "tsc"), ["-p", project, "--noEmit", "--pretty", "false"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
   requireEnded(tsc, `${project}, tsc`)
   return { compilerOptions: config.compilerOptions ?? {}, tscErrors: tscErrorCount(`${tsc.stdout ?? ""}${tsc.stderr ?? ""}`, tsc.status, project) }
+}
+
+/** The files of `outcomes` that a `// @ts-check` of their own has checked, whatever `checkJs` says, by the rule of the front end (I/O). */
+export function checkedFilesOf(repoRoot, outcomes) {
+  const files = [...new Set(outcomes.flatMap((o) => (typeof o.span?.file === "string" ? [o.span.file] : [])))].sort()
+  return files.filter((file) => hasCheckPragma(fs.readFileSync(path.join(repoRoot, file), "utf8")))
 }
 
 /** What the translator makes of each declaration of the TSIR in `dir`; nothing where it refuses the project (TSL-E510/E511). Any other error,
@@ -162,7 +169,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     translation,
     realmReliances: realmReliances.map((r) => ({ decl: r.decl, assumption: r.assumption })),
     verify,
-    typeInput,
+    typeInput: { ...typeInput, checkedFiles: checkedFilesOf(repoRoot, outcomes) },
     projectErrors: [],
   }
 }

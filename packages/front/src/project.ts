@@ -245,20 +245,26 @@ interface CommentSpan {
   readonly end: number
 }
 
-/** What the leading comments of `file` say about its checking, if anything. The TypeScript 7 API does not hand out the
+/** What the leading comments of a file with the text `text` say about its checking, if anything. The TypeScript 7 API does not hand out the
  * parser's `checkJsDirective`, so it is read as the parser reads it: among the file's leading comments
  * (`getLeadingCommentRanges(text, 0)`, which steps over a shebang), each `//` comment whose pragma name is `ts-check` or
  * `ts-nocheck` (without case) sets the directive, and the last one wins. A block comment never matches the pattern,
  * which starts with `//`, so the comment kind needs no test of its own. `ts-nocheck` disables checking: the checker
  * then reports no semantic error in the file, TypeScript or JavaScript. `ts-check` enables it in a JavaScript file,
  * whatever `checkJs` says. */
-function checkDirective(file: SourceFile): { readonly enabled: boolean; readonly span: CommentSpan } | undefined {
+function checkDirective(text: string): { readonly enabled: boolean; readonly span: CommentSpan } | undefined {
   let directive: { readonly enabled: boolean; readonly span: CommentSpan } | undefined
-  for (const range of getLeadingCommentRanges(file.text, 0) ?? []) {
-    const name = SINGLE_LINE_PRAGMA.exec(file.text.slice(range.pos, range.end))?.[1]?.toLowerCase()
+  for (const range of getLeadingCommentRanges(text, 0) ?? []) {
+    const name = SINGLE_LINE_PRAGMA.exec(text.slice(range.pos, range.end))?.[1]?.toLowerCase()
     if (name === "ts-check" || name === "ts-nocheck") directive = { enabled: name === "ts-check", span: { pos: range.pos, end: range.end } }
   }
   return directive
+}
+
+/** Does a JavaScript file with the text `text` have itself checked, by `// @ts-check`, where `checkJs` is off? The census of the
+ * libraries asks this too, for the files it counts as unchecked (T-P6-552). */
+export function hasCheckPragma(text: string): boolean {
+  return checkDirective(text)?.enabled === true
 }
 
 /** TSL-E002 at the tsconfig (T-P6-541, T-P6-542): an option that switches the checker off or replaces what it knows, and
@@ -320,7 +326,7 @@ function uncheckedJavaScriptErrors(program: Program, isOwn: (file: string) => bo
   const files = program.getSourceFileNames().filter((name) => {
     if (!JAVASCRIPT.test(name)) return false
     const file = isOwn(name) ? program.getSourceFile(name) : undefined
-    return file === undefined || checkDirective(file)?.enabled !== true
+    return file === undefined || !hasCheckPragma(file.text)
   }).map((name) => relativeToRoot(slash(name), slash(repoRoot)) ?? fromRootParent(name, repoRoot)).sort()
   if (files.length === 0) return []
   const more = files.length > NAMED_FILES ? `, and ${files.length - NAMED_FILES} more` : ""
@@ -343,7 +349,7 @@ function noCheckErrors(sourceFiles: ReadonlyArray<SourceFile>, repoRoot: string)
   return sourceFiles.flatMap((file): ReadonlyArray<ProjectError> => {
     const relative = relativeToRoot(slash(file.fileName), slash(repoRoot))
     if (relative === undefined || file.isDeclarationFile) return []
-    const directive = checkDirective(file)
+    const directive = checkDirective(file.text)
     if (directive === undefined || directive.enabled) return []
     const pragma = directive.span
     const position = file.getLineAndCharacterOfPosition(pragma.pos)

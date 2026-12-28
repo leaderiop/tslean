@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
   GENERALITY_GROUPS,
@@ -19,6 +21,7 @@ import {
   tscErrorCount,
   typeInputOf,
 } from "../scripts/lib/census-generality.mjs"
+import { checkedFilesOf } from "../scripts/tsl-census-generality.mjs"
 import { realmReliance, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../packages/cli/src/tsl-c3.ts"
 import { outputOf } from "./support/run-command.mjs"
 
@@ -730,6 +733,33 @@ describe("the type-input line", () => {
     expect(typeInputOf({ ...base, typeInput: { compilerOptions: { strict: true, allowJs: true, checkJs: true }, tscErrors: 3 } }, "controls").uncheckedExtracted).toBe(3)
     const tsOnly = lib("v@1", { outcomes: [extracted("v:src/e.ts#k", "src/e.ts", 0), extracted("v:src/js.ts#j", "src/js.ts", 20)], diagnostics: [] })
     expect(typeInputOf({ ...tsOnly, typeInput: { compilerOptions: { strict: true }, tscErrors: 0 } }, "scored").uncheckedExtracted).toBe(0)
+  })
+
+  it("does not count a JavaScript file that has itself checked, by the rule of the front end", () => {
+    const root = mkdtempSync(join(tmpdir(), "tsl-census-pragma-"))
+    try {
+      mkdirSync(join(root, "src"))
+      const text = {
+        "src/checked.js": "// @ts-check\nexport const a = 1\n",
+        "src/late.js": "/* about */\n// @ts-nocheck\n// @ts-check\nexport const b = 1\n",
+        "src/plain.js": "export const c = 1\n",
+        "src/block.js": "/* @ts-check */\nexport const d = 1\n",
+        "src/below.js": "export const e = 1\n// @ts-check\n",
+        "src/off.js": "// @ts-check\n// @ts-nocheck\nexport const f = 1\n",
+      }
+      for (const [file, content] of Object.entries(text)) writeFileSync(join(root, file), content)
+      const outcomes = Object.keys(text).map((file) => extracted(`v:${file}#x`, file, 0))
+      const checkedFiles = checkedFilesOf(root, [...outcomes, { decl: "v:gone", status: "refused", codes: [] }])
+      expect(checkedFiles).toEqual(["src/checked.js", "src/late.js"])
+      const counted = (o: typeof outcomes, options: object, tscErrors = 0) =>
+        typeInputOf({ ...lib("p@1", { outcomes: o, diagnostics: [] }), typeInput: { compilerOptions: { strict: true, allowJs: true, ...options }, tscErrors, checkedFiles } }, "controls").uncheckedExtracted
+      expect(counted(outcomes.slice(0, 1), {})).toBe(0)
+      expect(counted(outcomes.slice(2, 3), {})).toBe(1)
+      expect(counted(outcomes, {})).toBe(4)
+      expect(counted(outcomes, {}, 1)).toBe(6)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it("renders one type-input row per library, scored and controls, with the controls line and the link to retired.md", () => {

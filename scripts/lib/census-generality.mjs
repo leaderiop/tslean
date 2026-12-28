@@ -521,7 +521,8 @@ export function tscErrorCount(output, status, project = "") {
  * detail says "with `<flag>` off"; the code's title names both flags), and
  * the declarations extracted from unchecked input: an extracted or type-only
  * declaration whose source is JavaScript while `checkJs` is not on (the
- * checker reports no error there, ADR-EL-006 clause (b)), or any extracted or
+ * checker reports no error there, ADR-EL-006 clause (b)) and that is not one
+ * of `typeInput.checkedFiles`, which have themselves checked, or any extracted or
  * type-only declaration of a project `tsc` reports errors in.
  */
 export function typeInputOf(lib, group) {
@@ -542,7 +543,8 @@ export function typeInputOf(lib, group) {
       clauseE[flag ?? "unattributed"] = (clauseE[flag ?? "unattributed"] ?? 0) + 1
     }
   }
-  const uncheckedFile = (file) => (JAVASCRIPT_FILE.test(String(file)) && !config.checkJs) || (tscErrors !== null && tscErrors > 0)
+  const checked = new Set(lib.typeInput?.checkedFiles ?? [])
+  const uncheckedFile = (file) => (JAVASCRIPT_FILE.test(String(file)) && !config.checkJs && !checked.has(file)) || (tscErrors !== null && tscErrors > 0)
   const uncheckedExtracted = lib.outcomes.filter((o) => (o.status === "extracted" || o.status === "typeOnly") && uncheckedFile(o.span?.file)).length
   return {
     name: lib.name,
