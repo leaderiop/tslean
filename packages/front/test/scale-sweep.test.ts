@@ -9,6 +9,7 @@ import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import { extractProgram } from "../src/extract.ts"
 import { MAX_SYNTAX_DEPTH } from "../src/nesting.ts"
 import type { Node } from "../src/tsapi.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-CHK-16 (C09.14, C09.22): a size and shape sweep of the front. `extractProgram` and the flow walk under it return a
@@ -251,12 +252,13 @@ const loadAverage = (): string => {
  * and host only where the runtime has the CPU clock (its bound is no bound of wall-clock times).
  * n is large enough that each run takes seconds (a ratio of short timings is noise), and a warm-up run at n/16 keeps the
  * JIT's start-up cost out of the n/4 run. When a time quotient is over its bound the measurement is repeated once and the
- * lower quotient decides (a collection of the heap this thread shares with other test files can land on one run; a
- * lowering that is not linear, or slower, is over the bound in both). `check` judges the first n run's result. */
-async function extractScales(name: string, source: (size: number) => string, n: number, bounds: ScaleBounds, check: (r: Run) => void): Promise<void> {
+ * lower quotient decides, and the output says so (a collection of the heap this thread shares with other test files can land on one run; a
+ * lowering that is not linear, or slower, is over the bound in both). `check` judges the first n run's result.
+ * `firstQuarter` is the first n/4 run, for a case that another test judges too; a repeated measurement makes its own. */
+async function extractScales(name: string, source: (size: number) => string, n: number, bounds: ScaleBounds, check: (r: Run) => void, firstQuarter = () => run(source(n / 4))): Promise<void> {
   const instrumented = "__stryker__" in globalThis
-  const measure = async () => {
-    const quarter = await run(source(n / 4))
+  const measure = async (runQuarter: () => Promise<Run>) => {
+    const quarter = await runQuarter()
     const { value: full, roundTrips } = await countRoundTrips(() => run(source(n)))
     const growth = full.cpu / quarter.cpu
     const times = `n/4: ${quarter.cpu.toFixed(0)}, n: ${full.cpu.toFixed(0)} (wall ${full.ms}), growth ${growth.toFixed(2)}`
@@ -267,9 +269,11 @@ async function extractScales(name: string, source: (size: number) => string, n: 
     return { full, growth, host: HAS_THREAD_CPU ? host : 0, asked, text: `${times}, checker pass: ${pass.value.toFixed(0)}, host ${host.toFixed(2)}, round trips ${roundTrips} / ${pass.roundTrips}` }
   }
   await run(source(n / 16))
-  const first = await measure()
+  const first = await measure(firstQuarter)
   check(first.full)
-  const second = first.growth >= bounds.growth || first.host >= bounds.cpu ? await measure() : undefined
+  const over = first.growth >= bounds.growth || first.host >= bounds.cpu
+  if (over) console.log(`scale-sweep: ${name} is over a bound and is measured again: ${first.text}`)
+  const second = over ? await measure(() => run(source(n / 4))) : undefined
   const measured = `${HAS_THREAD_CPU ? "thread CPU" : "wall"} ms, ${first.text}${second === undefined ? "" : `; repeated: ${second.text}`}`
   // TSL_SCALE_LOG=<file> appends one line per case, so the quotients of passing runs (a loop, a loaded gate) can be read.
   if (SCALE_LOG !== undefined) appendFileSync(SCALE_LOG, `${name} ${n} load ${loadAverage()}: ${measured}\n`)
@@ -295,14 +299,20 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
     expect(r.flows).toBe("ok")
     expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
   }
-  for (const n of [1_000, 5_000]) {
-    it(`${n} functions, each calling the previous one, are all extracted and walked`, async () => {
-      checkChain(n)(await run(chainOfFunctions(n)))
-    }, HANG_MS)
-  }
+  it("1000 functions, each calling the previous one, are all extracted and walked", async () => {
+    checkChain(1_000)(await run(chainOfFunctions(1_000)))
+  }, HANG_MS)
+
+  // One run for two tests: the quarter of the 20,000 functions, and the 5,000 functions of the test after it. That order makes the run after
+  // the warm-up of the first, as the growth needs it; alone, the second test makes it itself.
+  const chainOf5000 = memoInTests(() => run(chainOfFunctions(5_000)))
   // T-P6-193: judged by the quotients too, not by a wall-clock budget.
   it("20000 functions, each calling the previous one, are all extracted and walked", async () => {
-    await extractScales("chain", chainOfFunctions, 20_000, SCALE_BOUNDS.chain, checkChain(20_000))
+    await extractScales("chain", chainOfFunctions, 20_000, SCALE_BOUNDS.chain, checkChain(20_000), chainOf5000)
+  }, HANG_MS)
+
+  it("5000 functions, each calling the previous one, are all extracted and walked", async () => {
+    checkChain(5_000)(await chainOf5000())
   }, HANG_MS)
 
   it("a 50,000-element array literal is extracted and walked", async () => {
