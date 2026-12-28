@@ -3,7 +3,7 @@ id: T-P6-503
 title: "11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none"
 phase: P6
 lane: translate
-status: claimed
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T13:53Z
 size: M
@@ -166,3 +166,11 @@ T-P6-427 converted the tests that no other task held. Of the rest, 11 can take `
   - `fresh-shapes`: the test that every function has a row with an empty input looked for the old spelling of the terms. It asks for the terms that the printer writes.
   - `lone-surrogate-literals`: `markIs` is asked, on purpose, about 13 strings of which 12 are not of its type `Mark`. The printer refuses such a value, rightly. The 13 rows stay, are marked `outside` and are written as plain strings, as the model holds them.
 - Not run: `pnpm check` and the joint gate. The title of this task still says that the 99 printers "hide none"; that was wrong, as the entry above says.
+
+### 2026-12-28T16:00Z · obj-O1-rev-401 · review → done
+- Verdict: APPROVED, code 3f892020d. It holds for a rebase with the same content.
+- Findings of the first reading (48043880b), repaired: a falsy answer of Node written as `false`, any other tag written as the second variant, further elements of a tuple dropped. Of the second (0b7277a74), repaired in d55e406ea: the guard let a fixed word stand in an `else` and after `??` or `||`.
+- **Planted differences**, on 3f892020d, in the 11 files of instruction 1 and in `tuples`, `literal-tag-unions` and `variant-shape-collision`. Node's answer was changed in every row that has a place for the change: the first number, text or boolean; the one nil for the other; the whole answer missing; a list one longer; a throw for a failure of the model and the reverse. Each of the 14 files turns red. Lean was then asked again without its limit of 100 reported errors: every changed row is refused, but for one control of `primitive-or-record-union`, whose wrong `true` the change makes right. In the seven elaborations where I looked, no unchanged row was red.
+- Run by me without a change: the same 14 files, green. On 48043880b also `es-global-functions`, `unary-plus`, `libconst-rows` and four users of `leanNum`.
+- By reading only: the guard's rule, the other converted files that I had named, and the three files repaired last. I did not read each of the other files that this branch converts, and planted nothing in the 51 that stay on the list; the guard and the runs of the author stand for them.
+- Not run by me: `tsc`, the guard at this head, and the author's 186 files. `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
