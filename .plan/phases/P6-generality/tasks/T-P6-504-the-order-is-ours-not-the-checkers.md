@@ -36,6 +36,8 @@ touches:
   - "packages/front/test/union-capability.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/translate/test/refused-owner.test.ts"
+  - "packages/translate/test/schema-tagged-struct.test.ts"
 kpis: []
 adrs: []
 evidence: []
