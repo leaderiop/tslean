@@ -1,3 +1,4 @@
+import { afterAll, beforeAll } from "vitest"
 import { startCheckersWith } from "../../src/tsapi.ts"
 import type { CheckerProcess } from "../../src/tsapi.ts"
 import type { StrykerNamespace } from "./extract-cache.ts"
@@ -10,12 +11,12 @@ import { reuse } from "./reuse.ts"
  * gets a new program with a new checker, and new nodes on our side (the front end remembers facts by node). So a run gives what it
  * gives in a process of its own, because it starts from the same state; `sweep-program-reuse.test.ts` compares the two.
  *
- * A worker keeps one process, for one directory. The next directory, or the next mutant of a mutation run, starts another. Every
- * line of the product that opens a project runs in every extraction, so the coverage of a mutation run needs no bookkeeping. */
+ * A worker keeps one process, for the programs of every directory (T-P6-477): a project is opened by its whole path. The next mutant of
+ * a mutation run starts another. Every line of the product that opens a project runs in every extraction, so the coverage of a mutation
+ * run needs no bookkeeping. */
 
 interface Kept {
   readonly process: CheckerProcess
-  readonly cwd: string
   readonly mutant: string | undefined
 }
 type Snapshot = ReturnType<CheckerProcess["updateSnapshot"]>
@@ -47,12 +48,10 @@ function reopen(process: CheckerProcess, opening: Opening): Snapshot {
   open = undefined
   // The nodes of the last run go: a fact remembered by node under an injected panic would be read by the next run.
   process.clearSourceFileCache()
-  let snapshot: Snapshot
-  if (before?.project === project) snapshot = process.updateSnapshot({ fileChanges: { invalidateAll: true } })
-  else {
-    if (before !== undefined) process.updateSnapshot({ closeProjects: [before.project] }).dispose()
-    snapshot = process.updateSnapshot(opening)
-  }
+  // Every file may have changed since the process read it, and the process does not look by itself. "Everything" makes it read again the
+  // texts, but not the list of files of a project: for that its configuration has to be named. What was parsed stays: it is found by content.
+  if (before !== undefined) process.updateSnapshot({ closeProjects: [before.project], fileChanges: { invalidateAll: true } }).dispose()
+  const snapshot = process.updateSnapshot({ ...opening, fileChanges: { changed: [project] } })
   // Only now: the last snapshot kept the parsed files alive until this one had taken them.
   before?.snapshot.dispose()
   open = { project, snapshot }
@@ -61,6 +60,8 @@ function reopen(process: CheckerProcess, opening: Opening): Snapshot {
 }
 
 let keeping = false
+/** A program is open in the kept process, and its reader is not done. */
+let inUse = false
 
 /** Every checker started from here on is the kept one, until `ownCheckers`. */
 function keepCheckers(): void {
@@ -68,16 +69,18 @@ function keepCheckers(): void {
   if (keeping) throw new Error("onKeptChecker: one program is open in the kept checker already")
   keeping = true
   if (!reuse()) return
-  startCheckersWith((cwd, start) => {
+  startCheckersWith((_cwd, start) => {
+    // The front end opens the program of the specs while the user's is open. The kept process holds one: the inner one has its own.
+    if (inUse) return start()
     const begin = (): CheckerProcess => {
       closeKeptChecker()
       const process = start()
       counts.started++
-      kept = { process, cwd, mutant: activeMutant() }
+      kept = { process, mutant: activeMutant() }
       return process
     }
-    const fits = kept !== undefined && kept.cwd === cwd && kept.mutant === activeMutant()
-    let process = fits ? kept!.process : begin()
+    let process = kept !== undefined && kept.mutant === activeMutant() ? kept.process : begin()
+    inUse = true
     return {
       updateSnapshot(opening) {
         try {
@@ -89,13 +92,16 @@ function keepCheckers(): void {
         }
       },
       clearSourceFileCache: () => process.clearSourceFileCache(),
-      close: () => undefined,
+      close() {
+        inUse = false
+      },
     }
   })
 }
 
 function ownCheckers(): void {
   keeping = false
+  inUse = false
   startCheckersWith(undefined)
 }
 
@@ -120,4 +126,14 @@ export function onKeptCheckerSync<A>(use: () => A): A {
   } finally {
     ownCheckers()
   }
+}
+
+/** Every program that the tests of this file open is opened in the kept checker process. For a file that writes many small programs:
+ * called once, at its top. */
+export function shareChecker(): void {
+  beforeAll(keepCheckers)
+  afterAll(() => {
+    ownCheckers()
+    closeKeptChecker()
+  })
 }

@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { closeKeptChecker, counts, keptProcess, onKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
 import { sourceStack, stackOfNames, wholeStack } from "./support/whole-stack.ts"
 
 /** T-P6-383: the panic sweeps open one project once per injected panic, in one checker process. What a run gives is what it gives in a
@@ -65,14 +66,72 @@ describe("which process a run gets", () => {
   const names = (repoRoot: string, tsconfig: string): Promise<readonly string[]> =>
     onKeptChecker(async () => (await extractProgram(tsconfig, { repoRoot })).outcomes.map((outcome) => outcome.decl.slice(outcome.decl.indexOf("#") + 1)))
 
-  it("the same one for every project of a directory, another one for another directory", async () => {
+  it("the same one for every project, of whatever directory", async () => {
     const a = await names(REPO, FIXTURE)
     const b = await names(REPO, OTHER)
     expect(b).not.toEqual(a)
     expect(await names(REPO, FIXTURE)).toEqual(a)
-    expect(counts.started - started).toBe(1)
     expect(await names(dir, join(dir, "tsconfig.json"))).toEqual(["x"])
-    expect(counts.started - started).toBe(2)
+    expect(counts.started - started).toBe(1)
+  })
+
+  /** A project of its own in `dir`, and what its extraction gives. */
+  const other = (name: string, files: Readonly<Record<string, string>>): string => {
+    mkdirSync(join(dir, name), { recursive: true })
+    writeFileSync(join(dir, name, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["*.ts"] }))
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, name, file), text)
+    return join(dir, name)
+  }
+  const errors = (root: string): Promise<readonly string[]> =>
+    onKeptChecker(() => withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, (project) => project.errors.map((e) => `${e.span.file}: ${e.message}`)))
+
+  it.each([["again at once", false], ["after another project", true]])("a project that is opened %s is as it is on the disk now", async (_, between) => {
+    const b = other("b", { "index.ts": "export const b: number = 1\n" })
+    const a = other("a", { "index.ts": "import { d } from \"./dep/d.ts\"\nexport const x: number = d\n", "base.json": "{}" })
+    const config = (strict: boolean): void => writeFileSync(join(a, "base.json"), JSON.stringify({ compilerOptions: { noImplicitReturns: strict } }))
+    writeFileSync(join(a, "tsconfig.json"), programConfig({ extends: "./base.json", compilerOptions: { strict: true, noEmit: true, types: [], module: "esnext", moduleResolution: "bundler", allowImportingTsExtensions: true }, include: ["*.ts"] }))
+    const now = async (change: () => void): Promise<readonly unknown[]> => {
+      change()
+      if (between) expect(await errors(b)).toEqual([])
+      return onKeptChecker(() =>
+        withProject({ repoRoot: a, tsconfig: "tsconfig.json" }, (project) => [project.sourceFiles.map((file) => basename(file.fileName)).filter((name) => name !== "d.ts"), project.options.noImplicitReturns, project.errors.map((e) => /TS\d+/.exec(e.message)?.[0])]),
+      )
+    }
+    expect(await now(() => config(false))).toEqual([["index.ts"], false, ["TS2307"]])
+    mkdirSync(join(a, "dep"))
+    expect(await now(() => writeFileSync(join(a, "dep/d.ts"), "export const d = 1\n"))).toEqual([["index.ts"], false, []])
+    expect(await now(() => writeFileSync(join(a, "dep/d.ts"), "export const d = \"a\"\n"))).toEqual([["index.ts"], false, ["TS2322"]])
+    expect(await now(() => config(true))).toEqual([["index.ts"], true, ["TS2322"]])
+    expect(await now(() => writeFileSync(join(a, "more.ts"), "export const z = 1\n"))).toEqual([["index.ts", "more.ts"], true, ["TS2322"]])
+    expect(await now(() => rmSync(join(a, "more.ts")))).toEqual([["index.ts"], true, ["TS2322"]])
+    expect(await now(() => rmSync(join(a, "dep"), { recursive: true }))).toEqual([["index.ts"], true, ["TS2307"]])
+    expect(counts.started - started).toBe(1)
+  })
+
+  it("no program sees what the one before declared: a global of its own, a member it added to the library, a module", async () => {
+    const own = other("own", {
+      "globals.d.ts": "declare const mine: number\ninterface Mine { readonly n: number }\ndeclare module \"mine\" { export const m: number }\n",
+      "index.ts": "import { m } from \"mine\"\ndeclare global { interface Array<T> { readonly mine: number } }\nexport const x = (a: Mine): number => a.n + mine + [1].mine + m\n",
+    })
+    const after = other("after", { "index.ts": "import { m } from \"mine\"\nexport const x = (a: Mine): number => a.n + mine + [1].mine + m\n" })
+    expect(await errors(own)).toEqual([])
+    const kept = await errors(after)
+    expect(counts.started - started).toBe(1)
+    expect(kept).toHaveLength(4)
+    expect(kept).toEqual(withProject({ repoRoot: after, tsconfig: "tsconfig.json" }, (project) => project.errors.map((e) => `${e.span.file}: ${e.message}`)))
+    expect(await errors(own)).toEqual([])
+  })
+
+  it("a program that is opened while another one is open has a process of its own, and the outer one goes on", () => {
+    const inner = other("inner", { "index.ts": "export const i: number = 1\n" })
+    const text = onKeptCheckerSync(() =>
+      withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, ({ adapter, sourceFiles }) => {
+        const nested = withProject({ repoRoot: inner, tsconfig: "tsconfig.json" }, (project) => project.sourceFiles.map((file) => file.text).join())
+        return [nested, adapter.typeText(adapter.typeAt(sourceFiles[0]!.statements[0]!)!)]
+      }),
+    )
+    expect(text).toEqual(["export const i: number = 1\n", expect.any(String)])
+    expect(counts.started - started).toBe(1)
   })
 
   it("a file that was changed between two runs is read again", async () => {
