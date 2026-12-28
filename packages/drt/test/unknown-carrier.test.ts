@@ -64,7 +64,7 @@ const VALUES: readonly unknown[] = [...LISTED, ...fc.sample(tree, { seed: SEED, 
 
 const run = (call: string): string => `TsLean.run (${call})`
 const ok = (call: string, expected: string): string => `#guard (match ${run(call)} with | some (.ok r) => r == ${expected} | _ => false)`
-const modelFailure = (call: string): string => `#guard (match ${run(call)} with | some (.error (.model _)) => true | _ => false)`
+const modelFailure = (call: string): string => `#guard (match ${run(call)} with | some (.error (.model .unsupported)) => true | _ => false)`
 
 /** Node's SameValueZero has no answer the carrier can give when both sides are fractions (their values are erased). */
 const erasedPair = (a: unknown, b: unknown): boolean =>
@@ -112,7 +112,7 @@ function guardsFor(v: unknown, index: number): string[] {
       // The receiver the checker narrowed to an array is its element list (`asArr`), as the translator emits it.
       const call = `TsLean.Unknown.includes (ε := Unit) [${v.map(leanUnknown).join(", ")}] ${leanUnknown(needle)}`
       const answer = String(v.includes(needle))
-      if (v.some((e) => erasedPair(e, needle))) lines.push(`#guard (match ${run(call)} with | some (.ok r) => r == ${answer} | some (.error (.model _)) => true | _ => false)`)
+      if (v.some((e) => erasedPair(e, needle))) lines.push(modelFailure(call))
       else lines.push(ok(call, answer))
     }
   }
