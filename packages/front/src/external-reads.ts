@@ -18,7 +18,7 @@
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
  * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
  * tells apart no two values the model holds as one (T-P6-293): `f(0.25) - f(0.75)` is 0 for every Lean `f`. */
-import { idName, initialisersIn, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
+import { deeper, idName, initialisersIn, programTypeTable, pushAll, typeTable, walked, walkExpr, walkStmts, type Assumption, type DeclId, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable, type Walk } from "@ts-lean/tsir"
 import { builtinCallOf, externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
 import { callbackArguments, declsOf, furtherByLibrary } from "./callback-arguments.ts"
 import type { LateRefusal } from "./lower/module.ts"
@@ -166,6 +166,20 @@ export type Source = "unknown" | {
 const madeElsewhere = (sources: readonly Source[]): readonly Source[] =>
   sources.map((source) => (source === "unknown" || source.literal !== "here" ? source : { ...source, literal: "elsewhere" }))
 
+/** The sources of all `lists`, each once, in their order. */
+function eachOnce(lists: readonly (readonly Source[])[]): readonly Source[] {
+  if (lists.length === 1) return lists[0]!
+  const kinds = new Map<Body | "unknown", Set<unknown>>()
+  return lists.flatMap((list) => list.filter((source) => {
+    const [of, kind] = source === "unknown" ? ["unknown" as const, undefined] : [source.body, source.literal]
+    const known = kinds.get(of)
+    if (known?.has(kind) === true) return false
+    if (known === undefined) kinds.set(of, new Set([kind]))
+    else known.add(kind)
+    return true
+  }))
+}
+
 /** Where the function values and the computations of a program come from. */
 export interface FunctionSources {
   /** What a value of this type is applied as: a function, a computation, or neither. */
@@ -208,9 +222,50 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
     scopes.set(fn.id, scope)
     return scope
   }
-  /** Where the values `e` can be come from. `seen` holds the names and the bodies already followed: one met again adds no
-   * source of its own. */
-  const sourcesOf = (e: TsirExpr, scope: Scope, seen: Set<unknown>): readonly Source[] => {
+  const scopeOfConstantValue = (id: string, value: TsirExpr): Scope => {
+    const known = scopes.get(id)
+    if (known !== undefined) return known
+    const scope = scopeOf(id, (visitor) => walkExpr(value, visitor))
+    scopes.set(id, scope)
+    return scope
+  }
+  /** Where what a name is bound to, and what a body answers, comes from, by the name or the body: found once, whoever asks. */
+  const complete = new Map<unknown, readonly Source[]>()
+  /** One question. `open`: the names and the bodies on the way to where the walk is, by their place on it. One met again adds no source of
+   * its own, and what is found below it lacks what it has yet to find: that is `partial`, and forgotten when a name or a body is complete.
+   * `lowest`: the lowest place met again since the walk came to the innermost of `open`; what reads a `partial` one may lack anything. */
+  interface Asked {
+    readonly open: Map<unknown, number>
+    readonly partial: Map<unknown, readonly Source[]>
+    lowest: number
+  }
+  function* once(key: unknown, asked: Asked, find: () => Walk<readonly Source[]>): Walk<readonly Source[]> {
+    const known = complete.get(key)
+    if (known !== undefined) return known
+    const above = asked.open.get(key)
+    const part = asked.partial.get(key)
+    if (above !== undefined || part !== undefined) {
+      asked.lowest = Math.min(asked.lowest, above ?? 0)
+      return part ?? []
+    }
+    const place = asked.open.size
+    const outer = asked.lowest
+    asked.lowest = Infinity
+    asked.open.set(key, place)
+    const found = yield* deeper(find())
+    asked.open.delete(key)
+    if (asked.lowest < place) {
+      asked.partial.set(key, found)
+      asked.lowest = Math.min(outer, asked.lowest)
+    } else {
+      complete.set(key, found)
+      asked.partial.clear()
+      asked.lowest = outer
+    }
+    return found
+  }
+  /** Where the values `e` can be come from. */
+  function* sourcesOf(e: TsirExpr, scope: Scope, asked: Asked): Walk<readonly Source[]> {
     switch (e.k) {
       case "lambda":
         return [{ body: e.body, scope, rest: takesRest(e.params), literal: "here" }]
@@ -219,52 +274,54 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
         // `null` and `undefined`; no constant of either kind is a function.
         return []
       case "assumeCast":
-        return sourcesOf(e.arg, scope, seen)
+        return yield* deeper(sourcesOf(e.arg, scope, asked))
       case "cond":
-        return [...sourcesOf(e.then, scope, seen), ...sourcesOf(e.else, scope, seen)]
+        return yield* sourcesOfAll([e.then, e.else], scope, asked)
       case "logic":
-        return [...sourcesOf(e.l, scope, seen), ...sourcesOf(e.r, scope, seen)]
+        return yield* sourcesOfAll([e.l, e.r], scope, asked)
       case "var":
-        return sourcesOfName(e.ref, scope, seen)
+        return yield* sourcesOfName(e.ref, scope, asked)
       case "libCall":
         // A computation an adapter's call builds or answers is judged at that call; a function it answers is not.
         return library.applied(e) !== undefined && appliedAs(e.type) === "computation" ? [] : ["unknown"]
       case "call": {
-        const callee = sourcesOfName(e.callee, scope, seen)
+        const callee = yield* sourcesOfName(e.callee, scope, asked)
         // What an unknown function answers: a computation is part of what is assumed of it at that call, a function is not.
         if (callee.includes("unknown")) return appliedAs(e.type) === "computation" ? [] : ["unknown"]
-        return callee.flatMap((source) => answered(source, seen))
+        const answers: (readonly Source[])[] = []
+        for (const source of callee) answers.push(yield* answered(source, asked))
+        return eachOnce(answers)
       }
       default:
         return ["unknown"]
     }
   }
+  function* sourcesOfAll(values: readonly TsirExpr[], scope: Scope, asked: Asked): Walk<readonly Source[]> {
+    const all: (readonly Source[])[] = []
+    for (const value of values) all.push(yield* deeper(sourcesOf(value, scope, asked)))
+    return eachOnce(all)
+  }
   /** Where what a function answers comes from. */
-  const answered = (source: Source, seen: Set<unknown>): readonly Source[] => {
+  function* answered(source: Source, asked: Asked): Walk<readonly Source[]> {
     if (source === "unknown") return ["unknown"]
-    if (seen.has(source.body)) return []
-    seen.add(source.body)
-    const answers = answersOf(source.body).flatMap((value) => sourcesOf(value, source.scope, seen))
+    const answers = yield* once(source.body, asked, () => sourcesOfAll(answersOf(source.body), source.scope, asked))
     return source.literal === "here" ? answers : madeElsewhere(answers)
   }
-  const sourcesOfName = (ref: string, scope: Scope, seen: Set<unknown>): readonly Source[] => {
+  function* sourcesOfName(ref: string, scope: Scope, asked: Asked): Walk<readonly Source[]> {
     const fn = functions.get(ref)
     if (fn !== undefined) return [{ body: fn.body, scope: scopeOfFunction(fn), rest: takesRest(fn.params) }]
     const constant = constants.get(ref)
-    if (constant === undefined && !scope.lets.has(ref)) return ["unknown"]
+    if (constant !== undefined) return yield* once(ref, asked, () => sourcesOf(constant, scopeOfConstantValue(ref, constant), asked))
+    if (!scope.lets.has(ref)) return ["unknown"]
     // Two functions may call a local by one id.
-    const key = constant !== undefined ? ref : `${scope.owner} ${ref}`
-    if (seen.has(key)) return []
-    seen.add(key)
-    if (constant !== undefined) return sourcesOf(constant, scopeOf(ref, (visitor) => walkExpr(constant, visitor)), seen)
-    return (scope.bindings.get(ref) ?? []).flatMap((value) => sourcesOf(value, scope, seen))
+    return yield* once(`${scope.owner} ${ref}`, asked, () => sourcesOfAll(scope.bindings.get(ref) ?? [], scope, asked))
   }
-  const scopeOfConstant = (constant: TsirConst): Scope => scopeOf(constant.id, (visitor) => walkExpr(constant.value, visitor))
+  const answer = (walk: (asked: Asked) => Walk<readonly Source[]>): readonly Source[] => walked(walk({ open: new Map(), partial: new Map(), lowest: Infinity }))
   return {
     appliedAs,
-    scopeOf: (decl) => ("body" in decl ? scopeOfFunction(decl) : scopeOfConstant(decl)),
-    of: (e, scope) => sourcesOf(e, scope, new Set()),
-    ofName: (ref, scope) => sourcesOfName(ref, scope, new Set()),
+    scopeOf: (decl) => ("body" in decl ? scopeOfFunction(decl) : scopeOfConstantValue(decl.id, decl.value)),
+    of: (e, scope) => answer((asked) => sourcesOf(e, scope, asked)),
+    ofName: (ref, scope) => answer((asked) => sourcesOfName(ref, scope, asked)),
   }
 }
 

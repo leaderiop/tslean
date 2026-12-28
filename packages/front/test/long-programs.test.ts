@@ -33,9 +33,11 @@ const emitted = async (source: string): Promise<number> => emittedOf((await prog
 
 const lines = (n: number, line: (i: number) => string): string => Array.from({ length: n }, (_, i) => `${line(i)}\n`).join("")
 const V = "interface V { v: number }\n"
+const FN = "export type F = (n: number) => number\nexport const f = (n: number): number => n\n"
 const body = (n: number, line: (i: number) => string): string => `${V}export function all(o: V): number { let s = 0\n${lines(n, line)}return s }\n`
 /** The programs, by their length. `emits`: how many declarations of one of length `n` are emitted. */
-const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; readonly emits: (n: number) => number }>> = {
+/* `from`: the shorter of the two lengths, where 60 is too short to tell. */
+const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; readonly emits: (n: number) => number; readonly from?: number }>> = {
   "functions that hand an object on, callee first": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V, g: () => void): number { ${i === 0 ? "g()" : `f${i - 1}(o, g)`}; return o.v }`), emits: (n) => n + 1 },
   "functions that answer an object, caller first": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V): V { return ${i === n - 1 ? "o" : `f${i + 1}(o)`} }`), emits: (n) => n + 1 },
   "functions that write into an object they are given, which is refused, caller first": { of: (n) => V + lines(n, (i) => `function f${i}(o: V): void { ${i === n - 1 ? "o.v = 1" : `f${i + 1}(o)`} }`) + "export function f(k: number): number { const o: V = { v: k }; f0(o); return o.v }", emits: () => 1 },
@@ -57,6 +59,9 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "cases of a switch over a union, one for each member": { of: (n) => `export type U = ${Array.from({ length: n }, (_, i) => `{ readonly k: "a${i}"; readonly v${i}: number }`).join(" | ")}\nexport function f(u: U): number { switch (u.k) {\n${lines(n, (i) => `case "a${i}": return u.v${i}`)}} }`, emits: (n) => n + 3 },
   "classes that hold the next one": { of: (n) => lines(n, (i) => { const next = i === n - 1 ? "number" : `C${i + 1}`; return `export class C${i} { readonly n: ${next}; constructor(n: ${next}) { this.n = n } }` }) + "export const f = (x: C0): C0 => x", emits: (n) => 2 * n + 1 },
   "instances of a generic type, each around the next one": { of: (n) => "interface Box<T> { readonly v: T }\n" + lines(n, (i) => `export interface I${i} { readonly n: ${i === n - 1 ? "number" : `Box<I${i + 1}>`} }`) + "export const f = (x: I0): I0 => x", emits: (n) => 2 * n },
+  "constants that name the one before, each called": { of: (n) => FN + lines(n, (i) => `export const c${i}: F = ${i === 0 ? "f" : `c${i - 1}`}\nexport function g${i}(n: number): number { return c${i}(n) }`), emits: (n) => 2 * n + 1 },
+  "locals that name the one before, each called": { of: (n) => `${FN}export function all(n: number): number { let s = 0\n${lines(n, (i) => `const c${i}: F = ${i === 0 ? "f" : `c${i - 1}`}; s = s + c${i}(n)`)}return s }`, emits: (n) => (n > 200 ? 1 : 2), from: 240 },
+  "functions that answer what the one before answers, each called": { of: (n) => FN + lines(n, (i) => `export function m${i}(): F { return ${i === 0 ? "f" : `m${i - 1}()`} }\nexport function g${i}(n: number): number { const h = m${i}(); return h(n) }`), emits: (n) => 2 * n + 1, from: 240 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 
@@ -68,6 +73,7 @@ const TOO_DEEP = /^TSL-E500 .*its `do` block nests \d+ elaboration steps deep/
 const DEEP: Readonly<Record<string, { readonly of: string; readonly refused: Readonly<Record<string, RegExp>> }>> = {
   "function literals that call the one before": { of: literals(1000, "x", "number", "x + o.v", "return LAST(1)"), refused: { all: TOO_DEEP } },
   "function literals that answer the object the one before answers": { of: literals(600, "x", "V", "x", "const r = LAST(o); g(); return r.v"), refused: { all: TOO_DEEP } },
+  "functions that answer what the one before answers": { of: SHAPES["functions that answer what the one before answers, each called"]!.of(1500), refused: {} },
   "function literals whose last one is handed out": { of: literals(1000, "x", "number", "x + o.v", "return LAST", "(x: number) => number"), refused: { all: TOO_DEEP } },
   "a constant of 4,000 records in each other, claimed whole": {
     of: `interface N { readonly next: N | null; readonly v: number }
@@ -128,13 +134,22 @@ describe("long programs", () => {
     expect(Object.fromEntries(outcomes.flatMap((d) => (d.status === "refused" ? [[d.id.replace(/^.*#/, ""), `${d.code} ${d.detail}`]] : [])))).toEqual(Object.fromEntries(Object.entries(refused).map(([name, why]) => [name, expect.stringMatching(why)])))
   }, 60_000)
 
-  it.each(Object.entries(SHAPES))("%s: four times as many take four times the steps", async (_, { of, emits }) => {
-    const [short, long] = [60, 240]
+  it.each(Object.entries(SHAPES))("%s: four times as many take four times the steps", async (_, { of, emits, from = 60 }) => {
+    const [short, long] = [from, 4 * from]
     // The first run reads what every program needs.
     expect(await emitted(of(short))).toBe(emits(short))
     const few = await callsMade(() => emitted(of(short)))
     const many = await callsMade(() => emitted(of(long)))
     expect(many / few).toBeLessThan(5)
+  }, 60_000)
+
+  it("functions that answer what each other answers: each has the answers of all, also the one that another was asked about first", async () => {
+    const { modules } = await programOf(`${FN}export function a(p: F, k: number): F { return k > 0 ? b(p, k - 1) : p }
+export function b(p: F, k: number): F { return k > 0 ? a(p, k - 1) : f }
+export function viaA(p: F): number { const h = a(p, 1); return h(1) }
+export function viaB(p: F): number { const h = b(p, 1); return h(1) }
+export function own(): number { const h = f; return h(1) }`)
+    expect(modules[0]!.assumptions.map(({ id }) => id).filter((id) => id.startsWith("a:function-input."))).toEqual(["a:function-input.viaA.1", "a:function-input.viaB.1"])
   }, 60_000)
 
   it.each([["a ring of functions", 2000], ["types that mention the next one", 2500], ["unions whose members hold the next one", 2000], ["a ring of types", 2500]] as const)("%s: %i of them need no stack of their own", async (shape, n) => {

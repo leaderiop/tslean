@@ -20,17 +20,41 @@ export function withOwnParameters(ctx: LowerContext, node: Node, type: TsirType,
   return { ...shown, params: own.params, ...(own.rest === true ? { rest: true } : {}) }
 }
 
-/** The type of the function the program binds the name to: a function declaration's, or that of the function a `const` is given. The search ends: constants that are
- * each other's value are refused before their users are lowered (`TSL-E241`). */
+/** The type of the function the program binds the name to: a function declaration's, or that of the function a `const` is given. */
 function functionOf(ctx: LowerContext, symbol: SymbolRef | undefined): FunctionType | undefined {
-  const declaration = symbol === undefined ? undefined : valueDeclarationOf(ctx, symbol)
-  if (declaration === undefined) return undefined
-  if (declaration.kind === SyntaxKind.FunctionDeclaration) return typeOfFunction(ctx, declaration)
-  if (declaration.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || bindingKind(declaration.parent) !== "const") return undefined
-  let value = (declaration as unknown as { readonly initializer?: Node }).initializer
-  while (value?.kind === SyntaxKind.ParenthesizedExpression) value = (value as unknown as { readonly expression: Node }).expression
-  if (value?.kind === SyntaxKind.ArrowFunction || value?.kind === SyntaxKind.FunctionExpression) return typeOfFunction(ctx, value)
-  return value?.kind === SyntaxKind.Identifier ? functionOf(ctx, certain(() => ctx.adapter.symbolAt(value))) : undefined
+  const node = functionNodeOf(ctx, symbol)
+  return node === undefined ? undefined : typeOfFunction(ctx, node)
+}
+
+/** The function each `const` is bound to, `null` for none, found once: a name that is given the next one, as long as the program is, asks
+ * for the rest of the way no more. */
+const functionOfConst = new WeakMap<Node, Node | null>()
+
+/** The function a name is bound to: a function declaration, or the function literal a `const` is given, through the constants on the way.
+ * Constants that are each other's value have none; they are refused before their users are lowered (`TSL-E241`). */
+function functionNodeOf(ctx: LowerContext, symbol: SymbolRef | undefined): Node | undefined {
+  const way = new Set<Node>()
+  const found = (): Node | null => {
+    for (let next = symbol; next !== undefined; ) {
+      const declaration = valueDeclarationOf(ctx, next)
+      if (declaration === undefined) return null
+      if (declaration.kind === SyntaxKind.FunctionDeclaration) return declaration
+      const known = functionOfConst.get(declaration)
+      if (known !== undefined) return known
+      if (declaration.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || bindingKind(declaration.parent) !== "const" || way.has(declaration)) return null
+      way.add(declaration)
+      let value = (declaration as unknown as { readonly initializer?: Node }).initializer
+      while (value?.kind === SyntaxKind.ParenthesizedExpression) value = (value as unknown as { readonly expression: Node }).expression
+      if (value?.kind === SyntaxKind.ArrowFunction || value?.kind === SyntaxKind.FunctionExpression) return value
+      if (value?.kind !== SyntaxKind.Identifier) return null
+      const name = value
+      next = certain(() => ctx.adapter.symbolAt(name))
+    }
+    return null
+  }
+  const node = found()
+  for (const declaration of way) functionOfConst.set(declaration, node)
+  return node ?? undefined
 }
 
 function typeOfFunction(ctx: LowerContext, node: Node): FunctionType | undefined {
