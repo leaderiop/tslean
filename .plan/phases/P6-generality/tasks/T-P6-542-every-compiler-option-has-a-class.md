@@ -19,6 +19,7 @@ touches:
   - "packages/front/test/program-config.test.ts"
   - "vitest.config.ts"
   - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/subset/002-supported-subset-v1.md"
   - "spec/changes/CCR-EL-531.md"
