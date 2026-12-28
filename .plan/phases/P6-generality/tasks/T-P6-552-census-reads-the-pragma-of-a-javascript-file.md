@@ -3,9 +3,9 @@ id: T-P6-552
 title: "The library census counts a JavaScript file as unchecked although its pragma has it checked"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-28T20:08Z
 size: S
 priority: normal
 depends_on: [T-P6-538]

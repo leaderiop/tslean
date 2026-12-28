@@ -3,9 +3,9 @@ id: T-P6-553
 title: "A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-28T20:08Z
 size: S
 priority: normal
 depends_on: [T-P6-538]

@@ -13,9 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr/member-sources.ts"
   - "packages/front/src/lower/expr/index-read.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/library-added-element.test.ts"
-  - "packages/front/test/fixtures/library-added-element/**"
   - "spec/changes/CCR-EL-561.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/subset/002-supported-subset-v1.md"
