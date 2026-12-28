@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { fieldValueType, findNode, forEachNode, idModule, idName, maxOf, pushAll, SCHEMA_VERSION, typeKey as mappedTypeKey, unaliased, walkStmts, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { fieldValueType, findNode, forEachNode, idModule, idName, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -55,11 +55,11 @@ function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
   return mapType(ctx.types, type, node, 0)
 }
 
-/** The type a declaration is annotated with, through its aliases; `undefined` without one, or where the mapper refuses it. */
+/** The type a declaration is annotated with; `undefined` without one, or where the mapper refuses it. */
 function annotationOf(ctx: LowerContext, declaration: Node): TsirType | undefined {
   const annotation = (declaration as unknown as { readonly type?: Node }).type
   const type = annotation === undefined ? undefined : typeAt(ctx, annotation)
-  return type === undefined || "code" in type ? undefined : unaliased(type, declarations(ctx.types))
+  return type === undefined || "code" in type ? undefined : type
 }
 
 /** The result of a function that carries no annotation of its own: the one of the function type its constant is declared at

@@ -25,15 +25,16 @@ describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
     const { program } = await extracted()
     const input = moduleAt(program.modules, "input.ts")
     const optional = ["aliased", "block", "direct", "either", "inParentheses", "orNull", "satisfied", "written"]
-    expect(input.constants.map((c) => c.name).sort()).toEqual(optional)
-    expect(input.constants.map((c) => c.type.k)).toEqual(optional.map(() => "option"))
+    // `mkParen` has parentheses around its arrow: it was a constant before, at its function type.
+    expect(Object.fromEntries(input.constants.map((c) => [c.name, c.type.k]))).toEqual({ ...Object.fromEntries(optional.map((name) => [name, "option"])), mkParen: "fn" })
     expect(moduleAt(program.modules, "elsewhere.ts").constants.map((c) => c.name)).toEqual(["farOff"])
     const result = (name: string): unknown => input.functions.find((f) => f.name === name)?.result
     expect(result("plain")).toEqual({ k: "num" })
     expect(result("unannotated")).toEqual({ k: "num" })
     // The declared result, not the inferred `{ v: number }` and `number`; `void` says nothing about the value.
     expect(result("mk")).toEqual({ k: "ref", decl: `t:${DIR}/input.ts#Opt` })
-    expect(result("mkBlock")).toEqual({ k: "ref", decl: `t:${DIR}/input.ts#Opt` })
+    for (const name of ["mkBlock", "mkAliased"]) expect(result(name), name).toEqual({ k: "ref", decl: `t:${DIR}/input.ts#Opt` })
+    expect(result("counted")).toEqual({ k: "num" })
     expect(result("half")).toEqual({ k: "option", some: { k: "num" }, none: "undef" })
     // An annotation of its own is the result.
     expect(result("own")).toEqual({ k: "num" })

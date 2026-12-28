@@ -20,6 +20,10 @@ const use = (f: F | undefined): number => (f === undefined ? 0 : f(1))
 
 const mk: (n: number) => Opt = (n) => ({ v: n })
 const mkBlock: (n: number) => Opt = (n) => { if (n < 0) return { v: 0, z: n }; return { v: n } }
+type Mk = (n: number) => Opt
+const mkAliased: Mk = (n) => ({ v: n })
+const mkParen: (n: number) => Opt = ((n) => ({ v: n }))
+const counted: (n: number) => void = (n) => n + 1
 const half: (n: number) => number | undefined = (n) => n / 2
 const own: (n: number) => number | undefined = (n): number => n / 4
 const nothing: (n: number) => void = () => {}
@@ -38,8 +42,8 @@ export function satisfying(n: number): number { return satisfied === undefined ?
 export function blocked(n: number): number { return block === undefined ? 0 : block(n) }
 export function far(n: number): number { return farOff === undefined ? 0 : farOff(n) }
 export function plainly(n: number): number { return plain(n) + unannotated(n) }
-export function read(n: number): number { return mk(n).z ?? n }
+export function read(n: number): number { return (mk(n).z ?? n) + (mkAliased(n).z ?? 1) + (mkParen(n).z ?? 2) }
 export function readBlock(n: number): number { return mkBlock(n).z ?? 5 }
 export function halved(n: number): number { return half(n) ?? 0 }
 export function owned(n: number): number { return own(n) ?? 0 }
-export function voided(n: number): number { nothing(n); return n }
+export function voided(n: number): number { nothing(n); counted(n); return n }
