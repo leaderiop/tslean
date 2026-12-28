@@ -3,9 +3,9 @@ id: T-P6-543
 title: "A constant read on an import cycle has no value yet, and Lean gives it one"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-28T18:30Z
 size: M
 priority: critical-path
 depends_on: []
