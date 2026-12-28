@@ -3,7 +3,7 @@ id: T-P6-564
 title: "All test workers of a check are threads of one process and wait for its memory lock: the spawning files get processes"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T20:21Z
 size: S
@@ -101,3 +101,12 @@ Another set of 34 files, small process: wall 163 and 131 s, processor 354 and 32
 
 **Records:** all of `test-record` end, since `vitest.config.ts` is in each key.
 **What main's full check has to show:** 1,064 files and 29,586 rows, or the list of its own commit; its highest memory against 40 GiB; the time of drt-primitive-unions.
+
+### 2026-12-28T21:44Z · obj-O2 (a6787355dd8cca3ec) · review → done
+- **Approved.** The code is that of 17d9a7abc, rebased onto main after gate 2, with two differences:
+  - "a row about depth does not depend on the size of the stack" (8c70ad795) is left out. T-P6-448 made the walk of the types in `packages/drt/src/arbitrary.ts` one without calls inside each other, so the row of main is right for any size of the stack. With the changed row the run refused the type for its size and not for its depth. The rows of T-P6-484 are green three times each with 22.23.1 and 26.13.0, and after claims.test.ts in the same worker.
+  - One commit of mine: a row of `packages/tsir/test/reported-value.test.ts`, new with gate 2, handed 200,000 arguments to a helper. A process has a quarter of the stack of a thread, so the call overflowed. The value is the same.
+- **Faults found in the review and repaired:** a run alone that reached its limit left its worker running; the first repair of that could wait for a leftover program for ever; a file whose worker died could be noted as green in vitest.
+- **Seen by me:** a worker that ends by SIGKILL, abort, `execve` or an exit with 0 makes vitest exit with 1, with an entry in the error record, and the ratchet is red, also beside an ordinary failing test. An exit listener ran at the end of a thread no more than it does at SIGTERM.
+- **Run by me as processes:** 43 files about depth, signals and environment, 3,037 of 3,039 rows green, the two red ones being the depth row; 59 files that gate 2 brought or changed, 1,543 of 1,544, the red one being the row repaired above, 14 of 14 since; test-record, test-reuse, vitest-projects, gates-on-the-repository and left-threads on the rebased head; tsc 0.
+- **Not run by anybody:** the whole suite as processes. Main's full check is that run. It has to show the files and rows of `vitest list` for its commit, and its highest memory against 40 GiB; about 20 GiB at 8 workers is computed, not measured.
