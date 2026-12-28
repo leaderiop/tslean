@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
+import { testFiles } from "../scripts/lib/test-record.mjs"
 import { chosenFor, leftOut, NAMES_ONLY, speaksForTree } from "../scripts/check-gate-readers.mjs"
-import { CHECKS, DATA_READERS, DOCUMENT_READERS, pick, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
 
@@ -50,11 +52,9 @@ describe("data files in the table of the gate (T-P6-480)", () => {
     expect(commands(...files)).toEqual(scripts)
   })
 
-  it("every script step of the full check is in the table", () => {
-    const { stdout } = spawnSync("node", ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8" })
-    const listed = stdout.split("\n").flatMap((name) => (name.startsWith("script:") ? [name.slice("script:".length)] : []))
-    expect(listed.length).toBeGreaterThan(0)
-    expect(SCRIPT_STEPS.map(({ command }) => /([\w-]+)\.(?:mjs|ts)(?: |$)/.exec(command.join(" "))![1]).sort()).toEqual(listed.sort())
+  it("a proof about the first extractor, and its library, ask for the older checks", () => {
+    for (const file of ["proof/Proof/PaymentPort.lean", "lean/EffectLean/Core.lean", "lean/EffectLean.lean"]) expect(names(file), file).toContain("first-proofs")
+    expect(names("proof/TsLeanProofs/Apps.lean")).not.toContain("first-proofs")
   })
 
   it("each named reader is a test file, and each row knows a file of the repository", () => {
@@ -64,6 +64,46 @@ describe("data files in the table of the gate (T-P6-480)", () => {
       const [start, end] = pattern.split("*") as [string, string?]
       expect(tracked.some((file) => file.startsWith(start) && (end === undefined || file.includes(end))), pattern).toBe(true)
     }
+  })
+})
+
+describe("each step of the full check (T-P6-480)", () => {
+  const listed = spawnSync("node", ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8" }).stdout.trimEnd().split("\n")
+  /** All that the gate runs when a path has no rule. */
+  const commands = pick(["goal.txt"]).flatMap(({ check, paths, everything }) => (typeof check.run === "function" ? check.run({ paths, tasks: ["T-X-1"], everything }) : check.run))
+  const words = new Set(commands.flat())
+  const base = (file: string): string => path.basename(file).replace(/\.(?:mjs|ts)$/, "")
+  const scripts = new Set([...words].filter((word) => /^(?:spec\/)?scripts\/.*\.(?:mjs|ts)$/.test(word)).map(base))
+  const isRun = (step: string): boolean => {
+    const [group, name] = step.split(":") as [string, string?]
+    const other = RUN_UNDER_ANOTHER_NAME.get(step)
+    if (other !== undefined) return chosenFor("goal.txt")(other) || words.has(other)
+    return words.has(step) || (name !== undefined && (words.has(`${group}:`) || ((group === "static" || group === "script") && scripts.has(name))))
+  }
+
+  it("is run by a check of the gate, or has the reason why only the full check runs it", () => {
+    expect(listed.length).toBeGreaterThan(90)
+    expect(listed.filter((step) => step !== "vitest" && !isRun(step) && !ONLY_IN_THE_FULL_CHECK.has(step))).toEqual([])
+    // A reason goes when the step has a check, or is gone.
+    for (const [step, why] of ONLY_IN_THE_FULL_CHECK) expect([listed.includes(step), isRun(step), why.length > 20], step).toEqual([true, false, true])
+    for (const step of RUN_UNDER_ANOTHER_NAME.keys()) expect(listed, step).toContain(step)
+    expect(["99-new", "contract:new", "static:new", "script:new", "lake-build:New", "new"].filter(isRun)).toEqual(["contract:new", "lake-build:New"])
+  })
+
+  it("vitest: each test file is run by a check of the gate", async () => {
+    const chosen = chosenFor("goal.txt")
+    const excluded = excludedTests(checkProfile())
+    const files = [...(await testFiles(ROOT)).keys()].filter((file) => !excluded.includes(file))
+    expect(files.length).toBeGreaterThan(900)
+    expect(files.filter((file) => !chosen(file))).toEqual([])
+  })
+
+  it("is in the list: what the full check runs by a name of its own, and the older steps, which it takes from the same table", () => {
+    const text = readFileSync(path.join(ROOT, "scripts/run-check.mjs"), "utf8")
+    const [, full] = text.split("const checkSteps = await discoverCheckSteps()")
+    for (const [, name] of full!.matchAll(/mustPass\("([^"]+)"/g)) expect(listed, name).toContain(name)
+    expect(full).not.toMatch(/mustPass\((?!")/)
+    for (const group of new Set(listed.flatMap((step) => (step.includes(":") ? [`${step.split(":")[0]}:`] : [])))) expect(full, group).toContain(group === "check:" ? "runChecksPooled(checks)" : `runLegacy("${group}")`)
   })
 })
 

@@ -103,6 +103,17 @@ const scriptSteps = (lean) => {
   }
 }
 
+/** Steps of the full check that no check here runs, each with the reason. The test of this table goes red for any other (T-P6-480). */
+export const ONLY_IN_THE_FULL_CHECK = new Map([
+  ["68-test-time-budget", "it judges the times of whole mutation runs, which are deferred (D-21)"],
+  ["87-mutation-demo-copy", "a demonstration of the mutation runs in a copy of the repository"],
+])
+/** Steps that a check here runs under another name. */
+export const RUN_UNDER_ANOTHER_NAME = new Map([
+  ["89-unsound-programs", "packages/translate/test/unsound-programs.test.ts"],
+  ["gate-readers", "scripts/check-gate-readers.mjs"],
+])
+
 const readersOf = (table) => ({ paths }) => {
   const files = runnable([...new Set(table.filter(([pattern]) => paths.some((file) => matchesAny([pattern], file))).flatMap(([, tests]) => tests))])
   return files.length === 0 ? [] : [queued(vitest(...files))]
@@ -277,6 +288,11 @@ export const CHECKS = [
   {
     name: "script-steps-lean", seconds: 60, ...scriptSteps(true),
     why: "The same for the scripts that start Lean: the reports of the first proofs, and the corpus of the first extractor.",
+  },
+  {
+    name: "first-proofs", seconds: 60, builds: true, when: ["proof/Proof/", "lean/EffectLean/", "lean/EffectLean.lean"], reads: CODE,
+    run: [steps("contract:", "check:", "lake-build:")],
+    why: "The proofs about what the first extractor emits, and the library they stand on. No other check runs them; the extractor and the programs have no rule and ask for everything.",
   },
   {
     name: "gate-readers", seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,

@@ -67,7 +67,8 @@
  *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
  *        node scripts/run-check.mjs --tests-only [file|folder/...]   (PARTIAL: the vitest phase of the full check, with its records,
  *                                                                      of these test files; the daily run is never one of them)
- *        node scripts/run-check.mjs --step <name>...  (PARTIAL: the named check-step modules only)
+ *        node scripts/run-check.mjs --step <name>...  (PARTIAL: the named steps only: a module of check-steps/, or a name of --list
+ *                                                      with a colon; `check:` alone is every step of that kind)
  *        node scripts/run-check.mjs --list           (the steps of the full check in their order; runs nothing)
  * Another argument ends it at once with exit 2: a mistyped option must not start the full check.
  *
@@ -427,6 +428,23 @@ const checkArgs = (step) => {
 }
 const checkName = (step) => `check:${step.fixture.replace(/\.ts$/, "")}+${step.proof.replace(/\.lean$/, "")}`
 
+/** The steps that are no module of scripts/check-steps/, by the name the full check prints. Those of `check:` are `legacyChecks`: they run side by side. */
+const legacySteps = () => {
+  const early = (kind) => EARLY_STEPS.filter((step) => step.kind === kind)
+  const base = (file) => path.basename(file).replace(/\.(mjs|ts)$/, "")
+  return [
+    ...STATIC_PRE.map((file) => ({ name: `static:${base(file)}`, work: () => run("node", [file]) })),
+    { name: "static:spec-changes", work: () => run("node", ["scripts/spec-changes.mjs", "--check"]) },
+    ...early("contract").map(({ fixture }) => ({ name: `contract:${base(fixture)}`, work: () => run("node", ["--experimental-strip-types", "src/cli.ts", "contract", `fixtures/apps/${fixture}`]) })),
+    ...early("script").map((step) => ({ name: `script:${base(step.file)}`, work: () => run("node", scriptArgs(step)) })),
+    { name: "lake-build:EffectLean", work: () => lakeBuild(["EffectLean"]) },
+  ]
+}
+const legacyChecks = () => [...EARLY_STEPS, ...discoverTail()].filter((step) => step.kind === "check")
+const runLegacy = async (group) => {
+  for (const { name, work } of legacySteps()) if (name.startsWith(group)) await mustPass(name, work)
+}
+
 /** The `check(...)` steps are independent: run them through the bounded pool, output kept per step. */
 async function runChecksPooled(steps) {
   const { failed, statuses } = await runPool(steps, checkJobs(), async (step) => {
@@ -729,14 +747,14 @@ if (badArgument !== null) {
 if (process.argv[2] === "--list") {
   const modules = await discoverCheckSteps()
   const nameOf = (step) => step.file.replace(/\.mjs$/, "")
-  const early = (kind) => EARLY_STEPS.filter((step) => step.kind === kind)
+  const legacy = (group) => legacySteps().map(({ name }) => name).filter((name) => name.startsWith(group))
   const names = [
     ...modules.filter(({ number }) => number >= 10 && number <= 19).map(nameOf),
-    ...STATIC_PRE.map((file) => `static:${path.basename(file, ".mjs")}`),
-    ...early("contract").map((step) => `contract:${step.fixture.replace(/\.ts$/, "")}`),
-    ...[...early("check"), ...discoverTail()].map(checkName),
-    ...early("script").map((step) => `script:${path.basename(step.file).replace(/\.(mjs|ts)$/, "")}`),
-    "lake-build:EffectLean",
+    ...legacy("static:"),
+    ...legacy("contract:"),
+    ...legacyChecks().map(checkName),
+    ...legacy("script:"),
+    ...legacy("lake-build:"),
     ...modules.filter(({ number }) => number < 10 || number > 19).map(nameOf),
     "vitest",
     "gate-readers",
@@ -796,14 +814,34 @@ if (stepOnly !== -1) {
   // TSL_CHECK_STEPS_DIR (read by this mode only, never by the full run) points it at a scratch directory for the tests.
   const names = process.argv.slice(stepOnly + 1)
   console.log(`run-check: PARTIAL RUN (--step ${names.join(" ")}): only the named check-step modules run; this is not \`pnpm check\``)
+  // A name with a colon is a step of the older chain; one that ends with it is all of its kind (`check:`).
+  const older = names.filter((name) => name.includes(":"))
+  const meant = (given) => (name) => name === given || (given.endsWith(":") && name.startsWith(given))
+  const steps = legacySteps()
+  const checks = older.length === 0 ? [] : legacyChecks()
+  const unknown = older.filter((given) => ![...steps.map(({ name }) => name), ...checks.map(checkName)].some(meant(given)))
+  if (unknown.length > 0) {
+    console.error(`run-check: --step: no step is called ${unknown.join(", ")}; --list names them`)
+    finish(2)
+  }
   const available = await discoverCheckSteps(process.env.TSL_CHECK_STEPS_DIR || CHECK_STEPS_DIR)
-  const named = resolveNamedSteps(names, available)
+  const modules = names.filter((name) => !name.includes(":"))
+  const named = modules.length === 0 && older.length > 0 ? { steps: [] } : resolveNamedSteps(modules, available)
   if ("problems" in named) {
     for (const problem of named.problems) console.error(`run-check: --step ${problem}`)
     console.error(`run-check: the check-step modules are:\n${available.map((step) => `  ${step.file.replace(/\.mjs$/, "")}`).join("\n")}`)
     finish(2)
   }
   let heavy = false
+  for (const { name, work } of steps.filter(({ name }) => older.some((given) => meant(given)(name)))) {
+    if (!heavy && name.startsWith("lake-build:")) {
+      await enterHeavyPhase(runTmp, originalTmp, slotDir)
+      heavy = true
+    }
+    await mustPass(name, work)
+  }
+  const wanted = checks.filter((step) => older.some((given) => meant(given)(checkName(step))))
+  if (wanted.length > 0) await runChecksPooled(wanted)
   for (const step of named.steps) {
     if (!heavy && (step.number < 10 || step.number > 19)) {
       await enterHeavyPhase(runTmp, originalTmp, slotDir)
@@ -854,21 +892,16 @@ const heavySteps = checkSteps.filter((step) => step.number > 19 || step.number <
 
 // 1. static band, spec gates, the legacy chain
 for (const step of staticSteps) await runCheckStep(step)
-for (const file of STATIC_PRE) await mustPass(`static:${path.basename(file, ".mjs")}`, () => run("node", [file]))
-await mustPass("static:spec-changes", () => run("node", ["scripts/spec-changes.mjs", "--check"]))
-const tail = discoverTail()
-for (const step of EARLY_STEPS.filter((s) => s.kind === "contract")) {
-  await mustPass(`contract:${step.fixture.replace(/\.ts$/, "")}`, () => run("node", ["--experimental-strip-types", "src/cli.ts", "contract", `fixtures/apps/${step.fixture}`]))
-}
-await runChecksPooled([...EARLY_STEPS, ...tail].filter((s) => s.kind === "check"))
-for (const step of EARLY_STEPS.filter((s) => s.kind === "script")) {
-  await mustPass(`script:${path.basename(step.file).replace(/\.(mjs|ts)$/, "")}`, () => run("node", scriptArgs(step)))
-}
+await runLegacy("static:")
+const checks = legacyChecks() // before the contracts: a fixture without its proof is said at once
+await runLegacy("contract:")
+await runChecksPooled(checks)
+await runLegacy("script:")
 
 // 2. heavy phase: slot + disk guard, then the Lake group in numeric order (the cheap modules among
 //    them run under the slot too, which costs nothing), then the long vitest run last
 await enterHeavyPhase(runTmp, originalTmp, slotDir, "full")
-await mustPass("lake-build:EffectLean", () => lakeBuild(["EffectLean"]))
+await runLegacy("lake-build:")
 for (const step of heavySteps) await runCheckStep(step)
 await mustPass("vitest", () => runTests(runTmp))
 // The tests have just written what they read: does the gate before a merge choose each reader of a data file? (T-P6-480)
