@@ -236,7 +236,14 @@ export function withoutOwnRows(doc, before, now) {
     const at = lines.findIndex((line) => labelOf(line) !== null)
     return { text: [...lines.slice(0, at), pointerOf(doc), ...lines.slice(at).filter((line) => labelOf(line) === null)].join("\n"), taken, left }
   }
-  // Without a row for a person all three are those of `before`, each at its place: a header can have one of them twice, from an old rebase.
+  // Without a row for a person all three are those of `before`, each at its place: a header can have one of them twice, from an old
+  // rebase, and another rebase can have moved the second one between the rows of the history.
+  const [was, is] = [before.split("\n"), kept].map((all) => {
+    const [from, to] = [all.findIndex((line) => labelOf(line) !== null), all.findLastIndex((line) => labelOf(line) !== null) + 1]
+    return { all, from, to, others: all.slice(from, to).filter((line) => labelOf(line) === null).join("\n") }
+  })
+  if (left.length === 0 && was.to > 0 && is.to > 0 && was.others === is.others)
+    return { text: [...kept.slice(0, is.from), ...was.all.slice(was.from, was.to), ...kept.slice(is.to)].join("\n"), taken, left }
   const labels = left.length === 0 ? ["Revision", "Effective Date", "Change History"] : ["Revision", "Effective Date"]
   let text = kept
   for (const label of labels) {

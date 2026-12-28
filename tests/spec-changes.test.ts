@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, describe, expect, it } from "vitest"
+import { withoutOwnRows } from "../scripts/lib/spec-changes.mjs"
 
 const SCRIPTS = path.resolve(import.meta.dirname, "../scripts")
 
@@ -292,6 +293,23 @@ describe("the table", () => {
     world.commit("x")
     world.changes("--write")
     expect(world.changes("--check")).toMatchObject({ code: 1, out: expect.stringContaining("there is no such record") })
+  })
+})
+
+describe("withoutOwnRows: the header of a branch becomes that of its base", () => {
+  const row = (number: string, ccr: number) => `> | Change History | ${number} (2026-12-20): CCR-EL-${ccr} — T-P0-01: text |`
+  const header = (...rows: string[]) => ["# X", "", "> | Property | Value |", ...rows, "", "body", ""].join("\n")
+  const [D1, D2] = ["> | Effective Date | 2026-10-07 |", "> | Effective Date | 2026-09-27 |"]
+  const base = header("> | Revision | 1.2 |", D1, "> | Status | Effective |", row("1.2", 12), row("1.1", 11), D2, row("1.0", 10))
+
+  it("also when a rebase moved the second date between the rows, in one commit of several", () => {
+    const now = header("> | Revision | 1.3 |", D1, "> | Status | Effective |", D2, row("1.3", 13), row("1.2", 12), row("1.1", 11), row("1.0", 10))
+    expect(withoutOwnRows("spec/x.md", base, now)).toMatchObject({ text: base, left: [], taken: [expect.objectContaining({ line: row("1.3", 13) })] })
+  })
+
+  it("but another row of the header that the branch changed stays as the branch has it", () => {
+    const now = header("> | Revision | 1.3 |", D1, "> | Status | Superseded |", row("1.3", 13), row("1.2", 12), row("1.1", 11), D2, row("1.0", 10))
+    expect(withoutOwnRows("spec/x.md", base, now).text).toBe(base.replace("Effective |", "Superseded |"))
   })
 })
 
