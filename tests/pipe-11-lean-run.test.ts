@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { emitModule } from "../src/emitLean.ts"
 import { extractModule } from "../src/extract.ts"
 import { formatLeanDiagnostic, leanRunText, reportLeanRun } from "../scripts/lib/lean-run.mjs"
+import { withLean } from "../packages/cli/test/support/fake-lake.ts"
 
 /** T-PIPE-11: the scripts and check steps reach Lean through the LeanToolchain port, which captures lake's output; a
  * step that used to stream it with `stdio: "inherit"` prints the run's diagnostics and lines when the build fails, so
@@ -77,8 +78,7 @@ describe("the lake check steps print lake's failure text (a fake lake through TS
         "",
       ].join("\n"),
     )
-    chmodSync(lake, 0o755)
-    process.env.TSL_LAKE = lake
+    process.env.TSL_LAKE = withLean(lake)
   })
   afterAll(() => {
     if (saved === undefined) delete process.env.TSL_LAKE

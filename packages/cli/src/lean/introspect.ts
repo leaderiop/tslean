@@ -1,6 +1,6 @@
 /** The Lean side of `ts-lean verify` (T-P2-10): one metaprogram, run with
- * `lake env lean` against the BUILT libraries, that reads the elaborated
- * environment instead of guessing from source text.
+ * `LeanToolchain.inspect` against the BUILT libraries, which it loads as data
+ * (`inspect.ts`), that reads the elaborated environment instead of guessing from source text.
  *
  * - `TSL_KERNEL`: every listed theorem and everything it depends on outside
  *   the Lean toolchain (the proof library, `TsLean`, the corpus) is REPLAYED
@@ -33,6 +33,7 @@
  *   (a syntactic over-approximation: nothing means no path exists).
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
+import { INSPECT_LEAN } from "./inspect.ts"
 import { KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
 import type { LeanToolchain } from "./toolchain.ts"
 
@@ -45,10 +46,10 @@ const lit = (s: string): string => JSON.stringify(s)
  * `imports` are the modules read: the whole library, or those of it that were
  * built (T-P6-317). */
 export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus", imports: readonly string[] = [root]): string {
-  return `${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `import ${m}`).join("\n")}
-import Lean
+  return `import Lean
+${INSPECT_LEAN}
 ${KERNEL_AUDIT_LEAN}
-open Lean Meta Elab Command
+open Lean Meta
 
 namespace TslVerifyIntrospect
 open TslKernelAudit (sortNames moduleOf)
@@ -501,8 +502,33 @@ def givenTo (env : Environment) (type : Expr) : Array (Name × Nat) × Option Bo
 
 def strs (xs : Array Name) : Json := Json.arr (xs.map (Json.str ·.toString))
 
-def run : CommandElabM Unit := do
-  let env ← getEnv
+/-- The axioms that the constant \`n\` reaches. A compiled module carries a list of them for each of its constants, which
+\`collectAxioms\` takes over: only the toolchain's constants are asked that way, any other is followed. -/
+def axiomsOf (out : TslKernelAudit.Outside) (n : Name) : CoreM (Array Name) := do
+  let mut seen : NameSet := {}
+  let mut found : NameSet := {}
+  let mut work := [n]
+  repeat
+    match work with
+    | [] => break
+    | c :: rest =>
+      work := rest
+      if seen.contains c then continue
+      seen := seen.insert c
+      match out.consts[c]? with
+      | none => for a in ← collectAxioms c do found := found.insert a
+      | some ci =>
+        if let .axiomInfo _ := ci then found := found.insert c
+        for copy in out.copies.getD c #[] do work := copy.getUsedConstantsAsSet.toList ++ work
+        work := ci.getUsedConstantsAsSet.toList ++ work
+        if let .inductInfo i := ci then work := i.ctors ++ work
+  return found.toList.toArray
+
+def run (report : String → IO Unit) : CoreM Unit := do
+  let env ← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]
+  setEnv env
+  -- Names are printed in full: nothing is open where a statement is read.
+  withReader (fun ctx => { ctx with openDecls := [], currNamespace := .anonymous }) do
   let trusted ← TslKernelAudit.toolchainModules env
   -- Constants outside the toolchain as their own modules declare them (a
   -- re-declaration of a toolchain constant, and a constant under the replay's
@@ -530,7 +556,7 @@ def run : CommandElabM Unit := do
   let kernel := match err? with
     | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]
     | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
-  logInfo m!"TSL_KERNEL {kernel.compress}"
+  report s!"TSL_KERNEL {kernel.compress}"
   let mut hypDefs : NameSet := {}
   -- By the name an assumption has in the register (its definition, else its text): the propositions that have it, each with the
   -- first theorem that assumes it.
@@ -538,10 +564,10 @@ def run : CommandElabM Unit := do
   for n in names do
     let some ci := env.find? n | continue
     let some ranges ← findDeclarationRanges? n | continue
-    let axioms ← collectAxioms n
+    let axioms ← axiomsOf out n
     let mod := (moduleOf env n).map (·.toString) |>.getD ""
     let o := { o with theorem_ := n }
-    let hyps ← liftTermElabM <| forallTelescope ci.type fun xs body => do
+    let hyps ← MetaM.run' <| forallTelescope ci.type fun xs body => do
       let mut acc : Array Assumed := #[]
       for x in xs do
         let t ← inferType x
@@ -560,7 +586,7 @@ def run : CommandElabM Unit := do
       if at_ == there.size then named := named.insert key (there.push (h.proposition, n))
       let first := (there[at_]?.map (·.2)).getD n
       alike := alike.push (if at_ == 0 then [] else [("alike", Json.mkObj [("number", toJson (at_ + 1)), ("theorem", Json.str first.toString)])])
-    let stmt := toString (← liftTermElabM <| ppExpr ci.type)
+    let stmt := toString (← MetaM.run' <| ppExpr ci.type)
     let j := Json.mkObj [
       ("name", Json.str n.toString), ("module", Json.str mod), ("line", toJson ranges.range.pos.line),
       ("axioms", Json.arr (((axioms.map toString).qsort (· < ·)).map Json.str)),
@@ -573,18 +599,18 @@ def run : CommandElabM Unit := do
       ("about", strs (reach env ci.type.getUsedConstants)),
       ("reaches", strs (opaquesOf env o ci.type.getUsedConstants)),
       ("statement", Json.str stmt)]
-    logInfo m!"TSL_THEOREM {j.compress}"
+    report s!"TSL_THEOREM {j.compress}"
   for h in sortNames hypDefs.toList.toArray do
     let line ← match ← findDeclarationRanges? h with
       | some r => pure r.range.pos.line
       | none => pure 0
     let mod := (moduleOf env h).map (·.toString) |>.getD ""
     let externals := opaquesOf env o #[h]
-    logInfo m!"TSL_HYP {(Json.mkObj [("constant", Json.str h.toString), ("module", Json.str mod), ("line", toJson line), ("externals", strs externals)]).compress}"
+    report s!"TSL_HYP {(Json.mkObj [("constant", Json.str h.toString), ("module", Json.str mod), ("line", toJson line), ("externals", strs externals)]).compress}"
   let corpusNames : Array String := #[${corpusNames.map(lit).join(", ")}]
   -- The declarations use the same few operations: each is judged once.
   let judged ← IO.mkRef ({} : NameMap (Array Name))
-  let reasonsOf (n : Name) : CommandElabM (Array Name) := do
+  let reasonsOf (n : Name) : CoreM (Array Name) := do
     if let some r := (← judged.get).find? n then return r
     let r := sortNames (reasons env n).toList.toArray
     judged.modify (·.insert n r)
@@ -593,7 +619,7 @@ def run : CommandElabM Unit := do
   for s in corpusNames do
     let n := s.toName
     if !env.contains n then
-      logInfo m!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool false)]).compress}"
+      report s!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool false)]).compress}"
       continue
     let (deps, opaques) := closure env n
     let some ci := env.find? n | continue
@@ -608,13 +634,11 @@ def run : CommandElabM Unit := do
       ("given", Json.arr (given.map fun (g, i) => Json.mkObj [
         ("name", if g.hasMacroScopes then Json.null else Json.str (g.toString (escape := false))), ("at", toJson i)])),
       ("later", match later with | some b => Json.bool b | none => Json.null)]
-    logInfo m!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)]).compress}"
-
-elab "#tsl_verify_introspect" : command => run
+    report s!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)]).compress}"
 
 end TslVerifyIntrospect
 
-#tsl_verify_introspect
+#eval TslInspect.reporting TslVerifyIntrospect.run
 `
 }
 
@@ -686,17 +710,18 @@ export interface Introspection {
   readonly hypotheses: readonly IntrospectedHypDef[]
 }
 
-/** Parse the metaprogram's `TSL_*` info lines (one JSON object each). */
-export function parseIntrospection(output: string): Introspection {
+/** Parse the report of the metaprogram: `TSL_*` lines, one JSON object each. */
+export function parseIntrospection(report: readonly string[]): Introspection {
   const theorems: IntrospectedTheorem[] = []
   const decls: IntrospectedDecl[] = []
   const hypotheses: IntrospectedHypDef[] = []
   const kernels: IntrospectedKernel[] = []
-  for (const line of output.split(/\r?\n/)) {
-    for (const [marker, into] of [["TSL_THEOREM ", theorems], ["TSL_DECL ", decls], ["TSL_HYP ", hypotheses], ["TSL_KERNEL ", kernels]] as const) {
-      const at = line.indexOf(marker)
-      if (at >= 0) (into as unknown[]).push(JSON.parse(line.slice(at + marker.length)))
-    }
+  const lists: Readonly<Record<string, unknown[]>> = { TSL_THEOREM: theorems, TSL_DECL: decls, TSL_HYP: hypotheses, TSL_KERNEL: kernels }
+  for (const line of report) {
+    const space = line.indexOf(" ")
+    const into = lists[line.slice(0, space)]
+    if (into === undefined) throw new Error(`the report of the introspection has a line that is none of its own: ${line.slice(0, 200)}`)
+    into.push(JSON.parse(line.slice(space + 1)))
   }
   // Exactly one replay result, or none is claimed.
   const kernel: IntrospectedKernel = kernels.length === 1 ? kernels[0]! : { ok: false, checked: 0, error: `expected one kernel replay result, got ${kernels.length}` }
@@ -720,13 +745,12 @@ export interface IntrospectionRequest {
 }
 
 /** Run the introspection metaprogram against the BUILT libraries of
- * `workspace` (`{ name: "introspection", file: "Introspect.lean" }`). The
- * markers are `logInfo` output, so they arrive as diagnostics messages (and,
- * when Lean prints an info message with no header, as lines): both streams
- * are read. A failing run is `{ failure }` (the last five output lines). */
+ * `workspace` (`{ name: "introspection", file: "Introspect.lean" }`). Only
+ * its report is read (`inspect.ts`); a failing run, or one whose report is not
+ * whole, is `{ failure }` (the last five output lines). */
 export function introspect(tc: LeanToolchain, workspace: string, request: IntrospectionRequest): Introspection | IntrospectionFailure {
-  const run = tc.elaborate(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports) })
-  const text = [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")
-  if (run.exit === 0) return parseIntrospection(text)
-  return { failure: text.trim().split("\n").slice(-5).join(" | ") }
+  const run = tc.inspect(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports) })
+  if (run.exit === 0 && run.report !== null) return parseIntrospection(run.report)
+  const text = [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n").trim()
+  return { failure: text === "" ? `the report is not whole (exit ${run.exit})` : text.split("\n").slice(-5).join(" | ") }
 }

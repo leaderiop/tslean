@@ -106,12 +106,12 @@ export function auditLibrary(tc: LeanToolchain, workspace: string, library: stri
 
   const packages = auditPackages(workspace)
   const findings: LeanAuditFinding[] = [...packages.findings]
-  const run = tc.elaborate(workspace, { name: "audit", file: "KernelAudit.lean", text: kernelAuditProgram(library) })
+  const run = tc.inspect(workspace, { name: "audit", file: "KernelAudit.lean", text: kernelAuditProgram(library) })
   let summary: AuditSummary | null = null
   let kernelFindings: readonly AuditFinding[] = []
   let failure: string | null = null
   try {
-    const parsed = parseKernelAudit(run.lines.join("\n"))
+    const parsed = parseKernelAudit(run.report ?? [])
     summary = parsed.summary
     kernelFindings = parsed.findings
   } catch (error) {

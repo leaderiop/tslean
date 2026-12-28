@@ -142,8 +142,9 @@ claimed. A failed target with no located error is a failure of its own, by name.
 
 `lake` is found from `TSL_LAKE` (which must exist and never falls through to
 another lake), then `$ELAN_HOME/bin/lake`, then `~/.elan/bin/lake`, then `lake`
-on `PATH`; the version of `lake env lean --version` is checked against
-`lean-toolchain` before the first Lean step.
+on `PATH`. The `lean` in the same folder is asked for its version in the
+repository, which is checked against `lean-toolchain` before the first Lean
+step; a `lake` with no `lean` beside it is refused.
 
 `--gate` prints only the step lines and located failures (the per-declaration
 table is in the report). `--digest` also writes the report's digest (§6).
@@ -361,11 +362,54 @@ with no such part cannot be stopped. A translated one that was not judged has
 
 ## 3. Theorems and claim levels
 
-Theorems are read by a metaprogram (`lake env lean`) from the built
-environment: every theorem declared in a module of the proof library (by
+Theorems are read by a metaprogram from the built environment: every theorem declared in a module of the proof library (by
 module, not by namespace) with a declaration range and a non-internal name
 (auto-generated ones such as `brecOn` and equation lemmas have no range and
 are not claims; private theorems are not listed).
+
+**What a proof library can change (T-P6-465).** A library is not trusted, and
+neither is its author. Two programs of `verify` say what is in it: the kernel
+audit and the introspection of the theorems. No code of the library takes part
+in them:
+
+- They import the modules of the Lean toolchain only. They run with the
+  toolchain's own `lean`, by its full path, in a folder that is not the
+  project's, without `LEAN_PATH`, `LEAN_SRC_PATH` and `LEAN_SYSROOT`. The path
+  is asked of the `lean` in the folder of `lake`, for the release that
+  `lean-toolchain` pins. A `lean-toolchain` that names anything but a release
+  of `leanprover/lean4` is refused, and so is a proof library in another Lake
+  workspace that pins another one.
+- They load the library as data (`importModules` with `loadExts := false`): no
+  initializer runs, and no macro, elaborator, unexpander, notation or option of
+  it is active. A statement is printed with Lean's own notation, and every
+  name in full: `P.Same 1 1`, where the library writes `1 ≡ 1`.
+- The axioms of a constant outside the toolchain are found by following it. The
+  list of axioms that a compiled module carries is not read.
+- Their report is a file of its own, which opens and closes with a value that
+  only this run knows. A line that Lean prints is never part of it. A report
+  that is not whole, or has a line that is not known, is a failure.
+
+The build of a library runs its code, and the generated library already lies
+there. So the generated library is built first and alone, and its compiled
+files, its sources, those of `TsLean` and the settings of the workspaces are
+marked before the proof library is built (SHA-256, inode, size, time of the
+last change). They are compared when the audit has read everything; a
+difference fails the audit step.
+
+`verify` does not promise more than that. The build is a program that runs as
+the user who called `verify`. Code in it that attacks the machine can change
+Lean, `ts-lean` or what an earlier run left, and can stay after the build has
+ended. The audit refuses the usual ways to run code (`#eval`, `run_cmd`, `elab`,
+`initialize`, a `lakefile.lean`), but it reads them after they have run. Build
+a library that you do not trust on a machine that you can lose. The entry
+`b:proof-library-build` of the register says this in each report with a
+theorem (§4).
+
+What a statement *means* is for its reader to judge: a constant or an instance
+of the proof library that it uses has the meaning the library gives it. An
+instance is not shown: with an `LE Nat` of the library that always holds,
+`f n ≤ 5` is a true theorem and says nothing. The report does not name such an
+instance yet (T-P6-469).
 
 **Kernel replay.** The built environment is not evidence on its own: a
 declaration added with `set_option debug.skipKernelTC true` (or a raw
@@ -384,8 +428,8 @@ assembler and the theorems step pass each theorem's recorded evidence (its
 the one rule (ADR-EL-015, ARCHITECTURE §6), and `validateReport` re-judges the
 recorded evidence of every theorem (§6).
 
-- **PROVEN**: the kernel replay passed and `collectAxioms` (what `#print
-  axioms` prints) is within {`propext`, `Classical.choice`, `Quot.sound`}.
+- **PROVEN**: the kernel replay passed and the axioms that the theorem reaches
+  (what `#print axioms` prints) are within {`propext`, `Classical.choice`, `Quot.sound`}.
   It holds under the hypotheses and assumptions listed with it.
 - **UNPROVEN**: anything else (`sorryAx`, a local `axiom`, the auxiliary
   axiom of `native_decide` / `decide +native`, a failed replay). Never a
@@ -630,6 +674,7 @@ register entry `b:not-compared` gives the reason.
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
+| `model-boundary` | `b:proof-library-build` | every theorem of the report | §3 *What a proof library can change* |
 
 Each entry has `level`, `statement`, `modules`, `decls` and `source`
 (repository location or `null`). Every entry's `level` is `ASSUMED`

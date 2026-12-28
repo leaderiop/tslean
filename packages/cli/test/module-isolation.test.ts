@@ -125,7 +125,7 @@ describe("ts-lean verify: a module Lean rejects (T-P6-317)", { timeout: 300000 }
   })
 
   it("a built module the introspection cannot read is not determined, and the failure is reported", async () => {
-    const r = await verify(breakBad, { wrap: (real) => ({ ...real, elaborate: () => ({ exit: 1, diagnostics: [], lines: ["boom"] }) }) })
+    const r = await verify(breakBad, { wrap: (real) => ({ ...real, inspect: () => ({ exit: 1, diagnostics: [], lines: ["boom"], report: null }) }) })
     expect(buildsOf(r.report)).toMatchObject({ "v:good.ts#good": "not-determined", "v:bad.ts#bad": "not-built", "v:user.ts#user": "not-built" })
     expect(r.report.steps[2]!.failures.map((f) => f.message)).toEqual([expect.stringMatching(/mismatch/), "introspection of the built modules failed: boom"])
   })
@@ -239,9 +239,10 @@ describe("runVerifyPipeline: the build of the generated library decides, and onl
     const toolchain: LeanToolchain = {
       id: "memory",
       build: () => answers[n++]!,
-      elaborate: (_w, program) => {
+      elaborate: () => { throw new Error("not used") },
+      inspect: (_w, program) => {
         programs.push(program.text)
-        return { exit: 0, diagnostics: [], lines: ['TSL_KERNEL {"ok":true,"checked":0,"error":null}'] }
+        return { exit: 0, diagnostics: [], lines: [], report: ['TSL_KERNEL {"ok":true,"checked":0,"error":null}'] }
       },
       version: () => "",
     }
@@ -261,9 +262,9 @@ describe("runVerifyPipeline: the build of the generated library decides, and onl
     expect(evidence.steps[2]!.failures.map((f) => f.lean!.file)).toEqual([fileOf(leaf), fileOf(other)])
     // Only the built modules are read, and only their declarations are asked about.
     expect(programs).toHaveLength(1)
-    const imports = programs[0]!.split("\n").filter((l) => l.startsWith("import TsLeanCorpus"))
-    expect(imports).not.toContain("import TsLeanCorpus")
-    expect(imports).not.toContain(`import ${leaf}`)
+    const imports = [.../TslInspect\.libraries #\[([^\]]*)\]/.exec(programs[0]!)![1]!.matchAll(/"([^"]+)"\.toName/g)].map((m) => m[1]!)
+    expect(imports).not.toContain("TsLeanCorpus")
+    expect(imports).not.toContain(leaf)
     expect(imports.length).toBeGreaterThan(5)
     const map = translated.maps.find((m) => translated.leanModules.get(m.module) === leaf)!
     expect(map.entries.length).toBeGreaterThan(0)

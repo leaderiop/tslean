@@ -642,6 +642,15 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       source: null,
     }, null, [])
   }
+  if (theorems.length > 0) {
+    addRegister({
+      id: "b:proof-library-build",
+      kind: "model-boundary",
+      statement: `the proof library ${proofs ?? ""} was built on this machine, and a build runs the library's own code, which can change whatever the user who built it can: nothing in this report holds against a library whose author attacks the machine. What was read after the build was read without the library's code, and the generated library is compared with what it was before that build`,
+      scope: "theorem",
+      source: null,
+    }, null, [])
+  }
   for (const row of rows) {
     row.assumptions = [...new Set(row.assumptions)].sort(byString)
     row.theorems.sort((a, b) => byString(a.name, b.name))
@@ -1075,7 +1084,7 @@ async function toolchain(root: string, deps: VerifyDeps, timeoutSeconds: number,
   } catch (error) {
     if (signal.aborted) throw error
     if (error instanceof LeanToolchainMissing || error instanceof LeanToolchainMismatch) console.error(`verify: ${toolchainHint(error)}`)
-    else if (error instanceof LeanToolchainError) console.error(`verify: ${lakeCallProblem("lake env lean --version", error)}`)
+    else if (error instanceof LeanToolchainError) console.error(`verify: ${lakeCallProblem("lean --version", error)}`)
     else throw error
     return 2
   }

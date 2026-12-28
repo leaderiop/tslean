@@ -11,6 +11,7 @@ import { SCENARIO_FORMAT, recordedToolchain } from "../src/lean/recording.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { withLean } from "./support/fake-lake.ts"
 
 const recordedTsir = recordings(import.meta.url)
 
@@ -77,6 +78,7 @@ const recorded = (dir: string, calls: readonly RecordedCall[]): { readonly tc: L
       id: inner.id,
       build: (workspace, targets) => (asked.push(`build ${targets.join(" ")}`), inner.build(workspace, targets)),
       elaborate: (workspace, program) => (asked.push(`elaborate ${program.name}`), inner.elaborate(workspace, program)),
+      inspect: (workspace, program) => (asked.push(`inspect ${program.name}`), inner.inspect(workspace, program)),
       version: (workspace) => (asked.push("version"), inner.version(workspace)),
     },
   }
@@ -219,8 +221,7 @@ function hangingLake(dir: string, ignoreTerm: boolean): { readonly lake: string;
     lake,
     `#!/bin/sh\nif [ "$1" = "env" ]; then echo "Lean (version 4.34.0, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\n${ignoreTerm ? "trap '' TERM\n" : ""}echo $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`,
   )
-  execFileSync("chmod", ["755", lake])
-  return { lake, pids }
+  return { lake: withLean(lake), pids }
 }
 const pidsOf = (path: string): number[] => readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number)
 /** Waits (up to 10 s) for the process to be gone: a killed process stays visible to `kill(pid, 0)` until its parent reaps it. */
@@ -331,8 +332,7 @@ describe("a bound above setTimeout's maximum is clamped, not turned into a 1 ms 
   const slowLake = (): string => {
     const lake = join(temp(), "lake")
     writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then echo "Lean (version 4.34.0, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\nsleep 2\necho built\n`)
-    execFileSync("chmod", ["755", lake])
-    return lake
+    return withLean(lake)
   }
 
   it("`--oracle-build-timeout 3000000` (about 35 days) is accepted, and a lake that answers after 2 s is not `timed out`", async () => {
@@ -358,8 +358,7 @@ describe("the asynchronous adapter agrees with the synchronous one where the rev
   const scripted = (body: string): string => {
     const lake = join(temp(), "lake")
     writeFileSync(lake, `#!/bin/sh\n${body}\n`)
-    execFileSync("chmod", ["755", lake])
-    return lake
+    return withLean(lake)
   }
 
   it("the output is stdout then stderr, as the synchronous adapter returns it, whatever order lake wrote them in", async () => {
@@ -413,8 +412,7 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
   const lateLake = (): string => {
     const lake = join(temp(), "lake")
     writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then (sleep 0.2; echo "${VERSION}") & exit 0; fi\n(sleep 0.2; echo "${ERROR}" >&2) &\nexit 1\n`)
-    execFileSync("chmod", ["755", lake])
-    return lake
+    return withLean(lake)
   }
 
   it("versionAsync returns the version line a child wrote after lake exited", async () => {

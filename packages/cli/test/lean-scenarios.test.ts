@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { SCENARIO_FORMAT, UnrecordedLeanCall, checkingToolchain, decodeScenario, encodeScenario, materializeScenario, normalizeRun, recordedToolchain, recordingToolchain, sha256 } from "../src/lean/recording.ts"
+import { SCENARIO_FORMAT, UnrecordedLeanCall, checkingToolchain, decodeScenario, encodeScenario, materializeScenario, normalizeInspection, normalizeRun, recordedToolchain, recordingToolchain, sha256 } from "../src/lean/recording.ts"
 import type { LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
 import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
@@ -47,11 +47,12 @@ const ANSWER = run({ exit: 1, diagnostics: [diag("A.lean", 3, "bad")], lines: ["
 const CALLS: readonly RecordedCall[] = [
   { op: "build", workspace: ".", targets: ["A", "B"], result: ANSWER },
   { op: "elaborate", workspace: ".", program: { name: program.name, file: program.file, sha256: sha256(program.text) }, result: run({ lines: ["hello"] }) },
+  { op: "inspect", workspace: ".", program: { name: program.name, file: program.file, sha256: sha256(program.text) }, result: { ...run(), report: ["TSL_AUDIT x"] } },
   { op: "version", workspace: "{{repo}}", result: "Lean (version 4.34.0, arm64)" },
 ]
 
 /** A toolchain that answers from fixed runs and counts its calls. */
-function stub(answers: { build?: LeanRun; elaborate?: LeanRun; version?: string } = {}): LeanToolchain & { readonly asked: string[] } {
+function stub(answers: { build?: LeanRun; elaborate?: LeanRun; report?: readonly string[]; version?: string } = {}): LeanToolchain & { readonly asked: string[] } {
   const asked: string[] = []
   return {
     id: "stub",
@@ -63,6 +64,10 @@ function stub(answers: { build?: LeanRun; elaborate?: LeanRun; version?: string 
     elaborate(workspace, p) {
       asked.push(`elaborate ${workspace} ${p.name}`)
       return answers.elaborate ?? run()
+    },
+    inspect(workspace, p) {
+      asked.push(`inspect ${workspace} ${p.name}`)
+      return { ...run(), report: [...(answers.report ?? [])] }
     },
     version(workspace) {
       asked.push(`version ${workspace}`)
@@ -169,15 +174,15 @@ describe("normalizeRun", () => {
   })
 
   it("keeps only the scenario's own modules in the audit summary: a new repository module changes nothing, a missing own module does", () => {
-    const summary = (names: readonly string[]) => run({ lines: [`TSL_AUDIT_SUMMARY ${JSON.stringify({ declarations: 5, moduleNames: names, modules: names.length, replayMs: 3, replayed: 4, skipped: 1 })}`] })
+    const summary = (names: readonly string[]) => ({ ...run(), report: [`TSL_AUDIT_SUMMARY ${JSON.stringify({ declarations: 5, moduleNames: names, modules: names.length, replayMs: 3, replayed: 4, skipped: 1 })}`] })
     const own = (f: string): boolean => f === "ScratchProofs.lean"
-    const norm = (names: readonly string[]) => normalizeRun(summary(names), { dir, repo, ownFile: own })
+    const norm = (names: readonly string[]) => normalizeInspection(summary(names), { dir, repo, ownFile: own })
     const base = norm(["ScratchProofs", "TsLean", "TsLean.Num"])
     expect(norm(["ScratchProofs", "TsLean", "TsLean.NewModule", "TsLean.Num", "TsLeanCorpus.New"])).toEqual(base)
-    expect(base.lines[0]).toContain('"moduleNames":["ScratchProofs"]')
+    expect(base.report![0]).toContain('"moduleNames":["ScratchProofs"]')
     expect(norm(["TsLean", "TsLean.Num"])).not.toEqual(base)
     // Without a notion of ownership the line is only counter-normalized.
-    expect(normalizeRun(summary(["TsLean"]), { dir, repo }).lines[0]).toContain('"moduleNames":["TsLean"]')
+    expect(normalizeInspection(summary(["TsLean"]), { dir, repo }).report![0]).toContain('"moduleNames":["TsLean"]')
   })
 
   it("drops the warnings of files the scenario does not own, never an error", () => {
@@ -201,6 +206,7 @@ describe("recordedToolchain", () => {
     expect(tc.id).toBe("recorded:synthetic")
     expect(tc.build(dir, ["A", "B"])).toEqual(ANSWER)
     expect(tc.elaborate(dir, program)).toEqual((CALLS[1] as Extract<RecordedCall, { op: "elaborate" }>).result)
+    expect(tc.inspect(dir, program)).toEqual((CALLS[2] as Extract<RecordedCall, { op: "inspect" }>).result)
     expect(tc.version(repo)).toBe("Lean (version 4.34.0, arm64)")
   })
 
@@ -242,13 +248,15 @@ describe("recordedToolchain", () => {
     expect(() => tc.build(dir, ["Nope"])).toThrow(UnrecordedLeanCall)
     expect(tc.build(dir, ["A", "B"])).toEqual(ANSWER)
     tc.elaborate(dir, program)
+    expect(() => tc.elaborate(dir, program)).toThrow(UnrecordedLeanCall)
+    tc.inspect(dir, program)
     tc.version(repo)
     try {
       tc.version(repo)
       throw new Error("expected UnrecordedLeanCall")
     } catch (e) {
       expect(e).toBeInstanceOf(UnrecordedLeanCall)
-      expect((e as UnrecordedLeanCall).index).toBe(3)
+      expect((e as UnrecordedLeanCall).index).toBe(4)
       expect((e as UnrecordedLeanCall).expected).toBeNull()
     }
   })
@@ -459,8 +467,8 @@ describe("the committed Lean scenarios", () => {
     expect(result.audits).toEqual([])
     // The failing call is the introspection program, located in it, and it exits non-zero.
     const call = scenario.calls[1]!
-    expect(call).toMatchObject({ op: "elaborate", program: { name: "introspection", file: "Introspect.lean" } })
-    if (call.op !== "elaborate") throw new Error("unreachable")
+    expect(call).toMatchObject({ op: "inspect", program: { name: "introspection", file: "Introspect.lean" } })
+    if (call.op !== "inspect") throw new Error("unreachable")
     expect(call.result.exit).not.toBe(0)
     expect(call.result.diagnostics[0]).toMatchObject({ file: "<introspection>/Introspect.lean", severity: "error", message: expect.stringContaining("unknown module prefix 'TsLeanCorpus'") })
     expect(scenario.description).toMatch(/no `\[\[require\]\]`/)

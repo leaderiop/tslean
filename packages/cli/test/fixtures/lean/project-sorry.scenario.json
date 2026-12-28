@@ -23,7 +23,21 @@
       "op": "build",
       "workspace": "workspace",
       "targets": [
-        "TsLeanProject",
+        "TsLeanProject"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
         "ProjProofs"
       ],
       "result": {
@@ -44,24 +58,22 @@
             "message": "declaration uses `sorry`"
           }
         ],
-        "lines": [
-          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
-          "info: toolchain not updated; already up-to-date"
-        ]
+        "lines": []
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "6aa016954fd2394cafd6f41d44eef2c54ff6a83bbc5ec08df214300cc08d7fa8"
+        "sha256": "458b194a31f9267bae5e805ee936aec73bf717bbcf4b87048e7dc8f09bced966"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
           "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"hypotheses\":[],\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_axiom\",\"reaches\":[],\"statement\":\"1 = 2\"}",
           "TSL_THEOREM {\"about\":[],\"axioms\":[\"sorryAx\"],\"hypotheses\":[],\"line\":19,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_decidable_hack\",\"reaches\":[],\"statement\":\"1 = 2\"}",
@@ -76,33 +88,35 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "9da4510d45f51ae6eadf6a4906d30f076dd546de2bb4f99361c0753b30074f7c"
+        "sha256": "ad306c42be821f0afafb973e1befd9ff85b7e64da9173410005ec21fd3323b23"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "1bce7d6dccba32a9640c5c703e0544410455546914d3c89a7ab4212da2ec025b"
+        "sha256": "064c3c50bbea0a779f1db3cb5d7180ed0d3e6697304c1bd30f04e26506b558ab"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT {\"decl\":\"ProjProofs.bogus\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
           "TSL_AUDIT {\"decl\":\"ProjProofs.by_decide_native._native.decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
           "TSL_AUDIT {\"decl\":\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",

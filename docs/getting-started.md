@@ -105,6 +105,12 @@ realm: built-ins are unmodified, there are no Proxies, recursion depth is
 bounded. The report lists them, so that a claim never hides what it depends
 on.
 
+The report prints each statement with Lean's own notation and with every name
+in full, whatever notation your library defines: read it there, not in the
+library's source. Building a proof library runs its code on your machine, so
+build one that you do not trust where it can do no harm
+(`spec/components/013-tsl-report.md` §3).
+
 The report is written to `.reports/tsl/verify/report.json` (`tsl-report/1`),
 or to the file named by `--report`. The generated Lake workspace goes to
 `workspace/` beside the report, or to `--workspace`. The first run builds

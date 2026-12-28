@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process"
-import { lstatSync, mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { lstatSync, mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, parseLeanDiagnostics, processToolchain, resolveLake, toolchainHint, toolchainVersion } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
+import { withLean } from "./support/fake-lake.ts"
 
 /* T-PIPE-01: the Lean toolchain module at its interface. No Lean is needed:
  * the fake `lake` executables are temp shell scripts. */
@@ -226,9 +227,73 @@ describe("processToolchain against a fake lake", () => {
       else env.TMPDIR = previous
     }
   })
-  it("version is lake env lean --version, trimmed", () => {
-    const lake = exe(join(temp(), "lake"), `[ "$*" = "env lean --version" ] && echo "Lean (version 4.34.0, x86_64, commit abc, Release)  " || exit 3`)
+  it("version is what the `lean` beside lake says of itself in the workspace, trimmed", () => {
+    const lake = withLean(exe(join(temp(), "lake"), `[ "$*" = "env lean --version" ] && echo "Lean (version 4.34.0, x86_64, commit abc, Release)  " || exit 3`))
     expect(processToolchain({ path: lake, source: "TSL_LAKE" }).version(ws())).toBe("Lean (version 4.34.0, x86_64, commit abc, Release)")
+  })
+  describe("inspect: the toolchain's own lean, by its full path, and a report of its own (T-P6-465)", () => {
+    const PROGRAM = { name: "audit", file: "KernelAudit.lean", text: "" }
+    const REPORT = 'echo "BEGIN $TSL_INSPECT_KEY" > "$TSL_INSPECT_REPORT"; echo one >> "$TSL_INSPECT_REPORT"'
+    const project = (pin = "leanprover/lean4:v4.34.0\n"): string => {
+      const dir = ws()
+      writeFileSync(join(dir, "lean-toolchain"), pin)
+      return dir
+    }
+    const asking = (body: string) => processToolchain({ path: withLean(exe(join(temp(), "lake"), body)), source: "TSL_LAKE" })
+
+    it("runs outside the project, without what an environment says about a project, and reads the report alone", () => {
+      const dir = project()
+      // A program named lean where `lake env` would find it first.
+      exe(join(dir, ".lake", "build", "bin", "lean"), "echo the project answered")
+      const env = process.env as unknown as Record<string, string | undefined>
+      const names = ["LEAN_PATH", "LEAN_SRC_PATH", "LEAN_SYSROOT"]
+      const previous = names.map((name) => env[name])
+      for (const name of names) env[name] = dir
+      try {
+        const run = asking(`${REPORT}; echo "END $TSL_INSPECT_KEY 1" >> "$TSL_INSPECT_REPORT"; echo "in $(pwd)"; echo "[$LEAN_PATH$LEAN_SRC_PATH$LEAN_SYSROOT]"; echo "modules $TSL_INSPECT_PATH"`).inspect(dir, PROGRAM)
+        expect(run).toEqual({ exit: 0, diagnostics: [], lines: ["in <audit>", "[]", `modules ${dir}`], report: ["one"] })
+      } finally {
+        names.forEach((name, i) => {
+          if (previous[i] === undefined) delete env[name]
+          else env[name] = previous[i]
+        })
+      }
+    })
+
+    it.each([
+      ["no closing line", REPORT],
+      ["another run's value at the end", `${REPORT}; echo "END 0123 1" >> "$TSL_INSPECT_REPORT"`],
+      ["another run's value at the beginning", `echo "BEGIN 0123" > "$TSL_INSPECT_REPORT"; echo "END $TSL_INSPECT_KEY 0" >> "$TSL_INSPECT_REPORT"`],
+      ["another number of lines", `${REPORT}; echo "END $TSL_INSPECT_KEY 2" >> "$TSL_INSPECT_REPORT"`],
+      ["a line after it", `${REPORT}; printf 'END %s 1\nmore\n' "$TSL_INSPECT_KEY" >> "$TSL_INSPECT_REPORT"`],
+      ["the same lines, printed", 'echo "BEGIN $TSL_INSPECT_KEY"; echo one; echo "END $TSL_INSPECT_KEY 1"'],
+      ["nothing", "true"],
+    ])("a report that is not whole is none: %s", (_, body) => {
+      expect(asking(body).inspect(project(), PROGRAM)).toMatchObject({ exit: 0, report: null })
+    })
+
+    it("refuses a lean-toolchain that is no release of Lean: elan takes a folder for one, with any lean in it", () => {
+      const own = temp()
+      exe(join(own, "bin", "lean"), "echo the project answered")
+      for (const pin of [own, "someone/lean4:v4.34.0"]) expect(() => asking("true").inspect(project(pin), PROGRAM)).toThrow(/lean-toolchain is not a release pin/)
+      expect(() => asking("true").inspect(ws(), PROGRAM)).toThrow(LeanToolchainError)
+    })
+
+    it("says so when there is no lean beside lake, and takes no other", () => {
+      const lake = exe(join(temp(), "lake"), "echo LEAN_PATH=")
+      const alone = processToolchain({ path: lake, source: "TSL_LAKE" })
+      for (const ask of [() => alone.inspect(project(), PROGRAM), () => alone.version(project())]) {
+        expect(ask).toThrow(`there is no program \`lean\` beside this lake (looked in ${dirname(lake)})`)
+        expect(ask).toThrow("set TSL_LAKE to the lake there")
+      }
+    })
+
+    it("follows a link to lake, as a package manager makes one, to the lean of the installation", () => {
+      const lake = withLean(exe(join(temp(), "lake"), 'echo "Lean (version 4.34.0, x86_64, commit abc, Release)"'))
+      const link = join(temp(), "lake")
+      symlinkSync(lake, link)
+      expect(processToolchain({ path: link, source: "PATH" }).version(project())).toContain("4.34.0")
+    })
   })
   it("LeanToolchainError when the tool could not run: a non-executable path, a signal", () => {
     const tc = processToolchain({ path: join(temp(), "missing-lake"), source: "TSL_LAKE" })
@@ -248,7 +313,7 @@ describe("checkToolchainVersion", () => {
     writeFileSync(join(dir, "lean-toolchain"), pin)
     return dir
   }
-  const reporting = (text: string): LeanToolchain => ({ id: "memory", build: () => { throw new Error("unused") }, elaborate: () => { throw new Error("unused") }, version: () => text })
+  const reporting = (text: string): LeanToolchain => ({ id: "memory", build: () => { throw new Error("unused") }, elaborate: () => { throw new Error("unused") }, inspect: () => { throw new Error("unused") }, version: () => text })
   it("passes on a match", () => {
     expect(() => checkToolchainVersion(reporting("Lean (version 4.34.0, arm64, commit x, Release)"), workspace("leanprover/lean4:v4.34.0\n"))).not.toThrow()
     expect(() => checkToolchainVersion(reporting("Lean (version 4.34.0-rc1, arm64, commit x, Release)"), workspace("leanprover/lean4:v4.34.0-rc1"))).not.toThrow()
@@ -286,9 +351,18 @@ describe("the CLI refuses a missing or wrong toolchain with exit 2", () => {
     expect(r.stderr).toContain("/nonexistent")
     expect(existsSync(report)).toBe(false)
   })
+  it("a lake without the lean of its installation: exit 2, and what to do", () => {
+    const bin = temp()
+    exe(join(bin, "lake"), "exit 0")
+    const r = runVerify(["--report", join(bin, "r.json")], { PATH: bin, HOME: "/nonexistent-home", ELAN_HOME: "/nonexistent-elan" })
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain("there is no program `lean` beside this lake")
+    expect(r.stderr).toContain("set TSL_LAKE")
+    expect(existsSync(join(bin, "r.json"))).toBe(false)
+  })
   it("a lake that reports another Lean version: exit 2 with the mismatch message", () => {
     const bin = temp()
-    exe(join(bin, "lake"), `echo "Lean (version 9.9.9, x86_64, commit 0, Release)"`)
+    withLean(exe(join(bin, "lake"), `echo "Lean (version 9.9.9, x86_64, commit 0, Release)"`))
     const report = join(temp(), "r.json")
     const r = runVerify(["--report", report], { PATH: bin, HOME: "/nonexistent-home", ELAN_HOME: "/nonexistent-elan" })
     expect(r.code).toBe(2)

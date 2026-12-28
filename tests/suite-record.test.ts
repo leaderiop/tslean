@@ -19,6 +19,7 @@ useCompileCache()
 const HEAVY = path.resolve("scripts/heavy.mjs")
 const SUITE = ["npx", "vitest", "run", "packages/demo"]
 const LAKE = "lake"
+const LEAN = "lean"
 const SUMMARY = " Test Files  2 passed (2)\n      Tests  7 passed | 1 skipped (8)\n   Start at  03:10:16\n"
 
 let dir: string
@@ -42,8 +43,11 @@ const commit = () => {
 }
 const inRoot = (file: string) => path.join(root, file)
 const tool = (name: string, says: string) => put(path.join(bin, name), `#!/bin/sh\necho '${says}'\n`, 0o755)
-/** Lean says its version through `lake env lean --version`. */
-const compiler = (says: string) => tool(LAKE, says)
+/** The `lean` beside lake says its version. */
+const compiler = (says: string) => {
+  tool(LAKE, "lake")
+  tool(LEAN, says)
+}
 
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-suite-record-")))
@@ -527,7 +531,7 @@ describe("the key", () => {
     ["a package linked from elsewhere", () => symlinkSync("../../elsewhere", inRoot("node_modules/linked")), /^node_modules\/linked links out of the worktree$/],
     ["a package linked by an absolute path", () => symlinkSync(root, inRoot("node_modules/linked")), /^node_modules\/linked links out of the worktree$/],
     ["a tool that fails", () => put(path.join(bin, "z3"), "#!/bin/sh\nexit 1\n", 0o755), /^z3 does not report a version$/],
-    ["a compiler that fails", () => put(path.join(bin, LAKE), "#!/bin/sh\nexit 1\n", 0o755), /^lake env lean --version exited 1/],
+    ["a compiler that fails", () => put(path.join(bin, "lean"), "#!/bin/sh\nexit 1\n", 0o755), /^lean --version exited 1/],
     ["a program in .plan/ that is not committed", () => put(inRoot(".plan/new/tool.mjs"), ""), /not clean: \.plan\/new\/tool\.mjs$/],
     ["an index that git cannot read", () => writeFileSync(inRoot(".git/index"), "x"), /^git status failed$/],
     ["no repository", () => rmSync(inRoot(".git"), { recursive: true }), /^git rev-parse failed$|not started at the root/],

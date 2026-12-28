@@ -107,6 +107,7 @@ export function buildOracleIn(dir: string, patch: ((moduleText: string) => strin
   const tc: LeanToolchain = patch === null ? real : {
     id: real.id,
     elaborate: (workspace, program) => real.elaborate(workspace, program),
+    inspect: (workspace, program) => real.inspect(workspace, program),
     version: (workspace) => real.version(workspace),
     build: (workspace, targets) => {
       const file = join(workspace, moduleFile)

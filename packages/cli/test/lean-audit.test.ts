@@ -2,13 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { markOf } from "../src/lean/compiled.ts"
 import { auditPackages, readLakefile } from "../src/lean/index.ts"
 import { auditLibrary, formatAuditFinding, introspect } from "../src/lean/judge.ts"
-import type { LeanDiagnostic, LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
+import type { LeanDiagnostic, LeanInspection, LeanProgram, LeanToolchain } from "../src/lean/index.ts"
 import type { LeanAuditFinding } from "../src/lean/judge.ts"
 
 /* T-PIPE-02: the Lean audit returns data. No Lean is needed: the toolchain
- * is a stub that answers `elaborate` with the lines the audit program prints,
+ * is a stub that answers `inspect` with the report of the audit program,
  * and the workspaces are throwaway directories. The real kernel audit (every
  * red gate) is `axiom-audit.test.ts`. */
 
@@ -31,8 +32,8 @@ const summaryLine = (s: object = SUMMARY): string => `TSL_AUDIT_SUMMARY ${JSON.s
 const findingLine = (kind: string, decl: string | null, module: string | null, detail: string): string => `TSL_AUDIT ${JSON.stringify({ kind, decl, module, detail })}`
 const diagnostic = (file: string, line: number, severity: LeanDiagnostic["severity"], message: string): LeanDiagnostic => ({ file, line, column: 1, severity, message })
 
-/** A toolchain whose `elaborate` answers `run` and records the programs it was asked to elaborate. */
-function stub(run: Partial<LeanRun>): LeanToolchain & { readonly programs: LeanProgram[]; readonly workspaces: string[] } {
+/** A toolchain whose `inspect` answers `run` and records the programs it was asked to run. */
+function stub(run: Partial<LeanInspection>): LeanToolchain & { readonly programs: LeanProgram[]; readonly workspaces: string[] } {
   const programs: LeanProgram[] = []
   const workspaces: string[] = []
   return {
@@ -40,10 +41,13 @@ function stub(run: Partial<LeanRun>): LeanToolchain & { readonly programs: LeanP
     programs,
     workspaces,
     build: () => ({ exit: 0, diagnostics: [], lines: [] }),
-    elaborate: (ws, program) => {
+    elaborate: () => {
+      throw new Error("not used")
+    },
+    inspect: (ws, program) => {
       programs.push(program)
       workspaces.push(ws)
-      return { exit: 0, diagnostics: [], lines: [], ...run }
+      return { exit: 0, diagnostics: [], lines: [], report: [], ...run }
     },
     version: () => "Lean (version 4.34.0)",
   }
@@ -174,14 +178,14 @@ describe("formatAuditFinding: today's text, for every kind", () => {
 })
 
 describe("auditLibrary with a stub toolchain", () => {
-  it("a clean audit: the program is elaborated as audit/KernelAudit.lean, in the workspace, and the summary is data", () => {
+  it("a clean audit: the program is run as audit/KernelAudit.lean, in the workspace, and the summary is data", () => {
     const dir = workspace({ "lakefile.toml": LIB, "L.lean": "theorem L.t : True := trivial\n" })
-    const tc = stub({ lines: [summaryLine()] })
+    const tc = stub({ report: [summaryLine()] })
     const audit = auditLibrary(tc, dir, "L")
     expect(audit).toEqual({ library: "L", clean: true, findings: [], summary: SUMMARY, sourceFiles: 1 })
     expect(tc.workspaces).toEqual([dir])
     expect(tc.programs.map((p) => [p.name, p.file])).toEqual([["audit", "KernelAudit.lean"]])
-    expect(tc.programs[0]!.text).toContain('TslKernelAudit.audit (← Lean.getEnv) "L".toName')
+    expect(tc.programs[0]!.text).toContain('#eval TslInspect.reporting (TslKernelAudit.audit "L".toName)')
   })
 
   it("the findings come in the order the script has always printed them: workspace, kernel, missing modules, source scan", () => {
@@ -190,7 +194,7 @@ describe("auditLibrary with a stub toolchain", () => {
       "L.lean": "import Ghost\ntheorem L.t : True := by sorry\n",
     })
     const tc = stub({
-      lines: [
+      report: [
         findingLine("axiom", "L.a", "L", "an axiom declared outside the Lean toolchain"),
         findingLine("uses-axiom", "L.t", "L", "sorryAx"),
         summaryLine({ ...SUMMARY, moduleNames: ["L", "Ghost"] }),
@@ -234,20 +238,23 @@ describe("auditLibrary with a stub toolchain", () => {
 
   it("a successful exit without exactly one summary is incomplete too", () => {
     const dir = workspace({ "lakefile.toml": LIB, "L.lean": "def x := 1\n" })
-    expect(auditLibrary(stub({ lines: [summaryLine(), summaryLine()] }), dir, "L").findings.map((f) => f.kind)).toEqual(["incomplete"])
+    expect(auditLibrary(stub({ report: [summaryLine(), summaryLine()] }), dir, "L").findings.map((f) => f.kind)).toEqual(["incomplete"])
     expect(auditLibrary(stub({}), dir, "L").clean).toBe(false)
+    // A summary that Lean printed is no report.
+    expect(auditLibrary(stub({ report: null, lines: [summaryLine()] }), dir, "L").findings.map((f) => f.kind)).toEqual(["incomplete"])
   })
 
   it("an unparsable marker line is an incomplete finding carrying the parser's message, never a throw", () => {
     const dir = workspace({ "lakefile.toml": LIB, "L.lean": "def x := 1\n" })
-    const audit = auditLibrary(stub({ lines: ["TSL_AUDIT {not json"] }), dir, "L")
+    const audit = auditLibrary(stub({ report: ["TSL_AUDIT {not json"] }), dir, "L")
     expect(audit.findings.map((f) => f.kind)).toEqual(["incomplete"])
     expect(audit.findings[0]!.kind === "incomplete" && audit.findings[0]!.detail.length > 0).toBe(true)
+    expect(texts(auditLibrary(stub({ report: ["hello", summaryLine()] }), dir, "L").findings)).toEqual(["the report of the kernel audit has a line that is none of its own: hello"])
   })
 
   it("a library the lakefile does not declare, or one with no sources, is exactly one incomplete finding and no elaboration", () => {
     const dir = workspace({ "lakefile.toml": `${LIB}needs = []\n`, "Other.lean": "" })
-    const tc = stub({ lines: [summaryLine()] })
+    const tc = stub({ report: [summaryLine()] })
     const missing = auditLibrary(tc, dir, "Nope")
     expect(texts(missing.findings)).toEqual(["library Nope is not declared in lakefile.toml"])
     const empty = auditLibrary(tc, dir, "L")
@@ -264,7 +271,7 @@ describe("auditLibrary with a stub toolchain", () => {
       "dep/lakefile.toml": 'name = "dep"\n\n[[lean_lib]]\nname = "D"\n',
       "dep/D.lean": "theorem D.t : True := by sorry\n",
     })
-    const audit = auditLibrary(stub({ lines: [summaryLine({ ...SUMMARY, moduleNames: ["D", "L"] })] }), dir, "L")
+    const audit = auditLibrary(stub({ report: [summaryLine({ ...SUMMARY, moduleNames: ["D", "L"] })] }), dir, "L")
     expect(audit.sourceFiles).toBe(2)
     expect(texts(audit.findings)).toEqual(['dep/D.lean:1: forbidden Lean token "sorry"'])
   })
@@ -276,7 +283,7 @@ describe("auditLibrary with a stub toolchain", () => {
       "M.lean": "def m := 1\n",
       "other/M.lean": "def m := 2\n",
     })
-    const audit = auditLibrary(stub({ lines: [summaryLine({ ...SUMMARY, moduleNames: ["L", "M"] })] }), dir, "L")
+    const audit = auditLibrary(stub({ report: [summaryLine({ ...SUMMARY, moduleNames: ["L", "M"] })] }), dir, "L")
     expect(audit.clean).toBe(true)
     expect(audit.sourceFiles).toBe(3)
   })
@@ -286,10 +293,12 @@ describe("introspect with a stub toolchain", () => {
   const request = { proofs: "P", corpusNames: ["Root.f"], root: "Root" }
   const kernel = { ok: true, checked: 4, error: null }
 
-  it("reads the logInfo markers from the diagnostics messages and the plain lines, and elaborates introspection/Introspect.lean", () => {
+  it("reads the report alone, and runs introspection/Introspect.lean", () => {
     const tc = stub({
+      // What Lean printed is no report, whoever printed it.
       diagnostics: [diagnostic("<introspection>/Introspect.lean", 9, "info", `TSL_KERNEL ${JSON.stringify(kernel)}`)],
-      lines: [`TSL_DECL ${JSON.stringify({ lean: "Root.f", present: false })}`],
+      lines: [`TSL_KERNEL ${JSON.stringify(kernel)}`],
+      report: [`TSL_KERNEL ${JSON.stringify(kernel)}`, `TSL_DECL ${JSON.stringify({ lean: "Root.f", present: false })}`],
     })
     const result = introspect(tc, "/ws", request)
     expect("failure" in result).toBe(false)
@@ -298,7 +307,7 @@ describe("introspect with a stub toolchain", () => {
     expect(result.decls).toEqual([{ lean: "Root.f", present: false }])
     expect(tc.workspaces).toEqual(["/ws"])
     expect(tc.programs.map((p) => [p.name, p.file])).toEqual([["introspection", "Introspect.lean"]])
-    expect(tc.programs[0]!.text).toContain("import P\nimport Root\n")
+    expect(tc.programs[0]!.text).toContain('TslInspect.libraries #["P".toName, "Root".toName]')
   })
 
   it("no kernel result is no claim: kernel.ok is false", () => {
@@ -310,4 +319,16 @@ describe("introspect with a stub toolchain", () => {
     const result = introspect(stub({ exit: 1, diagnostics: [diagnostic("<introspection>/Introspect.lean", 1, "error", "first")], lines: ["a", "b", "c", "d", "e"] }), "/ws", request)
     expect(result).toEqual({ failure: "a | b | c | d | e" })
   })
+
+  it("a report that is not whole is a failure, whatever the exit code; a line that is none of its own is never skipped", () => {
+    expect(introspect(stub({ report: null }), "/ws", request)).toEqual({ failure: "the report is not whole (exit 0)" })
+    expect(() => introspect(stub({ report: ["TSL_NOTHING {}"] }), "/ws", request)).toThrow(/a line that is none of its own: TSL_NOTHING/)
+  })
+})
+
+it("the mark of a file has its bytes, its inode, its size and the time of its last change", () => {
+  const stat = { ino: 1n, size: 2n, ctimeNs: 3n }
+  const marks = [markOf(new TextEncoder().encode("ab"), stat), markOf(new TextEncoder().encode("ac"), stat), markOf(new TextEncoder().encode("ab"), { ...stat, ino: 2n }), markOf(new TextEncoder().encode("ab"), { ...stat, size: 3n }), markOf(new TextEncoder().encode("ab"), { ...stat, ctimeNs: 4n })]
+  expect(new Set(marks).size).toBe(5)
+  expect(markOf(new TextEncoder().encode("ab"), { ...stat })).toBe(marks[0])
 })

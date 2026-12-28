@@ -42,17 +42,18 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": ".",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "3eb95abd521c36ccf95af1a15039af72f5521cf87ad5f6626117d338770e3d57"
+        "sha256": "f95dea2f0dc96e63b1b06a6af3688b6de7cb45f6dba607693c683766e2df0d6f"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ScratchProofs.false_claim':\\n(kernel) declaration type mismatch, 'ScratchProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
           "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":13,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_42\",\"reaches\":[],\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 42)\"}",
           "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[],\"reasons\":[]}}"
@@ -60,17 +61,18 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": ".",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "2cab544c66058b72d42108edc16623a2200d44892c6d14d4fda5c562cf01ec5c"
+        "sha256": "38fbfa2771e14e0d2d3450633130eb2a5da49e00c334499926f1c4818ebaff54"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT {\"decl\":\"ScratchProofs.false_claim\",\"detail\":\"while replaying declaration 'ScratchProofs.false_claim': | (kernel) declaration type mismatch, 'ScratchProofs.false_claim' has type | True | but it is expected to have type | False\",\"kind\":\"replay\",\"module\":\"ScratchProofs\"}",
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]

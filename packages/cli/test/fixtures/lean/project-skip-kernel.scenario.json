@@ -23,8 +23,7 @@
       "op": "build",
       "workspace": "workspace",
       "targets": [
-        "TsLeanProject",
-        "ProjProofs"
+        "TsLeanProject"
       ],
       "result": {
         "exit": 0,
@@ -36,17 +35,30 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "ProjProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": []
+      }
+    },
+    {
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "6aa016954fd2394cafd6f41d44eef2c54ff6a83bbc5ec08df214300cc08d7fa8"
+        "sha256": "458b194a31f9267bae5e805ee936aec73bf717bbcf4b87048e7dc8f09bced966"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ProjProofs.false_claim':\\n(kernel) declaration type mismatch, 'ProjProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
           "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_42\",\"reaches\":[],\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 42)\"}",
           "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLean.JsNum.mul\",\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}],\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}}"
@@ -54,33 +66,35 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "9da4510d45f51ae6eadf6a4906d30f076dd546de2bb4f99361c0753b30074f7c"
+        "sha256": "ad306c42be821f0afafb973e1befd9ff85b7e64da9173410005ec21fd3323b23"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "1bce7d6dccba32a9640c5c703e0544410455546914d3c89a7ab4212da2ec025b"
+        "sha256": "064c3c50bbea0a779f1db3cb5d7180ed0d3e6697304c1bd30f04e26506b558ab"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT {\"decl\":\"ProjProofs.false_claim\",\"detail\":\"while replaying declaration 'ProjProofs.false_claim': | (kernel) declaration type mismatch, 'ProjProofs.false_claim' has type | True | but it is expected to have type | False\",\"kind\":\"replay\",\"module\":\"ProjProofs\"}",
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]

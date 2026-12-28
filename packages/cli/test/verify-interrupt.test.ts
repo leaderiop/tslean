@@ -6,6 +6,7 @@ import { runVerify, validateReport } from "../src/commands/verify.ts"
 import { toolchainVersion } from "../src/lean/index.ts"
 import { CLI, DOUBLE, ENV, REPO, exists, removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { withLean } from "./support/fake-lake.ts"
 
 /* T-RUN-13 (C06.13): every `lake` call of `ts-lean verify` is bounded (`--lake-timeout`, `TSL_LAKE_TIMEOUT`) and the
  * command cleans up on SIGINT/SIGTERM like `analyze` (T-RUN-09). A fake `lake` on `TSL_LAKE` reports the pinned Lean
@@ -34,11 +35,10 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     const lake = join(dir, "lake")
     const hang = `trap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`
     writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then\n${hangVersion ? hang : ""}echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\n${hang}`)
-    execFileSync("chmod", ["755", lake])
-    return { lake, pids }
+    return { lake: withLean(lake), pids }
   }
   /** A lake whose version check answers, whose `lake build` passes, and whose `lake env lean <file>` (the theorem
-   * introspection and the kernel audit, both synchronous `elaborate` calls) hangs like {@link hangingLake}'s. With
+   * introspection and the kernel audit, both synchronous `inspect` calls) hangs like {@link hangingLake}'s. With
    * `auditOnly`, the introspection fails at once (exit 1) and only the kernel audit (`KernelAudit.lean`) hangs. */
   const elaborateHangingLake = (auditOnly = false): { readonly lake: string; readonly pids: string } => {
     const dir = tempDir("tsl-verify-lake-")
@@ -46,8 +46,7 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     const lake = join(dir, "lake")
     const fastIntrospection = auditOnly ? `case "$3" in *Introspect.lean) echo "introspection refused by the fake lake"; exit 1;; esac\n` : ""
     writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ] && [ "$3" = "--version" ]; then echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\nif [ "$1" = "build" ]; then exit 0; fi\n${fastIntrospection}trap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`)
-    execFileSync("chmod", ["755", lake])
-    return { lake, pids }
+    return { lake: withLean(lake), pids }
   }
   /** A lake whose version check answers, whose `lake build` passes, whose theorem introspection fails at once, and
    * whose kernel audit (`lake env lean .../KernelAudit.lean`) runs for `seconds` then exits 1 on its own: the audit
@@ -57,8 +56,7 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     const pids = join(dir, "pids")
     const lake = join(dir, "lake")
     writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ] && [ "$3" = "--version" ]; then echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\nif [ "$1" = "build" ]; then exit 0; fi\ncase "$3" in *Introspect.lean) echo "introspection refused by the fake lake"; exit 1;; esac\necho $$ >> ${pids}\nsleep ${seconds} &\necho $! >> ${pids}\nwait\nexit 1\n`)
-    execFileSync("chmod", ["755", lake])
-    return { lake, pids }
+    return { lake: withLean(lake), pids }
   }
   const pidsOf = (path: string): number[] => {
     const pids = exists(path) ? readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number) : []
@@ -143,12 +141,12 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
   })
 
-  it("TSL_LAKE_TIMEOUT bounds the version check when the flag is absent: exit 2, `lake env lean --version timed out after 0.5s`, no report; an invalid value is a usage error", async () => {
+  it("TSL_LAKE_TIMEOUT bounds the version check when the flag is absent: exit 2, `lean --version timed out after 0.5s`, no report; an invalid value is a usage error", async () => {
     const { lake, pids } = hangingLake(true)
     const out = tempDir("tsl-verify-bound-")
     const r = await verifyWith(lake, ["--root", REPO, "--report", join(out, "r.json")], { TSL_LAKE_TIMEOUT: "0.5" })
     expect(r.code, r.stdout).toBe(2)
-    expect(r.stdout).toBe("verify: lake env lean --version timed out after 0.5s (the lake it started was killed)")
+    expect(r.stdout).toBe("verify: lean --version timed out after 0.5s (the lake it started was killed)")
     expect(exists(join(out, "r.json"))).toBe(false)
     for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
     const bad = await verifyWith(lake, ["--root", REPO, "--report", join(out, "r.json")], { TSL_LAKE_TIMEOUT: "soon" })

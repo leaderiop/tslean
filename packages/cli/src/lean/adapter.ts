@@ -1,12 +1,12 @@
 import { spawn as nodeSpawn, spawnSync } from "node:child_process"
-import { accessSync, constants, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { delimiter, join } from "node:path"
+import { delimiter, dirname, join } from "node:path"
 import type { LakeBinary } from "./discovery.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
 
-/** The `LeanToolchain` port (D-07): the three things anything in this
- * repository asks of Lean. {@link toolchainOver} runs `lake` as a process; what ends that process when the caller is gone is
+/** The `LeanToolchain` port (D-07): the four things anything in this
+ * repository asks of Lean. {@link callsOver} runs `lake` as a process; what ends that process when the caller is gone is
  * its {@link Guard}: `toolchain.ts` has one, `start.ts` another. */
 
 export interface LeanProgram {
@@ -35,7 +35,15 @@ export interface LeanRun {
   readonly lines: readonly string[]
 }
 
-export interface LeanToolchain {
+/** What a program of ours reported about the libraries of a workspace ({@link LeanToolchain.inspect}). */
+export interface LeanInspection extends LeanRun {
+  /** The lines of its report; `null` when the report is not whole, and then nothing was reported. */
+  readonly report: readonly string[] | null
+}
+
+/** What `start.ts` gives: Lean builds, runs a program and says its version. A library can change what such a program means, so
+ * no statement about a library comes from here; that takes {@link LeanToolchain.inspect}. */
+export interface LeanStarter {
   /** `process:<lake path>` | `recorded:<scenario>` | `recording:…` | `checking:…`. */
   readonly id: string
   /** `lake build <targets…>` in `workspace`. A failing build is data (exit 1 to 128), never an exception.
@@ -43,9 +51,10 @@ export interface LeanToolchain {
    * code 137`. So a test that expects a build to fail asks for the error it means, not only for a code other than 0. */
   build(workspace: string, targets: readonly string[]): LeanRun
   /** `lake env lean <tmp>/<program.file>` in `workspace`. The temp directory is private to the call and removed
-   * afterwards; every occurrence of it in the output is replaced by `<${program.name}>`. */
+   * afterwards; every occurrence of it in the output is replaced by `<${program.name}>`.
+   * A library of `workspace` can change what the program means and prints. */
   elaborate(workspace: string, program: LeanProgram): LeanRun
-  /** `lake env lean --version` in `workspace` (so under its `lean-toolchain`), trimmed. */
+  /** `lean --version` of the `lean` beside `lake`, in `workspace` (so under its `lean-toolchain`), trimmed. */
   version(workspace: string): string
   /** {@link build} without blocking the event loop, so the caller can react to a signal while `lake` runs. Optional:
    * an adapter without it (the recorded ones, which never wait) is called through `build`. `signal` aborts the run:
@@ -54,6 +63,12 @@ export interface LeanToolchain {
   buildAsync?(workspace: string, targets: readonly string[], options?: { readonly signal?: AbortSignal }): Promise<LeanRun>
   /** {@link version} without blocking the event loop (same contract as {@link buildAsync}). */
   versionAsync?(workspace: string, options?: { readonly signal?: AbortSignal }): Promise<string>
+}
+
+export interface LeanToolchain extends LeanStarter {
+  /** Runs a program about the libraries of `workspace` in which none of them takes part (T-P6-465, `inspect.ts`): with the
+   * toolchain's own `lean`, by its full path, whose search path holds the toolchain only. */
+  inspect(workspace: string, program: LeanProgram): LeanInspection
 }
 
 /** Thrown only when the tool gave no answer: a spawn error, a signal that ended lake or the `lean` it ran, or
@@ -156,7 +171,44 @@ function requireAnswer(exit: number, output: string, command: readonly string[])
   throw new LeanToolchainError(`lake or the lean it ran was ended by signal ${exit - 128} (exit code ${exit})${said === "" ? "" : `, after it printed:\n${said}\n`}`, command)
 }
 
-export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptions = {}): LeanToolchain {
+type Env = Readonly<Record<string, string | undefined>>
+
+/** The environment of a `lean` that nothing of a project may steer: without what `lake env` or a shell sets for one. */
+export const plainEnv = (more: Env = {}): Env => ({ ...host.env, LEAN_PATH: undefined, LEAN_SRC_PATH: undefined, LEAN_SYSROOT: undefined, ...more })
+
+const realOrSelf = (path: string): string => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
+}
+
+/** The `lean` that was installed with `lake`: beside it, or beside the file that a link to it names. */
+export function leanBeside(lake: LakeBinary): string {
+  const places = [...new Set([lake.path, realOrSelf(lake.path)].map((path) => dirname(path)))]
+  const beside = places.map((dir) => join(dir, "lean")).find((path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true)
+  if (beside === undefined) {
+    throw new LeanToolchainError(
+      `there is no program \`lean\` beside this lake (looked in ${places.join(" and ")}); ts-lean asks the \`lean\` that was installed with lake, never one that a project names. An elan installation has both in one folder: set TSL_LAKE to the lake there (usually ~/.elan/bin/lake), or install elan (https://github.com/leanprover/elan)`,
+      [lake.path],
+    )
+  }
+  return beside
+}
+
+/** Another program than lake for a call, with its environment. */
+interface OtherProgram {
+  readonly path: string
+  readonly env: Env
+}
+
+/** The calls of one `lake`: what every door gives, and how a door runs a `lean` by its path. */
+export function callsOver(
+  guard: Guard,
+  lake: LakeBinary,
+  options: CallOptions = {},
+): { readonly starter: LeanStarter; run(args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } } {
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER
   const timeoutMs = options.timeoutMs === undefined ? undefined : Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)
   /** What stands in front of a build. Lake has no lock, and two builds of one workspace overwrite each other's files: one fails, or
@@ -171,8 +223,8 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
     return status === 0 || status === HELD ? [flock, "--no-fork", "."] : []
   }
   /** How a call is started: under the guard before lake's first instruction (T-P6-391). */
-  const starting = (args: readonly string[], cwd: string): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly number[] } => {
-    const [command, ...rest] = [...oneAtATime(args, cwd), lake.path, ...args] as [string, ...string[]]
+  const starting = (args: readonly string[], cwd: string, program = lake.path): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly number[] } => {
+    const [command, ...rest] = [...oneAtATime(args, cwd), program, ...args] as [string, ...string[]]
     const guarded = guard.start(command, rest)
     return guarded === null ? { command, args: rest, fds: [] } : { command: guarded.command, args: guarded.args, fds: guarded.fd === undefined ? [] : [guarded.fd] }
   }
@@ -184,15 +236,15 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
     return (error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT" ? undefined : error
   }
   const mayNotHaveStarted = (status: number | null): boolean => status === 126 || status === 127 || status === 69
-  /** Runs lake; the combined stdout + stderr, and the exit code. */
-  const run = (args: readonly string[], cwd: string): { readonly exit: number; readonly output: string } => {
-    const command = [lake.path, ...args]
+  /** Runs lake, or a `lean` with its environment; the combined stdout + stderr, and the exit code. */
+  const run = (args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } => {
+    const command = [lean?.path ?? lake.path, ...args]
     // A bound makes `lake` the leader of its own process group and kills it with SIGKILL (a lake that ignores SIGTERM
     // would otherwise never let `spawnSync` return); the group is then killed too, so no `lean` child outlives it.
     const bounded = timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const, detached: true as const }
     // Without a bound it stays in the group of this process, so a Ctrl-C still reaches it while `spawnSync` blocks.
-    const start = starting(args, cwd)
-    const r = spawnSyncWith(start.command, start.args, { cwd, encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...start.fds] })
+    const start = starting(args, cwd, lean?.path)
+    const r = spawnSyncWith(start.command, start.args, { cwd, ...(lean === undefined ? {} : { env: lean.env }), encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...start.fds] })
     guard.ended(r.pid)
     if (timeoutMs !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") throw new LeanToolchainTimeout(timeoutMs, command)
     const failed = r.pid === 0 || r.pid === undefined || mayNotHaveStarted(r.status) ? (startFailure(cwd) ?? r.error) : r.error
@@ -200,7 +252,7 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
     if (r.status === null) throw new LeanToolchainError(`lake was terminated by ${r.signal ?? "a signal"}`, command)
     const output = `${r.stdout ?? ""}${r.stderr ?? ""}`
     requireAnswer(r.status, output, command)
-    return { exit: r.status, output }
+    return { exit: r.status, output, stdout: r.stdout ?? "" }
   }
   /** {@link run} without blocking: `lake` leads its own process group; on `timeoutMs` it gets SIGTERM and, after
    * {@link KILL_GRACE_MS}, SIGKILL; on `signal` it is killed with SIGKILL at once (the caller is exiting).
@@ -209,15 +261,15 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
    * build error missing from the output; T-TRK-37). A killed run settles once lake exited, its pipes destroyed: a child
    * left in the group may hold them open, and the bound must still settle the call. The timer stays armed until the
    * call settles, so a child that keeps the pipes open after lake exited is bounded too. */
-  const runAsync = (args: readonly string[], cwd: string, signal: AbortSignal | undefined): Promise<{ readonly exit: number; readonly output: string }> =>
+  const runAsync = (args: readonly string[], cwd: string, signal: AbortSignal | undefined, lean?: OtherProgram): Promise<{ readonly exit: number; readonly output: string }> =>
     new Promise((resolvePromise, reject) => {
-      const command = [lake.path, ...args]
+      const command = [lean?.path ?? lake.path, ...args]
       if (signal?.aborted === true) {
         reject(new LeanToolchainError("lake was interrupted before it started", command))
         return
       }
-      const start = starting(args, cwd)
-      const child = spawn(start.command, start.args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe", ...start.fds] })
+      const start = starting(args, cwd, lean?.path)
+      const child = spawn(start.command, start.args, { cwd, ...(lean === undefined ? {} : { env: lean.env }), detached: true, stdio: ["ignore", "pipe", "pipe", ...start.fds] })
       // stdout then stderr, as the synchronous adapter returns them (a version line comes first, whatever lake printed to stderr)
       const out: string[] = []
       const err: string[] = []
@@ -291,7 +343,7 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
       child.on("close", (code, exitSignal) => finish(code, exitSignal, null))
     })
   const toRun = (exit: number, output: string, workspace: string): LeanRun => ({ exit, ...parseLeanDiagnostics(output, workspace) })
-  return {
+  const starter: LeanStarter = {
     id: `process:${lake.path}`,
     build(workspace, targets) {
       const r = run(["build", ...targets], workspace)
@@ -302,8 +354,9 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
       return toRun(r.exit, r.output, workspace)
     },
     async versionAsync(workspace, callOptions = {}) {
-      const r = await runAsync(["env", "lean", "--version"], workspace, callOptions.signal)
-      if (r.exit !== 0) throw new LeanToolchainError(`lake env lean --version exited ${r.exit}: ${r.output.trim()}`, [lake.path, "env", "lean", "--version"])
+      const lean = leanBeside(lake)
+      const r = await runAsync(["--version"], workspace, callOptions.signal, { path: lean, env: plainEnv() })
+      if (r.exit !== 0) throw new LeanToolchainError(`lean --version exited ${r.exit}: ${r.output.trim()}`, [lean, "--version"])
       return r.output.trim()
     },
     elaborate(workspace, program) {
@@ -318,9 +371,11 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
       }
     },
     version(workspace) {
-      const r = run(["env", "lean", "--version"], workspace)
-      if (r.exit !== 0) throw new LeanToolchainError(`lake env lean --version exited ${r.exit}: ${r.output.trim()}`, [lake.path, "env", "lean", "--version"])
+      const lean = leanBeside(lake)
+      const r = run(["--version"], workspace, { path: lean, env: plainEnv() })
+      if (r.exit !== 0) throw new LeanToolchainError(`lean --version exited ${r.exit}: ${r.output.trim()}`, [lean, "--version"])
       return r.output.trim()
     },
   }
+  return { starter, run }
 }

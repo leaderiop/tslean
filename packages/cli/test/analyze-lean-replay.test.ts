@@ -12,6 +12,7 @@ import { openReplayTarget } from "../src/replay-target.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { withLean } from "./support/fake-lake.ts"
 
 /* T-RUN-03 (D-06 Decisions 6 and 7): `ts-lean analyze` asks the Lean oracle on every replay attempt. A fake JSON-lines
  * oracle (scripted wrong answer for one function) shows the translation-divergence finding with the verdict untouched;
@@ -324,8 +325,7 @@ function fakeLake(dir: string, buildBody: string, versionDelayS = 0): string {
   const pinned = /(\d+\.\d+\.\d+)/.exec(readFileSync(join(REPO, "lean-toolchain"), "utf8"))![1]!
   const path = join(dir, "lake")
   writeFileSync(path, `#!/bin/sh\nif [ "$1" = "env" ]; then sleep ${versionDelayS}; echo "Lean (version ${pinned}, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\n${buildBody}\n`)
-  execFileSync("chmod", ["755", path])
-  return path
+  return withLean(path)
 }
 
 describe("the oracle of --project and --bench is built from the analyzed program, once, lazily, timed apart (T-RUN-04)", { timeout: 120000 }, () => {

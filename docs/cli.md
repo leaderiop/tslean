@@ -28,11 +28,13 @@ run `lake`. It is found in this order, and the first hit wins:
 3. `~/.elan/bin/lake`
 4. `lake` on `PATH`
 
-Before the first Lean step the command runs `lake env lean --version` in the
-repository and compares it with `lean-toolchain`. A `lean` of another version
-is refused: the kernel audit's trusted base is the running `lean`, so a `lake`
+Before the first Lean step the command asks the `lean` in the same folder as
+`lake` for its version, in the repository, and compares it with
+`lean-toolchain`. A `lean` of another version is refused: the kernel audit's trusted base is the running `lean`, so a `lake`
 that ignores the pin (one not installed through [elan](https://github.com/leanprover/elan))
-would audit against another toolchain.
+would audit against another toolchain. If there is no `lean` beside `lake`, that is an error. An elan
+installation has both in one folder, and a link to its `lake` is followed; a script of your own that is named `lake`
+is not, so set `TSL_LAKE` to the `lake` of the installation (`~/.elan/bin/lake`).
 
 A missing or wrong-version toolchain exits **2**, names every place tried (or
 the two versions), and writes no report. Install elan or set `TSL_LAKE`.
@@ -54,7 +56,7 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
 - `ts-lean verify`: `--lake-timeout <seconds>` or, when the flag is absent,
   `TSL_LAKE_TIMEOUT` bounds every `lake` call: the version check, each
   `lake build`, the kernel audit and the theorem introspection. A version
-  check that outlives it exits **2** (`verify: lake env lean --version timed
+  check that outlives it exits **2** (`verify: lean --version timed
   out after <N>s ...`) and writes no report. A `lake build` that outlives it
   fails the build step (`lake build <targets> timed out after <N>s (the lake
   it started was killed)`); the report is written and the exit is **1**.
@@ -67,7 +69,7 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   directory, and the generated `verify --project` workspace when this run
   created it (a reused `--workspace` is kept). It writes no report and ends
   with the signal's own status (130 for SIGINT, 143 for SIGTERM in a shell).
-  `verify`'s kernel audit and theorem introspection (`lake env lean`) still
+  `verify`'s kernel audit and theorem introspection still
   block the process, and the `lake` they start runs in a process group of its
   own, so a Ctrl-C does not reach it. A signal that arrives during one is not
   lost: it is handled as soon as the call returns (when `lake` finishes, or at

@@ -12,6 +12,7 @@ import { readTsirGoldens } from "../src/corpus.ts"
 import { LeanToolchainError, toolchainVersion } from "../src/lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import { NIGHTLY_MIN_TOTAL, PR_CASES, buildOracle, corpusFunctions, isOracleCommand, profileCases } from "../src/pipeline/drt-corpus.ts"
+import { withLean } from "./support/fake-lake.ts"
 
 /* T-P4-05: `ts-lean drt` argument parsing and the corpus it runs. The gate
  * itself is exercised by packages/cli/test/drt-gate.test.ts and check-step
@@ -159,8 +160,7 @@ describe("runDrtCommand: the oracle cannot be built (T-PIPE-09)", () => {
   const stubLake = (body: string): string => {
     const path = join(temp(), "lake")
     writeFileSync(path, `#!/bin/sh\n${body}\n`)
-    execFileSync("chmod", ["755", path])
-    return path
+    return withLean(path)
   }
   const pinned = toolchainVersion(readFileSync(join(REPO, "lean-toolchain"), "utf8"))
   /** The command, in process, no `--oracle`, no `--no-build`; the output it wrote. */
@@ -272,6 +272,7 @@ describe("buildOracle: the one way to build the oracle (T-PIPE-05)", () => {
         return build
       },
       elaborate: () => { throw new Error("not used") },
+      inspect: () => { throw new Error("not used") },
       version: () => version,
     }
   }
@@ -439,8 +440,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     const pids = join(dir, "pids")
     const lake = join(dir, "lake")
     writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\ntrap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`)
-    execFileSync("chmod", ["755", lake])
-    return { lake, pids }
+    return { lake: withLean(lake), pids }
   }
   const pidsOf = (path: string): number[] => {
     const pids = existsSync(path) ? readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number) : []

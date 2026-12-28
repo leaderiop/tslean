@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join, resolve } from "node:path"
-import type { LeanDiagnostic, LeanRun } from "./toolchain.ts"
+import type { LeanDiagnostic, LeanInspection, LeanRun } from "./toolchain.ts"
 
 /** Recorded Lean scenarios (T-PIPE-03, D-07 Decision 6): the self-contained
  * recording format `tsl-lean-scenario/0`, behind `recordedToolchain`
@@ -24,6 +24,7 @@ export const REPO_TOKEN = "{{repo}}"
 export type RecordedCall =
   | { readonly op: "build"; readonly workspace: string; readonly targets: readonly string[]; readonly result: LeanRun }
   | { readonly op: "elaborate"; readonly workspace: string; readonly program: { readonly name: string; readonly file: string; readonly sha256: string }; readonly result: LeanRun }
+  | { readonly op: "inspect"; readonly workspace: string; readonly program: { readonly name: string; readonly file: string; readonly sha256: string }; readonly result: LeanInspection }
   | { readonly op: "version"; readonly workspace: string; readonly result: string }
 
 export interface LeanScenario {
@@ -92,6 +93,12 @@ function decodeDiagnostic(v: unknown, where: string): LeanDiagnostic {
   return { file: str(o.file, `${where}.file`), line: int(o.line, `${where}.line`), column: int(o.column, `${where}.column`), severity, message: str(o.message, `${where}.message`) }
 }
 
+function decodeInspection(v: unknown, where: string): LeanInspection {
+  if (!isRecord(v)) throw new Error(`${where}: expected an object`)
+  const { report, ...run } = v
+  return { ...decodeRun(run, where), report: report === null ? null : strings(report, `${where}.report`) }
+}
+
 function decodeRun(v: unknown, where: string): LeanRun {
   const o = exact(v, ["exit", "diagnostics", "lines"], where)
   if (!Array.isArray(o.diagnostics)) throw new Error(`${where}.diagnostics: expected an array`)
@@ -116,24 +123,22 @@ function decodeCall(v: unknown, where: string): RecordedCall {
       const o = exact(v, ["op", "workspace", "targets", "result"], where)
       return { op: "build", workspace: decodeWorkspace(o.workspace, `${where}.workspace`), targets: strings(o.targets, `${where}.targets`), result: decodeRun(o.result, `${where}.result`) }
     }
-    case "elaborate": {
+    case "elaborate":
+    case "inspect": {
       const o = exact(v, ["op", "workspace", "program", "result"], where)
       const p = exact(o.program, ["name", "file", "sha256"], `${where}.program`)
       const sha256 = str(p.sha256, `${where}.program.sha256`)
       if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error(`${where}.program.sha256: expected 64 lowercase hex digits`)
-      return {
-        op: "elaborate",
-        workspace: decodeWorkspace(o.workspace, `${where}.workspace`),
-        program: { name: str(p.name, `${where}.program.name`), file: str(p.file, `${where}.program.file`), sha256 },
-        result: decodeRun(o.result, `${where}.result`),
-      }
+      const call = { workspace: decodeWorkspace(o.workspace, `${where}.workspace`), program: { name: str(p.name, `${where}.program.name`), file: str(p.file, `${where}.program.file`), sha256 } }
+      if (v.op === "inspect") return { op: "inspect", ...call, result: decodeInspection(o.result, `${where}.result`) }
+      return { op: "elaborate", ...call, result: decodeRun(o.result, `${where}.result`) }
     }
     case "version": {
       const o = exact(v, ["op", "workspace", "result"], where)
       return { op: "version", workspace: decodeWorkspace(o.workspace, `${where}.workspace`), result: str(o.result, `${where}.result`) }
     }
     default:
-      throw new Error(`${where}.op: expected build | elaborate | version, got ${JSON.stringify(v.op)}`)
+      throw new Error(`${where}.op: expected build | elaborate | inspect | version, got ${JSON.stringify(v.op)}`)
   }
 }
 
@@ -181,6 +186,8 @@ export function encodeScenario(s: LeanScenario): string {
         return { op: c.op, workspace: c.workspace, targets: [...c.targets], result: run(c.result) }
       case "elaborate":
         return { op: c.op, workspace: c.workspace, program: { name: c.program.name, file: c.program.file, sha256: c.program.sha256 }, result: run(c.result) }
+      case "inspect":
+        return { op: c.op, workspace: c.workspace, program: { name: c.program.name, file: c.program.file, sha256: c.program.sha256 }, result: { ...(run(c.result) as object), report: c.result.report === null ? null : [...c.result.report] } }
       case "version":
         return { op: c.op, workspace: c.workspace, result: c.result }
     }
@@ -256,7 +263,7 @@ const compareDiagnostics = (a: LeanDiagnostic, b: LeanDiagnostic): number =>
 
 /** The comparison form of a run (used by `--check` and when recording): see the module header.
  * `sortDiagnostics` (default true): lake builds in parallel, so the order of diagnostics across modules is not semantic;
- * a single `lean` process (`elaborate`) is deterministic, and its order is semantic (the introspection reads it), so
+ * a single `lean` process (`elaborate`, `inspect`) is deterministic, so
  * `recordingToolchain` and `checkingToolchain` pass `false` for it. `ownFile` (when given) says which workspace-relative
  * `.lean` files the scenario owns: warnings and infos located in any other `.lean` file are dropped. */
 export function normalizeRun(run: LeanRun, options: { readonly dir: string; readonly repo: string; readonly sortDiagnostics?: boolean; readonly ownFile?: (file: string) => boolean }): LeanRun {
@@ -266,6 +273,11 @@ export function normalizeRun(run: LeanRun, options: { readonly dir: string; read
   const kept = run.diagnostics.filter((d) => own === undefined || d.severity === "error" || d.file.startsWith("<") || !d.file.endsWith(".lean") || own(d.file))
   const diagnostics = kept.map((d) => ({ ...d, file: normalizeText(d.file, options), message: normalizeText(d.message, options) }))
   if (options.sortDiagnostics !== false) diagnostics.sort(compareDiagnostics)
-  const lines = run.lines.filter((l) => !NOISE.test(l)).map((l) => normalizeText(ownModulesOnly(l, own), options))
+  const lines = run.lines.filter((l) => !NOISE.test(l)).map((l) => normalizeText(l, options))
   return { exit: run.exit, diagnostics, lines }
+}
+
+/** {@link normalizeRun} of an inspection, its report included. */
+export function normalizeInspection(run: LeanInspection, options: Parameters<typeof normalizeRun>[1]): LeanInspection {
+  return { ...normalizeRun(run, options), report: run.report === null ? null : run.report.map((l) => normalizeText(ownModulesOnly(l, options.ownFile), options)) }
 }

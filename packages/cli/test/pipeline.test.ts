@@ -55,6 +55,9 @@ const NO_LEAN: LeanToolchain = {
     throw new Error("the pipeline asked for lake build")
   },
   elaborate: () => {
+    throw new Error("the pipeline asked for lean in the project")
+  },
+  inspect: () => {
     throw new Error("the pipeline asked for lean")
   },
   version: () => {
@@ -493,9 +496,19 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
     expect(evidence.refused).toBe(false)
   }, 60000)
 
+  it("a proof library in another Lake root that names another toolchain is refused before anything is built", () => {
+    const [root, lakeRoot] = [temp("tsl-pipeline-root-"), temp("tsl-pipeline-lake-")]
+    write(root, { "lean-toolchain": "leanprover/lean4:v4.34.0\n" })
+    write(lakeRoot, { "lean-toolchain": "leanprover/lean4:v4.34.0" })
+    const target = corpusTarget(root, { lakeRoot, proofs: "P" })
+    expect(target.prepare()).toBeNull()
+    write(lakeRoot, { "lean-toolchain": "leanprover/lean4:v4.20.0\n" })
+    expect(target.prepare()!.problem).toContain('names "leanprover/lean4:v4.20.0", and')
+  })
+
   it("the corpus target builds in the repository, and in the Lake root of the proofs when that is another directory", () => {
     const same = corpusTarget("/repo", { lakeRoot: "/repo", proofs: "P" })
-    expect(same.builds).toEqual([{ cwd: "/repo", targets: ["TsLeanCorpus", "P"] }])
+    expect(same.builds).toEqual([{ cwd: "/repo", targets: ["TsLeanCorpus"] }, { cwd: "/repo", targets: ["P"] }]) // the proofs run their own code: after the library
     expect(same.audits).toEqual([{ cwd: "/repo", lib: "TsLeanCorpus" }, { cwd: "/repo", lib: "P" }])
     const other = corpusTarget("/repo", { lakeRoot: "/proofs", proofs: "P" })
     expect(other.builds).toEqual([{ cwd: "/repo", targets: ["TsLeanCorpus"] }, { cwd: "/proofs", targets: ["P"] }])
@@ -543,9 +556,9 @@ describe("runVerifyPipeline: no absolute directory in any step detail or failure
       ...NO_LEAN,
       id: "memory",
       build: () => run(0),
-      elaborate: (_cwd, program) => {
+      inspect: (_cwd, program) => {
         if (program.name === "audit") throw new LeanToolchainError(named("audit tool"), ["lake", "env", "lean"])
-        return run(1, [], [named("introspection")])
+        return { ...run(1, [], [named("introspection")]), report: null }
       },
     }
     return { target, toolchain }
@@ -655,9 +668,9 @@ describe("runVerifyPipeline: every build of the target counts (T-PIPE-08, mutant
         if (r === undefined) throw new Error("an unexpected build")
         return r
       },
-      elaborate: (cwd, program) => {
-        calls.push(`elaborate ${cwd} ${program.name}`)
-        return run(1, [], ["stop"])
+      inspect: (cwd, program) => {
+        calls.push(`inspect ${cwd} ${program.name}`)
+        return { ...run(1, [], ["stop"]), report: null }
       },
     }
     return { calls, toolchain }
@@ -674,7 +687,7 @@ describe("runVerifyPipeline: every build of the target counts (T-PIPE-08, mutant
     expect(evidence.steps[2]!.detail).toBe("lake build TsLeanCorpus Proofs: 1 error(s)")
     expect(evidence.introspection).toBeNull()
     expect(calls).toEqual([`build ${root} TsLeanCorpus`, `build ${lakeRoot} Proofs`])
-    expect(calls.some((c) => c.startsWith("elaborate"))).toBe(false)
+    expect(calls.some((c) => c.startsWith("inspect"))).toBe(false)
   })
 
   it("the first build fails and the second passes: the build step fails with the first's failures; the second still ran", async () => {
@@ -703,7 +716,7 @@ describe("runVerifyPipeline: every build of the target counts (T-PIPE-08, mutant
     expect(evidence.steps[2]!.status).toBe("pass")
     expect(evidence.steps[2]!.detail).toBe("lake build TsLeanCorpus Proofs: ok")
     expect(evidence.steps[2]!.failures).toEqual([])
-    expect(calls.slice(0, 3)).toEqual([`build ${root} TsLeanCorpus`, `build ${lakeRoot} Proofs`, `elaborate ${lakeRoot} introspection`])
+    expect(calls.slice(0, 3)).toEqual([`build ${root} TsLeanCorpus`, `build ${lakeRoot} Proofs`, `inspect ${lakeRoot} introspection`])
   })
 })
 
@@ -789,7 +802,7 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
     expect(report.declarations.map((d) => [d.id, d.build])).toEqual([["v:index.ts#double", "built"]])
     expect(evidence.introspection).toMatchObject({ theorems: [] })
     expect(evidence.audits).toEqual([])
-    expect(scenario.calls.map((c) => c.op)).toEqual(["build", "build", "elaborate"])
+    expect(scenario.calls.map((c) => c.op)).toEqual(["build", "build", "inspect"])
   })
 
   it("project-sorry: the build passes; the audit fails at the proof file's line; the theorem is UNPROVEN; the others are not PROVEN either", async () => {
@@ -859,16 +872,16 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
     const { scenario, report, evidence } = await replayPipeline("project-introspection-failure")
     expect(statuses(report)).toEqual(["pass", "pass", "pass", "pass", "fail"])
     expect(report.verdict).toBe("fail")
-    expect(report.steps[4]!.detail).toMatch(/^introspection failed: .*elaboration function for `TslVerifyIntrospect\./)
+    expect(report.steps[4]!.detail).toMatch(/^introspection failed: .*environment already contains 'TsLeanProject\.Index\.double'/)
     expect(report.steps[4]!.failures).toEqual([])
-    expect(evidence.introspection).toEqual({ failure: expect.stringContaining("TslVerifyIntrospect") })
+    expect(evidence.introspection).toEqual({ failure: expect.stringContaining("already contains") })
     expect(report.theorems).toEqual([])
     // The failing call is the introspection program, located in it.
-    const call = scenario.calls[1]!
-    if (call.op !== "elaborate") throw new Error("unreachable")
+    const call = scenario.calls[2]!
+    if (call.op !== "inspect") throw new Error("unreachable")
     expect(call.program.name).toBe("introspection")
     expect(call.result.exit).not.toBe(0)
-    expect(call.result.diagnostics[0]).toMatchObject({ file: "<introspection>/Introspect.lean", severity: "error", message: expect.stringContaining("already been declared") })
+    expect(call.result.diagnostics[0]).toMatchObject({ file: "<introspection>/Introspect.lean", severity: "error", message: expect.stringContaining("already contains") })
   })
 
   it("a scenario replays exactly its calls: the pipeline asking for one more is refused", async () => {

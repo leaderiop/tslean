@@ -9,6 +9,10 @@ declare module "node:fs" {
   export function statSync(path: string, options: { readonly throwIfNoEntry: false }): { isFile(): boolean; isDirectory(): boolean } | undefined
 }
 
+declare module "node:crypto" {
+  export function randomBytes(size: number): { toString(encoding: "hex"): string }
+}
+
 declare module "node:path" {
   export const delimiter: string
 }
@@ -26,6 +30,7 @@ declare module "node:child_process" {
 declare module "node:fs" {
   export function mkdirSync(path: string, options?: { readonly recursive?: boolean }): unknown
   export function realpathSync(path: string): string
+  export function statSync(path: string, options: { readonly bigint: true }): { readonly ino: bigint; readonly size: bigint; readonly ctimeNs: bigint }
 }
 
 // T-RUN-09: the bounded and interruptible oracle build.

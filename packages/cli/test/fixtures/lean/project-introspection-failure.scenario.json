@@ -1,7 +1,7 @@
 {
   "format": "tsl-lean-scenario/0",
   "name": "project-introspection-failure",
-  "description": "A project whose proof library declares `TslVerifyIntrospect.run`, a name the introspection metaprogram defines itself: the library builds and the audit is clean, but the metaprogram does not elaborate (`already been declared`), so the introspection fails and the theorems step reports it, located in the <introspection> program.",
+  "description": "A project whose proof library declares `TsLeanProject.Index.double`, the name of the translated function, without importing it: each library builds and its audit is clean, but no Lean environment can hold both, so the introspection fails and the theorems step reports it.",
   "driver": "verify-pipeline",
   "args": {
     "project": "project/tsconfig.json",
@@ -16,15 +16,14 @@
     "lean-toolchain": "leanprover/lean4:4.34.0\n",
     "project/index.ts": "export function double(n: number): number {\n  return n * 2\n}\n",
     "project/tsconfig.json": "{\"compilerOptions\":{\"target\":\"esnext\",\"strict\":true,\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"noEmit\":true},\"include\":[\"./**/*.ts\"]}\n",
-    "proofs/ProjProofs.lean": "import TsLeanProject.Index\n\nnamespace ProjProofs\nopen TsLean TsLeanProject.Index\n\ndef _root_.TslVerifyIntrospect.run : Nat := 1\n\ntheorem double_two : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by\n  rfl\n\nend ProjProofs\n"
+    "proofs/ProjProofs.lean": "namespace TsLeanProject.Index\n\ndef double (n : Nat) : Nat := n + n\n\nend TsLeanProject.Index\n\nnamespace ProjProofs\n\ntheorem double_two : TsLeanProject.Index.double 2 = 4 := by\n  rfl\n\nend ProjProofs\n"
   },
   "calls": [
     {
       "op": "build",
       "workspace": "workspace",
       "targets": [
-        "TsLeanProject",
-        "ProjProofs"
+        "TsLeanProject"
       ],
       "result": {
         "exit": 0,
@@ -36,70 +35,71 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "ProjProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": []
+      }
+    },
+    {
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "6aa016954fd2394cafd6f41d44eef2c54ff6a83bbc5ec08df214300cc08d7fa8"
+        "sha256": "458b194a31f9267bae5e805ee936aec73bf717bbcf4b87048e7dc8f09bced966"
       },
       "result": {
         "exit": 1,
         "diagnostics": [
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 651,
-            "column": 4,
-            "severity": "error",
-            "message": "`TslVerifyIntrospect.run` has already been declared"
-          },
-          {
-            "file": "<introspection>/Introspect.lean",
-            "line": 760,
+            "line": 841,
             "column": 0,
             "severity": "error",
-            "message": "Type mismatch\n  run\nhas type\n  Nat\nbut is expected to have type\n  CommandElabM Unit"
-          },
-          {
-            "file": "<introspection>/Introspect.lean",
-            "line": 764,
-            "column": 0,
-            "severity": "error",
-            "message": "elaboration function for `TslVerifyIntrospect.«command#tsl_verify_introspect»` has not been implemented"
+            "message": "import TsLeanProject.Index failed, environment already contains 'TsLeanProject.Index.double' from ProjProofs"
           }
         ],
-        "lines": []
+        "lines": [],
+        "report": null
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "9da4510d45f51ae6eadf6a4906d30f076dd546de2bb4f99361c0753b30074f7c"
+        "sha256": "ad306c42be821f0afafb973e1befd9ff85b7e64da9173410005ec21fd3323b23"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "1bce7d6dccba32a9640c5c703e0544410455546914d3c89a7ab4212da2ec025b"
+        "sha256": "064c3c50bbea0a779f1db3cb5d7180ed0d3e6697304c1bd30f04e26506b558ab"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
-          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        "lines": [],
+        "report": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     }

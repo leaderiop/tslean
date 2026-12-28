@@ -2791,6 +2791,16 @@
     },
     {
       "decls": [],
+      "id": "b:proof-library-build",
+      "kind": "model-boundary",
+      "level": "ASSUMED",
+      "modules": [],
+      "scope": "theorem",
+      "source": null,
+      "statement": "the proof library TsLeanProofs was built on this machine, and a build runs the library's own code, which can change whatever the user who built it can: nothing in this report holds against a library whose author attacks the machine. What was read after the build was read without the library's code, and the generated library is compared with what it was before that build"
+    },
+    {
+      "decls": [],
       "id": "d:fixture.apps/permission-provenance.ts",
       "kind": "fixture-deviation",
       "level": "ASSUMED",

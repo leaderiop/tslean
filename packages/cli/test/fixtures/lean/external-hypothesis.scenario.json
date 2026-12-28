@@ -53,17 +53,18 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": ".",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "5bd1769ced2193224bf35d1d79dfcc5be50bd511beeb238c2e3915d0d2c8a6e5"
+        "sha256": "0ff0d25d98c6997e73cf98cc2f4ec9dfd60fc0ddd97d691f9d0a4ceba1055328"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
           "TSL_THEOREM {\"about\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ScratchProofs.Harmless\"}],\"line\":9,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.via_def\",\"reaches\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"ScratchProofs.Harmless → True\"}",
           "TSL_HYP {\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":8,\"module\":\"ScratchProofs\"}",
@@ -72,17 +73,18 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": ".",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "2cab544c66058b72d42108edc16623a2200d44892c6d14d4fda5c562cf01ec5c"
+        "sha256": "38fbfa2771e14e0d2d3450633130eb2a5da49e00c334499926f1c4818ebaff54"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchCorpus\",\"ScratchCorpus.Apps.Guard\",\"ScratchCorpus.External\",\"ScratchProofs\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }

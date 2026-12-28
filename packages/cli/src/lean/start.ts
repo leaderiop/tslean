@@ -1,5 +1,5 @@
-import { findProgram, host, killGroup, toolchainOver } from "./adapter.ts"
-import type { Guard, LeanToolchain } from "./adapter.ts"
+import { callsOver, findProgram, host, killGroup } from "./adapter.ts"
+import type { Guard, LeanStarter } from "./adapter.ts"
 import type { LakeBinary } from "./discovery.ts"
 
 /** The second door of the Lean toolchain module (T-P6-415), for who starts Lean, waits, and reads the answer: the probes of the
@@ -7,7 +7,7 @@ import type { LakeBinary } from "./discovery.ts"
  * door loads neither the watchdog nor the audit, the introspection, the scan or the recorded adapter; `check-lean-seam.mjs`
  * (L6) holds the list of what it may load. Everything else goes through `index.ts`. */
 export { LeanToolchainError, LeanToolchainTimeout } from "./adapter.ts"
-export type { LeanDiagnostic, LeanProgram, LeanRun, LeanToolchain } from "./adapter.ts"
+export type { LeanDiagnostic, LeanProgram, LeanRun, LeanStarter } from "./adapter.ts"
 export { resolveLake, LeanToolchainMissing } from "./discovery.ts"
 export type { LakeBinary } from "./discovery.ts"
 export { readLakefile } from "./lakefile.ts"
@@ -38,7 +38,7 @@ function programs(): readonly [string, string] | null {
  * started it is gone, whatever ended it; `timeout` passes it on, and {@link LEAD} ends the group. `timeout` does the same a little
  * after `timeoutMs`, whoever is left. Where these programs are missing (no Linux), lake starts plainly and only the limit of the
  * caller holds, as before T-P6-391. The limit is not optional: without one a blocking call would lead no group of its own. */
-export function boundedToolchain(lake: LakeBinary, options: { readonly timeoutMs: number; readonly maxBuffer?: number }): LeanToolchain {
+export function boundedToolchain(lake: LakeBinary, options: { readonly timeoutMs: number; readonly maxBuffer?: number }): LeanStarter {
   const guard: Guard = {
     start(command, args) {
       const found = host.platform === "linux" ? programs() : null
@@ -50,5 +50,5 @@ export function boundedToolchain(lake: LakeBinary, options: { readonly timeoutMs
       if (pid !== undefined && pid !== 0) killGroup(pid, "SIGKILL")
     },
   }
-  return toolchainOver(guard, lake, options)
+  return callsOver(guard, lake, options).starter
 }

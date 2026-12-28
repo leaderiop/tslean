@@ -206,7 +206,7 @@ describe("no verdict rests on compiled code", () => {
 
 describe("the source scan names every spelling of a refused constant", () => {
   // A toolchain that runs nothing: the kernel audit does not complete (one `incomplete` finding), and the library's own files are scanned.
-  const none: LeanToolchain = { id: "none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), elaborate: () => ({ exit: 1, diagnostics: [], lines: [] }), version: () => "" }
+  const none: LeanToolchain = { id: "none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), elaborate: () => ({ exit: 1, diagnostics: [], lines: [] }), inspect: () => ({ exit: 1, diagnostics: [], lines: [], report: null }), version: () => "" }
   /** The findings of the scan in the file `<srcDir>/<library>/X.lean`. */
   const scan = (text: string, library = "Lib", srcDir = "."): string[] => {
     const dir = tempDir("tsl-compiled-fixpoint-scan-")

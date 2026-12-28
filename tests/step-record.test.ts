@@ -32,6 +32,11 @@ const stub = (file: string, line: string): string => {
   chmodSync(full, 0o755)
   return full
 }
+/** A lake in `dir`, and the `lean` beside it, which says the version. */
+const compiler = (dir: string, line: string): string => {
+  stub(`${dir}/lean`, line)
+  return stub(`${dir}/lake-stub`, "lake")
+}
 
 // The roots of these tests are no repositories, wherever the folder of temporary files is: git does not look for one above them.
 process.env.GIT_CEILING_DIRECTORIES = path.dirname(scratch)
@@ -47,7 +52,7 @@ beforeEach(() => {
   symlinkSync("../fixture.json", path.join(root, "src/link.json"))
   put("steps/51-slow.mjs", "export const title = 'slow'")
   stub("bin/git", "git version 1")
-  env = { XDG_CACHE_HOME: cache, PATH: `${path.join(root, "bin")}:${process.env.PATH}`, TSL_LAKE: stub("bin/lake-stub", "Lean (version 1)") }
+  env = { XDG_CACHE_HOME: cache, PATH: `${path.join(root, "bin")}:${process.env.PATH}`, TSL_LAKE: compiler("bin", "Lean (version 1)") }
 })
 
 type Inputs = Record<string, unknown>
@@ -186,7 +191,7 @@ describe("a change of one input runs the step", () => {
     },
     "an optional file that appears": () => put("lakefile.lean", ""),
     "the script of the step": () => put("steps/51-slow.mjs", "export const title = 'slower'"),
-    "the version of Lean": () => stub("bin/lake-stub", "Lean (version 2)"),
+    "the version of Lean": () => compiler("bin", "Lean (version 2)"),
     "the version of another tool": () => stub("bin/git", "git version 2"),
     "a value": () => { INPUTS_CHANGED.values = { seed: 2 } },
   }
@@ -216,7 +221,7 @@ describe("a change of one input runs the step", () => {
 
   it("the variable TSL_LAKE, also when the other Lean says the same version", () => {
     green()
-    env.TSL_LAKE = stub("bin/other-lake", "Lean (version 1)")
+    env.TSL_LAKE = compiler("other", "Lean (version 1)")
     expect(open()).toMatchObject({ reused: null, note: null })
   })
 

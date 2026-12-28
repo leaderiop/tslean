@@ -52,9 +52,9 @@ const MODULE_DOOR = `${MODULE_DIR}/index.ts`
 /** The doors of the module, and what each may load. A longer list makes more tests run again after a change: 270 test files load
  * `start.ts`, about 70 `index.ts`, about 25 `judge.ts` (T-P6-415). */
 export const DOORS = new Map([
-  ["index.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "helper-watch.ts", "lakefile.ts", "toolchain.ts", "version.ts", "workspace.ts"]],
+  ["index.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "helper-watch.ts", "inspect.ts", "lakefile.ts", "toolchain.ts", "version.ts", "workspace.ts"]],
   ["start.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts"]],
-  ["judge.ts", ["audit.ts", "introspect.ts", "kernel-audit.ts", "lakefile.ts", "source-scan.ts"]],
+  ["judge.ts", ["audit.ts", "compiled.ts", "inspect.ts", "introspect.ts", "kernel-audit.ts", "lakefile.ts", "source-scan.ts"]],
   ["recording.ts", ["recorded.ts", "scenario.ts"]],
 ])
 const WATCHDOG = `${MODULE_DIR}/helper-watch.ts`

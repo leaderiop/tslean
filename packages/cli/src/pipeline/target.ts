@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceOperation, Translation } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
@@ -53,6 +53,7 @@ export interface VerifyTarget {
   translate(tsir: ExtractedTsir | null): StepOutcome<TranslatedLean>
   /** Project: `prepareWorkspace`; corpus: `null`. Runs between translation and build. */
   prepare(): WorkspaceProblem | null
+  /** The generated library first, and the proof library, whose build runs its own code, in a build after it. */
   readonly builds: readonly { readonly cwd: string; readonly targets: readonly string[] }[]
   readonly audits: readonly { readonly cwd: string; readonly lib: string }[]
   /** The proof library, or `null` (a project verified without one). */
@@ -78,6 +79,13 @@ const translatedCounts = (maps: readonly ModuleSourceMap[]): { readonly count: n
   count: maps.reduce((n, m) => n + m.entries.length, 0),
   refusedT: maps.reduce((n, m) => n + m.refused.filter((r) => r.reporter === "translator").length, 0),
 })
+
+/** The proofs are read by the Lean that `root` pins (its version is the one that `verify` checks): `null`, or why they are not. */
+function otherToolchain(root: string, lakeRoot: string): WorkspaceProblem | null {
+  const pin = (dir: string): string | null => (fileExists(join(dir, "lean-toolchain")) ? readFileSync(join(dir, "lean-toolchain"), "utf8").trim() : null)
+  const [ours, theirs] = [pin(root), pin(lakeRoot)]
+  return theirs === null || ours === theirs ? null : { problem: `${lakeRoot}/lean-toolchain names ${JSON.stringify(theirs)}, and ${root} is pinned to ${JSON.stringify(ours)}: a proof library is checked by the pinned Lean` }
+}
 
 /** The repository corpus: its TS source must extract to the committed goldens (step 1), those goldens must translate to
  * the committed Lean corpus (step 2), and the corpus and the proof library build and are audited where they are.
@@ -136,9 +144,9 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
         return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations })
       }
     },
-    prepare: () => null,
+    prepare: () => otherToolchain(root, lakeRoot),
     builds: lakeRoot === root
-      ? [{ cwd: root, targets: [CORPUS.leanRoot, proofs] }]
+      ? [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: root, targets: [proofs] }]
       : [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: lakeRoot, targets: [proofs] }],
     audits: [{ cwd: root, lib: CORPUS.leanRoot }, { cwd: lakeRoot, lib: proofs }],
     proofs,
@@ -222,7 +230,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
       }
     },
     prepare: () => prepareWorkspace(workspace, { repository: root, packageName, root: leanRoot, proofs: proofs === null || proofDir === null ? null : { lib: proofs.lib, dir: proofDir }, oracle: null }),
-    builds: [{ cwd: workspace, targets: libs }],
+    builds: libs.map((lib) => ({ cwd: workspace, targets: [lib] })),
     audits: libs.map((lib) => ({ cwd: workspace, lib })),
     proofs: proofs === null ? null : proofs.lib,
     pathsToRelativize: [workspace, projectDir, root],

@@ -5,6 +5,7 @@ import { delimiter, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { measureE2e } from "../scripts/tsl-census-e2e.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { withLean } from "../packages/cli/test/support/fake-lake.ts"
 
 useCompileCache()
 
@@ -45,6 +46,7 @@ beforeAll(() => {
     'if [ "$2" = lean ]; then echo "Lean (version 9.9.9, fake)"; fi',
     "exit 0",
   ])
+  withLean(lake)
 })
 afterEach(() => vi.unstubAllEnvs())
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -181,7 +183,7 @@ describe("dpg1-pack: the Lean version through the port", () => {
     expect(r.status, r.stderr).toBe(0)
     return { root, calls: lines(log), lean: JSON.parse(readFileSync(join(root, ".reports/dpg1/pack-summary.json"), "utf8")).toolchain.lean as string }
   }
-  it("records `lake env lean --version` of the worktree", () => {
+  it("records what the `lean` beside lake says of its version in the worktree", () => {
     const r = pack("ok")
     expect(r.lean).toBe("Lean (version 9.9.9, fake)")
     expect(r.calls).toEqual([`${r.root} env lean --version`])

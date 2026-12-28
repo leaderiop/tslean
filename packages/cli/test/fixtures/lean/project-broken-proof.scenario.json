@@ -23,7 +23,21 @@
       "op": "build",
       "workspace": "workspace",
       "targets": [
-        "TsLeanProject",
+        "TsLeanProject"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
         "ProjProofs"
       ],
       "result": {
@@ -40,38 +54,23 @@
         "lines": [
           "Some required targets logged failures:",
           "- ProjProofs",
-          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
-          "info: toolchain not updated; already up-to-date",
           "error: build failed"
         ]
       }
     },
     {
-      "op": "build",
-      "workspace": "workspace",
-      "targets": [
-        "TsLeanProject.External",
-        "TsLeanProject.Shapes",
-        "TsLeanProject.Index"
-      ],
-      "result": {
-        "exit": 0,
-        "diagnostics": [],
-        "lines": []
-      }
-    },
-    {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "42c5f48579ba791ca6c4b1a8525fd46f74f526bb95563d5be16fa0b8b8a2aef5"
+        "sha256": "fa1d6c127594f21642cf81cf5881aad8c61e0a865f3ee832d0d33c42612c71fc"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
           "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLean.JsNum.mul\",\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}],\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}}"
         ]

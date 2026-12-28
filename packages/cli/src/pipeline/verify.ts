@@ -4,9 +4,9 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout } from "../lean/index.ts"
-import { auditLibrary, formatAuditFinding, introspect } from "../lean/judge.ts"
+import { auditLibrary, changedFiles, formatAuditFinding, introspect, workspaceMarks } from "../lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
-import type { Introspection, IntrospectionFailure, LeanAudit } from "../lean/judge.ts"
+import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit } from "../lean/judge.ts"
 import { byString, entryOf, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
@@ -90,6 +90,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   const { layout } = target
   const audits: LeanAudit[] = []
   let introspection: Introspection | IntrospectionFailure | null = null
+  /** The files of the workspaces when the generated library was built and the proof library was not (T-P6-465). */
+  let marks: ReadonlyMap<string, FileMarks> = new Map()
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
@@ -142,6 +144,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         }
       }
       for (const b of target.builds) {
+        if (target.proofs !== null && b.targets.includes(target.proofs)) marks = new Map([...new Set(target.audits.map((a) => a.cwd))].map((cwd) => [cwd, workspaceMarks(cwd)]))
         const run = await built(b.cwd, b.targets)
         if (run !== null && run.exit !== 0) failed(run, b.cwd)
         if (run === null || graph.size === 0 || !b.targets.includes(layout.leanRoot)) continue
@@ -195,6 +198,10 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
         }
       }
+      // What was read is what was built: the proof library's code ran after the generated library was built.
+      const generated = audits.find((a) => a.library === layout.leanRoot)?.summary?.moduleNames ?? []
+      const changed = [...marks].flatMap(([cwd, before]) => changedFiles(before, workspaceMarks(cwd), generated))
+      for (const path of [...new Set(changed)]) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated`, lean: null, theorem: null, ts: [] })
       return step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures)
     },
     // 5. theorems.

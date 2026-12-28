@@ -1,6 +1,6 @@
 import { statSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { REPO_TOKEN, SCENARIO_DIR, UnrecordedLeanCall, normalizeRun, sha256 } from "./scenario.ts"
+import { REPO_TOKEN, SCENARIO_DIR, UnrecordedLeanCall, normalizeInspection, normalizeRun, sha256 } from "./scenario.ts"
 import type { LeanScenario, RecordedCall } from "./scenario.ts"
 import type { LeanProgram, LeanRun, LeanToolchain } from "./toolchain.ts"
 
@@ -30,12 +30,12 @@ function recordedWorkspace(workspace: string, dir: string, repo: string): string
 const programKey = (p: LeanProgram): { readonly name: string; readonly file: string; readonly sha256: string } => ({ name: p.name, file: p.file, sha256: sha256(p.text) })
 
 /** The call as it is asked, without a result. */
-type Asked = { readonly op: "build"; readonly workspace: string; readonly targets: readonly string[] } | { readonly op: "elaborate"; readonly workspace: string; readonly program: ReturnType<typeof programKey> } | { readonly op: "version"; readonly workspace: string }
+type Asked = { readonly op: "build"; readonly workspace: string; readonly targets: readonly string[] } | { readonly op: "elaborate" | "inspect"; readonly workspace: string; readonly program: ReturnType<typeof programKey> } | { readonly op: "version"; readonly workspace: string }
 
 const sameAsked = (a: Asked, c: RecordedCall): boolean => {
   if (a.op !== c.op || a.workspace !== c.workspace) return false
   if (a.op === "build" && c.op === "build") return a.targets.length === c.targets.length && a.targets.every((t, i) => t === c.targets[i])
-  if (a.op === "elaborate" && c.op === "elaborate") return a.program.name === c.program.name && a.program.file === c.program.file && a.program.sha256 === c.program.sha256
+  if ((a.op === "elaborate" || a.op === "inspect") && (c.op === "elaborate" || c.op === "inspect")) return a.program.name === c.program.name && a.program.file === c.program.file && a.program.sha256 === c.program.sha256
   return true
 }
 
@@ -63,6 +63,10 @@ export function recordedToolchain(s: LeanScenario, dir: string, options: { reado
       const call = take({ op: "elaborate", workspace: recordedWorkspace(workspace, dir, repo), program: programKey(program) })
       return (call as Extract<RecordedCall, { op: "elaborate" }>).result
     },
+    inspect(workspace, program) {
+      const call = take({ op: "inspect", workspace: recordedWorkspace(workspace, dir, repo), program: programKey(program) })
+      return (call as Extract<RecordedCall, { op: "inspect" }>).result
+    },
     version(workspace) {
       const call = take({ op: "version", workspace: recordedWorkspace(workspace, dir, repo) })
       return (call as Extract<RecordedCall, { op: "version" }>).result
@@ -77,8 +81,8 @@ interface Tap {
 
 /** Wraps `inner` so that every call is passed, in the recorded form, to `seen`. */
 function tap(inner: LeanToolchain, id: string, dir: string, repo: string, seen: (call: RecordedCall) => void): Tap {
-  const run = (r: LeanRun, op: "build" | "elaborate", workspace: string): LeanRun =>
-    normalizeRun(r, { dir, repo, sortDiagnostics: op === "build", ownFile: (file) => statSync(join(workspace, file), { throwIfNoEntry: false }) !== undefined })
+  const normalization = (op: "build" | "elaborate" | "inspect", workspace: string): Parameters<typeof normalizeRun>[1] => ({ dir, repo, sortDiagnostics: op === "build", ownFile: (file) => statSync(join(workspace, file), { throwIfNoEntry: false }) !== undefined })
+  const run = (r: LeanRun, op: "build" | "elaborate", workspace: string): LeanRun => normalizeRun(r, normalization(op, workspace))
   return {
     toolchain: {
       id,
@@ -92,6 +96,12 @@ function tap(inner: LeanToolchain, id: string, dir: string, repo: string, seen: 
         const w = recordedWorkspace(workspace, dir, repo)
         const result = inner.elaborate(workspace, program)
         seen({ op: "elaborate", workspace: w, program: programKey(program), result: run(result, "elaborate", workspace) })
+        return result
+      },
+      inspect(workspace, program) {
+        const w = recordedWorkspace(workspace, dir, repo)
+        const result = inner.inspect(workspace, program)
+        seen({ op: "inspect", workspace: w, program: programKey(program), result: normalizeInspection(result, normalization("inspect", workspace)) })
         return result
       },
       version(workspace) {

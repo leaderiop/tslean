@@ -1,3 +1,5 @@
+import { INSPECT_LEAN } from "./inspect.ts"
+
 /** The environment side of the Lean merge gate (T-P2-45): what is proved is
  * decided by what the KERNEL accepts, not by what the source text says.
  *
@@ -31,7 +33,8 @@
  *   theorem copies (it could collide with one and replace it);
  * - `toolchain-name`: a constant outside the toolchain whose name Lean's
  *   compiler also declares, in a module the library does not import. Lean
- *   refuses to import the two together, and the introspection does. A theorem
+ *   refuses to import the two together, and the introspection prints with the
+ *   toolchain's notation, which goes by names (`inspect.ts`). A theorem
  *   with the same statement is accepted, as in `Outside`. The names are those
  *   of the environment this program is elaborated in (`import Lean`);
  * - `replay`: the declaration the kernel rejected on replay, with its module;
@@ -274,6 +277,7 @@ end TslKernelAudit
  * package root; see the module comment for what it reports). */
 export function kernelAuditProgram(library: string): string {
   return `import Lean
+${INSPECT_LEAN}
 ${KERNEL_AUDIT_LEAN}
 namespace TslKernelAudit
 open Lean
@@ -281,8 +285,8 @@ open Lean
 def allowedAxioms : NameSet := [${ALLOWED_AXIOMS.map((a) => `\`${a}`).join(", ")}].foldl (·.insert ·) {}
 def forbiddenExtensions : Array (Name × String) := #[${FORBIDDEN_EXTENSIONS.map(([e, why]) => `(${lit(e)}.toName, ${lit(why)})`).join(", ")}]
 
-def finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat := none) : IO Unit :=
-  IO.println s!"TSL_AUDIT {(Json.mkObj <| (line.map fun l => ("line", toJson l)).toList ++ [("kind", Json.str kind),
+def findingLine (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat) : String :=
+  s!"TSL_AUDIT {(Json.mkObj <| (line.map fun l => ("line", toJson l)).toList ++ [("kind", Json.str kind),
     ("decl", match decl with | some d => Json.str d.toString | none => Json.null),
     ("module", match module with | some m => Json.str m.toString | none => Json.null),
     ("detail", Json.str detail)]).compress}"
@@ -311,9 +315,10 @@ def toolchainNames (full env : Environment) (out : Outside) (names : Array Name)
     found := found.push (n, full.header.moduleNames[j.toNat]!, line n <|> line n.getPrefix)
   return found
 
-def audit (full : Environment) (lib : Name) : IO Unit := do
-  initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := lib }] {} (loadExts := false)
+def audit (lib : Name) (report : String → IO Unit) : CoreM Unit := do
+  let finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat := none) : IO Unit :=
+    report (findingLine kind decl module detail line)
+  let env ← TslInspect.libraries #[lib]
   let trusted ← toolchainModules env
   for m in ← shadowedModules env trusted do
     finding "shadow" none (some m) "a module outside the toolchain carries a toolchain module's name"
@@ -331,7 +336,7 @@ def audit (full : Environment) (lib : Name) : IO Unit := do
     | some ci => some ci
     | none => env.find? n
   let names := sortNames (consts.toList.map (·.1)).toArray
-  for (n, theirs, line) in toolchainNames full env out names do
+  for (n, theirs, line) in toolchainNames (← getEnv) env out names do
     finding "toolchain-name" n (declModule n) s!"Lean's compiler declares this name too (module {theirs}), and Lean cannot import the two together; put the declaration in a namespace" line
   -- Axioms declared, and unsafe constants, outside the toolchain. A
   -- \`partial def f\` adds \`f\` as a safe \`opaque\` and its body as the
@@ -399,13 +404,13 @@ def audit (full : Environment) (lib : Name) : IO Unit := do
     let decl? := names.find? (·.toString == culprit)
     let detail := String.intercalate " | " ((err.splitOn "\\n").filter (!·.trimAscii.isEmpty) |>.map (·.trimAscii.toString))
     finding "replay" (decl?.getD culprit.toName) (decl?.bind declModule) (String.ofList (detail.toList.take 2000))
-  IO.println s!"TSL_AUDIT_SUMMARY {(Json.mkObj [("modules", toJson untrustedMods.size), ("declarations", toJson names.size),
+  report s!"TSL_AUDIT_SUMMARY {(Json.mkObj [("modules", toJson untrustedMods.size), ("declarations", toJson names.size),
     ("replayed", toJson (names.size - skipped)), ("skipped", toJson skipped), ("replayMs", toJson ms),
     ("moduleNames", toJson (sortNames untrustedMods |>.map (·.toString)))]).compress}"
 
 end TslKernelAudit
 
-#eval show Lean.Elab.Command.CommandElabM Unit from do TslKernelAudit.audit (← Lean.getEnv) ${lit(library)}.toName
+#eval TslInspect.reporting (TslKernelAudit.audit ${lit(library)}.toName)
 `
 }
 
@@ -436,18 +441,14 @@ export interface KernelAudit {
   readonly summary: AuditSummary | null
 }
 
-/** Parse the audit program's `TSL_AUDIT` / `TSL_AUDIT_SUMMARY` lines. */
-export function parseKernelAudit(output: string): KernelAudit {
+/** Parse the report of the audit program: `TSL_AUDIT` and `TSL_AUDIT_SUMMARY` lines. */
+export function parseKernelAudit(report: readonly string[]): KernelAudit {
   const findings: AuditFinding[] = []
   const summaries: AuditSummary[] = []
-  for (const line of output.split(/\r?\n/)) {
-    const s = line.indexOf("TSL_AUDIT_SUMMARY ")
-    if (s >= 0) {
-      summaries.push(JSON.parse(line.slice(s + "TSL_AUDIT_SUMMARY ".length)) as AuditSummary)
-      continue
-    }
-    const f = line.indexOf("TSL_AUDIT ")
-    if (f >= 0) findings.push(JSON.parse(line.slice(f + "TSL_AUDIT ".length)) as AuditFinding)
+  for (const line of report) {
+    if (line.startsWith("TSL_AUDIT_SUMMARY ")) summaries.push(JSON.parse(line.slice("TSL_AUDIT_SUMMARY ".length)) as AuditSummary)
+    else if (line.startsWith("TSL_AUDIT ")) findings.push(JSON.parse(line.slice("TSL_AUDIT ".length)) as AuditFinding)
+    else throw new Error(`the report of the kernel audit has a line that is none of its own: ${line.slice(0, 200)}`)
   }
   return { findings, summary: summaries.length === 1 ? summaries[0]! : null }
 }

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path"
 import { afterAll, vi } from "vitest"
 import { runVerify } from "../../src/commands/verify.ts"
 import type { ReportStep } from "../../src/commands/verify.ts"
-import type { LeanProgram, LeanRun, LeanToolchain } from "../../src/lean/index.ts"
+import type { LeanProgram, LeanInspection, LeanToolchain } from "../../src/lean/index.ts"
 
 /** What the `ts-lean verify` tests share: `verify.test.ts` (the corpus, `translate` and the report), `verify-project.test.ts` and
  * `verify-interrupt.test.ts` (one file until T-P6-119). */
@@ -49,18 +49,18 @@ export async function verifyInProcess(argv: readonly string[], toolchain: LeanTo
   }
 }
 
-/** The real toolchain, wrapped so its `elaborate` answers (the kernel audit and the theorem introspection: the
+/** The real toolchain, wrapped so its `inspect` answers (the kernel audit and the theorem introspection: the
  * ~18 s of a corpus gate that check-steps 49/72/74-78 pay again) are kept; `replay` is the same toolchain whose
- * `elaborate` answers from what was kept, in order per program, and fails when a program was never elaborated or
+ * `inspect` answers from what was kept, in order per program, and fails when a program was never elaborated or
  * a kept answer is left over. `build` and `version` stay real in both. */
 export function keptElaborations(real: LeanToolchain): { readonly recording: LeanToolchain; readonly replay: LeanToolchain; readonly unreplayed: () => string[] } {
-  const kept = new Map<string, LeanRun[]>()
+  const kept = new Map<string, LeanInspection[]>()
   const keyOf = (workspace: string, p: LeanProgram): string => JSON.stringify([workspace, p.name, p.file, p.text])
   return {
     recording: {
       ...real,
-      elaborate(workspace, program) {
-        const run = real.elaborate(workspace, program)
+      inspect(workspace, program) {
+        const run = real.inspect(workspace, program)
         const key = keyOf(workspace, program)
         kept.set(key, [...(kept.get(key) ?? []), run])
         return run
@@ -68,7 +68,7 @@ export function keptElaborations(real: LeanToolchain): { readonly recording: Lea
     },
     replay: {
       ...real,
-      elaborate(workspace, program) {
+      inspect(workspace, program) {
         const run = kept.get(keyOf(workspace, program))?.shift()
         if (run === undefined) throw new Error(`replay: ${program.name} (${program.file}) was not elaborated by the first run`)
         return run

@@ -1,7 +1,7 @@
 {
   "format": "tsl-lean-scenario/0",
   "name": "introspection-failure",
-  "description": "The build passes but the introspection program exits non-zero. The introspection program starts `import TsLeanCorpus` (the generated library it asks about), so a workspace that does not require the repository cannot elaborate it: lean reports `unknown module prefix 'TsLeanCorpus'`. The smallest reproduction is a one-library package with no `[[require]]`; a missing corpus NAME is not one (it yields `present: false`).",
+  "description": "The build passes but the introspection program exits non-zero. The introspection program loads `TsLeanCorpus` (the generated library it asks about), which a workspace that does not require the repository does not have: lean reports `unknown module prefix 'TsLeanCorpus'`. The smallest reproduction is a one-library package with no `[[require]]`; a missing corpus NAME is not one (it yields `present: false`).",
   "driver": "lean-steps",
   "args": {
     "targets": [
@@ -37,25 +37,26 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": ".",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "3eb95abd521c36ccf95af1a15039af72f5521cf87ad5f6626117d338770e3d57"
+        "sha256": "f95dea2f0dc96e63b1b06a6af3688b6de7cb45f6dba607693c683766e2df0d6f"
       },
       "result": {
         "exit": 1,
         "diagnostics": [
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 1,
+            "line": 841,
             "column": 0,
             "severity": "error",
-            "message": "unknown module prefix 'TsLeanCorpus'\n\nNo directory 'TsLeanCorpus' or file 'TsLeanCorpus.olean' in the search path entries:\n./.lake/build/lib/lean\n{{sysroot}}/lib/lean\n{{sysroot}}/lib/lean"
+            "message": "unknown module prefix 'TsLeanCorpus'\n\nNo directory 'TsLeanCorpus' or file 'TsLeanCorpus.olean' in the search path entries:\n./.lake/build/lib/lean\n{{sysroot}}/lib/lean"
           }
         ],
-        "lines": []
+        "lines": [],
+        "report": null
       }
     }
   ]

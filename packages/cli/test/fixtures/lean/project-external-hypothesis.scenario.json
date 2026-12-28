@@ -23,7 +23,21 @@
       "op": "build",
       "workspace": "workspace",
       "targets": [
-        "TsLeanProject",
+        "TsLeanProject"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
         "ProjProofs"
       ],
       "result": {
@@ -72,24 +86,22 @@
             "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
           }
         ],
-        "lines": [
-          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
-          "info: toolchain not updated; already up-to-date"
-        ]
+        "lines": []
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "67c0ce72d3b68396cfc35d4cc028b23b30b369978178cb92a9e466948931b591"
+        "sha256": "ff2726e7c4ad29bae4ba8c5e13988564781e0aaed6bf3274d0ad12fb4a15b21b"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
           "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"self\",\"constant\":\"ProjProofs.Bundle\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.Bundle\"}],\"line\":15,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.Bundle.ev\",\"reaches\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"ProjProofs.Bundle → ∀ (n : TsLean.JsNum), ProjProofs.EV n = pure true\"}",
           "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"self\",\"constant\":\"ProjProofs.JsEvery\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.JsEvery\"}],\"line\":18,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.JsEvery.ev\",\"reaches\":[\"TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"∀ [self : ProjProofs.JsEvery] (n : TsLean.JsNum), ProjProofs.EV n = pure true\"}",
@@ -110,33 +122,35 @@
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "9da4510d45f51ae6eadf6a4906d30f076dd546de2bb4f99361c0753b30074f7c"
+        "sha256": "ad306c42be821f0afafb973e1befd9ff85b7e64da9173410005ec21fd3323b23"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     },
     {
-      "op": "elaborate",
+      "op": "inspect",
       "workspace": "workspace",
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "1bce7d6dccba32a9640c5c703e0544410455546914d3c89a7ab4212da2ec025b"
+        "sha256": "064c3c50bbea0a779f1db3cb5d7180ed0d3e6697304c1bd30f04e26506b558ab"
       },
       "result": {
         "exit": 0,
         "diagnostics": [],
-        "lines": [
+        "lines": [],
+        "report": [
           "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }

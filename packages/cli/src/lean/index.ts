@@ -5,7 +5,7 @@
 export { resolveLake, toolchainHint, LeanToolchainMissing } from "./discovery.ts"
 export type { LakeBinary } from "./discovery.ts"
 export { processToolchain, LeanToolchainError, LeanToolchainTimeout } from "./toolchain.ts"
-export type { LeanToolchain, LeanProgram, LeanRun, LeanDiagnostic } from "./toolchain.ts"
+export type { LeanToolchain, LeanStarter, LeanProgram, LeanRun, LeanInspection, LeanDiagnostic } from "./toolchain.ts"
 export { parseLeanDiagnostics } from "./diagnostics.ts"
 export { toolchainVersion, checkToolchainVersion, checkToolchainVersionAsync, LeanToolchainMismatch } from "./version.ts"
 export { readLakefile, auditPackages } from "./lakefile.ts"
