@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/mono.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/test/instance-names.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/fixtures/instance-names/**"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/recorded/**"
