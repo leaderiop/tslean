@@ -83,6 +83,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   context's `genDepth`), `packages/front/src/lower/module.ts` (a Layer-typed
   constant, a data class and a service tag are lowered by the adapter's
   tables, `LAYER_TYPE`, `dataClassOf`, `serviceTable`),
+  `packages/front/src/lower/module-init.ts` (whether a function of Effect
+  that a constant is handed to is one whose code was read is asked of the
+  adapter, `readFunctionAt`, T-P6-467),
   `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`
   and `packages/front/src/types/structural.ts` (a data class or a service tag
   is mapped, collected and registered by the adapter, not as a program

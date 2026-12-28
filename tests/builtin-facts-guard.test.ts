@@ -34,6 +34,7 @@ const SCOPE: Partial<Record<Pattern, string>> = { "a form compared with a litera
 const EXEMPT: readonly { readonly file: string; readonly text: string; readonly reason: string }[] = [
   { file: "packages/front/src/adapters/effect.ts", text: '.some((p) => p.form === "class")', reason: 'the form of an Effect service port ("const" | "class"), not a FormId' },
   { file: "packages/front/src/adapters/effect.ts", text: 'if (port.form === "class" && ', reason: 'the form of an Effect service port ("const" | "class"), not a FormId' },
+  { file: "packages/front/src/adapters/effect.ts", text: "functions: new Map([", reason: "the functions of Effect's module `Record` whose code was read (T-P6-467), not members of a built-in" },
   { file: "packages/front/src/lower/receiver-mutation.ts", text: 's.init.form === "Map.new" && s.init.args.length === 0', reason: "the rewrite matches one construction, `const m = new Map()`: the shape of an owned local builder, not a fact of the form" },
   { file: "packages/front/src/lower/visited-set.ts", text: 'seenLet.init.form !== "Set.new" || seenLet.init.args.length > 0', reason: "the idiom matches one construction, `const seen = new Set()`: the shape of a visited set, not a fact of the form" },
   { file: "packages/front/src/ownership/exact.ts", text: '["message", "cause", "stack"]', reason: "the own properties an `Error` value has beyond its declared type: names of properties, not of members to call" },

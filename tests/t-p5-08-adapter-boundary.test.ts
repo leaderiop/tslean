@@ -86,6 +86,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/front/src/lower/expr/wider-record.ts": "the success channel of a computation is asked of the adapter (`effectChannels`)",
   "packages/front/src/lower/expr/yield-star.ts": "`yield*` is typed and checked by the adapter (`lowerYieldStar`)",
   "packages/front/src/lower/gen.ts": "a generator block opens and closes through the adapter, which gives its channel types",
+  "packages/front/src/lower/module-init.ts": "whether a function of Effect that a constant is handed to is one whose code was read is asked of the adapter (`readFunctionAt`, T-P6-467)",
   "packages/front/src/lower/module.ts": "a Layer-typed constant, a data class and a service tag are lowered by the adapter's tables",
   "packages/front/src/lower/stmt.ts": "`throw`/`try` inside a generator block the adapter opened is refused TSL-E404",
   "packages/front/src/no-prototype.ts": "the way of an object without a prototype follows a function an Effect row only calls (`effectOnlyCalls`) and the success and error channels of a computation (T-P6-432)",

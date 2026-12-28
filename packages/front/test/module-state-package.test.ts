@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import { fileNodeLoads } from "../src/adapters/node-resolve.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import type { Extraction } from "./support/extract-cache.ts"
@@ -185,7 +185,7 @@ const before = m.read()
 try { await m.reg?.(); await m.go?.() } catch {}
 await new Promise((done) => setTimeout(done, 5))
 console.log(JSON.stringify([before, m.read()]))`)
-  return JSON.parse(execFileSync(process.execPath, ["--no-warnings", join(dir, "run.js")], { encoding: "utf8" }).trim().split("\n").at(-1)!) as [number, number]
+  return JSON.parse(outputOf(process.execPath, ["--no-warnings", join(dir, "run.js")]).trim().split("\n").at(-1)!) as [number, number]
 }
 
 /** A class `D` that is handed on, and code that puts a member on what it is handed. A member put on `D` hides the one that it inherits, and

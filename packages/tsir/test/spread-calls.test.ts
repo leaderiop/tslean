@@ -208,6 +208,7 @@ export function spreadCalls(source: string): SpreadCall[] {
 /** Calls that spread an array and are safe, by file and call text, with the bound. */
 const BOUNDED: ReadonlyArray<{ readonly file: string; readonly call: string; readonly why: string }> = [
   { file: "packages/cli/src/corpus.ts", call: "leanCorpusTranslation(...args)", why: "forwards the parameters of leanCorpusFiles (a tuple of two)" },
+  { file: "packages/cli/src/pipeline/defects.ts", call: "run(...args)", why: "forwards the parameters of a command (a tuple of its few arguments)" },
   { file: "packages/translate/src/unions.ts", call: "lines.push(`def", why: "the spread is a conditional of at most one line (`union.variants.length > 1 ? [...] : []`)" },
   { file: "packages/cli/src/lean/discovery.ts", call: 'join(home, ...ELAN_REL.split("/"))', why: "the segments of a constant relative path" },
   { file: "packages/cli/src/lean/source-scan.ts", call: 'join(dir, ...module.split("."))', why: "the dotted components of one Lean module name, which is a file path" },
