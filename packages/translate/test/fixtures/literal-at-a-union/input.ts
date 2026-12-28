@@ -1,0 +1,91 @@
+/** T-P6-459: object literals whose conditional spreads decide which member of a union they are. */
+export interface C { readonly k: "c"; readonly x: number }
+export interface D { readonly k: "d"; readonly x: number; readonly y: number }
+export type U = C | D
+export type Reply<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string }
+export interface Kid { readonly a: number }
+export interface Toy { readonly b: number }
+
+const val = (t: U): number => (t.k === "c" ? t.x : 100 * t.x + t.y)
+const isC = (u: U): u is C => (u.k === "c" ? true : u.y < 5)
+const make = (n: number): U => (n === 0 ? { k: "c", x: 0 } : n === 1 ? { k: "d", x: 1, y: 7 } : { k: "d", x: n, y: 3 })
+
+/** One member on every way: the conditional gives the tag again. */
+export const sameTag = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  const t: U = { ...u, ...(n > 1 ? { x: 8 } : { k: "c" as const }) }
+  return val(t)
+}
+export const twoMembers = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  const t: U = { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }) }
+  return val(t)
+}
+/** Sources after the conditional are in both members. */
+export const after = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  const t = { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), x: n * 2 }
+  return val(t)
+}
+export const twoConditionals = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  const t: U = { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), ...(n > 0 ? { x: 50 } : {}) }
+  return val(t)
+}
+export const inside = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  const t: U = { ...u, ...(n > 1 ? { ...(n > 2 ? { k: "d" as const, y: 6 } : { x: 77 }) } : {}) }
+  return val(t)
+}
+export const orNothing = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  const t: U | undefined = n > 20 ? undefined : { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }) }
+  return t === undefined ? 0 : val(t)
+}
+/** Only the side that is taken reads the list. */
+export const reads = (n: number): number => {
+  const xs = [5, 6]
+  const u: C = { k: "c", x: n }
+  return val({ ...u, ...(n > 1 ? { x: xs[n] ?? -4 } : { k: "d" as const, y: xs[n] ?? 0 }) })
+}
+export const reply = (n: number): number => {
+  const r: Reply<number> = { ...(n > 1 ? { ok: true as const, value: n } : { ok: false as const, error: "abc" }) }
+  return r.ok ? r.value : r.error.length
+}
+/** Conditionals that do not decide the member stay in both literals. */
+export const many = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  return val({ ...u, ...(n > 2 ? { x: 1 } : {}), ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), ...(n > 3 ? { x: 2 } : {}), ...(n < 1 ? { x: 3 } : {}) })
+}
+/** The first conditional stands in both arms of the second. */
+export const twiceGiven = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  return val({ ...u, ...(n > 0 ? { k: "c" as const } : { k: "d" as const, y: 1 }), ...(n > 1 ? { k: "d" as const, y: 2 } : { x: 5 }) })
+}
+/** No type is written: the literal has the union that the checker gives it. */
+const inferred = (n: number) => ({ ...(n > 1 ? { k: "v" as const, v: n } : { k: "e" as const, e: "abc" }), z: 1 })
+export const unwritten = (n: number): number => {
+  const t = inferred(n)
+  return t.k === "v" ? t.v + t.z : t.e.length
+}
+/** A union without a tag is one record. */
+export const untagged = (n: number): number => {
+  const t: Kid | Toy = { ...(n > 1 ? { a: 1 } : { b: 2 }) }
+  return "a" in t ? t.a : t.b
+}
+/** The test runs before the sources that stand after it, and it may call when none stands before it. */
+export const testCalls = (n: number): number => val({ ...(val(make(n)) > 200 ? { k: "c" as const, x: 8 } : { k: "d" as const, x: 3, y: 4 }) })
+
+/** The predicate is false for 2 and 30: the record is no C there, and what is made of it is no value of the model. */
+export const claimedSame = (n: number): number => {
+  const u = make(n)
+  if (!isC(u)) return -1
+  const t: U = { ...u, ...(n > 1 ? { x: 8 } : { k: "c" as const }) }
+  return val(t)
+}
+export const claimedOther = (n: number): number => {
+  const u = make(n)
+  if (!isC(u)) return -1
+  const t: U = { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }) }
+  return val(t)
+}

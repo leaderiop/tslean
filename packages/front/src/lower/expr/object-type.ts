@@ -12,10 +12,13 @@ import { staticPropertyKey } from "../literal-text.ts"
 import { suppliedElementType } from "./checker-types.ts"
 import { checkerContextualType, contextualType } from "./demanded-type.ts"
 import { holdsLanded } from "./landing.ts"
-import { typeAt } from "./lowered.ts"
+import { ctxSpan, typeAt } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
 import { PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT } from "./syntax.ts"
+import { isLiteralAsItself, isPlainRead } from "./total-pure.ts"
 import { isTypeDiagnostic, presentType } from "./type-facts.ts"
+
+type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
 /* The record an object literal is: its own type, or the one its position demands. */
 
@@ -72,27 +75,62 @@ function demandedRecord(ctx: LowerContext, context: TsirType | undefined, source
   }
 }
 
-/** The tag these sources give a value of the tagged union `union`: that of the last one that has it. `null` when the program does
- * not fix it: a value that is no literal, a spread of a value that may not have it, or of a conditional whose sides differ.
- * `undefined` when none of them has it. */
-function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: Extract<TsirTypeDecl, { readonly k: "union" }>): TsirTag | null | undefined {
+/** The tag these sources give a value of the tagged union `union` that has the tag `before`: that of the last one that has it. `null`
+ * when the program does not fix it: a value that is no literal, a spread of a value that may not have it, or a conditional whose
+ * sides end with different ones. `undefined` when none of them has it. */
+function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: UnionDecl, before?: TsirTag | null): TsirTag | null | undefined {
   const literalOf = (type: TsirType): TsirTag | null => (!isTypeDiagnostic(type) && type.k === "lit" && typeof type.value !== "number" ? type.value : null)
-  const tagOf = (source: ObjectSource): TsirTag | null | undefined => {
+  let tag = before
+  for (const source of sources) {
     if (source.k === "when") {
-      const [then, other] = [writtenTag(ctx, source.then, union), writtenTag(ctx, source.else, union)]
-      return then === other ? then : null
-    }
-    if (source.k === "props") {
+      const [then, other] = [writtenTag(ctx, source.then, union, tag), writtenTag(ctx, source.else, union, tag)]
+      tag = then === other ? then : null
+    } else if (source.k === "props") {
       const written = source.fields.findLast((field) => field.name === union.tagField)
-      return written === undefined ? undefined : literalOf(written.value.type)
+      if (written !== undefined) tag = literalOf(written.value.type)
+    } else {
+      const record = recordOf(source.value.type, declarations(ctx.types))
+      const field = record === undefined ? undefined : allFields(record).find((each) => each.name === union.tagField)
+      if (field !== undefined) tag = field.optional ? null : literalOf(field.type)
     }
-    const record = recordOf(source.value.type, declarations(ctx.types))
-    if (record === undefined) return undefined
-    const field = allFields(record).find((each) => each.name === union.tagField)
-    return field === undefined ? undefined : field.optional ? null : literalOf(field.type)
   }
-  return sources.map(tagOf).findLast((tag) => tag !== undefined)
+  return tag
 }
+
+/** The object literal with these sources at the tagged union `at`: the variant it is, or, where a conditional spread decides which one
+ * (T-P6-459), that conditional with a literal in each arm. `{ ...u, ...(c ? { x: 8 } : { k: "d", y: 4 }) }` is
+ * `c ? { ...u, x: 8 } : { ...u, k: "d", y: 4 }`. Only the last conditional that gives the tag is split, so there are no more literals than
+ * branches. The sources before it then run after its test, and those around it are written in both arms, so they are plain reads.
+ * `undefined` where that is not so. */
+export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly ObjectSource[], at: TsirType, union: UnionDecl): TsirExpr | undefined {
+  const span = ctxSpan(ctx, node)
+  const build = (all: readonly ObjectSource[]): TsirExpr | undefined => {
+    const variant = demandedRecord(ctx, at, all)
+    if (variant !== undefined) return { k: "spreadMerge", sources: all, type: variant, span }
+    const i = all.findLastIndex((source) => source.k === "when" && writtenTag(ctx, [source], union) !== undefined)
+    const when = all[i]
+    if (when?.k !== "when") return undefined
+    const [before, after] = [all.slice(0, i), all.slice(i + 1)]
+    if (![...before, ...after].every(isPlainSource) || (before.length > 0 && !isPlainRead(when.test))) return undefined
+    const then = build([...before, ...when.then, ...after])
+    const other = then === undefined ? undefined : build([...before.map(copyOf), ...when.else, ...after.map(copyOf)])
+    return then === undefined || other === undefined ? undefined : { k: "cond", test: when.test, then, else: other, type: at, span }
+  }
+  return build(sources)
+}
+
+/** A TSIR expression and an assumption each stand at one place. So the other arm has copies, where `"c" as const` is `"c"`. */
+function copyOf<T>(part: T): T {
+  if (Array.isArray(part)) return part.map(copyOf) as T
+  if (typeof part !== "object" || part === null) return part
+  if (isLiteralAsItself(part as unknown as TsirExpr)) return copyOf((part as unknown as { readonly arg: T }).arg)
+  return Object.fromEntries(Object.entries(part).map(([key, value]) => [key, copyOf(value)])) as T
+}
+
+const isPlainSource = (source: ObjectSource): boolean =>
+  source.k === "props" ? source.fields.every((field) => isPlainRead(field.value))
+  : source.k === "spread" ? isPlainRead(source.value)
+  : isPlainRead(source.test) && [...source.then, ...source.else].every(isPlainSource)
 
 /** The keys an object literal with these sources has in every run: a property written in it, a required field of a value it
  * spreads (its constants included), and what both sides of a conditional spread give. */

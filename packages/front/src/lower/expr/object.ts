@@ -15,7 +15,7 @@ import { landsIf, landsThere, unknownPlaceOf } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, refuseType, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { literalRecordType, recordClassMemberProperty, updatedRecord } from "./object-type.ts"
+import { literalAtUnion, literalRecordType, recordClassMemberProperty, updatedRecord } from "./object-type.ts"
 import { checkMergeSource, spreadMayOverride } from "./spread-merge.ts"
 import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT, childOf } from "./syntax.ts"
 import { isTotalPure } from "./total-pure.ts"
@@ -170,7 +170,16 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     if (refusal !== undefined) return refusal
   }
   const { typed, demanded } = literalRecordType(ctx, node, sources)
-  if (demanded === undefined && "refusal" in typed) return refuseType(ctx, typed)
+  if (demanded === undefined) {
+    const at = "type" in typed ? typed.type : contextualType(ctx, node)
+    const present = at === undefined ? undefined : presentType(ctx, at)
+    const union = present?.k === "ref" ? declarations(ctx.types).get(present.decl) : undefined
+    if (present !== undefined && union?.k === "union") {
+      return literalAtUnion(ctx, node, sources, present, union)
+        ?? refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where a source beside them calls a function or one side has a key that its member does not declare — write the conditional outside: `c ? { … } : { … }`")
+    }
+    if ("refusal" in typed) return refuseType(ctx, typed)
+  }
   return landsIf(demanded !== undefined, { k: "spreadMerge", sources, type: demanded ?? deferredType(typed), span: ctxSpan(ctx, node) })
 }
 
