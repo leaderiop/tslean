@@ -140,7 +140,7 @@ Base: `tsl/T-P6-466`, on the joint head of T-P6-455 and T-P6-457. Review: a868d9
 - Acceptance, by the reviewer: six test files (`module-state-doubt`, `module-state-package`, `panic-survivors`, `refused-writers`, `regexp-constants`, `what-a-write-reaches`) → 558 passed, on dad26d853 with the same code change; the 14 new rows were read and not run by the reviewer. `pnpm check`: deferred to the sentinel (§9.2).
 - Tree: b69476b027617bceb77591747e251191778456df; base dad26d853.
 - Baseline-only: no
-- Probes: 78 programs on da563390a, compared with Node, most with a class or a constant handed to a package, a stored function, or a base of a package. In 72 Node shows a change, and none of these is accepted. 3 change nothing, and Node cannot run 3 (a namespace, a parameter property); of those `read` is refused. Before the repair 7 of the first 45 were false.
+- Probes: 78 programs on da563390a, compared with Node, most with a class or a constant handed to a package, a stored function, or a base of a package. In 72 Node shows a change, and none of these is accepted. 3 change nothing, and Node cannot run 3 (a namespace, a parameter property); of those `read` is refused. Before the repair 8 of the first 45 were false.
 - Regenerated artifacts: none by the reviewer
 - Flakes: none
 - Deviations: T-P6-461 was not reviewed here, only where it meets the other two.
