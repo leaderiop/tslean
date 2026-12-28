@@ -43,8 +43,9 @@ describe("the random numbers", () => {
   })
 })
 
-/** What makes numbers by itself: a state that grows by the step of mulberry32, or is multiplied by a large number and added to. */
-const OWN = [/0x6d2b79f5|1831565813/i, /\b(\w+)\s*=\s*\(*\s*(?:Math\.imul\(\s*)?\1\s*[*,]\s*(?:\d{5,}|0x[\da-f]{4,})n?\s*\)*\s*\+\s*\d/i]
+/** What makes numbers by itself: a state that grows by the step of mulberry32, or is multiplied by a large number and added to or
+ * reduced, or takes in itself moved to the left. */
+const OWN = [/0x6d2b79f5|1831565813/i, /\b(\w+)\s*=\s*\(*\s*(?:Math\.imul\(\s*)?\1\s*[*,]\s*(?:\d{5,}|0x[\da-f]{4,})n?\s*\)*\s*\+\s*\d/i, /\b(\w+)\s*=\s*\(*\s*\1\s*\*\s*\d{5,}n?\s*\)*\s*[%&]/, /\b(\w+)\s*(?:\^=|=\s*\1\s*\^)\s*\(?\s*\1\s*<</]
 /** A name for a file is no case. */
 const CHANCE = /Math\.random\(\)(?!\.toString\(36\))/
 /** The files that may write `Math.random()`, with why. */
@@ -57,7 +58,7 @@ const MAY: Readonly<Record<string, string>> = {
 const own = (text: string): boolean => OWN.some((pattern) => pattern.test(text))
 
 describe("no test and no script makes its own random numbers", () => {
-  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", "tests", "scripts", ":(glob)packages/*/test/**"], { cwd: ROOT, encoding: "utf8", maxBuffer: 2 ** 26 })
+  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", "tests", "scripts", "features", "spec/scripts", ":(glob)packages/*/test/**"], { cwd: ROOT, encoding: "utf8", maxBuffer: 2 ** 26 })
     .split("\n").filter((file) => /\.(ts|mts|mjs|js)$/.test(file) && existsSync(path.join(ROOT, file)))
     .filter((file) => file !== "tests/support/random.ts" && file !== "tests/random-numbers.test.ts")
   const text = new Map(files.map((file) => [file, readFileSync(path.join(ROOT, file), "utf8")]))
@@ -79,6 +80,9 @@ describe("no test and no script makes its own random numbers", () => {
     ["exact, but not the shared one", "state = (Math.imul(state, 1664525) + 1013904223) >>> 0", true],
     ["the step of mulberry32", "a = (a + 0x6d2b79f5) | 0", true],
     ["in an expression", "chars[(state = (state * 48271 + 11) % 2147483647) % chars.length]", true],
+    ["without an addition", "(seed = (seed * 48271) % 2147483647) % n", true],
+    ["moved and joined", "x ^= x << 13; x ^= x >>> 17; x ^= x << 5", true],
+    ["a hash of a text, moved", "h ^= h >>> 16", false],
     ["a hash of a text", "h = Math.imul(h, 0x01000193) >>> 0", false],
     ["a sum", "total = (total + 1103515245)", false],
   ])("%s", (_, line, found) => {

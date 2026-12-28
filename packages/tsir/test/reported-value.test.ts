@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
 import { REPORTED_CHARS, cutText, reportedData, reportedJson, reportedRequest, reportedText, reportedValue, valueText } from "../src/reported-value.ts"
 import { fromJson, isCanonical, resolveShared, toJson, type TslValue } from "../src/value.ts"
+import { below } from "../../../tests/support/random.ts"
 
 // T-P6-448: a counterexample of `analyze` had each part of its input written out, and nine functions with a parameter of 15 levels ended the
 // run with "Invalid string length" and no report.
@@ -48,8 +49,8 @@ describe("reportedValue", () => {
   })
 
   it("random values read back whole", () => {
-    let seed = 7
-    const next = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
+    const next = below(7)
+    const cases = new Set<string>()
     const random = (levels: number): TslValue => {
       const parts = (): TslValue[] => Array.from({ length: next(4) }, () => random(levels - 1))
       switch (levels === 0 ? next(3) : 3 + next(4)) {
@@ -65,12 +66,14 @@ describe("reportedValue", () => {
     let shared = 0
     for (let i = 0; i < 300; i += 1) {
       const v = arr(...Array.from({ length: 8 }, () => random(5)))
+      cases.add(JSON.stringify(toJson(v)))
       const json = reportedJson(v, 1e9)
       expect(isCanonical(json)).toBe(true)
       expect(toJson(resolveShared(fromJson(json)))).toEqual(toJson(v))
       if (Object.hasOwn(json as object, "shared")) shared += 1
     }
     expect(shared).toBeGreaterThan(50)
+    expect(cases.size).toBe(300)
   })
 
   it("no list of the report is deep: a chain of 2,000 records has a part for every 16", () => {
