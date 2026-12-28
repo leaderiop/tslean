@@ -251,8 +251,8 @@ describe("a plain require in checked JavaScript, for which the checker has no sy
     ["a module", { "v1.ts": v(1), "v2.ts": v(2) }, ".ts"],
     ["one value", { "v1.cjs": "module.exports = 1\n", "v2.cjs": 'const { S } = require("./s.ts")\nS.v = 2\nmodule.exports = 1\n' }, ".cjs"],
   ])("of another file, which is not in the program, %s: the project is refused", (_, values, ending) => {
-    const files = { "s.ts": "export const S: { v: number } = { v: 1 }\n", ...values, ...required('require("#v")\n'), "package.json": pkg({ imports: { "#v": { types: `./v1${ending}`, default: `./v2${ending}` } } }) }
-    const only = programConfig({ compilerOptions: { target: "esnext", module: "nodenext", strict: true, noEmit: true, types: [], allowImportingTsExtensions: true, ...options }, files: ["b.cjs"] })
+    const files = { "s.ts": "export const S: { v: number } = { v: 1 }\n", ...values, ...required('require("#v")\n'), "a.ts": 'import "./b.cjs"\nimport { S } from "./s.ts"\nexport const f = (): number => S.v\n', "package.json": pkg({ imports: { "#v": { types: `./v1${ending}`, default: `./v2${ending}` } } }) }
+    const only = programConfig({ compilerOptions: { target: "esnext", module: "nodenext", strict: true, noEmit: true, types: [], allowImportingTsExtensions: true, ...options }, files: ["a.ts"] })
     expect(errorsOf(projectOf({ files: { ...files, "tsconfig.json": only } }))).toEqual([`TSL-E010 b.cjs:1 "#v" is a file without a name for the checker, and Node loads v2${ending}.`])
   })
 
@@ -261,6 +261,8 @@ describe("a plain require in checked JavaScript, for which the checker has no sy
     expect(await entry("#v", { "package.json": pkg({ imports: { "#v": "./x.cjs" } }), "x.cjs": "module.exports = 5\n" })).toEqual(['"#v" is a file without a name: Node loads x.cjs'])
     expect(await entry("./x.cjs", { "x.cjs": "module.exports = 5\n", "x.d.cts": "declare const x: 5\nexport = x\n" })).toEqual(['"./x.cjs" is a file without a name: Node loads x.cjs'])
     expect(await entry("./x.cjs", { "x.cjs": "module.exports = 5\n" })).toEqual([])
+    const built = { "package.json": pkg({ imports: { "#v": { types: "./src/v.cts", default: "./dist/v.cjs" } } }), "src/v.cts": "const v: number = 1\nexport = v\n", "dist/v.cjs": "module.exports = 1\n" }
+    expect(await entry("#v", built)).toEqual(['"#v" is a file without a name: Node loads dist/v.cjs, which has to be what the compiler makes of it'])
   })
 })
 

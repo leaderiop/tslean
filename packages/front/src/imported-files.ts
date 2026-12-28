@@ -176,7 +176,9 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
     // What a declaration file or a package gives is not in the program for the checker either.
     if (declared || found.path.includes("/node_modules/") || declarationsBeside(found.path).some(existsSync)) return { differs: false, says }
     const source = sourcesOf(found.path).find(existsSync)
-    const builds = source === undefined ? running.some((other) => isBuild(realPath(other), found.path)) : inProgram.has(realPath(source))
+    // `dist/v.js` of `src/v.ts`. That some source of the package is in the program does not explain a file of another name.
+    const sameName = (other: string): boolean => basename(other).replace(TYPESCRIPT, "") === basename(found.path).replace(JAVASCRIPT, "")
+    const builds = source === undefined ? running.some((other) => sameName(other) && isBuild(realPath(other), found.path)) : inProgram.has(realPath(source))
     return builds ? { differs: false, says: `${says}, which has to be what the compiler makes of it` } : { differs: true, says }
   }
 
