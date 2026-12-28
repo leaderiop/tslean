@@ -23,6 +23,10 @@ touches:
   - "vitest.config.ts"
   - "spec/components/016-construct-coverage.md"
   - ".reports/tsl/census/**"
+  - "packages/translate/src/expr/tags.ts"
+  - "packages/translate/src/expr/spread-merge.ts"
+  - "packages/translate/src/expr/spread-update.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -68,3 +72,6 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 
 ### 2026-12-27T23:45Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the coverage row of an intersection, and the census of qadi, whose outcomes change.
+
+### 2026-12-28T01:03Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the spread of a record that a type predicate claims, and the recordings. An intersection that narrows a field makes the claim of three functions of `text-cast-to-a-tag` a checked one, and they ended in a model failure.
