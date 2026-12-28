@@ -3,7 +3,7 @@ id: T-P6-482
 title: "A full temporary folder looks like a red test"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T08:00Z
 size: S
@@ -82,3 +82,10 @@ On 2026-12-28 about 08:58 no command could write to `/tmp`: it had no free file 
 - **On the real machine:** the scopes of `heavy.mjs` have the weight 100 and are in `app.slice`, beside those of the agents. At 10:06 `--status` said 8.5 % idle and 18.2 % that gives way. Four busy loops of weight 5 (12.5 % of the machine) gave 9.7 % over 20 s with 38 % idle. On one shared core a scope of 100 did 167 rounds while one of 5 did 9.
 - **Tests:** heavy-guards 4 new rows, heavy-queue 1; heavy-guards, heavy-queue, memory-scope, temporary-room, gate-readers and blocking-calls-guard green. No hand mutants.
 - **Repaired after the first look of obj-O3-rev-409:** what quiet groups leave over goes to the busy low ones too, not only to the run; the first formula could be 5.2 points too generous. Now the groups are served one after the other, the quietest for its weight first; one more row.
+
+### 2026-12-28T09:16Z · obj-O3-rev-409 · review → done, instruction 5 and the text of PROTOCOL §14
+- **review: approved**, the code at 11d5413fc and the text at a4edbe852.
+- **The formula.** The first one gave the run what quiet groups leave over, though the busy ones of low weight get their part of it: 26.6 % for an exact 20.0 % with five busy and five quiet groups. Over 200,000 random mixes it was up to 5.2 points too high. The one pass that replaces it agreed with the exact split by weights to 2e-16 over 100,000 mixes; that was run on the reviewer's draft of it, and the committed code was read against that draft.
+- **Read, and right:** niced time is not counted twice; a group that begins, ends or crosses the bound of 20 within the window counts as busy; without a scope nothing counts.
+- **PROTOCOL §14:** a claim goes by the idle share alone, by the coordinator's decision; the queue counts what gives way as well.
+- **Not run by the reviewer:** the test files. The author reports `heavy-guards` 59, `check-plan` with `gates-on-the-repository` 274, and the files of the gate's guards and source-readers 653, all green.
