@@ -13,9 +13,6 @@ human_gate: null
 touches:
   - "packages/drt/src/compare.ts"
   - "packages/cli/test/drt-blind-spots.test.ts"
-  - "tests/nightly-workflow.test.ts"
-  - ".github/workflows/nightly.yml"
-  - ".reports/tsl/nightly/README.md"
   - "packages/drt/test/blind-spots.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
   - "spec/components/009-drt-encoding.md"
@@ -47,7 +44,7 @@ The generator creates each of the seven situations, and the gate finds the S fam
 1. Generate: two arguments (or a field and an argument) that are one object; own keys in another order than the type; fractions, -0, subnormals and values near 2^53; an own key that holds `undefined` against an absent one, where the type allows both; calls of class members; callbacks that write an object they can reach, return a value for `void`, or read further arguments.
 2. Split this into one commit per situation, each with a mutant or an undone fix that only the new cases find.
 3. Count the cases outside the model per situation in the report, so that a new blind spot is seen.
-4. The last nightly report is from 29 November: find why no newer one exists, start it again on the new generator, and let a check fail when the report is older than the limit KPI-GATES gives.
+4. Moved to T-P6-501: the nightly does run, only its report never came back, and KPI-GATES gives no limit for its age.
 5. The reverse defect (measured by T-P6-277): an open record, the one a union of records with no tag maps to, is drawn field by field, so `{ readonly a: string } | { readonly b: string }` gets a value of no member (`{}`, 5 of 400 samples), which no typed caller passes. `"a" in x ? x.a : x.b` counts it as outside the model today; no false divergence was found. Draw one member, then its keys; the TSIR does not say which keys a member has, so read T-P6-298 first.
 
 ## Acceptance criteria
@@ -79,3 +76,6 @@ The generator creates each of the seven situations, and the gate finds the S fam
 - **Instruction 4, measured with `gh run view` before any change: the nightly does run.** Each of the last 16 nights has a run, all red. In the six I opened (2026-12-17, 20, 24, 26, 27, 28) the job `drt` is green; the last one: 1,000,157 cases, 0 divergences, 0 flaky, seed 20261228. Its report is an artifact of the run and nobody brings it into the repository, so `.reports/tsl/drt/nightly.json` is still the one of 2026-11-29.
 - What makes those nights red are the other three jobs. `mutation-liveness`: the runner is stopped on purpose (D-21). `ts-canary`: skipped, it asks for `typescript@typescript@7.1.2 '7.1.2'`; `scripts/ts-canary.sh` builds a wrong name (last night). `lean-canary`: `TsLean.String` does not build on v4.38.0-rc2 (last night).
 - KPI-GATES gives no age limit for the report; instruction 4 assumes one.
+
+### 2026-12-28T11:39Z · obj-O1-rev-401 · plan amendment
+- Instruction 4 is a task of its own, T-P6-501, by the coordinator's word, and its files leave the `touches`. What is left waits for T-P6-484 and T-P6-448.
