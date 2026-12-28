@@ -12,11 +12,15 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/cli/test/report.test.ts"
   - "packages/translate/test/lean-probe-cache.test.ts"
   - "packages/translate/test/support/lean-probe-cache.ts"
   - "packages/translate/test/support/lean-probe.ts"
   - "packages/translate/test/support/unsound-programs.ts"
   - "packages/translate/test/unsound-programs.test.ts"
+  - "scripts/check-report-claims.mjs"
+  - "scripts/check-steps/89-unsound-programs.mjs"
+  - "scripts/check-steps/90-report-claims.mjs"
 kpis: []
 adrs: []
 evidence: []
@@ -55,6 +59,8 @@ ccr: null
 - [ ] No start of the command line with the same arguments twice in `analyze-lean-replay.test.ts`, except where two runs are compared; no row analyses the whole corpus to look at the bench
 - [ ] What each removed start proved is named in the handoff with the row that still proves it
 - [ ] Processor seconds and wall time of both files before and after, on a quiet computer
+- [ ] Two reports of `analyze` over the whole corpus are compared byte for byte once a day, with the real oracle: step 90 does it in the check that reuses nothing, and no other check pays for it
+- [ ] Where the text of the single programs is split: a row with two programs that clash, which only the text of all programs together shows
 - [ ] No limit of time is higher than before
 
 ## Out of scope
