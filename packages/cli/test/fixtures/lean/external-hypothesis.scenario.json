@@ -77,7 +77,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "205e28c9e5debfee6484d23e3c15f5d98361a334643ef8a99f65ad619591ab04"
+        "sha256": "2cab544c66058b72d42108edc16623a2200d44892c6d14d4fda5c562cf01ec5c"
       },
       "result": {
         "exit": 0,

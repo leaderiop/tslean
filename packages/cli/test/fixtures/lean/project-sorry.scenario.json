@@ -81,7 +81,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "4bf2d95e81c832157ff867382ac19346bd9372ae70b840d0df62c450367dc1d6"
+        "sha256": "9da4510d45f51ae6eadf6a4906d30f076dd546de2bb4f99361c0753b30074f7c"
       },
       "result": {
         "exit": 0,
@@ -97,7 +97,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "c01e35b36482c69fd2c3be6aaeaed2ff35cfb83b74b989c1319a2f5d337a9f8c"
+        "sha256": "1bce7d6dccba32a9640c5c703e0544410455546914d3c89a7ab4212da2ec025b"
       },
       "result": {
         "exit": 0,
