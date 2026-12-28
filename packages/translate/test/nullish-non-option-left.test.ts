@@ -32,7 +32,7 @@ type Fn = (...args: unknown[]) => unknown
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"error"`: Lean must NOT produce `.ok` (an ASSUMED assertion is violated, a model failure). `node` is the value
+  /** `"error"`: Lean must fail with `unsupported` (an ASSUMED assertion is violated). `node` is the value
    * Node returns there (it continues past the false assertion). */
   readonly lean?: "error"
   readonly node?: unknown
@@ -79,7 +79,7 @@ function guardFor(row: Row, f: Fn, mod: TsirModule): string {
   const shown = JSON.stringify(row.args, (_k, v) => (v === undefined ? "undefined" : v))
   if (row.lean === "error") {
     expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.node })
-    return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(row.node) ?? "undefined"} (the ASSUMED assertion is violated)\n${endGuard(call, ENDS.modelFails())}`
+    return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(row.node) ?? "undefined"} (the ASSUMED assertion is violated)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
   }
   if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
   return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n${resultGuard(call, outcome.value, fn.result, mod)}`

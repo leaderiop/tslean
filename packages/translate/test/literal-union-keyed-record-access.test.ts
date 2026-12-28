@@ -78,7 +78,7 @@ const ROWS: readonly Row[] = [
 function guardFor(row: Row, generic: ReadonlySet<string>, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
-  if (row.fails) return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(row.node) ?? "undefined"} (the ASSUMED key membership is violated)\n${endGuard(call, ENDS.modelFails())}`
+  if (row.fails) return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(row.node) ?? "undefined"} (the ASSUMED key membership is violated)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
   return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(row.node)}\n${resultGuard(call, row.node, fn.result, mod)}`
 }
 

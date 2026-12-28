@@ -110,7 +110,7 @@ describe("an option of a tagged union narrowed to one variant (T-P6-140)", () =>
 
   it("a narrowing that is wrong is a model failure, never a value", { timeout: 900000 }, async () => {
     const e = await fixture()
-    const failed = (fn: string): string => endGuard(`${fn} (ε := Empty) ${term(B, e.mod.functions.find((f) => f.name === fn)!.params[0]!.type, e)}`, ENDS.modelFails())
+    const failed = (fn: string): string => endGuard(`${fn} (ε := Empty) ${term(B, e.mod.functions.find((f) => f.name === fn)!.params[0]!.type, e)}`, ENDS.modelFails("unsupported"))
     const outcome = await lean(probe(e, [failed("lied"), failed("liedTag")]), { name: "NarrowedNilableVariantLied" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

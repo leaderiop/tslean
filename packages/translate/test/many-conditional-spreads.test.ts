@@ -65,7 +65,7 @@ function guard(mod: TsirModule, name: string, args: readonly unknown[], node: un
     const tag = (node as Record<string, unknown>)[union.tagField]
     return `(.ok (${names.ref(union.id, "union")}.${String(tag)} v)) => v == ${term(node, { k: "ref", decl: union.variants.find((x) => x.tag === tag)!.record }, mod)}`
   }
-  const arm = `| ${node === MODEL_FAILS ? ENDS.modelFails() : node instanceof Thrown ? ENDS.throws(thrownTest(node.value, f.throws, mod)) : `some ${ok()}`}`
+  const arm = `| ${node === MODEL_FAILS ? ENDS.modelFails("unsupported") : node instanceof Thrown ? ENDS.throws(thrownTest(node.value, f.throws, mod)) : `some ${ok()}`}`
   return `-- ${name}(${args.map((x) => JSON.stringify(x)).join(", ")}): ${node === MODEL_FAILS ? "the model fails" : node instanceof Thrown ? "throws" : JSON.stringify(node)}\n#guard (match ${run} with ${arm} | _ => false)`
 }
 

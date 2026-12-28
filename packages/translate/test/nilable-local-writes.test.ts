@@ -109,7 +109,7 @@ function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
   const call = `(${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type, e)).join(" ")})`
-  const expected = row.fails === true ? `| ${ENDS.modelFails()}` : `| some (.ok v) => v == ${term(node, fn.result, e)}`
+  const expected = row.fails === true ? `| ${ENDS.modelFails("nonIntegral")}` : `| some (.ok v) => v == ${term(node, fn.result, e)}`
   return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${shown(node)}\n#guard (match ${call}.run with ${expected} | _ => false)`
 }
 

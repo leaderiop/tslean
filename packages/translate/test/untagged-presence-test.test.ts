@@ -91,7 +91,7 @@ describe("the `in` operator on records with no tag agrees with Node in the real 
   it("a wrong narrowing is a model failure, never a value: the empty record, which the union does not have", { timeout: 900000 }, async () => {
     const e = await fixture()
     const fn = e.mod.functions.find((f) => f.name === "either")!
-    const guard = endGuard(`either (ε := Empty) ${term({}, fn.params[0]!.type, e)}`, ENDS.modelFails())
+    const guard = endGuard(`either (ε := Empty) ${term({}, fn.params[0]!.type, e)}`, ENDS.modelFails("unsupported"))
     const outcome = await lean(probe(e, [guard]), { name: "UntaggedPresenceTestFailure" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

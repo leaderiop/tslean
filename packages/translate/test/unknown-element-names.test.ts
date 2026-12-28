@@ -105,7 +105,7 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
     expect([exports["isUndef"]!(VALUES, 8), exports["isUndef"]!(VALUES, 99), exports["isUndef"]!(VALUES, -1), exports["isUndef"]!(VALUES, 7), exports["str"]!(VALUES, 1)]).toEqual([1, 1, 1, 0, 2])
     const guards = ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))
     // A property the object does not own may be inherited: `getProp` is a model failure, never `undefined`.
-    guards.push(`#guard (match ${callOf({ fn: "property", args: [{ k: 1 }, "toString"] }, e)} with | ${ENDS.modelFails()} | _ => false)`)
+    guards.push(`#guard (match ${callOf({ fn: "property", args: [{ k: 1 }, "toString"] }, e)} with | ${ENDS.modelFails("unsupported")} | _ => false)`)
     const outcome = await lean(probe(e, guards), { name: "UnknownElementNamesProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

@@ -23,7 +23,7 @@ const TSCONFIG = "packages/front/test/fixtures/flag-dependent-types/tsconfig.jso
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"error"`: Lean must NOT produce `.ok` (Node's `undefined` at a type that excludes it is not compared). */
+  /** `"error"`: Lean must fail with `unsupported` (Node's `undefined` at a type that excludes it is not compared). */
   readonly lean?: "error"
 }
 
@@ -79,7 +79,7 @@ function guardFor(row: Row, node: unknown, mod: TsirModule): string {
   const call = `(${row.fn} (ε := Empty) ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : (JSON.stringify(v) ?? "undefined"))
   const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}`
-  if (row.lean === "error") return `${head} (the ASSUMED assertion is violated)\n${endGuard(call, ENDS.modelFails())}`
+  if (row.lean === "error") return `${head} (the ASSUMED assertion is violated)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
   return `${head}\n${resultGuard(call, node, fn.result, mod)}`
 }
 

@@ -27,7 +27,7 @@ interface Row {
   readonly arg: unknown
   /** The second argument (a number). */
   readonly x?: number
-  /** `"error"`: Lean must NOT produce `.ok` (the Node value, `undefined` at a type that excludes it, is not compared). */
+  /** `"error"`: Lean must fail with `unsupported` (the Node value, `undefined` at a type that excludes it, is not compared). */
   readonly lean?: "error"
 }
 
@@ -81,7 +81,7 @@ function guardFor(row: Row, node: unknown, mod: TsirModule): string {
   const call = `(${row.fn} (ε := Empty) ${leanTerm(row.arg, fn.params[0]!.type, mod)}${row.x === undefined ? "" : ` ${num(row.x)}`})`
   const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : (JSON.stringify(v) ?? "undefined"))
   const head = `-- ${row.fn}(${shown(row.arg)}${row.x === undefined ? "" : `, ${shown(row.x)}`}) — Node: ${shown(node)}`
-  if (row.lean === "error") return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
+  if (row.lean === "error") return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
   return `${head}\n${resultGuard(call, node, fn.result, mod)}`
 }
 

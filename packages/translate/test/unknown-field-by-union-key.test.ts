@@ -109,7 +109,7 @@ function guard(e: Emitted, name: string, args: readonly unknown[], node: unknown
 }
 
 /** The model fails: it has no value. */
-const fails = (e: Emitted, name: string, args: readonly unknown[]): string => `-- ${name}(${args.map(shown).join(", ")}) fails\n${endGuard(call(e, name, args), ENDS.modelFails())}`
+const fails = (e: Emitted, name: string, args: readonly unknown[]): string => `-- ${name}(${args.map(shown).join(", ")}) fails\n${endGuard(call(e, name, args), ENDS.modelFails("unsupported"))}`
 
 const rows = (groups: readonly Rows[]): readonly (readonly [string, readonly unknown[]])[] => groups.flatMap(({ fns, args }) => fns.flatMap((fn) => args.map((a) => [fn, a] as const)))
 

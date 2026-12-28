@@ -22,7 +22,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
  * The documented divergence class is "assumed cast violated": where the value is another variant the cast is false,
  * Node continues with that variant's value (reading `.r` of a `Square` gives `undefined`, `NaN` through arithmetic,
  * the `Square` object itself where it is returned), and Lean fails as a model failure. The rows that say
- * `lean: "error"` record Node's outcome beside it and pin that Lean is not `.ok`. */
+ * `lean: "error"` record Node's outcome beside it and pin that Lean fails with `unsupported`. */
 
 const DIR = "packages/translate/test/fixtures/variant-cast"
 const REL = `${DIR}/input.ts`
@@ -32,7 +32,7 @@ type Fn = (...args: unknown[]) => unknown
 interface Row {
   readonly fn: string
   readonly arg: Record<string, unknown> | undefined
-  /** `"error"`: Lean must NOT produce `.ok` (the ASSUMED cast is violated, a model failure). */
+  /** `"error"`: Lean must fail with `unsupported` (the ASSUMED cast is violated). */
   readonly lean?: "error"
   /** Node's outcome where the cast is violated: a throw, `undefined`, `NaN`, the wrong variant's value itself, or the
    * number the wrong variant's field of the same name holds. */
@@ -93,7 +93,7 @@ function guardFor(row: Row, f: Fn, mod: TsirModule): string {
     else if (row.node === "wrong") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.arg })
     else if (typeof row.node === "number") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.node })
     else expect(Number.isNaN((outcome as { value: number }).value), `${row.fn}(${shown})`).toBe(true)
-    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n${endGuard(call, ENDS.modelFails())}`
+    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
   }
   if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
   return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n${resultGuard(call, outcome.value, fn.result, mod)}`

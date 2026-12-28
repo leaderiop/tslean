@@ -112,7 +112,7 @@ function guardFor(row: Row, node: { readonly value: unknown } | { readonly throw
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = defOf(e.text, row.fn).includes("{ε : Type}") ? "(ε := Empty) " : ""
   const call = `(${row.fn === "at" ? "«at»" : row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type, e)).join(" ")})`
-  const expected = row.fails === true ? "| some (.error (.model _)) => true" : "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, e.mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result, e)}`
+  const expected = row.fails === true ? `| ${ENDS.modelFails("unsupported")}` : "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, e.mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result, e)}`
   return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${"thrown" in node ? "throws" : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
 }
 
