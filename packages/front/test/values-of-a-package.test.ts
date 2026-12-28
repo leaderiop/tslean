@@ -19,6 +19,8 @@ export const mapValues = (o, k) => Object.fromEntries(Object.entries(o).map(([na
 let kept
 export const register = (v) => { kept = v }
 export const last = () => kept
+export let size = 5
+export const setSize = (v) => { size = v }
 export const make = () => { const xs = []; return { add(v) { xs.push(v); return this }, take: () => xs.pop(), each(f) { for (const x of xs) f(x) } } }
 export const ref = (value) => ({ value, more: value })
 export const identity = (v) => v
@@ -60,6 +62,8 @@ export declare const anew: (o: Tool, k: string) => Tool
 export declare const mapValues: <T extends object>(o: T, k: string) => T
 export declare const register: (v: unknown) => void
 export declare const last: () => Fn
+export declare const size = 5
+export declare const setSize: (v: unknown) => void
 export declare const make: () => Bag
 export declare const ref: (v: unknown) => Ref
 export declare const identity: <A>(v: A) => A
@@ -475,6 +479,8 @@ const write = (name: string, files: Readonly<Record<string, string>>): string =>
 
 const ROWS = [
   ...Object.entries(ATTACKS).map(([name, body]) => ({ name: `an attack: ${name}`, files: { "a.ts": program(body) }, node: 2 })),
+  // The declaration says 5, and that is a type.
+  { name: "an attack: a text in what the package declares as a number", files: { "a.ts": program(`pkg.register(${F}); pkg.setSize(code); f = pkg.last()(size)`, 'import * as pkg from "pkg"\nimport { size } from "pkg"') }, node: 2 },
   ...Object.entries(NO_PACKAGE).map(([name, { text, others }]) => ({ name: `no package: ${name}`, files: { "a.ts": text, ...others }, node: 2 })),
   ...Object.entries(HARMLESS).map(([name, body]) => ({ name: `harmless: ${name}`, files: { "a.ts": program(body) }, node: 1 })),
   // What a package declares for all files (`@types/node`) is no word of the project.

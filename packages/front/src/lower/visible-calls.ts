@@ -20,7 +20,6 @@ export interface CallFacts {
   readonly stringKeys: (key: Node) => readonly string[] | undefined
   readonly isSymbolOfTheLibrary: (key: Node) => boolean
   readonly isGlobal: (name: Node) => boolean
-  readonly inProgram: (declaration: Node) => boolean
   /** The installed package that declares what the name is an import of. */
   readonly packageOf: (name: Node) => string | undefined
   /** The packages that declare, in part too, the value that the name is an import of. */
@@ -301,7 +300,6 @@ export class VisibleCalls {
   }
 
   private declaresValueOfPackage(declaration: Node): boolean {
-    if (!this.facts.inProgram(declaration)) return false
     const { initializer } = declaration as unknown as Named
     if (declaration.kind === SyntaxKind.VariableDeclaration) return initializer !== undefined && declaration.parent?.kind === SyntaxKind.VariableDeclarationList && bindingKind(declaration.parent) === "const" && this.madeByPackage(initializer)
     if (declaration.kind === SyntaxKind.ClassDeclaration) return baseOf(declaration).some((base) => this.madeByPackage(base))
@@ -346,7 +344,7 @@ export class VisibleCalls {
     const declarations = this.facts.declarationsAt(name)
     const verdict = declarations.length > 0 && declarations.every((declaration) => {
       const { initializer } = declaration as unknown as Named
-      return this.facts.inProgram(declaration) && declaration.kind === SyntaxKind.VariableDeclaration && initializer !== undefined && declaration.parent?.kind === SyntaxKind.VariableDeclarationList && bindingKind(declaration.parent) === "const" && this.isNoText(initializer, false)
+      return declaration.kind === SyntaxKind.VariableDeclaration && initializer !== undefined && declaration.parent?.kind === SyntaxKind.VariableDeclarationList && bindingKind(declaration.parent) === "const" && this.isNoText(initializer, false)
     })
     this.plain.set(name, verdict)
     return verdict
@@ -455,12 +453,12 @@ export class VisibleCalls {
       || (declaration.kind === SyntaxKind.VariableDeclaration && bindingKind(declaration.parent!) === "const" && isGivenByYield((declaration as unknown as Named).initializer)))
   }
 
-  /** The library, a package, a namespace. */
+  /** The library, a file or a namespace. */
   private isNoData(owner: Node): boolean {
     if (owner.kind === SyntaxKind.PropertyAccessExpression) return this.isNoData(strip((owner as unknown as { readonly expression: Node }).expression))
     if (owner.kind !== SyntaxKind.Identifier) return false
     if (this.facts.isGlobal(owner)) return true
-    return this.facts.declarationsAt(owner).every((declaration) => declaration.kind === SyntaxKind.SourceFile || declaration.kind === SyntaxKind.ModuleDeclaration || !this.facts.inProgram(declaration))
+    return this.facts.declarationsAt(owner).every((declaration) => declaration.kind === SyntaxKind.SourceFile || declaration.kind === SyntaxKind.ModuleDeclaration)
   }
 
   private nameTraced(name: Node): boolean {

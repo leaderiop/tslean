@@ -2634,7 +2634,6 @@ class ModuleInitAnalysis {
       stringKeys: (key) => this.stringKeys(key),
       isSymbolOfTheLibrary: (key) => this.isSymbolOfTheLibrary(key),
       isGlobal: (name) => this.isGlobal(name),
-      inProgram: (declaration) => this.programFile(declaration),
       packageOf: (name) => {
         const packages = this.packagesOf(name)
         // The project declares it, in part too: `declare module`.
