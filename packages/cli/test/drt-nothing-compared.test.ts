@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { DRT_REPORT_FORMAT, mergeReports, modulesNotCompared } from "@ts-lean/drt"
@@ -77,6 +77,8 @@ describe("the verdict of a run says how much it compared", () => {
     try {
       expect(await runDrtCommand(["--root", REPO, "--no-build", "--only", only, "--out", out])).toBe(code)
       const said = log.mock.calls.join("\n")
+      // It says that the oracle may be older than the Lean text, in each run that takes one (T-P6-459).
+      expect(said.includes("drt: --no-build: .lake/build/bin/tsl-oracle is taken as it was last built")).toBe(verdict !== null)
       if (words !== null) expect(said).toContain(`drt: ${words}`)
       expect(said).not.toMatch(/PASS|NOTHING TO COMPARE/)
       expect(verdict === null ? readdirSync(out) : JSON.parse(readFileSync(join(out, "pr.json"), "utf8")).verdict).toEqual(verdict ?? [])
@@ -84,6 +86,24 @@ describe("the verdict of a run says how much it compared", () => {
       log.mockRestore()
       err.mockRestore()
       rmSync(out, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  it("the modules of the corpus outside `apps/` are named (T-P6-459)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-outside-"))
+    const golden = join(REPO, "fixtures/golden/tsir")
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const manifest = JSON.parse(readFileSync(join(golden, "manifest.json"), "utf8"))
+      writeFileSync(join(dir, "lib__permission-support.tsir.json"), readFileSync(join(golden, "apps__permission-support.tsir.json"), "utf8").replaceAll("apps/", "lib/"))
+      writeFileSync(join(dir, "manifest.json"), `${JSON.stringify({ ...manifest, modules: ["lib/permission-support.ts"], refused: [], typeSpans: [], realmReliances: [], schemaDomains: [] }, null, 2)}\n`)
+      expect([await runDrtCommand(["--root", REPO, "--tsir", dir, "--no-build", "--out", join(dir, "out")]), err.mock.calls.join()]).toEqual([2, "drt: --only matches no declaration"])
+      expect(log.mock.calls.join("\n")).toBe("drt: NOT COMPARED: 1 module outside `apps/`: lib/permission-support.ts")
+    } finally {
+      log.mockRestore()
+      err.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
     }
   }, 60_000)
 

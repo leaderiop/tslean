@@ -113,7 +113,18 @@ information and never changes a verdict.
 - If an oracle cannot be built (no toolchain, the wrong Lean version, a
   program the translator refuses, a Lean error in the generated code), every
   Lean side that needed it is `skipped: "oracle unavailable: <first
-  error>"` and the run goes on (exit 0, verdicts unchanged). A scratch
+  error>"` and the run goes on (exit 0, verdicts unchanged). So exit 0 does
+  not say that Lean was compared; the terminal does, after the results:
+  `analyze: Lean was compared on N counterexamples: A agreed, D did not`, or
+  `analyze: LEAN WAS NOT COMPARED on M of N counterexamples` with one line per
+  cause (how many, which functions, why, what to do), the same for the bench,
+  and `analyze: NOT ANALYZED` with what the front end refused, and with the
+  corpus's modules outside `apps/`. A translator that stops on the program is a
+  fault of ts-lean: `analyze` says `INTERNAL ERROR OF TS-LEAN` with the
+  functions it then read from the TSIR alone, and records it as
+  `summary.translatorFailure`; `verify` and `drt` fail. `ts-lean report`
+  prints the same lines from the `--smt` document, before its verdict, which
+  does not depend on them. A scratch
   directory never appears in the report (it reads `<workspace>` or
   `<bench>`).
 - **The build is bounded.** Each `lake` call of an oracle build (the version

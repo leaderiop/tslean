@@ -9,6 +9,7 @@ import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZon
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
+import { outsideScopeLines } from "../lean-comparison.ts"
 import { CORPUS } from "../pipeline/layout.ts"
 import { installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
@@ -276,6 +277,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   try {
     const goldens = readTsirGoldens(resolve(root, args.tsir))
     modules = goldens.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
+    if (args.shard === null) for (const line of outsideScopeLines("drt", "NOT COMPARED", CORPUS.scopePrefix, goldens.modules.filter((m) => !modules.includes(m)).map((m) => m.path))) console.log(line)
     schemaDomains = goldens.manifest.schemaDomains ?? []
     refusedByFrontEnd = goldens.manifest.refused.map((r) => r.decl).filter((id) => id.startsWith(`v:${CORPUS.scopePrefix}`))
   } catch (error) {
@@ -335,7 +337,10 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
         return 2
       }
       oracle = built.command
-    } else oracle = join(root, ".lake/build/bin/tsl-oracle")
+    } else {
+      oracle = join(root, ".lake/build/bin/tsl-oracle")
+      if (args.shard === null) console.log("drt: --no-build: .lake/build/bin/tsl-oracle is taken as it was last built; if the Lean text changed since, this run compares the older one")
+    }
   }
   // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
   const functions = await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot))

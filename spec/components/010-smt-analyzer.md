@@ -460,5 +460,15 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   oracle) and are not counted in `leanSkipped` or `leanOutcomes`. The
   report holds no time (the one-time oracle builds go to the timings file, as
   `oracleBuildMs` and `bench.oracleBuildMs`, outside every function's and
-  entry's `ms`) and stays byte-identical across runs. stdout prints one line
+  entry's `ms`) and stays byte-identical across runs. **What was left out is on
+  the terminal (T-P6-459).** After the rows, stdout says on how many replayed
+  counterexamples Lean was compared (`agree` or `diverge`), and for the others,
+  one line per cause, how many, of which functions, why and what to do; the
+  bench has lines of its own, and what the front end refused is named as not
+  analyzed, as are the corpus's modules outside `apps/`. A translator that
+  throws on the program is a fault of ts-lean: the run goes on with functions
+  read from the TSIR alone, says so with their names, and the report has
+  `summary.translatorFailure` (`message`, `functions`), a key that is absent
+  otherwise. `ts-lean report` prints the same lines from the `--smt` document.
+  The exit code does not depend on them. stdout prints one line
   per finding under its row (`  fault: <message>` for a fault).

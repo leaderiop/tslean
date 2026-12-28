@@ -981,9 +981,12 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
   if (args.digest !== undefined) writeReport(resolve(args.digest), reportDigest(text))
   const counted = reportDeclarations(evidence.manifest, report.declarations as readonly DeclRow[])
   console.log(textSummary(report, args.gate, tslC3(counted), realmReliance(counted, evidence.manifest.realmReliances)))
-  if (target.layout === CORPUS.layout) {
-    const stale = staleComparison(DRT_EVIDENCE, readJson(join(root, DRT_EVIDENCE)), new Map(evidence.modules.map((m) => [m.path as string, moduleHash(m)])))
-    if (stale !== null) console.log(stale)
+  if (target.layout !== CORPUS.layout) console.log("verify: NOT COMPARED WITH NODE: this command never runs the program, so what is proven holds of its Lean model only. `ts-lean analyze --project <tsconfig>` runs the counterexamples it finds on both sides")
+  else {
+    const compared = readJson(join(root, DRT_EVIDENCE))
+    const stale = staleComparison(DRT_EVIDENCE, compared, new Map(evidence.modules.map((m) => [m.path as string, moduleHash(m)])))
+    if (compared === null) console.log(`verify: NOT COMPARED WITH NODE: ${DRT_EVIDENCE} is missing or cannot be read, so no function counts as compared. \`ts-lean drt --profile pr\` writes it`)
+    else if (stale !== null) console.log(stale)
   }
   console.log(`verify: report ${args.report}${args.digest === undefined ? "" : `, digest ${args.digest}`}`)
   return { code: report.verdict === "pass" ? 0 : 1, report }

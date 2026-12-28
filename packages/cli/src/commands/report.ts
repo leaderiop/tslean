@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { toCanonicalJson } from "@ts-lean/tsir"
 import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, NOT_COMPARED_BOUNDARY, combineClaims, claimInvariants, excessiveDepth, oversizedArray, unsupportedDocument } from "../claims.ts"
+import { leanComparisonLines, translatorFailureLines, type TranslatorFailure } from "../lean-comparison.ts"
 import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, VerifyReportView } from "../claims.ts"
 
 /** `ts-lean report` (T-CLAIM-05, D-08 Decisions 3, 6, 7, 8; EL-COMP-013 §7): the combined per-property claims
@@ -13,6 +14,12 @@ import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, Ve
  * Exit codes: 0 the combined verdict is pass; 1 it is fail (the document is still written) or the report's own
  * self-check found a violation (an internal error: nothing is written); 2 usage, an unreadable input or a
  * document of the wrong format. */
+
+/** `summary.translatorFailure` of an smt document, which no check of the document has seen: only one of the right form. */
+function translatorFailureOf(smt: object): TranslatorFailure | undefined {
+  const found = (smt as { readonly summary?: { readonly translatorFailure?: Partial<TranslatorFailure> } }).summary?.translatorFailure
+  return typeof found?.message === "string" && Array.isArray(found.functions) ? { message: found.message, functions: found.functions.map(String) } : undefined
+}
 
 export interface ReportArgs {
   verify: string
@@ -133,6 +140,7 @@ export async function runReport(argv: readonly string[], combine: typeof combine
     return 0
   }
   let doc: ClaimsDocument
+  let inLean: readonly string[]
   try {
     const verify = readJson("--verify", args.verify)
     const smt = readJson("--smt", args.smt)
@@ -150,6 +158,10 @@ export async function runReport(argv: readonly string[], combine: typeof combine
       drt: { format: d.format, sha256: drt.sha, profile: String(d.profile), seed: d.seed, verdict: String(d.verdict), modules: Array.isArray(d.modules) ? d.modules : [] },
       divergences: div === null ? null : { sha256: div.sha },
     }
+    inLean = [
+      ...leanComparisonLines("report", (Array.isArray(s.functions) ? s.functions : []).flatMap((r) => (r.lean === undefined ? [] : [{ at: `${r.module} ${r.fn}`, lean: r.lean }]))),
+      ...translatorFailureLines("report", translatorFailureOf(s)),
+    ]
     doc = combine(v, s, d, div === null ? null : div.doc, inputs)
   } catch (e) {
     if (e instanceof InputError) {
@@ -166,7 +178,9 @@ export async function runReport(argv: readonly string[], combine: typeof combine
   }
   mkdirSync(dirname(resolve(args.out)), { recursive: true })
   writeFileSync(resolve(args.out), toCanonicalJson(doc))
-  for (const line of renderSummary(doc)) console.log(line)
+  // Before the verdict, which does not depend on it: what the `--smt` run left out is in no level (T-RUN-03).
+  const summary = renderSummary(doc)
+  for (const line of [...summary.slice(0, -1), ...inLean, ...summary.slice(-1)]) console.log(line)
   console.log(`report: written to ${args.out}`)
   return doc.verdict === "pass" ? 0 : 1
 }

@@ -26,6 +26,8 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     for (const s of ["extract", "translate", "build", "audit", "theorems"]) expect(r.stdout).toMatch(new RegExp(`verify: ${s}: pass`))
     expect(r.stdout).toContain("lake build TsLeanProject: ok")
     expect(r.stdout).toContain("check-lean-axioms TsLeanProject: clean")
+    // `pass` is of the Lean model alone, and the terminal says so (T-P6-459).
+    expect(r.stdout).toMatch(/^verify: NOT COMPARED WITH NODE: this command never runs the program/m)
     // T-P6-33 (H-15): verify prints TSL-C3 counted the census's way, end to end.
     expect(r.stdout).toContain("verify: TSL-C3 (H-15): 2/2 declarations end to end (100.00 %)")
     const text = readFileSync(join(out, "a.json"), "utf8")

@@ -57,6 +57,18 @@ describe("ts-lean report", () => {
     expect(decl(doc, "v:b.ts#h").fidelity.headline.level).toBe("untested")
     expect(doc.summary).toMatchObject({ PROVEN: 1, BOUNDED: 1, TESTED: 1, REFUTED: 2, unconfirmed: 1, untested: 1, ASSUMED: 1 })
     expect(out.join("\n")).toContain("report: FAIL: v:b.ts#h: spec is REFUTED")
+    // The verdict does not depend on it, so it is said beside it (T-P6-459).
+    const head = out.findIndex((l) => l.startsWith("report: LEAN WAS NOT COMPARED on 2 of 2 counterexamples."))
+    expect(out[head + 1]).toContain("2 (a.ts g, b.ts h): it was switched off")
+    expect(out[head + 2]).toMatch(/^report: verdict /)
+    // A translator that threw in `analyze` is said here too; anything else in its place is not.
+    for (const [translatorFailure, said] of [[{ message: "boom", functions: ["a.ts g"] }, true], ["x", false], [{ message: "boom" }, false]] as const) {
+      out.length = 0
+      w.smt.summary.translatorFailure = translatorFailure
+      expect(await report(w)).toBe(1)
+      expect(out.some((l) => l.startsWith("report: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: boom."))).toBe(said)
+    }
+    delete w.smt.summary.translatorFailure
     expect(gate.checkClaims(doc).length).toBeGreaterThan(0)
   })
   it("a stale smt module (hash differs): the verdict fails (exit 1) and stale lists it", async () => {

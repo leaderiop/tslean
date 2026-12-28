@@ -12,6 +12,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
+import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirLines, translatorFailureLines, type ReplayedInLean } from "../lean-comparison.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import type { CliExtractResult } from "../pipeline/extract.ts"
@@ -187,7 +188,9 @@ A translation divergence carries the tsl-value/0 request line and a
 finding. A Lean side is skipped, with its reason, when the function has no
 oracle entry, an argument has no tsl-value/0 form (a bigint), the oracle is
 unavailable (the toolchain or the build, with the first error, or an
-executable that cannot be started) or replay is off; \`diverge\` holds exactly
+executable that cannot be started) or replay is off. stdout says after the
+results on how many counterexamples Lean was compared, and why not and what to
+do for the others: exit 0 is no sign that Lean was compared; \`diverge\` holds exactly
 when the row has a translation-divergence finding (a TS timeout against a
 Lean value is \`outside\`). \`replayStatus\` (ok | thrown | outside | failed | timeout) is the TS
 side of the replay, the only thing to branch on; \`faults\` lists the
@@ -808,8 +811,8 @@ export async function runAnalyze(
   }
 }
 
-/** What the run asks of an extraction: the program. */
-type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program">>
+/** What the run asks of an extraction: the program, and what of it the front end refused. */
+type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
 
 interface AnalyzeRun {
   readonly report: Record<string, unknown>
@@ -839,7 +842,7 @@ async function analyzeRun(
   // (TSL-E001) or a missing `strict` (TSL-E002) before anything is lowered
   // (ADR-EL-006): a `ProjectRefused` escapes unchanged (B2), everything else
   // is still wrapped as a generic "project refused" error.
-  const { program } = await (async () => {
+  const { program, outcomes = [] } = await (async () => {
     try {
       return await extract(tsconfig, repoRoot)
     } catch (error) {
@@ -854,6 +857,7 @@ async function analyzeRun(
     specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
   }
   let bench: Record<string, unknown> | undefined
+  let benchLean: readonly string[] = []
   let benchTimings: { readonly entries: ReadonlyArray<{ readonly bug: string; readonly ms: number }>; readonly confirmedCount: number; readonly medianMs: number | null; readonly oracleBuildMs?: number; readonly target: string } | undefined
 
   // The replay environment (D-06 Decisions 5 and 6). Every analyzed function has the oracle table of its program
@@ -869,11 +873,15 @@ async function analyzeRun(
   const inProgram = new Set<TsirModule>(program.modules)
   const benchEntries = args.bench ? benchSet() : []
   const benchModule = benchEntries.length === 0 ? undefined : { ...benchEntries[0]!.tsir, functions: benchEntries.flatMap((e) => e.tsir.functions) }
+  // The translator refuses a declaration by name; that it throws on the program is a fault of ts-lean. The replay goes on, and the run says so.
+  let translatorStopped: string | undefined
+  const readFromTsir = new Set<string>()
   const tableFor = (scope: readonly TsirModule[]): ReadonlyMap<string, DrtFunction> => {
     try {
       return new Map(corpusFunctions(scope, repoRoot).functions.map((f) => [f.key, f] as const))
-    } catch {
-      // A program the translator cannot read gives no table: every function is derived from its TSIR.
+    } catch (error) {
+      // No table: every function is derived from its TSIR.
+      translatorStopped = error instanceof Error ? error.message : String(error)
       return new Map()
     }
   }
@@ -924,7 +932,11 @@ async function analyzeRun(
     codec: valueCodec(programTypeTable(program.modules)),
     leanReplay: args.leanReplay,
     scope: (request) => (inProgram.has(request.module) ? "program" : "bench"),
-    functions: (fnId, request) => (inProgram.has(request.module) ? tableOf() : benchTableOf()).get(fnId),
+    functions: (fnId, request) => {
+      const found = (inProgram.has(request.module) ? tableOf() : benchTableOf()).get(fnId)
+      if (found === undefined) readFromTsir.add(`${request.module.path} ${request.fn.name}`)
+      return found
+    },
     oracle: (scope) => {
       if (args.oracle !== undefined) {
         // A path that does not exist is reported up front the way a spawn failure is (a skip with its cause, not a Lean crash).
@@ -940,11 +952,15 @@ async function analyzeRun(
   const target = openTarget(env)
   guard.onInterrupt(() => target.close())
   const analyzedModules: TsirModule[] = []
+  const notInScope: string[] = []
   try {
     for (const mod of program.modules) {
       // Default corpus scope: the apps fixtures. An explicit --project
       // analyzes everything it contains.
-      if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) continue
+      if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) {
+        notInScope.push(mod.path)
+        continue
+      }
       const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding)
       analyzedModules.push(mod)
       pushAll(rows, analyzed.rows)
@@ -952,6 +968,7 @@ async function analyzeRun(
     }
 
     if (args.bench) {
+      const inLean: ReplayedInLean[] = []
       const entries: Array<{ bug: string; fn: string; label: AnsweredQuery; ms: number }> = []
       // Replay needs the real TypeScript: each seeded function is written to a
       // scratch module (a missing module once "confirmed" every bench entry:
@@ -984,6 +1001,7 @@ async function analyzeRun(
             const unknown = judgeSpec([{ query: "spec", tier: "unknown", reason: error instanceof Error ? error.message : String(error) }])
             label = unanswered(unknown)
           }
+          if (label.replay !== undefined) inLean.push({ at: tsir.functions[0]!.name, lean: label.replay.lean })
           // The entry's time is its replay: the one-time oracle build (lazy, so inside the first entry that reached Lean) is not part of it.
           entries.push({ bug, fn: tsir.functions[0]!.name, label: redactBenchLabel(label), ms: Math.max(0, Number(process.hrtime.bigint() - started) / 1e6 - (spentBuilding - buildingBefore)) })
         }
@@ -1007,6 +1025,7 @@ async function analyzeRun(
         })),
         confirmedCount: confirmed.length,
       }
+      benchLean = leanComparisonLines("analyze: bench", inLean)
       benchTimings = {
         entries: entries.map(({ bug, ms }) => ({ bug, ms })),
         confirmedCount: confirmed.length,
@@ -1035,6 +1054,7 @@ async function analyzeRun(
     const lean = r.replay!.lean
     if (lean.k === "outside") outsideBy.set(lean.reason, (outsideBy.get(lean.reason) ?? 0) + 1)
   }
+  const translatorFailure = translatorStopped === undefined ? undefined : { message: translatorStopped, functions: [...readFromTsir].sort() }
   const statusCount = (status: ReplayStatus): number => replayed.filter((r) => r.replay!.status === status).length
   const summary = {
     functions: perFunction.length,
@@ -1051,6 +1071,8 @@ async function analyzeRun(
     // visible as `outside` beside `agree`), and the `outside` rows by reason (a crash, a timeout, a Lean `fail`).
     leanOutcomes: { agree: leanCount("agree"), diverge: leanCount("diverge"), outside: leanCount("outside"), harness: leanCount("harness"), skipped: leanCount("skipped") },
     leanOutside: Object.fromEntries([...outsideBy].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    // Only when the translator threw on the program: a fault of ts-lean.
+    ...(translatorFailure === undefined ? {} : { translatorFailure }),
     replayOutside: statusCount("outside"),
     replayFailed: statusCount("failed"),
     replayTimeout: statusCount("timeout"),
@@ -1079,6 +1101,8 @@ async function analyzeRun(
     functions: perFunction.map((f) => ({ module: f.module, fn: f.fn, ms: f.ms })),
     ...(benchTimings === undefined ? {} : { bench: benchTimings }),
   }
+  // Functions and constants (`v:`): a refused type is no function that this command would have looked at.
+  const refused = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith(corpusMode ? `v:${CORPUS.scopePrefix}` : "v:")).map((o) => o.decl.slice(2).replace("#", " "))
   const boundedShare = summary.functions === 0 ? 0 : Math.round((summary.bounded / summary.functions) * 100)
   const stdout = [
     `analyze: ${summary.functions} functions — ${summary.refuted} REFUTED, ${summary.bounded} BOUNDED, ${summary.unconfirmed} unconfirmed, ${summary.unknown} unknown (${totalMs} ms)`,
@@ -1086,6 +1110,12 @@ async function analyzeRun(
     // TypeScript did (T-PS-20).
     // Then one line per finding of that row (a fault is `  fault: <message>`).
     ...rows.filter((r) => r.judgement.level === "REFUTED" || r.judgement.level === "unconfirmed").flatMap((r) => [counterexampleLine(r), ...findingLines(r)]),
+    // Beside the results, and before the shares: what these results leave out.
+    ...leanComparisonLines("analyze", replayed.map((r) => ({ at: `${r.module} ${r.fn}`, lean: r.replay!.lean }))),
+    ...benchLean,
+    ...(translatorFailure === undefined ? readFromTsirLines("analyze", [...readFromTsir].sort()) : translatorFailureLines("analyze", translatorFailure)),
+    ...outsideScopeLines("analyze", "NOT ANALYZED", CORPUS.scopePrefix, notInScope),
+    ...notAnalyzedLines(refused),
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
     `TSL-S8 unconfirmed counterexamples: ${summary.queries.unconfirmed} of ${summary.queries.total} answered queries`,
     ...specDiagnostics.map((d) => `spec annotation: ${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`),

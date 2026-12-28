@@ -767,7 +767,9 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
       }
     }
     const fixture = join(import.meta.dirname, "fixtures/analyze-bigint/tsconfig.json")
-    const { report } = await runAnalyze({ bench: true, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, project: fixture }, counting, extract)
+    const { report, stdout } = await runAnalyze({ bench: true, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, project: fixture }, counting, extract)
+    // The seeded functions of the bench have a count of their own (T-P6-459).
+    expect(stdout).toMatch(/^analyze: bench: .*(counterexample|Lean)/m)
     expect(opened).toBe(1)
     expect(closed).toBe(1)
     // The project's own module (f, with the bigint parameter) and the four bench modules went through the same target.
@@ -831,6 +833,35 @@ describe("replayStatus: the TS side of every replay, machine-readable (T-RUN-03,
       expect([summary["replayOutside"], summary["replayFailed"], summary["replayTimeout"]]).toEqual([status === "outside" ? 2 : 0, status === "failed" ? 2 : 0, status === "timeout" ? 2 : 0])
     })
   }
+
+  it.each([
+    // No program is known that makes the translator throw: a record without a name does.
+    ["the translator throws: a fault of ts-lean, named with the functions it touched, and in the report", { path: "z.ts", types: [{ k: "record" }], functions: [], constants: [], externals: [], assumptions: [] }, /^analyze: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: .+\. This is a fault of ts-lean, .* 1 function was read from the TSIR alone, .*: \S+ wrong$/m, true],
+    ["the translator refuses the program as a whole: said, and no fault of ts-lean", { path: "TsLean.ts", types: [], functions: [], constants: [], externals: [], assumptions: [] }, /^analyze: THE TRANSLATOR REFUSED THE WHOLE PROGRAM, .* 1 function was read from the TSIR alone: \S+ wrong\./m, false],
+    ["neither", null, null, false],
+  ])("%s (T-P6-459)", { timeout: 60000 }, async (_, extra, line, inReport) => {
+    const { report, stdout } = await runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, (env) => openReplayTarget({ ...env, oracle: () => ({ unavailable: "oracle unavailable: none here" }) }), async (tsconfig, dir) => {
+      const extracted = await extract(tsconfig, dir)
+      return extra === null ? extracted : { ...extracted, program: { ...extracted.program, modules: [...extracted.program.modules, extra as unknown as TsirModule] } }
+    })
+    if (line === null) expect(stdout).not.toMatch(/TRANSLATOR|INTERNAL/i)
+    else expect(stdout).toMatch(line)
+    const failure = (report["summary"] as { translatorFailure?: { functions: string[] } }).translatorFailure
+    expect(failure?.functions.map((f) => f.split(" ")[1])).toEqual(inReport ? ["wrong"] : undefined)
+  })
+
+  it("on the corpus, the modules outside `apps/` are named as not analyzed (T-P6-459)", async () => {
+    const empty = (path: string): TsirModule => ({ path, types: [], functions: [], constants: [], externals: [], assumptions: [] }) as unknown as TsirModule
+    const args = { ...BASE_ARGS }
+    delete (args as { project?: string }).project
+    const { stdout } = await runAnalyze(args, scripted({ k: "returned", value: 0 }), async () => {
+      const extracted = await extract(join(LEAN_FIXTURE, "tsconfig.json"), LEAN_FIXTURE)
+      return { ...extracted, program: { ...extracted.program, modules: ["apps/a.ts", "lib/b.ts", "lib/c.ts"].map(empty) }, outcomes: ["v:apps/a.ts#y", "v:lib/b.ts#z"].map((decl) => ({ decl, status: "refused" })) } as never
+    })
+    // A refused function of a module that is not analyzed at all is not named a second time.
+    expect(stdout).toContain("analyze: NOT ANALYZED: the front end refused 1 function or constant: apps/a.ts y.")
+    expect(stdout).toContain("\nanalyze: NOT ANALYZED: 2 modules outside `apps/`: lib/b.ts, lib/c.ts\n")
+  })
 
   it("`replayStatus` is independent of `lean`: a Lean side that is `outside` does not make the TS replay outside", () => {
     const v = replayedRow(

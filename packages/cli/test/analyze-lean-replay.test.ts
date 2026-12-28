@@ -136,6 +136,8 @@ describe("analyze --oracle <fake>: a translation divergence is a finding, never 
     const lines = r.stdout.split("\n").filter((l) => l.includes("translation divergence"))
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain("[ok/ok]")
+    expect(r.stdout).toContain("\nanalyze: Lean was compared on 2 counterexamples: 1 agreed, 1 did not\n")
+    expect(r.stdout).not.toContain("NOT ANALYZED")
     expect(lines[0]).toContain("pnpm ts-lean drt --only v:src/m.ts#wrong")
     expect(lines[0]).toContain('request {"fn":"v:src/m.ts#wrong","args":[{"int":"3"}]}')
     // The REFUTED line itself is unchanged: the finding is a line under it.
@@ -164,6 +166,12 @@ describe("an oracle that never ran is a skip with its cause; one that ran and di
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) expect(row.lean).toEqual({ k: "skipped", reason: "oracle unavailable: oracle could not start: /does/not/exist: no such file" })
     expect(r.report.summary).toMatchObject({ leanSkipped: { "oracle unavailable": rows.length }, leanOutcomes: { outside: 0, skipped: rows.length }, translationDivergences: 0 })
+    // Exit 0 is no sign that Lean was compared: the terminal says so, after the results (T-P6-459).
+    const lines = r.stdout.split("\n")
+    const head = lines.findIndex((l) => l.startsWith(`analyze: LEAN WAS NOT COMPARED on ${rows.length} of ${rows.length} counterexamples.`))
+    expect(head).toBeGreaterThan(lines.findLastIndex((l) => l.includes(" REFUTED ")))
+    expect(lines[head + 1]).toContain("oracle could not start: /does/not/exist: no such file. To compare them, ")
+    expect(off.stdout).toContain("it was switched off")
     expect(strip(r.report.functions)).toEqual(strip(off.report.functions))
   })
 
@@ -344,6 +352,7 @@ describe("the oracle of --project and --bench is built from the analyzed program
     for (const row of rows) expect(row.lean).toEqual({ k: "skipped", reason: "oracle unavailable: lake build tsl-oracle failed (exit 1): - error: <workspace>/TsLeanProject/Oracle.lean: boom" })
     const bench = (r.report as unknown as { bench: { entries: Array<{ bug: string; verdict: string; lean: { k: string; reason?: string } }> } }).bench
     expect(bench.entries).toHaveLength(4)
+    expect(r.stdout).toContain("\nanalyze: bench: LEAN WAS NOT COMPARED on 4 of 4 counterexamples.")
     for (const entry of bench.entries) {
       expect(entry.verdict).toBe("REFUTED")
       expect(entry.lean).toEqual({ k: "skipped", reason: "oracle unavailable: lake build tsl-oracle failed (exit 1): - error: <workspace>/TsLeanProject/Oracle.lean: boom" })
