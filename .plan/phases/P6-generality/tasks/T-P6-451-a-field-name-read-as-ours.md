@@ -15,7 +15,7 @@ touches:
   - "packages/tsir/test/flows.test.ts"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/names-in-paths.test.ts"
-  - "packages/front/test/fixtures/names-in-paths/**"
+  - "packages/front/test/support/extracted-types.ts"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/007-ownership-tier1.md"
