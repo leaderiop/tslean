@@ -3,6 +3,7 @@
 import { farOff } from "./elsewhere.ts"
 
 type F = (n: number) => number
+type Maybe = F | undefined
 interface Opt { readonly v: number; readonly z?: number }
 
 const direct: F | undefined = (n) => n + 1
@@ -11,6 +12,8 @@ const either: F | null | undefined = (n) => n + 3
 const written: F | undefined = function (n) { return n + 4 }
 const inParentheses: F | undefined = ((n) => n + 5)
 const block: F | undefined = (n) => { const m = n * 2; return m < 0 ? 0 : m }
+const aliased: Maybe = (n) => n + 6
+const satisfied: F | undefined = ((n) => n + 9) satisfies F
 const plain: F = (n) => n + 7
 const unannotated = (n: number): number => n + 8
 const use = (f: F | undefined): number => (f === undefined ? 0 : f(1))
@@ -30,6 +33,8 @@ export function nulled(n: number): number { return orNull === null ? 0 : orNull(
 export function both(n: number): number { return either === null || either === undefined ? 0 : either(n) }
 export function expression(n: number): number { return written === undefined ? 0 : written(n) }
 export function parenthesised(n: number): number { return inParentheses === undefined ? 0 : inParentheses(n) }
+export function named(n: number): number { return aliased === undefined ? 0 : aliased(n) }
+export function satisfying(n: number): number { return satisfied === undefined ? 0 : satisfied(n) }
 export function blocked(n: number): number { return block === undefined ? 0 : block(n) }
 export function far(n: number): number { return farOff === undefined ? 0 : farOff(n) }
 export function plainly(n: number): number { return plain(n) + unannotated(n) }
