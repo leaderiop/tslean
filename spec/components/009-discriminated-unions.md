@@ -214,7 +214,7 @@ The name of a union that nobody declares begins with its variants in this order:
 `UnionChargedStored-<digest>`, however the program writes it.
 
 What this does not cover: which of several faults a refused type names first, and the sequence of the types in a
-module, still follow the checker.
+module, still follow the checker (T-P6-529).
 
 ## The constants of a type (revision 1.17, T-P6-279, T-P6-305, T-P6-349, T-P6-398, T-P6-341)
 
