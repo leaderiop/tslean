@@ -122,3 +122,8 @@ Three branches, to be merged in this order, each by itself:
 
 ### 2026-12-27T19:04Z · obj-O3-rev-409 · review of the split of tests/test-reuse.test.ts, approved
 - The 37 blocks of rows (an `it` or `it.each` with its text) of the file before are the 37 of the three files, each with the same text; none is missing and none is new. Each file makes its own small repository, and both new ones are in `SPAWNING_TESTS`.
+
+### 2026-12-28T09:22Z · a091-successor · landed again with landing 3 (255a5a8ef); why `--without c09b3716f --without 1daa8419e`
+- The gate could not tell whether these two earlier landings of the task are whole, because later commits changed the same lines. They are, and nothing was taken back.
+- `tests/gate.test.ts` and `tests/heavy-queue.test.ts` are not touched by the landing; what differs there is of T-P6-418, 433, 437, 443 and 460, on `main` before it.
+- No row of the `test-reuse` files, `gate`, `heavy-queue` or `suite-record` is lost: one moved to `tests/test-reuse-answers.test.ts`, the others are there by name, and six are new. The lines gone with the landing are imports nobody uses and lines that the reviewed commits of T-P6-409, 416 and 444 wrote anew.

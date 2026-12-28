@@ -126,3 +126,8 @@ Ten lines in `helper-watch.ts` (T-P6-404) made 356 test files run again, 8,731 s
 - Acceptance: `vitest run lean-toolchain lean-probe-cache` → 207 of 207; `tsc --noEmit -p packages/tsconfig.json` → exit 0; `node scripts/check-lean-seam.mjs` → exit 0, 3.1 s.
 - Open: T-P6-428 ("not 0" as the only assertion).
 - Next: it lands with the joint merge that ends the saved results once; the gate and its results go in an entry there. `pnpm check` → deferred to the sentinel (§9.2).
+
+### 2026-12-28T09:22Z · a091-successor · landed with T-P6-422, 419, 409, 416 and 444
+- **Merged** as 255a5a8ef on 113b53c3c, 57 commits. Gate on bd3f31494: 24 checks green, among them `drt-mutation`, the features and the suites of front, translate, cli and drt; after the rebase over plan commits the three quick checks again, green.
+- **New in the rebase:** `IntrospectedStops` of T-P6-429 is exported by `lean/judge.ts`, with the other types of the introspection, and `model-stops.ts` takes it from there.
+- **Deferred:** `pnpm check`, to the sentinel (§9.2). Stryker was not run (D-21).
