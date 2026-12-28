@@ -102,3 +102,6 @@ On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one 
 - Not run again by me: the runs above (`compare-outputs`, step 89, the 3,074 scripts, `record-tsir`) are the author's.
 - Criterion 1 holds but for two shapes, which the author names: `JSON.parse(s) as T` (T-P6-464 refuses it) and 400 guards on one union (slow, no overflow). Accepted so.
 - The yes is for these seven commits. If a rebase changes one of them, that commit is read again. `done` comes with the merge.
+
+### 2026-12-28T14:57Z · obj-O7 · on main cd8dcff73, be236f7a1
+- The commits of this task are unchanged. The runs of the four tasks together on be236f7a1 are green; the numbers are in T-P6-410.

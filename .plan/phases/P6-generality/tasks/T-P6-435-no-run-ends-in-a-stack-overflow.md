@@ -143,3 +143,6 @@ On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one 
 - `compare-outputs` ran for the four tasks together: 0 of 703 programs changed. Accepted for this task; it was not run for these five commits alone.
 - Not run by me on this head: the tests, `record-tsir` and `compare-outputs`; the numbers are the author's, in the entry above. The base moves once more; the author repeats the quick checks and the gate runs the tests.
 - `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-28T14:57Z · obj-O7 · on main cd8dcff73, be236f7a1
+- The commits of this task are unchanged. The runs of the four tasks together on be236f7a1 are green; the numbers are in T-P6-410.

@@ -181,3 +181,11 @@ On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one 
 
 ### 2026-12-28T13:44Z · obj-O7 · a part of this task is in a commit of T-P6-484
 - 908820777 also makes `rows` in `closeOverRefusedDependencies` a map with one row for each id. a4acaf9379d5cf3d7 has read the hunk; the approval stands.
+
+### 2026-12-28T14:57Z · obj-O7 · on main cd8dcff73, be236f7a1
+- The 25 commits of the four tasks are unchanged ("=" against 23a828521..c8681b554). One is new, be236f7a1: two tests of this task write their `tsconfig.json` with `programConfig` (T-P6-477). a4acaf9379d5cf3d7 has read it; the approval holds with the results below.
+
+- Quick checks green. `lower-panic-fixtures`, `long-programs`, `refusal-closure`, `declaration-order`, `type-map-checkpoint`, `ownership-params`, `constant-depth`, `function-uses-skipped`, `initialiser-reach`, `open-function-locals`, `graph`: 1,116 of 1,116 passed. The red row of `lower-panic-fixtures` is gone with the repair on main.
+- `check-gate-readers --any` green: no new test is missing in `DATA_READERS`.
+- Step 89, be236f7a1 against cd8dcff73: 27 of 27 properties PROVEN for semver and 82 of 82 for tempo, before and after.
+- After T-P6-493 with 506 is on main, one more short rebase, then the gate.

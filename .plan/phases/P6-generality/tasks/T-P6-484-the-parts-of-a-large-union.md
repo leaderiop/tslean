@@ -159,3 +159,11 @@ On c8681b554, over 23a828521 (the same packages): `record-tsir --all` wrote one 
 ### 2026-12-28T13:44Z · obj-O7 · a correction to the entry above
 - Found by a1633c41cdf09db76: 908820777 differs from the approved commit in more than an import line. It also holds a change that belongs to T-P6-410: in `closeOverRefusedDependencies` (`lower/module.ts`) the map with several rows for one id, and `refusable`, became a map with one row for each id. A late edit slid into the wrong commit during a rebase.
 - The result is the same: `assertUniqueOutcomeIds` runs directly before the closure. a4acaf9379d5cf3d7 (T-P6-410) and a868d9042a7000864 (T-P6-488) have read it. The commits stay as they are.
+
+### 2026-12-28T14:57Z · obj-O7 · on main cd8dcff73, be236f7a1, ready for `done`
+- The seven commits (6fff68f10 to 5b8de49bf) are unchanged against 70a95eb51..da175763b.
+
+- Quick checks green. `lower-panic-fixtures`, `long-programs`, `refusal-closure`, `declaration-order`, `type-map-checkpoint`, `ownership-params`, `constant-depth`, `function-uses-skipped`, `initialiser-reach`, `open-function-locals`, `graph`: 1,116 of 1,116 passed. The red row of `lower-panic-fixtures` is gone with the repair on main.
+- `check-gate-readers --any` green: no new test is missing in `DATA_READERS`.
+- Step 89, be236f7a1 against cd8dcff73: 27 of 27 properties PROVEN for semver and 82 of 82 for tempo, before and after.
+- After T-P6-493 with 506 is on main, one more short rebase, then the gate.
