@@ -3,7 +3,7 @@ id: T-P6-525
 title: "Two DRT rows about waiting processes are right on a loaded machine too"
 phase: P6
 lane: drt
-status: claimed
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T16:21Z
 size: S
@@ -54,3 +54,11 @@ Both rows show what they showed, and a slow machine does not turn them red.
 - The wait before each row has a message of its own when a thread does not end. After the last row nobody waits, as before.
 - **Does a user's `ts-lean drt` count the start?** Yes, for the first request of a process with the full limit, but it does not matter at the default: the limit is 5000 ms, a first timeout is tried again with six times that, and before a request with the short limit the oracle has to answer once, so its start is not counted there. Measured with the real `tsl-oracle`, 20 starts each, processor time at the first answer: median 50 ms, at most 310, from a process of 147 MB; median 140, at most 350, from one of 2,622 MB. Only `--timeout` near its least value of 100 comes near that. There the first try did time out in 2 and 8 of 20 starts.
 - Only texts changed.
+
+### 2026-12-28T16:33Z · a091-successor · review → done
+- Verdict: APPROVED, code 01b69d349. It holds for a rebase with the same content.
+- `endless-cases`: the verdicts asked for are the same. 300 ms is under the limit of 500 by 200, 1000 is over it by 500, and the third request goes to a new process as before.
+- `starved-worker`: the key of the wait is the URL under which `tsrunner.ts` files its threads, so it waits for the right ones. A thread that never ends makes the next row red after 60 s, with a message of its own. One that ends late within that time passes; the product's message for it has its rows in `left-threads.test.ts`. After the last row nobody waits, as before.
+- Repaired on request: that message, and the cause that the comment and the handoff named for `endless-cases`.
+- Run by me: both files whole on 5bfee99ab, 71 of 71 in 138 s at a load of 50 to 75; the start of bash from a small and from a large process, in the entry above. After that only texts changed, and I ran nothing again.
+- Not checked by me: the numbers for `ts-lean drt` with the real oracle are the author's. Open: `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
