@@ -3,7 +3,7 @@ id: T-P6-429
 title: '`verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told'
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T23:30Z
 size: L
@@ -128,3 +128,16 @@ The report says of each function where the model may stop and why, and says of n
 - Head 3f08bacadb2b54e0fff2f3df7e827c27fa9cbff3, tree c477722a84cd53575be3f604eb68b2cefc1cd468, on d15f32d93. The sources of T-P6-429 are the lines that were approved at a8a5a9bdc; only the recorded Lean scenarios are made again.
 - Acceptance there: the same 29 test files → 927 passed; the corpus counts are the same.
 - Open: the rebase on main after the landing, with the next revision numbers of `spec/README.md` and EL-COMP-013.
+
+### 2026-12-28T04:15Z · obj-O1-rev-430 · review → done
+- Did: independent review of the whole slice at a8a5a9bdc; every later head compared with it. Head reviewed last: 383d5219e on 1a0904e61 (T-P6-454). Each line that it adds or removes in `packages/*/src`, `lean` and `scripts` is the same as at a5ce6bddd. In `verify.ts` it meets the rows of T-P6-441; read, right.
+- Acceptance: by the reviewer at a8a5a9bdc, 364 tests passed. On the rebased branch, run by obj-O9 on 19b772277 (the difference to this head is the task file of T-P6-454): 30 files, 957 passed; `tsc`, `verify --gate`, `check-ccr`, `check-lean-seam`, `check-front-hygiene`, `check-translate-imports` → exit 0. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 9e9575ef0f2b0eee75638f11fc98d3bfb89aa26f; base 1a0904e61.
+- Baseline-only: no
+- Corpus, by the reviewer from the committed reports: 117 functions may stop, 74 cannot; `stops` of every declaration is the same as at a5ce6bddd. Main compares 173 of 173 exported functions with Node now. This replaces "49 of the 74": 70 of the 74 are compared and none has a case outside the model. Each of the 96 reasons that the DRT met is listed in the row of its function. The other four are not exported: `isPlainObject` of three modules, and `visit`.
+- 191 theorems lose the boundary `not-compared`: earned by T-P6-412 on main, not by this task.
+- Probes, at a8a5a9bdc: 47 declarations of the reviewer's own through `verify`, 40 built, each answer judged by hand and right, "cannot stop" included. In the reviewer's earlier programs that were run in Lean, every function that stopped has a mark. The author's mutants were not repeated.
+- Regenerated artifacts: the corpus report, its digest and the recorded Lean scenarios.
+- Flakes: none
+- Deviations: the three of the entry of 00:58Z, accepted.
+- Open: none
