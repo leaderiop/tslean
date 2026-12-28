@@ -321,7 +321,8 @@ describe.runIf(linux)("the end of a command", () => {
     try {
       await expect.poll(() => existsSync(`/proc/${pid}`), { timeout: 60_000, interval: 20 }).toBe(false)
       interrupt.abort()
-      expect(await answer).toMatchObject({ status: 0 })
+      // It ended by itself with 0, but nobody has its whole output: an interrupted run is never green (T-P6-564).
+      expect(await answer).toMatchObject({ status: 128 })
       expect(killed).toEqual([])
       expect(runs(holder), "it was still there, so the answer did not wait for it").toBe(true)
     } finally {
