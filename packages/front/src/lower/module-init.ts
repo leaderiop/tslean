@@ -2243,7 +2243,8 @@ class ModuleInitAnalysis {
     // `globalThis.process`, `const { process } = globalThis`.
     if (member === "process") return !this.declaredByProgram(member, access) && this.wholeCounts("node:process", access)
     // `mock.module` of a context whose type says nothing or is one of the program: `(t: any) => t.mock.module(…)`.
-    if (member === "mock" && this.usesNodeTest() && this.membersShown(access) === undefined && !this.declaredByProgram(member, access)) return true
+    // So for `assert`, which has `snapshot`: `Object.entries(t.assert)`.
+    if ((member === "mock" || member === "assert") && this.usesNodeTest() && this.membersShown(access) === undefined && !this.declaredByProgram(member, access)) return true
     // `t.assert.snapshot(…)` runs the file of snapshots.
     if (member === "snapshot" && this.usesNodeTest() && !this.declaredByProgram(member, access)) return true
     if (member === "module" && this.usesNodeTest() && writtenMember(ownerOf(access)) === "mock" && !this.declaredByProgram(member, access)) return true
