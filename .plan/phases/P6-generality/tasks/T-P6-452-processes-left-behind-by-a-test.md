@@ -66,6 +66,8 @@ In the night of 2026-12-28 `tests/worker-result.test.ts` (T-P6-446) held the gat
 ## Acceptance criteria
 - [ ] Rows for 1 to 5; hand mutants
 - [ ] Hand mutants of `packages/front/test/support/kept-checker.ts` as T-P6-477 changed it (owed by that task, which lands without them; like those above they wait for the owner's answer, and nobody runs them before)
+  - Run on 2026-12-28 in the closed box, as the user allowed for these 18 alone: 10 caught, 8 not (k1, k6, k8, k9, k12, k16, k17, k18). Six of the eight have a row now and are red with it, again in the box (3b1f15324). The line of k1 is covered by those beside it and is taken out there.
+  - **k8 open:** by reading red in `packages/front/test/extract-cache.test.ts` ("no program is opened in the kept checker"), not run. The user is asked.
 - [ ] The measured time that good runs need after the end of the runner
 - [ ] Which test files of today leave a process, and what was done about each
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
