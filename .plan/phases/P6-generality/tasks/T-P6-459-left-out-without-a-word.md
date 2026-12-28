@@ -21,8 +21,13 @@ touches:
   - "packages/cli/test/report.test.ts"
   - "packages/cli/test/verify-project.test.ts"
   - "docs/cli.md"
-  - "spec/README.md"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/analyze.test.ts"
+  - "scripts/check-report-claims.mjs"
+  - "spec/changes/CCR-EL-485.md"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
@@ -79,3 +84,16 @@ Who reads the terminal of a command knows which comparison did not happen, why, 
 
 ### 2026-12-28T05:37Z · obj-O7 · the repair of the review is read and taken, head 09bcd5e8f
 Both parts are right: a damaged row is read by the check that `claims.ts` already has, and a message stays in its line. `tsl/O9-said-on-the-terminal` stands on 09bcd5e8f now, and the second part continues from it, after T-P6-429 is on `main`.
+
+### 2026-12-28T07:53Z · obj-O7 · second part, and rebased on main; head c03208212, for review
+Branch `tsl/O9-said-on-the-terminal`, four commits on fcb5325dd; the last one is new.
+
+**Step 90.** `check-report-claims.mjs` without an argument reads the report of `analyze` too (`uncomparedViolations`). It fails, with the functions named, when the oracle was unavailable, when it died, when the translator threw, and when no counterexample at all was compared. `analyze` keeps exit 0 (EL-COMP-010 §7).
+- Row: the real `analyze` on the fixture `analyze-lean-replay` ends with 0 in all three cases; with an oracle that answers the gate finds nothing, with one that dies and with one that is not there it does. `drt` has no part in the row.
+- Four hand mutants, all killed.
+- The real step 90 on c03208212: ok, 407 declarations, 3 min 17 s.
+
+**Rebase.** `--take`, then `--proof`: nothing is missing. One conflict, `finish` in `commands/verify.ts` with T-P6-441: both lines stay, a missing report of `drt` says NOT COMPARED WITH NODE, an old one STALE COMPARISON.
+
+Tests on c03208212: report, lean-comparison, drt-nothing-compared, analyze-lean-replay, analyze, verify-project, step-record: 330 passed. Quick checks of the gate without `plan-state` are green.
+To read: the last commit, and the conflict in `finish`.
