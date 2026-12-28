@@ -469,7 +469,7 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
   const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
 
   it("(e) --project <fixture> with a false ensures: the program's own built oracle answers what the TypeScript returned, `lean: agree`, no finding", () => {
-    const r = building(...project, "--bench")
+    const r = analyze(project, {}, BUILDS_MS)
     expect(r.code).toBe(0)
     const replayed = r.report.functions.filter((x) => x.verdict === "REFUTED")
     expect(replayed.map((x) => x.query)).toEqual(["spec", "no-fail"])
@@ -484,8 +484,9 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
   })
 
   it("(f) --bench: every REFUTED bench entry has a Lean side that is no skip (the seeded functions' oracle), `oracleBuildMs` is timed apart, and two runs give byte-identical reports", () => {
-    const a = building(...project, "--bench")
-    const b = analyze([...project, "--bench"], {}, BUILDS_MS)
+    // Two reports of the whole corpus are compared once a day, with the real oracle: `check-report-claims.mjs --twice` (step 90).
+    const a = analyzed(...project, "--bench")
+    const b = analyze([...project, "--bench"])
     expect(a.code).toBe(0)
     const bench = (a.report as unknown as { bench: { entries: Array<{ bug: string; verdict: string; lean?: { k: string; reason?: string }; findings?: unknown[] }> } }).bench
     expect(bench.entries.map((e) => e.verdict)).toEqual(["REFUTED", "REFUTED", "REFUTED", "REFUTED"])

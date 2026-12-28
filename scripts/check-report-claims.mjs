@@ -2,6 +2,8 @@
  *
  *   node scripts/check-report-claims.mjs <tsl-claims.json>   check that document
  *   node scripts/check-report-claims.mjs                     build the corpus's combined report, then check it
+ *   node scripts/check-report-claims.mjs --twice             the same, and `analyze` a second time: both reports are the
+ *                                                            same bytes, so none depends on the order or the time (T-P6-531)
  *
  * Either way every level the document records is re-judged from the evidence it records (`claimInvariants`,
  * packages/cli/src/claims.ts) and the verdict must be pass; any violation prints
@@ -224,13 +226,23 @@ function cli(args) {
   return { code: r.status ?? 1, text: `${r.stdout ?? ""}${r.stderr ?? ""}` }
 }
 
+/** What two reports of `analyze` over the same corpus differ in: nothing, or the first line that is not the same. */
+export function repeatViolations(first, second) {
+  if (first === second) return []
+  const [a, b] = [first.split("\n"), second.split("\n")]
+  const at = a.findIndex((line, i) => line !== b[i])
+  const line = at < 0 ? a.length : at
+  return [`two runs of analyze over the same corpus differ in line ${line + 1}: ${txt((a[line] ?? "(no line)").slice(0, 200))} and ${txt((b[line] ?? "(no line)").slice(0, 200))}`]
+}
+
 /** The corpus pipeline in a temporary directory; returns the combined-report path's violations. */
-function gateCorpus() {
+function gateCorpus(twice) {
   const tmp = mkdtempSync(path.join(tmpdir(), "tsl-report-claims-"))
   try {
     const steps = [
       ["verify", ["verify", "--gate", "--report", `${tmp}/verify.json`], [0]],
       ["analyze", ["analyze", "--out", `${tmp}/smt.json`], [0]],
+      ...(twice ? [["analyze", ["analyze", "--out", `${tmp}/smt-again.json`], [0]]] : []),
       ["drt", ["drt", "--profile", "pr", "--out", `${tmp}/drt`], [0]],
       // extract exits 1 when the front end refuses declarations (the corpus has refusals); 2 is a refused project
       ["extract", ["extract", "--project", "fixtures/tsconfig.json", "--out", `${tmp}/tsir`], [0, 1]],
@@ -256,6 +268,7 @@ function gateCorpus() {
     pushAll(violations, freshHashViolations(doc, fresh))
     pushAll(violations, rowViolations(doc, readDoc(`${tmp}/verify.json`)))
     pushAll(violations, uncomparedViolations(readDoc(`${tmp}/smt.json`)))
+    if (twice) pushAll(violations, repeatViolations(readFileSync(`${tmp}/smt.json`, "utf8"), readFileSync(`${tmp}/smt-again.json`, "utf8")))
     const recorded = Array.isArray(doc.modules) ? doc.modules : []
     const code = finish(violations)
     if (code === 0) console.log(`check-report-claims: ok (${doc.declarations.length} declarations, ${recorded.length} module hashes re-derived from a fresh extraction, ${CORPUS_INTENDED_REFUTATIONS.size} intended refutation(s) REFUTED and confirmed: ${[...CORPUS_INTENDED_REFUTATIONS.keys()].join(", ")})`)
@@ -266,11 +279,12 @@ function gateCorpus() {
 }
 
 export function main(argv) {
-  if (argv.length > 1 || argv[0]?.startsWith("--")) {
-    say("usage: node scripts/check-report-claims.mjs [<tsl-claims.json>]")
+  const twice = argv[0] === "--twice"
+  if (argv.length > 1 || (argv[0]?.startsWith("--") && !twice)) {
+    say("usage: node scripts/check-report-claims.mjs [<tsl-claims.json> | --twice]")
     return 2
   }
-  if (argv.length === 0) return gateCorpus()
+  if (argv.length === 0 || twice) return gateCorpus(twice)
   const doc = readDoc(argv[0])
   if (doc === undefined) return 1
   const code = finish(checkClaims(doc))

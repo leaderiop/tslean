@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { runReport } from "../src/commands/report.ts"
@@ -329,6 +330,29 @@ describe("scripts/check-report-claims.mjs without an argument: `analyze` compare
     expect(gate.uncomparedViolations({ summary: { ...compared, translatorFailure: { message: "boom", functions: ["a.ts f"] } } })).toEqual(["the translator stopped in analyze: boom"])
     expect(gate.uncomparedViolations({ summary: { ...compared, leanSkipped: { "no oracle entry": 2 }, leanOutside: { "none:external": 1 } }, functions: [] })).toEqual([])
     for (const bad of [null, undefined, 3, [], { summary: null }, { summary: { leanOutcomes: 1 }, functions: [null, { lean: 3 }] }]) expect(gate.uncomparedViolations(bad)).toEqual(["analyze compared no counterexample with Lean"])
+  })
+})
+
+describe("scripts/check-report-claims.mjs --twice: two reports of `analyze` over the whole corpus are the same bytes (T-P6-531)", () => {
+  it("names the first line that differs, also a line that only one of them has", () => {
+    expect(gate.repeatViolations("a\nb\n", "a\nb\n")).toEqual([])
+    expect(gate.repeatViolations("a\nb\nc", "a\nB\nC")).toEqual(["two runs of analyze over the same corpus differ in line 2: b and B"])
+    expect(gate.repeatViolations("a", "a\nb")).toEqual(["two runs of analyze over the same corpus differ in line 2: (no line) and b"])
+    expect(gate.repeatViolations("a\nb", "a")).toEqual(["two runs of analyze over the same corpus differ in line 2: b and (no line)"])
+  })
+  it("the check-step asks for it in a check that reuses nothing, and only there", async () => {
+    const step = await import(pathToFileURL(join(import.meta.dirname, "../../../scripts/check-steps/90-report-claims.mjs")).href)
+    const asked = (env: Record<string, string>): readonly string[] => {
+      let argv: readonly string[] = []
+      expect(step.run({ env, spawn: (_: string, given: readonly string[]) => ((argv = given), { status: 0 }) })).toBe(0)
+      return argv
+    }
+    expect(asked({ TSL_CHECK_FRESH: "1" })).toEqual(["scripts/check-report-claims.mjs", "--twice"])
+    for (const env of [{}, { TSL_CHECK_FRESH: "" }]) expect(asked(env as Record<string, string>)).toEqual(["scripts/check-report-claims.mjs"])
+  })
+  it("another option is an error of use", () => {
+    expect(gate.main(["--thrice"])).toBe(2)
+    expect(gate.main(["--twice", "x"])).toBe(2)
   })
 })
 
