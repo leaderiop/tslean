@@ -107,3 +107,4 @@ The introspection program begins with `import <proof library>`. One `macro_rules
 - `node scripts/lean-scenarios.mjs --check`: 12 equal. Step 89 (foreign proofs): exit 0, tempo 82 PROVEN. `check-report-claims`, type check, seam gate, spec checks: ok. Not run: `pnpm check`, mutants.
 - Cost: the audit and introspection of the corpus take as long as before (one run each, 32 s and 33 s, on a loaded machine); marking the files 0.13 s, twice; one more start of `lake`.
 - Open: after landing 3 (T-P6-415, four doors of the Lean module) this needs a rebase.
+- Correction of the counts above: 19 files with 861 different tests on this branch (`tests/step-record.test.ts` ran twice and was counted twice); 44 files, not 46, on the older base.
