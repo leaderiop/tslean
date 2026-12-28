@@ -213,6 +213,10 @@ touches:
   - "packages/translate/test/void-element-reads.test.ts"
   - "packages/translate/test/zero-arg-call.test.ts"
   - "vitest.config.ts"
+  - "packages/translate/test/local-named-rec.test.ts"
+  - "packages/translate/test/random-recursion.test.ts"
+  - "packages/translate/test/recursive-function-given-to-another.test.ts"
+  - "packages/translate/test/shared-types.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
