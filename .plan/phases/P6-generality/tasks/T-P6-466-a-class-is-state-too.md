@@ -3,7 +3,7 @@ id: T-P6-466
 title: 'A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2`'
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T04:22Z
 size: S
@@ -102,3 +102,14 @@ Base: the joint head of T-P6-455 and T-P6-457. Review: a868d9042a7000864. The fo
 | the same under `Object.freeze` | refused; no write is possible | nothing |
 
 A refused function of the program that is handed the class is named in the entry, as for a constant (T-P6-441).
+
+### 2026-12-28T05:08Z · obj-O6-rev-382 · in-progress → review
+- Tree: 8eb002d77 on `tsl/T-P6-466`, two commits on efe411f5d (the joint head of T-P6-455 and T-P6-457).
+- Did: `ownership/callers.ts` finds what can give a class to code outside (its name, an instance, a member that is refused and has it as `this`, a class that extends it); `foreign-writes.ts` writes the entry `a:unwritten.<class>.<n>`, in the form of a constant, with one clause for each way out; the construction has an entry of its own where the build defines no class fields. `verify` gives the entry to the members of the class. The rule is EL-COMP-007 §9, *A class of the program*.
+- Rows: `written-class.test.ts`, 63; `t466.ts` in the unsound suite.
+- Runs: `written-class` 63 passed; the unsound suite 22; 62 test files that read a changed fixture or rule: 2,242 passed and one failed, the list of entries of a fixture whose class `Box` now has one; the list is corrected and that row passes. `record-tsir --check`: 435 recordings are what the front end gives. `verify --gate`: pass, 956 PROVEN, after a new DRT run. Typecheck, steps 12, 13, 70, 73, 82 to 85 and the CCR check: ok. Step 90 was stopped after 60 s and is left to the gate.
+- Outputs: `compare-outputs: 32 of 669 programs changed (outcome 2, TSIR 32, Lean 0)` against efe411f5d. The two outcomes are the added programs of the unsound suite. No declaration is lost. The rest are new entries, and one that goes: the private class `Hidden` of `reads-across-foreign-code`, which nobody outside can get.
+- qadi: the census equals the committed one. The generality census runs with the same result line; luxon is refused as a project there.
+- Mutants: 35 by hand. 29 were killed at once. Four more after new rows (`new.target`, a target without the field flag, more writers than an entry names, the place of the entry). One showed a needless condition, a static field with `this`, which is removed. One survives and is left: a class that is an argument of `new` counts as handed out; no kept program with that form was found.
+- For the rebase: the revisions of EL-COMP-013 and spec/README collide with T-P6-454; the report, the digest and the DRT record are to be made again.
+- Evidence: this entry.
