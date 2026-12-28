@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 205 |
-| `claimed` | 27 |
+| `claimed` | 25 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 10 |
-| `done` | 764 |
+| `done` | 766 |
 | `dropped` | 24 |
 | **total** | **1045** |
 
@@ -966,7 +966,7 @@ Sizes: S = 467, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-490](phases/P6-generality/tasks/T-P6-490-a-changed-built-in.md) | A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original | front | M | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-491](phases/P6-generality/tasks/T-P6-491-the-configuration-of-a-package-is-code.md) | The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off | process | M | ★ | T-P6-472 |  | `todo` | — |
 | [T-P6-492](phases/P6-generality/tasks/T-P6-492-the-order-of-an-intersection.md) | With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted) | front | S |  | T-P6-488 |  | `todo` | — |
-| [T-P6-493](phases/P6-generality/tasks/T-P6-493-a-check-runs-only-what-changed.md) | A check of an unchanged commit still takes 305 seconds | process | M | ★ | T-P6-477, T-P6-480, T-P6-482, T-P6-483 |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-493](phases/P6-generality/tasks/T-P6-493-a-check-runs-only-what-changed.md) | A check of an unchanged commit still takes 305 seconds | process | M | ★ | T-P6-477, T-P6-480, T-P6-482, T-P6-483 |  | `done` | obj-O3-rev-409 |
 | [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | M |  | T-P6-493, T-P6-499 |  | `todo` | — |
 | [T-P6-495](phases/P6-generality/tasks/T-P6-495-the-guards-list-is-empty.md) | 64 calls in 25 test files still start a command without a limit | process | M |  | T-P6-486, T-P6-506, T-P6-507 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-496](phases/P6-generality/tasks/T-P6-496-one-depth-for-test-values.md) | How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports | drt | S |  | T-P6-484 |  | `todo` | — |
@@ -979,7 +979,7 @@ Sizes: S = 467, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-503](phases/P6-generality/tasks/T-P6-503-the-last-printers-of-their-own.md) | 11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none | translate | M | ★ | T-P6-427 |  | `claimed` | obj-O2 |
 | [T-P6-504](phases/P6-generality/tasks/T-P6-504-the-order-is-ours-not-the-checkers.md) | The order of the fields and variants of a type comes from the TypeScript checker, and changes with its version | front | M |  | — |  | `todo` | — |
 | [T-P6-505](phases/P6-generality/tasks/T-P6-505-the-move-to-typescript-7-1.md) | The move to TypeScript 7.1.2: the paths and three calls of its API have changed | front | M |  | T-P6-504 |  | `todo` | — |
-| [T-P6-506](phases/P6-generality/tasks/T-P6-506-a-word-of-a-test-is-in-no-key.md) | The word that each command of a test gets is in no key of a recorded result | process | S |  | T-P6-486 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-506](phases/P6-generality/tasks/T-P6-506-a-word-of-a-test-is-in-no-key.md) | The word that each command of a test gets is in no key of a recorded result | process | S |  | T-P6-486 |  | `done` | obj-O7-rev-421 |
 | [T-P6-507](phases/P6-generality/tasks/T-P6-507-fifteen-files-less-on-the-guards-list.md) | The 35 calls without a limit in the 15 listed test files that no open branch changes | process | S |  | T-P6-486 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-508](phases/P6-generality/tasks/T-P6-508-a-started-program-is-seen-whatever-starts-it.md) | main is red: a check that looks for started programs does not see the helper of the tests | process | S | ★ | T-P6-486 |  | `done` | obj-O7-rev-421 |
 | [T-P6-509](phases/P6-generality/tasks/T-P6-509-the-joint-gate-refuses-before-it-makes.md) | The joint gate says in seconds which branch cannot land, and makes no file twice for one tree | process | S |  | T-P6-443 |  | `claimed` | obj-O2 |
