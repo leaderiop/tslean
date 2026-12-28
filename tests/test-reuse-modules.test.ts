@@ -1,8 +1,9 @@
-import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { pruneRuns, readRecord } from "../scripts/lib/test-record.mjs"
-import { dir, green, linux, names, type Options, out, put, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+import { prepareModules } from "../scripts/lib/shared-modules.mjs"
+import { buildTracer, measure, pruneRuns, readRecord, settingsOf, sharedPart, testFiles, withScratch, worktree } from "../scripts/lib/test-record.mjs"
+import { DATA, dir, environment, green, linux, names, type Options, out, put, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** The modules that are translated once for all runs of a check (T-P6-479): what a run records with them, and how a wrong one shows. */
 
@@ -20,6 +21,9 @@ const run = (options: Options = {}) => start({ select: (file: string) => USERS.i
 const SAID = /^test-reuse: 2 modules translated once for all, in \d+ms$/
 /** Code for a test: the folder with the translated modules. */
 const ENTRIES = '`.tmp/${fs.readdirSync(".tmp").find((name) => name.includes("-modules-"))}/entries`'
+/** Code for a test that leaves a file of its own for each run: one that all write to would be an input that changes. */
+const counted = () => `  fs.writeFileSync(${JSON.stringify(path.join(dir, "ran-"))} + process.pid, "")\n`
+const runs = () => readdirSync(dir).filter((name) => name.startsWith("ran-")).length
 const left = () => readdirSync(path.join(root, ".tmp"))
 
 describe.runIf(linux)("shared modules", () => {
@@ -67,6 +71,60 @@ describe.runIf(linux)("shared modules", () => {
     expect(shape(await run({ select: (file) => file.includes("/user-") })).alone).toHaveLength(4)
     expect(out).toContainEqual(expect.stringMatching(SAID))
     expect(readFileSync(count, "utf8"), "twice each").toBe("xxxx")
+  })
+
+  it.each<[string, string, string]>([
+    ["a tsconfig.json that was there only", "packages/p/src/tsconfig.json", "{}\n"],
+    ["a module that was another one, and gone for a moment,", LEAF_SOURCE, 'import { deep } from "./deep.ts"\nexport const leaf = deep + 1\n'],
+    ["an installed file that was another one", "node_modules/dep/package.json", '{ "name": "dep", "type": "module", "exports": "./index.js", "description": "another" }'],
+  ])("%s while they were made sends every file to a run without them", async (_, file, other) => {
+    put(DEEP_SOURCE, 'import { seven } from "dep"\nexport const deep = seven\n')
+    for (const each of USERS) test(each, `${counted()}  expect(leaf).toBe(7)`, IMPORT)
+    const before = existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : null
+    const log = (line: string) => {
+      out.push(line)
+      // Said when the keys have the tools and the packages, and just before the modules are made.
+      if (line.includes(`${DATA} runs in vitest`)) put(file, other)
+      // The first line after that: no test file has started.
+      if (!SAID.test(line)) return
+      expect(runs()).toBe(0)
+      rmSync(path.join(root, file))
+      if (before !== null) put(file, before)
+    }
+    const select = (each: string) => [DATA, ...USERS].includes(each)
+    expect(shape(await run({ log, select, always: new Set([DATA]) }))).toEqual({ vitest: [DATA], reused: [], alone: USERS })
+    expect(out).toContainEqual(expect.stringMatching(SAID))
+    expect(runs(), "twice each").toBe(2 * USERS.length)
+    expect(names((await run()).reused), "and what was recorded is that of the tree as it is").toEqual(USERS)
+  })
+
+  /** One run with the shared modules, whose tracer is `broken` by a line of shell after it; `$log` is its log. */
+  const measured = async (broken: string, body: string, between = () => {}) => {
+    test(A, `${counted()}${body}`, IMPORT)
+    const settings = (await testFiles(root)).get(A)!
+    const real = buildTracer(store)
+    const tracer = path.join(dir, "tracer")
+    writeFileSync(tracer, `#!/bin/sh\nlog=$1\n'${real}' "$@"\nstatus=$?\n${broken}\nexit $status\n`, { mode: 0o755 })
+    const env = environment()
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    return withScratch(root, async () => {
+      const modules = await prepareModules({ root, modules: [DEEP_SOURCE, LEAF_SOURCE], settings, tracer: real, env })
+      if ("none" in modules) throw new Error(modules.none)
+      between()
+      const record = await measure({ root, file: A, settings, shared: sharedPart(root, env), texts: settingsOf(worktree(root)), tracer, env, modules, again: false })
+      modules.remove()
+      return { record, runs: runs() }
+    })
+  }
+  it("a log that is not whole does not say what the run took: it is made again without them", async () => {
+    const { record, runs: made } = await measured('[ -z "$TSL_TEST_MODULES" ] || printf "x\\0" >> "$log"', "  expect(leaf).toBe(7)")
+    expect(made).toBe(2)
+    expect(record).toMatchObject({ none: null })
+  })
+  it("a red run is made again when a source changed, and only then", async () => {
+    expect(await measured("", "  expect(leaf).toBe(8)")).toMatchObject({ runs: 1, record: { red: expect.stringContaining("expected 7 to be 8") } })
+    const again = await measured("", "  expect(leaf).toBe(8)", () => put(DEEP_SOURCE, readFileSync(path.join(root, DEEP_SOURCE), "utf8")))
+    expect(again.runs, "one before, and two now").toBe(3)
   })
 
   it("a wrong entry makes the check red, and nothing is recorded", async () => {

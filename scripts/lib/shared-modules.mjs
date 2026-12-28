@@ -7,7 +7,7 @@
  * - **A wrong entry.** Vitest names an entry by the path and the text of the module and by its own settings, not by the tsconfig.json, the
  *   `exports` of a package or a new file that wins an import. So a cache lives for one check, whose files stay as they are, in a folder of its own that
  *   is read-only once it is made. `intact` says at the end whether it is as it was made; a file that changed since then, also one that was
- *   put back, sends each test file that reads it back to a run without the cache (`measure`).
+ *   put back, or that was there only while the modules were made, sends each test file that reads it back to a run without the cache (`measure`).
  * - **A missing input.** A run that takes a module from here does not look at what its translation depends on. One process under the tracer makes all of
  *   them, so its looks are known: they go on the list of each run that took one. That is more than the run needs, never less.
  *   A module that was not foreseen, and the test file itself, the run translates as before, and looks itself.
@@ -16,12 +16,15 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathS
 import os from "node:os"
 import path from "node:path"
 import { sha256 } from "./record-key.mjs"
-import { gitFoldersOf, MEASURE, readLog, removeRun, runAlone, staticImports, toolFolders } from "./test-record.mjs"
+import { changedDuring, gitFoldersOf, MEASURE, readLog, removeRun, runAlone, staticImports, toolFolders } from "./test-record.mjs"
 
 /** A module that fewer test files import is not worth a place: making it costs as much as it saves. */
 const SHARED_BY = 3
 
-/** The modules that at least {@link SHARED_BY} of `files` can reach by imports. */
+/**
+ * The modules that at least {@link SHARED_BY} of `files` can reach by imports. The looks at these modules are left out of `looks` below: the list of each test file
+ * has those it can reach. That holds as long as `staticImports` sees every import between them; it does not see `import(/* why *\/ "./x.ts")`.
+ */
 export function sharedBy(tree, files, least = SHARED_BY) {
   const uses = new Map()
   const known = new Map()
@@ -32,7 +35,8 @@ export function sharedBy(tree, files, least = SHARED_BY) {
 /** With the times of change: an entry that was another one for a moment is not intact. */
 const stateOf = (dir) => sha256(readdirSync(dir).sort().map((name) => `${name} ${statSync(path.join(dir, name)).ctimeMs} ${sha256(readFileSync(path.join(dir, name)))}`).join("\n"))
 
-/** `{ folder, files, looks, lists, startedAt, intact, remove }`, or `{ none }` with the reason when they cannot be made. The folder is under TMPDIR (`withScratch`). */
+/** `{ folder, files, looks, lists, changed, intact, remove }`, or `{ none }` with the reason when they cannot be made. The folder is under TMPDIR (`withScratch`).
+ * `changed(tree, read)`: a path these were made from that is not as it was, for a run that looked at `read`; else undefined. */
 export async function prepareModules({ root, modules, settings, tracer, env = process.env, signal }) {
   const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-modules-`)))
   const entries = path.join(folder, "entries")
@@ -54,7 +58,12 @@ export async function prepareModules({ root, modules, settings, tracer, env = pr
         return false
       }
     }
-    return { folder, files, looks: log.looks.filter((name) => !files.has(name)), lists: log.lists, startedAt: run.startedAt, ms: run.ms, count: readdirSync(entries).length, intact, remove }
+    const changed = (tree, read) => {
+      const concerns = new Set(read)
+      const counts = (name) => !files.has(name) || concerns.has(name)
+      return changedDuring(root, tree, { ...log, looks: log.looks.filter(counts), seen: [...log.seen].filter(([name]) => counts(name)) }, run.startedAt)
+    }
+    return { folder, files, looks: log.looks.filter((name) => !files.has(name)), lists: log.lists, changed, ms: run.ms, count: readdirSync(entries).length, intact, remove }
   } catch (error) {
     remove()
     return { none: error.message }
