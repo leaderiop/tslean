@@ -83,3 +83,9 @@ Which outcomes change in the 703 programs, qadi, tempo and zod. Tell the coordin
 - Flakes: none.
 - Deviations: `pnpm check` is left to the sentinel (§9.2).
 - Open: T-P6-546 builds one function that says which file Node loads; T-P6-521 can then tell a package from a file of the program. T-P6-538 is on main since and admits checked JavaScript files: `require` in them needs rows after the rebase.
+### 2026-12-28T21:00Z — obj-O1 — alone, on the head that landed T-P6-522
+- Head: branch `tsl/O1-require-alone`, one commit on bfd606dc6, without T-P6-543. The branch named above stays for T-P6-543.
+- New rows: `require` declared by `declare global` in another file; a function of the program with a `declare namespace` part of the same name; a script that makes its own `require`.
+- Against bfd606dc6: 0 of 703 programs changed (compare-outputs); qadi: no difference in the census; luxon with its tests (1,531 declarations, 31 extracted) and zod with its tests and benchmarks (1,084, 29 extracted): no declaration differs. `require.main === module` in zod's `ipv4.ts` is no call. Step 89: 27 and 82 theorems PROVEN. static-steps, source-readers, source-rows, guards, documents green.
+- Mutants by hand: `isUnknown` false; without `!isOfNode`; without `isUnknown` in the condition; `.every` to `.some` over the declarations; without `isAmbient`; without `!same`; the test for `.d.ts` files turned round: 7 killed. One survives: `.every` to `.some` over the paths of the declarations. It counts more names as Node's own, so it can only refuse more, and no row shows a difference.
+- Price, on the safe side: `const fs = require("node:fs"); fs.readFileSync(…)` in a `.cts` file is refused, while `require("node:fs").readFileSync(…)` stays, and `require` of a JSON file is refused. No program above has either. T-P6-546's resolver is the place to tell a JSON file from code.
