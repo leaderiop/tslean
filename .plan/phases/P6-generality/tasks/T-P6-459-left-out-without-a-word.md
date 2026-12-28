@@ -104,3 +104,8 @@ To read: the last commit, and the conflict in `finish`.
 - Step 90: the counts are those `analyze` writes for each replayed row, so an oracle that is not there or dies on one counterexample fails the step, also when others were compared. A document of another form counts as nothing compared.
 - `harness`: accepted. The order did not name it, and today it changes nothing: `analyze` on the corpus has one counterexample (agreed), so a `harness` there means that nothing was compared, and the step fails; the intended refutation asks for the agreement of Lean as well. With a second counterexample in the corpus a `harness` on one of them would pass step 90 without a word, since the step does not print what `analyze` said. It is a fault of ts-lean like a translator that throws, so it should fail then: told to the coordinator, no reason to wait.
 - Tests, by the reviewer on c03208212: report and verify-project, 56 passed; `analyze` on the corpus, 191 functions. By the author, not repeated: the other files, the real step 90, and the hand mutants.
+
+### 2026-12-28T08:06Z · obj-O1-rev-262 · done, with one commit more: ba87f878b
+- Result: approved, by reading. An answer of Lean that cannot be judged fails step 90 on its own, also beside a comparison that worked, on the coordinator's order. This replaces what the entry above says of `harness`.
+- The row runs the real `analyze` with an oracle that answers one request and refuses the next, so the count comes from the report itself; `analyze` still ends with 0. The specification and the change record say the same.
+- Not run by the reviewer on this commit: the author's tests (206 passed) and the real step 90, which the gate runs. The corpus had no such answer when I ran `analyze` on c03208212.
