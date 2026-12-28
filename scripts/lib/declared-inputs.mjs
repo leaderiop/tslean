@@ -64,6 +64,7 @@ export const DECLARED = {
   "tests/test-reuse-changes.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-commands.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
 }
 // It asks whether each of these is there.
 DECLARED["tests/declared-inputs.test.ts"] = { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean", ...Object.keys(DECLARED)], clock: true }
