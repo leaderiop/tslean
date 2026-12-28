@@ -20,6 +20,7 @@ touches:
   - "lean/TsLean/Oracle.lean"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/test/drt-gate.test.ts"
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/compare.ts"
   - "packages/drt/src/run.ts"
