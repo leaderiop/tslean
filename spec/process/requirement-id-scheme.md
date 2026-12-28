@@ -33,7 +33,7 @@ All identifiers use the infix **`EL`** (Effect Lean), except the URS series whic
 | `SPEC-EL-<slug>` | Component feature spec | `components/<slug>/` | unallocated | Registered |
 | `MOD-EL-NNN` | Supported-subset adoption record (non-normative) | `subset/NN-*.md` | unallocated | Registered |
 | `DoD n` | Definition-of-done gate number | `process/definitions-of-done.md` | 1– | Appended only |
-| `CCR-EL-NNN` | Change control record | `README.md` Document History | 001– | Open |
+| `CCR-EL-NNN` | Change control record | a file of its own in `spec/changes/` | 001– | Open |
 | `EL-*` | Document ID | Document Control headers | — | — |
 | `BDD-*`, `KPI-*`, `EV:*`, `GXP-*` (non-URS) | Owned by council artifacts 04/05/06 | `.reports/council/` | — | Linked, not redefined |
 
@@ -67,7 +67,7 @@ Every identifier must participate in the traceability chain. Enforced today (DP-
 | 3 | Every `GXP-URS-NN` heading in `urs.md` appears ≥2 times (heading + §6 traceability row) | `check-traceability` | DP-1 |
 | 4 | Every relative markdown link in `spec/` and `.harness/` resolves; fenced and inline-code content is exempt; gitignored targets count as broken | `check-links` (DoD 2) | DP-0 |
 | 5 | Every ```typescript fence in `spec/` compiles (syntax-level at DP-0; type-level from DP-1) | `check-doc-examples` (DoD 3) | DP-0 |
-| 6 | Every `CCR-EL-NNN` cited under `spec/`, `.harness/`, or `PRD.md` appears in the Document History register, and every register entry is cited somewhere | `check-ccr` (DoD 4) | DP-0 |
+| 6 | Every `CCR-EL-NNN` cited under `spec/`, `.harness/`, or `PRD.md` is registered, by a record in `spec/changes/` or in the history before the records, and every registered one is cited somewhere | `check-ccr` (DoD 4) | DP-0 |
 | 7 | Every `INV-EL-NNN` / `ADR-EL-NNN` has a traceability row | `check-traceability` | DP-1 |
 | 8 | Every `PRD §n` citation resolves to exactly one heading in `PRD.md` | `check-prd-anchors` | DP-1 |
 

@@ -67,7 +67,7 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 1 | `node spec/scripts/check-registries.mjs` | Every `index.yaml` entry resolves on disk; no orphan `.md` outside its registry |
 | 2 | `node spec/scripts/check-links.mjs` | Every relative markdown link in `spec/` and `.harness/` resolves (fenced/inline-code exempt; gitignored targets count as broken) |
 | 3 | `node spec/scripts/check-doc-examples.mjs` | Every ```typescript fence in `spec/` compiles (syntax-level until DP-1 — recorded gap below) |
-| 4 | `node spec/scripts/check-ccr.mjs` | Every `CCR-EL-NNN` citation resolves against the Document History register, both directions |
+| 4 | `node spec/scripts/check-ccr.mjs` | Every `CCR-EL-NNN` citation resolves against the register, both directions: the change records of `spec/changes/`, and the history before them |
 | 5 | `pnpm vitest run` | Acceptance scenarios pass — use-case layer (S01, S02, S06, S08) executes against the reference fixture apps; deferred scenarios report skipped, never silently |
 | 6 | `cli check payment-service --proof PaymentIdempotency.lean` | Proof gate: `no_additional_charge_on_stored` stays PROVEN — any regression (corpus, extractor, emitter, or proof) fails the chain with exit 2 |
 | 7 | `cli check ledger-service --proof TransferSafety.lean` | Proof gate: rejection safety — failed transfers carry the UNCHANGED accounts and the typed error, for all states |
