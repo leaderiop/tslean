@@ -132,7 +132,7 @@ export function withoutTypes(decls: TypeDecls, gaveUp: ReadonlyMap<string, strin
 /** Why the type declaration `id` of `decls` has no emission: it holds a type over the limit, itself or in a declaration it mentions. */
 export const largeDeclaration = (id: string, decls: TypeDecls): string | undefined => largeTypes(decls).declaration(id)
 
-/** Why Lean's compiler would not end on `source`: the first type over the limit that it has, by the place a reader looks at first; a
+/** Why Lean would not build `source`: the first type over the limit that it has, by the place a reader looks at first; a
  * parameter, the result or the constant, then a value in the body. */
 export function largeTypeIn(source: TsirFunction | TsirConst, decls: TypeDecls): string | undefined {
   const large = largeTypes(decls)

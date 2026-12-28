@@ -7,7 +7,7 @@ CCR-EL-479 — T-P6-448 (TSL-C3; EL-COMP-008 revision 1.138, EL-COMP-009 revisio
 
 ## spec/components/008-tsl-diagnostics.md
 
-CCR-EL-479 — T-P6-448 (TSL-C3) adds a trigger of `TSL-E500`, no new code: a declaration that Lean gave up on, which `verify` and `analyze` leave out before they build once more, and one with a type that Lean's compiler would write out in more than 2,097,150 parts. Lean rejected the whole module, or did not end on it
+CCR-EL-479 — T-P6-448 (TSL-C3) adds a trigger of `TSL-E500`, no new code: a declaration that Lean gave up on, which `verify` and `analyze` leave out before they build once more, and one with a type that Lean's compiler would write out in more than 2,097,150 parts. Lean rejected the whole module, or used more memory than the machine gave it
 
 ## spec/components/009-drt-encoding.md
 

@@ -17,7 +17,7 @@ import { ENDS, NotOfItsType, endGuard, leanTerm, numberTerm, resultGuard } from 
 
 const recorded = recordings(import.meta.url)
 
-/** Lean's compiler does not end on 30 levels, so they are refused (T-P6-448). What this file reads of them is how our text grows. */
+/** Lean does not build 30 levels (it needs more than 8 GB), so they are refused (T-P6-448). What this file reads of them is how our text grows. */
 const withoutLimit = (): void => {
   typeTree.limit = Infinity
 }

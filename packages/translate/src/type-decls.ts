@@ -117,7 +117,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   const mentioned = (head: string): readonly string[] => groupOf(head).flatMap((member) => depsOf(byId.get(member)!)).filter((dep) => byId.has(dep)).map(headOf)
   const emitGroupOf = (head: string): void => {
     const decl = byId.get(head)!
-    // Lean's compiler does not end on it (T-P6-448). The members of a group reach each other, so they have one answer.
+    // Lean does not build it (T-P6-448). The members of a group reach each other, so they have one answer.
     if (largeDeclaration(decl.id, program) !== undefined) {
       for (const member of groupOf(head)) refuseType(byId.get(member)!, "TSL-E500", lineCommentText(`type ${byId.get(member)!.name} ${largeDeclaration(member, program)!}`))
       return
