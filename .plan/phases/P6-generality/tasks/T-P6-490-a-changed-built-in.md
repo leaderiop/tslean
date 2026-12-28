@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/lower/built-in-source.ts"
   - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/project-code.ts"
   - "packages/front/src/lower/syntax-shape.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/changed-built-in.test.ts"
