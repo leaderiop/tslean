@@ -3,7 +3,7 @@ id: T-P6-488
 title: "A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T09:07Z
 size: S
@@ -138,3 +138,18 @@ So the code of the refusal does not matter. In all six the refused type is an in
 - On this head, each exit 0: `tsc -p packages/tsconfig.json`; seven test files, 295 tests (the two of this task, `lean-probe-cache`, `program-config`, `callback-signatures`, `nested-tuples-written-out`, `blocking-calls-guard`); `record-tsir --check`, 456 recordings; `tsl-census --corpus generality --check`.
 - The package suites ran one commit base earlier, on 53597f831 (train head d4aba9791; no source under a `src/` differs from dbf0002e1). tsir 2587, cli 1450 and drt 792 tests, all passed. front: 15221 of 15222, red in `program-config`. translate: 5176 of 5207, the 31 red all in `lean-probe-cache`. Both files came red from the train, were repaired on main, and pass on this head.
 - Not run: the front and translate suites as a whole on this head, and nothing on the later main, which changes cli and drt.
+
+### 2026-12-28T11:58Z · obj-O1-rev-430 · claimed → done
+- Did: independent review of the four commits, each read whole at 97de40109, c7c668f92, a623eb4e5 and 8916bf650; `git range-diff` shows them equal on 75010221f. The fifth, 7d6a98947, changes one line of a test and is right.
+- Acceptance, by the reviewer on 7d6a98947: the two test files of the task → 29 passed, the Lean run included. By the author on 9811df7c8 (four commits, base dbf0002e1): `tsc`, 7 files with 295 tests, `record-tsir --check`, the generality census; on 53597f831 the package suites, with two files red that came from the train and are repaired on main. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 30279369e06d40733ec664ba74ee08fe81409dc2
+- Baseline-only: no
+- Probes, on the heads before the rebase:
+  - 2,800 random programs of two modules at a623eb4e5 against 10eefad43, and again at 8916bf650: no type is missing, no complete declaration is lost, the unrelated function `g` stays in every module, and no message says "defect of ts-lean".
+  - 100 modules of odd declarations: no row differs between a623eb4e5 and 8916bf650.
+  - `onlyModule` against the whole run, 62 modules, 507 rows: the same status and codes.
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: the review found the union met inside its own mapping and the accepted row of a type that is not in the program; both were repaired in this task.
+- Open: the whole front and translate suites have not run on this head.
+- Next: a joint gate; the reviewer compares the head after its rebase.
