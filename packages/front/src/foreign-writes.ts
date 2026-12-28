@@ -739,7 +739,7 @@ class Reader {
     if (expr.k === "libCall" || expr.k === "extCall") {
       if (builtinCallOf(expr) === undefined && this.#all.origins.appliedAs(expr.type) !== "computation") parts.push(this.#got(expr))
       // What a callback answers is in the result (`xs.map(f)`).
-      for (const arg of expr.args) if (arg.type.k === "fn" && this.#all.writable(arg.type.result)) parts.push(...(yield* this.#each(this.#all.origins.of(arg, this.#scope), (source) => this.#answersFrom(source, expr, []))))
+      for (const arg of expr.args) if (arg.type.k === "fn" && this.#all.writable(arg.type.result)) pushAll(parts, yield* this.#each(this.#all.origins.of(arg, this.#scope), (source) => this.#answersFrom(source, expr, [])))
     }
     return union(parts)
   }

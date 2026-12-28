@@ -276,6 +276,18 @@ export function forEachNode(value: unknown, visit: (node: Readonly<Record<string
   })
 }
 
+/** Calls `visit` for each object in `value` once, in no order that a caller may count on: what waits stands in a list and not on the stack,
+ * so a body of any depth ends. Spans are left out. */
+export function eachNodeOnce(value: unknown, visit: (node: Readonly<Record<string, unknown>>) => void): void {
+  const met = new Set<unknown>([value])
+  // A set is walked with what is added to it on the way.
+  for (const held of met) {
+    if (typeof held !== "object" || held === null) continue
+    if (!Array.isArray(held)) visit(held as Readonly<Record<string, unknown>>)
+    for (const [key, part] of Object.entries(held)) if (key !== "span" && typeof part === "object") met.add(part)
+  }
+}
+
 /** Does a string in `value`, or in a list of strings in it, hold `text`? In {@link canonicalJson} the parts of a type that is written once
  * cannot be read. */
 export const mentionsText = (value: unknown, text: string): boolean =>

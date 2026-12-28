@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { eachNodeOnce, pushAll } from "@ts-lean/tsir"
 import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
@@ -134,13 +134,7 @@ export function stringBound(fn: TsirFunction, specs: EncodeSpecs | undefined, de
   }
   // String literal parameter types (`coupon: "FLASH"`, asserted equal to the literal in declareParam), the body and the specs. A type can be
   // held in many places, each of them in many more, so each node is entered once; both answers are maxima, so the order is free.
-  const met = new Set<unknown>([fn.params.map((param) => param.type), fn.body, specs?.requires, specs?.ensures])
-  for (const node of met) {
-    if (node === null || typeof node !== "object") continue
-    if (!Array.isArray(node)) visit(node as Record<string, unknown>)
-    // A set is walked with what is added to it on the way.
-    for (const [key, value] of Object.entries(node)) if (key !== "span" && typeof value === "object") met.add(value)
-  }
+  eachNodeOnce([fn.params.map((param) => param.type), fn.body, specs?.requires, specs?.ensures], visit)
   const needed = Math.max(literal, threshold)
   if (needed <= depth) return { bound: depth, reasons: [] }
   if (needed <= STRING_BOUND_CAP) return { bound: needed, reasons: [] }
