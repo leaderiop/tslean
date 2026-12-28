@@ -3,7 +3,7 @@ id: T-P6-350
 title: "A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-27T20:44:03Z
 size: S
@@ -100,3 +100,8 @@ export const cDown: number = heldDown(3) + 1 // emitted: "Tactic `decide` failed
 - Cause: this task moved the refusal of recursion from `funs.ts` into the reference run (`model-run/calls.ts`). The row asks the reference run directly and expected a shallow recursion to give 2. No program is lost by it: a constant that calls a recursive function was refused before, by `funs.ts`.
 - Repair, the test only: one row says that a call of a recursive function is refused at depth 0, 2 and 1000. The check of `DEPTH_BUDGET` stays, now with a chain of functions that are not recursive: 3 calls give 2, and `DEPTH_BUDGET / FRAME_DEPTH + 1` calls fail with the budget's message.
 - Run: this file and constant-depth, 27 of 27; `tsc` exit 0. `touches` names the file.
+
+### 2026-12-28T23:54Z · obj-O6 · review → done
+- Read a82be1c38 and found nothing to change. The old row asked the reference run for a value that no program could get; the refusal is asked at three depths now, and the check of the budget stands on a chain that is not recursive.
+- Who else relied on a recursive call having a value: nobody. In the sources only `checkConstant` calls `runConstant`, and only `funs.ts` calls `checkConstant`; everything else that imports the reference run is a test, and the gate ran those with this one row red.
+- Not run again: the two files, 27 of 27 by the author of the repair on the same tree.
