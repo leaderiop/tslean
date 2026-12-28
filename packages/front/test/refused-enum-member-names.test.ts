@@ -99,18 +99,25 @@ describe("a panic at an enum refuses the members of its parts in other files (T-
   // `symbolAt` and `declarationsOf`: the parts are not read when it panics. `typeAt`: they are.
   it.each(["symbolAt", "declarationsOf", "typeAt"])("whichever `%s` read of the enum panics, once, no member of a part is admitted, and no other enum is refused", async (query) => {
     const hit = new Set<string>()
+    let unread = 0
     const { reads } = await extractWithPanic(query, 0)
     for (let n = 1; n <= reads; n++) {
       const { extraction } = await extractWithPanic(query, n)
+      // The panic is in `part-other.ts`, read for the types that `part-module.ts` imports (T-P6-413): which types stay there is not known,
+      // so each use of a type that is declared outside `part-module.ts` is refused for the panic. No other module imports one.
+      const other = outcomeIn(extraction, "part-module.ts", "other")
+      const imported = other === "refused TSL-E241"
+      if (imported) unread++
       for (const [file, name, uses] of ENUMS) {
         const refused = outcomeIn(extraction, file, name) === "refused TSL-E241"
         if (refused) hit.add(name)
-        for (const use of uses) expect(outcomeIn(extraction, file, use), `${query} ${n} ${use}`).toBe(refused ? "refused TSL-E114" : "extracted")
+        for (const use of uses) expect(outcomeIn(extraction, file, use), `${query} ${n} ${use}`).toBe(refused ? "refused TSL-E114" : imported && name === "Aug" ? "refused TSL-E241" : "extracted")
       }
       for (const use of APART) expect(outcomeIn(extraction, "part-a.ts", use), `${query} ${n} ${use}`).toBe("extracted")
       // Told from a part by the parts alone, so only when they are read.
-      if (query === "typeAt") expect(outcomeIn(extraction, "part-module.ts", "other"), `${query} ${n}`).toBe("extracted")
+      if (query === "typeAt") expect(other, `${query} ${n}`).toBe(imported ? "refused TSL-E241" : "extracted")
     }
     expect([...hit].sort()).toEqual(["Aug", "Global"])
+    expect(unread).toBe(query === "typeAt" ? 2 : 1)
   })
 })

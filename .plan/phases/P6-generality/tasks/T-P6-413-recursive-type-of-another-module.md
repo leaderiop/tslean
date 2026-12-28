@@ -197,5 +197,9 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 - Approved by a16a6959638695214 (reported by the coordinator); I did not review the code. It stands on T-P6-412, T-P6-421, T-P6-432 and T-P6-321. Conflicts: `spec/README.md` (1.459 now), EL-COMP-008 (1.136 now), the list of the panic sweep (`lower-panic-sweep.ts`, both sides' changes in each row) and the comment of `tests/mutation-scope.test.ts`.
 - On the stack: `record-tsir.mjs --check` → 435 recordings fresh. The gate of both tasks comes next.
 
+### 2026-12-28T03:42Z · obj-O6-rev-382 · what the front suite of the gate found
+- `refused-enum-member-names.test.ts`: `part-module.ts` imports a type of `part-other.ts`, so it reads the types of that module before its own. A checker panic there leaves open which types stay in that module, and every use in `part-module.ts` of a type declared outside it is refused TSL-E241. That is the containment of EL-COMP-018; no member is admitted. The test says so exactly: with such a panic, `other`, `augA` and `augB` are all TSL-E241, and it is one read of `symbolAt` and `declarationsOf`, and two of `typeAt`.
+- `panic-module-state` has `byKey`: a member by a key that can be any string, of a value of two types, the one read of `module-init.ts` that no fixture reached. 195 passed in the two files.
+
 ### 2026-12-28T03:50Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test that injects a checker panic while enums are collected. A module now reads the types of the modules it imports, so a panic there refuses the uses in the importing module too.
