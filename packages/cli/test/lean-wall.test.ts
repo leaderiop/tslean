@@ -110,6 +110,7 @@ describe("the wall", () => {
     const { path, args, env } = wall.start("/bin/sh", ["-c", "setsid sh -c 'i=0; while [ $i -lt 600 ]; do echo x >> beat; sleep 0.1; i=$((i+1)); done' >/dev/null 2>&1 & sleep 60"], { cwd: dir, writes: [dir] })
     // `timeout` kills the first process alone, as nothing else outside the wall can be asked to end those behind it.
     runCommand("timeout", ["--foreground", "--signal=KILL", "2", path, ...args], { env, limitMs: 30_000 })
+    wall.close()
     const size = (): number => readFileSync(join(dir, "beat"), "utf8").length
     await new Promise((done) => setTimeout(done, 300))
     const before = size()
