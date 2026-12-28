@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 204 |
 | `claimed` | 30 |
-| `in-progress` | 1 |
+| `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 17 |
+| `review` | 18 |
 | `done` | 801 |
 | `dropped` | 27 |
 | **total** | **1095** |
@@ -1040,7 +1040,7 @@ Sizes: S = 501, M = 439, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-564](phases/P6-generality/tasks/T-P6-564-test-workers-are-processes.md) | All test workers of a check are threads of one process and wait for its memory lock: the spawning files get processes | process | S | ★ | — |  | `review` | obj-O3-375 |
 | [T-P6-565](phases/P6-generality/tasks/T-P6-565-fresh-threads-only-where-needed.md) | `tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable | process | M | ★ | — |  | `review` | obj-O3-375 |
 | [T-P6-566](phases/P6-generality/tasks/T-P6-566-the-rest-of-the-silent-steps.md) | The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go | process | S |  | T-P6-557 |  | `todo` | — |
-| [T-P6-567](phases/P6-generality/tasks/T-P6-567-a-proven-name-that-looks-like-a-refused-one.md) | A proven name that looks like a refused one is named too, and each such pair is said once | process | S |  | T-P6-473 |  | `in-progress` | obj-O9 |
+| [T-P6-567](phases/P6-generality/tasks/T-P6-567-a-proven-name-that-looks-like-a-refused-one.md) | A proven name that looks like a refused one is named too, and each such pair is said once | process | S |  | T-P6-473 |  | `review` | obj-O9 |
 | [T-P6-568](phases/P6-generality/tasks/T-P6-568-harmless-mutants-of-changed-built-ins.md) | The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand | front | S |  | T-P6-490 |  | `todo` | — |
 | [T-P6-569](phases/P6-generality/tasks/T-P6-569-the-ten-costliest-test-files.md) | One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times | process | S |  | — |  | `review` | obj-O3-375 |
 | [T-P6-570](phases/P6-generality/tasks/T-P6-570-the-files-of-the-program-change-from-run-to-run.md) | Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them | front | M | ★ | — |  | `claimed` | obj-O1-a091 |

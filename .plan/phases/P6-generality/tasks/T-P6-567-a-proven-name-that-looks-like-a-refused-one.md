@@ -3,7 +3,7 @@ id: T-P6-567
 title: "A proven name that looks like a refused one is named too, and each such pair is said once"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T22:13Z
 size: S
@@ -21,8 +21,7 @@ touches:
   - "packages/cli/test/axiom-audit.test.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/pipeline.test.ts"
-  - "packages/cli/test/lean-audit.test.ts"
-  - "packages/cli/test/fixtures/lean/"
+  - "packages/cli/test/fixtures/lean/*.scenario.json"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-571.md"
 kpis: [TSL-S2]
@@ -64,3 +63,16 @@ In the first row each finding is printed twice, once for each audited library, a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T23:00Z · obj-O9 · in-progress → review
+- Did: branch `tsl/T-P6-567`, head fb5e17337. The introspection gets the Lean name that each refused declaration would have (from the source maps: front end, translator, given up on by Lean) and compares it with the names and namespaces of both libraries, by the rule and table of T-P6-473 (`lookalikesOfRefused` in `lookalikes.ts`). New kind `lookalike-refused`; the audit step fails, as for a pair of translated names. A `lookalike-name` that both libraries hold is printed once (`verify.ts`). Spec EL-COMP-013 §1.3, CCR-EL-571.
+- Acceptance: before the rebase, 19 test files of packages/cli that read an answer of Lean, and tests/vitest-projects.test.ts: exit 0, 631 passed. After it (no change of packages, lean or scripts came in): `source-readers`, `source-rows`, `static-steps`, `guards` of the gate green, `check-gate-readers --any` ok. `pnpm check` deferred to the sentinel.
+- Tree: ebeb8aee4608dbefb32445d9a74f1b8977505f56; base 1d82df313
+- Baseline-only: no
+- Probes: one program with real Lean, whole `verify`: `first` given up on, `over` refused by the translator (TSL-E502), `wide` by the front end (TSL-E209), each beside a Cyrillic look-alike, one of them with a proof: `audit` fails with three findings, each once. The word that Lean gives up was put in by a stand-in at the first build; the builds after it and the audit are real. 4 hand mutants, 4 killed: the names not handed over; only those of the front end; no removal of doubles; a refused pair dropped for another finding at the same name. None was tried in the Lean text.
+- Regenerated artifacts: 10 of the 12 Lean scenarios, only hashes of the program text and line numbers in it.
+- Flakes: none
+- Evidence: commit fb5e17337
+- Deviations: 1. A row of T-P6-473 changed: `café` and `cafe` with a mark, where both names have an unusual character, was said from both sides and is now said once, so 29 findings and not 30, and one expected line is gone. That is the second criterion; the reviewer should say whether it is read rightly.
+- Open: a refused name is compared by its whole Lean name, so a theorem in another namespace is not said to look like it; T-P6-473 has the same limit. No project of `fixtures/generality` can get a new finding: none of the 442 TypeScript files under `fixtures` has a character outside ASCII outside its strings and comments (read by a script, the projects were not verified again), and the rule needs one.
+- Next: review by a868d9042a7000864.
