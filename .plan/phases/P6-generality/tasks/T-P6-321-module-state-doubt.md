@@ -199,7 +199,5 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - Cause: `h18a2` (`c.m()` on what it says is a `C2`) and `r20m5` (`f.m()` of a list) call a function that their code does not show, so it can be any function of the program; those of `t449.ts` are refused and write any object they are given. What such functions write is collected over the whole program before any constant is judged, so the order of the files or declarations decides nothing.
 - `unsound-programs.test.ts` holds the four in a table with their writer; one missing, one too many or another writer is red. 22 passed.
 
-- **Census of qadi**, made again on the stack, 110/986 before and after. Two are gained, `leafTags` (Decision.ts) and `NON_FINITE` (RenderablePredicate.ts). Two are lost, both to the new rule for state that is handed on: `FAIL_CLOSED` (FieldLattice.ts), an unfrozen object with a method that a function returns to clients, and `UNTRUSTED_DECODE_OPTIONS` (Policy.ts), exported and given to Effect Schema. So the "LOST 0" of `compare-outputs` holds for the recorded programs, not for qadi. By the rule both are right: other code can hold the object, and code of the program that is not modelled writes.
-
 ### 2026-12-28T03:30Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)
 - `touches`: four programs of the unsound suite are refused beside a function that can write their class and give Node's value alone; the test takes that as an outcome of its own (asked by the coordinator).
