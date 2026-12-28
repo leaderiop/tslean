@@ -20,6 +20,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "spec/changes/CCR-EL-466.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

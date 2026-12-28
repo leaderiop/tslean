@@ -46,6 +46,9 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
+  - "packages/translate/test/hidden-arguments-end-to-end.test.ts"
+  - "tests/translate-front-free.json"
+  - "spec/changes/CCR-EL-448.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

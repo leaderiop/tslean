@@ -29,6 +29,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
+  - "spec/changes/CCR-EL-453.md"
 kpis: [TSL-S2, TSL-C3]
 adrs: []
 evidence: []
