@@ -365,7 +365,7 @@ describe("the emitted recursive corpus type-checks and computes (real Lean)", ()
     const mods = ["rule-policy-mutual"].map(golden)
     const text = `${HEADER(mods)}\n${mods.flatMap(moduleText).join("\n")}`.replace(/^mutual$/m, "").replace(/^end$/m, "")
     const result = await lean(text)
-    expectRejected(result, /^Unknown identifier `[^`]*\.(Union_Policy|Record_Rule)`/)
+    expectRejected(result, /^Unknown identifier `[^`]*\.(Union_AllOf_HasRole_Not_Rules|Shape_\w+)_\w{8}`/)
     expect(result.output).toMatch(/Unknown identifier|unknown identifier|unknown constant/i)
   })
 
