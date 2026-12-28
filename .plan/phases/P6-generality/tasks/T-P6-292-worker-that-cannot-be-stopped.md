@@ -3,15 +3,19 @@ id: T-P6-292
 title: "A worker that V8 cannot stop keeps the process of the DRT gate alive for ever"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-28T04:16Z
 size: M
 priority: normal
 depends_on: [T-P6-281]
 human_gate: null
 touches:
   - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/left-threads.ts"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "packages/drt/test/left-threads.test.ts"
+  - "vitest.config.ts"
   - "packages/drt/test/tsrunner.test.ts"
   - "packages/drt/test/tsrunner.fixtures.ts"
   - "spec/components/009-drt-encoding.md"
@@ -59,3 +63,7 @@ The same worker answers no `cpuUsage()` request, so since T-P6-281 the call ends
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T04:16Z · obj-O7-rev-421 · claimed
+- Still there after T-P6-452, which watches test runs only. Seven other endless forms stop within 0.1 s; a loop over `JSON.parse` of a large text goes on after `terminate()`, also when it is asked again, and with every engine flag tried.
+- Plan: no new worker before the old one has ended (at most the patience), then nothing more of this module runs; a process that exits with such a thread replaces itself by `process.execve`, which keeps its exit code. A process for each module (instruction 2) is not made: it would rebuild how the runner measures time, for a rare case.
