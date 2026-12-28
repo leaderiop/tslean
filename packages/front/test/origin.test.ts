@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path, { dirname, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -14,6 +14,7 @@ import {
 } from "../src/registry/index.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../src/tsapi.ts"
 import { withProject } from "../src/project.ts"
+import { callsMade } from "./support/calls-made.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -41,6 +42,32 @@ function originFixture<A>(use: Parameters<typeof withProject<A>>[1]): A {
 }
 
 describe("declaration origin resolver", () => {
+  it("names a module of the program from the folder that holds them all, and asks for that folder once for a program, not for each name (T-P6-531)", async () => {
+    /** Asks for the origin of the call in each of `n` modules of a program below `folder`. */
+    const asked = async (n: number, folder: string): Promise<number> => {
+      const root = mkdtempSync(path.join(tmpdir(), "tslean-origin-"))
+      try {
+        mkdirSync(path.join(root, folder), { recursive: true })
+        writeFileSync(path.join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "esnext", moduleResolution: "bundler", target: "es2022", types: [] }, include: ["**/*.ts"] }))
+        for (let i = 0; i < n; i++) writeFileSync(path.join(root, folder, `m${i}.ts`), "export function f(): number { return 1 }\nexport const g = (): number => f()\n")
+        writeFileSync(path.join(root, "first.ts"), "export {}\n")
+        return withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ adapter, program, sourceFiles }) => {
+          const calls = sourceFiles.filter((file) => !file.fileName.endsWith("/first.ts")).map((file) => findNode(file, "f()", SyntaxKind.CallExpression) as Node & { readonly expression: Node })
+          expect(calls).toHaveLength(n)
+          return callsMade(() => {
+            const modules = calls.map((call) => resolveOrigin(adapter, program, call.expression))
+            expect(modules).toContainEqual({ k: "local", module: `${folder}/m0.ts`, name: "f" })
+            expect(new Set(modules.map((origin) => JSON.stringify(origin))).size).toBe(n)
+          })
+        })
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
+    const few = await asked(40, "a/b")
+    expect((await asked(160, "c")) / few).toBeLessThan(5)
+  })
+
   it("recognizes renamed package imports without treating a local look-alike as Effect", () => {
     const origins = originFixture(({ adapter, program, sourceFiles, errors }) => {
       expect(errors).toEqual([])

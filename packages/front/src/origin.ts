@@ -26,6 +26,7 @@ interface PackageMetadata {
 
 const packageDirectoriesByProgram = new WeakMap<Program | CheckerAdapter, Map<string, PackageMetadata | null>>()
 const programPaths = new WeakMap<Program, ReadonlyMap<string, string>>()
+const programRoots = new WeakMap<Program, string>()
 
 function slash(value: string): string {
   return value.replaceAll("\\", "/")
@@ -152,10 +153,18 @@ function commonDirectory(files: ReadonlyArray<string>): string {
   return parts.join(sep) || sep
 }
 
+/** The directory that holds all files of the program, found once: each name of the program's own asks for it, and it reads every file name (T-P6-531). */
+function rootOf(program: Program): string {
+  let root = programRoots.get(program)
+  if (root === undefined) {
+    root = commonDirectory(program.getSourceFileNames().filter((source) => !source.endsWith(".d.ts")))
+    programRoots.set(program, root)
+  }
+  return root
+}
+
 function localModule(program: Program, file: string): string {
-  const localFiles = program.getSourceFileNames().filter((source) => !source.endsWith(".d.ts"))
-  const root = commonDirectory(localFiles)
-  const path = slash(relative(root, file))
+  const path = slash(relative(rootOf(program), file))
   return path.length === 0 || path.startsWith("../") ? basename(file) : path
 }
 
