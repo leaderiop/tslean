@@ -53,6 +53,7 @@ touches:
   - "scripts/check-report-claims.mjs"
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
+  - "tests/import-layers-translate.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-008]
