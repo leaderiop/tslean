@@ -72,6 +72,36 @@ def withPrefixes (n : Name) : List Name := match n with
   | .anonymous => []
   | .str p _ | .num p _ => withPrefixes p ++ [n]
 
+/-- What the parts of names look like, each once: most parts come many times. -/
+structure Looks where
+  table : Std.HashMap Char (List Char)
+  known : IO.Ref (Std.HashMap String Look)
+
+def Looks.new : CoreM Looks := return { table := load, known := ← IO.mkRef {} }
+
+def Looks.see (looks : Looks) (text : String) : CoreM Look := do
+  if let some l := (← looks.known.get)[text]? then return l
+  let l := look looks.table text
+  looks.known.modify (·.insert text l)
+  return l
+
+def Looks.entry (looks : Looks) (n : Name) (decl : Option Name) : CoreM Entry := do
+  let text := printed n
+  let mut l : Look := {}
+  let mut blank := false
+  for part in text.splitOn "." do
+    let p ← looks.see part
+    if p.shape.isEmpty && !part.isEmpty then blank := true
+    let from_ := if l.shape == "" then 0 else l.shape.length + 1
+    l := { shape := if l.shape == "" then p.shape else l.shape ++ "." ++ p.shape, odd := p.odd.map (fun (i, c) => (i + from_, c)) ++ l.odd }
+  return { name := n, decl, text, look := l, blank }
+
+/-- What has the name of an entry of the libraries, for a message. -/
+def Entry.subject (e : Entry) : String :=
+  (if e.decl == some e.name then "its name" else s!"the namespace {e.text}") ++ spelled e.text
+
+def why : String := "and a printed statement does not tell them apart"
+
 /-- The words of Lean that are no constants: \`Prop\`, \`Type\`, \`fun\`. -/
 def words (parser : Environment) : List String :=
   (Parser.getTokenTable parser).values.toList.filter fun w => isIdFirst (w.toList.headD ' ')
@@ -80,24 +110,9 @@ def words (parser : Environment) : List String :=
 libraries or a word of Lean's (which \`parser\` has), and for a bound name of another one or a constant in the same declaration. \`report\` gets the declaration and why. -/
 def lookalikes (parser env : Environment) (names : Array Name) (isOurs : Name → Bool) (binds : Name → CoreM NameSet) (uses : Name → Array Name)
     (report : Name → String → IO Unit) : CoreM Unit := do
-  let t := load
-  let known ← IO.mkRef ({} : Std.HashMap String Look)
-  let see (text : String) : CoreM Look := do
-    if let some l := (← known.get)[text]? then return l
-    let l := look t text
-    known.modify (·.insert text l)
-    return l
-  let entry (n : Name) (decl : Option Name) : CoreM Entry := do
-    let text := printed n
-    -- Part by part: most parts come many times.
-    let mut l : Look := {}
-    let mut blank := false
-    for part in text.splitOn "." do
-      let p ← see part
-      if p.shape.isEmpty && !part.isEmpty then blank := true
-      let from_ := if l.shape == "" then 0 else l.shape.length + 1
-      l := { shape := if l.shape == "" then p.shape else l.shape ++ "." ++ p.shape, odd := p.odd.map (fun (i, c) => (i + from_, c)) ++ l.odd }
-    return { name := n, decl, text, look := l, blank }
+  let looks ← Looks.new
+  let see := looks.see
+  let entry := looks.entry
   -- With the namespaces: \`Νat.f\` looks like a name of \`Nat\`, though \`Nat\` has no \`f\`.
   let mut ours := #[]
   let mut taken : NameSet := {}
@@ -129,8 +144,9 @@ def lookalikes (parser env : Environment) (names : Array Name) (isOurs : Name �
   for w in words parser do
     let l ← see w
     all := all.insert l.shape ((all.getD l.shape #[]).push { name := .anonymous, decl := none, text := w, look := l })
-  let why := "and a printed statement does not tell them apart"
   let mut said : NameSet := {}
+  -- Of two names that both have such a character, the second is not said again.
+  let mut pairs : NameMap Name := {}
   for e in ours do
     if e.blank then
       report (e.decl.getD e.name) s!"its name has a part that is not seen{spelled e.text}"
@@ -142,7 +158,9 @@ def lookalikes (parser env : Environment) (names : Array Name) (isOurs : Name �
     -- The one that a reader takes it for: with characters of a keyboard, if there is one.
     if let some other := near.find? (isAscii ·.text) <|> near[0]? then
       said := said.insert e.name
-      report (e.decl.getD e.name) s!"{if e.decl == some e.name then "its name" else s!"the namespace {e.text}"}{spelled e.text} looks like the name {other.text}{spelled other.text}, {why}"
+      if pairs.find? other.name == some e.name then continue
+      pairs := pairs.insert e.name other.name
+      report (e.decl.getD e.name) s!"{e.subject} looks like the name {other.text}{spelled other.text}, {why}"
   for (n, bs) in bound do
     for b in bs do
       if b.look.shape.isEmpty then
@@ -152,6 +170,43 @@ def lookalikes (parser env : Environment) (names : Array Name) (isOurs : Name �
       let far := (all.getD b.look.shape #[]).find? fun o => o.look.like b.look && (o.decl.isNone || (uses n).contains o.name)
       if let some other := near <|> far then
         report n s!"it binds the name {b.text}{spelled b.text}, which looks like the name {other.text}{spelled other.text}, {why}"
+
+/-- The names of the libraries (\`names\`) that a reader would take for one of \`refused\`: a declaration of the program that is not in Lean,
+so what is proven is not about it (T-P6-567). A refused name is written as the Lean name it would have, without marks. -/
+def lookalikesOfRefused (names : Array Name) (refused : List String) (report : Name → String → IO Unit) : CoreM Unit := do
+  if refused.isEmpty then return
+  let looks ← Looks.new
+  let whole := refused.map fun text => (text.splitOn ".").foldl Name.mkStr .anonymous
+  let mut roots : Std.HashSet String := {}
+  for n in whole do roots := roots.insert (← looks.see (root (printed n))).shape
+  let mut taken : NameSet := {}
+  let mut ours := #[]
+  for n in names do
+    if !roots.contains (← looks.see (root (printed n))).shape then continue
+    for p in withPrefixes n do
+      if taken.contains p then continue
+      taken := taken.insert p
+      ours := ours.push (← looks.entry p (some n))
+  let mut gone : Std.HashMap String (Array Entry) := {}
+  let mut met : NameSet := {}
+  for n in whole do
+    for p in withPrefixes n do
+      -- A name that Lean has too was compared with the others (\`lookalikes\`).
+      if taken.contains p || met.contains p then continue
+      met := met.insert p
+      let e ← looks.entry p (some n)
+      gone := gone.insert e.look.shape ((gone.getD e.look.shape #[]).push e)
+  let mut said : NameSet := {}
+  for e in ours do
+    if said.contains e.name.getPrefix then
+      said := said.insert e.name
+      continue
+    let near := (gone.getD e.look.shape #[]).filter (·.look.like e.look)
+    if let some other := near.find? (fun o => o.decl == some o.name) <|> near[0]? then
+      said := said.insert e.name
+      let full := (other.decl.map printed).getD other.text
+      let missing := if full == other.text then s!"{other.text} was refused" else s!"the program has {other.text} in the name {full}, which was refused"
+      report (e.decl.getD e.name) s!"{e.subject} looks like the name {other.text}{spelled other.text}, {why}: {missing}, so what is proven is not about it"
 
 end TslLookalike
 `

@@ -57,6 +57,7 @@ export function formatAuditFinding(finding: LeanAuditFinding): string {
     case "reserved":
     case "unreadable-name":
     case "lookalike-name":
+    case "lookalike-refused":
       return `${named(finding)}: ${finding.detail}`
     case "toolchain-name":
       return `${finding.file === undefined ? "" : `${finding.file}:${finding.line}: `}${named(finding)}: ${finding.detail}`
@@ -173,12 +174,12 @@ export function cleanAudits(workspace: string, libraries: readonly string[], sum
 
 /** `audits`, one of each library alone, with the findings of the introspection, which has all of them in one
  * environment, that none of them has: each at the
- * first library that imports the module, else at the last. */
+ * first library that imports the module, else at the last. What looks like a refused name only the introspection says. */
 export function withFindings(audits: readonly LeanAudit[], together: readonly AuditFinding[]): readonly LeanAudit[] {
   const known = new Set(audits.flatMap((a) => a.findings.flatMap((f) => (f.kind === "lookalike-name" ? [f.decl] : []))))
   const added = new Map<number, AuditFinding[]>()
   for (const f of together) {
-    if (known.has(f.decl)) continue
+    if (f.kind === "lookalike-name" && known.has(f.decl)) continue
     const at = audits.findIndex((a) => f.module !== null && a.summary?.moduleNames.includes(f.module))
     const place = at < 0 ? audits.length - 1 : at
     added.set(place, [...(added.get(place) ?? []), f])

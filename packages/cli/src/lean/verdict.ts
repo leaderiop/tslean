@@ -25,7 +25,7 @@ export function verdictProgram(request: Omit<IntrospectionRequest, "imports">): 
 ${INSPECT_LEAN}
 ${KERNEL_AUDIT_LEAN}
 ${AUDIT_LEAN}
-${introspectionLean(request.proofs, request.corpusNames, request.root)}
+${introspectionLean(request.proofs, request.corpusNames, request.root, request.refused)}
 #eval TslInspect.reporting fun report => do
   let libs := #[${auditedLibraries(request).map((l) => `${lit(l)}.toName`).join(", ")}]
   let env ← TslInspect.libraries libs

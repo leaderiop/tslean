@@ -337,7 +337,14 @@ each other without case:
    generated library and the proof library are also compared with each other,
    also where no module imports both names: the step for the theorems reads both
    in one environment, so no theorem is reported without this comparison. The
-   finding has both names and the code of each unusual character. Names that look like no
+   finding has both names and the code of each unusual character. The same is
+   asked about the declarations of the program that are not in Lean, because the
+   front end or the translator refused them or Lean gave up on them
+   (`lookalike-refused`, T-P6-567): a name of the libraries, a theorem's
+   included, that looks like one of them is refused, and the finding says which
+   of the two was refused, so what is proven is not about it. Two refused names are not
+   compared, since nothing is claimed about either. A pair that both libraries
+   hold is said once. Names that look like no
    other are accepted in every script. Told apart, and so never a finding between
    each other: the characters of a keyboard (`hl`, `h1`), `ℂℍℕℙℚℝℤ`, and a small
    Greek letter but omicron that is the one letter of its part (`α₁`, `a₁`), not

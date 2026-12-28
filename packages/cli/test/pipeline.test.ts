@@ -637,11 +637,13 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
   const SOURCE = "export function first(n: number): number { return n + 1 }\nexport function caller(n: number): number { return first(n) }\nexport function rest(n: number): number { return n + 2 }\n"
 
   /** Runs verify on SOURCE with a Lean that says `said` at `first` whenever the module has it; `builds` are the module's texts, each once. */
-  const verified = async (said: string) => {
+  const verified = async (said: string, source = SOURCE) => {
     const root = temp("tsl-pipeline-gave-up-")
-    write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE })
+    write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": source })
     const workspace = join(root, "ws")
     const builds: string[] = []
+    /** The programs that read the names. */
+    const asked: string[] = []
     const toolchain: LeanToolchain = {
       ...NO_LEAN,
       build: () => {
@@ -652,10 +654,13 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
           ? { exit: 0, diagnostics: [], lines: [] }
           : { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: at + 2, column: 4, message: `${said}\nUse set_option` }], lines: [] }
       },
-      inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
+      inspect: (_ws, program) => {
+        if (program.name !== "audit") asked.push(program.text)
+        return { exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }
+      },
     }
     const evidence = await runVerifyPipeline(target(join(root, "tsconfig.json"), workspace), { toolchain })
-    return { evidence, builds, refused: evidence.maps.flatMap((m) => m.refused).map((r) => [r.tsirId, ...r.codes]) }
+    return { evidence, builds, asked, refused: evidence.maps.flatMap((m) => m.refused).map((r) => [r.tsirId, ...r.codes]) }
   }
 
   it("is refused with what uses it, and the program is built once more without them", async () => {
@@ -666,6 +671,19 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     expect(builds[1]).toMatch(/^def rest /m)
     expect(evidence.steps[1]!.detail).toContain("1 declarations translated, 2 refused by the translator")
     expect(evidence.steps[2]!.detail).toBe("lake build TsLeanProject: ok")
+  })
+
+  it("Lean is asked about each name that was refused, by whichever part: the front end, the translator, Lean itself (T-P6-567)", async () => {
+    const { evidence, asked } = await verified(HEARTBEATS, `${SOURCE}function low(n: number): number { if (n > 1) throw new Error("x"); return n }
+export const over: number = low(2)
+export function wide(n: number): number { return eval("n") as number }
+`)
+    const by = evidence.maps.flatMap((m) => m.refused).map((r) => [r.tsirId, r.reporter, ...r.codes])
+    expect(by).toContainEqual(["v:src/a.ts#wide", "front", expect.any(String)])
+    expect(by).toContainEqual(["v:src/a.ts#over", "translator", "TSL-E502"])
+    expect(by).toContainEqual(["v:src/a.ts#first", "translator", "TSL-E500"])
+    expect(asked.length).toBeGreaterThan(0)
+    for (const text of asked) expect(text).toContain(`lookalikesOfRefused out [${["caller", "first", "over", "wide"].map((n) => `"TsLeanProject.Src.A.${n}"`).join(", ")}] report`)
   })
 
   it.each([

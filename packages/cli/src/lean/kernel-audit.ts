@@ -57,6 +57,9 @@ import { visibleOnOneLine } from "./visible.ts"
  * - `lookalike-name`: a constant whose name, or a name bound in its type or
  *   definition, a reader would take for another one, since they differ only in
  *   characters that look alike (T-P6-473, `lookalikes.ts`);
+ * - `lookalike-refused`: the same, where the other name is a declaration of the
+ *   program that was refused, so Lean does not have it (T-P6-567). Only the
+ *   introspection knows those, and reports it;
  *
  * and one `TSL_AUDIT_SUMMARY` line (module and declaration counts, replay
  * time, the names of the modules outside the toolchain). An empty finding list with exactly one summary is a clean audit.
@@ -387,6 +390,10 @@ def lookalikes (parser env : Environment) (out : Outside) (report : String → I
   TslLookalike.lookalikes parser env (sortNames (consts.toList.map (·.1)).toArray) consts.contains (fun n => boundNames consts[n]!)
     (fun n => consts[n]!.getUsedConstantsAsSet.toArray) fun n why => report (findingLine "lookalike-name" n out.declModule[n]? why none)
 
+/-- The names outside the toolchain that look like one of \`refused\`, the names of the program that Lean does not have (T-P6-567). -/
+def lookalikesOfRefused (out : Outside) (refused : List String) (report : String → IO Unit) : CoreM Unit := do
+  TslLookalike.lookalikesOfRefused (sortNames (out.all.toList.map (·.1)).toArray) refused fun n why => report (findingLine "lookalike-refused" n out.declModule[n]? why none)
+
 /-- The audit of \`libs\`, which \`env\` was loaded from. When nothing was found:
 the trusted modules, and the constants outside them, each of which the kernel
 has accepted. \`cleanOnly\`: only a clean result is asked for, so nothing more is
@@ -523,6 +530,7 @@ ${AUDIT_LEAN}
 export interface AuditFinding {
   readonly kind: "shadow" | "redeclare" | "reserved" | "toolchain-name" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension" | "unreadable-name"
     | "lookalike-name"
+    | "lookalike-refused"
   readonly decl: string | null
   readonly module: string | null
   readonly detail: string

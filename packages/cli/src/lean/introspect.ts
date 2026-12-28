@@ -43,25 +43,28 @@ import type { LeanToolchain } from "./toolchain.ts"
 
 const lit = (s: string): string => JSON.stringify(s)
 
+/** Any text as a string of Lean, which has other escapes than JSON and no lone surrogate. */
+const anyText = (s: string): string => `"${s.replace(/\p{Surrogate}/gu, "\ufffd").replace(/["\\\p{Cc}]/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}"`
+
 /** The metaprogram for a proof library (`null`: none, so no theorem is
  * listed and the kernel replay has nothing to check) over the translated
  * declarations `corpusNames`, all under the root namespace `root` (the
  * generated library's name: `TsLeanCorpus` for the corpus, T-P2-43).
  * `imports` are the modules read: the whole library, or those of it that were
- * built (T-P6-317). */
-export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus", imports: readonly string[] = [root]): string {
+ * built (T-P6-317). `refused`: {@link IntrospectionRequest.refused}. */
+export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus", imports: readonly string[] = [root], refused: readonly string[] = []): string {
   return `import Lean
 ${INSPECT_LEAN}
 ${KERNEL_AUDIT_LEAN}
 ${AUDIT_LEAN}
-${introspectionLean(proofLib, corpusNames, root)}
+${introspectionLean(proofLib, corpusNames, root, refused)}
 #eval TslInspect.reporting fun report => do
   TslVerifyIntrospect.run (← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]) none report
 `
 }
 
 /** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it. */
-export function introspectionLean(proofLib: string | null, corpusNames: readonly string[], root: string): string {
+export function introspectionLean(proofLib: string | null, corpusNames: readonly string[], root: string, refused: readonly string[] = []): string {
   return `${SHOWN_LEAN}
 open Lean Meta
 
@@ -654,6 +657,8 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       -- No audit has compared the names of these libraries with each other.
       TslKernelAudit.lookalikes here env out report
       pure (trusted, out)
+  -- The audit does not know what was refused.
+  TslKernelAudit.lookalikesOfRefused out [${refused.map(anyText).join(", ")}] report
   let untrusted (n : Name) : Bool := out.contains n
   let o := opaquesIn env untrusted
   let mut names : Array Name := #[]
@@ -839,7 +844,8 @@ export interface Introspection {
   readonly decls: readonly IntrospectedDecl[]
   readonly hypotheses: readonly IntrospectedHypDef[]
   /** Names that look like another one (T-P6-473), when no audit of all the libraries together came before. The two can stand in
-   * modules that no library imports together, so the audit of each library alone may not see them. */
+   * modules that no library imports together, so the audit of each library alone may not see them. Always: names that look like a
+   * refused one (T-P6-567). */
   readonly lookalikes: readonly AuditFinding[]
 }
 
@@ -879,6 +885,9 @@ export interface IntrospectionRequest {
   readonly proofs: string | null
   /** The Lean names of the translated declarations. */
   readonly corpusNames: readonly string[]
+  /** The declarations of the program that are not in Lean, because the front end or the translator refused them or Lean gave up on them:
+   * each by the Lean name that it would have, without `«»`. */
+  readonly refused?: readonly string[]
   /** The generated library's root namespace. */
   readonly root: string
   /** The modules of the generated library to read (default: all of it, through its root module). */
@@ -890,7 +899,7 @@ export interface IntrospectionRequest {
  * its report is read (`inspect.ts`); a failing run, or one whose report is not
  * whole, is `{ failure }` (the last five output lines). */
 export function introspect(tc: LeanToolchain, workspace: string, request: IntrospectionRequest): Introspection | IntrospectionFailure {
-  const run = tc.inspect(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports) })
+  const run = tc.inspect(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports, request.refused) })
   if (run.exit === 0 && run.report !== null) return parseIntrospection(run.report)
   const text = [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n").trim()
   return { failure: text === "" ? `the report is not whole (exit ${run.exit})` : text.split("\n").slice(-5).join(" | ") }

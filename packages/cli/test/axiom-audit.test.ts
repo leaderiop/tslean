@@ -542,7 +542,6 @@ describe("check-lean-axioms: a name that a reader would take for another one (T-
       "«L\u0456st».own: the namespace L\u0456st (it has U+0456) looks like the name List",
       "«s\u0441ope»: its name (it has U+0441) looks like the name LookalikeNames.scope",
       "caf\u00e9: its name (it has U+00E9) looks like the name LookalikeNames.cafe\u0301 (it has U+0301)",
-      "«cafe\u0301»: its name (it has U+0301) looks like the name LookalikeNames.caf\u00e9 (it has U+00E9)",
       // What is not seen is shown as its code.
       String.raw`«sco\u{200b}pe»: its name (it has U+200B) looks like the name LookalikeNames.scope`,
       "«Tw\u043e»: its name (it has U+043E) looks like the name LookalikeNames.Two",
@@ -570,8 +569,10 @@ describe("check-lean-axioms: a name that a reader would take for another one (T-
       "«_F\u043eo»: its name (it has U+043E) looks like the name LookalikeNames._Foo",
       "«F\u043eo»._check: the namespace LookalikeNames.F\u043eo (it has U+043E) looks like the name LookalikeNames.Foo",
     ]) expect(names, results.get("LookalikeNames")!.stderr).toContain(want)
+    // The pair whose names both have an unusual character is said once, at the first of them (T-P6-567).
+    expect(names.filter((n) => n.includes("caf"))).toHaveLength(1)
     // Not one for each constructor of a type, nor for the names beside them.
-    expect(names).toHaveLength(30)
+    expect(names).toHaveLength(29)
     expect(results.get("LookalikeNames")!.findings.every((f) => f.kind === "lookalike-name")).toBe(true)
   })
 

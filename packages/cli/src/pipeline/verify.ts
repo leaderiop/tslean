@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { idName, pushAll } from "@ts-lean/tsir"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
@@ -7,7 +7,7 @@ import { LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../
 import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
-import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
+import type { FileMarks, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
 import { join } from "node:path"
 import { byString, relative, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
@@ -137,9 +137,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     return read
   }
 
-  const asked = (translated: TranslatedLean, wanted: ReadonlySet<string> | null): { readonly corpusNames: readonly string[]; readonly root: string } => {
+  const asked = (translated: TranslatedLean, wanted: ReadonlySet<string> | null): Pick<IntrospectionRequest, "corpusNames" | "refused" | "root"> => {
     const maps = translated.maps.filter((m) => wanted === null || wanted.has(translated.leanModules.get(m.module)!))
-    return { corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot }
+    // Also those of the modules that are not read: a reader of the report has all of them before him.
+    const refused = translated.maps.flatMap((m) => m.refused.flatMap(({ tsirId }) => (tsirId === null ? [] : [`${translated.leanModules.get(m.module)!}.${idName(tsirId)}`])))
+    return { corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), refused: [...new Set(refused)].sort(byString), root: layout.leanRoot }
   }
   /** The audits and the introspection in one run (T-P6-424), or `null`: then each is asked for alone. */
   const verdict = async (translated: TranslatedLean): Promise<Verdict | null> => {
@@ -278,6 +280,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         const { cwd } = alone[i]!
         audits.push(audit)
         for (const f of audit.findings) {
+          // The library of the proofs imports the generated one, so both have a pair of the generated one: it is said once.
+          if (f.kind === "lookalike-name" && failures.some((said) => said.message === formatAuditFinding(f))) continue
           if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {
             const lean = { file: toPosix(f.file), line: f.line, column: 1 }
             const at = locateLean(index, cwd === foreign?.workspace ? foreign.base : cwd, lean, layout)
