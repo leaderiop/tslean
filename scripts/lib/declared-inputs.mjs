@@ -34,6 +34,10 @@ const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
 const LOAD = "reads how busy the machine is (/proc/stat)"
 const DISK = "asks how full a disk is"
+/** The manager of the user's services: a run gets a limit on its memory from it. */
+const SERVICES = ["bus", "systemd/private"].map((name) => `connects (unix:/run/user/${process.getuid?.()}/${name})`)
+/** The rows of a queue give it the load it reads, or accept each. */
+const QUEUE = [DISK, LOAD, "reads how busy the machine is (/proc/loadavg)", "reads how busy the machine is (/proc/pressure/memory)"]
 /** Where the checks and these tests make their folders. Git ignores it. */
 const SCRATCH = ".reports/tmp"
 /** Waived, it hides no other path that changed. */
@@ -42,15 +46,21 @@ const SCRATCH_CHANGED = `${SCRATCH} changed while it ran`
 /** The scripts, what they import of the packages, and what a package says of itself. */
 const TOOLS = ["scripts/", "tests/support/", "packages/cli/src/lean/", "tests/known-failures.json", ".gitignore", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json", "lean-toolchain", "lakefile.toml", "lake-manifest.json"]
 
-/** @type {Record<string, { waives: string[] } | { reads: string[], clock?: true }>} */
+/** @type {Record<string, { waives: string[], clock?: true } | { reads: string[], clock?: true }>} */
 export const DECLARED = {
   "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-file.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/pipe-12-lean-scripts.test.ts": { waives: [DISK, LOAD] },
   "tests/run-check-known-failures.test.ts": { waives: [DISK, LOAD, SCRATCH_CHANGED] },
+  // They ask `ps` when a process has started, and that reads /proc/stat for the time of the last boot. No row reads how busy the machine is.
+  // The gate refuses a full disk before it starts: such a run is red, and leaves no record.
+  ...Object.fromEntries(["gate", "gate-landed-before", "gate-main-moved", "gate-merge", "gate-together", "gate-together-made", "check-slots", "with-main-lock"].map((name) => [`tests/${name}.test.ts`, { waives: [DISK, LOAD] }])),
+  "tests/heavy-guards.test.ts": { waives: QUEUE },
+  "tests/memory-scope.test.ts": { waives: [...QUEUE, ...SERVICES, SCRATCH_CHANGED] },
+  "tests/suite-record.test.ts": { waives: [...QUEUE, ...SERVICES], clock: true },
   "tests/load-flakes.test.ts": { reads: TOOLS },
-  "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", DISK, LOAD, "reads how busy the machine is (/proc/loadavg)", "reads how busy the machine is (/proc/pressure/memory)"] },
+  "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", ...QUEUE] },
   "tests/test-record.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-answers.test.ts": { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean"], clock: true },
@@ -58,6 +68,8 @@ export const DECLARED = {
   "tests/test-reuse-commands.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
 }
+// It asks whether each of these is there.
+DECLARED["tests/declared-inputs.test.ts"] = { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean", ...Object.keys(DECLARED)], clock: true }
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
 const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
@@ -79,7 +91,7 @@ export function keysOf(tree, shared, texts, declared = DECLARED) {
 export async function measureFile({ views, declared = DECLARED, ...options }) {
   const how = Object.hasOwn(declared, options.file) ? declared[options.file] : null
   if (how === null) return measure(options)
-  const record = how.reads === undefined ? await measure({ ...options, ignores: how.waives.includes(SCRATCH_CHANGED) ? inScratch : undefined }) : await measureInView({ ...options, declared: how, views: views() })
+  const record = how.reads === undefined ? await measure({ ...options, clock: how.clock !== true, ignores: how.waives.includes(SCRATCH_CHANGED) ? inScratch : undefined }) : await measureInView({ ...options, declared: how, views: views() })
   if (record.red !== undefined) return record
   return { ...(how.reads === undefined ? waive(options.root, record, how, options) : record), declared: VERSION }
 }

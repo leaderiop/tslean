@@ -29,7 +29,6 @@ describe.runIf(linux)("the commands", () => {
     mkdirSync(path.join(dir, "bin"))
     // npx takes longer to find vitest than vitest to run these tests.
     writeFileSync(path.join(dir, "bin/npx"), `#!/bin/sh\nshift\n${vitest}`, { mode: 0o755 })
-    writeFileSync(path.join(dir, "bin/pnpm"), `#!/bin/sh\nshift\n${vitest}`, { mode: 0o755 })
     commit("installed")
   }
   const node = (args: string[], extra: Record<string, string> = {}) => {

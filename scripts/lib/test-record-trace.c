@@ -380,7 +380,11 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
     t->flags = how.flags;
   }
   /* A program that starts replaces its thread: the exit of the call may be reported for another one. */
-  if (t->call->kind == 'x') put('x', 0, t->path, end);
+  if (t->call->kind == 'x') {
+    /* A search along PATH tries places where nothing is. */
+    struct stat there;
+    put('x', lstat(t->path, &there) != 0 && errno == ENOENT ? ENOENT : 0, t->path, end);
+  }
 }
 
 /*

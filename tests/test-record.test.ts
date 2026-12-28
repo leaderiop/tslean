@@ -175,6 +175,13 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(trace(connect('process.env.OWN + "/s"')).none).toBeNull()
   })
 
+  it("a program that is searched where it is not: nothing was there", () => {
+    mkdirSync(path.join(root, "no-programs"), { recursive: true })
+    const { seen, status } = trace(`${process.execPath} -e 'require("child_process").execFileSync("true", { env: { PATH: process.cwd() + "/no-programs:/usr/bin" } })'`)
+    expect(status).toBe(0)
+    expect([...(seen.get("no-programs/true") ?? [])]).toEqual([false])
+  })
+
   it("the code of the program is passed on, and a signal as 128 and its number", () => {
     expect(trace("exit 7").status).toBe(7)
     expect(trace("kill -TERM $$").status).toBe(143)
@@ -795,6 +802,16 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   expect(Date.UTC(1970, 0, 2)).toBe(86400000)
   expect(new (class extends Date {})(5).getTime()).toBe(5)`)
     expect(await measured("tests/dates.test.ts")).toMatchObject({ none: null })
+  })
+
+  it("a test puts a clock of its own over the other date, which asks the one below it", async () => {
+    test("own-clock", `  const below = Date.now
+  const spy = vi.spyOn(Date, "now").mockImplementation(() => below() + 60_000)
+  expect(Date.now() - below()).toBeGreaterThan(59_000)
+  expect(Date.now() - below()).toBeLessThan(61_000)
+  spy.mockRestore()
+  expect(Math.abs(new Date().getTime() - Date.now())).toBeLessThan(5000)`, 'import { vi } from "vitest"')
+    expect(await measured("tests/own-clock.test.ts")).toMatchObject({ none: null })
   })
 
   it("the recorded answers of Lean are those of the machine, and none of them is an input", async () => {

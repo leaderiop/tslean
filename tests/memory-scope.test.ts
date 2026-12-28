@@ -137,7 +137,8 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
     test("big.test.mjs", "const all = []; for (let i = 0; i < 80; i++) { all.push(Buffer.alloc(5e7, 1)); await new Promise((r) => setTimeout(r, 20)) }")
     symlinkSync(path.resolve("scripts"), path.join(dir, "scripts"))
     for (const command of [["npx", "vitest", "run"], ["npx", ...ratchetVitestArgs(path.join(dir, "report.json"))]]) {
-      const both = run(command, { ...way, TSL_HEAVY_MEMORY_LIMIT: "1.5" }, { cwd: dir })
+      // Else npx asks its registry for a newer npm, and writes into the cache of the user.
+      const both = run(command, { ...way, TSL_HEAVY_MEMORY_LIMIT: "1.5", npm_config_update_notifier: "false", npm_config_cache: path.join(dir, "npm") }, { cwd: dir })
       expect(await both.ended).toBe(137)
       expect(both.out()).toMatch(/✓ quick\.test\.mjs/)
       expect(both.out(), command.length === 3 ? "a suite" : "as the full check starts it").toContain("Live test files: big.test.mjs. Nothing")

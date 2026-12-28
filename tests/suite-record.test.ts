@@ -534,7 +534,8 @@ describe("the key", () => {
     ["a compiler that fails", () => put(path.join(bin, "lean"), "#!/bin/sh\nexit 1\n", 0o755), /^lean --version exited 1/],
     ["a program in .plan/ that is not committed", () => put(inRoot(".plan/new/tool.mjs"), ""), /not clean: \.plan\/new\/tool\.mjs$/],
     ["an index that git cannot read", () => writeFileSync(inRoot(".git/index"), "x"), /^git status failed$/],
-    ["no repository", () => rmSync(inRoot(".git"), { recursive: true }), /^git rev-parse failed$|not started at the root/],
+    // Not only taken away: git would look above it, and the temporary folder may be in a worktree.
+    ["no repository", () => (rmSync(inRoot(".git"), { recursive: true }), put(inRoot(".git"), "gitdir: gone\n")), /^git rev-parse failed$/],
   ])("there is none with %s", (_, change, reason) => {
     change()
     expect(key()).toEqual({ unknown: expect.stringMatching(reason) })
@@ -584,9 +585,6 @@ describe("the key", () => {
   })
 })
 
-/** The line names the directory `.plan` or `.tasks` in code. A property is not the directory: `x.plan`, `f().plan`, `x!.plan`, `x?.plan`. */
-const namesPlan = (line: string): boolean => /(?<![\w$)\]}.?]|[\w$)\]}]!)\.(?:plan|tasks)(?![\w(])/.test(line) && !/^\s*(?:\*|\/\/|\/\*)/.test(line)
-
 describe("what counts as a package suite", () => {
   it("the whole of one or more packages, and nothing that selects, updates or configures", () => {
     for (const args of ["packages/cli", "packages/cli/", "packages/cli packages/tsir"]) expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ")]), args).toBe(true)
@@ -598,17 +596,6 @@ describe("what counts as a package suite", () => {
     for (const args of ["packages/translate --project=stress", "packages/front packages/cli --project=stress", "packages/cli packages/front --project=!stress", "--project=stress", "packages/front --project=stress --project=!stress", "packages/front --project=unit"]) {
       expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ")]), args).toBe(false)
     }
-  })
-  it("a property called plan is not the directory .plan", () => {
-    for (const line of ["expect(short!.plan).toEqual(1)", "x.plan", "f().plan", "xs[0]!.tasks", "x?.plan", "// see .plan/", "x.plan()"]) expect(namesPlan(line), line).toBe(false)
-    for (const line of ['readFileSync(".plan/a.md")', '"../../.tasks/a"', '"!.plan/**"', "`${root}/.plan`", ".plan/x", "path.join(root, '.tasks')", 'ok ? ".plan" : ""']) expect(namesPlan(line), line).toBe(true)
-  })
-  it("no source, test or fixture of a package names .plan/ or .tasks/ outside a comment: the key leaves both out", () => {
-    const files = spawnSync("git", ["ls-files", "-z", "packages"], { encoding: "utf8" }).stdout.split("\0").filter((file) => /\.(?:[cm]?[jt]s|json|toml|sh)$/.test(file))
-    expect(files.length).toBeGreaterThan(100)
-    const naming = files.flatMap((file) =>
-      readFileSync(file, "utf8").split("\n").flatMap((line, index) => (namesPlan(line) ? [`${file}:${index + 1}: ${line.trim()}`] : [])))
-    expect(naming).toEqual([])
   })
 })
 

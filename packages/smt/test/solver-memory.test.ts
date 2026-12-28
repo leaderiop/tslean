@@ -2,13 +2,23 @@
 // of each check (≈ 8 MB), and the instance that is ended but still held. In a process of its own: the test files share one.
 
 import { execFileSync } from "node:child_process"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
 const inOwnProcess = (program: string): unknown => {
   const at = (file: string): string => JSON.stringify(new URL(`../src/${file}`, import.meta.url).href)
   const text = `import { runCheck } from ${at("check.ts")}\nimport { startZ3 } from ${at("z3-instance.ts")}\n${program}\nprocess.exit(0)`
-  return JSON.parse(execFileSync("node", ["--expose-gc", "--no-warnings", "--input-type=module", "-e", text], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }))
+  // A file, not `--input-type`: the threads that Z3 starts get the options of the program, and that one is refused there.
+  const dir = mkdtempSync(path.join(tmpdir(), "tsl-solver-"))
+  try {
+    writeFileSync(path.join(dir, "program.mjs"), text)
+    return JSON.parse(execFileSync("node", ["--expose-gc", "--no-warnings", path.join(dir, "program.mjs")], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 const PEAK = "Math.round(process.resourceUsage().maxRSS / 1000)"
 

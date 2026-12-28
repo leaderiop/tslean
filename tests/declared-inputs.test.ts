@@ -80,6 +80,16 @@ describe.runIf(linux)("a reason that is waived", () => {
     expect(await during(true)).toMatchObject({ key: null, none: "packages/q/seen.txt changed while it ran" })
   })
 
+  it("beside the date, for a file whose tools compare times: it runs under the right date, and has a key", async () => {
+    const year = new Date().getFullYear()
+    test(DATA, `  fs.readFileSync("/proc/loadavg")\n  expect(new Date().getFullYear()).toBe(${year})`)
+    const waives = ["reads how busy the machine is (/proc/loadavg)"]
+    expect(shape(await start(at(DATA, { waives })))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    const how = at(DATA, { waives, clock: true })
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [DATA], alone: [] })
+  })
+
   it("waives no other one", async () => {
     test(GIT, '  fs.readFileSync("/proc/loadavg")\n  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")')
     const how = at(GIT, { waives: ["reads how busy the machine is (/proc/loadavg)"] })

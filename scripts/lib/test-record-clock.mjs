@@ -9,12 +9,14 @@
 const AHEAD_MS = 1000 * 24 * 3_600_000 + 7 * 3_600_000
 
 const RealDate = Date
-const now = () => RealDate.now() + AHEAD_MS
+const realNow = RealDate.now
+const now = () => realNow() + AHEAD_MS
 
 globalThis.Date = new Proxy(RealDate, {
   apply: () => new RealDate(now()).toString(),
   construct: (target, args, self) => Reflect.construct(target, args.length === 0 ? [now()] : args, self),
-  get: (target, name, self) => (name === "now" ? now : Reflect.get(target, name, self)),
+  // A test may put a clock of its own in its place, which may ask this one.
+  get: (target, name, self) => (name === "now" && target.now === realNow ? now : Reflect.get(target, name, self)),
 })
 // `value.constructor` of a date is the same class.
 Object.defineProperty(RealDate.prototype, "constructor", { value: globalThis.Date, writable: true, configurable: true })

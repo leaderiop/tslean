@@ -708,14 +708,15 @@ export function commitOf(root) {
 
 /**
  * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
- * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once. With `harmed`, a reason, it is no record at
+ * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once, and
+ * without `clock` under the right date alone. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false, kills }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, clock = true, ignores = () => false, kills }) {
   const harm = harmSince(kills)
-  let run = await runAlone({ root, file, settings, env, tracer, signal })
+  let run = await runAlone({ root, file, settings, env, tracer, clock, signal })
   let dated = null
-  if (!run.green && again) {
+  if (!run.green && again && clock) {
     dated = "depends on the date"
     run = await runAlone({ root, file, settings, env, tracer, clock: false, signal })
   }

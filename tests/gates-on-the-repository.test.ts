@@ -40,3 +40,20 @@ describe("the test files", () => {
     expect([...files.keys()].filter((file) => file.includes("node_modules"))).toEqual([])
   })
 })
+
+/** The line names the directory `.plan` or `.tasks` in code. A property is not the directory: `x.plan`, `f().plan`, `x!.plan`, `x?.plan`. */
+const namesPlan = (line: string): boolean => /(?<![\w$)\]}.?]|[\w$)\]}]!)\.(?:plan|tasks)(?![\w(])/.test(line) && !/^\s*(?:\*|\/\/|\/\*)/.test(line)
+
+describe("the key of a package suite (scripts/lib/suite-record.mjs)", () => {
+  it("a property called plan is not the directory .plan", () => {
+    for (const line of ["expect(short!.plan).toEqual(1)", "x.plan", "f().plan", "xs[0]!.tasks", "x?.plan", "// see .plan/", "x.plan()"]) expect(namesPlan(line), line).toBe(false)
+    for (const line of ['readFileSync(".plan/a.md")', '"../../.tasks/a"', '"!.plan/**"', "`${root}/.plan`", ".plan/x", "path.join(root, '.tasks')", 'ok ? ".plan" : ""']) expect(namesPlan(line), line).toBe(true)
+  })
+  it("no source, test or fixture of a package names .plan/ or .tasks/ outside a comment: the key leaves both out", () => {
+    const files = spawnSync("git", ["ls-files", "-z", "packages"], { cwd: REPO, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).stdout.split("\0").filter((file) => /\.(?:[cm]?[jt]s|json|toml|sh)$/.test(file))
+    expect(files.length).toBeGreaterThan(100)
+    const naming = files.flatMap((file) =>
+      readFileSync(path.join(REPO, file), "utf8").split("\n").flatMap((line, index) => (namesPlan(line) ? [`${file}:${index + 1}: ${line.trim()}`] : [])))
+    expect(naming).toEqual([])
+  })
+})
