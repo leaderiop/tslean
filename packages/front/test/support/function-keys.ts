@@ -276,6 +276,7 @@ const TESTED_IN_VAIN: Readonly<Record<string, string>> = {
   writtenSymbol: `let leak: any; (box.d[c] as any)[Symbol.toPrimitive] = function (this: any) { leak = this; return 1 }; void \`\${box.d[c] as any}\`; leak(code)()`,
   writtenText: `let leak: any; (box.d[c] as any).toString = function (this: any) { leak = this; return 1 }; void \`\${box.d[c] as any}\`; leak(code)()`,
   writtenOwn: `let leak: any; (box.d[c] as any).me = function (this: any) { leak = this; return 1 }; (box.d[c] as any).me(); leak(code)()`,
+  writtenChoice: `let leak: any; (box.d[c] as any).me = 0 || function (this: any) { leak = this; return 1 }; (box.d[c] as any).me(); leak(code)()`,
   writtenKey: `let leak: any; (box.d[c] as any)["me"] = function (this: any) { leak = this; return 1 }; (box.d[c] as any).me(); leak(code)()`,
   writtenLater: `let leak: any; (box.d[c] as any).me ??= function (this: any) { leak = this; return 1 }; (box.d[c] as any).me(); leak(code)()`,
   writtenPattern: `let leak: any; ({ a: (box.d[c] as any).me } = { a: function (this: any) { leak = this; return 1 } }); (box.d[c] as any).me(); leak(code)()`,
