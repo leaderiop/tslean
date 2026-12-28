@@ -3,7 +3,7 @@ id: T-P6-438
 title: "An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T21:49Z
 size: M
@@ -62,11 +62,11 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 4. A recursive member keeps its own type below: the children of an `AllowingTrace` are `Trace`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/intersection-narrows-a-field.test.ts packages/translate/test/intersection-narrows-a-field.test.ts` → exit 0, red before the change
-- [ ] Values built, narrowed by a predicate and passed at both types equal Node in real Lean: a literal, a variant of a union, an optional field made required, a recursive record, a type of another module
-- [ ] What no value can have, and a method or a function field whose types differ, stay refused with a clear message
-- [ ] The census of qadi before and after, with the reason for each code that rises
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] `npx vitest run packages/front/test/intersection-narrows-a-field.test.ts packages/translate/test/intersection-narrows-a-field.test.ts` → exit 0, red before the change
+- [x] Values built, narrowed by a predicate and passed at both types equal Node in real Lean: a literal, a variant of a union, an optional field made required, a recursive record, a type of another module
+- [x] What no value can have, and a method or a function field whose types differ, stay refused with a clear message
+- [x] The census of qadi before and after, with the reason for each code that rises
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -87,3 +87,31 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 
 ### 2026-12-28T02:30Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the panic sweep, whose list has the new read of the checker.
+
+### 2026-12-28T02:30Z · obj-O5 · handoff (review)
+- **Tree:** branch `tsl/O5-intersection-narrows-a-field`, worktree `../tsl-O5-intersection-narrows-a-field`, code 61c21138f, tree b99fca606b9ed739bc154b8b08a2617ff2c99d1c, on T-P6-413 at 9c0b1c4df. It lands after T-P6-413. Spec: CCR-EL-469, EL-COMP-016 1.33, `spec/README.md` 1.455 (to renumber at the landing).
+- **Rule of the front end** (`narrowerField`, `packages/front/src/types/map-type.ts`): where members of an intersection have a field of different types, the record has the narrower one, the type that is assignable to the other and not the other way round. `TSL-E108` stays where neither holds the other, where each holds the other but they are not one type, and where the narrower field may be absent and the wider one may not.
+- **A check that is loosened** (`spreadSource`, `packages/translate/src/expr/tags.ts`, used by `{ ...a, ...b }` and `{ ...a, f: v }`). Before: the spread of a record that a type predicate claims checked the whole claim, and a false one was a model failure. Now the source is read as the record that is stored, without that check, when EVERY field and tag that the claim changes is settled:
+  - a later source always gives it: a property of the literal, a spread whose field is required, or a conditional spread that gives it in both branches. Nobody reads the earlier value. A later source that gives `undefined` in a required field replaces it too, as in Node; or
+  - it is a tag of the record made, and the stored record has the field: `mergedTag` checks it once every source has given its own.
+
+  One claim that is not settled, and the whole claim is checked as before. Why it was needed: with the rule of the front end three functions of `text-cast-to-a-tag` (`laterKinds`, `heldOptional`, `optionalKinds`), which equalled Node, are typed by an intersection and ended in a model failure.
+- **Where the claim must still be checked** (`checked.ts`; the claim is false for 2 and 30, and Lean gives exactly `ModelError.unsupported` there, never a value; for 0 and 1 Node's value):
+  - the field is read before the spread (`readBefore`), given to a function before it (`passedBefore`), or read in the later source itself (`readInLater`);
+  - the claimed record is the LATER source (`replacedBefore`);
+  - the later source has the field only optionally (`perhaps`, `perhapsAt`), or in one branch (`inOneBranch`).
+
+  Not checked, and equal to Node also where the claim is false: the later source gives `undefined` or `string | undefined` in a required field (`byUndefined`, `byUndefinedField`, `byTextOrUndefined`), and the field is read after the spread, as it is stored (`readAfter`).
+- **Acceptance:**
+  - [x] Both test files: 14 passed with `text-cast-to-a-tag`. Without the rule of the front end (mutant `ruleOff`) they are red.
+  - [x] 41 functions equal Node in real Lean, 7 of them with the model failures above, and a wrong answer is rejected: a literal, a variant, an optional field made required, a recursive record, a type of another module.
+  - [x] Refused: `refused.ts` (4, `TSL-E108`), `lacking.ts` (6, `TSL-E500`: the stored record has no such field and no source gives it).
+  - [x] Census of qadi: extracted 110 → 112 (`isAllowed`, `encodeDecision`), type-only 365 → 371, refused 511 → 503, `TSL-E108` 31 → 5. `TSL-E101` 65 → 82: an `unknown` in a field, hidden behind `TSL-E108` before. `TSL-E213` 88 → 89. No declaration is worse. Step 71 is fresh on this tree.
+  - [x] Mutants: 8 of `narrowerField`, all killed. 15 of the spread on the final sources: 14 killed, one of them (`sameTag`) by a row added for it. `fieldHeld` survives and cannot be killed: a field that is a tag of the record made is also a claimed tag, and the next line checks it.
+  - [ ] `pnpm check`: at the landing.
+- **Programs that change** (compare-outputs against 9c0b1c4df, 652 programs): five, `array-claimed-nils`, `false-theorems`, `field-added-by-predicate`, `text-cast-to-a-tag`, `unsound-programs`; one is new. In each the only difference in Lean is an added record declaration, the named intersection, with its codec. No line of a function changed.
+- **Checks on this tree:** `record-tsir --check` 433 clean; 430 tests in the files of spreads, claims, tags and predicates; steps 12, 60, 70, 71 (both), 72, 74, 82, 83, 84, 85 and the five spec checks: exit 0; the panic sweep has the new read of the checker: every position of `isAssignable` in `panic-survivors` faulted in turn (2 passed), and its three test files at the normal sampling (380 passed). After the runs above only the list of the sweep changed.
+- **Found by the wider run and repaired:** a claimed tag that the stored record lacks threw in the translator, for one version of the rule; `field-added-by-predicate.test.ts` caught it.
+- **Deviation:** a function-typed field follows the same rule as any other. A read of a field that an intersection types with two functions is refused `TSL-E230` (noted at O5).
+- **Found, not repaired here (O5 list):** a claimed record that goes back to a place of its stored type is still checked.
+- **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
