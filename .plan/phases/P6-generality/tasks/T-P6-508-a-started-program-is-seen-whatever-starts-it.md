@@ -3,7 +3,7 @@ id: T-P6-508
 title: "main is red: a check that looks for started programs does not see the helper of the tests"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T12:34Z
 size: S
@@ -36,10 +36,10 @@ The checks that look for a started program in the text of a file share one list 
 2. A row compares the list with what `node:child_process` and `tests/support/run-command.mjs` have.
 
 ## Acceptance criteria
-- [ ] The row of `tests/run-check.test.ts` is green, also with T-P6-507, and recognises such a file however it starts the command
-- [ ] The seam check refuses `lake` and `lean` for each function of the list
-- [ ] A function that is missing from the list makes a row red
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The row of `tests/run-check.test.ts` is green, also with T-P6-507, and recognises such a file however it starts the command
+- [x] The seam check refuses `lake` and `lean` for each function of the list
+- [x] A function that is missing from the list makes a row red
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -54,3 +54,10 @@ The checks that look for a started program in the text of a file share one list 
 - Not run: `pnpm check` (the gate and the sentinel, PROTOCOL §9.2).
 - Regenerated artifacts: none
 - Open: the gate does not start a test that reads others by a glob when one of those changes: T-P6-494.
+
+### 2026-12-28T12:38Z · obj-O3-rev-409 · review → done
+- Verdict: APPROVED, code 9fcc69f4e. The four code files are equal to 5029763c8, which I read and ran.
+- Run by me: the seam check on the repository is ok; `tests/run-check.test.ts` and `tests/blocking-calls-guard.test.ts` 66 passed, and 66 passed on a trial merge with tsl/T-P6-507-fifteen-files. With `fork` and `outputOf` out of the list, the row that compares it with the two modules is red.
+- Not repeated by me: the 24 test files that read other test files (1,535 rows, the author's run).
+- `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).
+- The gate was still running when I wrote this. It lands only when it is green.
