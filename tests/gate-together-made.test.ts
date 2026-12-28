@@ -106,6 +106,76 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
   })
 })
 
+describe("what a branch is refused for without a run is said first (T-P6-509)", { timeout: 180_000 }, () => {
+  const asks: Branch = { task: A, commits: [{ "in/a": "1", "made/list": "a 1\nsum 1\n" }] }
+  /** The next run of the maker takes this file away. */
+  const trap = (made: Joint): string => {
+    const file = path.join(made.dir, "make-fails-once")
+    writeFileSync(file, "")
+    return file
+  }
+
+  it("every branch that cannot land is named before a command writes: a file outside its touches, a conflict, commits of another task", () => {
+    const outside: Branch = { task: B, commits: [{ "b/one": "1", "a/other": "1" }], touches: "b/" }
+    const clash: Branch = { task: C, commits: [{ "shared/one": "1" }] }
+    const made = joint([asks, outside, clash, { task: D, commits: [{ "b/two": "1" }] }])
+    const own = path.join(made.dir, "own")
+    git(made.primary, "worktree", "add", "-q", own, branchOf(D))
+    made.commit(own, { "b/three": "1" })
+    git(own, "commit", "-q", "--amend", "-m", "T-P0-09: not given", "-m", "Co-Authored-By: A <a@example.invalid>")
+    made.commit(made.primary, { "shared/one": "0" })
+    const file = trap(made)
+    const { status, out } = made.together("--merge", ...[A, B, C, D].map((task) => branchOf(task)))
+    expect(out).toMatch(new RegExp(`REFUSED: 3 of 4 branches cannot land[^]*OUT +${B}[^\\n]*outside its touches on main: a/other[^]*OUT +${C}[^\\n]*conflict in shared/one[^]*OUT +${D}[^\\n]*it holds commits of T-P0-09`))
+    expect(status).toBe(3)
+    expect(existsSync(file), "no command ran").toBe(true)
+    expect(started(made.ran())).toEqual([])
+  })
+
+  it("a branch above one behind which a command wrote is asked again, on what it stands on now", () => {
+    // The command moves made/list below the second branch, which has its own copy of that line.
+    const quiet: Branch = { task: A, commits: [{ "in/quiet": "1" }] }
+    const upper: Branch = { task: B, commits: [{ "made/list": "sum 7\n" }] }
+    const made = joint([quiet, upper])
+    const { status, out } = made.together("--merge", ...all(quiet, upper))
+    expect(out).toMatch(new RegExp(`REFUSED: 1 of 2 branches[^]*OUT +${B}[^\\n]*conflict in made/list`))
+    expect(status).toBe(3)
+  })
+
+  it("the answer of a command is kept for a tree that differs in the plan alone, and for no other", () => {
+    const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
+    const made = joint([asks, quiet])
+    expect(made.together(...all(asks, quiet)).status).toBe(0)
+    made.commit(made.primary, { ".plan/note.md": "1" })
+    const file = trap(made)
+    const again = made.together("--merge", ...all(asks, quiet))
+    expect(again.out).toContain("node make.mjs: not run")
+    expect(existsSync(file)).toBe(true)
+    expect(again.status).toBe(0)
+    expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("a 1\nsum 2\n")
+  })
+
+  it("code that came to main asks the command again", () => {
+    const made = joint([asks])
+    expect(made.together(...all(asks)).status).toBe(0)
+    made.commit(made.primary, { "b/new": "1" })
+    const file = trap(made)
+    expect(made.together(...all(asks)).out).not.toContain("not run, it has been asked")
+    expect(existsSync(file)).toBe(false)
+  })
+
+  it("an answer that git has dropped is asked for again", () => {
+    const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
+    const made = joint([quiet])
+    expect(made.together(...all(quiet)).status).toBe(0)
+    const kept = path.join(made.primary, ".git/worktrees/joint/tsl-gate/makers.kept")
+    writeFileSync(kept, readFileSync(kept, "utf8").replaceAll(/"made":"[0-9a-f]+"/g, `"made":"${"0".repeat(40)}"`))
+    const file = trap(made)
+    expect(made.together(...all(quiet)).status).toBe(0)
+    expect(existsSync(file)).toBe(false)
+  })
+})
+
 describe("what the review of T-P6-443 got past it", { timeout: 180_000 }, () => {
   const runs = (made: Joint): string => (existsSync(path.join(made.dir, "ran.txt")) ? readFileSync(path.join(made.dir, "ran.txt"), "utf8") : "")
 

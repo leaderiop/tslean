@@ -13,10 +13,11 @@
  *    touches of its own tasks, and so does one that has to land alone: it changes the packages to install, or files that no rule knows as another one
  *    here does. A branch that stands on another one here is moved with its own commits only, from the old tip of that one to its new one. When a branch
  *    goes out now, nothing is run and nothing lands: the command says why and stops. `--go-on` judges the others without it.
+ *    All of this is asked of every branch before the first command of 2 runs, and again above a branch behind which one of them wrote.
  * 2. Behind each branch the commands that write files run again, if it changes what they read (`MAKERS` in scripts/lib/gate-rules.mjs). What moves,
  *    moved with that branch, since the tree below it was up to date. Lines that claim nothing are committed behind it. Any other line needs a person:
  *    the branch goes out with the lines, and `--moved <task>:<sum>` says that these have been read, in the files as they were then: after main has moved them it is asked again. A file that is old on main already is the fault
- *    of none of them: it stops.
+ *    of none of them: it stops. What a command said of a tree is kept in the worktree: the next start does not run it on the same tree.
  * 3. scripts/gate.mjs judges the tree of all of them, once.
  * 4. A check that is red a second time goes to the branch at fault: the only one that changes what the check reads, or the one found by halving, with
  *    that check alone. It goes out with those that stand on it, its log is kept, and the rest is judged again, which repeats only what the difference
@@ -38,7 +39,7 @@ import { parseArgs } from "node:util"
 import { processStart } from "./lib/check-slots.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { goneLandings, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
-import { affecting, CHECKS, FRONT_SUITE, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
 import { touchesDiff } from "./check-plan.mjs"
 
@@ -198,18 +199,47 @@ function claims(maker, files, from, to) {
   return { files: files.filter((_, at) => found[at].length > 0), lines: found.flat() }
 }
 
+// The answers of the makers, for the next start in this worktree (T-P6-509). As a green record of scripts/gate.mjs, an answer holds for a tree that differs in
+// the plan alone, and the check of the maker reads the file again afterwards. A command that failed has no answer.
+const ANSWERS = path.join(records, "makers.kept")
+const KEPT = 60
+const isThere = (commit) => {
+  try {
+    return git("cat-file", "-t", commit) === "commit"
+  } catch (error) {
+    if (error instanceof Refused) return false // git has dropped it: it is on no branch
+    throw error
+  }
+}
+const askedBy = (maker) => JSON.stringify([process.version, maker.run])
+const answers = () => readJson(ANSWERS) ?? []
+/** What `maker` made of the tree of `at` before: `{ made }`, the commit with it, null for nothing; undefined when nobody asked. */
+const answerOf = (maker, at) =>
+  answers().find((one) => one.by === askedBy(maker) && isThere(one.at) && (one.made === null || isThere(one.made)) && changedPaths(root, one.at, at).every(isPlan))
+function keepAnswer(maker, at) {
+  const head = git("rev-parse", "HEAD")
+  writeFileSync(ANSWERS, JSON.stringify([{ by: askedBy(maker), at, made: head === at ? null : head }, ...answers()].slice(0, KEPT)))
+}
+
 /**
  * What `maker` changes on the commit `at`: `null` for nothing, `{ failed }`, or `{ files, lines, sum, commit }`, `lines` being those a person has to read. The
  * sum is of the whole files before and after: the same words at another place, or beside other lines, are another change, and a person reads it again.
  */
 async function make(maker, at) {
-  git("switch", "-q", "--detach", at)
-  const code = await run(maker.run)
-  git("add", "-A")
-  const files = git("diff", "--cached", "--name-only", "--no-renames", "-z").split("\0").filter(Boolean)
   // On no branch: whoever goes on from another commit leaves nothing of it behind.
-  if (files.length > 0) git("commit", "-q", "-m", "made again")
-  if (code !== 0) return { failed: true }
+  git("switch", "-q", "--detach", at)
+  const known = answerOf(maker, at)
+  if (known !== undefined) {
+    say(`${maker.run.join(" ")}: not run, it has been asked on the same tree`)
+    if (known.made !== null) git("cherry-pick", "--allow-empty", known.made)
+  } else {
+    const code = await run(maker.run)
+    git("add", "-A")
+    if (git("diff", "--cached", "--name-only") !== "") git("commit", "-q", "-m", "made again")
+    if (code !== 0) return { failed: true }
+    keepAnswer(maker, at)
+  }
+  const files = git("diff", "--name-only", "--no-renames", "-z", at, "HEAD").split("\0").filter(Boolean)
   if (files.length === 0) return null
   const outside = files.filter((file) => !matchesAny(maker.writes.map(([pattern]) => pattern), file))
   if (outside.length > 0) refuse(`${maker.run.join(" ")} wrote ${outside.join(", ")}, which its row in MAKERS does not name`)
@@ -254,8 +284,17 @@ function foreign(entry, under, head) {
   return code === 0 ? null : `${message}${outside.length > 0 ? `: ${outside.join(", ")}` : ""}`
 }
 
-/** Puts `entry` on top of `layers`, main the first of them, and returns its layer, `{ ...entry, head, paths }`, or `{ out }`, why it cannot be there. */
-async function layer(entry, layers, values) {
+/** What {@link place} said, by the commit below and the tip: the second pass asks again only where a maker wrote below. */
+const placed = new Map()
+
+/** Puts `entry` on top of `layers`, main the first of them, without its makers: `{ ...entry, head, paths }`, or `{ out }`, why it cannot be there. */
+function place(entry, layers, values) {
+  const key = `${layers.at(-1).head} ${entry.tip}`
+  if (!placed.has(key)) placed.set(key, placeNow(entry, layers, values))
+  return placed.get(key)
+}
+
+function placeNow(entry, layers, values) {
   const main = layers[0].head
   const under = layers.at(-1).head
   git("switch", "-q", "-C", JOINT, entry.tip)
@@ -273,15 +312,25 @@ async function layer(entry, layers, values) {
   if (left.length > 0) say(`${entry.name}: left out, it is there already: ${left.join("; ")}`)
   const gone = goneLandings(root, { main, tasks: entry.tasks }).filter(({ last }) => !named(values.without, last))
   if (gone.length > 0) return { out: `an earlier landing of it is not whole in what would land: ${gone.map(({ last }) => last).join("; ")}. scripts/gate.mjs --merge on the branch alone says what to do` }
-  let head = git("rev-parse", "HEAD")
+  const head = git("rev-parse", "HEAD")
   const wrong = foreign(entry, under, head)
   if (wrong !== null) return { out: wrong }
-  const paths = () => changedPaths(root, under, head)
-  const install = paths().filter(asksForInstall)
+  const paths = changedPaths(root, under, head)
+  const install = paths.filter(asksForInstall)
   if (install.length > 0) return { out: `it changes ${install.join(", ")}: it lands alone, after pnpm install` }
-  const unknown = unknownPaths(paths())
+  const unknown = unknownPaths(paths)
   const other = layers.find((below) => unknownPaths(below.paths).length > 0)
   if (unknown.length > 0 && other !== undefined) return { out: `it changes ${unknown.join(", ")}, which no rule knows, as ${other.name} did: it lands alone` }
+  return { ...entry, head, paths }
+}
+
+/** {@link place}, and behind it what the makers write there. */
+async function layer(entry, layers, values) {
+  const there = place(entry, layers, values)
+  if (there.out !== undefined) return there
+  const main = layers[0].head
+  let { head } = there
+  const paths = () => changedPaths(root, layers.at(-1).head, head)
   for (const maker of MAKERS) {
     const written = maker.writes.map(([pattern]) => pattern)
     if (!paths().some((file) => matchesAny([...maker.reads, ...written], file))) continue
@@ -308,8 +357,8 @@ function takeOut(out, entry, why, more = {}) {
 
 const listOf = (out) => out.map(({ name, branch, why }) => `  OUT  ${name} (${branch}): ${why}`).join("\n")
 
-/** The layers of `entries` on `main`. Who does not fit goes to `out`. The first layers that `before` has just so are kept. */
-async function stack(entries, main, before, out, values) {
+/** The layers of `entries` on `main`, each put there by `put`. Who does not fit goes to `out`. The first layers that `before` has just so are kept. */
+async function stack(entries, main, before, out, values, put = layer) {
   const layers = [{ name: "main", head: main, paths: [] }]
   for (const entry of entries) {
     const at = layers.length
@@ -318,7 +367,7 @@ async function stack(entries, main, before, out, values) {
       continue
     }
     const lower = entry.after.find((name) => out.some((gone) => gone.name === name))
-    const made = lower === undefined ? await layer(entry, layers, values) : { out: `it stands on ${lower}, which went out` }
+    const made = lower === undefined ? await put(entry, layers, values) : { out: `it stands on ${lower}, which went out` }
     if (made.out === undefined) layers.push(made)
     else takeOut(out, entry, made.out)
   }
@@ -498,7 +547,10 @@ async function together(values) {
     const main = git("rev-parse", "main")
     const install = changedPaths(root, installed, main).filter(asksForInstall)
     if (install.length > 0) refuse(`main has another ${install.join(", ")} than this worktree is installed with: git switch -C ${JOINT} main, pnpm install, then again`)
-    layers = await stack(entries.filter(({ name }) => !out.some((gone) => gone.name === name)), main, layers, out, values)
+    const left = entries.filter(({ name }) => !out.some((gone) => gone.name === name))
+    // Whoever cannot land stops the command: that is said of all of them before the first maker, which can take minutes (T-P6-509).
+    const early = asked || values["go-on"] ? [] : await stack(left, main, [], out, values, place)
+    layers = out.length > 0 && early.length > 0 ? early : await stack(left, main, layers, out, values)
     // A gate can take an hour, and whoever asked for all of them does not want it for a part (T-P6-471). Once it has run, the others go on.
     if (!asked && out.length > 0 && !values["go-on"]) {
       const rest = layers.slice(1).map(({ name }) => name).join(", ")
