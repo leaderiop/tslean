@@ -57,6 +57,7 @@ Cases:
 - T-P6-539 — `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it (after T-P6-522)
 - T-P6-545 — A source that comes in through a project reference is checked by nobody: `const n: number = "x" as string` in it is extracted (after T-P6-542)
 - T-P6-548 — One file reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node, so a write through the other path is missed (after T-P6-545)
+- T-P6-563 — What a script file (no import, no export) declares is global for the checker and local for Node, so another file reads a value that is not there (after T-P6-546)
 - T-P6-546 — An import that TypeScript and Node resolve to different files gives a result about a file that does not run: `types` in `imports`, `customConditions`, `moduleSuffixes`, `paths` (after T-P6-545)
 
 Found on the way (one line each: the program, what happens, what should happen):
