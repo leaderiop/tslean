@@ -80,6 +80,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 **Done when:** The table "Target: ten times" of D-33 is met, with no test removed or weakened.
 
 Cases:
+- T-P6-516 — The check is green on the runner: Lake starts without GNU's `timeout`, and rows that hold only for the Node of this machine are repaired
 - T-P6-499 — Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom
 - T-P6-292 — A worker that V8 cannot stop keeps the process of the DRT gate alive for ever
 - T-P6-364 — Move translator tests onto recorded TSIR, batch 1 of 6
