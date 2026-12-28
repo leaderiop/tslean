@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { auditLibrary, introspect } from "../../../src/lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../../../src/lean/index.ts"
@@ -85,7 +85,8 @@ function withCompiledFiles(tc: LeanToolchain): LeanToolchain {
       for (const source of leanSources(workspace)) {
         const compiled = join(workspace, ".lake/build/lib/lean", source.replace(/\.lean$/, ".olean"))
         mkdirSync(dirname(compiled), { recursive: true })
-        writeFileSync(compiled, "")
+        // As lake: a module that is built already is left alone, so its file is not a changed one.
+        if (statSync(compiled, { throwIfNoEntry: false }) === undefined) writeFileSync(compiled, "")
       }
       return run
     },
