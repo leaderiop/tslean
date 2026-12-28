@@ -3,7 +3,7 @@ id: T-P6-562
 title: 'compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed'
 phase: P6
 lane: process
-status: in-progress
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T20:06Z
 size: S
@@ -64,11 +64,11 @@ The cause is `spell` in `scripts/lib/output-worker.mjs`: it writes a value that 
 4. PROTOCOL §7 says what the new exit code asks of the author: compare by hand, and name the program in the handoff.
 
 ## Acceptance criteria
-- [ ] Rows, red before, for: the names, the exit code, and a chain of 30 pairs that is compared and whose change is found
-- [ ] `compare-outputs` over the whole repository: no program without an end; the run says so
-- [ ] With 0104f8575 against the main that has T-P6-448 the tool itself names `no-prototype-deep` and `shared-types` as changed
-- [ ] After gate 2: both programs of today compared by hand once more, 50c91cb32 against the new main
-- [ ] Hand-applied mutants of the new code are killed
+- [x] Rows, red before, for: the names, the exit code, and a chain of 30 pairs that is compared and whose change is found
+- [x] `compare-outputs` over the whole repository: no program without an end; the run says so
+- [x] With 0104f8575 against the main that has T-P6-448 the tool itself names `no-prototype-deep` and `shared-types` as changed
+- [x] After gate 2: both programs of today compared by hand once more, 50c91cb32 against the new main
+- [x] Hand-applied mutants of the new code are killed
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -110,3 +110,9 @@ Branch `tsl/T-P6-562-a-skip-is-named`, 39667a240.
 - **Run:** 101 tests in 3 files (the tool, and the tests of the two renamed configurations). By the command, bfd606dc6 against this head for eight programs: 0 changed, exit 0, the two renamed ones named as new, `shared-types` and `no-prototype-deep` compared, the translator run anew for all six on the side before.
 - **Limit of the new row:** a configuration that has a comment before its first brace and only `files` or `include` is not seen. None is there today.
 - **Owed by the author before `done`:** the two runs over the whole repository, the last three mutants, the four quick checks at 39667a240.
+
+### 2026-12-28T21:51Z · obj-O9 · review: approved at 39667a240, done
+What was owed, as the author reports it; the reviewer did not repeat it:
+- 0104f8575 → bfd606dc6: 2 of 703 programs changed, exit 1, `no-prototype-deep` and `shared-types`; before 703 run, 0 from the store; after 697 run, 6 from the store.
+- bfd606dc6 → this head: 0 of 705 changed, 2 new (the renamed configurations, both with a result), exit 0. In neither run a program that was not compared or that throws on both sides.
+- Mutants 10 of 10 killed; `source-readers`, `source-rows`, `static-steps` and `guards` green at 39667a240.
