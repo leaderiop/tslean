@@ -63,3 +63,20 @@ Run on bee13f23a: accepted, `true` in Lean and `false` in Node. So is the mirror
 
 ### 2026-12-27T23:41Z · obj-O1-rev-430 · claim
 - Branch `tsl/T-P6-451-names-in-paths`, worktree `../tsl-T-P6-451`, on tsl/O3-joint-3 (e335574f8). `exact.ts` is shared with the trains of T-P6-298 and T-P6-382; the change is the exemption of T-P6-425 alone. Review: a4acaf9379d5cf3d7.
+
+### 2026-12-28T00:35Z · obj-O1-rev-430 · the repair, and the search
+- Did: `FlowSite.choosing`, set in `Enumeration.pending` for the left operand of a `logic` node that is not `and`; `analyzeExactness` reads it in place of the path. It is of the site and not of the value, so a value object at two places cannot carry it to the other one. f060e9670.
+- The search, over `packages/front/src`, `packages/translate/src` and `packages/tsir/src`: each `endsWith`, `startsWith`, `includes`, `split`, `indexOf`, `match`, `replace` with a literal, each regular expression that is tested, each comparison of a path with a text.
+  - `site.path.endsWith(".l")` (`exact.ts`): could match, repaired. It was the only decision taken from the path of a site; every other reader of `FlowSite.path` writes a message.
+  - `seen.path !== site.path` (`flows.ts`): an internal check of one node object at two places. The front end makes a node for each place, so no name reaches it, and it only throws.
+  - `path === ""` (`exact.ts`, `call-flows.ts`, `wider-record.ts`): the empty path is the value itself. A field named `""` gives `""` in the first two, where it only words a message; in `wider-record.ts`, which decides by it, each step below the value adds `.`, `[]` or `(…)`, so the path of a part is never empty.
+  - `endsWith(".constructor")` (`exact.ts`, `module-init.ts`): an id of a class function. A class with a method or a static method of that name, also `["constructor"]`, is refused whole (TSL-E121, run).
+  - `startsWith(`${name}__`)` (`extract.ts`, `module-init.ts`, `schema.ts`): the instances of a generic. A sibling `f__x` of `f` is its own declarator (`ownsDeclaration`). In `module-init.ts` a sibling is counted with `f`: `outcomes.every(… extracted)` can only turn to refused by it, and `declsOf` is asked only for what to refuse. So more is refused, never less. By reading.
+  - `l:`, `v:`, `x:`, `lib:`, `pkg:` and `includes("'")`: prefixes and marks of ids that the front end writes; an identifier has neither `:` nor `'`. By reading.
+  - The texts of Lean that the translator tests (`(`, `|`, `let`, `←`, `ε`): they choose parentheses, layout or a refusal. By reading, not each run.
+- Rows: `names-in-paths.test.ts`, 8 programs for each of 115 names (every child and kind of `FIELD_ROLES`, the steps of the type walks, quoted names such as `"a.l"`, `"stmt[0].l"`), each with the verdicts of a neutral name. TypeScript itself refuses them for `constructor`. `t451.ts`: 6 programs that Node and Lean run, 3 of them wrong on main.
+- Acceptance: `npx vitest run` of `unsound-programs`, `absence-routes`, `other-absence`, `ownership-exact`, `names-in-paths` → 743 passed; `flows` with the two of `front` → 1277 passed. With the old line the rows of `l` and of the quoted names that end in `.l` are red.
+- Probes: 7 mutants by hand (also for `and`, also the right operand, only `??`, never set, every site, no site, the path again): 7 killed.
+- Outputs: `node scripts/compare-outputs.mjs --base e335574f8 --head f060e9670` → 1 of 647 programs changed, `unsound-programs`, which has the new file `t451.ts`. In its recording each of the 1,897 outcomes and declarations of before is byte-identical. No accepted program is lost. `node scripts/record-tsir.mjs --check` → 430 recordings are what the front end gives.
+- Not run: the whole suites, the gate, `pnpm check`.
+- Next: review by a4acaf9379d5cf3d7, then a gate of its own. The trains read the same site: there `site.rule === "self" && site.path.endsWith(".l")` becomes `site.choosing === true`.
