@@ -1,0 +1,81 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { beforeEach, describe, expect, it } from "vitest"
+import type { TsirProgram } from "@ts-lean/tsir"
+import { REPO, RECORDED_DIR, decodeRecording, unpackRecording } from "../../translate/test/support/recorded-program.ts"
+import { assertWellScoped, scopeViolations } from "../src/tsir-scope.ts"
+import { extractCached } from "./support/extract-cache.ts"
+
+const DIR = "packages/front/test/fixtures/refused-type-takes-its-users"
+
+/** T-P6-488: what names a refused type is refused with it. A type mapped while an instantiation of a generic was open refers to
+ * that instantiation; when it was refused in the end, the type stayed and Lean rejected the whole module
+ * (`Unknown identifier Record_A__num`), so the module lost the proofs of `g` too. */
+describe("what names a refused type is refused with it (T-P6-488)", () => {
+  let x!: Awaited<ReturnType<typeof extractCached>>
+  beforeEach(async () => {
+    x = await extractCached(`${DIR}/tsconfig.json`, REPO)
+  })
+  const module = (file: string) => x.program.modules.find((m) => m.path === `${DIR}/${file}.ts`)!
+  const codes = (id: string) => x.outcomes.find((o) => o.decl === id)?.codes
+  const messages = (file: string, name: string) => x.program.diagnostics.filter((d) => d.span.file === `${DIR}/${file}.ts` && d.message.includes(`: ${name} uses `)).map((d) => d.message.slice(d.message.indexOf(`${name} uses `)).replaceAll(`${DIR}/`, ""))
+
+  it.each([
+    ["a ring through a Map value", "map", "TSL-E109", []],
+    ["a ring through a function type", "fn", "TSL-E109", []],
+    ["a refused field after the ring", "field", "TSL-E102", []],
+    ["a third generic with a refused field", "third", "TSL-E100", []],
+    ["a generic that grows", "grows", "TSL-E118", []],
+    ["a variant of a union names it", "union", "TSL-E102", ["RecordY-5adcb07c4c43"]],
+    ["a tuple holds it", "tuple", "TSL-E102", []],
+    ["an anonymous record names it", "anonymous", "TSL-E102", []],
+  ])("%s: the types mapped inside the refused one leave the program, `g` stays", (_, file, code, left) => {
+    expect(codes(`v:${DIR}/${file}.ts#f`)).toEqual([code])
+    expect(module(file).types.map((type) => type.name)).toEqual(left)
+    expect(module(file).functions.map((fn) => fn.name)).toEqual(["g"])
+  })
+
+  it("each declaration that goes says which type is the cause and why it was refused; a user in another module goes too", () => {
+    const cause = "uses t:users.ts#B__num, and it names t:users.ts#A__num, which is refused (TSL-E102)"
+    expect(messages("users", "Q")).toEqual([`Q ${cause}`])
+    expect(messages("users", "direct")).toEqual([`direct ${cause}`])
+    expect(messages("users", "inside")).toEqual(["inside uses t:users.ts#A__num, and it is refused (TSL-E102)"])
+    expect(messages("users", "none")).toEqual(["none uses t:users.ts#Q, and it names t:users.ts#A__num, which is refused (TSL-E102)"])
+    expect(messages("far", "far")).toEqual(["far uses v:users.ts#inside, and it is refused (TSL-E217)"])
+    for (const id of ["t:users.ts#Q", "v:users.ts#direct", "v:users.ts#caller", "v:users.ts#none", "v:users.ts#inside", "v:far.ts#far"]) expect(codes(id.replace(":", `:${DIR}/`)), id).toEqual(["TSL-E217"])
+    expect([module("users"), module("far")].map((m) => [m.types.filter((type) => /^[A-Z]__|^[PQ]$/.test(type.name)), m.functions.map((fn) => fn.name)])).toEqual([[[], ["g"]], [[], ["g"]]])
+  })
+})
+
+describe("each type that a program names is in it (T-P6-488)", () => {
+  /** `program` without its type `id`. */
+  const without = (program: TsirProgram, id: string): TsirProgram => ({ ...program, modules: program.modules.map((m) => ({ ...m, types: m.types.filter((type) => type.id !== id) })) })
+  const REL = "packages/front/test/fixtures/generic-recursive-interfaces"
+
+  it("the check of every extraction names what refers to a type that is gone, and fails the extraction", async () => {
+    const { program } = await extractCached(`${REL}/tsconfig.json`, REPO)
+    const id = `t:${REL}/input.ts#Role__str`
+    expect(scopeViolations(program)).toEqual([])
+    const found = scopeViolations(without(program, id))
+    expect(new Set(found.map((v) => v.ref))).toEqual(new Set([id]))
+    expect(found.map((v) => v.decl)).toContain(`v:${REL}/input.ts#roleName`)
+    expect(() => assertWellScoped(without(program, id))).toThrow(/Role__str is no type of the program/)
+  })
+
+  it("a type of a module that was not extracted is not judged: a census worker lowers one module", async () => {
+    const { program } = await extractCached(`${REL}/tsconfig.json`, REPO)
+    const one = { ...without(program, `t:${REL}/other.ts#Link`), modules: program.modules.filter((m) => m.path !== `${REL}/other.ts`) }
+    expect(one.modules.length).toBeLessThan(program.modules.length)
+    expect(scopeViolations(one).filter((v) => v.ref.startsWith("t:"))).toEqual([])
+  })
+
+  it("holds for every recorded program", () => {
+    const files = readdirSync(join(REPO, RECORDED_DIR)).filter((file) => file.endsWith(".json.gz"))
+    const programs = files.flatMap((file) => {
+      const { recording } = decodeRecording(unpackRecording(readFileSync(join(REPO, RECORDED_DIR, file))))
+      return "result" in recording ? [{ file, program: recording.result.program }] : []
+    })
+    expect(programs.length).toBeGreaterThan(400)
+    expect(programs.flatMap(({ file, program }) => scopeViolations(program).filter((v) => v.ref.startsWith("t:")).map((v) => `${file}: ${v.decl} names ${v.ref}`))).toEqual([])
+  })
+})

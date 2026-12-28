@@ -1,4 +1,4 @@
-import { RESULT_LOCAL, exprParts, placeExprs, type LocalId, type SourceSpan, type TsirExpr, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
+import { RESULT_LOCAL, exprParts, forEachNode, idModule, placeExprs, type LocalId, type SourceSpan, type TsirExpr, type TsirModule, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
 
 /** TSIR well-scopedness (T-P0-54, EL-COMP-005 §5.1).
  *
@@ -25,6 +25,9 @@ import { RESULT_LOCAL, exprParts, placeExprs, type LocalId, type SourceSpan, typ
  * a consumer that reads it (signatures, trust assumptions, reports) must not
  * miss one. Another module's declaration does not cover it.
  *
+ * Every type a declaration, a type or an external names is declared by a module
+ * of the program (T-P6-488): Lean rejects the whole module otherwise.
+ *
  * These are the scopes the translator emits (a Lean `let` in a `do` block, a
  * `fun` binder, a loop state), so a reference outside them is a Lean
  * identifier bound to nothing, or worse, to whatever else that spelling means
@@ -41,6 +44,23 @@ export interface ScopeViolation {
 
 type Env = ReadonlySet<string>
 
+/** The types `value` names, in order: the `decl` of a reference or of an object, the `record` of a union's variant. */
+export function namedTypes(value: unknown): ReadonlySet<string> {
+  const names = new Set<string>()
+  forEachNode(value, (node) => {
+    for (const id of [node["decl"], node["record"]]) if (typeof id === "string" && id.startsWith("t:")) names.add(id)
+  })
+  return names
+}
+
+/** Whether a type is missing from the program: one of `modules` is its own and does not declare it. The types of a module that is
+ * not there are not judged: a census worker lowers one module of its project (`onlyModule`). */
+export function missingTypes(modules: readonly TsirModule[]): (id: string) => boolean {
+  const paths = new Set<string | undefined>(modules.map((module) => module.path))
+  const declared = new Set<string>(modules.flatMap((module) => module.types.map((type) => type.id)))
+  return (id) => !declared.has(id) && paths.has(idModule(id))
+}
+
 export function scopeViolations(program: TsirProgram): readonly ScopeViolation[] {
   const present = new Set<string>()
   for (const module of program.modules) {
@@ -48,7 +68,11 @@ export function scopeViolations(program: TsirProgram): readonly ScopeViolation[]
     for (const constant of module.constants) present.add(constant.id)
   }
   const out: ScopeViolation[] = []
+  const missing = missingTypes(program.modules)
   for (const module of program.modules) {
+    for (const item of [...module.types, ...module.functions, ...module.constants, ...module.externals]) {
+      for (const id of namedTypes(item)) if (missing(id)) out.push({ decl: item.id, ref: id, why: "is no type of the program", span: "span" in item ? item.span : undefined })
+    }
     const externals = new Set<string>(module.externals.map((external) => external.id))
     for (const fn of module.functions) {
       const check = new Checker(fn.id, present, externals, out)

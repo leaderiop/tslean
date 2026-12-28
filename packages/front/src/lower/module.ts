@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { findNode, forEachNode, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { forEachNode, idModule, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -26,11 +26,11 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, refusedTypes, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
-import { assertWellScoped } from "../tsir-scope.ts"
+import { assertWellScoped, missingTypes, namedTypes } from "../tsir-scope.ts"
 import { SELF_ID, lowerExpr, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
 import { lowerDefaultParameter, lowerPatternParameter, ownSignature, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
@@ -214,6 +214,8 @@ export function buildProgram(
   const outcomes: DeclarationOutcome[] = []
   const programDiagnostics: Diagnostic[] = []
   const modules: TsirModule[] = []
+  // Why the types of the modules that have no declaration were refused, by id.
+  const refusals = new Map<string, Diagnostic>()
 
   // The ids of every collected module-level declaration. A reference resolves
   // to one of them by symbol identity (`resolveModuleDecl`), so two modules
@@ -301,6 +303,7 @@ export function buildProgram(
     const lowered = lowerModuleDeclarations(context, file, rel)
     pushAll(moduleDiagnostics, lowered.diagnostics)
     const types = typeDeclarations(context)
+    for (const [id, refusal] of refusedTypes(context.types)) if (idModule(id) === rel) refusals.set(id, refusal)
     // T-P0-28: type-collection refusals (unmappable field, refused
     // dependency, index signature, class, enum, alias) are diagnostics of
     // the module, and the type declaration they sit on is a refused
@@ -330,7 +333,7 @@ export function buildProgram(
   // No two rows share an id (T-P6-38): checked once, before any pass finds a row by id (the closure below, the late
   // refusals, the census, the reports).
   assertUniqueOutcomeIds(outcomes)
-  const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, repoRoot)
+  const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, refusals)
   // A refused named type re-refuses at every reference site with its own
   // located diagnostic (T-P0-28): one entry per distinct (code, message, span).
   const seen = new Set<string>()
@@ -407,14 +410,6 @@ function mentionedDeclarations(value: unknown, out: Set<string>): void {
   })
 }
 
-/** The first of the types `lost` that a lowered item mentions: the `decl` of a reference or of an object, the `record` of a
- * union's variant. */
-function mentionedType(value: unknown, lost: ReadonlySet<string>): string | undefined {
-  const lostIn = (node: Readonly<Record<string, unknown>>): string | undefined => [node["decl"], node["record"]].find((id): id is string => typeof id === "string" && lost.has(id))
-  const node = findNode(value, (candidate) => lostIn(candidate) !== undefined)
-  return node === undefined ? undefined : lostIn(node)
-}
-
 function collectExternalIds(value: unknown, out: Set<string>): void {
   forEachNode(value, (node) => {
     if (node["k"] === "extCall" && typeof node["ext"] === "string") out.add(node["ext"])
@@ -428,19 +423,49 @@ function collectExternalIds(value: unknown, out: Set<string>): void {
  * Before T-P0-29 this never fired: a caller of a refused function was refused
  * for its own signature. With named types collected first, the caller's
  * signature maps and the dependency is the only thing left to check.
- * A type that has a row and that no module declares is such a dependency too (T-P6-102): each module maps an imported class by itself, so a
- * contained checker panic that refused the class in its own module left the importers' references to it dangling. A type
- * declaration that mentions one leaves the program with it. */
+ * A type that no module declares is such a dependency too, whether or not it has a row (T-P6-488): each module maps an imported
+ * class by itself, so a contained checker panic that refused the class in its own module left the importers' references to it
+ * dangling (T-P6-102), and an instantiation of a generic that is refused after another type was mapped inside it left that type's.
+ * A type declaration that names one leaves the program with it. `refusals` is why the mapper refused the types without a row. */
 function closeOverRefusedDependencies(
   modules: readonly TsirModule[],
   outcomes: DeclarationOutcome[],
   diagnostics: Diagnostic[],
-  repoRoot: string,
+  refusals: ReadonlyMap<string, Diagnostic> = new Map(),
 ): readonly TsirModule[] {
-  void repoRoot
   let current = modules
-  const lost = new Set<string>(outcomes.map((o) => o.decl))
-  for (const module of modules) for (const type of module.types) lost.delete(type.id)
+  const rows = new Set<string>(outcomes.map((o) => o.decl))
+  const declared = new Set<string>(modules.flatMap((module) => module.types.map((type) => type.id)))
+  const missing = missingTypes(modules)
+  const isLost = (id: string): boolean => taken.has(id) || missing(id) || (rows.has(id) && !declared.has(id))
+  // Each declaration that left the program with one it names, and that one.
+  const taken = new Map<string, string>()
+  // What a declaration names does not change while others leave: read once. A function or a constant names what the externals it
+  // calls name.
+  const names = new Map<string, { readonly values: ReadonlySet<string>; readonly types: ReadonlySet<string> }>()
+  for (const module of modules) {
+    const byExternal = new Map<string, ReadonlySet<string>>(module.externals.map((external) => [external.id, namedTypes(external)]))
+    for (const type of module.types) names.set(type.id, { values: new Set(), types: namedTypes(type) })
+    for (const item of [...module.functions, ...module.constants]) {
+      const values = new Set<string>()
+      mentionedDeclarations("params" in item ? [item.params, item.body] : item, values)
+      const externals = new Set<string>()
+      collectExternalIds(item, externals)
+      names.set(item.id, { values, types: new Set([...namedTypes(item), ...[...externals].flatMap((id) => [...(byExternal.get(id) ?? [])])]) })
+    }
+  }
+  const reason = (id: string): string => {
+    const codes = outcomes.find((o) => o.decl === id && o.status === "refused")?.codes ?? []
+    const refusal = refusals.get(id)
+    if (codes.length > 0) return `is refused (${codes.join(", ")})`
+    return refusal === undefined ? "is not extracted" : `is refused (${refusal.code})`
+  }
+  /** Why `id` is not in the program: of a type that went with another one, which type is the cause. */
+  const why = (id: string): string => {
+    let cause = id
+    while (cause.startsWith("t:") && taken.has(cause)) cause = taken.get(cause)!
+    return cause === id ? `it ${reason(id)}` : `it names ${cause}, which ${reason(cause)}`
+  }
   for (;;) {
     const present = new Set<string>()
     for (const module of current) {
@@ -449,33 +474,21 @@ function closeOverRefusedDependencies(
     }
     const dangling = new Map<string, { readonly callee: string; readonly span: SourceSpan | undefined; readonly name: string }>()
     for (const module of current) {
-      for (const type of module.types) {
-        const missing = mentionedType(type, lost)
+      for (const item of [...module.types, ...module.functions, ...module.constants]) {
+        const { values, types } = names.get(item.id)!
+        const callee = [...values].find((id) => id !== item.id && !present.has(id)) ?? [...types].find(isLost)
+        if (callee === undefined) continue
         // A synthesized type has no row, and the row of a merged one may be refused already: it goes without a diagnostic.
-        const named = outcomes.some((o) => o.decl === type.id && o.status !== "refused")
-        if (missing !== undefined) dangling.set(type.id, { callee: missing, span: named ? type.span : undefined, name: type.name })
-      }
-      for (const fn of module.functions) {
-        const mentioned = new Set<string>()
-        mentionedDeclarations([fn.params, fn.body], mentioned)
-        const missing = [...mentioned].find((id) => id !== fn.id && !present.has(id)) ?? mentionedType(fn, lost)
-        if (missing !== undefined) dangling.set(fn.id, { callee: missing, span: fn.span, name: fn.name })
-      }
-      for (const constant of module.constants) {
-        const mentioned = new Set<string>()
-        mentionedDeclarations(constant, mentioned)
-        const missing = [...mentioned].find((id) => id !== constant.id && !present.has(id)) ?? mentionedType(constant, lost)
-        if (missing !== undefined) dangling.set(constant.id, { callee: missing, span: constant.span, name: constant.name })
+        const silent = item.id.startsWith("t:") && !outcomes.some((o) => o.decl === item.id && o.status !== "refused")
+        dangling.set(item.id, { callee, span: silent ? undefined : item.span, name: item.name })
       }
     }
     if (dangling.size === 0) return current
     for (const [id, info] of [...dangling].sort(([a], [b]) => a.localeCompare(b))) {
-      const cause = outcomes.find((o) => o.decl === info.callee)
-      const why = cause === undefined || cause.codes.length === 0 ? "it is not extracted" : `it is refused (${cause.codes.join(", ")})`
       if (info.span !== undefined) diagnostics.push({
         code: "TSL-E217" as DiagnosticCode,
         category: "error",
-        message: `${CODES["TSL-E217"].title}: ${info.name} uses ${info.callee}, and ${why}`,
+        message: `${CODES["TSL-E217"].title}: ${info.name} uses ${info.callee}, and ${why(info.callee)}`,
         span: info.span,
         hint: CODES["TSL-E217"].hint,
       } as Diagnostic)
@@ -483,7 +496,7 @@ function closeOverRefusedDependencies(
       const outcome = outcomes[index]
       if (outcome !== undefined) outcomes[index] = { ...outcome, status: "refused", codes: ["TSL-E217"] }
     }
-    for (const id of dangling.keys()) lost.add(id)
+    for (const [id, { callee }] of dangling) taken.set(id, callee)
     current = current.map((module) => {
       if (![...module.functions, ...module.constants, ...module.types].some((item) => dangling.has(item.id))) return module
       const types = module.types.filter((type) => !dangling.has(type.id))
@@ -583,7 +596,7 @@ export function refuseAfterLowering(program: TsirProgram, outcomes: DeclarationO
     collectExternalIds([functions, constants], used)
     return { ...module, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
   })
-  const closed = closeOverRefusedDependencies(pruned, outcomes, diagnostics, "")
+  const closed = closeOverRefusedDependencies(pruned, outcomes, diagnostics)
   ;(program as { modules: readonly TsirModule[] }).modules = closed
 }
 

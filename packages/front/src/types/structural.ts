@@ -10,7 +10,7 @@ import { isEsLibraryPath } from "../origin.ts"
 import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { instanceKey } from "../mono.ts"
-import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteRefusedType, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, structuralName, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
@@ -292,7 +292,7 @@ export function mapObject(
   const unknownField = instance === undefined && dataClass === undefined
   const fields: TsirField[] = []
   let recursive: TypeId | undefined
-  try {
+  const mapFields = (): Diagnostic | undefined => {
     for (const prop of properties) {
       const realm = realmRefusal(prop)
       if (realm !== undefined) return realm
@@ -311,6 +311,11 @@ export function mapObject(
       if (inherited !== undefined) return inherited
       fields.push(field)
     }
+    return undefined
+  }
+  let refusal: Diagnostic | undefined
+  try {
+    refusal = mapFields()
   } finally {
     expanding.delete(handleId)
     if (instance !== undefined) {
@@ -318,6 +323,11 @@ export function mapObject(
       recursive = caches(ctx).recursiveInstances.get(handleId)
       caches(ctx).recursiveInstances.delete(handleId)
     }
+  }
+  if (refusal !== undefined) {
+    // The types mapped inside it refer to the id its re-entry chose.
+    if (recursive !== undefined) noteRefusedType(ctx, recursive, refusal)
+    return refusal
   }
   if (recursive !== undefined) {
     const declared = genericInstanceDeclaration(ctx, recursive, fields, at)
@@ -739,8 +749,9 @@ function genericInstanceDeclaration(ctx: TypeMapContext, id: TypeId, fields: rea
   const nonPositive = nonPositiveDeclarations(decls)
   const reason = (declarationGroups(decls).get(id) ?? [id]).map((member) => nonPositive.get(member)).find((found) => found !== undefined)
   if (reason !== undefined) {
-    retractType(ctx, id)
-    return typeDiagnostic(ctx, "TSL-E109", at, `${decl.name} ${reason}`)
+    const refusal = typeDiagnostic(ctx, "TSL-E109", at, `${decl.name} ${reason}`)
+    retractType(ctx, id, refusal)
+    return refusal
   }
   return id
 }

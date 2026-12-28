@@ -484,7 +484,10 @@ function references (`var.ref`, `call.callee`, the root of an `assign` place, a 
 
 Each branch of an `if`, each `case` body and the `default` of a `switch`, a `forOf` or `loop`
 body, and each block of a `try` is its own scope: a `let` in it binds nothing after it. Every
-`v:` reference names a function or constant of the program. The front-end resolves a source
+`v:` reference names a function or constant of the program, and every type that a declaration, a type or
+an external names is declared by a module of the program (a type of a module that was not extracted is not
+judged). So what names a refused type is refused with it (`TSL-E217`), and the message names the type that is the
+cause and its code; a synthesized type leaves the program without a message. The front-end resolves a source
 reference to a local by the checker's symbol of its binding, never by its spelling (so an in-scope
 reference names the binding the checker resolves it to, the only binding of its id), and checks
 this rule, one binding per id included, on every extraction (`packages/front/src/tsir-scope.ts`): a violation is a front-end

@@ -441,6 +441,9 @@ class TypeMapCaches {
    * Kept beside `decls`, never in a declaration: the mapper compares declarations by content (an instantiation mapped
    * twice, a re-mapped union), and a span is a location, not content. */
   readonly sites: Map<string, DeclSite> = new JournaledMap<string, DeclSite>(this.#journal, { unread: true })
+  /** Why a type that others may already refer to is not declared: its first refusal, by its id ({@link noteRefusedType}). Not
+   * journaled: no mapping reads it, and a rollback does not make the refusal wrong. */
+  readonly refusedIds = new Map<string, Diagnostic>()
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
@@ -827,11 +830,22 @@ export function declareType(ctx: TypeMapContext, decl: TsirTypeDecl, at: Node, s
   notePrototypeKeys(site.span, new Set([...shape.methods, ...shape.getters].map((member) => member.key)))
 }
 
-/** Removes the declaration `id` and its site (a refusal after registration). */
-export function retractType(ctx: TypeMapContext, id: string): void {
+/** Removes the declaration `id` and its site: `cause` refuses it after its registration. */
+export function retractType(ctx: TypeMapContext, id: string, cause: Diagnostic): void {
   caches(ctx).decls.delete(id)
   caches(ctx).sites.delete(id)
+  noteRefusedType(ctx, id, cause)
 }
+
+/** `cause` refuses the type `id`, which has no declaration. A type mapped while `id` was open refers to it and stays: what names
+ * `id` in the end is refused for this cause (`closeOverRefusedDependencies`). An instantiation has no outcome row to read it from. */
+export function noteRefusedType(ctx: TypeMapContext, id: string, cause: Diagnostic): void {
+  const { refusedIds } = caches(ctx)
+  if (!refusedIds.has(id)) refusedIds.set(id, cause)
+}
+
+/** The refusals of {@link noteRefusedType}, by the id of the type. */
+export const refusedTypes = (ctx: TypeMapContext): ReadonlyMap<string, Diagnostic> => caches(ctx).refusedIds
 
 /** The mapper's whole cache state, as an opaque token. */
 export function checkpointTypeMap(ctx: TypeMapContext): TypeMapCheckpoint {

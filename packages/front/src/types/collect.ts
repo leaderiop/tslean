@@ -578,7 +578,7 @@ function collectTypeDeclsOnce(
   // Nor is an instantiation a reference to it: a later use maps the type again, and is refused by what refused it (T-P6-208).
   for (const [type, id] of [...caches(ctx).instances]) if (refused.has(id)) caches(ctx).instances.delete(type)
   for (const [id, diagnostic] of refused) {
-    retractType(ctx, id)
+    retractType(ctx, id, diagnostic)
     const entry = nameOf.get(id)
     if (entry !== undefined) {
       caches(ctx).ids.delete(entry.name)
