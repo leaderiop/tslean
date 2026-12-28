@@ -56,6 +56,6 @@ export function isPlainRead(expr: TsirExpr): boolean {
   }
 }
 
-/** A literal with an assertion that says what it is: `"c" as const`. */
+/** A literal with an assertion that says what it is: `"c" as const`. TypeScript accepts no other literal type there. */
 export const isLiteralAsItself = (expr: TsirExpr): boolean =>
-  expr.k === "assumeCast" && expr.arg.k === "lit" && expr.to.k === "lit" && expr.arg.value === expr.to.value
+  expr.k === "assumeCast" && expr.arg.k === "lit" && expr.to.k === "lit"

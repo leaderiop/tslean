@@ -12,6 +12,18 @@ export const testAfterRead = (n: number): U => {
   const u: C = { k: "c", x: n }
   return { ...u, ...(twice(n) > 1 ? { x: 8 } : { k: "d" as const, y: 4 }) }
 }
+/** So would a call inside a conditional, a list or a record. */
+export const testOfAnother = (n: number): U => {
+  const u: C = { k: "c", x: n }
+  return { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), ...(twice(n) > 1 ? { x: 1 } : {}) }
+}
+export const armOfAnother = (n: number): U => {
+  const u: C = { k: "c", x: n }
+  return { ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), ...(n > 0 ? { x: twice(n) } : {}) }
+}
+type Held = { readonly k: "c"; readonly xs: readonly number[]; readonly o: { readonly x: number } } | { readonly k: "d"; readonly xs: readonly number[]; readonly o: { readonly x: number }; readonly y: number }
+export const inItem = (n: number): Held => ({ ...(n > 1 ? { k: "c" as const } : { k: "d" as const, y: 4 }), xs: [twice(n)], o: { x: 1 } })
+export const inField = (n: number): Held => ({ ...(n > 1 ? { k: "c" as const } : { k: "d" as const, y: 4 }), xs: [1], o: { x: twice(n) } })
 /** On one way the value has a key `y` that its member `C` does not declare. */
 export const keyTooMany = (n: number): U => {
   const u: C = { k: "c", x: n }

@@ -8,7 +8,7 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/literal-at-a-union"
 const CLAIMED = ["claimedSame", "claimedOther"]
-const RUN = ["sameTag", "twoMembers", "after", "twoConditionals", "inside", "orNothing", "reads", "reply", "many", "twiceGiven", "unwritten", "untagged", "emptyList", "emptyListAfter", "list", "everyRead", "testCalls", ...CLAIMED]
+const RUN = ["sameTag", "twoMembers", "after", "twoConditionals", "inside", "orNothing", "reads", "reply", "many", "twiceGiven", "unwritten", "untagged", "emptyList", "emptyListAfter", "list", "inList", "byText", "everyRead", "testCalls", ...CLAIMED]
 
 describe("an object literal at a union (T-P6-462)", () => {
   it("every function agrees with Node in the real Lean compiler, and a wrong answer is rejected", { timeout: 600000 }, async () => {

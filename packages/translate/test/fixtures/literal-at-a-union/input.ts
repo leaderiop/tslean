@@ -83,6 +83,16 @@ export const list = (n: number): number => {
   const t: Tree = { ...leaf, ...(n > 1 ? { t: "node" as const, w: 6 } : { n: 9 }), kids: [n, ...leaf.kids, 3] }
   return sum(t)
 }
+export const inList = (n: number): number => {
+  const rest = { n }
+  const ts: readonly Tree[] = [{ ...rest, kids: [], ...(n > 1 ? { t: "leaf" } : { t: "node", w: 4 }) }]
+  return ts.reduce((a, t) => a + sum(t), 0)
+}
+export const byText = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  const text = n > 1 ? "b" : "a"
+  return val({ ...u, ...(text < "b" ? { x: 8 } : { k: "d" as const, y: 4 }) })
+}
 /** Everything that only reads may stand in both arms. */
 export interface Part { readonly k: "part"; readonly n: number; readonly text: string; readonly point: { readonly at: number }; readonly on: boolean; readonly odd: number }
 export interface Full { readonly k: "full"; readonly n: number; readonly text: string; readonly point: { readonly at: number }; readonly on: boolean; readonly odd: number; readonly w: number }

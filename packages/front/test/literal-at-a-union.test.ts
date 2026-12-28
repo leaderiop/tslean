@@ -44,6 +44,7 @@ describe("an object literal at a union (T-P6-462)", () => {
     // The last one that gives it, and then the one before.
     twiceGiven: "? UD{...u (k | k y) k y} : ? UC{...u k x} : UD{...u k y x}",
     emptyList: "? TreeLeaf{...rest kids t} : TreeNode{...rest kids t w}",
+    byText: "? UC{...u x} : UD{...u k y}",
     everyRead: "? ShapeFull{...a k w text point on odd} : ShapePart{...a k text point on odd}",
   }))("%s is %s", async (name, literal) => {
     expect(await literalOf(name)).toBe(literal)
@@ -60,8 +61,9 @@ describe("an object literal at a union (T-P6-462)", () => {
   it("a literal that cannot be written once for each side is refused at the literal", async () => {
     const { program, outcomes } = await extracted()
     const message = expect.stringContaining("conditional spreads make it one or another member of a union") as string
+    const calls = ["callAfter", "callBefore", "testAfterRead", "testOfAnother", "armOfAnother", "inItem", "inField"]
     // The checker's own type of `keyTooMany` has two members with one tag.
-    expect(outcomes.filter((o) => o.status === "refused").map((o) => [idName(o.decl), o.codes])).toEqual([["callAfter", ["TSL-E214"]], ["callBefore", ["TSL-E214"]], ["testAfterRead", ["TSL-E214"]], ["keyTooMany", ["TSL-E103"]]])
-    expect(program.diagnostics.filter((d) => d.code === "TSL-E214")).toEqual([1, 2, 3].map(() => expect.objectContaining({ message }) as object))
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => [idName(o.decl), o.codes])).toEqual([...calls.map((fn) => [fn, ["TSL-E214"]]), ["keyTooMany", ["TSL-E103"]]])
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E214")).toEqual(calls.map(() => expect.objectContaining({ message }) as object))
   })
 })
