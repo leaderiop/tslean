@@ -5,7 +5,7 @@ import { collectExternalSignatures, externalSignature, renderExternalsFile } fro
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { canonicalShape, collectShapes, derivable, programShapes, renderShapesFile, shapeOfRecord } from "../src/shapes.ts"
+import { canonicalShape, collectShapes, derivable, programShapes, renderShapesFile, shapeOfRecord, sharedType } from "../src/shapes.ts"
 import { translate } from "../src/translation.ts"
 import type { TypeDecls } from "../src/types.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
@@ -203,8 +203,17 @@ describe("a record's canonical shape", () => {
       expect(text).toMatch(/\nend\n\nend TsLeanCorpus\.Shapes\n$/)
     })
     it("an error that says nothing of shapes is no refusal of one", () => {
-      const broken = { ...next("R", "R"), get fields(): never { throw new Error("broken") } } as unknown as RecordDecl
+      // (Only what writes the text asks whether a field is optional.)
+      const broken = record("R", [["next", option(ref("R"))]])
+      Object.defineProperty(broken.fields[0], "optional", { get: () => { throw new Error("broken") } })
       expect(() => canonicalShape(broken, declsOf([broken]), namesOf([]))).toThrow("broken")
+    })
+    it("a type that repeats a part and holds the record has a name in the modules, though it has none inside the record", () => {
+      const pairs = [0, 1, 2].reduce((part: TsirType) => ({ k: "tuple", elems: [part, part], readonly: true }) as TsirType, option(ref("R")))
+      const types = [record("R", [["cells", pairs]])]
+      const shapes = programShapes(declsOf(types), namesOf(types))
+      expect(shapeOfRecord(types[0]!, shapes.decls, shapes.names)!.lines.join("\n")).not.toContain("Tuple_")
+      expect(sharedType(shapes)(pairs, "E", new Set())).toMatch(/\.Tuple_2_[0-9a-f]{8}$/)
     })
     it("each record of a chain of three hundred before a cycle has its shape", () => {
       const types = [next("D0", "D0"), ...Array.from({ length: 300 }, (_, i) => record(`D${i + 1}`, [["a", ref(`D${i}`)]]))]
