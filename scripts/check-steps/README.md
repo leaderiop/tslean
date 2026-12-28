@@ -108,10 +108,23 @@ The vitest phase's echo cuts every line at 10,000 characters and names how many 
   - **Pressure that rises during a full check.** It was above 10 % in 39 % of the readings with a live full check. A suite, which may otherwise start beside it, then waits like any other run, for at most the 15 min: it would take memory from the tests that already wait for it. The full check itself goes on; nothing is paused or stopped.
 - **A limit on the memory of a run** (T-P6-444, `scripts/lib/memory-scope.mjs`): a suite may take 16 GiB and a full check 40, without swap (`MEMORY_LIMITS`). `heavy.mjs` starts the command in a scope of systemd, and the kernel ends that scope alone. The run is red with exit code 137, has no record, and its last line names the limit, the peak and the test files that were live.
   - **Why.** On 2026-12-27 at 23:20:27 the kernel ended one process of a run that held 56.8 of the 93 GiB. Until then every run beside it stood still.
-  - **Why 16 and 40.** The peaks above: 6.4 GiB for a suite and 20.2 for a full check with its 8 workers. Measured again on 2026-12-27 from 23:23 to 23:38, every 3 s, anonymous and shared memory and swap: ten suites up to 5.6 GiB, one full check that was still running 12.9. The kernel also counts the files it keeps for the run, and drops those first.
+  - **Why 16 and 40.** What whole runs held on 2026-12-28, by the counter of their own slot, shared and anonymous memory and swap, with the files of a `/tmp` in memory:
+
+    | Run | GiB held | Share of the limit |
+    | --- | --- | --- |
+    | full check of `main`, green (be0e1fce1; its `TMPDIR` is on the disk) | 18.4 | 46 % |
+    | `packages/front`, whole | 6.4 | 40 % |
+    | `packages/translate`, whole, in a gate | 4.8 | 30 % |
+    | `packages/translate`, whole, `TMPDIR` unset, 5,022 tests (its last line: 4.6 counted, 3.5 held) | 3.5 | 22 % |
+    | `ts-lean verify` with the digest | 4.7 | 29 % |
+    | `record-tsir.mjs --check` | 3.4 | 21 % |
+
+    None of these runs reached half of its limit. The older peaks above, 6.4 GiB for a suite and 20.2 for a full check with 8 workers, fit too. A full check with 12 workers held 31.7 GiB (table below): who raises the number of workers raises the limit first. The kernel also counts the files it keeps for the run, and drops those first.
   - **`pnpm check` without `heavy.mjs`**, single steps too, enters a scope of 40 GiB when it takes its slot. There the kernel ends the largest process only, so `run-check.mjs` lives on, says so and ends with 137.
+  - **Who shares the processor with whom.** Processor time is shared between the scopes first, and `nice` counts only inside one. Measured on one core with two busy processes: in the same scope nice 19 leaves 1.7 s of 9.5 to the nice one, in two scopes it gets half. So a run of the queue gets as much as all work outside the queue together, and `nice` before `heavy.mjs` does not make it step aside. T-P6-447 decides which run steps aside.
   - **What was live at such a death leaves no record**, also when it is green: a test file or a step can overlook that its child is gone, and the next check would take that green for its own (`harmSince`). What ended before or began after keeps its record. Files that run together in one vitest never have a record that a check reuses, and the daily run is not counted as the one of the day.
   - **At its end** each run says how much memory it took: all that the kernel counted, and the part that was held, which is what the processes have and the files of a `/tmp` in memory. The kernel cannot drop that part. The peaks above leave the files of `/tmp` out.
+  - **Tests of it.** `tests/heavy-queue.test.ts` finds no systemd when it runs alone, and takes the watch; the rows with a real scope are in `tests/memory-scope.test.ts`, `tests/test-reuse.test.ts` and `tests/suite-record.test.ts`, which find the user's systemd by themselves (`tests/support/user-systemd.ts`).
   - **`systemd-oomd`** may end a scope because all of the machine waits for memory. A run that dies far below its limit says that.
   - **Without systemd** (a runner of CI, a container) `heavy.mjs` adds the processes up twice a second and ends them all. A child whose parent has ended is not counted then, and lives on. A bare `pnpm check` has no limit there, and says so.
   - **Per test file**: a file that ran alone has its peak in its record (`memory`, in MiB, read twice a second), and a file above 1 GiB that took twice as much as the last time is named (`test-reuse: MEMORY`). Files that run together in one vitest have no number of their own.

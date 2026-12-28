@@ -3,7 +3,7 @@ id: T-P6-444
 title: "One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T22:23Z
 size: M
@@ -70,3 +70,14 @@ On 2026-12-27 at 23:20:27 the kernel killed one node process that held 56.8 GiB 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T00:35Z · obj-O3-375 · claimed → review
+- Did: `heavy.mjs` starts each run in a scope of systemd of its own, with 16 GiB for a suite and 40 for a full check and no swap; without systemd a watch on the process group does it, and the start line says which (`scripts/lib/memory-scope.mjs`). `pnpm check` without `heavy.mjs` enters a scope when it takes its slot. A run that dies of its memory ends with 137, has no record, and names the limit, the peak and the test files that were live.
+- Did, on the coordinator's order: a test file or a step that was live when the kernel ended a process of the run for memory keeps no green record, whichever way the run was started. When the live files cannot be told, no file of that run keeps one, and the output says why (`harmSince`, "no record: <reason>").
+- Did: the peak of each file that ran alone is in its record.
+- Peaks: the table in `scripts/check-steps/README.md`, all by reading runs that were needed anyway, but for `packages/translate` with `TMPDIR` unset, which ran for this. The highest is 46 % of its limit, so 16 and 40 stay.
+- Probes: 12 hand mutants of the gap with the records, all killed; those of the first part and of the join with T-P6-416 are in the review entry.
+- Flakes: one row over its time limit at a load of about 110, green alone.
+- Deviations: 1. Acceptance names a second run beside the one that dies; the row uses small limits, not 16 GiB. 2. The peaks are of single runs, not the highest of many.
+- Open: `nice` does not count between two scopes (README, "Who shares the processor with whom"); T-P6-447 takes it. What has no limit still stands in the README.
+- Next: this branch lands with T-P6-416 below it, after T-P6-431, which is on `main`.
