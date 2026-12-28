@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { CHECKS, GENERATED, MAKERS } from "../scripts/lib/gate-rules.mjs"
-import { type Branch, branchOf, git, joint, type Joint, started, until } from "./support/gate-world.ts"
+import { type Branch, branchOf, git, joint, type Joint, put, started, until } from "./support/gate-world.ts"
 
 /** T-P6-443: one gate for several finished branches, on fake checks in repositories of their own. */
 
@@ -311,5 +311,83 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
     expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*node make\\.mjs fails with it`))
     expect(made.landed().at(-1)).toBe(trackers(A))
     expect(git(made.joint, "status", "--porcelain")).toBe("")
+  })
+})
+
+describe("what the review of T-P6-443 got past it", { timeout: 180_000 }, () => {
+  const runs = (made: Joint): string => (existsSync(path.join(made.dir, "ran.txt")) ? readFileSync(path.join(made.dir, "ran.txt"), "utf8") : "")
+
+  it("a red check that only one branch can affect, and that is green when it runs again, takes nobody out", () => {
+    const made = joint([a, b])
+    put(made.dir, "red-once-a", "")
+    const { status, out } = land(made, a, b)
+    expect(out).not.toContain(`OUT ${A}`)
+    expect(out).toContain(`MERGED ${A}, ${B}`)
+    expect(status).toBe(0)
+  })
+
+  it("a sum that a person has read does not stand for the same words at another place of the file", () => {
+    const one: Branch = { task: A, commits: [{ "in/x": "1" }] }
+    const made = joint([one])
+    // Of two functions one is refused, and what else is on main decides which.
+    made.commit(made.primary, {
+      "make.mjs": `import { existsSync, readFileSync, writeFileSync } from "node:fs"
+const bad = !existsSync("in/x") ? "" : existsSync("in/other") ? "g" : "f"
+const text = ["f", "g"].map((name) => name + ":\\n" + (name === bad ? "refused" : "proven") + "\\n").join("")
+if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)
+writeFileSync("made/list", text)
+`,
+      "made/list": "f:\nproven\ng:\nproven\n",
+    })
+    const read = /--moved (\S+:[0-9a-f]+)/.exec(land(made, one).out)?.[1]
+    expect(read).toBeDefined()
+    made.commit(made.primary, { "in/other": "1" })
+    const { status, out } = made.together("--merge", "--moved", read!, ...all(one))
+    expect(out).not.toContain("MERGED")
+    expect(status).toBe(1)
+  })
+
+  it("main changes the packages to install while the branches are judged: nothing is judged with the old ones", async () => {
+    const made = joint([a])
+    put(made.dir, "hold-a", "")
+    const child = made.startTogether("--merge", ...all(a))
+    await until(() => runs(made).includes("start a"))
+    made.commit(made.primary, { "package.json": "{}" })
+    rmSync(path.join(made.dir, "hold-a"))
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(3)
+    expect(made.landed()).toEqual(["c"])
+  })
+
+  it("the commits of a task that is not named, and not done, do not land under the name of the branch above them", () => {
+    const below: Branch = { task: D, commits: [{ "a/d": "1" }], status: "review" }
+    const above: Branch = { ...b, on: D }
+    const made = joint([below, above])
+    const { status, out } = land(made, above)
+    expect(out).toContain(D)
+    expect(out).not.toContain("MERGED")
+    expect(status).not.toBe(0)
+  })
+
+  it("the search asks a smaller tree for the same part of the front suite that was red", () => {
+    // Alone, the first branch waits for the first part only; its fault is in the other part, which the second one asks for.
+    const guilty: Branch = { task: A, commits: [{ "front/a": "1" }] }
+    const innocent: Branch = { task: B, commits: [{ "front/whole": "1" }] }
+    const made = joint([guilty, innocent])
+    made.commit(made.primary, {
+      "scripts/heavy.mjs": 'import { existsSync } from "node:fs"\nprocess.exit(existsSync("front/whole") ? 3 : 0)\n',
+      "fake.mjs": readFileSync(path.join(made.primary, "fake.mjs"), "utf8").replace("const together =", 'if (name === "whole" && existsSync("front/a")) process.exit(1)\nconst together ='),
+    })
+    const { out } = made.together(...all(guilty, innocent))
+    expect(out).toContain(`OUT ${A}: front-suite`)
+    expect(out).not.toContain(`OUT ${B}`)
+  })
+
+  it("ended by a signal, its exit code is not the one of a landing with a branch less", async () => {
+    const made = joint([a])
+    put(made.dir, "hold-a", "")
+    const child = made.startTogether("--merge", ...all(a))
+    await until(() => runs(made).includes("start a"))
+    child.kill("SIGTERM")
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(143)
   })
 })
