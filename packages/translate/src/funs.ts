@@ -461,7 +461,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const scope = declarationScope(names, program, lean, flowContext, EMITTERS)
   const mixed = mixedErrorTypes(constant.id as string, program)
   if (mixed !== undefined) {
-    const thrown = mixed.map(({ by, kind }) => `${by === null ? "a record field" : `\`${idName(by)}\``} at \`${errorTypeText(kind, program, lean)}\``).join(" and ")
+    const thrown = mixed.map(({ by, kind }) => `${by} at \`${errorTypeText(kind, program, lean)}\``).join(" and ")
     refuse("TSL-E500", `holds functions that throw at two types, ${thrown}: a function value of the model has one error type`)
   }
   refuseVoidReads(source, program.facts.types)

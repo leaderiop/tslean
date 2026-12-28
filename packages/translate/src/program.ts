@@ -4,7 +4,7 @@ import type { TranslatorCode } from "./refusal.ts"
 import type { FixedDetails } from "./externals.ts"
 import { fixedDetails, libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { addReaching, findNode, forEachNode, idModule, idName, initialisersIn, metAgain, settle, stronglyConnected, typeTable, valueCodec } from "@ts-lean/tsir"
+import { addReaching, findNode, forEachNode, idModule, idName, initialisersIn, metAgain, settle, stronglyConnected, typeTable, valueCodec, walkExpr } from "@ts-lean/tsir"
 import { externalOperands, formOfValue } from "@ts-lean/tsir/builtins"
 import type { CallForm } from "@ts-lean/tsir/builtins"
 
@@ -268,6 +268,14 @@ const emittedParts = (decl: Declaration): unknown => ("body" in decl ? [decl.par
 // A dispatch on the kind of the declaration being indexed, not an alias resolution: the lens does not apply (T-VAL-08).
 const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : decl.k === "typeofUnion" ? decl.members : [])
 
+/** The types that the functions written in the value of a constant throw, a caught one too: the block of a `try` runs at the error type of
+ * the declaration. What a function it names throws is that function's. */
+export function thrownInside(constant: TsirConst): readonly TsirType[] {
+  const thrown: TsirType[] = []
+  walkExpr(constant.value, { stmt: (s) => { if (s.k === "throw") thrown.push(s.value.type) } })
+  return thrown
+}
+
 /** Does `type` mention a function type, through the containers a value keeps its elements in and through aliases? A
  * reference to a record, a union or an enum does not: such a value is a plain `structure` whose own fields are the
  * function-typed places. */
@@ -380,7 +388,9 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   const declarationIds = everyDeclaration.map((decl) => decl.id as string)
   const closeOver = (seed: Set<string>): Set<string> => addReaching(seed, declarationIds, callsAndReads)
   const fieldFixed = closeOver(new Set(everyDeclaration.filter((decl) => meetsFunctionField(decl, types)).map((decl) => decl.id as string)))
-  const fixed = closeOver(new Set([...throwers, ...fieldFixed]))
+  // A constant throws nothing itself: a function written in it does.
+  const throwingConstants = everyDeclaration.filter((decl) => !("params" in decl) && thrownInside(decl).length > 0).map((decl) => decl.id as string)
+  const fixed = closeOver(new Set([...throwers, ...fieldFixed, ...throwingConstants]))
   const facts: ProgramFacts = {
     types,
     constants: new Map(sorted.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const))),

@@ -20,6 +20,10 @@ const held: Step = strict
 
 export const twoTypes: readonly Step[] = [strict, other]
 export const typedAndNot: readonly Step[] = [untyped, held]
+export const writtenAndNot: readonly Step[] = [(n) => {
+  if (n < 0) throw "s"
+  return n
+}, strict]
 export const inField: Box = { step: strict }
 export const inFieldOfList: readonly Box[] = [{ step: plain }, { step: held }]
 export const lambdaInField: Box = { step: (n) => held(n) + 1 }
