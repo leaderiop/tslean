@@ -54,7 +54,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
   let unchanged: ReturnType<typeof scopeOf> = () => ({ modules: [], declarations: null })
   beforeAll(() => {
     root = tempDir("tsl-drt-key-")
-    for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/drt-goldens.mjs", "scripts/lib/lean-run.mjs", "packages/translate/src/index.ts",
+    for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", "scripts/lib", "packages/translate/src/index.ts",
       ...["cli", "drt", "tsir"].flatMap((p) => [`packages/${p}/src`, `packages/${p}/package.json`]), "packages/cli/test/support", ...PROGRAM_SOURCES]) cpSync(join(REPO, path), join(root, path), { recursive: true })
     ;({ mutants, keys: before } = keysNow())
     unchanged = scopeOf(leanCorpus(corpusFiles(root)))
