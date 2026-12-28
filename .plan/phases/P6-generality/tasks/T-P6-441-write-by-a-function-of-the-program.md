@@ -124,3 +124,6 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 - **The join**, by a4acaf9379d5cf3d7, read by him: the author's commits are one commit for each task; the branches stay. `writes` is a set of kinds since T-P6-321, and `writers()` asks for one that is not `binding:…`, since the assignment of a name changes no object. `takes` adds "any", `givesThis` and `prototypes`. A key that can be any string: `handedOn` decides, and a plain store is left out.
 - **Given up**, right programs: `keys`, `rest` and `owner` of the fixture (now in `members-handed-on/given-up/`): `Object` in a pattern is a value (T-P6-321), and a function taken out of it is not known.
 - **On the join**: 9 test files, 1,769 passed; recordings made again; `gen-tsir-goldens --check` 53 equal; the qadi census is fresh.
+
+### 2026-12-28T02:36Z · obj-O6-rev-382 · what the guards of the gate found
+- The members that call a function on a chosen `this` come from the catalogue (`CALLING_NAMES`, the same three); two member readers are named in a comment without the spelling that the hygiene check looks for; `verify` pushes the rows of the lemmas one by one, since a call takes no list as long as the program; `refused-writers.test.ts` extracts inside its tests. No output changes.

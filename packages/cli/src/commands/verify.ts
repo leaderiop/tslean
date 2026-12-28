@@ -844,7 +844,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     // A theorem about nothing that has a row above: a lemma.
     const printed = new Set((report.declarations as readonly DeclRow[]).flatMap((d) => d.theorems.map((t) => t.name)))
     const lemmas = theorems.filter((t) => !printed.has(t.name))
-    if (lemmas.length > 0) lines.push("  about no declaration above:", ...lemmas.map((t) => rowOf.get(t.name)!))
+    if (lemmas.length > 0) lines.push("  about no declaration above:")
+    for (const t of lemmas) lines.push(rowOf.get(t.name)!)
   }
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {

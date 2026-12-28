@@ -1088,8 +1088,8 @@ class ModuleInitAnalysis {
     return declaration !== undefined && this.baseAllocates(declaration, new Set())
   }
 
-  /** The members that read another one by its name: `Reflect.get(Object, "assign")`, `Object.getOwnPropertyDescriptor(Object, "assign")`,
-   * `Object.getOwnPropertyDescriptors(Object)[k]`. Where one is not called at once, it can read any member of anything. */
+  /** The members that read another one by its name, "assign" out of `Object`: `get` of `Reflect`, and `getOwnPropertyDescriptor` and
+   * `getOwnPropertyDescriptors` of `Object`. Where one is not called at once, it can read any member of anything. */
   private memberByName(access: Node, member: string, base: Node, out: Summary): void {
     const every = member === "getOwnPropertyDescriptors"
     if (!every && member !== "getOwnPropertyDescriptor" && !(member === "get" && (textOf(base) === "Reflect" || textOf((base as unknown as { readonly name?: Node }).name) === "Reflect"))) return
@@ -2541,7 +2541,7 @@ function isWrapper(node: Node): boolean {
 
 /** The members of a function that call it, or make a function that does, with a `this` of the caller's choice: they write that one,
  * and not the function, so a function out of a fresh container is no excuse. */
-const CALLING_NAMES: ReadonlySet<string> = new Set(["call", "apply", "bind"])
+const CALLING_NAMES: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, facts }) => ref.owner === "Function" && ref.placement === "instance" && facts.choosesThisAt === "always").map((row) => row.ref.member))
 
 /** The value of `expression` can be a function that is called on another object: false where it goes into an operator or a test,
  * or only a member of it is read ({@link CALLING_NAMES} are judged by name). */
