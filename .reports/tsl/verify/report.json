@@ -2764,10 +2764,10 @@
       "scope": "module",
       "source": {
         "column": 1,
-        "file": "fixtures/README.md",
+        "file": "fixtures/DEVIATIONS.md",
         "line": 1
       },
-      "statement": "the fixture deviates from its origin (fixtures/README.md provenance row, human gate H-11): theorems about it are about the fixture as changed"
+      "statement": "the fixture deviates from its origin (fixtures/DEVIATIONS.md provenance row, human gate H-11): theorems about it are about the fixture as changed"
     },
     {
       "decls": [
