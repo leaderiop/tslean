@@ -202,9 +202,9 @@ files. It is not used.
 | the variants of a union that an alias of the module declares | as the alias writes them; the members that one type of the alias brings (`Exclude<U, A>`, another alias, `typeof S.Type` of a schema) by name |
 | the variants of any other union (at a parameter, a field, an inferred result, in an alias of a namespace) | by name |
 | the fields of an interface or a class that extends others | its own first, then those of its bases, in the order `extends` names them |
-| the fields of an interface that several declarations of one file give | in the order of the declarations; in two files, by name |
+| the fields of an interface that several declarations of one file give | in the order of the declarations; in two files, by name, also where the declarations only extend other interfaces, and for an interface that extends such a one |
 | the fields of `Omit`, `Pick` or another type over members that no `extends` joins | by name; those that a library declares stand before those of the program |
-| an object literal with a spread | as its keys are written, those of the spread value at its place |
+| an object literal with a spread | as its keys are written, those of the spread value at its place; a key computed from anything but a literal at the end |
 | a class of `Data.TaggedClass` or `Data.TaggedError` | the given fields, then `_tag`, as the constructor writes them |
 
 A variant's name is the one its tag gives it, a field's name is compared by code units. An intersection that is merged into
@@ -213,8 +213,9 @@ one record has its fields by name.
 The name of a union that nobody declares begins with its variants in this order: the one of `Charged` and `Stored` is
 `UnionChargedStored-<digest>`, however the program writes it.
 
-What this does not cover: which of several faults a refused type names first, and the sequence of the types in a
-module, still follow the checker (T-P6-529).
+What this does not cover (T-P6-529): which of several faults a refused type names first, the sequence of the types in a
+module, and the fields of a record that two types spell in two orders. `{ a; b }` and `{ b; a }` with no name are one
+record, and the first one met gives its order; which one is met first still follows the checker.
 
 ## The constants of a type (revision 1.17, T-P6-279, T-P6-305, T-P6-349, T-P6-398, T-P6-341)
 

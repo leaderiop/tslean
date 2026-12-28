@@ -88,6 +88,28 @@ describe("the order of fields and variants is the source's (T-P6-504)", () => {
   })
 })
 
+/** The order of the fields of the record that holds `field`. */
+const holding = async (files: Readonly<Record<string, string>>, field: string): Promise<readonly string[]> => Object.values((await shape(files)).types).filter((list) => list.split(" ").includes(field))
+
+it.each([
+  ["a base of its own in each file", "interface M extends P1 {}\ninterface P1 { readonly z: string; readonly y: number }", "interface M extends P2 {}\ninterface P2 { readonly b: string; readonly a: number }"],
+  ["a base in one file, fields in the other", "interface M extends P1 {}\ninterface P1 { readonly z: string; readonly y: number }", "interface M { readonly b: string; readonly a: number }"],
+  ["fields in both files", "interface M { readonly z: string; readonly y: number }", "interface M { readonly b: string; readonly a: number }"],
+])("an interface merged from two files has its fields by name, whichever file is first: %s (T-P6-504)", async (_, one, two) => {
+  const inGlobal = (text: string): string => `export {}\ndeclare global {\n${text}\n}`
+  for (const [first, second] of [[one, two], [two, one]] as const) {
+    const files = { "src/g1.ts": inGlobal(first), "src/g2.ts": inGlobal(second), "src/main.ts": "export interface K extends M { readonly own: string }\nexport const f = (x: M): string => x.z\nexport const g = (x: K): string => x.z" }
+    expect(await holding(files, "z")).toEqual(expect.arrayContaining(["a b y z", "a b own y z"]))
+  }
+})
+
+it("a literal with a spread has its keys as it writes them, a literal key in brackets too (T-P6-504)", async () => {
+  const main = `interface Held { readonly n: number; readonly c: number }
+export const near = (x: Held) => ({ z: 1, ...x, a: 2 })
+export const computed = (x: Held) => ({ y: 1, ["w"]: 5, ...x, ["b"]: 2 })`
+  expect([...await holding({ "src/main.ts": main }, "z"), ...await holding({ "src/main.ts": main }, "y")]).toEqual(["z n c a", "y w n c b"])
+})
+
 it("the keys of a tagged data class are refused, because Node gives them in the order of the argument, with `_tag` last (T-P6-504)", async () => {
   class Allow extends Data.TaggedClass("Allow")<{ readonly subject: string; readonly millis: number }> {}
   expect(Object.keys(new Allow({ millis: 1, subject: "" }))).toEqual(["millis", "subject", "_tag"])

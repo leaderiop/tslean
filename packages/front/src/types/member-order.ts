@@ -36,7 +36,7 @@ function addReached(adapter: CheckerAdapter, from: Node, out: Set<Node>): void {
 }
 
 /** The place of each holder where `extends` joins them, from the declarations of `type` or from one of the holders. `undefined`: the source
- * writes no order, because nothing joins them, or because one name is declared in two files. */
+ * writes no order, because nothing joins them, or because the order would be that of two files ({@link dependsOnFiles}). */
 function placesOf(adapter: CheckerAdapter, type: TypeRef, holders: readonly Node[]): ReadonlyMap<Node, number> | undefined {
   if (holders.length < 2) return new Map(holders.map((holder) => [holder, 0]))
   const symbol = certain(() => adapter.typeSymbol(type))
@@ -44,15 +44,25 @@ function placesOf(adapter: CheckerAdapter, type: TypeRef, holders: readonly Node
   for (const starts of [own, ...holders.map((holder) => [holder])]) {
     const reached = new Set<Node>()
     for (const start of starts) addReached(adapter, start, reached)
-    if (holders.every((holder) => reached.has(holder))) return holders.some((holder) => isInTwoFiles(adapter, holder, holders)) ? undefined : new Map([...reached].map((holder, i) => [holder, i]))
+    if (holders.every((holder) => reached.has(holder))) return dependsOnFiles(adapter, reached, holders) ? undefined : new Map([...reached].map((holder, i) => [holder, i]))
   }
   return undefined
 }
 
-function isInTwoFiles(adapter: CheckerAdapter, holder: Node, holders: readonly Node[]): boolean {
-  const { name } = holder as unknown as { readonly name?: Node }
-  const symbol = name === undefined ? undefined : certain(() => adapter.symbolAt(name))
-  return symbol !== undefined && new Set(certain(() => adapter.declarationsOf(symbol)).filter((d) => holders.includes(d)).map(fileOf)).size > 1
+/** Whether one name has declarations in two files that each lead to a holder: the order of those declarations is the order of the files. The
+ * holders themselves need not be of that name (`interface M extends P1 {}` in one file, `interface M extends P2 {}` in the other). */
+function dependsOnFiles(adapter: CheckerAdapter, reached: ReadonlySet<Node>, holders: readonly Node[]): boolean {
+  const leadsToHolder = (declaration: Node): boolean => {
+    const below = new Set<Node>()
+    addReached(adapter, declaration, below)
+    return holders.some((holder) => below.has(holder))
+  }
+  return [...reached].some((node) => {
+    const { name } = node as unknown as { readonly name?: Node }
+    const symbol = name === undefined ? undefined : certain(() => adapter.symbolAt(name))
+    const declarations = symbol === undefined ? [] : certain(() => adapter.declarationsOf(symbol)).filter((d) => reached.has(d))
+    return new Set(declarations.map(fileOf)).size > 1 && new Set(declarations.filter(leadsToHolder).map(fileOf)).size > 1
+  })
 }
 
 /** The properties in the order of the source, or `undefined` where it writes none. */
@@ -80,15 +90,16 @@ function inSourceOrder(adapter: CheckerAdapter, type: TypeRef): readonly SymbolR
 
 const namesOf = (adapter: CheckerAdapter, type: TypeRef): readonly string[] => inSourceOrder(adapter, type).map((prop) => adapter.symbolName(prop))
 
-/** The keys of an object literal with a spread, in the order it writes them; `undefined` for any other type. */
+/** The keys of an object literal with a spread, in the order it writes them, without those computed from anything but a literal;
+ * `undefined` for any other type. */
 function spreadNames(adapter: CheckerAdapter, type: TypeRef): readonly string[] | undefined {
   const symbol = certain(() => adapter.typeSymbol(type))
   const node = symbol === undefined ? undefined : certain(() => adapter.primaryDeclaration(symbol))
   if (node?.kind !== SyntaxKind.ObjectLiteralExpression) return undefined
-  const { properties } = node as unknown as { readonly properties: readonly { readonly kind: SyntaxKind; readonly name?: { readonly text?: string }; readonly expression?: Node }[] }
+  const { properties } = node as unknown as { readonly properties: readonly { readonly kind: SyntaxKind; readonly name?: { readonly text?: string; readonly expression?: { readonly text?: string } }; readonly expression?: Node }[] }
   if (!properties.some(({ kind }) => kind === SyntaxKind.SpreadAssignment)) return undefined
   return properties.flatMap(({ kind, name, expression }) => {
-    if (kind !== SyntaxKind.SpreadAssignment) return name?.text ?? []
+    if (kind !== SyntaxKind.SpreadAssignment) return name?.text ?? name?.expression?.text ?? []
     const spread = certain(() => adapter.typeAt(expression!))
     return spread === undefined ? [] : certain(() => adapter.unionParts(spread)).flatMap((part) => namesOf(adapter, part))
   })
