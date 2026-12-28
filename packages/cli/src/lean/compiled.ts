@@ -31,7 +31,7 @@ const COMPILED = /\.olean(?:\.server|\.private)?$/
 const SETTINGS = ["lean-toolchain", "lakefile.toml", "lakefile.lean", "lake-manifest.json"]
 
 /** Where Lake puts the compiled modules of a package. */
-const BUILT = [".lake", "build", "lib", "lean"]
+const BUILT = ".lake/build/lib/lean"
 
 const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
 const moduleOf = (parts: readonly string[], ending: RegExp): string => parts.join(".").replace(ending, "")
@@ -53,7 +53,7 @@ export function workspaceMarks(workspace: string): FileMarks {
   for (const name of auditPackages(workspace).packages) {
     const dir = resolve(workspace, name)
     for (const file of SETTINGS) if (isFile(join(dir, file))) add(join(dir, file), "setting", null)
-    if (statSync(join(dir, ...BUILT), { throwIfNoEntry: false }) !== undefined) visit(join(dir, ...BUILT), [])
+    if (statSync(join(dir, BUILT), { throwIfNoEntry: false }) !== undefined) visit(join(dir, BUILT), [])
     if (!isFile(join(dir, "lakefile.toml"))) continue
     for (const library of readLakefile(dir).libraries) {
       const root = join(library.srcDir).replace(/\/$/, "")

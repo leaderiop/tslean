@@ -202,7 +202,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   library_mentioned: { lean: ": JsVoid.dropped = JsVoid.dropped := rfl", assumes: [], reaches: [VOID] },
 }
 
-type Theorem = { name: string; status: string; axioms: string[]; about: string[]; externals: string[]; assumptions: string[]; hypotheses: { binder: string; kind: string; constant: string | null; externals: string[]; type: string; register: string | null }[] }
+type Theorem = { name: string; statement: string; status: string; axioms: string[]; about: string[]; externals: string[]; assumptions: string[]; hypotheses: { binder: string; kind: string; constant: string | null; externals: string[]; type: string; register: string | null }[] }
 type Declaration = { id: string; deps: string[]; opaques: string[] }
 type Document = { declarations: Declaration[]; verdict: string; steps: { step: string; status: string }[]; theorems: Theorem[]; assumptions: { id: string; kind: string; statement: string }[] }
 
@@ -267,6 +267,7 @@ describe("ts-lean verify: what a theorem assumes of an external (T-P6-454)", () 
 
   it("a statement whose walk fails counts whole as assuming, by a text of its own", () => {
     expect(theorem("deep_mention").hypotheses).toEqual([])
+    expect(theorem("too_deep0").statement).toBe("the statement of HidProofs.too_deep0, which Lean cannot print")
     const found = [["too_deep0", SAFE], ["too_deep1", "HidProofs.secret"]].map(([name, external]) => {
       const t = theorem(name!)
       expect(t.externals).toEqual([external])

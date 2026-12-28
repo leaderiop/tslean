@@ -6,6 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, processToolchain } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
+import { withLean } from "./support/fake-lake.ts"
 
 /* T-P6-391: `lake`, the `lean` processes it starts and the shards of `drt --jobs` end with the command that started
  * them, also when that is killed and also while they compute. The parent of each test is a Node process of its own; the
@@ -209,7 +210,7 @@ describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 },
     for (const [name, build] of call(fakeLake("#!/bin/sh\nexit 128\n"))) expect(await build(), name).toEqual({ exit: 128, diagnostics: [], lines: [] })
   })
   it("so it is when only the lean that lake runs is killed, and for elaborate and version", () => {
-    const lean = over({ path: fakeLake("#!/bin/sh\nsh -c 'kill -9 $$'\nexit $?\n"), source: "TSL_LAKE" })
+    const lean = over({ path: withLean(fakeLake("#!/bin/sh\nsh -c 'kill -9 $$'\nexit $?\n")), source: "TSL_LAKE" })
     const program = { name: "P", file: "P.lean", text: "" }
     for (const ask of [() => lean.build(dir, []), () => lean.elaborate(dir, program), () => lean.version(dir)]) expect(ask).toThrow(/ended by signal 9 \(exit code 137\)/)
   })

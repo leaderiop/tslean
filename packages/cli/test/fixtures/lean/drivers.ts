@@ -1,4 +1,5 @@
-import { join, resolve } from "node:path"
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import { auditLibrary, introspect } from "../../../src/lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../../../src/lean/index.ts"
 import type { Introspection, IntrospectionFailure, LeanAudit } from "../../../src/lean/judge.ts"
@@ -67,6 +68,30 @@ export interface VerifyPipelineResult {
 /** The repository this fixture is in (`packages/cli/test/fixtures/lean/` is five levels below it). */
 const REPO = resolve(import.meta.dirname, "../../../../..")
 
+/** The Lean sources in the folder `dir`, as paths from there; what lies in a folder with a dot is not one. */
+const leanSources = (dir: string): readonly string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() && !entry.name.startsWith(".") ? leanSources(join(dir, entry.name)).map((path) => join(entry.name, path)) : entry.name.endsWith(".lean") ? [entry.name] : [],
+  )
+
+/** A recorded build leaves no compiled files, and `verify` wants to have found one of each module: they are put there, empty, after
+ * each build of a workspace. A real toolchain is left as it is. */
+function withCompiledFiles(tc: LeanToolchain): LeanToolchain {
+  if (!tc.id.startsWith("recorded:")) return tc
+  return {
+    ...tc,
+    build: (workspace, targets) => {
+      const run = tc.build(workspace, targets)
+      for (const source of leanSources(workspace)) {
+        const compiled = join(workspace, ".lake/build/lib/lean", source.replace(/\.lean$/, ".olean"))
+        mkdirSync(dirname(compiled), { recursive: true })
+        writeFileSync(compiled, "")
+      }
+      return run
+    },
+  }
+}
+
 /** `ts-lean verify --project` as `runVerifyPipeline(projectTarget(…))` on a materialized scenario (T-PIPE-04): the
  * scenario's `files` are a small TypeScript project and, optionally, a proof library; the recorded calls are the
  * pipeline's own (`build`, the introspection, one audit per library) in the generated workspace. Extraction and
@@ -79,7 +104,7 @@ export async function verifyPipeline(tc: LeanToolchain, dir: string, args: unkno
     proofs: a.proofs === null ? null : { lib: a.proofs.lib, dir: join(dir, a.proofs.dir) },
   })
   if ("problem" in target) throw new Error(target.problem)
-  return { target, evidence: await runVerifyPipeline(target, { toolchain: tc }) }
+  return { target, evidence: await runVerifyPipeline(target, { toolchain: withCompiledFiles(tc) }) }
 }
 
 export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, args: unknown) => unknown>> = {

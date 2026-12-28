@@ -46098,7 +46098,7 @@
       "kernelChecked": true,
       "line": 66,
       "name": "TsLeanProofs.MatcherUnion.exists_def",
-      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.MatcherUnion.exists = pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Exists { })",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.MatcherUnion.exists = pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Exists { unit := () })",
       "status": "PROVEN"
     },
     {
@@ -56769,7 +56769,7 @@
       "kernelChecked": true,
       "line": 53,
       "name": "TsLeanProofs.SchemaUnionWidening.action_eq",
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.ActionRef { })",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.ActionRef { unit := () })",
       "status": "PROVEN"
     },
     {
@@ -57330,7 +57330,7 @@
       "kernelChecked": true,
       "line": 45,
       "name": "TsLeanProofs.SchemaUnionWidening.subjectId_eq",
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.SubjectIdRef { })",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.SubjectIdRef { unit := () })",
       "status": "PROVEN"
     },
     {

@@ -17,7 +17,9 @@
  *   library's own notation is not shown in a statement: it could show another
  *   statement than the one that is proved. For the same reason an expression is
  *   printed without its metadata (`shown`), and a `match` of the library as one
- *   only when Lean makes the same of its patterns (`withMatchers`).
+ *   only when Lean makes the same of its patterns (`readable`).
+ *   Of what else a library says of its constants, only what the kernel's
+ *   constants bear out is read (`onlyBorneOut`).
  * - The report goes to a file of its own, never through Lean's messages: an
  *   opening line and a closing line with a value that only this run knows, and
  *   the number of lines between them (`readReport`).
@@ -40,29 +42,98 @@ def setting (name : String) : IO String := do
   return value
 
 /-- Runs \`act\` with the function that writes a line of the report. A run that
-throws leaves the report without its closing line. -/
+throws leaves the report without its closing line. No definition is unfolded by
+the constant \`_sunfold\` beside it, which any library can declare. -/
 def reporting (act : (String → IO Unit) → CoreM Unit) : CoreM Unit := do
   let key ← setting "${INSPECT_ENV.key}"
   let out ← IO.FS.Handle.mk (← setting "${INSPECT_ENV.report}") .write
   let count ← IO.mkRef 0
   out.putStrLn s!"BEGIN {key}"
-  act fun line => do
+  withOptions (·.setBool \`smartUnfolding false) <| act fun line => do
     count.modify (· + 1)
     out.putStrLn line
   out.putStrLn s!"END {key} {← count.get}"
   out.flush
 
+/-- For a function that gives back a field of its last argument: the type of
+that argument, the number of arguments before it, and the place of the field. -/
+def projection? (env : Environment) (name : Name) : Option (Name × Nat × Nat) := do
+  let rec body (e : Expr) (binders : Nat) : Option (Name × Nat × Nat) :=
+    match e with
+    | .lam _ _ e _ => body e (binders + 1)
+    | .proj s i (.bvar 0) => if binders == 0 then none else some (s, binders - 1, i)
+    | _ => none
+  body (← (← env.find? name).value? (allowOpaque := true)) 0
+
+/-- What the kernel's constants say of the structure \`name\`: its fields are the
+arguments of its one constructor, by their names and in their order, and
+\`name.field\` is a function that gives back that argument. \`none\` when one of
+these functions does something else, or is not there (a private field).
+
+No field is said to be a parent. Lean leaves a parent out where it can
+(\`s.toA.x\` is shown as \`s.x\`), and \`s.x\` may be another function. -/
+def structureOf? (env : Environment) (name : Name) : Option StructureInfo := do
+  let some (.inductInfo { ctors := [ctor], numIndices := 0, .. }) := env.find? name | none
+  let some (.ctorInfo c) := env.find? ctor | none
+  let rec arguments (e : Expr) (left : Nat) (found : Array Name) : Option (Array Name) :=
+    match left, e with
+    | 0, _ => some found
+    | n + 1, .forallE x _ body _ => arguments body n (found.push x)
+    | _, _ => none
+  let fields := (← arguments c.type (c.numParams + c.numFields) #[]).extract c.numParams
+  for (field, i) in fields.zipIdx do
+    guard (field.isAtomic && projection? env (name ++ field) == some (name, c.numParams, i))
+  let info := fields.map fun field => { fieldName := field, projFn := name ++ field, subobject? := none, binderInfo := .default }
+  return { structName := name, fieldNames := fields, fieldInfo := info.qsort StructureFieldInfo.lt }
+
+/-- The structures that the modules of \`env\` name, as the kernel's constants
+have them. The toolchain's are no exception: a library can add a function
+\`S.x\` to a structure \`S\` of the toolchain. -/
+unsafe def structuresUnsafe (env : Environment) (entries : Array (Array EnvExtensionEntry)) : Array (Array EnvExtensionEntry) :=
+  let said : Array (Array StructureInfo) := unsafeCast entries
+  unsafeCast (said.map (·.filterMap (structureOf? env ·.structName)))
+
+@[implemented_by structuresUnsafe]
+opaque structures (env : Environment) (entries : Array (Array EnvExtensionEntry)) : Array (Array EnvExtensionEntry)
+
+/-- \`f\` for every extension: its entries, by module, and its state. -/
+def withEntries (env : Environment) (f : Name → Array (Array EnvExtensionEntry) → Array (Array EnvExtensionEntry)) : IO Environment := do
+  let mut env := env
+  for ext in ← persistentEnvExtensionsRef.get do
+    env := ext.toEnvExtension.modifyState (asyncMode := .sync) env fun own => { own with importedEntries := f (privateToUserName ext.name) own.importedEntries }
+  return env
+
 /-- The state of every environment extension as the toolchain alone has it
-(\`here\`, which imports nothing else), and the entries of \`env\`'s modules as
-data. A tag or a range that a module declares for its own constant is read
-from its entries and is still found; whatever has to be evaluated or
-merged from them, a notation, an unexpander, an option, is not there. -/
+(\`here\`, which imports nothing else): a notation, an unexpander or an option
+of a library is not there. What its modules say of their own constants is in
+their entries, as data (\`onlyBorneOut\`). -/
 def withToolchainExtensions (here env : Environment) : IO Environment := do
   let mut env := env
   for ext in ← persistentEnvExtensionsRef.get do
     let state := (ext.toEnvExtension.getState (asyncMode := .sync) here).state
     env := ext.toEnvExtension.modifyState (asyncMode := .sync) env fun own => { own with state }
   return env
+
+/-- \`env\` with three things only of what the modules of a library say of their
+constants:
+
+- where a declaration is (\`declRangeExt\`): it is reported as a line and says
+  nothing of what the declaration is;
+- which type is a structure: what else there is to know of it comes from the
+  kernel's constants (\`structureOf?\`);
+- which constant Lean made as a \`casesOn\` with fewer cases: the introspection
+  asks it of the generated library alone, whose modules are ours, to leave these
+  out of what a function reaches (\`sharedAux\`).
+
+Whatever else they say, for the printer, for the unfolding of a type or for a
+tactic, is as if it had not been said. -/
+def onlyBorneOut (here env : Environment) : IO Environment :=
+  let toolchain := env.header.moduleNames.map (here.getModuleIdx? · |>.isSome)
+  let ofToolchain (i : Nat) : Bool := toolchain[i]?.getD false
+  withEntries env fun name entries =>
+    if name == \`Lean.structureExt then structures env entries
+    else if name == \`Lean.declRangeExt || name == \`Lean.sparseCasesOnExt then entries
+    else entries.mapIdx fun i own => if ofToolchain i then own else #[]
 
 /-- What Lean itself makes of the patterns of the matcher \`name\`, when the
 kernel finds both equal; \`none\` when they differ or Lean makes nothing. -/
@@ -88,16 +159,19 @@ def checkedMatcher (name : Name) (info : Meta.Match.MatcherInfo) : MetaM (Option
   finally
     setEnv env
 
-/-- The matchers of the modules outside the toolchain, without which a
-\`match\` is printed as a call. A module says which constant is one, and Lean
-prints its arguments as the arms of a \`match\`, whatever the constant does
-with them: so only one that does what Lean's own does for the same patterns
-is taken (\`checkedMatcher\`), and any other is printed as the call it is. -/
-def withMatchers (here env : Environment) : CoreM Environment := do
+/-- The environment that the theorems are read from: \`env\`, with no more of what
+a library says than \`onlyBorneOut\` leaves, and with the matchers of the modules
+outside the toolchain, without which a \`match\` is printed as a call. A module
+says which constant is one, and Lean prints its arguments as the arms of a
+\`match\`, whatever the constant does with them: so only one that does what
+Lean's own does for the same patterns is taken (\`checkedMatcher\`), and any other
+is printed as the call it is. For this Lean may use all that the module says:
+the kernel compares what it makes. -/
+def readable (here env : Environment) : CoreM Environment := do
   let options := fun (o : Options) => o.set \`bootstrap.genMatcherCode false
   let before ← getEnv
   setEnv env
-  let mut found := env
+  let mut found ← onlyBorneOut here env
   try
     for (i, m) in env.header.moduleNames.mapIdx (·, ·) do
       if here.getModuleIdx? m |>.isSome then continue
@@ -109,13 +183,20 @@ def withMatchers (here env : Environment) : CoreM Environment := do
     setEnv before
   return found
 
-/-- An expression as text. Its metadata goes first: options for the printer
-are kept there, and one of them can leave out what the statement is about. -/
-def shown (e : Expr) : MetaM String := do
-  let e ← Core.transform e (pre := fun
-    | .mdata _ e => return .visit e
-    | _ => return .continue)
-  return toString (← PrettyPrinter.ppExpr e)
+/-- \`e\` without metadata at any depth. -/
+partial def plain (e : Expr) : Expr :=
+  e.replace fun
+    | .mdata _ e => some (plain e)
+    | _ => none
+
+/-- An expression as text, or \`unprinted\` when Lean cannot print it, which it
+says of a deep one. Its metadata goes first: options for the printer
+are kept there, and one of them can leave out what the statement is about.
+A field that has its default value is shown: Lean finds that value by the name
+of a constant, which any library can declare. -/
+def shown (e : Expr) (unprinted : String) : MetaM String := do
+  withOptions (·.setBool \`pp.structureInstances.defaults true) do
+    tryCatchRuntimeEx (toString <$> PrettyPrinter.ppExpr (plain e)) fun _ => return unprinted
 
 /-- The libraries that declare \`modules\`, as data. -/
 def libraries (modules : Array Name) : CoreM Environment := do

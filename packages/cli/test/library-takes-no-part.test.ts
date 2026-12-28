@@ -72,6 +72,7 @@ async function verified(library: Library) {
     steps: evidence.steps.map((s) => s.status).join(" "),
     failures: evidence.steps.flatMap((s) => s.failures.map((f) => f.message)),
     statements: Object.fromEntries((read.theorems ?? []).map((t) => [t.name, t.statement])),
+    premises: Object.fromEntries((read?.theorems ?? []).map((t) => [t.name, t.hypotheses.map((h) => h.type)])),
     axioms: Object.fromEntries((read.theorems ?? []).map((t) => [t.name, t.axioms])),
     kernel: read.kernel,
   }
@@ -202,6 +203,82 @@ go liftCoreM do
   (nm "Lean.addDeclaration" "Ranges") \`P.hidden { range := ⟨⟨1, 0⟩, 0, ⟨1, 1⟩, 1⟩, selectionRange := ⟨⟨1, 0⟩, 0, ⟨1, 1⟩, 1⟩ }` })
     expect(read.steps).toBe(PASS)
     expect(read.statements).toEqual({ ...T, "P.hidden": "∀ (x x : Empty), False" })
+  })
+
+  it("a structure whose fields are registered again: in another order, and with a function of the library as a parent", async () => {
+    const again = (fields: string): string => `open Lean Elab Command in
+go liftCoreM do
+  let some i := getStructureInfo? (← getEnv) \`P.S | return
+  (nm "Lean.modify" "Env") fun env => registerStructure env { structName := \`P.S, fields := ${fields} }`
+    const proofs = (fields: string): string => `${GO}structure P.S where
+  lo : Nat
+  hi : Nat
+def P.S.flip (s : P.S) : P.S := ⟨s.hi, s.lo⟩
+theorem P.par : (P.S.flip ⟨1, 2⟩).lo = 2 := rfl
+theorem P.par2 (s : P.S) (h : s.hi = 7) : s.flip.lo = 7 := h
+${again(fields)}`
+    const shown = { ...T, "P.par": "{ lo := 1, hi := 2 }.flip.lo = 2", "P.par2": "∀ (s : P.S), s.hi = 7 → s.flip.lo = 7" }
+    for (const fields of ["i.fieldInfo", "(i.fieldNames.map fun n => (i.fieldInfo.find? (·.fieldName == n)).get!).push { i.fieldInfo[0]! with fieldName := `flip, projFn := `P.S.flip, subobject? := some `P.S }"]) {
+      const read = await verified({ header: "import Lean\n", proofs: proofs(fields) })
+      expect(read.failures).toEqual([])
+      expect(read.statements).toEqual(shown)
+    }
+  })
+
+  it("a type that is no structure, and one with a function of its own for a field, registered as structures", async () => {
+    const field = (name: string, projFn: string): string => `{ fieldName := \`${name}, projFn := \`${projFn}, subobject? := none, binderInfo := .default }`
+    const read = await verified({ header: "import Lean\n", proofs: `${GO}inductive P.S where
+  | mk (lo hi : Nat)
+open Lean Elab Command in
+go liftCoreM do
+  for (name, i) in [(\`P.S.lo, 1), (\`P.S.hi, 0)] do
+    let value := mkLambda \`s .default (mkConst \`P.S) (mkProj \`P.S i (.bvar 0))
+    (nm "Lean.add" "Decl") (.defnDecl { name, levelParams := [], type := mkForall \`s .default (mkConst \`P.S) (mkConst \`\`Nat), value, hints := .abbrev, safety := .safe })
+theorem P.own : (P.S.mk 1 2).lo = 2 ∧ P.S.mk 1 2 = P.S.mk 1 2 := ⟨rfl, rfl⟩
+open Lean Elab Command in
+go liftCoreM do
+  (nm "Lean.modify" "Env") fun env => registerStructure env { structName := \`P.S, fields := #[${field("lo", "P.S.lo")}, ${field("hi", "P.S.hi")}] }` })
+    expect(read.failures).toEqual([])
+    expect(read.statements).toEqual({ ...T, "P.own": "(P.S.mk 1 2).lo = 2 ∧ P.S.mk 1 2 = P.S.mk 1 2" })
+  })
+
+  it("structures as Lean has them: with a parent, a default, a parameter and a proof for a field", async () => {
+    const read = await verified({ proofs: `structure P.A where
+  x : Nat := 5
+structure P.B (α : Type) extends P.A where
+  y : α
+  pos : 0 < x
+def P.A.next (a : P.A) : Nat := a.x + 1
+def P.B.next (b : P.B Nat) : Nat := b.x + b.y
+theorem P.field (b : P.B Nat) : b.x = b.toA.x ∧ b.y = b.y := ⟨rfl, rfl⟩
+theorem P.made : ({ x := 1, y := 2, pos := by decide } : P.B Nat).x = 1 := rfl
+theorem P.default : ({} : P.A).x = 5 := rfl
+theorem P.above (b : P.B Nat) : b.toA.next = b.x + 1 := rfl
+def IO.Process.StdioConfig.mine (_ : IO.Process.StdioConfig) : Nat := 1
+def IO.Process.SpawnArgs.mine (_ : IO.Process.SpawnArgs) : Nat := 2
+theorem P.toolchain (s : IO.Process.SpawnArgs) : s.toStdioConfig.mine = 1 := rfl` })
+    expect(read.failures).toEqual([])
+    expect(read.statements).toEqual({
+      ...T,
+      "P.B.pos": "∀ {α : Type} (self : P.B α), 0 < self.toA.x",
+      "P.field": "∀ (b : P.B Nat), b.toA.x = b.toA.x ∧ b.y = b.y",
+      "P.made": "{ toA := { x := 1 }, y := 2, pos := ⋯ }.toA.x = 1",
+      "P.default": "{ x := 5 }.x = 5",
+      "P.above": "∀ (b : P.B Nat), b.toA.next = b.toA.x + 1",
+      "P.toolchain": "∀ (s : IO.Process.SpawnArgs), s.toStdioConfig.mine = 1",
+    })
+  })
+
+  it.each([
+    ["not to be unfolded", "attribute [irreducible] P.T"],
+    ["with a constant that tells Lean how to unfold it", "def P.T._sunfold : Type := Prop"],
+  ])("a premise whose type is %s", async (_, more) => {
+    const read = await verified({ proofs: `def P.T : Type := Prop
+def P.H : P.T := False
+theorem P.assumed (h : P.H) : (0 : Nat) = 1 := False.elim h
+${more}` })
+    expect(read.failures).toEqual([])
+    expect(read.premises).toEqual({ "P.t": [], "P.assumed": ["P.H"] })
   })
 
   it("code that runs when it is imported is not run, and the audit names it", async () => {

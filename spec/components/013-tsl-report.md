@@ -388,6 +388,18 @@ in them:
   its patterns, which the kernel compares. Any other function that the library
   registers as a matcher is printed as the call it is: its arms could be taken in
   another order than they are shown.
+- Of what a compiled module says of its own constants, these programs read four
+  things only: where a declaration is, which constant is a matcher (checked as
+  above), which one is a `casesOn` that Lean made with fewer cases (asked of the
+  generated library alone), and which type is a structure. The fields of a structure and their
+  order are taken from its constructor, and it is a structure only when each
+  field has the function that gives it back; otherwise it is printed with calls.
+  Whatever else a module says, for example that a type is not to be unfolded,
+  does not change what is printed or which premises are found.
+- A field is shown with the value it has, also when that is its default, and a
+  parent is not left out: `b.toA.x`, where Lean prints `b.x`, and
+  `{ toA := { x := 1 }, y := 2 }`. A function of the library could have the
+  shorter name.
 - The axioms of a constant outside the toolchain are found by following it. The
   list of axioms that a compiled module carries is not read.
 - Their report is a file of its own, which opens and closes with a value that
