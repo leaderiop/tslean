@@ -120,13 +120,11 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
     expect(refused).toEqual([
       ["classes.ts#Computed", ["TSL-E121"]],
       // `o[p] = n` is the interior assignment `o.q = n` (TSL-E314, as `o.q = n` is).
-      ["input.ts#ambientElem", ["TSL-E214"]],
       ["input.ts#anyKey", ["TSL-E214"]],
       ["input.ts#assignElem", ["TSL-E314"]],
       ["input.ts#callKey", ["TSL-E214"]],
       ["input.ts#castKey", ["TSL-E214"]],
       ["input.ts#castUpKey", ["TSL-E214"]],
-      ["input.ts#elemUnion", ["TSL-E214"]],
       // `JSON.parse` is `any`; `declare const kd` has no value in the program (TSL-E243, T-P2-56)
       ["input.ts#ka", ["TSL-E100"]],
       ["input.ts#kd", ["TSL-E243"]],
@@ -142,10 +140,9 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       ["classes.ts", "TSL-E121", 17, 3],
       // `o[p] = n`: the field write `o.q = n`, refused by the ownership pass
       ["input.ts", "TSL-E314", 128, 10],
-      // `[k]` with `k: "p" | "q"`; `[pick()]` (a call); `o[k]`
+      // `[k]` with `k: "p" | "q"`; `[pick()]` (a call)
       ["input.ts", "TSL-E214", 149, 28],
       ["input.ts", "TSL-E214", 154, 20],
-      ["input.ts", "TSL-E214", 157, 61],
       // `[k as "q"]` with `k: string` (the assertion may lie)
       ["input.ts", "TSL-E214", 159, 20],
       // `[kc]` with `const kc = sp as "q"`, `sp = "p"`: the value is "p", the type claims "q"
@@ -153,9 +150,8 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       // `const ka: "q" = JSON.parse(…)` (`any`), and `[ka]`: a call, no constant
       ["input.ts", "TSL-E100", 214, 17],
       ["input.ts", "TSL-E214", 216, 21],
-      // `declare const kd: "q"`, and `o[kd]`: ambient, its value is the host's (T-P2-56: TSL-E243)
+      // `declare const kd: "q"`: ambient, its value is the host's (T-P2-56: TSL-E243)
       ["input.ts", "TSL-E243", 219, 1],
-      ["input.ts", "TSL-E214", 220, 49],
       // `[k]` with `k` a parameter, and its caller
       ["input.ts", "TSL-E214", 221, 50],
       // `__proto__: n` and `"__proto__": n` set the prototype
@@ -163,6 +159,10 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       ["input.ts", "TSL-E214", 229, 19],
       ["input.ts", "TSL-E217", 222, 25],
     ])
+    // `o[k]` with `k: "p" | "q"`, and `o[kd]` with an ambient `kd`, in a program of their own: they refuse the module state beside them (T-P6-461).
+    const reads = await extractTypeValid(`${DIR}-any-code/tsconfig.json`, { repoRoot: REPO })
+    expect(reads.outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split("#")[1], o.codes]).sort()).toEqual([["ambientElem", ["TSL-E214"]], ["elemUnion", ["TSL-E214"]], ["kd", ["TSL-E243"]]])
+    expect(reads.program.diagnostics.filter((d) => d.code === "TSL-E214").map((d) => [d.span.line, d.span.column])).toEqual([[5, 61], [6, 49]])
     // The written place is the FIELD the key denotes (`o[p]` with `p = "q"`).
     const written = (program.diagnostics as readonly { readonly code: string; readonly message: string }[]).find((d) => d.code === "TSL-E314")
     expect(written?.message).toContain("`o.q` is assigned in place")

@@ -82,9 +82,8 @@ export function groupNegation(s: string): boolean { const m = s.match(pattern); 
 export function groupIsUndefined(s: string): boolean { const m = s.match(pattern); if (m) { return m[3] === undefined } return false }
 
 // Refused: the use needs the element.
-export function numberParameter(xs: number[], i: number): boolean { return isFinite(xs[i]) }
-export function genericParameter(xs: number[], i: number): number { return identity(xs[i]) }
-function identity<T>(v: T): T { return v }
+// `genericParameter` is in `unchecked-index-uses-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+
 export function unaryPlus(xs: number[], i: number): number { return +xs[i] }
 export function minusTest(xs: number[], i: number): number { if (-xs[i]) return 1; return 0 }
 export function relationTest(xs: number[], i: number): number { if (xs[i] < 1) return 1; return 0 }
@@ -93,8 +92,8 @@ export function member(xs: string[], i: number): number { return xs[i].length }
 // Refused: the checker types the enclosing expression from the weakened element.
 export function optionalMember(xs: Box[], i: number): number { return xs[i]?.a ?? 1 }
 export function literalTemplate(xs: ("a" | "b")[], i: number): "x-a" | "x-b" { return `x-${xs[i]}` }
-export function orValue(xs: string[], i: number): string { return xs[i] || "d" }
-export function andValue(xs: string[], i: number): string { return xs[i] && "d" }
+// `orValue` is in `unchecked-index-uses-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+// `andValue` is in `unchecked-index-uses-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export function negationLocal(xs: Box[], i: number): boolean { const absent = !xs[i]; return absent }
 export function negationAnnotated(xs: Box[], i: number): boolean { const absent: boolean = !xs[i]; return absent }
 export function negationUnknown(xs: Box[], i: number): unknown { return !xs[i] }
@@ -106,7 +105,4 @@ export function switchValue(xs: string[], i: number): number { switch (xs[i]) { 
 export function switchKind(xs: number[], i: number): number { let k: "" | "b" = ""; switch (typeof xs[i]) { case "number": k = "b"; break } return k ? 1 : 2 }
 export function switchKindInner(xs: number[], i: number): number { let k: 0 | 1 = 0; switch (typeof (xs[i])) { case "number": k = 1; break } return k || 2 }
 // Refused by the conversion itself: no form converts it (with the flag on too).
-export function numberOfBoolean(xs: boolean[], i: number): number { return Number(xs[i]) }
-export function stringOf(xs: string[], i: number): string { return String(xs[i]) }
-export function booleanOf(xs: string[], i: number): boolean { return Boolean(xs[i]) }
 export function numberOfNullable(s: string | null): number { return Number(s) }

@@ -111,20 +111,20 @@ export function honestTest(o: string | undefined, c: boolean): number { const x 
 function isString(v: string | undefined): v is string { return v !== undefined }
 
 // Refused: the use needs the element.
-export function returnedElement(xs: number[], i: number): number { const x = xs[i]; return x }
+// `returnedElement` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export function member(xs: string[], i: number): number { const x = xs[i]; return x.length }
 export function optionalMember(xs: Box[], i: number): number { const x = xs[i]; return x?.a ?? 1 }
 export function arithmetic(xs: number[], i: number): number { const x = xs[i]; return x + 1 }
-export function elementArgument(xs: number[], i: number): number { const x = xs[i]; return increment(x) }
-function increment(v: number): number { return v + 1 }
-export function item(xs: number[], i: number): (number | undefined)[] { const x = xs[i]; return [x] }
-export function shorthand(xs: number[], i: number): { readonly x?: number } { const x = xs[i]; return { x } }
-export function orValue(xs: string[], i: number): string { const x = xs[i]; return x || "d" }
-export function rightOfNullish(xs: number[], i: number, d?: number): number { const x = xs[i]; return d ?? x }
+// `elementArgument` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+
+// `item` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+// `shorthand` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+// `orValue` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+// `rightOfNullish` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export function switchValue(xs: string[], i: number): number { const x = xs[i]; switch (x) { case "a": return 1; default: return 2 } }
 export function switchKind(xs: number[], i: number): number { const x = xs[i]; let k: "" | "b" = ""; switch (typeof x) { case "number": k = "b"; break } return k ? 1 : 2 }
-export function calledAbsent(fs: ((n: number) => number)[], i: number): number { const f = fs[i]; return f(1) }
-export function calledOptional(fs: ((n: number) => number)[], i: number): number { const f = fs[i]; return f?.(1) ?? 0 }
+// `calledAbsent` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+// `calledOptional` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export function closureElement(xs: string[], i: number, ys: string[]): number[] { const x = xs[i]; return ys.map((y) => y.length + x.length) }
 export function patternElement(xs: string[]): number { const [, y] = xs; return y.length }
 export function aliasElement(xs: string[], i: number): number { const x = xs[i]; const y = x; return y.length }
@@ -153,22 +153,22 @@ export function comparedUnknown(xs: string[], i: number, s?: string): number { c
 export function differsFromLiteral(xs: string[], i: number): number { const x = xs[i]; if (x !== "x") return x.length; return -1 }
 export function typeofOther(xs: string[], i: number): number { const x = xs[i]; if (typeof x !== "number") return x.length; return -1 }
 export function negativeTest(xs: number[], i: number): number { const x = xs[i]; if (x === undefined) return x + 1; return -1 }
-export function forInitializer(xs: string[], i: number): number { const x = xs[i]; let n = 0; for (let k = x.length; x && k < 3; k++) { n = n + 1 } return n }
+// `forInitializer` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export function doBody(xs: string[], i: number): number { const x = xs[i]; let n = 0; do { n = n + x.length + 1 } while (x && n < 3); return n }
 export function heldTest(xs: string[], i: number): number { const x = xs[i]; const has = x !== undefined; if (has) return x.length; return -1 }
 export function differsFromInfinity(xs: number[], i: number): number { const x = xs[i]; if (x !== Infinity) return x + 1; return -1 }
 // An `unknown` element says itself that it may be `undefined` (T-P6-217).
 export function unknownElement(xs: unknown[], i: number): boolean { const x = xs[i]; return x === undefined }
 // Refused: the name is assigned again, or declared at another type.
-export function reassigned(xs: number[], i: number): boolean { let x = xs[i]; x = 1; return x === undefined }
+// `reassigned` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export function reassignedPattern(xs: number[]): boolean { let [a] = xs; a = 1; return a === undefined }
 export function reassignedShorthand(xs: number[], o: { readonly x: number }): boolean { let x = xs[0]; ({ x } = o); return x === undefined }
 export function reassignedInClosure(xs: number[], ys: number[]): boolean { let x = xs[0]; ys.forEach((y) => { x = y }); return x === undefined }
 export function wider(xs: number[], i: number): boolean { const x: number | string = xs[i]; return x === undefined }
 export function nestedPattern(xs: number[][]): boolean { const [[a]] = xs; return a === undefined }
 // Refused: a use around which the checker computes a type from the element.
-export function nullishOther(xs: ("a" | "b")[], i: number): number { const x = xs[i]; const y = x ?? "c"; let r: 0 | 1 = 0; switch (y) { case "a": case "b": r = 1; break } return r ? 1 : 2 }
-export function nullishRead(xs: ("a" | "b")[], i: number): number { const y = xs[i] ?? "c"; let r: 0 | 1 = 0; switch (y) { case "a": case "b": r = 1; break } return r ? 1 : 2 }
+// `nullishOther` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
+// `nullishRead` is in `unchecked-index-names-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export function oneValue(xs: "a"[], i: number, v: "a" | "b"): number { const x = xs[i]; let r: 0 | 1 = 0; if (v !== x) { switch (v) { case "b": r = 1; break } return r ? 1 : 2 } return 3 }
 export function oneValueRead(xs: "a"[], i: number, v: "a" | "b"): number { let r: 0 | 1 = 0; if (v !== xs[i]) { switch (v) { case "b": r = 1; break } return r ? 1 : 2 } return 3 }
 // Refused: a `null` element, since no type of the model is `null | undefined`.

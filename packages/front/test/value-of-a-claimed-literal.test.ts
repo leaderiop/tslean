@@ -7,16 +7,18 @@ const DIR = "packages/front/test/fixtures/value-of-a-claimed-literal"
 const repoRoot = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 
 let result!: Extraction
+let kept!: Extraction
 beforeEach(async () => {
   result = await extractCached(`${DIR}/tsconfig.json`, repoRoot)
+  kept = await extractCached(`${DIR}/kept/tsconfig.json`, repoRoot)
 })
 
 /** What became of `file#name`, and the first diagnostic inside it. */
-const outcomeOf = (file: string, name: string) => {
-  const outcome = result.outcomes.find((o) => o.decl === `v:${DIR}/${file}#${name}`)
+const outcomeOf = (file: string, name: string, from = result) => {
+  const outcome = from.outcomes.find((o) => o.decl === `v:${DIR}/${file}#${name}`)
   if (outcome === undefined) throw new Error(`no outcome for ${name}`)
   const { span } = outcome
-  const message = result.program.diagnostics.find((d) => span !== undefined && d.span.file === span.file && d.span.start >= span.start && d.span.end <= span.end)?.message
+  const message = from.program.diagnostics.find((d) => span !== undefined && d.span.file === span.file && d.span.start >= span.start && d.span.end <= span.end)?.message
   return { status: outcome.status, codes: outcome.codes.map(String), message }
 }
 
@@ -52,7 +54,8 @@ describe("the name of a member that runs while the module loads is the one the p
     expect(outcomeOf("names.ts", name)).toMatchObject({ status: "extracted", codes: [] })
   })
 
-  it.each(["okIndex", "okCast"])("%s stays", (name) => {
-    expect(outcomeOf("names.ts", name)).toMatchObject({ status: "extracted", codes: [] })
+  it.each(["okIndex", "okCast"])("%s stays, beside a list that is written", (name) => {
+    expect(outcomeOf("kept/names.ts", name, kept)).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcomeOf("kept/names.ts", "noWritten", kept)).toMatchObject({ status: "refused", codes: ["TSL-E244"] })
   })
 })

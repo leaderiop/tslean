@@ -1,10 +1,104 @@
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 
-/** What the shape of the source says, without a checker (T-P6-489). */
+/** Questions about the shape of the code around a node, asked of no checker. */
+
+/** Whether an assignment, a destructuring pattern or the head of a `for` loop stores into `node` (T-P6-174): the left side of
+ * an assignment operator, an element of a pattern (with or without a default, at any depth), a `for-of` or `for-in` head,
+ * each also in parentheses or under a type assertion. A literal is a pattern when it is itself such a target. */
+export function isAssignmentTarget(node: Node): boolean {
+  const parent = node.parent
+  if (parent === undefined) return false
+  switch (parent.kind) {
+    case SyntaxKind.ParenthesizedExpression:
+    case SyntaxKind.AsExpression:
+    case SyntaxKind.SatisfiesExpression:
+    case SyntaxKind.TypeAssertionExpression:
+    case SyntaxKind.NonNullExpression:
+    case SyntaxKind.ArrayLiteralExpression:
+    case SyntaxKind.ObjectLiteralExpression:
+    case SyntaxKind.SpreadElement:
+    case SyntaxKind.SpreadAssignment:
+    case SyntaxKind.PropertyAssignment: // its value: a computed name is a node of its own
+      return isAssignmentTarget(parent)
+    case SyntaxKind.BinaryExpression: {
+      const view = parent as unknown as { readonly left: Node; readonly operatorToken: Node }
+      const op = view.operatorToken.kind
+      return op >= SyntaxKind.FirstAssignment && op <= SyntaxKind.LastAssignment && same(view.left, node)
+    }
+    case SyntaxKind.ForOfStatement:
+    case SyntaxKind.ForInStatement:
+      return same((parent as unknown as { readonly initializer: Node }).initializer, node)
+    default:
+      return false
+  }
+}
+
+export function children(node: Node): Node[] {
+  const out: Node[] = []
+  node.forEachChild((child) => {
+    if (child != null) out.push(child)
+  })
+  return out
+}
+
+export function strip(node: Node): Node {
+  let at = node
+  for (;;) {
+    const inner = (at as unknown as { readonly expression?: Node }).expression
+    if (
+      inner !== undefined &&
+      (at.kind === SyntaxKind.ParenthesizedExpression ||
+        at.kind === SyntaxKind.AsExpression ||
+        at.kind === SyntaxKind.SatisfiesExpression ||
+        at.kind === SyntaxKind.TypeAssertionExpression ||
+        at.kind === SyntaxKind.NonNullExpression)
+    ) {
+      at = inner
+      continue
+    }
+    return at
+  }
+}
+
+export function isFunctionLike(node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.FunctionDeclaration:
+    case SyntaxKind.FunctionExpression:
+    case SyntaxKind.ArrowFunction:
+    case SyntaxKind.MethodDeclaration:
+    case SyntaxKind.Constructor:
+    case SyntaxKind.GetAccessor:
+    case SyntaxKind.SetAccessor:
+    case SyntaxKind.ClassStaticBlockDeclaration:
+      return true
+    default:
+      return false
+  }
+}
 
 export function same(a: Node | undefined, b: Node | undefined): boolean {
   return a !== undefined && b !== undefined && a.kind === b.kind && a.pos === b.pos && a.end === b.end
+}
+
+export function textOf(node: Node | undefined): string | undefined {
+  return node === undefined ? undefined : (node as unknown as { readonly text?: string }).text
+}
+
+/** An access that a plain assignment or a destructuring stores into: nothing is read there. */
+export function storedInto(access: Node): boolean {
+  let at = access
+  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
+  const parent = at.parent
+  if (parent?.kind === SyntaxKind.BinaryExpression && same((parent as unknown as { readonly left: Node }).left, at)) return (parent as unknown as { readonly operatorToken: Node }).operatorToken.kind === SyntaxKind.EqualsToken
+  return isAssignmentTarget(at)
+}
+
+/** The name a declaration, a property or a member access gives, which is no use of a value. */
+export function isDeclaredName(identifier: Node): boolean {
+  const parent = identifier.parent as unknown as (Node & { readonly name?: Node; readonly propertyName?: Node }) | undefined
+  if (parent === undefined) return false
+  return same(parent.name, identifier) || same(parent.propertyName, identifier)
 }
 
 export function isWrapper(node: Node): boolean {
@@ -18,6 +112,19 @@ export function isWrapper(node: Node): boolean {
     default:
       return false
   }
+}
+
+/** Through parentheses and assertions. */
+export function outermost(node: Node): Node {
+  let at = node
+  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
+  return at
+}
+
+/** A member access that is called. */
+export function isCalled(access: Node): boolean {
+  const at = outermost(access)
+  return at.parent?.kind === SyntaxKind.CallExpression && same((at.parent as unknown as { readonly expression: Node }).expression, at)
 }
 
 /** The operators that make a number, a text or a truth value of what stands beside them. `instanceof` is none: a class can say what it does

@@ -10,8 +10,9 @@ import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
-import { handedOn, isWrapper, same } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
+import { KeyReads } from "./function-through-a-key.ts"
+import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
 /**
  * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.1).
@@ -230,45 +231,6 @@ const GIVES_ITSELF: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, 
 
 const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
 
-/** Whether an assignment, a destructuring pattern or the head of a `for` loop stores into `node` (T-P6-174): the left side of
- * an assignment operator, an element of a pattern (with or without a default, at any depth), a `for-of` or `for-in` head,
- * each also in parentheses or under a type assertion. A literal is a pattern when it is itself such a target. */
-function isAssignmentTarget(node: Node): boolean {
-  const parent = node.parent
-  if (parent === undefined) return false
-  switch (parent.kind) {
-    case SyntaxKind.ParenthesizedExpression:
-    case SyntaxKind.AsExpression:
-    case SyntaxKind.SatisfiesExpression:
-    case SyntaxKind.TypeAssertionExpression:
-    case SyntaxKind.NonNullExpression:
-    case SyntaxKind.ArrayLiteralExpression:
-    case SyntaxKind.ObjectLiteralExpression:
-    case SyntaxKind.SpreadElement:
-    case SyntaxKind.SpreadAssignment:
-    case SyntaxKind.PropertyAssignment: // its value: a computed name is a node of its own
-      return isAssignmentTarget(parent)
-    case SyntaxKind.BinaryExpression: {
-      const view = parent as unknown as { readonly left: Node; readonly operatorToken: Node }
-      const op = view.operatorToken.kind
-      return op >= SyntaxKind.FirstAssignment && op <= SyntaxKind.LastAssignment && same(view.left, node)
-    }
-    case SyntaxKind.ForOfStatement:
-    case SyntaxKind.ForInStatement:
-      return same((parent as unknown as { readonly initializer: Node }).initializer, node)
-    default:
-      return false
-  }
-}
-
-function children(node: Node): Node[] {
-  const out: Node[] = []
-  node.forEachChild((child) => {
-    if (child != null) out.push(child)
-  })
-  return out
-}
-
 function modifiersOf(node: Node): readonly Node[] {
   return (node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []
 }
@@ -314,48 +276,9 @@ export function isInstantiatedNamespace(statement: Node): boolean {
   return false
 }
 
-function strip(node: Node): Node {
-  let at = node
-  for (;;) {
-    const inner = (at as unknown as { readonly expression?: Node }).expression
-    if (
-      inner !== undefined &&
-      (at.kind === SyntaxKind.ParenthesizedExpression ||
-        at.kind === SyntaxKind.AsExpression ||
-        at.kind === SyntaxKind.SatisfiesExpression ||
-        at.kind === SyntaxKind.TypeAssertionExpression ||
-        at.kind === SyntaxKind.NonNullExpression)
-    ) {
-      at = inner
-      continue
-    }
-    return at
-  }
-}
-
-function isFunctionLike(node: Node): boolean {
-  switch (node.kind) {
-    case SyntaxKind.FunctionDeclaration:
-    case SyntaxKind.FunctionExpression:
-    case SyntaxKind.ArrowFunction:
-    case SyntaxKind.MethodDeclaration:
-    case SyntaxKind.Constructor:
-    case SyntaxKind.GetAccessor:
-    case SyntaxKind.SetAccessor:
-    case SyntaxKind.ClassStaticBlockDeclaration:
-      return true
-    default:
-      return false
-  }
-}
-
 /** Whether a node is or holds a function or a class: code that can run after the statement has. */
 function holdsFunction(node: Node): boolean {
   return isFunctionLike(node) || node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression || children(node).some(holdsFunction)
-}
-
-function textOf(node: Node | undefined): string | undefined {
-  return node === undefined ? undefined : (node as unknown as { readonly text?: string }).text
 }
 
 function relPath(repoRoot: string, fileName: string): string {
@@ -1276,14 +1199,14 @@ class ModuleInitAnalysis {
     out.prototypes = true
     if (this.mayBeCallable(base)) this.buildsAnything(out, access, "global")
     // One that writes any object says more than one that chooses a `this`.
-    else if (handedOn(access, (outer) => this.givesItself(outer))) out.writes.add("any")
+    else if (handedOn(access, (outer) => this.isNamedIn(outer, GIVES_ITSELF))) out.writes.add("any")
   }
 
-  /** `v.valueOf()` is `v` again. */
-  private givesItself(access: Node): boolean {
+  /** The member that `access` reads has one of these names. A key nobody knows has none here: that read is judged by itself ({@link keyedRead}). */
+  private isNamedIn(access: Node, members: ReadonlySet<string>): boolean {
     const view = access as unknown as { readonly name?: Node; readonly argumentExpression?: Node }
     const names = view.argumentExpression === undefined ? [textOf(view.name) ?? ""] : this.stringKeys(view.argumentExpression)
-    return names === undefined || names.some((name) => GIVES_ITSELF.has(name))
+    return names?.some((name) => members.has(name)) === true
   }
 
   /** The names a key can be, by what the source writes and never by its type, which a cast or a caller can claim: a literal, a `const` that
@@ -2627,6 +2550,17 @@ class ModuleInitAnalysis {
 
   private readonly strangers = new Map<string, boolean>()
 
+  /** Code of these reaches calls what a key nobody knows can have read out of a class: it may be the built-in Function, see T-P6-461. */
+  private buildsThroughAKey(reaches: readonly ReadonlySet<string>[]): { readonly unit: Unit; readonly at: Node } | undefined {
+    const reads = new KeyReads({ stringKeys: (key) => this.stringKeys(key), variableOf: (name) => this.variableOf(name), handsOnItsReceiver: (access) => this.isNamedIn(access, GIVES_ITSELF) || this.isNamedIn(access, CALLING_NAMES) })
+    for (const key of new Set(reaches.flatMap((units) => [...units]))) {
+      const unit = this.unitByKey.get(key)
+      const at = unit === undefined ? undefined : reads.find(unit.node)
+      if (unit !== undefined && at !== undefined) return { unit, at }
+    }
+    return undefined
+  }
+
   /** `constructing`: the code is that of a construction, where a method of the class itself is known: the construction of a class
    * that overrides it is read with the code of its base (`constructionReach`). */
   private namesStranger(node: Node, constructing = false): boolean {
@@ -2846,7 +2780,7 @@ class ModuleInitAnalysis {
     // 1. Taint: the stateful units every writing unmodelled unit reaches, where one of its writes can change them.
     const tainted = new Map<string, Unit>() // key → the unmodelled unit that taints it
     const handed = new Set<string>() // those that it only hands to code nobody knows
-    const builds: { readonly unit: Unit; readonly at: Node }[] = []
+    const builds: { readonly unit: Unit; readonly at: Node; readonly key?: true }[] = []
     const scopes = new Set<string>()
     const relevant = this.relevantModules()
     const roots: { readonly unit: Unit; readonly reach: Reach }[] = []
@@ -2884,6 +2818,10 @@ class ModuleInitAnalysis {
       if (at === undefined) continue
       builds.push({ unit, at })
       for (const file of this.unitsByFile.keys()) scopes.add(file)
+    }
+    if (builds.length === 0) {
+      const builder = this.buildsThroughAKey(roots.map(({ reach }) => reach.units))
+      if (builder !== undefined) builds.push({ ...builder, key: true })
     }
     const everything = builds[0]
     const blanket = new Set<string>()
@@ -2948,7 +2886,8 @@ class ModuleInitAnalysis {
     for (const [key, cause] of tainted) {
       const unit = this.unitByKey.get(key) as Unit
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
-      const message = `${unit.name} holds module state that ${this.describe(cause)} (${where(cause)}) can write, and the model does not run that code${built === undefined ? "" : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`}${this.wayOut(unit, handed.has(key))}`
+      const how = built === undefined ? "" : everything?.key === true ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
+      const message = `${unit.name} holds module state that ${this.describe(cause)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
       for (const decl of decls) refusals.push({ decl, code: "TSL-E244", message, span })
@@ -2967,6 +2906,14 @@ class ModuleInitAnalysis {
     const held = this.held(unit)
     const literal = handed && held !== undefined && held !== "frozen" && [...held].every((owner) => owner === "Array")
     return literal ? `${differs}. A literal under \`Object.freeze\`, with each object in it under one of its own, cannot be written and is accepted` : differs
+  }
+
+  /** Why a read under a key nobody knows refuses the state, and what ends it (T-P6-461): each way out is a row of `function-keys.ts`. */
+  private readUnderAKey(read: Node, where: string): string {
+    const text = (read.getSourceFile() as SourceFile).text.slice(read.pos, read.end).trim().replace(/\s+/g, " ")
+    const shown = text.length > 80 ? `${text.slice(0, 79)}…` : text
+    return `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. `
+      + `Three changes end this. Test the value: \`const v = ${shown}\`, then use \`v\` only where \`typeof v === "string"\` holds (or another kind that is no function and no object). Read a list with \`.at(i)\`. Keep a dictionary in a \`Map\`. A value that ends in an operator or a template (\`+v\`, \`!!v\`) needs none. This is asked too where the source itself writes the list or the dictionary: what it holds is not followed`
   }
 
   private describe(unit: Unit): string {
@@ -3039,21 +2986,6 @@ function memberNames(node: Node): string[] {
 
 function usesSuper(node: Node): boolean {
   return node.kind === SyntaxKind.SuperKeyword || children(node).some(usesSuper)
-}
-
-/** A member access that is called. */
-function isCalled(access: Node): boolean {
-  const at = outermost(access)
-  return at.parent?.kind === SyntaxKind.CallExpression && same((at.parent as unknown as { readonly expression: Node }).expression, at)
-}
-
-/** An access that a plain assignment or a destructuring stores into: nothing is read there. */
-function storedInto(access: Node): boolean {
-  let at = access
-  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
-  const parent = at.parent
-  if (parent?.kind === SyntaxKind.BinaryExpression && same((parent as unknown as { readonly left: Node }).left, at)) return (parent as unknown as { readonly operatorToken: Node }).operatorToken.kind === SyntaxKind.EqualsToken
-  return isAssignmentTarget(at)
 }
 
 /** The member of a class, a field and a static block included, whose `this` a use of it is, arrow functions in it included. */
@@ -3159,13 +3091,6 @@ function onlyTested(value: Node): boolean {
 function namesNoValue(identifier: Node): boolean {
   const parent = identifier.parent
   return staticMember(identifier) || typeofOperand(identifier) || instanceOfOperand(identifier) || invokedThrough(identifier) || parent?.kind === SyntaxKind.ExpressionWithTypeArguments
-}
-
-/** The name a declaration, a property or a member access gives, which is no use of a value. */
-function isDeclaredName(identifier: Node): boolean {
-  const parent = identifier.parent as unknown as (Node & { readonly name?: Node; readonly propertyName?: Node }) | undefined
-  if (parent === undefined) return false
-  return same(parent.name, identifier) || same(parent.propertyName, identifier)
 }
 
 /** A file whose top-level names are its own: it imports or exports. */
@@ -3274,13 +3199,6 @@ function writtenMember(access: Node): string | undefined {
   if (access.kind !== SyntaxKind.ElementAccessExpression || view.argumentExpression === undefined) return undefined
   const key = strip(view.argumentExpression)
   return isStringLiteral(key) ? textOf(key) : undefined
-}
-
-/** Through parentheses and assertions. */
-function outermost(node: Node): Node {
-  let at = node
-  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
-  return at
 }
 
 const isStringLiteral = (node: Node): boolean => node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral

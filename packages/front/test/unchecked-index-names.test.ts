@@ -17,6 +17,8 @@ shareChecker()
  * admitted function lowers to the flag-on TSIR, byte for byte. */
 
 const FIXTURE = new URL("./fixtures/unchecked-index-names/", import.meta.url)
+/** The functions that hand on what they read, which refuse the module state beside them (T-P6-461). */
+const ANY_CODE = new URL("./fixtures/unchecked-index-names-any-code/", import.meta.url)
 
 const SAME_AS_ON = [
   "fromISO", "fromISODate",
@@ -58,6 +60,7 @@ afterAll(() => {
 })
 
 const source = readFileSync(new URL("input.ts", FIXTURE), "utf8")
+const anyCodeSource = readFileSync(new URL("input.ts", ANY_CODE), "utf8")
 
 async function extract(noUncheckedIndexedAccess: boolean, text = source): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-unchecked-names-"))
@@ -71,9 +74,10 @@ async function extract(noUncheckedIndexedAccess: boolean, text = source): Promis
 
 let off: ExtractResult
 let on: ExtractResult
-const extracted = memoInTests(async () => ({ off: await extract(false), on: await extract(true) }))
+let anyCode: ExtractResult
+const extracted = memoInTests(async () => ({ off: await extract(false), on: await extract(true), anyCode: await extract(false, anyCodeSource) }))
 beforeEach(async () => {
-  ;({ off, on } = await extracted())
+  ;({ off, on, anyCode } = await extracted())
 }, 120000)
 
 const outcome = (result: ExtractResult, name: string) => result.outcomes.find((o) => o.decl === `v:input.ts#${name}`)
@@ -95,10 +99,11 @@ describe("names bound to an index read, `noUncheckedIndexedAccess` off (T-P6-90)
   })
 
   it.each(Object.entries(REFUSED))("%s: refused TSL-E246 at `%s`", (name, at) => {
-    expect(outcome(off, name)).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
-    const lines = source.split("\n")
+    const [result, from] = outcome(off, name) === undefined ? [anyCode, anyCodeSource] : [off, source]
+    expect(outcome(result, name)).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
+    const lines = from.split("\n")
     const line = lines.findIndex((l) => l.startsWith(`export function ${name}(`))
-    const located = off.program.diagnostics.filter((d) => d.code === "TSL-E246" && d.span.line === line + 1)
+    const located = result.program.diagnostics.filter((d) => d.code === "TSL-E246" && d.span.line === line + 1)
     expect(located.map((d) => lines[line]!.slice(d.span.column - 1).startsWith(at))).toEqual([true])
   })
 
@@ -109,7 +114,7 @@ describe("names bound to an index read, `noUncheckedIndexedAccess` off (T-P6-90)
 
   it("the fixture's functions are exactly the listed ones and their callees", () => {
     const listed = new Set([...SAME_AS_ON, ...Object.keys(EXTRACTED), ...Object.keys(REFUSED), "fieldUpdate", "guardedWrite", "orZero", "increment", "isTrue", "isString", "Box", "Nothing", "iso"])
-    expect(off.outcomes.map((o) => o.decl.replace(/^.*#/, "")).filter((name) => !listed.has(name))).toEqual([])
+    expect([...off.outcomes, ...anyCode.outcomes].map((o) => o.decl.replace(/^.*#/, "")).filter((name) => !listed.has(name))).toEqual([])
   })
 
   it("a use that takes `undefined` reads the option, a guarded one the element", () => {

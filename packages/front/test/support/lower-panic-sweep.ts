@@ -108,6 +108,8 @@ export const FIXTURES: readonly Target[] = [
   ...["checker-string-fidelity", "literal-node-text", "expr", "hardening", "types", "module-statements"].map((fixture) => ({ fixture })),
   // T-P6-321: what the analysis of module state asks beside code the model does not run.
   { fixture: "panic-module-state" },
+  // The same beside a read by a key that can be any string, which refuses the state by itself (T-P6-461).
+  { fixture: "panic-module-state-any-code" },
   // T-CHK-05: the monomorphization planner (generic calls, imported generics, recursion) and the Effect adapter (ports, data classes, rows, refusals).
   { fixture: "mono" },
   // T-CHK-14: type parameter defaults (a default used, a dependent default, inference beating a default), so a faulted mono read that leaves a parameter unconstrained is never filled by a default.
@@ -125,6 +127,8 @@ export const FIXTURES: readonly Target[] = [
   // member never turns a refusal into a match nor drops an arm.
   { fixture: "literal-union-keyed-record-access" },
   { fixture: "literal-union-keyed-record-access/refused" },
+  // T-P6-461: what the search for Function behind keys that nobody knows asks.
+  { fixture: "panic-function-key" },
   // T-P0-45: inspected `unknown` values (typeof, Array.isArray, nil tests, Object.hasOwn/keys/values, callbacks over
   // their elements, the refused passthroughs), so a lost read never admits an uninspected use.
   { fixture: "unknown-inspection" },
@@ -611,18 +615,20 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
   "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "sourceFileOf", "get returnType [as returnType]", "parentOf", "typeText", "intersectionParts", "callSignatures", "isAssignable"],
   "checker-string-fidelity": ["properties", "typeOfSymbol", "resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "symbolAt", "unionParts"],
-  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "parameterType", "typesAt", "constructSignatures", "resolveAll", "canonicalSymbol"],
-  "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "aliasSymbol", "typeSymbol", "primaryDeclaration", "sourceFileOf", "typeArguments", "unionParts", "propertyNamed", "resolveAll"],
+  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "parameterType", "resolveAll", "canonicalSymbol"],
+  "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "aliasSymbol", "typeSymbol", "primaryDeclaration", "sourceFileOf", "typeArguments", "unionParts", "propertyNamed", "resolveAll", "typesAt", "constructSignatures"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeSymbol", "callSignatures", "constructSignatures", "indexInfos", "properties", "resolveAll"],
   "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt", "sourceFileOf"],
   "panic-module-state": ["typesAt", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "typeAt", "nonNullable", "propertyNamed"],
+  "panic-module-state-any-code": ["unionParts", "typesAt", "constructSignatures"],
+  "panic-function-key": [],
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText", "canonicalSymbol"],
   "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "libraryTypeName", "resolveAll"],
   "flag-dependent-types": ["typeAt", "isAssignable", "unionParts"],
-  "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue", "sourceFileOf"],
+  "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue", "sourceFileOf", "symbolAt"],
   "literal-union-keyed-record-access/refused": ["typeText"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
   "unknown-holder-panic": ["typeAt", "resolvedSignature", "declaredSignature", "parameterType", "nonNullable", "callSignatures", "get returnType [as returnType]", "get typeParameters [as typeParameters]", "typeOfSymbol", "tupleElements"],

@@ -1,7 +1,6 @@
 // T-P6-407: a member that is called while the module loads. Its name is what is written, never what the type of the key says. The
 // lists named `no…` may have been written by the call, so what reads them is no value of the model.
 const str = (s: string): string => s
-const index = (): number => 0
 const isIndex = (k: string | number): k is number => k !== 3
 const one = (): number => 1
 
@@ -41,7 +40,3 @@ export const okWritten: number[] = [1]
 const b1 = okWritten[AT](0)
 export const okSides: number[] = [1]
 const b2 = okSides[one() === 1 ? AT : "indexOf"](0)
-export const okIndex: number[] = [1]
-const b3 = okIndex[index()]
-export const okCast: number[] = [1]
-const b4 = okCast["at" as string as "at"](0)

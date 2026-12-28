@@ -1507,14 +1507,17 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     ["lrMapBlockMixedFirst", "a block body whose FIRST return is the parameter", WIDENS_ELEMENT],
     ["lrMapParamWiden", "exact returns, but a parameter that widens (`Rule` supplied into `NotedRule`): the caller's value", "reads `(param 1).note`"],
     ["lrMapChoiceMixed", "a conditional with one inexact arm", WIDENS_ELEMENT],
-    ["lrMapCaptured", "a value read from a captured array", WIDENS_ELEMENT],
+    // Beside module state the read refuses it (T-P6-461).
+    ["lrMapCaptured", "a value read from a captured array", WIDENS_ELEMENT, "ownership-exact-any-code"],
     ["lrMapLibrary", "a library call returning its operand", WIDENS_ELEMENT],
     ["lrFlatMixed", "flatMap: an array literal with one inexact item", WIDENS_ARRAY],
     ["lrMapNarrowed", "an exact NotedRule local returned through the lambda's own `Rule` result (judged there, not at the calling type's)", WIDENS_ELEMENT],
-  ])("%s (%s) stays refused with TSL-E305 at the callback (T-FLOW-30)", async (name, _shape, why) => {
-    const result = await enforcedResult()
-    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
-    const found = result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message).join("\n")
+  ])("%s (%s) stays refused with TSL-E305 at the callback (T-FLOW-30)", async (name, _shape, why, dir = "ownership-exact") => {
+    const result = await extractCached(`packages/front/test/fixtures/${dir}/tsconfig.json`, repositoryRoot())
+    const id = `v:packages/front/test/fixtures/${dir}/input.ts#${name}`
+    const { status, codes } = result.outcomes.find((o) => o.decl === id)!
+    expect({ status, codes }).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    const found = result.exactnessFindings.filter((f) => f.decl === id).map((f) => f.message).join("\n")
     expect(found).toContain("widening of a lambda expression to")
     expect(found).toContain(why)
   })

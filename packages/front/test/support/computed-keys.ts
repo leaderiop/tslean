@@ -219,6 +219,7 @@ const ASKED: Readonly<Record<string, string>> = {
   "a member under a cast": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; if (o[w] as unknown) void 0',
   "a member under satisfies": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; if (o[w] satisfies unknown) void 0',
   "a member under an old cast": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: number } = {}; if (<unknown>o[w]) void 0',
+  "a member of a member": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: { [key: string]: number } } = {}; const m = (o[w]?.[w] ?? 0) + 1; void m',
   "a member that is added": 'const w = ["pu", "sh"].join(""); const o: { [key: string]: number } = {}; const a = [KS]; void a; let n = 0; n += o[w]!',
 }
 const taken = (body: string): string => `const KS: readonly number[] = [1]

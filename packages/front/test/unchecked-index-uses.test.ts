@@ -16,6 +16,8 @@ shareChecker()
  * extracted twice, flag off and flag on: an admitted read lowers to the flag-on TSIR, byte for byte. */
 
 const FIXTURE = new URL("./fixtures/unchecked-index-uses/", import.meta.url)
+/** The functions that hand on what they read, which refuse the module state beside them (T-P6-461). */
+const ANY_CODE = new URL("./fixtures/unchecked-index-uses-any-code/", import.meta.url)
 
 const SAME_AS_ON = [
   "iso8601",
@@ -44,20 +46,21 @@ afterAll(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
 })
 
-async function extract(noUncheckedIndexedAccess: boolean): Promise<ExtractResult> {
+async function extract(noUncheckedIndexedAccess: boolean, fixture = FIXTURE): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-unchecked-uses-"))
   directories.push(directory)
-  const tsconfig = JSON.parse(readFileSync(new URL("tsconfig.json", FIXTURE), "utf8")) as { compilerOptions: object }
+  const tsconfig = JSON.parse(readFileSync(new URL("tsconfig.json", fixture), "utf8")) as { compilerOptions: object }
   writeFileSync(join(directory, "tsconfig.json"), programConfig({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, noUncheckedIndexedAccess } }))
-  writeFileSync(join(directory, "input.ts"), readFileSync(new URL("input.ts", FIXTURE), "utf8"))
+  writeFileSync(join(directory, "input.ts"), readFileSync(new URL("input.ts", fixture), "utf8"))
   return extractProgram("tsconfig.json", { repoRoot: directory })
 }
 
 let off: ExtractResult
 let on: ExtractResult
-const extracted = memoInTests(async () => ({ off: await extract(false), on: await extract(true) }))
+let anyCode: ExtractResult
+const extracted = memoInTests(async () => ({ off: await extract(false), on: await extract(true), anyCode: await extract(false, ANY_CODE) }))
 beforeEach(async () => {
-  ;({ off, on } = await extracted())
+  ;({ off, on, anyCode } = await extracted())
 }, 120000)
 
 const outcome = (result: ExtractResult, name: string) => result.outcomes.find((o) => o.decl === `v:input.ts#${name}`)
@@ -93,12 +96,12 @@ describe("index reads at uses that take `undefined`, `noUncheckedIndexedAccess` 
   })
 
   it.each(Object.entries(REFUSED))("%s: refused %s", (name, code) => {
-    expect(outcome(off, name)).toMatchObject({ status: "refused", codes: [code] })
+    expect(outcome(off, name) ?? outcome(anyCode, name)).toMatchObject({ status: "refused", codes: [code] })
   })
 
   it("the fixture's functions are exactly the listed ones and their callees", () => {
     const listed = new Set([...SAME_AS_ON, ...TESTED_LOGIC, ...Object.keys(REFUSED), "isAbsent", "same", "identity__num", "Box", "pattern"])
-    expect(off.outcomes.map((o) => o.decl.replace(/^.*#/, "")).filter((name) => !listed.has(name))).toEqual([])
+    expect([...off.outcomes, ...anyCode.outcomes].map((o) => o.decl.replace(/^.*#/, "")).filter((name) => !listed.has(name))).toEqual([])
   })
 
   it("`Number` of an absent value is NaN: `v ?? NaN` over a number, `v ?? \"NaN\"` over a string, before the one conversion form", () => {

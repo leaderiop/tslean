@@ -731,7 +731,7 @@ export const lrMapBlockMixed = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyAr
   })
 export const lrMapChoiceMixed = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> =>
   rs.map<NotedRule>((r) => (c ? { condition: r.condition, effect: r.effect } : r))
-export const lrMapCaptured = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r, i) => others[i] ?? r)
+// `lrMapCaptured` is in `ownership-exact-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export const lrMapLibrary = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r) => Object.assign({ condition: r.condition, effect: r.effect }, r))
 export const lrFlatMixed = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => [{ condition: r.condition, effect: r.effect }, r])
 export const lrMapNarrowed = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> =>

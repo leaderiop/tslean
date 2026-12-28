@@ -246,6 +246,7 @@
   {"tsconfig":"packages/translate/test/fixtures/unknown-record-entries/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/unknown-tuple-member-narrowing/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/unnamed-union-across-modules/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/unsound-programs-any-code/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/unsound-programs/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/untagged-presence-test/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/untagged-record-union/tsconfig.json"},

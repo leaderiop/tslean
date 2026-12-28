@@ -32,6 +32,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 const DIR = "packages/front/test/fixtures/module-statements"
 const UNIVERSAL = `${DIR}/universal`
+const ANY_CODE = `${DIR}-any-code`
 
 type Located = readonly [file: string, code: string, line: number, column: number]
 
@@ -148,11 +149,8 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["dyn.ts#mod", ["TSL-E406"]],
       ["dyn.ts#top-level@3", ["TSL-E242"]],
       ["dynkey.ts#XS", ["TSL-E244"]],
-      ["dynkey.ts#YS", ["TSL-E244"]],
       ["dynkey.ts#top-level@4", ["TSL-E242"]],
-      ["dynkey.ts#top-level@8", ["TSL-E242"]],
       ["dynkey.ts#xsVal", ["TSL-E217"]],
-      ["dynkey.ts#ysVal", ["TSL-E217"]],
       ["dynvictim.ts#DV", ["TSL-E244"]],
       ["dynvictim.ts#readDV", ["TSL-E217"]],
       ["enums.ts#NM", ["TSL-E244"]],
@@ -287,9 +285,6 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["dynkey.ts", "TSL-E244", 2, 1],
       ["dynkey.ts", "TSL-E242", 4, 1],
       ["dynkey.ts", "TSL-E217", 5, 22],
-      ["dynkey.ts", "TSL-E244", 6, 1],
-      ["dynkey.ts", "TSL-E242", 8, 2],
-      ["dynkey.ts", "TSL-E217", 9, 22],
       ["dynvictim.ts", "TSL-E244", 1, 1],
       ["dynvictim.ts", "TSL-E217", 2, 23],
       ["enums.ts", "TSL-E242", 5, 2],
@@ -436,7 +431,6 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["fresh.ts", "f9Val", 10, 1],
       ["fresh.ts", "f11Val", 11, 1],
       ["dynkey.ts", "xsVal", 2, 1],
-      ["dynkey.ts", "ysVal", 2, 1],
     ]
     const { status } = await fixture(DIR)
     for (const [file, fn, nodeAt0, modelAt0] of rows) {
@@ -444,6 +438,17 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       expect([value, value === modelAt0], `${file}#${fn}`).toEqual([nodeAt0, false])
       expect(status.get(`${file}#${fn}`), `${file}#${fn}`).toEqual({ status: "refused", codes: ["TSL-E217"] })
     }
+    // A key that nobody knows wrote it too; it refuses the state of its whole program, so it has one of its own (T-P6-461).
+    const anyCode = await fixture(ANY_CODE)
+    const ysVal = ((await import(pathToFileURL(join(REPO, ANY_CODE, "dynkey.ts")).href)) as Record<string, (n: number) => number>)["ysVal"]!
+    expect(ysVal(0)).toBe(2)
+    expect(Object.fromEntries([...anyCode.status].map(([decl, { codes }]) => [decl, codes]))).toEqual({
+      "dynkey.ts#YS": ["TSL-E244"],
+      "dynkey.ts#KEY": [],
+      "dynkey.ts#ysVal": ["TSL-E217"],
+      "dynkey.ts#top-level@5": ["TSL-E242"],
+    })
+    expect(anyCode.located(["TSL-E217", "TSL-E242", "TSL-E244"])).toEqual([["dynkey.ts", "TSL-E244", 3, 1], ["dynkey.ts", "TSL-E242", 5, 2], ["dynkey.ts", "TSL-E217", 6, 22]])
     // Writes one level into objects the code allocates change no module state.
     expect(status.get("fresh.ts#F10")).toEqual({ status: "extracted", codes: [] })
     expect(status.get("fresh.ts#f10Val")).toEqual({ status: "extracted", codes: [] })

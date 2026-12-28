@@ -291,7 +291,19 @@ condition, a template without a function before it, a statement that drops it, a
 not give the value back (`valueOf` does). `||`, `&&`, `??` and their assignments give the value itself.
 *Refused though right*: the rule does not follow the object, so a method is refused where a number is read out of a table under such a name
 (`table[c]`) and an instance is handed on elsewhere in its reach.
-*Open* (T-P6-461): two unknown names in a row (`h[a][b](code)`) lead from any object to the Function constructor, and that is not counted.
+*Function out of a key nobody knows.* `h[a][b](code)` calls Function where both names are `constructor` at run time, and a text given to it
+can import a module and change what it exports. So a read `d[k]` under a key nobody knows counts as any code as soon as its value is handed
+on: called, stored, returned, given to anything. Neither what `d` is, nor the way of the value, nor any type is asked, since a cast, an
+overload, `Object.setPrototypeOf`, a library or a callback makes a function look like anything. The read does not count where
+
+- its value ends there: in an operator (`+v`, `!!v`, `v === w`), a condition, or a template without a function before it, or where another
+  member is read out of it by a name that is not `constructor`, `call`, `apply` or `bind`; or
+- it is the value of a `const` of a block, and each use of that ends so, or stands where `typeof v === "string"` holds, or another kind that is
+  no function and no object. That is a fact of the run.
+
+*Refused though right*: a program that hands on `d[k]` has its state refused where all that comes out is a text or a number too, and where the
+source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a
+dictionary in a `Map`. In tempo 51 declarations are refused for it, and 28 lines in place of 22 bring them all back.
 
 When a write in the reach of a unit can change it, a declaration in that reach that holds state is
 *tainted* — except a lookup table no code of the reach can hand to a write

@@ -154,7 +154,7 @@ export const callKey = (n: number): number => {
   const o: PQ = { [pick()]: n, p: 0 }
   return o.q
 }
-export const elemUnion = (o: PQ, k: "p" | "q"): number => o[k]
+// `elemUnion` is in `literal-node-text-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 export const castKey = (k: string, n: number): number => {
   const o: PQ = { [k as "q"]: n, p: 0 }
   return o.q
@@ -217,7 +217,7 @@ export const anyKey = (n: number): number => {
   return o.q ?? -1
 }
 declare const kd: "q"
-export const ambientElem = (o: PQ): number => o[kd]
+// `ambientElem` is in `literal-node-text-any-code`: it hands on what it reads under a key nobody knows (T-P6-461).
 const narrowed = (k: "q", n: number): OPQ => ({ [k]: n })
 export const paramKey = (n: number): number => narrowed("q", n).q ?? -1
 // `__proto__: v` sets the prototype; it defines no property.

@@ -83,9 +83,3 @@ export function chooser(): unknown {
   void q
   return Array.from
 }
-// A member by a key that can be any string, of a value of two types.
-export function byKey(o: Record<string, number> | Record<string, string>, k: string): number | string | undefined {
-  const q: any = 1
-  void q
-  return o[k]
-}
