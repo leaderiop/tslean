@@ -98,6 +98,7 @@ touches:
   - "packages/translate/test/many-conditional-spreads.test.ts"
   - "packages/translate/test/math-computed-member.test.ts"
   - "packages/translate/test/mixed-logical-condition.test.ts"
+  - "packages/translate/test/module-state-doubt.test.ts"
   - "packages/translate/test/module-statements.test.ts"
   - "packages/translate/test/mono-defaults.test.ts"
   - "packages/translate/test/narrowed-constant.test.ts"
@@ -119,6 +120,7 @@ touches:
   - "packages/translate/test/nilable-operand-of-or.test.ts"
   - "packages/translate/test/nilable-union-alias.test.ts"
   - "packages/translate/test/nilable-union-conditional.test.ts"
+  - "packages/translate/test/nonnull-in-chain-values.test.ts"
   - "packages/translate/test/null-and-undefined-option.test.ts"
   - "packages/translate/test/nullish-binder.test.ts"
   - "packages/translate/test/nullish-non-option-left.test.ts"
@@ -317,3 +319,8 @@ By pattern over 314 test and support files, in the tree 73a6a3b21 of `tsl/train-
 - The guard has patterns and planted rows for them. The six files that they had hidden are converted, and so is reads-across-foreign-code; three files name the failure of the model by the printer's word. No row turned red.
 - Two slices, on the coordinator's order: this branch lands right after T-P6-428; the files that wait for other tasks are the second one, begun on `tsl/T-P6-427-second-slice` (e519762b5).
 - Owed on the rebased head before the first slice lands: one run of all converted files, and guards, source-readers and static-steps.
+
+### 2026-12-28T09:24Z · obj-O2 · progress
+- The first slice stands on T-P6-428 (85521902b), over landing 3: head dd694d0c3. The rebase had no conflict.
+- The guard found three files that landing 3 brought. module-state-doubt and nonnull-in-chain-values use the one printer now, 7 tests green, no false result. predicate-over-a-present-undefined is in the touches of T-P6-303 and waits on the list.
+- Still owed before the first slice lands: one run of all converted files, and guards, source-readers and static-steps.
