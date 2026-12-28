@@ -11,6 +11,7 @@ import { REPO } from "./support/lean-probe.ts"
  * where the model may stop. */
 
 type Expr = Parameters<typeof operationName>[0]
+type Body = Extract<Parameters<OperationLog["operations"]>[0], readonly unknown[]>
 const at = (start: number, end: number, line = 1) => ({ file: "p.ts", start, end, line, column: 1 })
 const node = (over: Record<string, unknown>): Expr => ({ type: { k: "num" }, ...over }) as unknown as Expr
 const text = (doc: string, bindings: readonly string[] = []) => ({ bindings, doc: raw(doc) })
@@ -65,12 +66,15 @@ describe("what the text of each expression adds", () => {
     expect(log.operations([])).toEqual([{ operation: "db.findUser", span: at(0, 4), names: [], calls: "given" }])
   })
   it("has no call of a function that the declaration writes itself, unless the local gets another", () => {
-    const written = (mutable: boolean) => [{ k: "let", id: "l:f", mutable, init: { k: "lambda" } }]
+    const lambda = node({ k: "lambda", params: [], captures: [], body: [], span: at(0, 1) })
+    const holds = (init: Expr, mutable = false): Body => [{ k: "let", id: "l:f", name: "f", type: { k: "num" }, mutable, init, span: at(0, 1) }] as unknown as Body
     const log = new OperationLog()
     log.emitted(node({ k: "call", callee: "l:f", args: [], span: at(0, 4) }), () => text("f_1"))
-    expect(log.operations(written(false))).toEqual([])
-    expect(log.operations(written(true)).map((o) => o.operation)).toEqual(["f"])
-    expect(log.operations([{ k: "let", id: "l:f", mutable: false, init: { k: "call" } }]).map((o) => o.operation)).toEqual(["f"])
+    expect(log.operations(holds(lambda))).toEqual([])
+    expect(log.operations(holds(lambda, true)).map((o) => o.operation)).toEqual(["f"])
+    expect(log.operations(holds(node({ k: "call", callee: "l:g", args: [], span: at(0, 1) }))).map((o) => o.operation)).toEqual(["f"])
+    // Inside the value of a constant.
+    expect(log.operations(node({ k: "lambda", params: [], captures: [], body: holds(lambda), span: at(0, 1) }))).toEqual([])
   })
   it("has a call of a parameter or a local, which adds no name of a library", () => {
     const log = new OperationLog()

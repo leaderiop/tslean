@@ -80,46 +80,44 @@ import { emitVar } from "./var.ts"
  * as at any site ({@link checkHeldRecord}), unless the caller says that it lands nowhere ({@link ConversionOverride.lands}). An
  * opaque thrown value (encoded by `thrownValue`) is not converted either. */
 export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
-  return ctx.operations.emitted(recorded, () => emitLanded(recorded, ctx, override))
-}
-
-function emitLanded(recorded: TsirExpr, ctx: DeclarationScope, override: ConversionOverride): Emission {
-  // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
-  // builder, emitted from the call itself, is the builder's value and lands nowhere else.
-  const site = ctx.rebindings.has(recorded) ? undefined : siteOf(ctx.flows, takenReadOf(recorded)?.call ?? recorded)
-  // At an `unknown` place the read of an `unknown` value is the carrier, whatever an earlier test left of its type (T-P6-198). A
-  // consumer that takes the operand at a type of its own (`a ?? b`) unwraps the recorded one.
-  const expr = override.to === undefined && site !== undefined && isUnknownType(site.to) ? testedCarrier(recorded, ctx) : recorded
-  // The class guard (T-BLT-15): no expression has the Lean type `Option (Option _)`.
-  // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
-  if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
-  // The parameter of a callback is a place too: what a library hands it lands there, and a library reads the elements it is given (T-P6-225).
-  const handed = lackedByCall(expr)
-  if (handed !== undefined) refuseField(handed.name, handed.record, ctx)
-  // A record claimed of a place that holds a union of kinds is read out of the union first (T-P6-223).
-  const place = ofHeldKind(expr, ctx)
-  const inner = emitExprInner(place, ctx)
-  // What a function of the module is, or gives, is of the type it declares, and is taken to the one it is read or called at first.
-  const read = widening(expr, ctx)?.(inner) ?? inner
-  const { claim, asStored, landing, own, converts, asserted } = landingClaims(expr, site, override, ctx)
-  if (asStored) return read
-  const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
-  const value = own.rebuild !== undefined ? own.rebuild(held) : asserted === undefined ? held : claimedRead({ ...expr, type: asserted }, held, presentType(own.type, ctx), ctx)
-  const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
-  const from: TsirType = elem === undefined ? (asserted ?? own.type) : { k: "array", elem, readonly: true }
-  const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
-  const typed = override.read === true ? typedFunctions(expr, emitted, ctx) : emitted
-  if (site === undefined || converts === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
-  const to = landing ?? site.to
-  if (heldNilLands(expr, to, ctx)) return read
-  const converted = converts(from)
-  if (converted instanceof TranslatorRefusal) throw converted
-  const landed = applyConversion(typed, converted, ctx)
-  // A callback of a library call that only throws names no result type, and the row's result has it: it is written at its own
-  // parameters and the result it lands at (T-P6-190).
-  if (override.calling === false && onlyThrows(expr, ctx)) return ascribed(landed, resultOf(expr.type, to, ctx), ctx)
-  // The adapter of a function (to the arity of its place) names no type of the place either.
-  return typed === emitted || converted.k === "identity" ? landed : ascribed(landed, to, ctx)
+  return ctx.operations.emitted(recorded, () => {
+    // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
+    // builder, emitted from the call itself, is the builder's value and lands nowhere else.
+    const site = ctx.rebindings.has(recorded) ? undefined : siteOf(ctx.flows, takenReadOf(recorded)?.call ?? recorded)
+    // At an `unknown` place the read of an `unknown` value is the carrier, whatever an earlier test left of its type (T-P6-198). A
+    // consumer that takes the operand at a type of its own (`a ?? b`) unwraps the recorded one.
+    const expr = override.to === undefined && site !== undefined && isUnknownType(site.to) ? testedCarrier(recorded, ctx) : recorded
+    // The class guard (T-BLT-15): no expression has the Lean type `Option (Option _)`.
+    // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
+    if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
+    // The parameter of a callback is a place too: what a library hands it lands there, and a library reads the elements it is given (T-P6-225).
+    const handed = lackedByCall(expr)
+    if (handed !== undefined) refuseField(handed.name, handed.record, ctx)
+    // A record claimed of a place that holds a union of kinds is read out of the union first (T-P6-223).
+    const place = ofHeldKind(expr, ctx)
+    const inner = emitExprInner(place, ctx)
+    // What a function of the module is, or gives, is of the type it declares, and is taken to the one it is read or called at first.
+    const read = widening(expr, ctx)?.(inner) ?? inner
+    const { claim, asStored, landing, own, converts, asserted } = landingClaims(expr, site, override, ctx)
+    if (asStored) return read
+    const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
+    const value = own.rebuild !== undefined ? own.rebuild(held) : asserted === undefined ? held : claimedRead({ ...expr, type: asserted }, held, presentType(own.type, ctx), ctx)
+    const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
+    const from: TsirType = elem === undefined ? (asserted ?? own.type) : { k: "array", elem, readonly: true }
+    const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
+    const typed = override.read === true ? typedFunctions(expr, emitted, ctx) : emitted
+    if (site === undefined || converts === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
+    const to = landing ?? site.to
+    if (heldNilLands(expr, to, ctx)) return read
+    const converted = converts(from)
+    if (converted instanceof TranslatorRefusal) throw converted
+    const landed = applyConversion(typed, converted, ctx)
+    // A callback of a library call that only throws names no result type, and the row's result has it: it is written at its own
+    // parameters and the result it lands at (T-P6-190).
+    if (override.calling === false && onlyThrows(expr, ctx)) return ascribed(landed, resultOf(expr.type, to, ctx), ctx)
+    // The adapter of a function (to the arity of its place) names no type of the place either.
+    return typed === emitted || converted.k === "identity" ? landed : ascribed(landed, to, ctx)
+  })
 }
 
 /** The value `e` of `expr`, before any conversion of it, at its own type when that leaves the error type of its functions

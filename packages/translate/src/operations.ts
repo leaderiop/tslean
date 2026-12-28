@@ -1,5 +1,5 @@
-import { idName } from "@ts-lean/tsir"
-import type { SourceSpan, TsirExpr } from "@ts-lean/tsir"
+import { idName, walkExpr, walkStmts } from "@ts-lean/tsir"
+import type { SourceSpan, TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { builtinRef } from "@ts-lean/tsir/builtins"
 import { render } from "./emission.ts"
 import type { Emission } from "./emission.ts"
@@ -19,10 +19,13 @@ export interface SourceOperation {
   readonly calls?: "given"
 }
 
+/** The body of a function, or the value of a constant. */
+type DeclarationPart = readonly TsirStmt[] | TsirExpr
+
 type Counts = ReadonlyMap<string, number>
 
 const OPERATORS: Readonly<Record<string, string>> = {
-  add: "+", sub: "-", mul: "*", div: "/", mod: "%", neg: "-", floorDiv: "Math.floor(/)", lt: "<", le: "<=", gt: ">", ge: ">=", eq: "===", ne: "!==",
+  add: "+", sub: "-", mul: "*", div: "/", mod: "%", neg: "-", floorDiv: "floor(/)", lt: "<", le: "<=", gt: ">", ge: ">=", eq: "===", ne: "!==",
   and: "&&", or: "||", nullish: "??",
 }
 
@@ -36,15 +39,11 @@ function calleeName(id: string): string {
 const serviceFunction = (expr: TsirExpr): TsirExpr | null => (expr.k === "libCall" && expr.model.endsWith("/Context#Service.op") ? expr.receiver : null)
 
 /** The locals of `node` that hold a function written there and are never assigned again. */
-export function ownFunctions(node: unknown): ReadonlySet<string> {
+export function ownFunctions(node: DeclarationPart): ReadonlySet<string> {
   const found = new Set<string>()
-  const visit = (o: unknown): void => {
-    if (typeof o !== "object" || o === null) return
-    const s = o as { readonly k?: string; readonly id?: string; readonly mutable?: boolean; readonly init?: TsirExpr | null }
-    if (s.k === "let" && s.mutable === false && s.init?.k === "lambda") found.add(s.id!)
-    for (const value of Array.isArray(o) ? o : Object.values(o)) visit(value)
-  }
-  visit(node)
+  const visitor = { stmt: (s: TsirStmt): void => void (s.k === "let" && !s.mutable && s.init?.k === "lambda" && found.add(s.id)) }
+  if (Array.isArray(node)) walkStmts(node as readonly TsirStmt[], visitor)
+  else walkExpr(node as TsirExpr, visitor)
   return found
 }
 
@@ -126,7 +125,7 @@ export class OperationLog {
 
   /** Those of the declaration whose body or value is `node`, in the order of the source: by the end of the expression, so what runs
    * first comes first. */
-  operations(node: unknown): readonly SourceOperation[] {
+  operations(node: DeclarationPart): readonly SourceOperation[] {
     const found = new Map<string, { readonly operation: string; readonly span: SourceSpan; readonly names: Set<string>; readonly given: boolean }>()
     const own = ownFunctions(node)
     const visit = (expr: TsirExpr, { emission, inside }: Emitted): Counts => {

@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { SourceOperation } from "@ts-lean/translate"
 import type { IntrospectedStops } from "./lean/index.ts"
 
@@ -95,7 +96,7 @@ function stopsOf(s: StopSource, byId: ReadonlyMap<string, StopSource>, calls: Re
       const id = idOf(name)
       const callee = id === undefined ? undefined : byId.get(id)
       if (callee === undefined) {
-        library.push(...(own.get(name) ?? []))
+        pushAll(library, own.get(name) ?? [])
         placed.add(name)
         continue
       }

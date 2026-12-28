@@ -799,7 +799,7 @@ export function validateReport(report: unknown): string[] {
     if (keys(`${at}.translation`, d.translation, ["status", "codes", "lean"])) oneOf(`${at}.translation.status`, d.translation.status, ["translated", "refused", "not-reached", "missing"])
     oneOf(`${at}.build`, d.build, ["built", "missing", "not-built", "not-reached", "not-determined"])
     oneOf(`${at}.modelFault`, d.modelFault, ["possible", "none", "not-determined"])
-    problems.push(...stopsProblems(at, d.modelFault, d.stops))
+    pushAll(problems, stopsProblems(at, d.modelFault, d.stops))
     strArr(`${at}.opaques`, d.opaques)
     strArr(`${at}.deps`, d.deps)
     strArr(`${at}.assumptions`, d.assumptions)
