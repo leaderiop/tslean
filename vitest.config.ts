@@ -324,6 +324,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/regex-literal.test.ts",
   "packages/translate/test/regex-match-all.test.ts",
   "packages/translate/test/regex-match.test.ts",
+  "packages/translate/test/rejected.test.ts",
   "packages/translate/test/rest-params.test.ts",
   "packages/translate/test/schema-nested-record.test.ts",
   "packages/translate/test/alias-variant-order.test.ts",
@@ -527,7 +528,6 @@ export const LONGEST_FIRST: readonly string[] = [
   "tests/recorded-tsir-fresh-4.test.ts",
   "packages/translate/test/oracle-native.test.ts",
   "packages/translate/test/name-capture.test.ts",
-  "packages/translate/test/rejected.test.ts",
 ]
 
 /** `files` with those of `LONGEST_FIRST` at the head of their own project; the order of the projects and of the other files stands. */
