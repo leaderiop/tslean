@@ -3,7 +3,7 @@ id: T-P6-516
 title: "CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O3-a091
 claimed_at: 2026-12-28T14:10Z
 size: S
@@ -80,3 +80,11 @@ Proposed: before its push the sentinel runs, under the pinned Node, the test fil
 - On 2fd582eb4, Node 26.13.0; after it only this entry and the boxes were changed. `tsc -p packages/tsconfig.json` exit 0. `helper-ends` and `solver-memory`, both whole: 55 of 55. `89-unsound-programs`: ok, 190 s.
 - The cause of `solver-memory` is shown: one and the same child, which does nothing, of a parent with 1,154 MB: `maxRSS` 1,079 MB (over the limit of 600), `VmHWM` 45 MB. With a small parent 44 and 45.
 - Open: the memory rows inside a whole run on GitHub, to be seen first on main; the tracer rows (T-P6-479); the full check (sentinel).
+
+### 2026-12-28T14:38Z · obj-O2 · review → done
+- Verdict: APPROVED, code 2fd582eb4. It holds for a rebase with the same content.
+- By reading, `start.ts`: the second shell starts before the first one ignores SIGTERM, so the group's SIGTERM ends it and its `sleep`; the lock of a build is taken below it, so it does not hold that; it holds none of the caller's pipes. The row with the false `timeout` takes the guarded start, because `setpriv` is also looked for in `/usr/bin`.
+- Repaired on request: the row about the killed shell had one second to stop the parent, too little for a loaded runner.
+- Accepted: if only the first shell is killed and the caller then dies, lake goes on until the limit (before, it had none). A lake that ended before the second shell had reset its inherited trap could make the call fail loudly, never answer wrongly; 200 of 200 starts did not show it.
+- `solver-memory`: the numbers of one and the same child, 1,079 MB by `maxRSS` and 45 MB by `VmHWM`, show the cause.
+- **I ran nothing myself**; the runs are the author's, in the entries above, and the trial's. Open: the memory rows inside a whole run on GitHub, the tracer rows (T-P6-479), and `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
