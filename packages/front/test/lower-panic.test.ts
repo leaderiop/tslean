@@ -248,7 +248,7 @@ const NAMED_KILLS: readonly NamedKill[] = [
   // T-CHK-43: the union parts of an argument a union formal is matched against (`un(x)`, read 1 of `mono-inference`): a part list lost without a panic reads as the union itself, nothing matches, and T binds the whole `number | undefined` again (the instance `un__opt(num,undef)`, another accepted fragment). Argued equivalent by T-CHK-14; the matching step made it load-bearing.
   { site: "src/mono.ts|return adapter.typeFacts(type).has(\"union\") ? certain(() => adapter.unionParts(type)) : undefined", target: "mono-inference", read: 1, sticky: false },
   // The symbol of a type parameter's name (the declared parameters of the generic whose call is `cb(() => 1)`, the second-to-last inferred call of `mono-inference`; T-CHK-43 moved it from `au2(r)`, now an instance): without it the occurrence rule does not know which identifier is the parameter, and the default fills a parameter TypeScript infers.
-  { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))#2", target: "mono-inference", read: -2, sticky: false },
+  { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))", target: "mono-inference", read: -2, sticky: false },
   // The symbol of an identifier inside a supplied parameter's type (the same rule, walking the type).
   { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(node))", target: "mono-defaults", read: 1, sticky: false },
   // T-CHK-40, the relation's `holdsNoRecord` walk (R8) over an object parameter the mapper rejects (`panic-packages/rest`, the
@@ -352,6 +352,8 @@ interface MonoEquivalent {
   readonly site: string
   /** A declaration of a fixture that reaches the wrap, with the outcome it has when every read succeeds. */
   readonly reached: { readonly target: string; readonly decl: string; readonly outcome: string }
+  /** The other declarations that reach it by another path. */
+  readonly also?: readonly MonoEquivalent["reached"][]
   readonly text: string
 }
 const MISS_REFUSES_CALL = "a miss makes the call site unplanned: it has no entry in `instanceByCall` and its callee, a collected generic, is in `genericDeclIds`, so lowering refuses the call TSL-E122 (`lower/expr.ts`, \"has no resolvable type-argument tuple\"); an instance another call resolved is unchanged"
@@ -378,14 +380,10 @@ const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
     text: `a lost property type skips that property (\`formalType === undefined || actualType === undefined\`). A T-CHK-14 kill through \`twoRec(x, y)\` until T-CHK-43: ${LOST_CANDIDATE}. Census (as above): no violation`,
   },
   {
-    site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))",
+    site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode!))",
     reached: { target: "mono-faults", decl: "input.ts#lone__str", outcome: "extracted:" },
-    text: "`collectGenerics`: a generic whose name symbol is lost is not collected, but lowering decides that a function is generic from its own type parameters (`lowerGenericInstances` runs for every declaration with type parameters), finds no instance for it and refuses it TSL-E122; a caller then names a refused declaration (TSL-E217). `lone<T = string>(n)` mentions its parameter nowhere, so it is exactly the generic that would otherwise lower as an ordinary function: the fault run refuses it. Every read: no violation",
-  },
-  {
-    site: "src/mono.ts|walk(initializer, { name, symbol: certain(() => adapter.symbolAt(view.name)) })",
-    reached: { target: "mono-faults", decl: "input.ts#lone2__str", outcome: "extracted:" },
-    text: "the arrow-generic twin of the line above: the owner's symbol is lost, the arrow is not collected, and `lowerGenericInstances` (taken for an initializer with type parameters) refuses it for lack of an instance. `lone2` is the arrow that mentions its parameter nowhere. Every read: no violation",
+    also: [{ target: "mono-faults", decl: "input.ts#lone2__str", outcome: "extracted:" }],
+    text: "`collectGenerics`: a top-level generic (it collects no other) whose name symbol is lost is not collected, but lowering decides that a function is generic from its own type parameters (`lowerGenericInstances` runs for a top-level declaration, and for a top-level initializer, with type parameters), finds no instance for it and refuses it TSL-E122; a caller then names a refused declaration (TSL-E217). `lone<T = string>(n)` and the arrow `lone2` mention their parameter nowhere, so they are exactly the generics that would otherwise lower as ordinary functions: the fault run refuses them. Until T-P6-442 the function and the arrow had a wrap each, with this argument each; now one wrap reads both names. Census of that wrap (over `mono`, `mono-defaults`, `mono-faults` and `mono-inference`, the wrap removed, each of its 49 reads one-shot and recurring): 85 of the 98 faults refuse a declaration, no violation",
   },
   {
     site: "src/mono.ts|let calleeSymbol = certain(() => adapter.symbolAt(callee))",
@@ -486,10 +484,12 @@ describe("every certain wrap of src/mono.ts is killed by name or argued (T-CHK-1
 
   for (const entry of MONO_EQUIVALENT) {
     it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.site.slice(12, 70)}: the fixture declaration that reaches it still lowers as argued`, async () => {
-      const base = await traceOf(entry.reached.target)
-      const found = Object.entries(base.outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
-      expect(found, `${entry.reached.target} has no declaration ${entry.reached.decl}`).toBeDefined()
-      expect(found![1]).toBe(entry.reached.outcome)
+      for (const reached of [entry.reached, ...(entry.also ?? [])]) {
+        const base = await traceOf(reached.target)
+        const found = Object.entries(base.outcomes).find(([decl]) => decl.endsWith(reached.decl))
+        expect(found, `${reached.target} has no declaration ${reached.decl}`).toBeDefined()
+        expect(found![1]).toBe(reached.outcome)
+      }
     })
   }
 })
