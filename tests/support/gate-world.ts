@@ -25,14 +25,15 @@ export const put = (dir: string, file: string, text: string): void => {
 }
 
 /**
- * Each fake check notes its name in `ran.txt` beside the repositories, is red while the file `red-<name>` is there, and has no room for temporary files with `no-room-<name>`. Only the rows that
+ * Each fake check notes its name in `ran.txt` beside the repositories, is red while the file `red-<name>` is there, and has no room for temporary files with `no-room-<name>`.
+ * `fills-<name>` holds an exit code: the check fills the folder (the file `full`) and ends with it. `quick-<name>` lets it end at once. Only the rows that
  * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
  * `after-<name>` keeps it until each file named there has its text (`after`): checks that have to overlap wait for each other, and never for a time. For the
  * shared gate (T-P6-443) the content decides: a check is red where the file `<name>/bad` is, or `<name>/half` beside `shared/half`.
  */
 const FAKE = `
 import { spawn } from "node:child_process"
-import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 const [name, ms] = process.argv.slice(2)
 const slow = existsSync(process.env.GATE_NOTES + "/slow")
 if (slow && name === "a") spawn(process.execPath, ["-e", "const wait = () => setTimeout(() => (fs.existsSync(process.env.GATE_NOTES + '/hold-a') ? wait() : fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n')), 500); wait()"], { stdio: "ignore" })
@@ -43,7 +44,7 @@ while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((
 const waits = process.env.GATE_NOTES + "/after-" + name
 const met = ([file, text]) => existsSync(file) && readFileSync(file, "utf8").includes(text)
 for (const end = Date.now() + 90_000; existsSync(waits) && !JSON.parse(readFileSync(waits, "utf8")).every(met) && Date.now() < end; ) await new Promise((done) => setTimeout(done, 50))
-if (slow || !["a", "b", "lean-build"].includes(name)) await new Promise((done) => setTimeout(done, Number(ms)))
+if (!existsSync(process.env.GATE_NOTES + "/quick-" + name) && (slow || !["a", "b", "lean-build"].includes(name))) await new Promise((done) => setTimeout(done, Number(ms)))
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
 const together = existsSync(name + "/half") && existsSync("shared/half") // two changes, each of them right alone
 const once = process.env.GATE_NOTES + "/red-once-" + name
@@ -54,7 +55,20 @@ if (existsSync(once) || (existsSync(nth) && Number(readFileSync(nth, "utf8")) ==
   process.exit(1)
 }
 if (existsSync(process.env.GATE_NOTES + "/no-room-" + name)) process.exit(5)
+const fills = process.env.GATE_NOTES + "/fills-" + name
+if (existsSync(fills)) {
+  writeFileSync(process.env.GATE_NOTES + "/full", "")
+  process.exit(Number(readFileSync(fills, "utf8")))
+}
 process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) || existsSync(name + "/bad") || together ? 1 : 0)
+`
+/** The disk of this machine, but full while the file `full` is there. The gate loads this first, so `stress-never-begins` holds its stress part here. */
+const ROOM = `
+import { existsSync } from "node:fs"
+import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/temporary-room.mjs"))}
+export const { NO_ROOM } = real
+export const noRoom = (asked) => (existsSync(process.env.GATE_NOTES + "/full") ? "no room for temporary files, nothing was started: the file full" : real.noRoom(asked))
+if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/stress-never-begins")) await new Promise((done) => setTimeout(done, 90_000))
 `
 const RULES = `
 import { existsSync } from "node:fs"
@@ -145,11 +159,12 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs", "scripts/lib/temporary-room.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }
   put(primary, "scripts/lib/gate-rules.mjs", RULES)
+  put(primary, "scripts/lib/temporary-room.mjs", ROOM)
   put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
   put(primary, "make.mjs", MAKE)
   put(primary, "made/list", "sum 0\n")

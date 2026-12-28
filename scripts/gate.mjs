@@ -159,7 +159,10 @@ function processorSeconds(log) {
   return system === undefined ? 0 : user + system
 }
 
-/** Runs one check: true when it is green, null when it did not start because the folder of temporary files is full. */
+/**
+ * Runs one check: true when it is green, null when there is no result because the folder of temporary files is full. It is asked before each command,
+ * and again after one that failed: what is red in a full folder says nothing about the code. A folder that has room again by then is not seen.
+ */
 async function runCheck({ name, check, commands }) {
   const started = Date.now()
   const record = { commands, tree: treeNow(), commit: git(root, "rev-parse", "HEAD"), ok: null, pid: process.pid, started: processStart(process.pid) }
@@ -169,6 +172,13 @@ async function runCheck({ name, check, commands }) {
   let full = false
   let processor = 0
   for (const [program, ...args] of commands) {
+    const short = noRoomHere()
+    if (short !== null) {
+      writeFileSync(log, `${short}\n`)
+      ok = false
+      full = true
+      break
+    }
     writeFileSync(log, `$ ${program} ${args.join(" ")}\n`)
     ok = await new Promise((resolve) => {
       const child = spawn("sh", ["-c", TIMED, "sh", program, ...args], { cwd: root, env: environment(args), stdio: ["ignore", log, log], detached: true })
@@ -180,7 +190,7 @@ async function runCheck({ name, check, commands }) {
       })
       child.on("exit", (code) => {
         running.delete(child)
-        full = code === NO_ROOM
+        full = code === NO_ROOM || (code !== 0 && noRoomHere() !== null)
         resolve(code === 0)
       })
     })
@@ -281,8 +291,7 @@ async function judge(values) {
   const short = open.length === 0 ? null : noRoomHere()
   if (short !== null) refuse(short)
   if (open.some(({ later }) => later)) {
-    spawn(process.execPath, [import.meta.filename, "--stress"], { cwd: root, detached: true, stdio: "ignore" }).unref()
-    while (["missing", "stale"].includes(known(STRESS, treeNow()).state)) await setTimeout(100)
+    await startStress()
     say("the stress part of the front suite runs on its own: `node scripts/gate.mjs --wait` before the worktree is removed")
   }
   const ok = await runAll(open.filter(({ later }) => !later))
@@ -411,6 +420,28 @@ async function merge(values) {
 // --- the check no merge waits for --------------------------------------------
 
 const STRESS = { name: "front-stress", check: CHECKS.find(({ name }) => name === "front-suite"), commands: FRONT_SUITE.stress, later: true }
+
+/** The longest wait for its record, which it writes first of all. */
+const STRESS_START_MS = Number(process.env.TSL_GATE_STRESS_START_MS ?? 120_000)
+
+/** Starts the stress part, which outlives this gate, and waits until its record says so. */
+async function startStress() {
+  const part = spawn(process.execPath, [import.meta.filename, "--stress"], { cwd: root, detached: true, stdio: "ignore" })
+  let ended = false
+  for (const end of ["exit", "error"]) part.on(end, () => (ended = true))
+  part.unref()
+  const until = Date.now() + STRESS_START_MS
+  const unknown = () => ["missing", "stale"].includes(known(STRESS, treeNow()).state)
+  while (unknown()) {
+    // It removes its record when it has no result. It can have written one between the two questions.
+    if (ended && unknown()) refuse(`no result: the stress part of the front suite ended without one: ${noRoomHere() ?? fileOf(STRESS.name, "log")}`)
+    if (Date.now() > until) {
+      process.kill(-part.pid, "SIGTERM")
+      refuse(`no result: the stress part of the front suite did not begin within ${seconds(STRESS_START_MS)}; it was stopped`)
+    }
+    await setTimeout(100)
+  }
+}
 
 async function runStress() {
   await runCheck(STRESS)

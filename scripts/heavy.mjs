@@ -33,7 +33,7 @@
  * The exit code is the command's. A signal that ends the command ends this process too. SIGINT, SIGTERM and SIGHUP are
  * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group, and the
  * slot stays taken until the group is gone. Own exit codes: 2 usage, 5 the
- * folder of temporary files has no room (T-P6-482), 6 started inside another heavy run, 127 no such command.
+ * folder of temporary files has no room, or it cannot be told (T-P6-482), 6 started inside another heavy run, 127 no such command.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"

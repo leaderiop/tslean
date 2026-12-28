@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { NO_ROOM, noRoom } from "../scripts/lib/temporary-room.mjs"
-import { world } from "./support/gate-world.ts"
+import { branchOf, joint, started, world } from "./support/gate-world.ts"
 
 /** T-P6-482: /tmp had no free file entries, and what ran at that moment looked red. Nothing starts then, and it says why. */
 
@@ -37,10 +37,10 @@ describe("what is short (T-P6-482)", () => {
     expect(on({ "/work": disk(2000, 300, [0, 0]), "/t": disk(47, 32, [1, 1000]) })).toContain("/t has 1 of 1000")
   })
 
-  it("`TSL_MIN_FREE_GB` is another amount of space, 0 none; what is no amount is an error", () => {
+  it("`TSL_MIN_FREE_GB` is another amount of space, 0 none; what is no amount is said", () => {
     expect(on({ "/t": disk(40, 6) }, { TSL_MIN_FREE_GB: "7" })).toContain("7.0 GiB are needed")
     expect(on({ "/t": disk(40, 0) }, { TSL_MIN_FREE_GB: "0" })).toBeNull()
-    expect(() => on({ "/t": disk(40, 6) }, { TSL_MIN_FREE_GB: "x" })).toThrow('got "x"')
+    expect(on({ "/t": disk(40, 6) }, { TSL_MIN_FREE_GB: "x" })).toMatch(/^it cannot be told whether .* nothing was started: .*got "x"$/)
   })
 
   it("a folder that is not there is not short; another failure is not hidden", () => {
@@ -48,7 +48,7 @@ describe("what is short (T-P6-482)", () => {
       throw Object.assign(new Error(code), { code })
     }
     expect(noRoom({ folders: ["/none"], statfs: failing("ENOENT"), env: {} })).toBeNull()
-    expect(() => noRoom({ folders: ["/none"], statfs: failing("EACCES"), env: {} })).toThrow("EACCES")
+    expect(noRoom({ folders: ["/none"], statfs: failing("EACCES"), env: {} })).toMatch(/^it cannot be told whether .*EACCES$/)
   })
 
   it("asks the folder of this run and /tmp", () => {
@@ -72,10 +72,16 @@ describe("heavy.mjs and the gate start nothing then", { timeout: 60_000 }, () =>
     const dir = mkdtempSync(path.join(os.tmpdir(), "room-"))
     dirs.push(dir)
     const env = { ...process.env, TSL_SLOT_DIR: path.join(dir, "slots"), TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", ...NONE_IS_ENOUGH }
-    const { status, stderr } = spawnSync(process.execPath, ["scripts/heavy.mjs", "--kind", "suite", "--", "touch", path.join(dir, "started")], { encoding: "utf8", env })
+    const { status, stderr } = spawnSync(process.execPath, ["scripts/heavy.mjs", "--kind", "suite", "--", "touch", path.join(dir, "started")], { encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL", env })
     expect(stderr).toContain("heavy: no room for temporary files, nothing was started: ")
     expect({ status, started: existsSync(path.join(dir, "started")) }).toEqual({ status: NO_ROOM, started: false })
     expect(existsSync(env.TSL_SLOT_DIR) ? readdirSync(env.TSL_SLOT_DIR).filter((name) => name !== "gate") : []).toEqual([])
+  })
+
+  it("heavy.mjs does not end like a red test when it cannot be told", () => {
+    const env = { ...process.env, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_MIN_FREE_GB: "x" }
+    const { status, stderr } = spawnSync(process.execPath, ["scripts/heavy.mjs", "--kind", "suite", "--", "true"], { encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL", env })
+    expect({ status, stderr }).toEqual({ status: NO_ROOM, stderr: expect.stringContaining('nothing was started: TSL_MIN_FREE_GB must be a number >= 0, got "x"') })
   })
 
   it("the gate refuses, and runs no check", () => {
@@ -102,5 +108,47 @@ describe("heavy.mjs and the gate start nothing then", { timeout: 60_000 }, () =>
     writeFileSync(path.join(both.dir, "no-room-b"), "")
     writeFileSync(path.join(both.dir, "red-a"), "")
     expect(both.gate().status).toBe(1)
+  })
+
+  const noResultOfA = { status: 3, out: expect.stringContaining("NO RESULT, the folder of temporary files is full  a") }
+
+  it("the folder fills up during the gate: a later check does not start, and one that was red in it has no result", () => {
+    const { dir, gate, ran } = world({ "a/x": "1", "lean/x": "1" })
+    writeFileSync(path.join(dir, "fills-lean-build"), "0") // it is green, and `a` comes after it
+    expect(gate()).toEqual(noResultOfA)
+    expect(started(ran())).not.toContain("a")
+    rmSync(path.join(dir, "full"))
+    writeFileSync(path.join(dir, "fills-a"), "1")
+    expect(gate()).toEqual(noResultOfA)
+    expect(started(ran())).toEqual(["a"])
+    for (const file of ["full", "fills-a"]) rmSync(path.join(dir, file))
+    expect(gate().status).toBe(0)
+    expect(started(ran())).toEqual(["a"])
+  })
+
+  it("the gate of several branches puts none of them out for it", () => {
+    const { dir, together } = joint([{ task: "T-P0-02", commits: [{ "a/x": "1" }] }, { task: "T-P0-03", commits: [{ "b/x": "1" }] }])
+    writeFileSync(path.join(dir, "fills-a"), "1")
+    const { status, out } = together(branchOf("T-P0-02"), branchOf("T-P0-03"))
+    expect({ status, out }).toEqual(noResultOfA)
+    expect(out).not.toContain("alone, on")
+  })
+
+  it("a stress part that ends at once without a result: the gate does not wait for it, and has none either", () => {
+    vi.stubEnv("TSL_GATE_STRESS_START_MS", "50000")
+    const { dir, gate, ran } = world({ "front/x": "1" })
+    for (const file of ["first-is-enough", "no-room-stress", "quick-stress"]) writeFileSync(path.join(dir, file), "")
+    const { status, out } = gate()
+    // The gate can also have seen it running, and then goes on.
+    if (status === 0) expect(started(ran())).toContain("stress")
+    else expect({ status, out }).toEqual({ status: 3, out: expect.stringContaining("no result: the stress part of the front suite ended without one") })
+  })
+
+  it("a stress part that never begins: the gate stops it at the limit, and is neither green nor red", () => {
+    vi.stubEnv("TSL_GATE_STRESS_START_MS", "1500")
+    const { dir, gate, ran } = world({ "front/x": "1" })
+    for (const file of ["first-is-enough", "stress-never-begins"]) writeFileSync(path.join(dir, file), "")
+    expect(gate()).toEqual({ status: 3, out: expect.stringContaining("no result: the stress part of the front suite did not begin within") })
+    expect(ran()).toEqual([])
   })
 })

@@ -54,3 +54,9 @@ On 2026-12-28 about 08:58 no command could write to `/tmp`: it had no free file 
 - **Not seen:** a folder that fills up while a test runs and whose test ends red by itself. That needs the output of each test.
 - **Not built:** `run-check.mjs` alone still looks at the space only. Under `heavy.mjs` and the gate the entries are looked at.
 - **Tests:** `temporary-room` 11; `heavy-queue`, `gate`, `heavy-guards`, `gate-together`, `gate-together-made`, `test-reuse-commands`, `suite-record` and the files about the test tree green. No hand mutants.
+
+### 2026-12-28T08:29Z · obj-O3-375 · the three findings of the review by a1633c41cdf09db76, repaired
+- **A check outside `heavy.mjs`:** the gate asks for room before each command, and again after one that did not end with 0. If something is short, there is NO RESULT and nothing is kept, so `gate-together.mjs` puts no branch out. Still not seen: a folder that was full while a test ran and has room again when it ends.
+- **The wait for the stress part:** it ends at once when the process has ended without a record, and in any case after 120 s (`TSL_GATE_STRESS_START_MS`), when the gate stops the part it started. Both refuse (3) as "no result" with the reason.
+- **When it cannot be told** (a `TSL_MIN_FREE_GB` that is no number, a folder that may not be entered): `noRoom` says so instead of throwing; `heavy.mjs` ends with 5 and the gate refuses.
+- **Tests:** `temporary-room` 16. On the gate before, the rows for a folder that fills up, for several branches and for a stress part that never begins are red. The row for a stress part that ends at once accepts both orders, because the gate can also see it running first. With `gate`, `gate-together`, `gate-together-made`, `heavy-guards`, `heavy-queue` and `stress-lane`: 348 green.
