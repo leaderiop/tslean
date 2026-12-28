@@ -3,7 +3,7 @@ id: T-P6-524
 title: "A real red of one test file makes the daily check call the records of other files wrong"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T16:01Z
 size: S
@@ -70,3 +70,12 @@ A file that was green with other counts, or did not run, is a difference as befo
 - Flakes: none
 - Open: the known limit above; a file red outside its tests, or on a calm machine, still switches the reuse off; the limit of 6 files, a line under O3.
 - Next: this lands before T-P6-479. That one changes every key, so all files run once more then.
+
+### 2026-12-28T16:48Z · a091-successor · review → done
+- Verdict: APPROVED, code cae72b830; on this branch `scripts` and `tests` are the same (`git diff` is empty). It holds for a rebase with the same content.
+- Why the rule is sound: an input that the record missed is still there when the file runs alone again, so that run is red and the reuse goes off. What only the shared worker causes stays visible, because the check stays red for a red test.
+- Each condition has a row that fails without it, checked by reading: there and red; the times only with a red test; the load at exactly 24, unknown, or calm in one sample; red alone, also outside the tests with the counts of the record; a second try; other counts; an edited source and an edited plan document.
+- Repaired on request: the same tree was claimed and not checked; "in every sample" and "green alone" had no row of their own; `loadOfFile` was written twice; `.plan/PROTOCOL.md` was not in `touches`.
+- **I ran nothing**, no test and no mutant; the runs are the author's, in the entry above.
+- Known limits, on the safe side: a file red outside its tests, as by a `beforeAll` that runs into its limit, or on a calm machine, still switches the reuse off. The sentence in PROTOCOL §9.2 does not name the condition that no file was edited; the code asks for it.
+- Open: `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
