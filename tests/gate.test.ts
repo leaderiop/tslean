@@ -1,11 +1,12 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { lostBetween, rebaseOnto } from "../scripts/lib/gate-rebase.mjs"
-import { DONE, git, put, started, TASK_FILE, until, world, type World } from "./support/gate-world.ts"
+import { children, DONE, git, put, started, TASK_FILE, until, world, type World } from "./support/gate-world.ts"
 import { REGENERATED } from "../scripts/check-plan.mjs"
 import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { newTable, OLD, pointerOf, TABLE, writeOld } from "../scripts/lib/spec-changes.mjs"
 
 /** T-P6-385: the table of the gate before a merge, and its runner on fake checks in repositories of their own. */
 
@@ -425,6 +426,50 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     expect(git(primary, "status", "--porcelain")).toBe("")
     expect(readFileSync(path.join(primary, ".tasks/TRACKER.md"), "utf8")).toBe("made again\n")
     expect(existsSync(path.join(primary, ".git/tsl-main.lock"))).toBe(false)
+  })
+
+  /** The change records of T-P6-453, with a table that has no row yet. */
+  const table = (() => {
+    const old = writeOld([{ doc: "spec/README.md", lines: ["> | Change History | 1.7 (2026-12-01): CCR-EL-001 — T-P0-09 (x): old |"] }])
+    return { "spec/README.md": `# S\n\n${pointerOf("spec/README.md")}\n`, "spec/a.md": "# A\n", [OLD]: old, [TABLE]: newTable(old, "1.7") }
+  })()
+  const record = (id: string) => ({ [`spec/changes/${id}.md`]: `---\ndate: 2026-12-20\ntask: T-P0-01\n---\n\nx\n\n## spec/a.md\n\ny\n` })
+
+  it("two landings that start at once give their change records two numbers, each in the commit of its trackers", async () => {
+    const { dir, primary, work, commit } = world({ "a/x": "1" })
+    commit(primary, table)
+    git(work, "rebase", "-q", "main")
+    commit(work, { ...DONE, ...record("CCR-EL-010") })
+    const second = path.join(dir, "second")
+    const other = ".plan/phases/P0/tasks/T-P0-02-y.md"
+    git(primary, "worktree", "add", "-q", "-b", "tsl/T-P0-02-y", second)
+    commit(second, { "b/x": "1", [other]: "---\nid: T-P0-02\nstatus: done\n---\n", ...record("CCR-EL-011") })
+    const run = (cwd: string, ...args: string[]) =>
+      new Promise<{ code: number | null; out: string }>((resolve) => {
+        const child = spawn("node", ["scripts/gate.mjs", ...args], { cwd, env: { ...process.env, GATE_NOTES: dir } })
+        children.push(child)
+        let out = ""
+        for (const stream of [child.stdout, child.stderr]) stream.on("data", (data: Buffer) => (out += data.toString()))
+        child.once("close", (code) => resolve({ code, out }))
+      })
+    for (const cwd of [work, second]) expect(await run(cwd)).toMatchObject({ code: 0 })
+    for (const { code, out } of await Promise.all([run(work, "--merge"), run(second, "--merge")])) expect(code, out).toBe(0)
+    const rows = readFileSync(path.join(primary, TABLE), "utf8").split("\n").filter((line) => /^\| \d/.test(line))
+    expect(rows.map((line) => line.slice(0, 8))).toEqual(["| 1.9 | ", "| 1.8 | "])
+    expect(rows.map((line) => /CCR-EL-\d+/.exec(line)?.[0]).sort()).toEqual(["CCR-EL-010", "CCR-EL-011"])
+    expect(git(primary, "status", "--porcelain")).toBe("")
+    expect(git(primary, "log", "--format=%s", "-2", "--", TABLE).split("\n")).toEqual([expect.stringContaining(": regenerate both trackers (done)"), expect.stringContaining(": regenerate both trackers (done)")])
+  })
+
+  it("the table of the changes that another landing wrote is no code that main gained", () => {
+    const { primary, work, gate, ran, commit } = world({ "a/x": "1", ...DONE })
+    commit(primary, table)
+    git(work, "rebase", "-q", "main")
+    expect(gate().status).toBe(0)
+    ran()
+    commit(primary, { ".plan/TRACKER.md": "newer\n", [TABLE]: `${table[TABLE]}\n` })
+    expect(gate("--merge").out).toContain("MERGED T-P0-01")
+    expect(ran()).toEqual(["start plan", "end plan", "--write locked", "--check-trackers locked"])
   })
 
   it("a slice names each of its tasks: all go to the check of the touches, all have to be done, and the commit names them", () => {

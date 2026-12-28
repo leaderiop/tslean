@@ -376,15 +376,17 @@ async function merge(values) {
       if (git(root, "rev-parse", "main") !== main) return false
       if (git(primary, "branch", "--show-current") !== "main") refuse("the primary checkout is not on main")
       git(primary, "merge", "--ff-only", head)
-      const plan = (flag) => {
-        const result = spawnSync("node", ["scripts/check-plan.mjs", flag], { cwd: primary, encoding: "utf8" })
-        if (result.status !== 0) refuse(`${task} IS MERGED, but check-plan.mjs ${flag} failed: repair the trackers now\n${result.stderr}`)
+      const made = (script, flag) => {
+        const result = spawnSync("node", [`scripts/${script}`, flag], { cwd: primary, encoding: "utf8" })
+        if (result.status !== 0) refuse(`${task} IS MERGED, but ${script} ${flag} failed: repair ${script === "check-plan.mjs" ? "the trackers" : "spec/CHANGES.md"} now\n${result.stderr}`)
       }
-      plan("--write")
+      made("check-plan.mjs", "--write")
+      made("spec-changes.mjs", "--write")
       const authors = git(primary, "log", "-1", "--format=%(trailers:key=Co-Authored-By)", head) // those of the last commit of the task
-      const trackers = [".plan/TRACKER.md", ".tasks/TRACKER.md"]
+      const trackers = [".plan/TRACKER.md", ".tasks/TRACKER.md", "spec/CHANGES.md"].filter((file) => existsSync(path.join(primary, file)))
       if (git(primary, "status", "--porcelain", "--", ...trackers) !== "") git(primary, "commit", "-q", "-m", `${task}: regenerate both trackers (done)${authors === "" ? "" : `\n\n${authors}`}`, "--", ...trackers)
-      plan("--check-trackers")
+      made("check-plan.mjs", "--check-trackers")
+      made("spec-changes.mjs", "--check")
       return true
     })
     if (merged) return say(`MERGED ${task} as ${head.slice(0, 9)}`)

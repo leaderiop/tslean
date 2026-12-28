@@ -29,8 +29,9 @@ import { checkProfile, excludedTests } from "./check-profile.mjs"
 
 export const ALWAYS = Symbol("every change")
 /** Everything but the documents of the plan. */
-export const CODE = Symbol("everything outside .plan/ and .tasks/")
-export const isPlan = (file) => /^\.(?:plan|tasks)\//.test(file)
+export const CODE = Symbol("everything outside the plan")
+/** The plan, and the table of the changes, which each landing writes with the trackers (T-P6-453): neither is code that main gained. */
+export const isPlan = (file) => /^\.(?:plan|tasks)\//.test(file) || file === "spec/CHANGES.md"
 
 /** `vitest.config.ts` when only rows of its list of test files changed (`waitsForStress` in scripts/lib/stress-lane.mjs): 121 of 184 merges. */
 export const CONFIG_ROWS = "vitest.config.ts, rows only"
@@ -101,8 +102,8 @@ export const CHECKS = [
   // --- every change, seconds each ---
   {
     name: "documents", first: true, seconds: 2, when: ALWAYS,
-    run: ["registries", "links", "ccr", "subset-rules", "doc-examples"].map((name) => ["node", `spec/scripts/check-${name}.mjs`]),
-    why: "The registers and links of spec/, which code and tests name too.",
+    run: [...["registries", "links", "ccr", "subset-rules", "doc-examples"].map((name) => ["node", `spec/scripts/check-${name}.mjs`]), ["node", "scripts/spec-changes.mjs", "--check"]],
+    why: "The registers and links of spec/, which code and tests name too, and its change records.",
   },
   {
     name: "plan-state", first: true, seconds: 5, when: ALWAYS,

@@ -793,6 +793,7 @@ const heavySteps = checkSteps.filter((step) => step.number > 19 || step.number <
 // 1. static band, spec gates, the legacy chain
 for (const step of staticSteps) await runCheckStep(step)
 for (const file of STATIC_PRE) await mustPass(`static:${path.basename(file, ".mjs")}`, () => run("node", [file]))
+await mustPass("static:spec-changes", () => run("node", ["scripts/spec-changes.mjs", "--check"]))
 const tail = discoverTail()
 for (const step of EARLY_STEPS.filter((s) => s.kind === "contract")) {
   await mustPass(`contract:${step.fixture.replace(/\.ts$/, "")}`, () => run("node", ["--experimental-strip-types", "src/cli.ts", "contract", `fixtures/apps/${step.fixture}`]))

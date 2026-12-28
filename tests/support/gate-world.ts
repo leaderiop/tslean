@@ -8,7 +8,7 @@ import { afterEach } from "vitest"
 const ROOT = path.resolve(import.meta.dirname, "../..")
 
 const dirs: string[] = []
-const children: ChildProcess[] = []
+export const children: ChildProcess[] = []
 afterEach(() => {
   for (const child of children.splice(0)) child.kill("SIGKILL")
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -71,7 +71,7 @@ export const CHECKS = [
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
 ]
-const enough = [".plan/", ".tasks/", "ran", CONFIG_ROWS]
+const enough = [".plan/", ".tasks/", "spec/", "ran", CONFIG_ROWS]
 export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
 export const pick = (paths) => real.pick(paths, CHECKS, enough)
 export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
@@ -136,7 +136,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }
