@@ -10,6 +10,7 @@ import { isPlainLeanIdent } from "../src/names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,10 +23,10 @@ const recorded = recordings(import.meta.url)
 const PLACE_WORDS = ["assert", "ensures", "rec", "requires"]
 const DIR = "packages/translate/test/fixtures/local-named-rec"
 
-const guard = (text: string, name: string, arg: number, node: number): string => {
+const guard = (mod: TsirModule, text: string, name: string, arg: number, node: number): string => {
   const spelled = declLeanName(name, DEFAULT_LEAN_ROOT)
   const errors = text.includes(`def ${spelled} {ε`) ? "(ε := Empty) " : ""
-  return `#guard (match (${spelled} ${errors}(TsLean.JsNum.int ${arg})).run with | some (.ok v) => v == TsLean.JsNum.int (${node}) | _ => false)`
+  return resultGuard(`${spelled} ${errors}${numberTerm(arg)}`, node, mod.functions.find((f) => f.name === name)!.result, mod)
 }
 const probe = (mod: TsirModule, text: string, guards: readonly string[]): string =>
   `${HEADER([mod])}\n${text}\nopen ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
@@ -56,7 +57,7 @@ describe("a name spelled like a word that Lean reads as syntax at one place (T-P
     const node = (await import(pathToFileURL(join(REPO, DIR, "input.ts")).href)) as Record<string, (n: number) => number>
     const text = moduleText(mod).join("\n")
     const names = ["destructured", "constants", "reassigned", "loops", "lambdas", "allGiven", "caught", "rec", "requires", "functions"]
-    const outcome = await lean(probe(mod, text, names.flatMap((name) => [0, 1, 2, 3].map((n) => guard(text, name, n, node[name]!(n))))), { name: "PlaceWords" })
+    const outcome = await lean(probe(mod, text, names.flatMap((name) => [0, 1, 2, 3].map((n) => guard(mod, text, name, n, node[name]!(n))))), { name: "PlaceWords" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })
@@ -77,7 +78,7 @@ describe("a name spelled like a word that Lean reads as syntax at one place (T-P
       // Without the codecs of the types: they are half of the time, and write the names of the fields as the rest does.
       const text = moduleText(mod).join("\n").replace(/^namespace (\S+\.Codec)\n[^]*?^end \1$/gm, "")
       expect(text).not.toContain(".Codec\n")
-      const guards = groups.flatMap((_, i) => [guard(text, `t${i}`, 5, node[`t${i}`]!(5)), ...Array.from({ length: GROUP }, (_, n) => guard(text, `u${i}`, n, node[`u${i}`]!(n)))])
+      const guards = groups.flatMap((_, i) => [guard(mod, text, `t${i}`, 5, node[`t${i}`]!(5)), ...Array.from({ length: GROUP }, (_, n) => guard(mod, text, `u${i}`, n, node[`u${i}`]!(n)))])
       const outcome = await lean(probe(mod, text, guards), { name: "WordsAsTypes", runTimeoutMs: 600000 })
       expect(outcome.output).not.toContain("error")
       expect(outcome.status).toBe(0)

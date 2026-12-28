@@ -14,8 +14,8 @@ const OWN = ["support/value-printer.ts", "value-printer.test.ts", "value-printer
  * that takes every failure for one. A word in a table (`lean: "none"` beside `js: null`) is left out on purpose: a person wrote
  * it for that one value. */
 const PRINTS = [
-  // `JsNum.int ${v}`, `.int ${v}` and `"JsNum.int (" + v`.
-  /\.int \(?\$\{|JsNum\.int \(?["'`] ?\+/,
+  // `JsNum.int ${v}`, `.int ${v}` and `"JsNum.int (" + v`. A `TslValue.int` is written of a value that the codec has encoded, digits and all.
+  /(?<!TslValue)\.int \(?\$\{|JsNum\.int \(?["'`] ?\+/,
   /(?:JsNum)?\.(?:nan|frac|posInf|negInf)["`]/,
   /(?:ofUtf16|ofString) \(?\$\{|ofUnits \(?#\[\$\{|(?:ofUtf16|ofString) \(?["'`] ?\+/,
   // `none` as an answer, in a ternary before or after the colon, or in an object that is returned.

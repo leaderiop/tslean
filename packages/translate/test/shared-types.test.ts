@@ -3,7 +3,6 @@ import { SCHEMA_VERSION, SHARED_TYPE_MIN, decodeTsirModule, sharedTypeName, toCa
 import type { TsirModule, TsirType, TslValue } from "@ts-lean/tsir"
 import { codecView, leanDecoder, leanEncoder } from "../src/codec.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
-import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { typeText, typeTextKey } from "../src/shapes.ts"
 import { holdsVoid } from "../src/void-values.ts"
@@ -13,6 +12,7 @@ import * as input from "./fixtures/shared-types/input.ts"
 import { HEADER, declaredAs, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
+import { ENDS, NotOfItsType, endGuard, leanTerm, numberTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -35,38 +35,20 @@ const shapesOf = (...modules: readonly TsirModule[]): string => {
 const paramOf = (mod: TsirModule, name: string, i = 0): TsirType => mod.functions.find((f) => f.name === name)!.params[i]!.type
 const NAMED = /\b(?:Tuple|Function)_\d+_[0-9a-f]{8}\b/g
 
-const CLAIM_FAILS = Symbol("the claim is false")
-/** The Lean term of a value at a TSIR type; a value that is not of the type makes the claim false. */
-function term(v: unknown, type: TsirType, mod: TsirModule, names: LeanNames): string {
-  const at = (x: unknown, t: TsirType): string => term(x, t, mod, names)
-  if (type.k === "option") return v === undefined ? "none" : `(some ${at(v, type.some)})`
-  if (type.k === "array") return `[${(v as readonly unknown[]).map((x) => at(x, type.elem)).join(", ")}]`
-  if (type.k === "tuple") return `(${type.elems.map((t, i) => at((v as readonly unknown[])[i], t)).join(", ")})`
-  const decl = type.k === "ref" ? mod.types.find((t) => t.id === type.decl) : undefined
-  if (decl?.k === "record") return `({ ${decl.fields.map((f) => `${f.name} := ${f.optional && (v as Record<string, unknown>)[f.name] === undefined ? "none" : `${f.optional ? "(some " : ""}${at((v as Record<string, unknown>)[f.name], f.type)}${f.optional ? ")" : ""}`}`).join(", ")} } : ${names.ref(decl.id, "record")})`
-  if (type.k === "num" && typeof v !== "number") throw CLAIM_FAILS
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "boolean") return String(v)
-  if (typeof v === "number") return `(TsLean.JsNum.int (${v}))`
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 type Row = readonly [name: keyof typeof input | keyof typeof claims, ...args: readonly unknown[]]
 /** The `#guard` that a function answers as Node does. Where a predicate lies, Node goes on with a value that is not of its type, and the
  * model fails: `lie`. */
 function guard(mod: TsirModule, text: string, [name, ...args]: Row, lie = false): string {
-  const names = leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT)
   const f = mod.functions.find((x) => x.name === name)!
   const errors = /^def \w+ \{ε/.test(textOf(text, name)) ? "(ε := Empty) " : ""
-  const run = `(${name} ${errors}${f.params.map((p, i) => term(args[i], p.type, mod, names)).join(" ")}).run`
+  const call = `${name} ${errors}${f.params.map((p, i) => leanTerm(args[i], p.type, mod)).join(" ")}`
   const node: unknown = ({ ...input, ...claims }[name] as (...xs: readonly unknown[]) => unknown)(...args)
-  let arm: string | undefined
   try {
-    arm = lie ? undefined : `| some (.ok v) => v == ${term(node, f.result, mod, names)}`
+    if (!lie) return resultGuard(call, node, f.result, mod)
   } catch (error) {
-    if (error !== CLAIM_FAILS) throw error
+    if (!(error instanceof NotOfItsType)) throw error
   }
-  return `#guard (match ${run} with ${arm ?? "| some (.error (.model .unsupported)) => true"} | _ => false)`
+  return endGuard(call, ENDS.modelFails("unsupported"))
 }
 
 /** A tree of pairs with a leaf made of its place, so each part is another value. */
@@ -117,7 +99,7 @@ def step (n : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue TsLean.JsNum := Ts
 def twice : (TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.JsNum) → TsLean.JsResult TsLean.TslValue (TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.JsNum) :=
   fun s => pure fun n => do s (← s n)
 #guard (match (liftTwiceAndStep (fun g => pure g) (fun t => pure fun s => do t (← t s)) twice step (TsLean.JsNum.int 3)).run with
-  | some (.ok v) => v == TsLean.JsNum.int ${input.liftTwiceAndStep((g) => g, four, twice, (n) => n + 1, 3)} | _ => false)
+  | some (.ok v) => v == ${numberTerm(input.liftTwiceAndStep((g) => g, four, twice, (n) => n + 1, 3))} | _ => false)
 `
 
 /** The instances of a type with a name are those of what it stands for, and the same scripts prove the same of both sides of the edge. */

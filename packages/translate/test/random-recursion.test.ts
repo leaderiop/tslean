@@ -9,6 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { RANDOM_PRELUDE, randomFunctions } from "./support/random-recursion.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-P6-358: what `monotone.ts` accepts is what Lean accepts, on random recursive functions that hold themselves in a variable. In both
  * directions: every function that is emitted is defined by the real Lean compiler and answers as Node does, and Lean rejects every
@@ -29,7 +30,6 @@ const SEED = 358
 const COUNT = 120
 const ARGS = [0, 1, 2, 3] as const
 const FILE = "gen/input.ts"
-const THROWS = Symbol("throws")
 
 /** The functions that are refused, by the use that is no call. */
 const REFUSED: Readonly<Record<string, readonly string[]>> = {
@@ -72,14 +72,15 @@ describe("random recursive functions that hold themselves (T-P6-358)", () => {
     const text = Object.values(translate([module]).files).join("\n")
     const rows = names.flatMap((name) =>
       ARGS.map((n) => {
-        const call = `${name} ${new RegExp(`\\bdef ${name} \\{ε`).test(text) ? "(ε := Empty) " : ""}(TsLean.JsNum.int ${n})`
-        let answer: number | typeof THROWS
+        const call = `${name} ${new RegExp(`\\bdef ${name} \\{ε`).test(text) ? "(ε := Empty) " : ""}${numberTerm(n)}`
+        const { result, throws } = module.functions.find((f) => f.name === name)!
+        let answer: number
         try {
           answer = node[name]!(n)
-        } catch {
-          answer = THROWS
+        } catch (thrown) {
+          return throwGuard(call, thrown, throws, module)
         }
-        return `#guard (match (${call}).run with ${answer === THROWS ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == TsLean.JsNum.int (${String(answer)})`} | _ => false)`
+        return resultGuard(call, answer, result, module)
       }),
     )
     const outcome = await lean(probe(rows), { name: "RandomRecursion", runTimeoutMs: 400000 })

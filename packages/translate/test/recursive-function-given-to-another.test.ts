@@ -10,6 +10,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, numberTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -85,7 +86,13 @@ const REFUSED: Readonly<Record<string, string>> = {
   testedFirst: "it is held by a variable that is assigned",
 }
 
-const THROWS = Symbol("throws")
+/** What Node threw. */
+class Thrown {
+  readonly value: unknown
+  constructor(value: unknown) {
+    this.value = value
+  }
+}
 const fixture = async (): Promise<readonly TsirModule[]> => {
   const { modules } = (await recorded(`${DIR}/tsconfig.json`)).program
   return FILES.map((file) => modules.find((m) => m.path === `${DIR}/${file}`)!)
@@ -98,10 +105,12 @@ const emitted = (modules: readonly TsirModule[]): string => {
 const probe = (modules: readonly TsirModule[], text: string, guards: readonly string[]): string =>
   `${HEADER(modules)}\n${text}\nopen ${namespacePrefix(`${DIR}/input.ts`, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
 
-function guard(text: string, name: string, arg: number, node: unknown): string {
-  const errors = new RegExp(`\\bdef ${name} \\{ε`).test(text) ? "(ε := Empty) " : ""
-  const value = typeof node === "number" ? `TsLean.JsNum.int (${node})` : `TsLean.JsString.ofUtf16 ${JSON.stringify(node)}`
-  return `#guard (match (${name} ${errors}(TsLean.JsNum.int (${arg}))).run with ${node === THROWS ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == ${value}`} | _ => false)`
+const callOf = (text: string, name: string, arg: number): string => `${name} ${new RegExp(`\\bdef ${name} \\{ε`).test(text) ? "(ε := Empty) " : ""}${numberTerm(arg)}`
+/** `modules`: the one of the function, by `file`. */
+function guard(modules: readonly TsirModule[], text: string, name: string, arg: number, node: unknown, file: (typeof FILES)[number] = "input.ts"): string {
+  const mod = modules.find((m) => m.path === `${DIR}/${file}`)!
+  const { result, throws } = mod.functions.find((f) => f.name === name)!
+  return node instanceof Thrown ? throwGuard(callOf(text, name, arg), node.value, throws, mod) : resultGuard(callOf(text, name, arg), node, result, mod)
 }
 
 describe("a recursive function given to another function (T-P6-358)", () => {
@@ -111,18 +120,18 @@ describe("a recursive function given to another function (T-P6-358)", () => {
     const answers = ROWS.map(([name, arg]) => {
       try {
         return node[name]!(arg)
-      } catch {
-        return THROWS
+      } catch (thrown) {
+        return new Thrown(thrown)
       }
     })
     expect(Object.keys(node).filter((name) => !ROWS.some(([row]) => row === name))).toEqual([])
-    expect(answers.filter((a) => a === THROWS)).toHaveLength(14)
+    expect(answers.filter((a) => a instanceof Thrown)).toHaveLength(14)
     const text = emitted(modules)
-    const outcome = await lean(probe(modules, text, ROWS.map(([name, arg], i) => guard(text, name, arg, answers[i]))), { name: "RecursiveGiven", runTimeoutMs: 400000 })
+    const outcome = await lean(probe(modules, text, ROWS.map(([name, arg], i) => guard(modules, text, name, arg, answers[i]))), { name: "RecursiveGiven", runTimeoutMs: 400000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
     // The guards tell the answers apart.
-    const control = await lean(probe(modules, text, [guard(text, "down", 3, node["down"]!(2)), guard(text, "down", 3, 3)]), { name: "RecursiveGivenControl", runTimeoutMs: 400000 })
+    const control = await lean(probe(modules, text, [guard(modules, text, "down", 3, node["down"]!(2)), guard(modules, text, "down", 3, 3)]), { name: "RecursiveGivenControl", runTimeoutMs: 400000 })
     expect(control.output.match(/did not evaluate to `true`/g)).toHaveLength(1)
   })
 
@@ -133,11 +142,11 @@ describe("a recursive function given to another function (T-P6-358)", () => {
     const rows = Object.entries(node).flatMap(([name, f]) => {
       expect(text).toContain(`def ${name} `)
       return [0, 1, 2, 3].map((n) => {
-        if (n < 2) return guard(text, name, n, f(n))
+        if (n < 2) return guard(modules, text, name, n, f(n), "failing.ts")
         // In Node a `TypeError`, which `assertedCaught` answers itself. The model has no value for either.
         if (name === "assertedCaught") expect(f(n)).toBe(n * 2)
         else expect(() => f(n)).toThrow(TypeError)
-        return `#guard (match (${name} ${new RegExp(`\\bdef ${name} \\{ε`).test(text) ? "(ε := Empty) " : ""}(TsLean.JsNum.int ${n})).run with | some (.error (.model _)) => true | _ => false)`
+        return endGuard(callOf(text, name, n), ENDS.modelFails())
       })
     })
     const outcome = await lean(`${probe(modules, text, []).replace(/open [^\n]*Input\n/, (line) => line.replace("Input", "Failing"))}${rows.join("\n")}\n`, { name: "RecursiveFailing", runTimeoutMs: 400000 })
