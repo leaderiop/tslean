@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { greenFiles, judgeByTests, runApart, STEP_LANES } from "../scripts/lib/step-lanes.mjs"
+import { endRunning, greenFiles, judgeByTests, runApart, STEP_LANES } from "../scripts/lib/step-lanes.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 let dir: string
@@ -49,14 +49,13 @@ describe("a step in a process of its own", () => {
 
   it("when the check ends, what the step started ends too", async () => {
     const pid = path.join(dir, "pid")
-    let end = () => {}
-    const running = runApart(module("s.mjs", `const run = () => { spawnSync("sh", ["-c", 'echo $$ > "$0.new"; mv "$0.new" "$0"; exec sleep 60', ${JSON.stringify(pid)}]); return 0 }`), { onChild: (kill) => (end = kill) })
+    const running = runApart(module("s.mjs", `const run = () => { spawnSync("sh", ["-c", 'echo $$ > "$0.new"; mv "$0.new" "$0"; exec sleep 60', ${JSON.stringify(pid)}]); return 0 }`))
     while (!existsSync(pid)) await new Promise((resolve) => setTimeout(resolve, 10))
-    end()
+    endRunning()
     expect(await running).toMatchObject({ status: 128, returned: undefined })
     const state = () => { try { return readFileSync(`/proc/${readFileSync(pid, "utf8").trim()}/stat`, "utf8").replace(/^.*\) (.).*$/s, "$1") } catch { return "gone" } }
     await expect.poll(state).toMatch(/^(?:gone|Z)$/)
-    end() // It has ended: nothing happens.
+    endRunning() // It has ended: nothing happens.
   })
 })
 
@@ -69,6 +68,10 @@ describe("a step that the tests judge", () => {
     expect(judge({ reused: new Map([[FILE, counts(2)]]) })).toBeNull()
     expect(judge({ alone: new Map([[FILE, counts(2)]]) })).toBeNull()
     expect(judge({ results: new Map([[FILE, { green: true, counts: counts(2) }]]) })).toBeNull()
+  })
+  it("is red when no test of the file ran, whatever found it green", () => {
+    const none = new Map([[FILE, counts(0, 0, 9)]])
+    for (const given of [{ reused: none }, { alone: none }, { flakes: true, results: new Map([[FILE, { green: false, counts: counts(0, 0, 9) }]]) }]) expect(judge(given)).toContain("did not find")
   })
   it("is red when the file was red, was not there, or had no test that ran", () => {
     for (const results of [new Map(), new Map([[FILE, { green: false, counts: counts(9, 1) }]]), new Map([[FILE, { green: true, counts: counts(0, 0, 9) }]]), new Map([["tests/other.test.ts", { green: true, counts: counts(2) }]])]) {

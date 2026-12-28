@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, 
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { canSpoil, DECLARED, declaredList } from "../scripts/lib/declared-inputs.mjs"
-import { readRecord, worktree } from "../scripts/lib/test-record.mjs"
+import { readRecord, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
 import { commit, DATA, environment, GIT, LEAF, linux, out, pathWithTools, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /**
@@ -88,6 +88,15 @@ describe.runIf(linux)("a reason that is waived", () => {
     const how = at(DATA, { waives, clock: true })
     expect(shape(await start(how)).alone).toEqual([DATA])
     expect(shape(await start(how))).toEqual({ vitest: [], reused: [DATA], alone: [] })
+  })
+
+  it("a skipped test is never waived: the file runs at every check", async () => {
+    test(DATA, '  fs.readFileSync("/proc/loadavg")\n  expect(1).toBe(1)\n})\nit.skipIf(true)("s", () => {')
+    const how = at(DATA, { waives: ["reads how busy the machine is (/proc/loadavg)"] })
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [DATA] })
+    expect(shape(await start(how))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining(SKIPPED) })
+    for (const [file, how] of Object.entries(DECLARED)) expect("waives" in how ? how.waives : [], file).not.toContain(SKIPPED)
   })
 
   it("waives no other one", async () => {

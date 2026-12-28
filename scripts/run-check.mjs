@@ -88,7 +88,7 @@ import { describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles,
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
-import { greenFiles, judgeByTests, runApart, STEP_LANES } from "./lib/step-lanes.mjs"
+import { endRunning, greenFiles, judgeByTests, runApart, STEP_LANES, tracked } from "./lib/step-lanes.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory, testFiles } from "./lib/test-record.mjs"
@@ -324,6 +324,7 @@ function finish(code) {
     code = OUT_OF_MEMORY
   }
   printSummary()
+  endRunning() // before the cleanups, which remove its folder and give the slot back
   for (const cleanup of cleanups.splice(0).reverse()) {
     try {
       cleanup()
@@ -369,7 +370,7 @@ async function mustPass(name, work) {
 function spawnChild(cmd, args, { capture = false } = {}) {
   return new Promise((resolve) => {
     const chunks = []
-    const child = spawn(cmd, args, { stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit", env: process.env })
+    const child = tracked(spawn(cmd, args, { stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit", env: process.env }))
     if (capture) {
       child.stdout.on("data", (chunk) => chunks.push(chunk))
       child.stderr.on("data", (chunk) => chunks.push(chunk))
@@ -423,7 +424,7 @@ async function runCheckStep(step, { reuse = true, apart = false } = {}) {
   const harm = harmSince()
   const status = await timed(name, async () => {
     if (!apart) return (returned = await step.run())
-    const ended = await runApart(step.path, { onChild: (end) => cleanups.push(end) })
+    const ended = await runApart(step.path)
     console.log(`> check-step ${step.file}: ${step.title}`)
     // Waited for: a red step ends the check at once.
     await new Promise((resolve) => process.stdout.write(ended.output, resolve))
@@ -590,7 +591,7 @@ function runVitestCaptured(args) {
     let text = ""
     // Not through pnpm: that asks its registry once a day whether there is a newer pnpm. What it puts before the PATH the tests may need.
     const env = { ...process.env, PATH: `${path.join(ROOT, "node_modules/.bin")}:${process.env.PATH}` }
-    const child = spawn(path.join(ROOT, "node_modules/.bin/vitest"), args.slice(1), { stdio: ["ignore", "pipe", "pipe"], env })
+    const child = tracked(spawn(path.join(ROOT, "node_modules/.bin/vitest"), args.slice(1), { stdio: ["ignore", "pipe", "pipe"], env }))
     // The echo caps each line at ECHO_LINE_MAX characters (scripts/lib/line-cap.mjs: a 2 MB line stalled the GitHub
     // log pipeline for an hour, T-P4-22); `text` (the unhandled-error scan) and the JSON report stay whole.
     const echoes = [lineCapper((line) => process.stdout.write(line)), lineCapper((line) => process.stderr.write(line))]

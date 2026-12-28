@@ -94,6 +94,8 @@ export function settingsText(text, file) {
 
 /** What is at a path: `-` nothing, `d` a folder, else the content (and whether it can be started); of a link, its text and what is there. */
 const ABSENT = "-"
+/** No declaration may waive it. */
+export const SKIPPED = "a test was skipped"
 const FOLDER = "d"
 const blob = (content) => createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex")
 
@@ -493,7 +495,8 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
   for (const { list, looks, lists } of records) {
     const key = keyOf({ file, looks, lists })
     const record = readWhole(path.join(folderOf(dir, file), `${list}.${key}.json`))
-    if (record !== null && record.file === file && record.key === key && current(record, now)) return { record: { ...record, looks, lists }, known: records[0] }
+    // A copy of these tools from before the rule on skipped tests may have written it.
+    if (record !== null && record.file === file && record.key === key && record.counts?.skipped === 0 && current(record, now)) return { record: { ...record, looks, lists }, known: records[0] }
   }
   const [newest] = records
   if (newest === undefined) return {}
@@ -736,6 +739,8 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     dated,
     log.none,
     run.retried > 0 ? "a test was green only at a later try" : null,
+    // Why it was skipped may be an answer that is no input, such as a service of the machine that did not reply in time.
+    run.counts.skipped > 0 ? SKIPPED : null,
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)

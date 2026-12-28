@@ -198,6 +198,37 @@ describe("scripts/lib/memory-scope.mjs", () => {
   })
 })
 
+describe("a package suite (T-P6-444)", () => {
+  it.skipIf(!HAS_SYSTEMD)("that dies of its memory in a scope after a green summary has no record, and one that lives has", async () => {
+    const root = path.join(dir, "tree")
+    const bin = path.join(dir, "elan/bin")
+    const put = (file: string, text: string, mode = 0o644) => {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, text, { mode })
+    }
+    put(path.join(root, "packages/demo/a.ts"), "export const a = 1\n")
+    put(path.join(root, "pnpm-lock.yaml"), "lock\n")
+    put(path.join(root, ".gitignore"), "node_modules/\n.tmp/\n")
+    put(path.join(root, "node_modules/.pnpm/lock.yaml"), "lock\n")
+    for (const name of ["node", "lake", "z3"]) put(path.join(bin, name), "#!/bin/sh\necho version 1\n", 0o755)
+    put(path.join(bin, "npx"), `#!/bin/sh\nprintf ' Test Files  1 passed (1)\\n      Tests  7 passed (7)\\n'\n[ -e "${dir}/calm" ] || "${process.execPath}" -e '${EATS}'\nexit 0\n`, 0o755)
+    const git = (...args: string[]) => expect(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root, timeout: 60_000, killSignal: "SIGKILL" }).status).toBe(0)
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "x")
+    const suite = async () => {
+      const one = run(["npx", "vitest", "run", "packages/demo"], { PATH: `${bin}:${process.env.PATH}`, HOME: dir, ELAN_HOME: path.join(dir, "elan"), XDG_CACHE_HOME: path.join(dir, "cache"), TMPDIR: path.join(root, ".tmp"), GITHUB_ACTIONS: "" }, { cwd: root })
+      return { code: await one.ended, out: one.out() }
+    }
+    const dead = await suite()
+    expect(dead).toMatchObject({ code: 137, out: expect.stringContaining("heavy: RED, ended for its memory") })
+    expect(dead.out).not.toMatch(/RECORDED|no scope of systemd here/)
+    writeFileSync(path.join(dir, "calm"), "")
+    expect((await suite()).out).toContain("RECORDED")
+    expect((await suite()).out).toContain("REUSED")
+  })
+})
+
 describe("a check nobody put into a scope", () => {
   it.skipIf(!HAS_SYSTEMD)("enters one, outlives the process the kernel ends in it, and knows of it", () => {
     mkdirSync(path.join(dir, "x"))

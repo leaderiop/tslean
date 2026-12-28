@@ -712,12 +712,12 @@ describe("the steps that declare their inputs", () => {
       .flatMap((entry) => (statSync(entry).isDirectory() ? globSync("**/*.{ts,mjs}", { cwd: entry, exclude: (f) => f.includes("node_modules") }).map((f) => path.join(entry, f)) : [entry]))
       .filter((file) => /\.(?:ts|mjs)$/.test(file) && /^(?:scripts|packages|src)\//.test(path.relative(ROOT, file)) && !file.includes("node_modules"))
   const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g
-  it.each(DECLARING)("%s: every declared path exists, and what the declared code imports is declared", async (name) => {
+  it.each(DECLARING)("%s: every declared path exists, and what the declared code imports is declared", async (name, context) => {
     const step = await load(name)
     let inputs = step.inputs as Declared
     if (typeof step.inputs === "function") {
       // Without a checkout of the other repository there is nothing to state: the step skips.
-      if (!existsSync(process.env.QADI_ROOT ?? path.join(ROOT, "../qadi"))) return
+      if (!existsSync(process.env.QADI_ROOT ?? path.join(ROOT, "../qadi"))) return context.skip("there is no checkout of qadi here")
       inputs = step.inputs({ root: ROOT, env: process.env })
     }
     const missing = inputs.files.filter((pattern) => globSync(pattern).length === 0)

@@ -5,7 +5,7 @@ import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
-  sharedPart, staticImports, testFiles, worktree, writeRecord,
+  sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 
 /**
@@ -604,9 +604,9 @@ describe("records", () => {
       const tree = worktree(root)
       return { tree, keyOf: keyMaker(tree, "s") }
     }
-    const keep = (looks: string[], commit: string, endedAt: number) => {
+    const keep = (looks: string[], commit: string, endedAt: number, counts: object | undefined = { passed: 1, failed: 0, skipped: 0 }) => {
       const { tree, keyOf } = now()
-      writeRecord(store, { file, looks, lists: [], commit, endedAt, none: null, self: tree.state(file), key: keyOf({ file, looks, lists: [] }) })
+      writeRecord(store, { file, counts, looks, lists: [], commit, endedAt, none: null, self: tree.state(file), key: keyOf({ file, looks, lists: [] }) })
     }
     const found = (at = 5) => {
       const { tree, keyOf } = now()
@@ -623,6 +623,11 @@ describe("records", () => {
     expect(found().record).toMatchObject({ commit: "three" })
     put("y", "2\n")
     expect(found().record, "the list without y still holds").toMatchObject({ commit: "two" })
+    for (const counts of [{ passed: 1, failed: 0, skipped: 1 }, { passed: 1, failed: 0 }]) {
+      keep(["x"], "older tools", 4, counts)
+      expect(found(), "a test was skipped, or nobody says").toEqual({ known: expect.objectContaining({ commit: "older tools" }) })
+    }
+    keep(["x"], "two", 2)
     put("x", "1\n")
     expect(found().record, "a change that is taken back").toMatchObject({ commit: "one" })
     expect(found(MAX_AGE_MS + 2)).not.toHaveProperty("record")
@@ -656,7 +661,7 @@ describe("records", () => {
     expect(found().none).toBe("asks git")
     put(file, "b\n")
     expect(found().none).toBeUndefined()
-    writeRecord(store, { file, looks: [file, "x"], lists: [], endedAt: 1, none: null, self: "", key: keyMaker(worktree(root), "s")({ file, looks: [file, "x"], lists: [] }) })
+    writeRecord(store, { file, looks: [file, "x"], lists: [], counts: { passed: 1, failed: 0, skipped: 0 }, endedAt: 1, none: null, self: "", key: keyMaker(worktree(root), "s")({ file, looks: [file, "x"], lists: [] }) })
     writeRecord(store, { file, looks: [file], lists: [], endedAt: 3, none: "asks git", self: worktree(root).state(file), key: null })
     expect(found().record).toMatchObject({ endedAt: 1 })
   })
@@ -784,6 +789,11 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   ])("no key for a test that depends on %s", async (_, body, reason) => {
     test("no-key", body)
     expect(await measured("tests/no-key.test.ts")).toMatchObject({ none: reason, key: null })
+  })
+
+  it("no key for a green file with a test that was skipped", async () => {
+    test("part", '  expect(1).toBe(1)\n})\nit.skipIf(true)("s", () => {')
+    expect(await measured("tests/part.test.ts")).toMatchObject({ counts: { passed: 1, skipped: 1 }, none: SKIPPED, key: null })
   })
 
   it("a folder that was only asked about may change while the test runs", async () => {

@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import { greenCounts, isPackageSuite, MAX_AGE_MS, readRecord, recordDirectory, suiteKey, writeRecord } from "../scripts/lib/suite-record.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
-import { useUserSystemd } from "./support/user-systemd.ts"
 
 useCompileCache()
 
@@ -26,7 +25,6 @@ let dir: string
 let root: string
 let bin: string
 const children: ChildProcess[] = []
-const HAS_SYSTEMD = useUserSystemd()
 
 const put = (file: string, text: string, mode = 0o644) => {
   mkdirSync(path.dirname(file), { recursive: true })
@@ -99,6 +97,7 @@ const environment = (extra: Record<string, string | undefined> = {}): Record<str
   TSL_HEAVY_MAX_LOAD: "1000000",
   TSL_HEAVY_SETTLE_MS: "0",
   TSL_HEAVY_POLL_MS: "50",
+  TSL_HEAVY_NO_SCOPE: "1",
   ...extra,
 })
 const heavy = (args: string[], extra: Record<string, string | undefined> = {}, cwd = root) => {
@@ -322,16 +321,16 @@ describe("heavy.mjs --kind suite: a change makes it run, and a fault is found", 
 })
 
 describe("heavy.mjs --kind suite: what is not recorded", () => {
-  it.each([["the user's systemd", ""], ["the watch", "1"]])("a run that dies of its memory after a green summary, with %s (T-P6-444)", (_title, noScope) => {
+  // With the user's systemd: tests/memory-scope.test.ts. This file asks nothing of it, so that it can have a record.
+  it("a run that dies of its memory after a green summary (T-P6-444)", () => {
     const eats = "const all = []; const more = () => { all.push(Buffer.alloc(5e7, 1)); if (all.length < 60) setTimeout(more, 10) }; more()"
     put(path.join(bin, "npx"), `#!/bin/sh\necho "$*" >> "${dir}/runs"\ncat "${dir}/summary"\n[ -e "${dir}/calm" ] || "${process.execPath}" -e '${eats}'\nexit 0\n`, 0o755)
-    const session = { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS }
-    const limited = () => suite({ ...session, TSL_HEAVY_MEMORY_LIMIT: "0.4", TSL_HEAVY_NO_SCOPE: noScope })
+    const limited = () => suite({ TSL_HEAVY_MEMORY_LIMIT: "0.4" })
     for (const count of [1, 2]) {
       const dead = limited()
       expect([dead.status, dead.stdout]).toEqual([137, SUMMARY])
       expect(dead.stderr).toContain("heavy: RED, ended for its memory")
-      expect(dead.stderr.includes("no scope of systemd here"), "the way the title says").toBe(!HAS_SYSTEMD || noScope === "1")
+      expect(dead.stderr).toContain("no scope of systemd here")
       expect(dead.stderr).not.toContain("RECORDED")
       expect(runs()).toBe(count)
     }

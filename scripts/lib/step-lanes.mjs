@@ -15,19 +15,31 @@ import { killTree } from "./memory-scope.mjs"
 
 export const STEP_LANES = ["beside-builds", "beside-tests"]
 
+const running = new Set()
+
+/** Notes a child of the check, so that `endRunning` finds it while it runs. */
+export function tracked(child) {
+  running.add(child)
+  child.on("close", () => running.delete(child))
+  child.on("error", () => running.delete(child))
+  return child
+}
+
+/** Ends every noted child with all that it started. Without it a red step would end the check, and what ran beside it would go on without the slot. */
+export function endRunning() {
+  for (const child of running) if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) killTree(child.pid)
+  running.clear()
+}
+
 /**
  * `run()` of the module at `file` in a process of its own, since it may block the one it is called in. Resolves to `{ returned, status, output }`:
  * `returned` is what `run()` gave when that is a number, else undefined; `status` is 0 when the step is green; `output` is all that it wrote.
- * `onChild` gets a function that ends the step with everything it started.
  */
-export async function runApart(file, { onChild = () => {} } = {}) {
+export async function runApart(file) {
   // Into a file: a program that throws loses what a pipe has not taken yet, and that is what says why. It also keeps the order of the two streams.
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-step-"))
   const written = openSync(path.join(dir, "output"), "a+")
-  const child = spawn(process.execPath, [path.join(import.meta.dirname, "step-child.mjs"), file], { stdio: ["ignore", written, written, "pipe"], env: process.env })
-  onChild(() => {
-    if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) killTree(child.pid)
-  })
+  const child = tracked(spawn(process.execPath, [path.join(import.meta.dirname, "step-child.mjs"), file], { stdio: ["ignore", written, written, "pipe"], env: process.env }))
   let answer = ""
   child.stdio[3].on("data", (chunk) => (answer += chunk))
   try {
@@ -41,9 +53,9 @@ export async function runApart(file, { onChild = () => {} } = {}) {
   }
 }
 
-/** The test files that the tests of a full check found green: from a record, alone, or in vitest with a test that ran. `flakes`: every red one was green when it ran again alone. */
+/** The test files with a test that ran and that a full check found green: from a record, alone, or in vitest. `flakes`: every red one was green when it ran again alone. */
 export const greenFiles = ({ reused, alone, results, flakes = false }) =>
-  new Set([...reused.keys(), ...alone.keys(), ...[...results].filter(([, { green, counts }]) => (green || flakes) && counts.passed > 0).map(([file]) => file)])
+  new Set([...reused, ...alone, ...[...results].filter(([, { green }]) => green || flakes).map(([file, { counts }]) => [file, counts])].filter(([, { passed }]) => passed > 0).map(([file]) => file))
 
 /** Why a step with `judgedBy` is red after the tests, or null. An excluded file and one whose failure is known are not green. */
 export function judgeByTests(file, green, knownFailures) {

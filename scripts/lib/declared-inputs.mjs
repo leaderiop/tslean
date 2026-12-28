@@ -34,8 +34,6 @@ const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
 const LOAD = "reads how busy the machine is (/proc/stat)"
 const DISK = "asks how full a disk is"
-/** The manager of the user's services: a run gets a limit on its memory from it. */
-const SERVICES = ["bus", "systemd/private"].map((name) => `connects (unix:/run/user/${process.getuid?.()}/${name})`)
 /** The rows of a queue give it the load it reads, or accept each. */
 const QUEUE = [DISK, LOAD, "reads how busy the machine is (/proc/loadavg)", "reads how busy the machine is (/proc/pressure/memory)"]
 /** Where the checks and these tests make their folders. Git ignores it. */
@@ -57,8 +55,7 @@ export const DECLARED = {
   // The gate refuses a full disk before it starts: such a run is red, and leaves no record.
   ...Object.fromEntries(["gate", "gate-landed-before", "gate-main-moved", "gate-merge", "gate-together", "gate-together-made", "check-slots", "with-main-lock"].map((name) => [`tests/${name}.test.ts`, { waives: [DISK, LOAD] }])),
   "tests/heavy-guards.test.ts": { waives: QUEUE },
-  "tests/memory-scope.test.ts": { waives: [...QUEUE, ...SERVICES, SCRATCH_CHANGED] },
-  "tests/suite-record.test.ts": { waives: [...QUEUE, ...SERVICES], clock: true },
+  "tests/suite-record.test.ts": { waives: QUEUE, clock: true },
   "tests/load-flakes.test.ts": { reads: TOOLS },
   "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", ...QUEUE] },
   "tests/test-record.test.ts": { reads: TOOLS, clock: true },
