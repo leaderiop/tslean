@@ -3,27 +3,38 @@ id: T-P6-546
 title: "An import can name another file for the checker than for Node, and the report does not say so"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-a091
+claimed_at: 2026-12-28T19:51Z
 size: M
 priority: critical-path
 depends_on: [T-P6-542, T-P6-548]
 human_gate: null
 touches:
+  - "packages/front/src/node-file.ts"
+  - "packages/front/src/imported-files.ts"
   - "packages/front/src/project.ts"
-  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/diagnostics.ts"
   - "packages/front/src/compiler-options.ts"
-  - "packages/front/test/resolved-files.test.ts"
-  - "spec/components/007-ownership-tier1.md"
+  - "packages/front/src/adapters/node-resolve.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/front/test/node-file.test.ts"
+  - "packages/front/test/imported-files.test.ts"
+  - "packages/cli/test/counted-assumption-owner.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
-  - "packages/front/src/runtime-resolution.ts"
-  - "packages/front/test/runtime-resolution.test.ts"
+  - "spec/components/013-tsl-report.md"
   - "spec/subset/002-supported-subset-v1.md"
+  - "spec/changes/CCR-EL-546.md"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "tests/vitest-projects.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-546
 ---
 
 # T-P6-546 — An import can name another file for the checker than for Node
