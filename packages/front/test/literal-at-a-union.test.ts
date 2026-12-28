@@ -22,9 +22,9 @@ const spell = (e: TsirExpr): string => {
 
 describe("an object literal at a union (T-P6-462)", () => {
   const extracted = memoInTests(() => extractCached(`${DIR}/tsconfig.json`, ROOT))
-  const literalOf = async (name: string): Promise<string> => {
+  const literalOf = async (name: string, file = "input"): Promise<string> => {
     const { program } = await extracted()
-    const { body } = program.modules.find((m) => m.path === `${DIR}/input.ts`)!.functions.find((f) => f.name === name)!
+    const { body } = program.modules.find((m) => m.path === `${DIR}/${file}.ts`)!.functions.find((f) => f.name === name)!
     let found: string | undefined
     JSON.stringify(body, (_, value: unknown) => {
       const e = value as TsirExpr | null
@@ -48,6 +48,10 @@ describe("an object literal at a union (T-P6-462)", () => {
     everyRead: "? ShapeFull{...a k w text point on odd} : ShapePart{...a k text point on odd}",
   }))("%s is %s", async (name, literal) => {
     expect(await literalOf(name)).toBe(literal)
+  })
+
+  it("an argument that may be a list of such values too is one literal in each arm", async () => {
+    expect(await literalOf("besideLists", "argument")).toBe("? WW{...u kids k} : WV{...u kids k y}")
   })
 
   it("no assumption stands at two places", async () => {

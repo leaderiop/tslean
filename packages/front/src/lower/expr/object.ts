@@ -15,7 +15,7 @@ import { landsIf, landsThere, unknownPlaceOf } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, refuseType, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { literalAtUnion, literalRecordType, recordClassMemberProperty, updatedRecord } from "./object-type.ts"
+import { literalAtUnion, literalPlace, literalRecordType, recordClassMemberProperty, updatedRecord } from "./object-type.ts"
 import { checkMergeSource, spreadMayOverride } from "./spread-merge.ts"
 import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT, childOf } from "./syntax.ts"
 import { isTotalPure } from "./total-pure.ts"
@@ -171,7 +171,7 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   }
   const { typed, demanded } = literalRecordType(ctx, node, sources)
   if (demanded === undefined) {
-    const at = "type" in typed ? typed.type : contextualType(ctx, node)
+    const at = "type" in typed ? typed.type : literalPlace(ctx, node)
     const present = at === undefined ? undefined : presentType(ctx, at)
     const union = present?.k === "ref" ? declarations(ctx.types).get(present.decl) : undefined
     if (present !== undefined && union?.k === "union") {

@@ -31,8 +31,11 @@ export function literalRecordType(ctx: LowerContext, node: Node, sources: readon
   const typed = typeAt(ctx, node)
   const landed = holdsLanded(writtenValues(sources))
   const built = "type" in typed && typed.type.k === "ref" && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
-  return { typed, demanded: built ? undefined : demandedRecord(ctx, contextualType(ctx, node) ?? besideLists(ctx, node), sources) }
+  return { typed, demanded: built ? undefined : demandedRecord(ctx, literalPlace(ctx, node), sources) }
 }
+
+/** The type that the position of an object literal demands of it. */
+export const literalPlace = (ctx: LowerContext, node: Node): TsirType | undefined => contextualType(ctx, node) ?? besideLists(ctx, node)
 
 /** The type the position of an object literal demands where it takes a list of such values too, which the literal is not (`T |
  * ConcatArray<T>` of `concat`, T-P6-386): `T`, when it has a TSIR type. */
