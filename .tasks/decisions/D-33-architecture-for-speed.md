@@ -77,6 +77,8 @@ Of 32 threads, 25.3 were busy, 20.7 of them ours: the TypeScript checker 8.8 (ab
 | Tests of one task's own change, first answer | not measured yet | under 10 s |
 | Finished tasks per day | 75 on the best day | as high as the freed processor allows; measured, not promised |
 
+**Beside the table, 2026-12-29: a check that reuses nothing** (the daily one, 9c71f40be). Its test part took 2,563 s, 43 min, for 1,076 files and 30,081 tests, at a load of 55 to 65 from other runs. The files took 17,829 s together, 4 % less than the 18,630 s expected from their records; that is 7.0 files at a time on average, of 8. It is no middle change and has no row above: it says what a check costs when no record counts.
+
 The first three are waiting time and can fall ten times. One task from claim to merge cannot through tools alone: 52 % of an agent's time is thinking, so with every wait at zero it is 1.9 times faster. Affected tests, recorded TSIR and the stress lane reach 33 % in the replay, not 10 %. The rest has to come from the open checker, smaller front-end layers and cheaper tests; if the measure shows a gap, the slowest remaining cause gets a task of its own.
 
 The rule of this decision stays: no test is removed or weakened to reach a number.
