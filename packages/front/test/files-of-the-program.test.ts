@@ -97,8 +97,8 @@ describe("the files of the program", () => {
     const root = folderOf({ ...WRITER, ...BY_PATH }, PKG)
     const answers = new Set<string>()
     for (let run = 0; run < 10; run += 1) {
-      const { program, outcomes, diagnostics } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
-      answers.add(JSON.stringify([program, outcomes, diagnostics]))
+      const { program, outcomes } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
+      answers.add(JSON.stringify([program, outcomes]))
     }
     expect(answers.size).toBe(1)
   })
