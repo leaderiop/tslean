@@ -3,7 +3,7 @@ id: T-P6-558
 title: "A gate that ran nothing says so, with an exit code that is not green"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T19:46Z
 size: S
@@ -47,3 +47,17 @@ Nobody, and no script, takes a run of the gate that judged nothing for a green o
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T19:58Z · obj-O2 · claimed → review
+- Did: branch `tsl/T-P6-558-nothing-ran-is-not-green`, 6dc16fef9 (two commits on d4b8bf728, the head of T-P6-551). `gate.mjs --only <check>` says that nothing ran and why, and exits 4; a name that does not exist exits 2 and gives the names; `--only` beside `--merge`, `--list`, `--wait` or `--stress` exits 2, so it never merges. `gate-together.mjs` does not take 4 for red. `affected-tests.mjs --run` exits 4 when no test file is asked for.
+- Also: `affected-tests.mjs` runs tests/vitest-projects.test.ts for every changed test or script. T-P6-551 itself lacked its line in `SPAWNING_TESTS`, and only the gate saw it.
+- Acceptance: tests/gate, gate-table, affected-tests, vitest-projects → 68 passed; tests/gate-together → 33 passed; tsc 0. Before the second commit: `affected-tests.mjs --run --all` on this change → exit 0, 0 unexpected failures (three known rows of ../qadi)
+- Tree: ee4ddb38042bbd36ef39fb7ef83d912422210ac0; base d4b8bf728
+- Baseline-only: no
+- Probes: the two rows in tests/gate.test.ts are red without the change; the row for vitest-projects is red without its line
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commits above; full check deferred (§9.2)
+- Deviations: none
+- Open: the other commands were tried with nothing to do (heavy.mjs, gate-together.mjs, run-check.mjs --step and --tests-only, hand-mutants, compare-outputs): each says so and exits 2 or 3.
+- Next: lands after T-P6-551. T-P6-494 changes gate.mjs too; a trial merge with its gate has no conflict in the files of this task.
