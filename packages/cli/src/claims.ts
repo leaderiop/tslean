@@ -330,11 +330,27 @@ export const NOT_COMPARED_BOUNDARY = "not-compared"
  * `deps`: what each declaration calls. A comparison that ran a declaration of a module that changed since (`isStale`), itself or
  * something it calls, was of another program: it counts for nothing. */
 export function notComparedDeclarations(functions: Iterable<string>, compared: Iterable<string>, deps: ReadonlyMap<string, readonly string[]>, isStale: (id: string) => boolean): ReadonlySet<string> {
+  const reached = comparedThrough(compared, deps, isStale)
+  return new Set([...functions].filter((id) => !reached.has(id)))
+}
+
+/** Every declaration that a comparison with Node reached, with the compared one through which it did: itself, where it was compared. */
+export function comparedThrough(compared: Iterable<string>, deps: ReadonlyMap<string, readonly string[]>, isStale: (id: string) => boolean): ReadonlyMap<string, string> {
   const callers = new Map<string, string[]>()
   for (const [id, uses] of deps) for (const used of uses) callers.set(used, [...(callers.get(used) ?? []), id])
   const old = closure([...deps.keys(), ...callers.keys()].filter(isStale), callers)
-  const reached = closure([...compared].filter((id) => !isStale(id) && !old.has(id)), deps)
-  return new Set([...functions].filter((id) => !reached.has(id)))
+  const direct = [...compared].filter((id) => !isStale(id) && !old.has(id)).sort(byString)
+  const through = new Map(direct.map((id) => [id, id]))
+  for (const id of direct) {
+    const stack = [...(deps.get(id) ?? [])]
+    while (stack.length > 0) {
+      const next = stack.pop()!
+      if (through.has(next)) continue
+      through.set(next, id)
+      pushAll(stack, deps.get(next) ?? [])
+    }
+  }
+  return through
 }
 
 /** What `from` reaches along `edges`, itself included. */

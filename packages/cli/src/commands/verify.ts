@@ -9,8 +9,12 @@ import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, COMPILED_BEFORE_ID, COMPILED_BEFORE_KIND, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, judgeTheorem, notComparedDeclarations } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, COMPILED_BEFORE_ID, COMPILED_BEFORE_KIND, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
 import type { InputDomainEvidence } from "../claims.ts"
+import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
+import type { CallerInput } from "../caller-inputs.ts"
+import { comparisonProblems, comparisonText, comparisonsOf } from "../node-comparison.ts"
+import type { NodeComparison } from "../node-comparison.ts"
 import { DRT_REPORT_FORMAT, wasCompared } from "@ts-lean/drt"
 import type { FunctionReport } from "@ts-lean/drt"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, toolchainHint } from "../lean/index.ts"
@@ -231,6 +235,8 @@ interface RegisterEntry {
   source: Location | null
   /** An `input-domain` entry only (T-P5-12): whether the DRT evidence discharges it (`claims.judgeInputDomain`). */
   discharge?: InputDomainDischargeRecord
+  /** The `caller-input` entry only (T-P6-469): each declaration that takes values, and what it takes. */
+  inputs?: readonly CallerInput[]
 }
 
 /** The discharge of an input-domain assumption, as the report records it: ASSUMED before; after it, `validated` or
@@ -307,6 +313,8 @@ interface DeclRow {
   modelFault: ModelFault
   /** `null`: not judged. */
   stops: readonly ModelStop[] | null
+  /** Did a comparison with Node reach it (EL-COMP-013 §2.3)? `null`: a type, or not translated. */
+  node: NodeComparison | null
   opaques: readonly string[]
   deps: readonly string[]
   assumptions: string[]
@@ -466,6 +474,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         build: entry === undefined ? "not-reached" : buildOf(mod.path, info?.present === true),
         modelFault: "not-determined",
         stops: null,
+        node: null,
         opaques: info?.opaques ?? [],
         deps: [...new Set((info?.deps ?? []).map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined && x !== d.id))].sort(byString),
         assumptions: [],
@@ -484,6 +493,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       build: "not-reached",
       modelFault: "not-determined",
       stops: null,
+      node: null,
       opaques: [],
       deps: [],
       assumptions: [],
@@ -560,6 +570,10 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     register.get(id)!.discharge = { before: "ASSUMED", after: judged.after, reason: judged.reason, schema, evidence }
     row.assumptions.push(id)
   }
+  // What each declaration is given from code that nothing checks: one entry for all of them (EL-COMP-013 §4, *The caller*).
+  const inputs = callerInputs(ctx.modules)
+  const takesValues = new Set(inputs.map((x) => x.decl))
+  for (const { decl } of inputs) rowById.get(decl)!.assumptions.push(addRegister({ id: CALLERS_ID, kind: CALLERS_KIND, statement: CALLERS_STATEMENT, scope: "declaration", source: null, inputs: [...inputs].sort((a, b) => byString(a.decl, b.decl)) }, moduleOf(decl), [decl]))
   const hypDefs = new Map((ctx.intro?.hypotheses ?? []).map((h) => [h.constant, h]))
   const proofs = ctx.proofs
   const proofDir = (() => {
@@ -575,12 +589,10 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   // Theorems: only what exists in the built environment.
   const kernelChecked = ctx.intro?.kernel.ok === true
   const drt = comparedFunctions(ctx.drt?.doc, new Map(ctx.modules.map((m) => [m.path as string, moduleHash(m)])))
-  const notCompared = notComparedDeclarations(
-    rows.filter((r) => (r.kind === "function" || r.kind === "constant") && r.translation.status === "translated").map((r) => r.id),
-    drt.compared,
-    new Map(rows.map((r) => [r.id, r.deps])),
-    drt.isStale,
-  )
+  const runnable = rows.filter((r) => (r.kind === "function" || r.kind === "constant") && r.translation.status === "translated")
+  const comparisons = comparisonsOf(runnable, comparedThrough(drt.compared, new Map(rows.map((r) => [r.id, r.deps])), drt.isStale), ctx.drt ?? null, drt.isStale)
+  for (const r of runnable) r.node = comparisons.get(r.id)!
+  const notCompared = new Set(runnable.filter((r) => r.node!.compared === "never").map((r) => r.id))
   const compiledBefore = ctx.compiledBefore ?? []
   if (compiledBefore.length > 0 && (ctx.intro?.theorems ?? []).length > 0) {
     addRegister({
@@ -634,6 +646,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       externals,
       hypotheses,
       assumptions: [...assumptions].sort(byString),
+      callers: [...reach].filter((id) => takesValues.has(id)).sort(byString),
+      hides: t.hides,
       boundaries: [...(fault ? ["model-fault"] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
       statement: t.statement,
     }
@@ -722,6 +736,34 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
 
 /* ---------------- tsl-report/1 validation ---------------- */
 
+/** The callers a report names are those it can be derived to rest on: the `caller-input` entry lists exactly the declarations that
+ * carry it, and a theorem names each of them that its statement reaches. */
+function callerProblems(report: Record<string, unknown>): string[] {
+  const list = (v: unknown): readonly Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => typeof x === "object" && x !== null) : [])
+  const texts = (v: unknown): readonly string[] => (Array.isArray(v) ? v.map(String) : [])
+  const problems: string[] = []
+  const taking = new Set<string>()
+  list(report.assumptions).forEach((a, i) => {
+    const inputs = list(a.inputs)
+    if ((a.kind === CALLERS_KIND) !== (inputs.length > 0)) problems.push(`report.assumptions[${i}].inputs: ${a.kind === CALLERS_KIND ? "missing" : `not for an entry of kind ${String(a.kind)}`}`)
+    for (const x of inputs) {
+      if (texts(x.takes).length === 0) problems.push(`report.assumptions[${i}].inputs: ${String(x.decl)} takes nothing`)
+      taking.add(String(x.decl))
+    }
+    if (a.kind === CALLERS_KIND && [...taking].join("\0") !== texts(a.decls).join("\0")) problems.push(`report.assumptions[${i}].inputs: not the declarations of the entry`)
+  })
+  const deps = new Map(list(report.declarations).map((d) => [String(d.id), texts(d.deps)]))
+  list(report.declarations).forEach((d, i) => {
+    if (texts(d.assumptions).includes(CALLERS_ID) !== taking.has(String(d.id))) problems.push(`report.declarations[${i}].assumptions: ${CALLERS_ID} does not agree with the register`)
+  })
+  list(report.theorems).forEach((t, i) => {
+    const reach = new Set(texts(t.about).flatMap((id) => [id, ...(deps.get(id) ?? [])]))
+    const want = [...reach].filter((id) => taking.has(id)).sort(byString)
+    if (want.join("\0") !== texts(t.callers).join("\0")) problems.push(`report.theorems[${i}].callers: ${JSON.stringify(t.callers)}, and its statement reaches ${JSON.stringify(want)}`)
+  })
+  return problems
+}
+
 /** Validation of a `tsl-report/1` document (EL-COMP-013 §6): every required
  * key with its type, no undeclared key, a `pass` verdict only when every step
  * passed, and then every claim level re-judged from the evidence the document
@@ -806,7 +848,7 @@ export function validateReport(report: unknown): string[] {
   }
   if (!Array.isArray(report.assumptions)) problems.push("report.assumptions: not an array")
   else report.assumptions.forEach((a, i) => {
-    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge"])) return
+    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge", "inputs"])) return
     if (a.discharge !== undefined && !keys(`report.assumptions[${i}].discharge`, a.discharge, ["before", "after", "reason", "schema", "evidence"])) return
     str(`report.assumptions[${i}].id`, a.id)
     str(`report.assumptions[${i}].kind`, a.kind)
@@ -821,7 +863,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.declarations)) problems.push("report.declarations: not an array")
   else report.declarations.forEach((d, i) => {
     const at = `report.declarations[${i}]`
-    if (!keys(at, d, ["id", "module", "kind", "span", "extraction", "translation", "build", "modelFault", "stops", "opaques", "deps", "assumptions", "theorems"])) return
+    if (!keys(at, d, ["id", "module", "kind", "span", "extraction", "translation", "build", "modelFault", "stops", "node", "opaques", "deps", "assumptions", "theorems"])) return
     str(`${at}.id`, d.id)
     oneOf(`${at}.kind`, d.kind, ["function", "constant", "type", "value"])
     if (keys(`${at}.extraction`, d.extraction, ["status", "codes"])) oneOf(`${at}.extraction.status`, d.extraction.status, ["extracted", "refused"])
@@ -829,6 +871,7 @@ export function validateReport(report: unknown): string[] {
     oneOf(`${at}.build`, d.build, ["built", "missing", "not-built", "not-reached", "not-determined"])
     oneOf(`${at}.modelFault`, d.modelFault, ["possible", "none", "not-determined"])
     pushAll(problems, stopsProblems(at, d.modelFault, d.stops))
+    pushAll(problems, comparisonProblems(at, d))
     strArr(`${at}.opaques`, d.opaques)
     strArr(`${at}.deps`, d.deps)
     strArr(`${at}.assumptions`, d.assumptions)
@@ -841,7 +884,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "boundaries", "statement"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "hides", "boundaries", "statement"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
@@ -851,6 +894,13 @@ export function validateReport(report: unknown): string[] {
     strArr(`${at}.assumptions`, t.assumptions)
     if (Array.isArray(t.assumptions)) for (const a of t.assumptions) if (!registered.has(a)) problems.push(`${at}.assumptions: ${String(a)} is not in the register`)
     if (strings(obj(report.project) ? report.project.compiledBefore : undefined).length > 0 && !strings(t.assumptions).includes(COMPILED_BEFORE_ID)) problems.push(`${at}.assumptions: missing ${COMPILED_BEFORE_ID} (project.compiledBefore names packages)`)
+    strArr(`${at}.callers`, t.callers)
+    if (!Array.isArray(t.hides)) problems.push(`${at}.hides: not an array`)
+    else t.hides.forEach((h, j) => {
+      if (!keys(`${at}.hides[${j}]`, h, ["what", "in"])) return
+      str(`${at}.hides[${j}].what`, h.what)
+      if (h.in !== null) str(`${at}.hides[${j}].in`, h.in)
+    })
     strArr(`${at}.boundaries`, t.boundaries)
     str(`${at}.statement`, t.statement)
     if (!Array.isArray(t.hypotheses)) problems.push(`${at}.hypotheses: not an array`)
@@ -860,6 +910,7 @@ export function validateReport(report: unknown): string[] {
       if (h.kind === "external" && (typeof h.register !== "string" || !registered.has(h.register))) problems.push(`${at}.hypotheses[${j}]: an external hypothesis must be in the register`)
     })
   })
+  pushAll(problems, callerProblems(report))
   // The claim levels, re-judged from the recorded evidence (claims.ts, one rule).
   pushAll(problems, claimInvariants(report))
   return problems
@@ -888,15 +939,15 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   }
   if (!gate) {
     // The row of a declaration has its own assumptions. A theorem rests on those of all it reaches too, so each has a row (T-P6-441).
-    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly boundaries: readonly string[] }[]
-    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : t.assumptions.join(" ")}`]))
+    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly boundaries: readonly string[] }[]
+    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : t.assumptions.join(" ")}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}`]))
     const alone = new Set(theorems.filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
       const unchecked = d.theorems.filter((t) => alone.has(t.name)).length
-      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${proven === 0 || compiledBefore.length === 0 ? "" : ` (each rests on ${COMPILED_BEFORE_ID})`}${stopMark(d)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${proven === 0 || compiledBefore.length === 0 ? "" : ` (each rests on ${COMPILED_BEFORE_ID})`}${stopMark(d)}${d.node === null ? "" : comparisonText(d.node)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
       for (const t of d.theorems) lines.push(rowOf.get(t.name)!)
     }
     // A theorem about nothing that has a row above: a lemma.
@@ -913,6 +964,12 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (assumed.size > 0) lines.push(`verify: theorem ${t.name} assumes something of ${[...assumed].sort(byString).map(externalName).join(", ")}, which the model does not define`)
     if (mentioned.length > 0) lines.push(`verify: theorem ${t.name} mentions ${mentioned.map(externalName).join(", ")}, which the model does not define; no assumption about it was found in the statement`)
   }
+  // What the text of a statement does not show and a library gave to it, in gate mode too.
+  for (const t of report.theorems as readonly { readonly name: string; readonly hides: readonly { readonly what: string; readonly in: string | null }[] }[]) {
+    if (t.hides.length > 0) lines.push(`verify: theorem ${t.name} uses ${t.hides.map((h) => `${h.what}${h.in === null ? "" : ` (in ${h.in})`}`).join(", ")}, which its printed statement does not show: what it means depends on that`)
+  }
+  const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
+  if (callers !== undefined) lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)`)
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {
     const d = a.discharge

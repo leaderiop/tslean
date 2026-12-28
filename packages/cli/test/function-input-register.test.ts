@@ -60,7 +60,7 @@ const SOURCE = [
 type Report = {
   declarations: { id: string; assumptions: string[] }[]
   assumptions: { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; source: { line: number; column: number } | null }[]
-  theorems: { name: string; about: string[]; assumptions: string[] }[]
+  theorems: { name: string; about: string[]; assumptions: string[]; callers: string[] }[]
 }
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
 /** What a declaration of the probes reaches. */
@@ -86,7 +86,7 @@ beforeAll(async () => {
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
   const lean = (name: string): string => maps.flatMap((m) => m.entries).find((e) => e.tsirId === id(name))!.lean
-  const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hypotheses: [] })
+  const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hides: [], hypotheses: [] })
   report = assembleReport({
     root: dir, lakeRoot: dir, proofs: "TsLeanProofs",
     manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances },
@@ -159,7 +159,8 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     for (const theorem of report.theorems) {
       const rows = printed.filter((line) => line.startsWith(`    ${theorem.name}: PROVEN · rests on `))
       expect(rows, theorem.name).toHaveLength(Math.max(1, theorem.about.length))
-      for (const row of rows) expect(row.split(" · rests on ")[1]).toBe(theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" "))
+      const callers = theorem.callers.length === 0 ? "" : ` · every caller of ${theorem.callers.map((c) => c.split("#")[1]).join(", ")} passes values of the declared types`
+      for (const row of rows) expect(row.split(" · rests on ")[1]).toBe((theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" ")) + callers)
     }
     const own = printed.slice(printed.findIndex((line) => line.startsWith(`  ${id("readCfg")}: `)) + 1)
     expect(own.find((line) => line.startsWith("    TsLeanProofs.Probe.readCfg: "))).toMatch(/ a:unwritten\.cfg\.1( |$)/)

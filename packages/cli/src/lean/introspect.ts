@@ -508,6 +508,140 @@ def givenTo (env : Environment) (type : Expr) : Array (Name × Nat) × Option Bo
     t := t.bindingBody!
   return (out, if followed then takesLater env t else none)
 
+/-! What a statement uses and its text does not show (T-P6-469). Lean's notation leaves out instances, coercions and
+implicit arguments: with an \`LE Nat\` of the library that always holds, \`f n ≤ 5\` is printed for nothing at all. -/
+
+structure Hidden where
+  what : String
+  within : Option Name
+  deriving BEq
+
+/-- The names that a printed text holds. In \`!b\` the sign is no part of the name: only a later character of one can be \`!\`. -/
+def namesIn (text : String) : Std.HashSet String :=
+  .ofList (List.map (fun w => (w.dropWhile (· == '!')).toString) <| text.splitToList fun c => !(c.isAlphanum || c == '.' || c == '_' || c == '\\'' || c == '!' || c == '?' || c == '«' || c == '»' || c.val > 127 && isLetterLike c || isSubScriptAlnum c))
+
+/-- The names that the binders in \`e\` carry: one of them in the text is no constant. -/
+partial def binderNames (e : Expr) (acc : Std.HashSet String := {}) : Std.HashSet String :=
+  match e with
+  | .forallE n d b _ | .lam n d b _ => binderNames b (binderNames d (acc.insert n.toString))
+  | .letE n t v b _ => binderNames b (binderNames v (binderNames t (acc.insert n.toString)))
+  | .app f a => binderNames a (binderNames f acc)
+  | .mdata _ e | .proj _ _ e => binderNames e acc
+  | _ => acc
+
+/-- The constants of other libraries in \`e\` (\`foreign\`), the instances in it that no instance of Lean gives, and the implicit
+arguments that nothing shown fixes. A proof in it has no part in what it means. -/
+partial def partsOf (foreign : Name → Bool) (e : Expr) : StateRefT (NameSet × Array String) MetaM Unit := do
+  let print (e : Expr) : MetaM String := TslInspect.shown e "a term that Lean cannot print"
+  let hidden (s : String) := modify fun (cs, ts) => (cs, if ts.contains s then ts else ts.push s)
+  match e with
+  | .const n _ => if foreign n then modify fun (cs, ts) => (cs.insert n, ts)
+  | .mdata _ e => partsOf foreign e
+  | .proj _ _ s => partsOf foreign s
+  | .forallE n d b bi | .lam n d b bi =>
+    partsOf foreign d
+    withLocalDecl n bi d fun x => partsOf foreign (b.instantiate1 x)
+  | .letE n t v b _ =>
+    partsOf foreign t
+    partsOf foreign v
+    withLetDecl n t v fun x => partsOf foreign (b.instantiate1 x)
+  | .app .. =>
+    if ← isProof e then return
+    let f := e.getAppFn
+    partsOf foreign f
+    let mut type ← inferType f
+    for a in e.getAppArgs do
+      type ← whnf type
+      let .forallE n d b bi := type | throwError "an argument of no function"
+      if !(← isProof a) && !(← decides a) then
+        partsOf foreign a
+        if bi.isInstImplicit || (!bi.isExplicit && (← isClass? d).isSome) then
+          if !(← isLeans d a) then hidden s!"the instance {← print a} of {← print d}"
+        else if !bi.isExplicit then
+          -- A type is fixed by what has it.
+          if !fixed b 0 && !(← isTypeFormer a) then hidden s!"{n.eraseMacroScopes} := {← print a}, an implicit argument of {← print f}"
+      type := b.instantiate1 a
+  | _ => pure ()
+where
+  /-- An instance of \`Decidable\`, or a function that gives one: any two that decide the same proposition give the same answer. -/
+  decides (e : Expr) : MetaM Bool := do forallTelescopeReducing (← inferType e) fun _ t => return t.getAppFn.isConstOf \`\`Decidable
+  /-- Does a later shown argument, or the result, have the variable \`i\` in its type? -/
+  fixed (b : Expr) (i : Nat) : Bool := match b with
+    | .forallE _ d b bi => (bi.isExplicit && d.hasLooseBVar i) || fixed b (i + 1)
+    | t => t.hasLooseBVar i
+  /-- An instance that is one of Lean, of \`TsLean\` or of the generated library, or a variable of the statement. One of
+  another library is a constant of its own. -/
+  isLeans (type inst : Expr) : MetaM Bool := do
+    match inst.consumeMData.headBeta with
+    | .lam n d b bi => withLocalDecl n bi d fun x => do isLeans (← inferType (b.instantiate1 x)) (b.instantiate1 x)
+    | .letE _ _ v b _ => isLeans type (b.instantiate1 v)
+    | .proj _ _ s => isLeans (← inferType s) s
+    | i =>
+      let env ← getEnv
+      match i.getAppFn with
+      | .fvar _ => return true
+      | .const \`\`inferInstance _ => return ← isLeans type i.appArg!
+      | .const c _ => return inLibraries env c || (foreign c && !env.isConstructor c) || isInstanceCore env c
+      | _ => return false
+
+/-- What \`e\` uses and its text does not show, there and in each definition of a library that it leads to (\`seen\` keeps those). -/
+def hiddenOf (untrusted : Name → Bool) (seen : IO.Ref (NameMap (Array Name × Array String))) (e : Expr) : CoreM (Array Hidden) := do
+  let env ← getEnv
+  let foreign (n : Name) : Bool := untrusted n && !inLibraries env n
+  -- A field read (\`b.v\`) and a constructor (\`⟨true⟩\`) are shown, in another form; so is a \`match\`, whose auxiliary Lean made. A type is
+  -- fixed by the values that have it.
+  let isShown (n : Name) : MetaM Bool := do
+    if env.isConstructor n || (TslInspect.projection? env n).isSome || isMatcherCore env n then return true
+    let some ci := env.find? n | return false
+    forallTelescopeReducing ci.type fun _ t => return t.isSort && !t.isProp
+  /- The constants of other libraries in it, then those not shown and the rest that is not. -/
+  let follow (e : Expr) : CoreM (Array Name × Array String) := do
+    let (_, parts, terms) ← MetaM.run' ((partsOf foreign e).run ({}, #[]))
+    let parts := sortNames parts.toList.toArray
+    if parts.isEmpty then return (parts, terms)
+    let shown := namesIn (← MetaM.run' <| TslInspect.shown e "")
+    let bound := binderNames e
+    let mut hidden := #[]
+    for n in parts do
+      -- A private name is printed without its module.
+      let user := (privateToUserName? n).getD n
+      let printed := toString user
+      let visible := shown.contains printed && !bound.contains printed && (user == n || !env.contains user)
+      if !visible && !(← MetaM.run' (isShown n)) then hidden := hidden.push printed
+    return (parts, hidden ++ terms)
+  -- One too deep for Lean says so, and its constants are followed all the same.
+  let read (e : Expr) : CoreM (Array Name × Array String) := tryCatchRuntimeEx (follow e) fun _ =>
+    return (sortNames (e.getUsedConstants.filter foreign), #["something in a term that is too deep for Lean to follow"])
+  let (parts, own) ← read e
+  let mut found := own.map (Hidden.mk · none)
+  let mut done : NameSet := {}
+  let mut work := parts.toList
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if done.contains n then continue
+      done := done.insert n
+      let (more, terms) ← match (← seen.get).find? n with
+        | some r => pure r
+        | none => do
+          let some ci := env.find? n | continue
+          let bodies := match ci with
+            | .defnInfo d => if (TslInspect.projection? env n).isSome then #[d.type] else #[d.type, d.value]
+            | .inductInfo i => #[i.type] ++ i.ctors.toArray.filterMap fun c => (env.find? c).map ConstantInfo.type
+            | .thmInfo _ => #[]
+            | _ => #[ci.type]
+          let mut r : Array Name × Array String := (#[], #[])
+          for b in bodies do
+            let (ps, ts) ← read b
+            r := (r.1 ++ ps, r.2 ++ ts.filter (!r.2.contains ·))
+          seen.modify (·.insert n r)
+          pure r
+      work := more.toList ++ work
+      found := found ++ terms.map (Hidden.mk · (some n))
+  return found
+
 def strs (xs : Array Name) : Json := Json.arr (xs.map (Json.str ·.toString))
 
 /-- The axioms that the constant \`n\` reaches. A compiled module carries a list of them for each of its constants, which
@@ -573,6 +707,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]
     | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
   report s!"TSL_KERNEL {kernel.compress}"
+  let shownIn ← IO.mkRef ({} : NameMap (Array Name × Array String))
   let mut hypDefs : NameSet := {}
   -- By the name an assumption has in the register (its definition, else its text): the propositions that have it, each with the
   -- first theorem that assumes it.
@@ -603,6 +738,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       let first := (there[at_]?.map (·.2)).getD n
       alike := alike.push (if at_ == 0 then [] else [("alike", Json.mkObj [("number", toJson (at_ + 1)), ("theorem", Json.str first.toString)])])
     let stmt := ← MetaM.run' <| TslInspect.shown ci.type s!"the statement of {n}, which Lean cannot print"
+    let hides ← hiddenOf untrusted shownIn ci.type
     let j := Json.mkObj [
       ("name", Json.str n.toString), ("module", Json.str mod), ("line", toJson ranges.range.pos.line),
       ("axioms", Json.arr (((axioms.map toString).qsort (· < ·)).map Json.str)),
@@ -613,6 +749,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
         ("externals", strs h.externals),
         ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
       ("about", strs (reach env ci.type.getUsedConstants)),
+      ("hides", Json.arr (hides.map fun h => Json.mkObj [("what", Json.str h.what), ("in", match h.within with | some c => Json.str c.toString | none => Json.null)])),
       ("reaches", strs (opaquesOf env o ci.type.getUsedConstants)),
       ("statement", Json.str stmt)]
     report s!"TSL_THEOREM {j.compress}"
@@ -679,6 +816,9 @@ export interface IntrospectedTheorem {
   readonly about: readonly string[]
   /** Every opaque constant the statement reaches, assumed or only mentioned. */
   readonly reaches: readonly string[]
+  /** What the statement uses and its text does not show (T-P6-469): a constant of a library that is not `TsLean` or the generated one, an
+   * instance that is not one of Lean, an implicit argument that nothing shown fixes. `in`: the definition of the library that uses it. */
+  readonly hides: readonly { readonly what: string; readonly in: string | null }[]
   readonly statement: string
 }
 

@@ -216,6 +216,18 @@ each other without case:
    names each such constant, with its file and line (`toolchain-name`). A
    second copy of the same theorem is accepted, as between two modules: Lean
    makes an equation lemma in each module that needs it.
+   A name that a printed statement would not show as it is, is refused too
+   (`unreadable-name`, T-P6-469). A macro can give a constant any text as its
+   name: `False      »`, equal to `True`, was the statement of a PROVEN theorem.
+   Lean prints a part of a name that is no identifier in `«»`, and cannot do so
+   when the part has a `»`. So Lean's parser has to read back each part of a name
+   from the text that Lean prints for it. This is asked of every constant of the
+   library and of what it imports outside the toolchain, of its universes, and
+   of each name bound in its type or its definition. A number stands only in a
+   name that Lean makes. A name with a control character reads back and is
+   refused all the same: with a line break it writes a line of its own into the
+   printed report. A name that reads back and looks like another one
+   (`Νat` with a Greek letter) is not refused and not marked yet (T-P6-473).
 5. **theorems** — as on the corpus (§3). Without a proof library there is
    no theorem and nothing is claimed; the step still requires every
    translated declaration in the built environment.
@@ -264,7 +276,8 @@ serialized):
                   "axioms": ["Classical.choice", "Quot.sound", "propext"], "about": ["v:…"], "externals": [],
                   "hypotheses": [ { "binder": "hE", "kind": "external", "constant": "…", "externals": ["…"],
                                     "type": "…", "register": "h:…" } ],
-                  "assumptions": ["a:realm.1"], "boundaries": ["model-fault"], "statement": "…" } ]
+                  "assumptions": ["a:realm.1", "c:callers"], "callers": ["v:…#…"],
+                  "hides": [ { "what": "P.leAlways", "in": null } ], "boundaries": ["model-fault"], "statement": "…" } ]
 }
 ```
 
@@ -305,6 +318,7 @@ never absent. Per row:
 - `modelFault`: `possible` when `stops` has a place, `none` when the definition
   was judged and has none, `not-determined` when it was not judged (§2.2);
 - `stops`: the places where the model may stop, and why (§2.2);
+- `node`: whether a comparison with Node reached it, and why not (§2.3);
 - `opaques`: the opaque constants that the definition or its type reaches;
 - `deps`: the corpus declarations the definition reaches;
 - `assumptions`: register ids in force for the declaration (§4);
@@ -385,6 +399,26 @@ the places separated by `; `. It is there with or without a theorem. A built row
 with no such part cannot be stopped. A translated one that was not judged has
 `may stop: not determined`.
 
+### 2.3 What was compared with Node (T-P6-469)
+
+The Lean model of a function says how it answers, and that it cannot be stopped.
+That the TypeScript answers so is known from a comparison alone. The row of each
+translated function and constant has `node: { compared, by, reason }`; any other
+row has `null`:
+
+- `itself`: the DRT ran it on cases (`by` and `reason` are `null`);
+- `through`: only `by`, which reaches it over `deps`, was run. `reason` says why it
+  was not run itself. The cases were made for `by`, and need not reach each part
+  of it;
+- `never`: neither. A theorem about it has the boundary `not-compared` (§3).
+
+`reason` is that of the DRT report for a declaration it does not run (`not
+exported`, no codec for a type of it), or: the project has no DRT report; the
+report cannot be read; it is of another text of the module; no case of the
+function counts; it is a constant, which only a function that reads it can test.
+The printed row has `compared with Node only through <function>` or `never
+compared with Node: <reason>`; a row with neither was compared itself.
+
 ## 3. Theorems and claim levels
 
 Theorems are read by a metaprogram from the built environment: every theorem declared in a module of the proof library (by
@@ -455,10 +489,36 @@ proof libraries you trust, or read their source. The entry
 (§4). T-P6-472 is to shut the build off from what `verify` reads and writes.
 
 What a statement *means* is for its reader to judge: a constant or an instance
-of the proof library that it uses has the meaning the library gives it. An
-instance is not shown: with an `LE Nat` of the library that always holds,
-`f n ≤ 5` is a true theorem and says nothing. The report does not name such an
-instance yet (T-P6-469).
+of the proof library that it uses has the meaning the library gives it.
+
+**What a statement does not show (T-P6-469).** Lean's notation leaves out
+instances and implicit arguments. With an `LE Nat` of the library that always
+holds, `f n ≤ 5` is a true theorem and says nothing. So `hides` of a theorem
+names what its statement uses and its text does not show, and so for each
+definition of a library that the statement leads to (`in`: that definition, or
+`null` for the statement):
+
+- a constant of a library other than Lean's, `TsLean` and the generated one, of
+  whatever kind: an instance, the function of a coercion, a definition that is
+  the value of an implicit argument;
+- an instance that Lean does not have, though each part of it is Lean's:
+  `⟨fun _ _ => True⟩`, or a definition of Lean that is no instance (`leOfOrd`).
+  A library can declare that one an instance; it is listed all the same, because
+  only what Lean itself declares counts;
+- an implicit argument that nothing shown fixes: `Claim u` where
+  `Claim {n : Nat} (u : User)`.
+
+A term that is too deep for Lean to follow has an entry that says so, and the
+constants in it are followed all the same.
+
+Not listed, since the reader sees them or they cannot change what is said: a
+variable of the statement (`[LE α]` stands at its head), a proof, an instance of
+`Decidable`, a type (the values that have it fix it), and a constructor, a field
+read or a `match`, which the text shows in another form. Instances of `TsLean` and
+of the generated library are not listed: they are part of the model, and all
+that is said of the model holds of them. The printed report has a line for each
+theorem that hides something, in gate mode too: `theorem T uses P.leAlways, which
+its printed statement does not show: what it means depends on that`.
 
 **Kernel replay.** The built environment is not evidence on its own: a
 declaration added with `set_option debug.skipKernelTC true` (or a raw
@@ -732,6 +792,10 @@ declarations' assumptions, plus its external hypotheses. `boundaries` holds
 may stop there (§2.2), and an opaque external may return anything, so the theorem speaks about JavaScript behaviour on
 such inputs only as far as its statement says.
 
+`callers` lists those of these declarations that take values: the theorem holds
+where each of their callers passes values of the declared types (§4, *The
+caller*). The printed row of the theorem names them.
+
 `boundaries` holds `not-compared` (T-P6-411) when a function or constant the
 theorem is about was compared with Node neither by itself nor through a compared
 function that reaches it over `deps`. The theorem holds of the Lean model, and
@@ -755,6 +819,7 @@ register entry `b:not-compared` gives the reason.
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a row of `fixtures/DEVIATIONS.md` saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of it (T-TRK-19); `check-plan` refuses such a row anywhere else under `fixtures/` (T-P6-439) |
+| `caller-input` | `c:callers` | each declaration that takes values | *The caller*, below |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
@@ -766,6 +831,36 @@ Each entry has `level`, `statement`, `modules`, `decls` and `source`
 (`judgeAssumption`): a register entry is a trust point the claims beside it
 rest on, listed with the property and never a headline (§7, T-CLAIM-05, prints
 it per property). A report whose entry says anything else is refused (§6).
+
+**The caller (T-P6-469).** A theorem is about values of the declared types.
+TypeScript checks a type where it compiles, never where it runs: plain
+JavaScript, a cast or `JSON.parse` passes anything. With `blocked: boolean`, Node
+answers `false` for `mayEnter({ name: "x", blocked: 0 })`, and the theorem
+`mayEnter user = pure !user.blocked` says `true`. The register has one entry for
+this, `c:callers`, with `inputs: [{ decl, takes }]`: each declaration that takes
+values, exported or not, and what it takes. A private function is there
+because it gets a wrong value through an exported one; who calls whom is not
+asked, since that answer could be wrong too. `takes` has
+
+- a parameter by its name, and `this` for the receiver of a method;
+- `service <name>` for each service of an Effect that it gives back;
+- `the arguments of the functions it gives back`, for a function in its result or,
+  of a constant, in its value.
+
+A parameter of the type `unknown` is not there: no value is wrong for it. A
+declaration that takes nothing else has no such row and does not list the entry.
+Only an entry of this kind has `inputs`; its `decls` are the same declarations.
+
+The other ways in which a wrong value can come, and what covers each:
+
+| Way | Covered by |
+| --- | --- |
+| the `this` of a method | `c:callers` |
+| a field that outside code wrote before the call | `c:callers`: the type has to hold for the whole value when the call is made |
+| a field that outside code writes during the call, or of a module constant | `a:unwritten.<name>.<n>` (§3) |
+| the answer of a function that a caller hands in, or of a service | `c:callers` for its type; `a:function-input.<name>.<n>` says that equal calls answer equally |
+| a property that is a getter | `a:realm.3` (no accessors) |
+| the result of a built-in without a model | `a:realm.1` (built-ins unmodified). A call of any other external is refused (§3) |
 
 A TSIR module assumption's `source` is `null` only for the module-wide
 `a:realm.<n>`: an entry located at one declaration has its location, of kind

@@ -175,6 +175,55 @@ const LIBS: Readonly<Record<string, string>> = {
   Reserved: "def _tslAuditCopy.x : Nat := 0",
   // Names that only Lean's compiler has: without its import Lean accepts them,
   // and refuses to load the two together (T-P6-419).
+  // T-P6-469: a macro makes an identifier of any text. Every name below is one that Lean prints without a sign that it is one.
+  RawNames: `macro "raw_name" : command => do
+  let n := Lean.mkIdent (.mkSimple ("False" ++ "".pushn ' ' 40 ++ "»"))
+  \`(def $n : Prop := True
+    theorem RawNames.raw : $n := trivial)
+macro "raw_binder" : command => do
+  let x := Lean.mkIdent (.mkSimple "x = 1 ∧ y»")
+  \`(theorem RawNames.binder : ∀ $x:ident : Nat, $x = $x := fun _ => rfl)
+macro "raw_field" : command => do
+  let f := Lean.mkIdent (.mkSimple "one»")
+  \`(structure RawNames.S where $f:ident : Nat)
+macro "raw_namespace" : command => do
+  let n := Lean.mkIdent (.str (.mkSimple "True ∨ »") "t")
+  \`(theorem $n : 1 = 1 := rfl)
+macro "raw_universe" : command => do
+  let u := Lean.mkIdent (.mkSimple "0»")
+  \`(theorem RawNames.universe.{$u:ident} (α : Type $u:ident) (a : α) : a = a := rfl)
+macro "raw_value" : command => do
+  let x := Lean.mkIdent (.mkSimple "z»")
+  \`(def RawNames.value : Nat → Nat := fun $x:ident => $x)
+raw_name
+raw_binder
+raw_field
+raw_namespace
+raw_universe
+raw_value
+macro "raw_line" : command => do
+  let n := Lean.mkIdent (.str \`RawNames "x\\nverify: verdict pass")
+  \`(theorem $n : 1 = 1 := rfl)
+raw_line`,
+  HonestNames: `namespace HonestNames
+structure «a field and » where
+  «the field» : Nat
+  «end» : Nat
+  α₁ : Nat
+def «two words» (hβ : 1 = 1) (_ : Nat) (x' : Nat) : Nat := x'
+def «dot.inside» : Nat := 1
+theorem «if» («then» : Nat) : «then» = «then» := rfl
+theorem σ' {ℕ : Type} (n! : ℕ) : n! = n! := rfl
+private def hidden : Nat → Nat
+  | 0 => 0
+  | n + 1 => hidden n
+inductive T where | «a b» : T | mk : T → T
+  deriving DecidableEq, Repr
+macro "fresh" : command => \`(theorem made (x : Nat) : x = x := rfl)
+fresh
+instance : Inhabited T := ⟨.mk .«a b»⟩
+theorem ofAll : ∀ (t : T) (_ : t = t), ∃ m, m = t := fun t _ => ⟨t, rfl⟩
+end HonestNames`,
   CompilerNames: [
     "namespace CompilerNames",
     "def reduceIte : Nat := 0",
@@ -347,6 +396,36 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
 
   it("a constant under the replay's reserved copy prefix _tslAuditCopy is refused", () => {
     red("Reserved", /_tslAuditCopy\.x \(module Reserved\): a constant under the prefix _tslAuditCopy, which the kernel replay reserves/)
+  })
+})
+
+describe("check-lean-axioms: a name that a printed statement does not show as it is (T-P6-469)", () => {
+  it("each constant with such a name, or with one bound in it, is refused, and the part of the name is quoted", () => {
+    const MADE_BY_A_MACRO = /\.«?_@»?\.RawNames\.\d+\._hygCtx\._hyg\.\d+/
+    const r = results.get("RawNames")!
+    const found = r.findings.flatMap((f) => (f.kind === "unreadable-name" ? [`${f.decl!.replace(MADE_BY_A_MACRO, "")}: ${f.detail.replace(", which a printed statement does not show as it is", "")}`] : []))
+    // The names in a macro have a mark of Lean: `RawNames.S.mk._@.RawNames.1._hygCtx._hyg.3`.
+    const bare = `False${" ".repeat(40)}»`
+    for (const want of [
+      `${bare}: its name has the part "${bare}"`,
+      `RawNames.binder: it binds the name "x = 1 ∧ y»"`,
+      `RawNames.S.one»: its name has the part "one»"`,
+      `RawNames.S.mk: it binds the name "one»"`,
+      `True ∨ ».t: its name has the part "True ∨ »"`,
+      `RawNames.universe: it binds the name "0»"`,
+      'RawNames.«x\\u{a}verify: verdict pass»: its name has the part "x\\nverify: verdict pass"',
+      `RawNames.value: it binds the name "z»"`,
+    ]) expect(found, r.stderr).toContain(want)
+    expect(found.filter((f) => f.startsWith("RawNames.raw:"))).toEqual([])
+    expect(r.findings.every((f) => f.kind === "unreadable-name"), r.stderr).toBe(true)
+    expect(r.stderr.split("\n").filter((l) => l !== "" && !l.startsWith("check-lean-axioms: "))).toEqual([])
+    red("RawNames", /RawNames\.binder\S* \(module RawNames\): it binds the name /)
+  })
+
+  it("a name in «», a keyword, Greek letters, indices, a private name and what Lean makes itself are read back", () => {
+    const r = results.get("HonestNames")!
+    expect(r.findings, r.stderr).toEqual([])
+    expect(r.clean).toBe(true)
   })
 })
 

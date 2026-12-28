@@ -48,6 +48,9 @@ import { INSPECT_LEAN } from "./inspect.ts"
  * - `extension`: a module outside the toolchain that populates an environment
  *   extension on the denylist below (code the compiler runs instead of the
  *   kernel definition, or user code the elaborator runs);
+ * - `unreadable-name`: a constant whose name, or a name bound in its type or
+ *   definition, Lean's parser does not read back from the text it is printed as
+ *   (T-P6-469), or one with a control character;
  *
  * and one `TSL_AUDIT_SUMMARY` line (module and declaration counts, replay
  * time, the names of the modules outside the toolchain). An empty finding list with exactly one summary is a clean audit.
@@ -317,6 +320,39 @@ def toolchainNames (full env : Environment) (out : Outside) (names : Array Name)
     found := found.push (n, full.header.moduleNames[j.toNat]!, line n <|> line n.getPrefix)
   return found
 
+/-- The parts of \`n\` that Lean's parser does not read back as they are printed. Lean puts a part that is no identifier in \`«»\`; one
+with a \`»\` in it cannot be marked so and is printed bare, like the name \`False   »\`. A number stands only in a name that Lean made, and
+\`_\` in one that is not used. A part with a control character reads back, and with a line break it writes a line of its own into what
+is printed: it counts as unread. \`known\` has what was asked before. -/
+def unreadable (parser : Environment) (known : IO.Ref (Std.HashMap String Bool)) (n : Name) : BaseIO (Array String) := do
+  let mut found := #[]
+  for part in n.components do
+    let .str _ text := part | continue
+    if text == "_" then continue
+    let ok ← match (← known.get)[text]? with
+      | some ok => pure ok
+      | none => do
+        let tokens := Parser.getTokenTable parser
+        let printed := (Name.mkSimple text).toStringWithToken (isToken := fun t => (tokens.find? t).isSome)
+        let control := text.toList.any fun c => c.val < 32 || (127 ≤ c.val && c.val < 160)
+        let ok := match Parser.runParserCategory parser \`term printed with
+          | .ok (.ident _ _ read _) => read == .mkSimple text
+          | _ => false
+        known.modify (·.insert text (ok && !control))
+        pure (ok && !control)
+    if !ok then found := found.push text
+  return found
+
+/-- The names bound in the type of a constant, those of its universes, and the names bound in its definition. -/
+def boundNames (ci : ConstantInfo) : CoreM NameSet := do
+  let found ← IO.mkRef (ci.levelParams.foldl (·.insert ·) ({} : NameSet))
+  let visit (e : Expr) : CoreM Unit := e.forEach fun
+    | .lam n .. | .forallE n .. | .letE n .. => found.modify (·.insert n)
+    | _ => pure ()
+  visit ci.type
+  if let .defnInfo d := ci then visit d.value
+  found.get
+
 /-- The modules outside the toolchain that \`lib\` imports, itself included. -/
 def modulesOf (env : Environment) (trusted : NameSet) (lib : Name) : NameSet := Id.run do
   let mut seen : NameSet := {}
@@ -373,6 +409,15 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
     if ci.isUnsafe || ci.isPartial then skipped := skipped.insert n
     if ci.isUnsafe then
       finding "unsafe" n (declModule n) "an unsafe constant outside the Lean toolchain"
+  -- A name that a printed statement does not show as it is.
+  let known ← IO.mkRef ({} : Std.HashMap String Bool)
+  for n in names do
+    let why := "which a printed statement does not show as it is"
+    for part in ← unreadable (← getEnv) known n do
+      finding "unreadable-name" n (declModule n) s!"its name has the part {part.quote}, {why}"
+    for b in (← boundNames consts[n]!).toList do
+      for part in ← unreadable (← getEnv) known b do
+        finding "unreadable-name" n (declModule n) s!"it binds the name {part.quote}, {why}"
   -- Environment extensions that let code other than the kernel definitions run.
   for m in untrustedMods do
     let some i := env.getModuleIdx? m | continue
@@ -455,7 +500,7 @@ ${AUDIT_LEAN}
 }
 
 export interface AuditFinding {
-  readonly kind: "shadow" | "redeclare" | "reserved" | "toolchain-name" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
+  readonly kind: "shadow" | "redeclare" | "reserved" | "toolchain-name" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension" | "unreadable-name"
   readonly decl: string | null
   readonly module: string | null
   readonly detail: string
@@ -481,6 +526,10 @@ export interface KernelAudit {
   readonly summary: AuditSummary | null
 }
 
+/** A name with a line break would write a line of its own into what is printed of the finding (T-P6-469). */
+const onOneLine = (f: AuditFinding): AuditFinding =>
+  f.decl === null ? f : { ...f, decl: f.decl.replace(/\p{Cc}/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`) }
+
 /** Parse the report of the audit program: `TSL_AUDIT` and `TSL_AUDIT_SUMMARY` lines. */
 export function parseKernelAudit(report: readonly string[]): KernelAudit {
   const { findings, summaries } = parseAudits(report)
@@ -493,7 +542,7 @@ export function parseAudits(report: readonly string[]): { readonly findings: rea
   const summaries: AuditSummary[] = []
   for (const line of report) {
     if (line.startsWith("TSL_AUDIT_SUMMARY ")) summaries.push(JSON.parse(line.slice("TSL_AUDIT_SUMMARY ".length)) as AuditSummary)
-    else if (line.startsWith("TSL_AUDIT ")) findings.push(JSON.parse(line.slice("TSL_AUDIT ".length)) as AuditFinding)
+    else if (line.startsWith("TSL_AUDIT ")) findings.push(onOneLine(JSON.parse(line.slice("TSL_AUDIT ".length)) as AuditFinding))
     else throw new Error(`the report of the kernel audit has a line that is none of its own: ${line.slice(0, 200)}`)
   }
   return { findings, summaries }

@@ -88,7 +88,7 @@ beforeAll(async () => {
       kernel: { ok: true, checked: names.length, error: null },
       decls: names.map((name) => ({ lean: lean(name), present: true, deps: name === "p1" ? [lean(NUM)] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })),
       hypotheses: [],
-      theorems: names.map((name) => ({ name: `T.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hypotheses: [] })),
+      theorems: names.map((name) => ({ name: `T.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hides: [], hypotheses: [] })),
     },
   } as unknown as Parameters<typeof assembleReport>[0]
   report = assembleReport(ctx, steps) as Report

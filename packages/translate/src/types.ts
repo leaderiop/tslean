@@ -136,6 +136,10 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
 
 /** The library model of `Effect<A, E, R>` (EL-COMP-011 §10). */
 export const EFFECT_MODEL = "pkg:effect/Effect#Effect"
+
+/** The argument of a library's type that says which services a value of it waits for, for a type that has one. Whoever runs the value
+ * supplies them. */
+export const servicesOf = (type: Extract<TsirType, { readonly k: "lib" }>): TsirType | undefined => (type.model === EFFECT_MODEL ? type.args[2] : undefined)
 /** The library model of a `never` channel (EL-COMP-011 §10). */
 export const NEVER_MODEL = "lib:ts/never#type"
 

@@ -84,8 +84,9 @@ verify: translate: pass — 1 modules (TSIR tsir/0.16, strict decoder), 1 declar
 verify: build: pass — lake build TsLeanProject MyProofs: ok
 verify: audit: pass — check-lean-axioms TsLeanProject MyProofs: clean
 verify: theorems: pass — 1 theorems in MyProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of 28 declarations ok
-  v:index.ts#double: extracted · translated · built · 1 PROVEN / 1 theorems · assumptions a:realm.1 … a:trust-1
-    double_two: PROVEN · rests on a:realm.1 … a:trust-1
+  v:index.ts#double: extracted · translated · built · 1 PROVEN / 1 theorems · never compared with Node: the project has no DRT report · assumptions a:realm.1 … c:callers
+    double_two: PROVEN · rests on a:realm.1 … c:callers · every caller of double passes values of the declared types
+verify: assumed of 1 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)
 verify: verdict pass
 ```
 
@@ -104,6 +105,14 @@ same as in the JSON report. For example,
 realm: built-ins are unmodified, there are no Proxies, recursion depth is
 bounded. The report lists them, so that a claim never hides what it depends
 on.
+
+A theorem says nothing about a call that breaks the types: TypeScript does not
+check them at run time, so plain JavaScript, a cast or `JSON.parse` can pass
+anything. Check such values before they reach a function you rely on.
+
+A line `theorem T uses P.x, which its printed statement does not show` means
+that your library, and not Lean, gives a sign in the statement its meaning, for
+example an instance of `≤`.
 
 The report prints each statement with Lean's own notation and with every name
 in full, whatever notation your library defines: read it there, not in the

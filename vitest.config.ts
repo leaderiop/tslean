@@ -86,6 +86,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/module-isolation.test.ts",
   "packages/cli/test/oracle-build.test.ts",
   "packages/cli/test/pipeline.test.ts",
+  "packages/cli/test/proven-limits.test.ts",
   "packages/cli/test/reliance-id-collision.test.ts",
   "packages/cli/test/replay-target.test.ts",
   "packages/cli/test/report.test.ts",

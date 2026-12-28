@@ -71,7 +71,7 @@ let dir = ""
 let ctx: Context
 let report: Report
 
-const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^a:(realm\.|trust-)\d+$/.test(a))
+const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^(a:(realm\.|trust-)\d+|c:callers)$/.test(a))
 const entry = (r: Report, id: string): Entry | undefined => r.assumptions.find((a) => a.id === id)
 
 beforeAll(async () => {
@@ -91,7 +91,7 @@ beforeAll(async () => {
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
   const lean = (id: string): string => maps.flatMap((m) => m.entries).find((e) => e.tsirId === id)!.lean
-  const theorem = (name: string, decl: string) => ({ name, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(decl)], statement: "p", hypotheses: [], reaches: [] })
+  const theorem = (name: string, decl: string) => ({ name, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(decl)], statement: "p", hypotheses: [], reaches: [], hides: [] })
   ctx = {
     root: dir, lakeRoot: dir, proofs: "TsLeanProofs",
     manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances },

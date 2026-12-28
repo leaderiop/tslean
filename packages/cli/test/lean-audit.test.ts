@@ -150,7 +150,7 @@ describe("auditPackages: a refused lakefile key is found however it is spelled, 
 })
 
 describe("formatAuditFinding: today's text, for every kind", () => {
-  const kernel = (kind: "shadow" | "redeclare" | "reserved" | "toolchain-name" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension", decl: string | null, module: string | null): LeanAuditFinding => ({ kind, decl, module, detail: "D" })
+  const kernel = (kind: "shadow" | "redeclare" | "reserved" | "toolchain-name" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension" | "unreadable-name", decl: string | null, module: string | null): LeanAuditFinding => ({ kind, decl, module, detail: "D" })
   const cases: ReadonlyArray<readonly [LeanAuditFinding, string]> = [
     [kernel("uses-axiom", "T.t", "T"), "T.t depends on disallowed axiom D"],
     [kernel("replay", "T.t", "T"), "kernel replay rejected T.t (module T): D"],
@@ -159,6 +159,7 @@ describe("formatAuditFinding: today's text, for every kind", () => {
     [kernel("unsafe", "T.u", "T"), "T.u (module T): D"],
     [kernel("redeclare", "T.r", "T"), "T.r (module T): D"],
     [kernel("reserved", "T.r", "T"), "T.r (module T): D"],
+    [kernel("unreadable-name", "T.n", "T"), "T.n (module T): D"],
     [kernel("toolchain-name", "r", "T"), "r (module T): D"],
     [{ kind: "toolchain-name", decl: "r", module: "T", detail: "D", line: 3, file: "T.lean" }, "T.lean:3: r (module T): D"],
     [kernel("shadow", null, "Lake.Util.Casing"), "module Lake.Util.Casing: D"],
