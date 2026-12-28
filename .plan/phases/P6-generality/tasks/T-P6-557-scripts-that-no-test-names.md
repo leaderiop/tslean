@@ -3,7 +3,7 @@ id: T-P6-557
 title: "Each script that no test names has a test, a guard, or a reason why it needs none"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-28T19:58Z
 size: S
@@ -150,3 +150,8 @@ This task is slice 1: 14, 49, 70, 71, 73, 79, 84, the shared test and the guard 
 - Acceptance: check-steps-empty, lean-files-are-built, sourcemap → 34 passed before the rebase; tsc 0
 - Probes: the old check-corpus-sourcemaps.mjs → its row is red
 - Deviations: vitest.config.ts is not in the touches: PROTOCOL §5.1 leaves out a change of `SPAWNING_TESTS` alone.
+
+### 2026-12-28T20:22Z · obj-O2 · claimed → review
+- Did: T-P6-557 is slice 1 alone now; slice 2 is T-P6-566. The branch `tsl/T-P6-557-silent-check-steps`, 72224a208, stands on a815d12a2 (T-P6-558, `done`); range-diff equal to what a23725fad9c9aea9e approved at a0fe65978.
+- Acceptance: criterion 1 is the table above; criterion 2: with the old scripts 7 of 34 rows are red (the reviewer's run), and the row of step 79 is red with its old script
+- Next: a small gate with T-P6-558 after T-P6-551 has landed.
