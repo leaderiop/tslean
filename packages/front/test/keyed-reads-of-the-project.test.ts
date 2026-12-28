@@ -156,6 +156,16 @@ process.stdout.write(JSON.stringify(out))`
     expect([...entriesOf(now).keys()]).not.toContain("a.ts#usesPure")
   })
 
+  it("says of an extracted function that the model does not run what it builds or calls, and of another one that it is not extracted", async () => {
+    const messageOf = async (name: string, first: string): Promise<string | undefined> => {
+      const dir = write(name, { "a.ts": `${STATE}export function go(d: { readonly [k: string]: (s: string) => number }, k: string): number { ${first}return d[k]!("text") }\n` })
+      const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+      return program.diagnostics.find(({ code }) => code === "TSL-E244")?.message
+    }
+    expect(await messageOf("extracted", "")).toContain("state that code that go may build or call (a.ts:3:1) can write")
+    expect(await messageOf("not-extracted", "const q: any = 1; void q; ")).toContain("state that the function go, which is not extracted (a.ts:3:1) can write")
+  })
+
   it("says what is not looked at", async () => {
     const dir = dirs.get("a read in a file that imports nothing")!
     const note = entriesOf(await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })).get("a.ts#read")

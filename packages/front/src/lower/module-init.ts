@@ -3019,7 +3019,7 @@ class ModuleInitAnalysis {
       const unit = this.unitByKey.get(key) as Unit
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
       const how = built === undefined ? "" : everything?.call !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.call) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
-      const message = `${unit.name} holds module state that ${this.describe(cause)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
+      const message = `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
       for (const decl of decls) refusals.push({ decl, code: "TSL-E244", message, span })
@@ -3053,7 +3053,9 @@ class ModuleInitAnalysis {
     return why + `Three changes end this. Test the value: \`const v = ${shown}\`, then use \`v\` only where \`typeof v === "string"\` holds (or another kind that is no function and no object). Read a list with \`.at(i)\`. Keep a dictionary in a \`Map\`. A value that ends in an operator or a template (\`+v\`, \`!!v\`) needs none. This is asked too where the source itself writes the list or the dictionary: what it holds is not followed`
   }
 
-  private describe(unit: Unit): string {
+  /** An extracted declaration writes no state itself: what it may build, or call under a key, does. */
+  private describe(unit: Unit, extracted: boolean): string {
+    if (extracted) return `code that ${unit.name} may build or call`
     switch (unit.statement.kind) {
       case SyntaxKind.FunctionDeclaration:
         return `the function ${unit.name}, which is not extracted`
