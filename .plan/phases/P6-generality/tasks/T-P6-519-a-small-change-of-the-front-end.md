@@ -3,9 +3,9 @@ id: T-P6-519
 title: "One comment line in the front end costs a full check 6,176 processor seconds and 689 s"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-rev-409
+claimed_at: 2026-12-28T15:11Z
 size: M
 priority: critical-path
 depends_on: [T-P6-493]
