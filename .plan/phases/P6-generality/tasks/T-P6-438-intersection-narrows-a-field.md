@@ -3,7 +3,7 @@ id: T-P6-438
 title: "An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T21:49Z
 size: M
@@ -34,7 +34,7 @@ touches:
   - "packages/translate/test/fixtures/constants-of-a-type/claims.ts"
 kpis: [TSL-C3]
 adrs: []
-evidence: []
+evidence: ["61c21138f"]
 ccr: CCR-EL-469
 ---
 
@@ -115,3 +115,8 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 - **Deviation:** a function-typed field follows the same rule as any other. A read of a field that an intersection types with two functions is refused `TSL-E230` (noted at O5).
 - **Found, not repaired here (O5 list):** a claimed record that goes back to a place of its stored type is still checked.
 - **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
+
+### 2026-12-28T02:43Z · obj-O5 · done
+- **Review:** approved at 11b170c10 by agent a868d9042a7000864, who ran about 140 programs with predicates that lie; none gave a false result. The coordinator passed the approval on; the code is unchanged since 61c21138f.
+- **Landing:** in one gate with the first train, after T-P6-453, led by a6d5d3ccf06a634c7. The box of `pnpm check` stays open until that gate.
+- **Found by the review, older than this task:** the spread of a conditional over a record that a predicate claims to be a variant (`{ ...u, ...(n > 1 ? { x: 8 } : { k: "c" as const }) }`) throws in the translator (`spreadMerge needs a record type`). Repaired in a slice of its own.
