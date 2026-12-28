@@ -27,6 +27,8 @@ touches:
   - "THIRD_PARTY_NOTICES.md"
   - "spec/changes/CCR-EL-502.md"
   - "packages/cli/src/lean/visible.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/lean/scenario.ts"
   - "packages/cli/src/lean/recorded.ts"
   - "packages/cli/src/lean/recording.ts"
