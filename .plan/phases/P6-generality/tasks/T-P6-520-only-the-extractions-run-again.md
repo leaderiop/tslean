@@ -24,6 +24,15 @@ touches:
   - "tests/noted-extractions.test.ts"
   - "tests/test-record.test.ts"
   - "tests/test-reuse-changes.test.ts"
+  - "scripts/lib/front-doors.mjs"
+  - "tests/front-doors.test.ts"
+  - "scripts/lib/required-tools.mjs"
+  - "tests/required-tools.test.ts"
+  - "scripts/gate.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/lib/suite-record.mjs"
+  - "tests/suite-record.test.ts"
+  - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
 evidence: []
