@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -290,6 +290,12 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
     ["another folder for import alone", sent({ "./*": { ...TYPES, import: "./other/*.js", default: "./dist/*.js" } })],
     ["another folder for this one module", sent({ "./*": { ...TYPES, default: "./dist/*.js" }, "./Record": { types: "./dist/Record.d.ts", default: "./other/Record.js" } })],
     ["another folder for a longer pattern", sent({ "./*": { ...TYPES, default: "./dist/*.js" }, "./Rec*": { types: "./dist/Rec*.d.ts", default: "./other/Rec*.js" } })],
+    ["the other file for one condition that is off", sent({ "./*": { ...TYPES, development: "./dist/*.js", default: "./other/*.js" } })],
+    ["the program's own package, which has that name", sent({ "./*": { ...TYPES, default: "./dist/*.js" } }, {
+      "package.json": JSON.stringify({ name: "effect", type: "module", exports: { "./*": { types: "./own/*.d.ts", default: "./own/*.js" } } }),
+      "own/Record.d.ts": "export declare const keys: (self: object) => string[]",
+      "own/Record.js": OTHER,
+    })],
     ["a package nearer to the program", sent({ "./*": { ...TYPES, default: "./dist/*.js" } }, {
       "tsconfig.json": JSON.stringify({ compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [], paths: { "effect/*": ["./node_modules/effect/dist/*.d.ts"] } }, include: ["src/*.ts"] }),
       "src/node_modules/effect/package.json": JSON.stringify({ name: "effect", version, type: "module", exports: { "./*": "./dist/*.js" } }),
@@ -309,6 +315,15 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
   ])("is unknown where the package does not name one file: %s", async (_what, exports) => {
     const e = await extract(withInstalled(write(sent(exports))))
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+  })
+
+  it("is unknown where the file is a link out of the package: what it imports is found from there", async () => {
+    const dir = withInstalled(write({ ...files(version, installed), "elsewhere/x.js": "" }))
+    renameSync(join(dir, "node_modules/effect/dist/Record.js"), join(dir, "elsewhere/Record.js"))
+    symlinkSync(join(dir, "elsewhere/Record.js"), join(dir, "node_modules/effect/dist/Record.js"))
+    const e = await extract(dir)
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+    expect(message(e)).toContain("which file runs cannot be decided")
   })
 
   it("a module of another package that has the types of the read function is not followed", async () => {
@@ -349,6 +364,7 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
 
   it.each([
     ["a function of the module that is not on the list", "R.values(K)", "{ x: 1 }"],
+    ["a member of the read function", "R.keys.call(undefined, K)", "{ x: 1 }"],
     ["an object with a getter", "R.keys(K)", "{ get x(): number { return 1 } }"],
     ["a proxy", "R.keys(K)", "new Proxy({ x: 1 }, { ownKeys: (t) => { t.x = 2; return Reflect.ownKeys(t) } })"],
   ])("says nothing of %s", async (_what, given, constant) => {

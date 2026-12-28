@@ -1837,8 +1837,8 @@ class ModuleInitAnalysis {
     }
     if (root.kind !== SyntaxKind.Identifier) return undefined
     const symbol = certain(() => this.adapter.symbolAt(root))
-    const [bound, more] = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol, (path) => this.files.has(path.toLowerCase())))
-    if (bound === undefined || more !== undefined) return undefined
+    const [bound] = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol, (path) => this.files.has(path.toLowerCase())))
+    if (bound === undefined) return undefined
     const imported = bound.kind === SyntaxKind.NamespaceImport ? [] : bound.kind === SyntaxKind.ImportSpecifier ? [textOf((bound as unknown as { readonly propertyName?: Node }).propertyName ?? (bound as unknown as { readonly name: Node }).name) ?? ""] : undefined
     let statement: Node | undefined = bound
     while (statement !== undefined && statement.kind !== SyntaxKind.ImportDeclaration) statement = statement.parent
