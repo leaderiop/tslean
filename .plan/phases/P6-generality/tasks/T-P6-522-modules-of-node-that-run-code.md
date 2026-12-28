@@ -3,7 +3,7 @@ id: T-P6-522
 title: "A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T15:10Z
 size: S
@@ -72,7 +72,7 @@ Against main 4dec48a3a: 0 of 703 programs changed (tempo and zod among them), an
 - [x] Each changed recording, golden and census number has a cause
 - [x] Hand-applied mutants of each new branch are killed
 - [x] Step 89 green for both libraries
-- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -89,3 +89,22 @@ Against main 4dec48a3a: 0 of 703 programs changed (tempo and zod among them), an
 - Flakes: `test-reuse` above, load over 60.
 - Deviations: `pnpm check` is left to the sentinel (§9.2).
 - Open: `gate.mjs --only <check>` exits 0 without a word when the change does not ask for that check, so step 89 was run by its own name. T-P6-539 (`require` of a file) and T-P6-543 (import cycles) stand on this head.
+
+### 2026-12-28T19:17Z · obj-O1-rev-430 · review → done (head e3b8025b2)
+- Did: independent review in several rounds; the holes found in the earlier heads are closed by rows. Rule, code and text were approved at 841fec2c4; `packages/front/src` and `spec` have not changed since.
+- Range-diff of 8a5705854 against e3b8025b2: 20 commits "=", one new, read here: it puts the two new source files on the list of the mutation scope.
+- The guard of the spawning tests (`tests/vitest-projects.test.ts`): old and new rule compared over 3,622 script files; only `node-exports.ts` and `node-modules.ts` are judged differently.
+- Mutants, run by the author, none by the reviewer: 83 of 88 killed. The reasons for 29, 30, 38, 69 and 73 were checked by reading and hold. The reason for 80 did not; it has two rows now and is killed.
+- Acceptance, by the reviewer on e3b8025b2: `npx vitest run --maxWorkers=2 tests/mutation-scope.test.ts packages/front/test/node-modules-that-run-code.test.ts` exit 0, 229 passed; `check-plan --touches-diff T-P6-522`: 13 changed paths, all inside.
+- By the author, not repeated: the 703 programs, the 8 configurations, qadi, the panic sweep, the quick checks, step 89, and `tests/` as listed above. In step 89 both proof libraries pass, so no proven property of a foreign project is lost; that is taken from the entry above.
+- Price: the 25 constants above are the same 25 that the reviewer read out of the two result files.
+- Tree: f29add2152b12109e0b97b19e75e4bcf4db9a565 (e3b8025b2)
+- Not run: the gate.
+- Valid for one move, onto a later main, if the range-diff shows only "=". Otherwise the head goes back to the reviewer.
+- Baseline-only: no
+- Probes: the reviewer's programs of the earlier rounds and six on writes to `mock`
+- Regenerated artifacts: none
+- Flakes: none by the reviewer
+- Deviations: none
+- Open: two forms that only the keyed reads of T-P6-498 refuse (`Reflect.get(t, n)`, `(o as any)[k]`) are rows for T-P6-521.
+- Next: the gate.
