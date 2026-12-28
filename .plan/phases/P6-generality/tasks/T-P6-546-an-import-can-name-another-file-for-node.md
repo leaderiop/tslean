@@ -3,7 +3,7 @@ id: T-P6-546
 title: "An import can name another file for the checker than for Node, and the report does not say so"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-a091
 claimed_at: 2026-12-28T19:51Z
 size: M
@@ -71,10 +71,10 @@ For each import between files of the project, compare the file that the checker 
 6. Name this task's rule in the classes of `paths`, `rootDirs`, `moduleSuffixes`, `customConditions` and `resolvePackageJsonImports` in `compiler-options.ts`.
 
 ## Acceptance criteria
-- [ ] No row gives a result about another file than Node runs without an entry or a refusal
-- [ ] `paths` for files of the project: accepted, one entry; the number of entries on our fixtures, the libraries and `examples/nextjs-newsroom` of qadi (a copy, `allowJs` off) in the handoff
-- [ ] Nothing is newly refused in the fixtures and the libraries without a cause: counted
-- [ ] `./v.js` for `./v.ts`, with no `v.js` there: no entry
+- [x] No row gives a result about another file than Node runs without an entry or a refusal
+- [x] `paths` for files of the project: accepted, one entry; the number of entries on our fixtures, the libraries and `examples/nextjs-newsroom` of qadi (a copy, `allowJs` off) in the handoff
+- [x] Nothing is newly refused in the fixtures and the libraries without a cause: counted
+- [x] `./v.js` for `./v.ts`, with no `v.js` there: no entry
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 
@@ -110,3 +110,9 @@ For each import between files of the project, compare the file that the checker 
 - **Evidence**: head 74a8550c0, Node 26.13.0: the whole front suite with `counted-assumption-owner`, `vitest-projects`, `mutation-scope` and `spec-changes`, 15,801 of 15,801 in 323 files; tsc 0, front hygiene ok. Node 22.22.0: `imported-files` and `node-file` green, run on the branch of T-P6-563, which holds the same sources of this task.
 - **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker, the suites of cli (but for the one file) and translate, `compare-outputs`. 22.12 was read, not run.
 - **Next**: `done` by obj-O6 on the branch; the landing follows T-P6-545 and T-P6-548, on which it stands.
+
+### 2026-12-28T21:06Z · obj-O6 (a7fb9eca0ca867727) · review → done
+- **Approved** at 74a8550c0. The two conditions, the front suite and the count of the tsconfigs, are met (run by the implementer, entry above).
+- **Tried by the reviewer**: 60 programs, and the rules of Node compared with Node by generated names, imports and package files, and both kinds of module. 20ae0798c gave one wrong result (an import of a file without import and export was skipped); f96cd3791 gave one more (a plain `require` was judged by the type of its call) and one false refusal. All three are right at 74a8550c0.
+- **Left to T-P6-521**: JavaScript behind a declaration file (`w%41.d.ts` beside `wA.js`), and a linked package.
+- **Next**: the gate after T-P6-545 and T-P6-548. The figures of the evidence are those of the head before the rebase; the gate runs the suites again.
