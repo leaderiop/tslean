@@ -54,8 +54,10 @@ Over 201 fixture projects of the front end, 1,008,128 requests went to the check
 ## Acceptance criteria
 - [ ] A row for each point of instruction 6
 - [ ] The table of instruction 1
-- [ ] Closed with the number; or: for each kind with a memo the proof, equal TSIR over the recorded programs, the same reads for the probe, and the processor time before and after
+- [ ] Closed with the number; or: for each kind with a memo the proof, equal TSIR over the recorded programs, and the same reads for the probe
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+**The saving is not measured in quiet yet.** That criterion went to T-P6-526 on 2026-12-28 by the coordinator's decision: below 2 % of the processor time of an extraction, the change is taken back. `done` here says that the answers are the same, not that it is worth it. A memory for repeated plain names is not begun; from 5 % on it becomes a task of its own.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
