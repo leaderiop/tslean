@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { scanOf } from "../scripts/check-assumptions.mjs"
+import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-557: a checker that finds nothing to look at is red, and one planted fault makes it red. */
 const REPO = path.resolve(import.meta.dirname, "..")
@@ -21,8 +21,8 @@ const tree = (files: Readonly<Record<string, string>>): string => {
   return root
 }
 const check = (cwd: string, script: string, ...args: string[]): { readonly status: number | null; readonly text: string } => {
-  const run = spawnSync(process.execPath, [path.join(REPO, "scripts", script), ...args], { cwd, encoding: "utf8", env: { ...process.env, NODE_NO_WARNINGS: "1" } })
-  return { status: run.status, text: `${run.stdout}${run.stderr}` }
+  const run = runCommand(process.execPath, [path.join(REPO, "scripts", script), ...args], { cwd, env: { ...process.env, NODE_NO_WARNINGS: "1" } })
+  return { status: run.code, text: `${run.stdout}${run.stderr}` }
 }
 
 describe("check-determinism.mjs", () => {

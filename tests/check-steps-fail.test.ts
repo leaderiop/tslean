@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { MODULE_CEILING } from "../scripts/lib/tslean-imports.mjs"
+import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-557: a check-step that starts something else is red when that is red, and asks it to check, not to write. Each step runs in a folder where
  * every script and tool is a stand-in that writes down how it was called. */
@@ -95,9 +95,9 @@ beforeAll(() => {
   put("lean/TsLean.lean", "import TsLean.Num\n")
   put("lean/TsLean/Examples/One.lean", "theorem one : 1 = 1 := by tsl_vcgen\n")
   put("driver.mjs", DRIVER)
-  const run = spawnSync(process.execPath, ["driver.mjs", path.join(REPO, "scripts/check-steps"), ...Object.keys(STEPS).flatMap(plansOf)], {
+  const run = runCommand(process.execPath, ["driver.mjs", path.join(REPO, "scripts/check-steps"), ...Object.keys(STEPS).flatMap(plansOf)], {
     cwd: root,
-    encoding: "utf8",
+    limitMs: 200_000,
     env: { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, TSL_LAKE: `${root}/bin/lake` },
   })
   for (const line of run.stdout.split("\n")) {
@@ -105,7 +105,7 @@ beforeAll(() => {
     const { plan, ...rest } = JSON.parse(line.slice("RESULT ".length))
     results.set(plan, rest)
   }
-  if (run.status !== 0) throw new Error(`the driver ended with ${run.status ?? run.signal}: ${run.stderr.slice(-2000)}`)
+  if (run.code !== 0) throw new Error(`the driver ended with ${run.code}: ${run.stderr.slice(-2000)}`)
 }, 240_000)
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
