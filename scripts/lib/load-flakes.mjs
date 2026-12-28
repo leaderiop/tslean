@@ -102,8 +102,8 @@ function loadOfTest(samples, windows = []) {
   return highest.length > 0 && highest.every(Number.isFinite) ? Math.min(...highest) : null
 }
 
-/** When in the file a hook failed is not known, so the lowest load of the whole file counts. */
-function loadOfFile(samples, window) {
+/** The lowest load of `window`, or null when it is unknown: when in the file a hook failed is not known, so that load counts. */
+export function loadOfFile(samples, window) {
   const loads = loadsDuring(samples, window)
   return loads.length > 0 ? Math.min(...loads) : null
 }
@@ -169,15 +169,15 @@ function judgeFile(file, failures, first, again) {
 /** The plan's documents: an agent writes its handoff while the check runs. */
 const NOT_CODE = /^\.(?:plan|tasks)\/.*\.md$/
 
-/** A file of the worktree `root` that was edited, added or deleted since `startedAt`, or null. */
-export function editedSince(startedAt, root) {
+/** A file of the worktree `root` that was edited, added or deleted since `startedAt`, or null; what `apart` matches does not count. */
+export function editedSince(startedAt, root, apart = NOT_CODE) {
   const { status, stdout } = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })
   if (status !== 0) return "a file git cannot name"
   const edited = (file) => {
     const stat = lstatSync(path.join(root, file), { throwIfNoEntry: false })
     return stat === undefined || stat.ctimeMs >= startedAt
   }
-  return stdout.split("\0").find((file) => file !== "" && !NOT_CODE.test(file) && edited(file)) ?? null
+  return stdout.split("\0").find((file) => file !== "" && !apart.test(file) && edited(file)) ?? null
 }
 
 /**

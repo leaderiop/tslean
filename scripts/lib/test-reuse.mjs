@@ -32,7 +32,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
 import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } from "./declared-inputs.mjs"
-import { loadsDuring, sampleLoad } from "./load-flakes.mjs"
+import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.mjs"
 import { harmSince } from "./memory-scope.mjs"
 import { buildTracer, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
@@ -154,6 +154,7 @@ export async function eachOf(items, jobs, work) {
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  */
 export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills }) {
+  const beganAt = Date.now() // before the keys: an edit after them is an edit
   const harm = harmSince(kills)
   const everything = (reason, more = {}, settle = async () => []) => {
     log(`test-reuse: every test file runs in vitest: ${reason}`)
@@ -184,11 +185,6 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const daily = ofMain && isDue(directory, now)
   if (fresh !== null || daily) {
     const load = sampleLoad(loadNow)
-    /** The lowest load while the file ran, or null: an unknown load, or an unknown time, explains nothing. */
-    const lowestLoad = ({ during }) => {
-      const loads = loadsDuring(load.samples, during)
-      return loads.length > 0 ? Math.min(...loads) : null
-    }
     return everything(fresh ?? ONCE_A_DAY, FRESH_TESTS, async (results, { excused = false } = {}) => {
       load.stop()
       if (results === null) return []
@@ -205,12 +201,15 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         const again = await withScratch(root, () => runAlone({ root, file, settings: files.get(file), env: { ...env, ...FRESH_TESTS }, clock: false, signal }))
         const both = `${what}; again alone ${again.green ? "green" : "red"}${again.counts === null ? "" : ` (${describe(again.counts)})`}`
         // The record says what the file does with its inputs, and it did just that again. A test that is missing, or one more, no load explains.
-        const lowest = result === undefined || result.green ? null : lowestLoad(result)
-        if (lowest !== null && lowest > MAX_START_LOAD && again.green && again.retried === 0 && sameCounts(again.counts, record.counts)) {
+        // Also a file of the plan counts: a test may read it.
+        const edited = editedSince(beganAt, root, /$^/)
+        // An unknown load, or an unknown time, explains nothing.
+        const lowest = result === undefined || result.green ? null : loadOfFile(load.samples, result.during)
+        if (lowest !== null && lowest > MAX_START_LOAD && edited === null && again.green && again.retried === 0 && sameCounts(again.counts, record.counts)) {
           log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${both}; the load was ${lowest.toFixed(1)} or more while it ran, the guard is ${MAX_START_LOAD}`)
           continue
         }
-        differences.push(both)
+        differences.push(edited === null ? both : `${both}; ${edited} changed during the check`)
         dropRecord(directory, file)
       }
       log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)

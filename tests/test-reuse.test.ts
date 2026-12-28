@@ -314,39 +314,71 @@ describe.runIf(linux)("a run without reuse", () => {
   describe("a red file with a record is judged by its own second run, whatever else was red (T-P6-524)", () => {
     const BUSY = MAX_START_LOAD + 0.1
     const RED = { green: false, counts: { passed: 0, failed: 1, skipped: 0 } }
-    /** The whole run is over, LEAF was red in it, and another file was red for a real reason; `edit` is what differs when LEAF runs again. */
-    const judged = async ({ load = BUSY as number, during = undefined as [number, number] | undefined, leaf = RED as Parameters<typeof green>[0][string] | null, edit = () => {} }) => {
+    /** A file whose next run is told by a file beside the repository: what no list holds, and no edit of the tree. */
+    const steered = (file: string) =>
+      put(file, `import fs from "node:fs"
+import { expect, it } from "vitest"
+const how = fs.existsSync(${JSON.stringify(path.join(dir, path.basename(file)))}) ? fs.readFileSync(${JSON.stringify(path.join(dir, path.basename(file)))}, "utf8") : ""
+if (how === "not collected") throw new Error(how)
+let tries = 0
+it("t", { retry: 1 }, () => {
+  tries += 1
+  expect(how).not.toBe("red")
+  if (how === "second try") expect(tries).toBe(2)
+  if (how === "late") void Promise.reject(new Error(how))
+})
+if (how === "one more") it("one more", () => {})
+`)
+    const steer = (file: string, how: string) => writeFileSync(path.join(dir, path.basename(file)), how)
+    /** A run without reuse at that load, with records of LEAF and DATA. */
+    const whole = async (loadNow: () => number) => {
       await recorded()
-      const whole = await start({ fresh: "--fresh", loadNow: () => load })
+      steered(LEAF)
+      steered(DATA)
+      commit("steered")
+      expect(names((await start()).alone)).toEqual([DATA, LEAF])
+      return start({ fresh: "--fresh", loadNow })
+    }
+    /** LEAF was red in the whole run, and another file for a real reason; `then` comes before LEAF runs again. */
+    const judged = async ({ load = BUSY as number, during = undefined as [number, number] | undefined, leaf = RED as Parameters<typeof green>[0][string] | null, then = () => {} }) => {
+      const { settle } = await whole(() => load)
       const now = Date.now()
-      edit()
-      const results = green({ [LEAF]: leaf === null ? undefined : { ...leaf, during: during ?? [now, now + 1] }, [GIT]: RED })
-      return whole.settle(results)
+      then()
+      return settle(green({ [LEAF]: leaf === null ? undefined : { ...leaf, during: during ?? [now, now + 1] }, [GIT]: RED }))
     }
 
     it("red under load, green again with the counts of the record: no difference, named, and the record stays", async () => {
       expect(await judged({})).toEqual([])
       expect(out).toContainEqual(expect.stringMatching(/^test-reuse: NO DIFFERENCE, red under load .*leaf\.test\.ts: recorded 1 passed at [0-9a-f]+, now 0 passed, 1 failed; again alone green \(1 passed\); the load was 24\.1 or more while it ran, the guard is 24$/))
-      expect(out).toContain("test-reuse: 4 records would have been used, 0 of them wrong")
+      expect(out).toContainEqual(expect.stringMatching(/^test-reuse: \d records would have been used, 0 of them wrong$/))
       expect(offReason(store)).toBeNull()
       expect(readRecord(store, LEAF)).not.toBeNull()
     })
     it("two such files are two judgements: the wrong record alone is dropped, and turns the reuse off", async () => {
-      await recorded()
-      const whole = await start({ fresh: "--fresh", loadNow: () => BUSY })
+      const { settle } = await whole(() => BUSY)
       const during = [Date.now(), Date.now() + 1]
-      put("packages/p/test/fixtures/in.json", "8\n")
-      const problems = await whole.settle(green({ [LEAF]: { ...RED, during }, [DATA]: { ...RED, during } }))
-      expect(problems).toEqual([expect.stringContaining(`${DATA}: recorded 1 passed`)])
+      steer(DATA, "red")
+      expect(await settle(green({ [LEAF]: { ...RED, during }, [DATA]: { ...RED, during } }))).toEqual([expect.stringContaining(`${DATA}: recorded 1 passed`)])
       expect(offReason(store)).not.toContain(LEAF)
       expect(readRecord(store, LEAF)).not.toBeNull()
       expect(readRecord(store, DATA)).toBeNull()
     })
+    it("one calm moment while it ran, and the load explains nothing", async () => {
+      const loads: number[] = []
+      const { settle } = await whole(() => (loads.push(loads.length === 0 ? BUSY : 0), loads.at(-1)!))
+      const from = Date.now()
+      await vi.waitFor(() => expect(loads).toHaveLength(2), 15_000)
+      expect(await settle(green({ [LEAF]: { ...RED, during: [from, Date.now()] } }))).toHaveLength(1)
+      expect(offReason(store)).toContain("again alone green (1 passed)")
+    })
     it.each<readonly [string, Parameters<typeof judged>[0], string]>([
-      ["red again", { edit: () => put("packages/p/src/deep.ts", "export const deep = 8\n") }, "again alone red (0 passed, 1 failed)"],
-      ["green again with another number of tests", { edit: () => put(LEAF, `${readFileSync(path.join(root, LEAF), "utf8")}\nit("one more", () => {})\n`) }, "again alone green (2 passed)"],
-      ["that has no second result", { edit: () => put(LEAF, "throw new Error()\n") }, "again alone red"],
-      ["green again only at a second try", { edit: () => put(LEAF, 'import { expect, it } from "vitest"\nlet tries = 0\nit("t", { retry: 1 }, () => { tries += 1; expect(tries).toBe(2) })\n') }, "again alone green (1 passed)"],
+      ["red again", { then: () => steer(LEAF, "red") }, "again alone red (0 passed, 1 failed)"],
+      ["red again outside its tests, with the counts of the record", { then: () => steer(LEAF, "late") }, "again alone red (1 passed)"],
+      ["green again with another number of tests", { then: () => steer(LEAF, "one more") }, "again alone green (2 passed)"],
+      ["that has no second result", { then: () => steer(LEAF, "not collected") }, "again alone red"],
+      ["green again only at a second try", { then: () => steer(LEAF, "second try") }, "again alone green (1 passed)"],
+      ["green again on a tree that was edited", { then: () => put("packages/p/src/deep.ts", "export const deep = 7 // repaired\n") }, "again alone green (1 passed); packages/p/src/deep.ts changed during the check"],
+      ["green again after an edit of the plan", { then: () => put(".plan/x.md", "") }, "again alone green (1 passed); .plan/x.md changed during the check"],
       ["red on a machine that was not overloaded", { load: MAX_START_LOAD }, "again alone green (1 passed)"],
       ["red at an unknown time", { during: [Number.NaN, Number.NaN] }, "again alone green (1 passed)"],
       ["red before the load was known", { during: [1, 2] }, "again alone green (1 passed)"],
