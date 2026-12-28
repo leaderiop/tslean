@@ -29,7 +29,6 @@ touches:
   - "spec/changes/CCR-EL-546.md"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
-  - "tests/vitest-projects.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
@@ -116,3 +115,7 @@ For each import between files of the project, compare the file that the checker 
 - **Tried by the reviewer**: 60 programs, and the rules of Node compared with Node by generated names, imports and package files, and both kinds of module. 20ae0798c gave one wrong result (an import of a file without import and export was skipped); f96cd3791 gave one more (a plain `require` was judged by the type of its call) and one false refusal. All three are right at 74a8550c0.
 - **Left to T-P6-521**: JavaScript behind a declaration file (`w%41.d.ts` beside `wA.js`), and a linked package.
 - **Next**: the gate after T-P6-545 and T-P6-548. The figures of the evidence are those of the head before the rebase; the gate runs the suites again.
+
+### 2026-12-28T21:19Z · obj-O1-a091 · done, after the rebase
+- **The change of the guard (d) in `tests/vitest-projects.test.ts` fell away**: on main T-P6-522 had changed the same rule for the same reason, and its version stays (`child_process` counts after `from`, `import`, `require` or `getBuiltinModule`). This task no longer touches that file; what the first entry says of it is history.
+- Rebased onto f3f31ec8c (T-P6-545, T-P6-548, on gate 2, bfd606dc6). No source file changed in the rebase; the comment above `FRONT_CORE` in `tests/mutation-scope.test.ts` has both parts. obj-O6 has read the range-diff.
