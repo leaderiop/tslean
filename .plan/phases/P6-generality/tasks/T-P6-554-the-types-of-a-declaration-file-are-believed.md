@@ -41,6 +41,7 @@ A declaration file can be older than its source, built with other options, or wr
 2. **If one is found**, this task becomes `critical-path`, and the construct is refused.
 3. **If none is found**: one entry in the report that names the packages whose types were read. One entry, not one for each place, and none where no such type was read.
 4. The declaration files of TypeScript itself are not meant.
+5. A package that is installed twice with the same name and version: TypeScript reads the declarations of one copy and Node can load the code of the other (hint of obj-O6 to T-P6-546, which compares the files of the program and not those of a package). No wrong result is known; try it with the programs of instruction 1.
 
 ## Acceptance criteria
 - [ ] The programs of instruction 1, each with its outcome and what Node gives, in the handoff; those that decide something are rows
