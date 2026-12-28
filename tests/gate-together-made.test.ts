@@ -1,0 +1,231 @@
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+import { GENERATED, CHECKS, MAKERS } from "../scripts/lib/gate-rules.mjs"
+import { type Branch, branchOf, git, joint, type Joint, put, started, until } from "./support/gate-world.ts"
+
+/** T-P6-443: the files that a command writes, and what the review found, on fake checks in repositories of their own (the rest is in gate-together.test.ts). */
+
+const [A, B, C, D] = ["T-P0-02", "T-P0-03", "T-P0-04", "T-P0-05"] as const
+const all = (...branches: Branch[]): string[] => branches.map(({ task }) => branchOf(task))
+const land = (made: Joint, ...branches: Branch[]) => made.together("--merge", ...all(...branches))
+const a: Branch = { task: A, commits: [{ "a/one": "1" }, { "a/two": "1" }] }
+const b: Branch = { task: B, commits: [{ "b/one": "1" }] }
+const c: Branch = { task: C, commits: [{ "shared/one": "1" }] }
+const trackers = (...tasks: string[]): string => `${tasks.join(", ")}: regenerate both trackers (done)`
+
+
+describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () => {
+  const made1: Branch = { task: A, commits: [{ "in/a": "1", "made/list": "a 1\nsum 1\n" }] }
+
+  it("every maker names a check of the table and writes what the table calls generated", () => {
+    for (const { check, writes } of MAKERS) {
+      expect(CHECKS.map(({ name }) => name)).toContain(check)
+      for (const pattern of writes.map(([written]) => written).filter((file) => file !== ".reports/tsl/verify/report.json")) expect(GENERATED).toContainEqual([pattern, check])
+    }
+  })
+
+  it("lines that claim nothing are made again behind the task that moved them, and land", () => {
+    const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
+    const made = joint([made1, quiet])
+    const { status, out } = land(made, made1, quiet)
+    expect(out).toContain("no line of them claims anything")
+    expect(status).toBe(0)
+    expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("a 1\nsum 2\n")
+    expect(made.landed()).toEqual([`${A}: 1`, `${A}: done`, `${B}: 1`, `${B}: done`, `${B}: made again on top of ${A}: made/list`, trackers(A, B)])
+    expect(git(made.primary, "log", "-1", "--format=%b", "main~1")).toContain("Co-Authored-By: A <a@example.invalid>")
+    // Its range holds that commit too.
+    expect(out).toContain(git(made.primary, "rev-parse", "main~1").slice(0, 12))
+  })
+
+  it("a line that claims something and that its branch does not have sends the branch back, with the line", () => {
+    const old: Branch = { task: B, commits: [{ "in/z": "1" }] }
+    const made = joint([made1, old])
+    const { status, out } = land(made, made1, old)
+    expect(status).toBe(1)
+    expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*moves lines of made/list that its branch does not have`))
+    expect(out).toMatch(/made\/list, line 2, below "a 1":\n +\+z 1/)
+    expect(out).not.toContain("+sum")
+    expect(made.landed().at(-1)).toBe(trackers(A))
+  })
+
+  it("a line that a person has read lands with its task, under its name; the same words for other lines do not", () => {
+    const quiet: Branch = { task: B, commits: [{ "in/b": "1" }] }
+    const made = joint([made1, quiet, { ...c, commits: [{ "b/one": "1" }] }])
+    const names = [branchOf(A), branchOf(B), branchOf(C)]
+    const first = made.together(...names)
+    expect(first.status).toBe(1)
+    const moved = /--moved (T-P0-03:[0-9a-f]+)/.exec(first.out)![1]!
+    expect(first.out).not.toMatch(new RegExp(`OUT +${A}`))
+    expect(made.together("--moved", `${B}:00000000`, ...names).status).toBe(1)
+    const { status, out } = made.together("--merge", "--moved", moved, ...names)
+    expect(out).toContain("MERGED")
+    expect(status).toBe(0)
+    expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("a 1\nb 1\nsum 2\n")
+    expect(made.landed()).toEqual([`${A}: 1`, `${A}: done`, `${B}: 1`, `${B}: done`, `${B}: made again on top of ${A}: made/list`, `${C}: 1`, `${C}: done`, trackers(A, B, C)])
+  })
+
+  it("a command that fails once takes no branch out", () => {
+    const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
+    const made = joint([quiet])
+    writeFileSync(path.join(made.dir, "make-fails-once"), "")
+    expect(land(made, quiet).status).toBe(0)
+  })
+
+  it("a file that is old on main already is nobody's: it stops", () => {
+    const made = joint([made1, b])
+    made.commit(made.primary, { "in/main": "1" })
+    const { status, out } = land(made, made1, b)
+    expect(status).toBe(3)
+    expect(out).toMatch(/made\/list is old on main[^]*\+main 1/)
+    expect(made.landed()).toHaveLength(1)
+  })
+
+  it("a branch on which the command fails goes, and the others land", () => {
+    const breaks: Branch = { task: B, commits: [{ "in/breaks": "1" }] }
+    const made = joint([made1, breaks])
+    const { status, out } = land(made, made1, breaks)
+    expect(status).toBe(1)
+    expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*node make\\.mjs fails with it`))
+    expect(made.landed().at(-1)).toBe(trackers(A))
+    expect(git(made.joint, "status", "--porcelain")).toBe("")
+  })
+})
+
+describe("what the review of T-P6-443 got past it", { timeout: 180_000 }, () => {
+  const runs = (made: Joint): string => (existsSync(path.join(made.dir, "ran.txt")) ? readFileSync(path.join(made.dir, "ran.txt"), "utf8") : "")
+
+  it("a red check that only one branch can affect, and that is green when it runs again, takes nobody out", () => {
+    const made = joint([a, b])
+    put(made.dir, "red-once-a", "")
+    const { status, out } = land(made, a, b)
+    expect(out).not.toContain(`OUT ${A}`)
+    expect(out).toContain(`MERGED ${A}, ${B}`)
+    expect(status).toBe(0)
+  })
+
+  it("a sum that a person has read does not stand for the same words at another place of the file", () => {
+    const one: Branch = { task: A, commits: [{ "in/x": "1" }] }
+    const made = joint([one])
+    // Of two functions one is refused, and what else is on main decides which.
+    made.commit(made.primary, {
+      "make.mjs": `import { existsSync, readFileSync, writeFileSync } from "node:fs"
+const bad = !existsSync("in/x") ? "" : existsSync("in/other") ? "g" : "f"
+const text = ["f", "g"].map((name) => name + ":\\n" + (name === bad ? "refused" : "proven") + "\\n").join("")
+if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)
+writeFileSync("made/list", text)
+`,
+      "made/list": "f:\nproven\ng:\nproven\n",
+    })
+    const read = /--moved (\S+:[0-9a-f]+)/.exec(land(made, one).out)?.[1]
+    expect(read).toBeDefined()
+    made.commit(made.primary, { "in/other": "1" })
+    const { status, out } = made.together("--merge", "--moved", read!, ...all(one))
+    expect(out).not.toContain("MERGED")
+    expect(status).toBe(1)
+  })
+
+  it("main changes the packages to install while the branches are judged: nothing is judged with the old ones", async () => {
+    const made = joint([a])
+    put(made.dir, "hold-a", "")
+    const child = made.startTogether("--merge", ...all(a))
+    await until(() => runs(made).includes("start a"))
+    made.commit(made.primary, { "package.json": "{}" })
+    rmSync(path.join(made.dir, "hold-a"))
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(3)
+    expect(made.landed()).toEqual(["c"])
+  })
+
+  it("the commits of a task that is not named, and not done, do not land under the name of the branch above them", () => {
+    const below: Branch = { task: D, commits: [{ "a/d": "1" }], status: "review" }
+    const above: Branch = { ...b, on: D }
+    const made = joint([below, above])
+    const { status, out } = land(made, above)
+    expect(out).toContain(D)
+    expect(out).not.toContain("MERGED")
+    expect(status).not.toBe(0)
+  })
+
+  it("the search asks a smaller tree for the same part of the front suite that was red", () => {
+    // Alone, the first branch waits for the first part only; its fault is in the other part, which the second one asks for.
+    const guilty: Branch = { task: A, commits: [{ "front/a": "1" }] }
+    const innocent: Branch = { task: B, commits: [{ "front/whole": "1" }] }
+    const made = joint([guilty, innocent])
+    made.commit(made.primary, {
+      "scripts/heavy.mjs": 'import { existsSync } from "node:fs"\nprocess.exit(existsSync("front/whole") ? 3 : 0)\n',
+      "fake.mjs": readFileSync(path.join(made.primary, "fake.mjs"), "utf8").replace("const together =", 'if (name === "whole" && existsSync("front/a")) process.exit(1)\nconst together ='),
+    })
+    const { out } = made.together(...all(guilty, innocent))
+    expect(out).toContain(`OUT ${A}: front-suite`)
+    expect(out).not.toContain(`OUT ${B}`)
+  })
+
+  it("ended by a signal, its exit code is not the one of a landing with a branch less", async () => {
+    const made = joint([a])
+    put(made.dir, "hold-a", "")
+    const child = made.startTogether("--merge", ...all(a))
+    await until(() => runs(made).includes("start a"))
+    child.kill("SIGTERM")
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(143)
+  })
+
+  it("a flake in the middle of the search does not send the search the wrong way", () => {
+    const three = [1, 2, 3].map((n): Branch => ({ task: `T-P0-1${n}`, commits: [n === 3 ? { "shared/bad": "1" } : { [`shared/f${n}`]: "1" }] }))
+    const made = joint(three)
+    put(made.dir, "red-at-shared", "3") // the first of the smaller trees
+    const { out } = land(made, ...three)
+    expect(out).toContain("OUT T-P0-13: shared")
+    expect(out).not.toMatch(/OUT T-P0-1[12]/)
+    expect(made.landed().at(-1)).toBe(trackers("T-P0-11", "T-P0-12"))
+  })
+
+  it("the first part of the front suite was red: the search does not ask for the whole of it", () => {
+    const made = joint([{ task: A, commits: [{ "front/a": "1", "first/bad": "1" }] }, { task: B, commits: [{ "front/b": "1" }] }])
+    put(made.dir, "first-is-enough", "")
+    const { out } = made.together(...all(a, b))
+    expect(out).toContain(`OUT ${A}: front-suite`)
+    expect(started(made.ran())).not.toContain("whole")
+  })
+
+  it("a file outside the touches of its own task takes a branch out, also when it is inside those of another one here", () => {
+    const wide: Branch = { ...a, touches: "a/, b/" }
+    const narrow: Branch = { ...b, commits: [{ "a/other": "1", "b/one": "1" }], touches: "b/" }
+    const made = joint([wide, narrow])
+    const { status, out } = land(made, wide, narrow)
+    expect(out).toContain(`OUT ${B}: ${B}: 1 path(s) outside its touches on main: a/other`)
+    expect(made.landed().at(-1)).toBe(trackers(A))
+    expect(status).toBe(1)
+  })
+
+  it.each([
+    [`test(front): ${D} a row`, true],
+    [`${B}, ${D}: both`, true],
+    [`${B}: the rows of ${D} stay`, false],
+    [`fix: as ${D} says`, false],
+  ])("whose commit is it: %s", (subject, foreign) => {
+    const made = joint([b])
+    const own = path.join(made.dir, "own")
+    git(made.primary, "worktree", "add", "-q", own, branchOf(B))
+    made.commit(own, { "b/two": "1" })
+    git(own, "commit", "-q", "--amend", "-m", subject, "-m", "Co-Authored-By: A <a@example.invalid>")
+    const { out } = made.together(...all(b))
+    if (foreign) expect(out).toContain(`OUT ${B}: it holds commits of ${D} (no task file) too`)
+    else expect(out).toContain("GREEN together")
+  })
+
+  it("of many lines that moved the first are printed, and all are in the file it names", () => {
+    const many: Branch = { task: A, commits: [Object.fromEntries(Array.from({ length: 25 }, (_, n) => [`in/f${n + 10}`, "1"]))] }
+    const { out } = land(joint([many]), many)
+    const file = /… and 6 more: read them all in (\S+)/.exec(out)?.[1]
+    expect(readFileSync(file!, "utf8").split("\n").filter((line) => line.startsWith("  +"))).toHaveLength(25)
+  })
+
+  it("the worktree is installed for an older main: refused before anything runs", () => {
+    const made = joint([a])
+    made.commit(made.primary, { "package.json": "{}" })
+    const { status, out } = land(made, a)
+    expect(out).toContain("main has another package.json than this worktree is installed with")
+    expect(status).toBe(3)
+    expect(started(made.ran())).toEqual([])
+  })
+})

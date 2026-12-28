@@ -31,7 +31,7 @@ export const put = (dir: string, file: string, text: string): void => {
  */
 const FAKE = `
 import { spawn } from "node:child_process"
-import { appendFileSync, existsSync, rmSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs"
 const [name, ms] = process.argv.slice(2)
 const slow = existsSync(process.env.GATE_NOTES + "/slow")
 if (slow && name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n'), 500)"], { stdio: "ignore" })
@@ -43,8 +43,10 @@ if (slow || !["a", "b", "lean-build"].includes(name)) await new Promise((done) =
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
 const together = existsSync(name + "/half") && existsSync("shared/half") // two changes, each of them right alone
 const once = process.env.GATE_NOTES + "/red-once-" + name
-if (existsSync(once)) {
-  rmSync(once)
+const nth = process.env.GATE_NOTES + "/red-at-" + name // its run of this number is red
+const runs = readFileSync(process.env.GATE_NOTES + "/ran.txt", "utf8").split("\\n").filter((line) => line === "start " + name).length
+if (existsSync(once) || (existsSync(nth) && Number(readFileSync(nth, "utf8")) === runs)) {
+  rmSync(once, { force: true })
   process.exit(1)
 }
 process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) || existsSync(name + "/bad") || together ? 1 : 0)
@@ -78,10 +80,19 @@ export const GENERATED = [["made/", "made"]]
 const generated = [["a/made-by-a", "a"], ["a/made-by-b", "b"], ["a/made-by-none", null]]
 export const unjudged = (paths, names) => real.unjudged(paths, names, generated, CHECKS)
 `
+/** `touches: [a/, b/]` in a task file on main names the only folders that a branch of it may change; a file without the line allows all. */
 const CHECK_PLAN = `
-import { appendFileSync, existsSync, writeFileSync } from "node:fs"
-appendFileSync(process.env.GATE_NOTES + "/ran.txt", process.argv[2] + (existsSync(".git/tsl-main.lock/owner") ? " locked" : " NOT LOCKED") + "\\n")
-if (process.argv[2] === "--write") for (const dir of [".plan", ".tasks"]) writeFileSync(dir + "/TRACKER.md", "made again\\n")
+import { appendFileSync, existsSync, readdirSync, writeFileSync } from "node:fs"
+export function touchesDiff(ids, { git }) {
+  const folder = ".plan/phases/P0/tasks/"
+  const own = ids.map((id) => /^touches: \\[(.*)\\]$/m.exec(git(["show", "main:" + folder + readdirSync(folder).find((file) => file.startsWith(id + "-"))]))?.[1].split(", "))
+  const changed = git(["diff", "--name-only", "--no-renames", "main...HEAD"]).split("\\n")
+  const outside = own.includes(undefined) ? [] : changed.filter((file) => !file.startsWith(".plan/") && !own.flat().some((folder) => file.startsWith(folder)))
+  return { code: outside.length > 0 ? 1 : 0, outside, message: ids.join(", ") + ": " + outside.length + " path(s) outside its touches on main" }
+}
+const called = process.argv[1].endsWith("check-plan.mjs")
+if (called) appendFileSync(process.env.GATE_NOTES + "/ran.txt", process.argv[2] + (existsSync(".git/tsl-main.lock/owner") ? " locked" : " NOT LOCKED") + "\\n")
+if (called && process.argv[2] === "--write") for (const dir of [".plan", ".tasks"]) writeFileSync(dir + "/TRACKER.md", "made again\\n")
 `
 /** What a command writes: a line for each file of `in/` but `quiet`, and one that every change moves, as the digest of a report has. */
 const MAKE = `
@@ -190,6 +201,7 @@ export interface Branch {
   readonly status?: string
   readonly priority?: string
   readonly depends?: string
+  readonly touches?: string
   /** The branch it starts from; `main` when there is none. */
   readonly on?: string
 }
@@ -202,7 +214,7 @@ export interface Joint extends World {
   readonly landed: () => string[]
 }
 const fileOf = (task: string): string => `.plan/phases/P0/tasks/${task}-x.md`
-const frontMatter = ({ task, status = "done", priority = "normal", depends = "" }: Branch): string => `---\nid: ${task}\nstatus: ${status}\npriority: ${priority}\ndepends_on: [${depends}]\n---\n`
+const frontMatter = ({ task, status = "done", priority = "normal", depends = "", touches }: Branch): string => `---\nid: ${task}\nstatus: ${status}\npriority: ${priority}\ndepends_on: [${depends}]\n${touches === undefined ? "" : `touches: [${touches}]\n`}---\n`
 export const branchOf = (task: string): string => `tsl/${task}-x`
 
 /** A world with these branches beside each other, each finished, and a worktree of its own for them together. */

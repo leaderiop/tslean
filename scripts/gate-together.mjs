@@ -9,33 +9,37 @@
  * branches themselves are only read: what moves is the branch `tsl/together`.
  *
  * 1. They are stacked onto main, critical-path first, a branch after those it stands on or depends on. Each rebase has the proof of
- *    scripts/lib/gate-rebase.mjs. A branch in conflict goes out, and so does one that has to land alone: it changes the packages to install, or
- *    files that no rule knows as another one here does.
+ *    scripts/lib/gate-rebase.mjs. A branch goes out when it is in conflict, holds commits of a task that is not given, or changes a file outside the
+ *    touches of its own tasks, and so does one that has to land alone: it changes the packages to install, or files that no rule knows as another one
+ *    here does.
  * 2. Behind each branch the commands that write files run again, if it changes what they read (`MAKERS` in scripts/lib/gate-rules.mjs). What moves,
  *    moved with that branch, since the tree below it was up to date. Lines that claim nothing are committed behind it. Any other line needs a person:
- *    the branch goes out with the lines, and `--moved <task>:<sum>` says that these have been read. A file that is old on main already is the fault
+ *    the branch goes out with the lines, and `--moved <task>:<sum>` says that these have been read, in the files as they were then: after main has moved them it is asked again. A file that is old on main already is the fault
  *    of none of them: it stops.
  * 3. scripts/gate.mjs judges the tree of all of them, once.
- * 4. A red check goes to the branch at fault: the only one that changes what the check reads, or the one found by halving, with that check alone. It
- *    goes out with those that stand on it, its log is kept, and the rest is judged again, which repeats only what the difference can affect.
+ * 4. A check that is red a second time goes to the branch at fault: the only one that changes what the check reads, or the one found by halving, with
+ *    that check alone. It goes out with those that stand on it, its log is kept, and the rest is judged again, which repeats only what the difference
+ *    can affect. At the end the check is asked again on main, or on that branch alone: two that are wrong only together are called that.
  * 5. `scripts/gate.mjs --merge` lands the tree that was judged. Each task keeps its commits, side by side, and the command that reverts them is printed.
  *
  * main is never locked while they are judged. Code that reaches it meanwhile, a repair above all, lands first, and they are stacked again on top.
  *
  * `--without <commit>` and `--whole-front` are those of scripts/gate.mjs. Exit codes: 0 all are green, or landed; 1 a branch went out, and the others
- * are green or landed; 2 usage; 3 refused, nothing landed.
+ * are green or landed; 2 usage; 3 refused, nothing landed; 128 and its number for a signal.
  */
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { processStart } from "./lib/check-slots.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
-import { affecting, CHECKS, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, CHECKS, FRONT_SUITE, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
+import { touchesDiff } from "./check-plan.mjs"
 
 const say = (message) => console.log(`together: ${message}`)
 const root = gitIn(process.cwd(), "rev-parse", "--show-toplevel")
@@ -65,7 +69,7 @@ const running = new Set()
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
     for (const child of running) child.kill("SIGTERM") // a gate ends its checks itself
-    process.exit(1)
+    process.exit(128 + os.constants.signals[signal])
   })
 }
 /** Resolves to the exit code. What it prints goes to our own output. */
@@ -93,21 +97,28 @@ async function atRest() {
 
 // --- the branches --------------------------------------------------------------
 
+/** For each file of `task` on `commit`, what reads a field of its front matter. */
+function plansOf(commit, task) {
+  const files = git("ls-tree", "-r", "--name-only", commit, ".plan", ".tasks").split("\n").filter((file) => path.basename(file).startsWith(`${task}-`) && file.endsWith(".md"))
+  return files.map((file) => {
+    const text = git("show", `${commit}:${file}`).split(/^---$/m)[1] ?? ""
+    return (name) => new RegExp(`^${name}: *(.*)$`, "m").exec(text)?.[1] ?? ""
+  })
+}
+
 function read(argument) {
   const [branch, given] = argument.split("=")
   const tasks = given?.split(",").filter(Boolean) ?? [TASK.exec(branch)?.[0]].filter(Boolean)
   if (tasks.length === 0) refuse(`${branch} names no task: ${branch}=T-…,T-…`)
   const head = git("rev-parse", "--verify", `${branch}^{commit}`)
-  const files = git("ls-tree", "-r", "--name-only", head, ".plan", ".tasks").split("\n")
   const plans = tasks.map((task) => {
-    const found = files.filter((file) => path.basename(file).startsWith(`${task}-`) && file.endsWith(".md"))
+    const found = plansOf(head, task)
     if (found.length !== 1) refuse(`${found.length} task files of ${task} on ${branch}`)
-    const text = git("show", `${head}:${found[0]}`).split(/^---$/m)[1] ?? ""
-    const field = (name) => new RegExp(`^${name}: *(.*)$`, "m").exec(text)?.[1] ?? ""
+    const field = found[0]
     if (field("status") !== "done") refuse(`${task} is ${field("status")}, not done, on ${branch}`)
     return { urgent: field("priority") === "critical-path", needs: field("depends_on").match(new RegExp(TASK, "g")) ?? [] }
   })
-  return { branch, tasks, name: tasks.join(", "), head, urgent: plans.some(({ urgent }) => urgent), needs: plans.flatMap(({ needs }) => needs) }
+  return { branch, tasks, name: tasks.join(", "), head, tip: head, urgent: plans.some(({ urgent }) => urgent), needs: plans.flatMap(({ needs }) => needs) }
 }
 
 /** The entries in the order in which they land, each with `after`, those of them that have to be there before it. */
@@ -140,22 +151,48 @@ const describe = ({ name, urgent, after }) => {
 
 const JOINT = git("branch", "--show-current")
 const treeOf = (commit) => git("rev-parse", `${commit}^{tree}`)
-const excerpt = (lines) => [...lines.slice(0, 20), ...(lines.length > 20 ? [`… and ${lines.length - 20} more`] : [])].map((line) => `    ${line.length > 200 ? `${line.slice(0, 200)}…` : line}`).join("\n")
+const MANY = 20
+/** The first of `lines`; all of them are in the file that it names when there are more. */
+function excerpt(lines) {
+  const rest = []
+  if (lines.length > MANY) {
+    const file = path.join(records, `moved-${createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12)}.txt`)
+    writeFileSync(file, `${lines.join("\n")}\n`)
+    rest.push(`… and ${lines.length - MANY} more: read them all in ${file}`)
+  }
+  return [...lines.slice(0, MANY).map((line) => (line.length > 200 ? `${line.slice(0, 200)}…` : line)), ...rest].map((line) => `    ${line}`).join("\n")
+}
 
-/** The lines that moved in `files` between two commits, `path: +line`, without those that claim nothing by the row of `maker`. */
+/**
+ * What moved in `files` between two commits, for a person to read: `{ files, lines }`, each group of lines below the place it stands at. A line that claims
+ * nothing by the row of `maker` is left out, and so is a file that has no other.
+ */
 function claims(maker, files, from, to) {
-  return files.flatMap((file) => {
+  const found = files.map((file) => {
     const free = maker.writes.find(([pattern]) => matchesAny([pattern], file))[1]
     if (free === true) return []
     const diff = git("diff", "--unified=0", "--no-ext-diff", "--no-color", from, to, "--", file).split("\n")
-    const lines = diff.slice(diff.findIndex((line) => line.startsWith("@@")) + 1).filter((line) => /^[+-]/.test(line))
     // Of a file that is no text there is only the name to see.
-    if (!diff.some((line) => line.startsWith("@@"))) return [`${file}: another content, ${git("rev-parse", `${to}:./`).slice(0, 9)}`]
-    return lines.filter((line) => free === null || !free.test(line.slice(1))).map((line) => `${file}: ${line}`)
+    if (!diff.some((line) => line.startsWith("@@"))) return [`${file}: another content`]
+    const text = git("ls-tree", "--name-only", to, "--", file) === "" ? [] : git("show", `${to}:${file}`).split("\n")
+    const groups = []
+    for (const line of diff.slice(diff.findIndex((each) => each.startsWith("@@")))) {
+      const [, start, count, inside] = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@ ?(.*)$/.exec(line) ?? []
+      if (start !== undefined) {
+        const above = text[Number(start) - (count === "0" ? 1 : 2)]?.trim()
+        const names = [...new Set([inside, above])].filter(Boolean).map((name) => `"${name}"`)
+        groups.push([`${file}, line ${start}${names.length > 0 ? `, below ${names.join(", ")}` : ""}:`])
+      } else if (/^[+-]/.test(line) && (free === null || !free.test(line.slice(1)))) groups.at(-1).push(`  ${line}`)
+    }
+    return groups.filter(({ length }) => length > 1).flat()
   })
+  return { files: files.filter((_, at) => found[at].length > 0), lines: found.flat() }
 }
 
-/** What `maker` changes on the commit `at`: `null` for nothing, `{ failed }`, or `{ files, lines, sum, commit }`, `lines` being those a person has to read. */
+/**
+ * What `maker` changes on the commit `at`: `null` for nothing, `{ failed }`, or `{ files, lines, sum, commit }`, `lines` being those a person has to read. The
+ * sum is of the whole files before and after: the same words at another place, or beside other lines, are another change, and a person reads it again.
+ */
 async function make(maker, at) {
   git("switch", "-q", "--detach", at)
   const code = await run(maker.run)
@@ -168,8 +205,9 @@ async function make(maker, at) {
   const outside = files.filter((file) => !matchesAny(maker.writes.map(([pattern]) => pattern), file))
   if (outside.length > 0) refuse(`${maker.run.join(" ")} wrote ${outside.join(", ")}, which its row in MAKERS does not name`)
   const commit = git("rev-parse", "HEAD")
-  const lines = claims(maker, files, at, commit)
-  return { files, lines, commit, sum: createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 8) }
+  const read = claims(maker, files, at, commit)
+  const contents = read.files.flatMap((file) => [at, commit].map((side) => git("ls-tree", side, "--", file)))
+  return { files, lines: read.lines, commit, sum: createHash("sha256").update([...contents, ...read.lines].join("\n")).digest("hex").slice(0, 12) }
 }
 
 /** A file that is old on main itself is the fault of no branch. Asked only when something moved, once for each maker and commit of main. */
@@ -184,17 +222,35 @@ async function requireFreshOnMain(maker, main) {
 
 const named = (ids, landing) => ids.some((id) => /^[0-9a-f]{7,}$/.test(id) && git("rev-parse", "--short", id) === landing.split(" ")[0])
 
+const SUBJECT = new RegExp(`^(?:\\w+(?:\\([^)]*\\))?: )?((?:${TASK.source}(?:, | and )?)+)`)
+/**
+ * What `entry` brings between two commits and what is not its own, or null. The gate asks for the touches of all tasks together, so whether a file is
+ * inside those of its own task is asked here, before a command adds what it writes.
+ */
+function foreign(entry, under, head) {
+  const others = new Set(git("log", "--format=%s", `${under}..${head}`).split("\n").flatMap((subject) => SUBJECT.exec(subject)?.[1].match(new RegExp(TASK, "g")) ?? []).filter((task) => !entry.tasks.includes(task)))
+  if (others.size > 0) {
+    const states = [...others].map((task) => `${task} (${plansOf(head, task)[0]?.("status") ?? "no task file"})`)
+    return `it holds commits of ${states.join(", ")} too, and they would land under its name: that task is finished first and given with its own branch, or with this one, ${entry.branch}=${[...entry.tasks, ...others].join(",")}`
+  }
+  // It asks for the change since main; here that is the change of this branch alone, whose head the worktree has.
+  const { code, outside, message } = touchesDiff(entry.tasks, { root, git: (args) => (args[0] === "merge-base" ? under : git(...args.map((arg) => (arg === "main...HEAD" ? `${under}..${head}` : arg)))) })
+  return code === 0 ? null : `${message}${outside.length > 0 ? `: ${outside.join(", ")}` : ""}`
+}
+
 /** Puts `entry` on top of `layers`, main the first of them, and returns its layer, `{ ...entry, head, paths }`, or `{ out }`, why it cannot be there. */
 async function layer(entry, layers, values) {
   const main = layers[0].head
   const under = layers.at(-1).head
-  git("switch", "-q", "-C", JOINT, entry.head)
+  git("switch", "-q", "-C", JOINT, entry.tip)
   const { refused, left } = rebaseOnto(root, under)
   if (refused !== undefined) return { out: refused }
   if (left.length > 0) say(`${entry.name}: left out, it is there already: ${left.join("; ")}`)
   const gone = goneLandings(root, { main, tasks: entry.tasks }).filter(({ last }) => !named(values.without, last))
   if (gone.length > 0) return { out: `an earlier landing of it is not whole in what would land: ${gone.map(({ last }) => last).join("; ")}. scripts/gate.mjs --merge on the branch alone says what to do` }
   let head = git("rev-parse", "HEAD")
+  const wrong = foreign(entry, under, head)
+  if (wrong !== null) return { out: wrong }
   const paths = () => changedPaths(root, under, head)
   const install = paths().filter(asksForInstall)
   if (install.length > 0) return { out: `it changes ${install.join(", ")}: it lands alone, after pnpm install` }
@@ -212,7 +268,7 @@ async function layer(entry, layers, values) {
     if (moved.failed) return { out: `${maker.run.join(" ")} fails with it, and not on main` }
     if (!seen) return { out: `it moves lines of ${moved.files.join(", ")} that its branch does not have. Are they right? Then --moved ${entry.tasks[0]}:${moved.sum}, or make them again on the branch\n${excerpt(moved.lines)}` }
     const below = layers.slice(1).map(({ name }) => name)
-    const author = git("log", "-1", "--format=%(trailers:key=Co-Authored-By)", entry.head)
+    const author = git("log", "-1", "--format=%(trailers:key=Co-Authored-By)", entry.tip)
     const subject = `${entry.name}: made again${below.length === 0 ? "" : ` on top of ${below.join(", ")}`}: ${moved.files.slice(0, 3).join(", ")}${moved.files.length > 3 ? ` and ${moved.files.length - 3} more` : ""}`
     head = git("commit-tree", treeOf(moved.commit), "-p", head, "-m", subject, ...(author === "" ? [] : ["-m", author]))
     say(`${subject} (${moved.lines.length === 0 ? "no line of them claims anything" : "a person has read them"})`)
@@ -221,7 +277,7 @@ async function layer(entry, layers, values) {
 }
 
 function takeOut(out, entry, why, more = {}) {
-  out.push({ name: entry.name, branch: entry.branch, tasks: entry.tasks, head: entry.head, why, ...more })
+  out.push({ ...entry, why, ...more })
   say(`OUT ${entry.name}: ${why}`)
 }
 
@@ -254,33 +310,42 @@ function redChecks() {
   return readdirSync(records).filter((file) => file.endsWith(".json")).map((file) => ({ name: file.slice(0, -5), record: readJson(path.join(records, file)) })).filter(({ record }) => record?.ok === false && record.tree === now).map(({ name }) => name)
 }
 
+/** `check` alone, with the commands it had when it was red (`front`: whether that was the first part of the front suite). True when it is red. */
+async function redAlone({ check, front, asked, tasks }, commit, where) {
+  await atRest()
+  git("switch", "-q", "--detach", commit)
+  say(`${check} alone, on ${where}`)
+  const code = await gate("--only", check, "--asked-by", asked, "--front", front, ...taskFlags([{ tasks }]))
+  if (code > 1) refuse(`${check} could not run alone: read above`)
+  return code === 1
+}
+
 /**
- * The layer that turned `check` red, `{ at, why }`, or null when the check is green on the same tree now. The branches that change what it reads are
- * asked first. Is that one alone, it is named without a run (`alone`), else halving finds it, with this check alone and the commands the whole stack asks for.
+ * The layer that turned the check of `question` red, `{ at, why }`, or null when that was a flake. Nobody goes out for one red run: the tree of all is asked again
+ * first, and so is the smaller tree that names the branch. The branches that change what the check reads are asked first. Is that one alone, it is named
+ * (`alone`), else halving finds it; `below` are then those that were there and can matter too.
  */
-async function blame(check, layers) {
-  const red = async (at) => {
-    await atRest()
-    git("switch", "-q", "--detach", layers[at].head)
-    say(`${check} alone, on ${layers.slice(0, at + 1).map(({ name }) => name).join(", ")}`)
-    const code = await gate("--only", check, "--asked-by", layers.at(-1).head, ...taskFlags(layers))
-    if (code > 1) refuse(`${check} could not run alone: read above`)
-    return code === 1
-  }
+async function blame(question, layers) {
+  const { check } = question
+  const red = (at) => redAlone(question, layers[at].head, layers.slice(0, at + 1).map(({ name }) => name).join(", "))
+  if (!(await red(layers.length - 1))) return null
   const all = layers.map((_, at) => at).slice(1)
   const touching = all.filter((at) => affecting(rowOf(check), layers[at].paths).length > 0)
-  if (touching.length === 1) return { at: touching[0], alone: true, why: `${check} is red, and no other branch here changes what it reads` }
+  if (touching.length === 1) return { at: touching[0], alone: true, why: `${check} is red, twice, and no other branch here changes what it reads` }
   const suspects = touching.length === 0 ? all : touching // none: the table misses a row, so it can be anybody
-  let [green, bad] = [-1, suspects.length - 1]
-  while (bad - green > 1) {
-    const middle = Math.floor((green + bad) / 2)
-    if (await red(suspects[middle])) bad = middle
-    else green = middle
+  const last = suspects.length - 1
+  let [green, bad] = [-1, last]
+  for (;;) {
+    while (bad - green > 1) {
+      const middle = Math.floor((green + bad) / 2)
+      if (await red(suspects[middle])) bad = middle
+      else green = middle
+    }
+    if (bad === last || (await red(suspects[bad]))) break
+    ;[green, bad] = [bad, last] // red once only: the fault is above it
   }
-  // That the last one is at fault rests on the first red run alone: once more, or a flake takes a branch out.
-  if (bad === suspects.length - 1 && !(await red(layers.length - 1))) return null
-  if (bad === 0 && (await red(0))) refuse(`${check} is red on main alone: that is a red main (PROTOCOL §9.2 rule 5) and none of these branches: ${path.join(records, `${check}.log`)}`)
-  return { at: suspects[bad], why: `${check} is red with it and green without it` }
+  if (bad === 0 && (await red(0)) && (await red(0))) refuse(`${check} is red on main alone: that is a red main (PROTOCOL §9.2 rule 5) and none of these branches: ${path.join(records, `${check}.log`)}`)
+  return { at: suspects[bad], below: suspects.slice(0, bad), why: `${check} is red with it and green without it` }
 }
 
 /** Takes the branches at fault out. A second red check that one of them can explain waits for the next round. */
@@ -290,29 +355,54 @@ async function judgeRed(layers, out) {
   // The next run of a check writes over its log.
   const logs = new Map(checks.map((check) => [check, path.join(records, `${check}.${layers.at(-1).head.slice(0, 9)}.red.log`)]))
   for (const [check, log] of logs) copyFileSync(path.join(records, `${check}.log`), log)
+  const asked = { asked: layers.at(-1).head, tasks: layers.flatMap(({ tasks = [] }) => tasks) }
+  const first = JSON.stringify(readJson(path.join(records, "front-suite.json"))?.commands) === JSON.stringify(FRONT_SUITE.first)
   const guilty = []
   for (const [check, log] of logs) {
     if (guilty.some((at) => affecting(rowOf(check), layers[at].paths).length > 0)) continue
-    const found = await blame(check, layers)
+    const question = { check, front: first ? "first" : "whole", ...asked }
+    const found = await blame(question, layers)
     if (found === null) {
       say(`${check} was red once and is green on the same tree: nobody goes out for it. The log of the red run: ${log}`)
       continue
     }
     guilty.push(found.at)
-    takeOut(out, layers[found.at], `${found.why}\n    log: ${log}`, found.alone ? { check } : {})
+    takeOut(out, layers[found.at], `${found.why}\n    log: ${log}`, { question, log, main: layers[0], below: found.alone ? null : found.below.map((at) => layers[at]) })
   }
   await atRest()
   git("switch", "-q", JOINT)
 }
 
-/** Of a branch that went out because nobody else changes what the check reads: is that check red on main too? Asked at the end, when nobody waits. */
-async function acquit(out) {
-  for (const entry of out.filter(({ check }) => check !== undefined)) {
+/**
+ * What the reviewer of a branch that went out has to know, asked at the end, when nobody waits. Named because nobody else changes what the check reads: is it
+ * red on main too? Found by halving, with others below it: is it red without those, or are they wrong only together?
+ */
+async function explain(out, values) {
+  const joint = git("rev-parse", JOINT)
+  for (const entry of out.filter(({ question }) => question !== undefined)) {
+    const { question, log, main, below } = entry
+    const { check } = question
     await atRest()
-    git("switch", "-q", "--detach", git("rev-parse", "main"))
-    say(`${entry.check} alone, on main: is ${entry.name} at fault?`)
-    if ((await gate("--only", entry.check, "--asked-by", entry.head, ...taskFlags([entry]))) === 1) entry.why = `${entry.check} is red on main alone too, which says nothing against this branch: a red main (PROTOCOL §9.2 rule 5)\n    log: ${path.join(records, `${entry.check}.log`)}`
+    if (below === null) {
+      if (await redAlone(question, git("rev-parse", "main"), `main: is ${entry.name} at fault?`)) entry.why = `${check} is red on main alone too, which says nothing against this branch: a red main (PROTOCOL §9.2 rule 5)\n    log: ${path.join(records, `${check}.log`)}`
+      continue
+    }
+    const own = below.filter(({ name }) => entry.after.includes(name))
+    const others = below.filter((layer) => !own.includes(layer))
+    if (others.length === 0) continue
+    const alone = [main]
+    for (const each of [...own, entry]) {
+      const made = await layer(each, alone, values)
+      if (made.out !== undefined) break
+      alone.push(made)
+    }
+    const names = others.map(({ name }) => name).join(", ")
+    if (alone.length < own.length + 2) entry.why = `${check} is red with it on top of ${names}, and green without it. Without those it could not be put onto main, so nobody asked whether it is red alone\n    log: ${log}`
+    else if (await redAlone(question, alone.at(-1).head, `${entry.name} without ${names}: is it at fault alone?`)) entry.why = `${check} is red with it, also without the others\n    log: ${log}`
+    else entry.why = `${check} is red only with ${others.length === 1 ? `these two together, ${names} and this one` : `this one and one or more of ${names} together`}. This one is not at fault alone; it goes because it is the later one\n    log: ${log}`
   }
+  await atRest()
+  git("switch", "-q", "-C", JOINT, joint)
 }
 
 // --- all of it -----------------------------------------------------------------
@@ -340,6 +430,7 @@ async function together(values) {
   if (unready !== null) refuse(unready)
   if (!/^tsl\/together(?:-|$)/.test(JOINT)) refuse(`this moves the branch of the worktree, and that is ${JOINT}: git switch -c tsl/together main, in a worktree of its own`)
   requireCommitted(root)
+  const installed = git("rev-parse", "HEAD")
   const entries = ordered(values.branches.map(read))
   const other = readJson(LOCK)
   if (runs(other)) refuse(`another one runs in this worktree: pid ${other.pid}`)
@@ -352,7 +443,10 @@ async function together(values) {
   let layers = []
   let landed = []
   for (let moves = 0; ; ) {
-    layers = await stack(entries.filter(({ name }) => !out.some((gone) => gone.name === name)), git("rev-parse", "main"), layers, out, values)
+    const main = git("rev-parse", "main")
+    const install = changedPaths(root, installed, main).filter(asksForInstall)
+    if (install.length > 0) refuse(`main has another ${install.join(", ")} than this worktree is installed with: git switch -C ${JOINT} main, pnpm install, then again`)
+    layers = await stack(entries.filter(({ name }) => !out.some((gone) => gone.name === name)), main, layers, out, values)
     if (layers.length === 1) break
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
     const code = await gate(...taskFlags(layers), ...(values["whole-front"] ? ["--whole-front"] : []))
@@ -377,8 +471,7 @@ async function together(values) {
   await atRest()
   const stress = stressRecord()
   const redMain = landed.length > 0 && stress?.ok === false && affecting(rowOf("front-stress"), changedPaths(root, stress.tree, treeOf("HEAD"))).length === 0
-  await acquit(out)
-  git("switch", "-q", JOINT)
+  await explain(out, values)
   if (landed.length > 0) console.log(`\nEach can be taken back alone:\n${landed.map(({ name, range }) => `  ${name}  git revert --no-edit ${range}`).join("\n")}`)
   if (out.length > 0) console.log(`\nWent out, tell their reviewers:\n${out.map(({ name, branch, why }) => `  OUT  ${name} (${branch}): ${why}`).join("\n")}`)
   if (redMain) say(`RED: the stress part of the front suite, and so is main (PROTOCOL §9.2 rule 5): ${path.join(records, "front-stress.log")}`)

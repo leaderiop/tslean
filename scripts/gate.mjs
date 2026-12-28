@@ -52,10 +52,10 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
-    if ((values.only === undefined) !== (values["asked-by"] === undefined)) throw new Error("--only is how scripts/gate-together.mjs asks for one check of --asked-by")
+    if ([values.only, values["asked-by"], values.front].filter((value) => value === undefined).length % 3 !== 0 || !["first", "whole", undefined].includes(values.front)) throw new Error("--only is how scripts/gate-together.mjs asks for one check of --asked-by, with --front first or whole")
     return values
   } catch (error) {
     console.error(`gate: ${error.message}; node scripts/gate.mjs --help`)
@@ -239,12 +239,14 @@ async function gate(values) {
 
 /**
  * For scripts/gate-together.mjs, which looks for the branch at fault: the one check `only` on the tree of now, with the commands that the change up to the
- * commit `asked-by` has. It judges no change, and writes the record of that check for this tree like any other run.
+ * commit `asked-by` has, and the part of the front suite, `front`, that was red there: a smaller change can wait for less of it. It judges no change, and
+ * writes the record of that check for this tree like any other run.
  */
 async function only(values) {
   requireCommitted(root)
-  const { jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), values, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
+  const { jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
   const job = [...jobs, STRESS].find(({ name }) => name === values.only)
+  if (job?.name === "front-suite" && values.front === "first") job.commands = FRONT_SUITE.first
   process.exitCode = job === undefined || known(job, treeNow()).state === "green" || (await runCheck(job)) ? 0 : 1
 }
 

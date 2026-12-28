@@ -405,6 +405,7 @@ export const SPAWNING_TESTS = [
   "tests/check-slots.test.ts",
   "tests/hand-mutants.test.ts",
   "tests/gate-together.test.ts",
+  "tests/gate-together-made.test.ts",
   "tests/gate.test.ts",
   "tests/heavy-guards.test.ts",
   "tests/heavy-queue.test.ts",
