@@ -84,3 +84,11 @@ The machine had a load of 45 to 75, so the times are rough; the two of `analyze`
 
 **For the next version of z3-solver:** the two exports and the wait are parts of Emscripten's runtime. If they change, the third row is red.
 Not run: whole suites of the other packages, `compare-outputs` (no Lean text is touched).
+
+### 2026-12-28T05:55Z · obj-O1-rev-262 · review
+- Result: approved at 8b4ab921d, except for my repair e368900ee on `tsl/T-P6-470-review`, which somebody else reads. Status stays `review` until then.
+- Repaired, row first and seen red (it is green with the old code): when Z3 ends its own program (`exit(101)`, out of memory), the cleanup after it aborted the instance. The error lost its cause, and no later check of that instance got an answer. Now nothing is given back then, and the next check gets a fresh instance. Also: a failed compilation of the program is not kept.
+- Checked: 3,700 mixed checks, up to 12 at once, with time limits, `rlimit`, refusals and models of known values, none wrong; the first 2,700 were nearly all of one kind. An instance ended under a running check: no answer ever comes, and a check beside it is right. `runCheck` ends none that has a check.
+- `check-isolation`: 6 of its 13 rows are red without the reset of the parameters, those with 20 ms among them.
+- Time and memory, one after the other, three times, load 60 to 110: 100 functions 69, 65, 82 s and 8.2 GB before; 60, 63, 94 s and 342 MB after. Processor time 54 to 55 s before, 49 to 54 s after. The two reports are the same bytes. Suite of `smt` with 2 workers: 42 s, 7.8 GB before; 39 and 30 s, 0.8 GB after; 369 green.
+- Not new, and open: a check that really fills the 2 GiB of the program ends the whole process of `analyze`, before and after this change.
