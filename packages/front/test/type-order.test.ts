@@ -106,8 +106,12 @@ it.each([
 it("a literal with a spread has its keys as it writes them, a literal key in brackets too (T-P6-504)", async () => {
   const main = `interface Held { readonly n: number; readonly c: number }
 export const near = (x: Held) => ({ z: 1, ...x, a: 2 })
-export const computed = (x: Held) => ({ y: 1, ["w"]: 5, ...x, ["b"]: 2 })`
-  expect([...await holding({ "src/main.ts": main }, "z"), ...await holding({ "src/main.ts": main }, "y")]).toEqual(["z n c a", "y w n c b"])
+export const computed = (x: Held) => ({ y: 1, ["w"]: 5, ...x, ["b"]: 2 })
+const k = "v"
+export const named = (x: { readonly n: number; readonly k: number }) => ({ x: 1, [k]: 5, ...x, b: 2 })`
+  const listed = async (field: string): Promise<readonly string[]> => holding({ "src/main.ts": main }, field)
+  // `[k]` is computed: at the end, and not at the place of the field `k`.
+  expect([await listed("z"), await listed("y"), await listed("x")]).toEqual([["z n c a"], ["y w n c b"], ["x n k b v"]])
 })
 
 it("the keys of a tagged data class are refused, because Node gives them in the order of the argument, with `_tag` last (T-P6-504)", async () => {

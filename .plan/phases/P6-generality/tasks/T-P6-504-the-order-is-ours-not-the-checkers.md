@@ -115,3 +115,8 @@ Two reasons why this is more than a golden:
 - 4: a literal key in brackets keeps its place; the table names a key computed from anything else, which stands at the end.
 - Runs: `type-order` green; 54 goldens and 463 recordings unchanged by the repair; `lower-panic`, `lower-panic-fixtures` and six test files on names and order green, each alone.
 - Still owed: `drt --profile pr` and the stale mutation results, once, after gate 2.
+
+### 2026-12-28T18:10Z · obj-O1-rev-401 · the last line of the review
+
+- `[k]` counted as the key `k`, because an identifier has a text too. Only a string, a number or a template without holes in the brackets is read as the key now. The reviewer's program is a row; it is red on the line before.
+- The code is approved with this line (ab8aa09ce4c03d8c2). Still owed: the two runs after gate 2.

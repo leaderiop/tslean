@@ -90,16 +90,20 @@ function inSourceOrder(adapter: CheckerAdapter, type: TypeRef): readonly SymbolR
 
 const namesOf = (adapter: CheckerAdapter, type: TypeRef): readonly string[] => inSourceOrder(adapter, type).map((prop) => adapter.symbolName(prop))
 
+const LITERAL_KEYS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.StringLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NoSubstitutionTemplateLiteral])
+/** The key that brackets with a literal in them write (`["a"]`). An identifier has a text too, which is not its value. */
+const literalKey = (inBrackets: Node | undefined): string | undefined => (inBrackets !== undefined && LITERAL_KEYS.has(inBrackets.kind) ? (inBrackets as unknown as { readonly text: string }).text : undefined)
+
 /** The keys of an object literal with a spread, in the order it writes them, without those computed from anything but a literal;
  * `undefined` for any other type. */
 function spreadNames(adapter: CheckerAdapter, type: TypeRef): readonly string[] | undefined {
   const symbol = certain(() => adapter.typeSymbol(type))
   const node = symbol === undefined ? undefined : certain(() => adapter.primaryDeclaration(symbol))
   if (node?.kind !== SyntaxKind.ObjectLiteralExpression) return undefined
-  const { properties } = node as unknown as { readonly properties: readonly { readonly kind: SyntaxKind; readonly name?: { readonly text?: string; readonly expression?: { readonly text?: string } }; readonly expression?: Node }[] }
+  const { properties } = node as unknown as { readonly properties: readonly { readonly kind: SyntaxKind; readonly name?: { readonly text?: string; readonly expression?: Node }; readonly expression?: Node }[] }
   if (!properties.some(({ kind }) => kind === SyntaxKind.SpreadAssignment)) return undefined
   return properties.flatMap(({ kind, name, expression }) => {
-    if (kind !== SyntaxKind.SpreadAssignment) return name?.text ?? name?.expression?.text ?? []
+    if (kind !== SyntaxKind.SpreadAssignment) return name?.text ?? literalKey(name?.expression) ?? []
     const spread = certain(() => adapter.typeAt(expression!))
     return spread === undefined ? [] : certain(() => adapter.unionParts(spread)).flatMap((part) => namesOf(adapter, part))
   })
