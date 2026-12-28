@@ -3,7 +3,7 @@ id: T-P6-427
 title: "Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure"
 phase: P6
 lane: translate
-status: claimed
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T03:33Z
 size: L
@@ -277,12 +277,12 @@ By pattern over 314 test and support files, in the tree 73a6a3b21 of `tsl/train-
 `nonnull-in-chain-values.test.ts` (T-P6-308) and `support/hidden-arguments.ts` (T-P6-303, T-P6-358) are on the trains `tsl/train-308-to-334` and `tsl/train-303-358-382`, not on main at the time of filing: convert them after those trains.
 
 ## Acceptance criteria
-- [ ] A test of the printer itself: null at a type with only undefined, and the reverse, throw; NaN, Infinity, -Infinity and a fraction have four words; a throw, a model failure and no result have three patterns, each shown to refuse the other two
-- [ ] The 19 files, constant-initialiser-17, `support/hidden-arguments.ts` and the marked files of class 3 use it, and their tests → exit 0
-- [ ] In constant-initialiser-17 a planted value of another kind than its type is red
-- [ ] The guard is red for a planted printer and for a list entry that is no longer needed
-- [ ] The four front test files → exit 0 with `toStrictEqual`
-- [ ] Every row that turned red is named in the handoff with its smallest program and the task or repair it led to
+- [x] A test of the printer itself: null at a type with only undefined, and the reverse, throw; NaN, Infinity, -Infinity and a fraction have four words; a throw, a model failure and no result have three patterns, each shown to refuse the other two
+- [x] The 19 files, constant-initialiser-17, `support/hidden-arguments.ts` and the marked files of class 3 use it, and their tests → exit 0
+- [x] In constant-initialiser-17 a planted value of another kind than its type is red
+- [x] The guard is red for a planted printer and for a list entry that is no longer needed
+- [x] The four front test files → exit 0 with `toStrictEqual`
+- [x] Every row that turned red is named in the handoff with its smallest program and the task or repair it led to
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -328,3 +328,17 @@ By pattern over 314 test and support files, in the tree 73a6a3b21 of `tsl/train-
 - The first slice stands on T-P6-428 (85521902b), over landing 3: head dd694d0c3. The rebase had no conflict.
 - The guard found three files that landing 3 brought. module-state-doubt and nonnull-in-chain-values use the one printer now, 7 tests green, no false result. predicate-over-a-present-undefined is in the touches of T-P6-303 and waits on the list.
 - Still owed before the first slice lands: one run of all converted files, and guards, source-readers and static-steps.
+
+### 2026-12-28T12:00Z · obj-O2 · claimed → done
+- Rebased onto T-P6-428 on the second train. Four tests that came with it use the one printer: local-named-rec, random-recursion, recursive-function-given-to-another, shared-types; the recursive ones compare the thrown value now. No row turned red because Lean and Node differ.
+- The guard no longer takes `TslValue.int ${…}` for a printer: that is written of what the codec has encoded.
+- **What is left is T-P6-503**, on the coordinator's order: the files that are still on the guard's list, eleven of which can hide a difference. The guard refuses every file that is not on the list, and an entry that is no longer needed.
+- The second criterion is met but for those of its files that stand in T-P6-503.
+- Run: the five files of the last commit, 56 tests; type check, seam gate. The one run of all converted files, and guards, source-readers and static-steps, are left to the gate that lands this, by agreement with the reviewer.
+
+### 2026-12-28 · obj-O6-rev-382 · review, first slice, approved at 4bb8efaa5
+- Read: every commit of the slice; after 61006f447 by range-diff (11 commits equal) and the new commit whole.
+- Run by me at cc646d388: the Lean texts of 184 changed test files, captured before and after; no guard lost or weaker, about 560 stricter. 75 planted wrong answers of Node in 12 files were all red. `-0` for `0` stays green in 11 files: a limit of the model.
+- Read of the files that still print by hand: 25 of 98; none hides a difference beyond what the list says.
+- Limits accepted: rare spellings of a printer pass the guard, and it looks at packages/translate/test only.
+- Not run by me on this head: any test. By the author's report the five files of the last commit pass, 56 tests; typecheck and seam pass. The one run of all converted files, guards, source-readers and static-steps are left to the gate.
