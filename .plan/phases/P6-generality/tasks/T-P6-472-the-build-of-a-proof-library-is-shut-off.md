@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -225,3 +225,9 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - Lost: after a restart of the system in the middle of a trusted run, the next command does not clear up by itself.
 - Acceptance: `npx vitest run packages/cli/test/kept-library.test.ts`: exit 0, 10 of 10, the new row red before. Mutants k10 to k12 killed. `tsc`, `check-lean-seam`: exit 0.
 - Next: a23725fad9c9aea9e reads this one commit.
+
+### 2026-12-28T22:39Z · obj-O1-a091 · review → done
+- **Read `39b31fe35`** by reading only, whole `kept-library.ts`: it holds. My note of the entry before, "do not see each other as alive", was a false result and not a limit; now a mark of another place is never "ended", in `settleKeptLibrary` and in `giveUpKeptLibrary`.
+- Looked at: a name of the older form (the number decides, as before); a place that one of two runs cannot read (`""` against a hash: refused, the safe side); a number of a process space given out again after its container ended (the mark is then truly that of an ended run); the folder that a removal moves beside the marks (it carries the same name, so a removal cut off elsewhere is also refused).
+- Not run by me: the tests and mutants k10 to k12; the counts are the author's.
+- Accepted as a limit: without `/proc` the number alone decides. The wall is Linux only, so two containers over one folder on such a system stay open.
