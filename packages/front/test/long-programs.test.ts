@@ -2,8 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import type { TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
-import { restMarks } from "../../translate/src/convert.ts"
+import type { TsirProgram } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
 import { extractProgram } from "../src/extract.ts"
 import { callsMade } from "./support/calls-made.ts"
@@ -72,17 +71,4 @@ describe("long programs", () => {
     const copy = (fn: typeof first, i: number): NonNullable<typeof first> => JSON.parse(JSON.stringify(fn).replace(/\bf(\d)\b/g, (_, at: string) => `f${i + Number(at)}`))
     expect(emittedOf([{ ...module!, functions: [...Array.from({ length: n - 1 }, (_, i) => copy(first, i)), copy(last, n - 3)] }])).toBe(n)
   }, 120_000)
-
-  it.each([["a chain", undefined], ["a ring", "t:a.ts#R0"]] as const)("the functions that the types of %s hold are read in as many steps as it is long", async (_, last) => {
-    const marks = (n: number): string => {
-      const types = Array.from({ length: n }, (__, i): readonly [string, TsirTypeDecl] => {
-        const next = i < n - 1 ? `t:a.ts#R${i + 1}` : last
-        return [`t:a.ts#R${i}`, { k: "record", id: `t:a.ts#R${i}`, name: `R${i}`, exact: true, fields: next === undefined ? [] : [{ name: "next", type: { k: "ref", decl: next }, optional: false }] } as unknown as TsirTypeDecl]
-      })
-      return restMarks({ k: "ref", decl: "t:a.ts#R0" } as never, { program: { facts: { types: new Map(types) } } } as never)
-    }
-    marks(60)
-    expect((await callsMade(() => marks(240))) / (await callsMade(() => marks(60)))).toBeLessThan(5)
-    if (last === undefined) expect(marks(20_000)).toMatch(/^(next:)+#/)
-  })
 })

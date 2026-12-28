@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, expect, it } from "vitest"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/index.ts"
 
 /** T-P6-410: whether a local function needs its type is judged from the statements that name it. What the others say of the locals a
@@ -41,7 +41,7 @@ it("a local function has its type written where nothing that names it gives one"
   }
   // Only the result of its call, under another name, gives this one a type.
   writeFileSync(join(dir, "answered.ts"), `export function run(k: number): number {\n  const f = (x: number): number => { throw new Error("f") }\n  const r = f(1)\n  return r + k\n}\n`)
-  const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
   const typed: Record<string, boolean> = {}
   for (const [file, text] of Object.entries(translate(program.modules).files)) {

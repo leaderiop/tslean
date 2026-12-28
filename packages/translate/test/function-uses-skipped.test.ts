@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, expect, it } from "vitest"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/index.ts"
 import { usesWalk } from "../src/stmt.ts"
 
@@ -39,7 +39,7 @@ it("the uses are those of the walk through every statement", async () => {
     const functions = FUNCTIONS.flatMap((f, i) => LISTS.map((ws, k) => `export function run${i}${k}(a: number, ps: ((n: number) => number)[]): number {\n  let x = 0\n  const f = ${f}\n  const ws = ${ws}\n  for (let w of ws) { ${body} }\n  return x\n}\n`))
     writeFileSync(join(dir, `${name}.ts`), `function top(n: number): number { return n }\n${functions.join("")}`)
   }
-  const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   expect(Object.fromEntries(program.modules.map((m) => [m.path, m.functions.length]))).toEqual(Object.fromEntries(Object.keys(BODIES).sort().map((name) => [`${name}.ts`, 1 + FUNCTIONS.length * LISTS.length])))
   for (const module of program.modules) {
     const usesOf = (skips: boolean): readonly unknown[] => {

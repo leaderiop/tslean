@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { DeclFlows, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { applyConversion, conversion, declaredIndexKeepsOption, keptIndexConversion, leanKey, restMarks, siteOf, spreadReadAt } from "../src/convert.ts"
+import { callsMade } from "../../front/test/support/calls-made.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { ident } from "../src/leandoc.ts"
@@ -261,6 +262,19 @@ describe("a rest function and a one-list-parameter function are two values insid
 })
 
 describe("the marks of a declaration are found once, however many paths lead to it (restMarks, T-P6-335)", () => {
+  it.each([["a chain", undefined], ["a ring", "t:a.ts#R0"]] as const)("the functions that the types of %s hold are read in as many steps as it is long", async (_, last) => {
+    const marks = (n: number): string => {
+      const types = Array.from({ length: n }, (__, i): readonly [string, TsirTypeDecl] => {
+        const next = i < n - 1 ? `t:a.ts#R${i + 1}` : last
+        return [`t:a.ts#R${i}`, { k: "record", id: `t:a.ts#R${i}`, name: `R${i}`, exact: true, fields: next === undefined ? [] : [{ name: "next", type: { k: "ref", decl: next }, optional: false }] } as unknown as TsirTypeDecl]
+      })
+      return restMarks({ k: "ref", decl: "t:a.ts#R0" } as never, { program: { facts: { types: new Map(types) } } } as never)
+    }
+    marks(60)
+    expect((await callsMade(() => marks(240))) / (await callsMade(() => marks(60)))).toBeLessThan(5)
+    if (last === undefined) expect(marks(20_000)).toMatch(/^(next:)+#/)
+  })
+
   /** `n` unions, each with a variant of two fields of the next one, the last with a field of the type `end`. */
   const chain = (n: number, end: TsirType, p = "U"): TsirTypeDecl[] => [
     ...Array.from({ length: n }, (_, i) => [rec(`${p}A${i}`, [["l", R(`${p}${i + 1}`)], ["r", R(`${p}${i + 1}`)]]), rec(`${p}B${i}`, [["n", NUM]]), union(`${p}${i}`, [["a", `${p}A${i}`], ["b", `${p}B${i}`]])]).flat(),
