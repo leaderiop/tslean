@@ -3,9 +3,9 @@ id: T-P6-473
 title: "A name or a text in a printed statement that looks like another one shows which characters it has"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-28T09:05Z
 size: S
 priority: normal
 depends_on: [T-P6-469]
@@ -18,15 +18,25 @@ touches:
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
   - ".reports/tsl/verify/report.json"
+  - "packages/cli/src/lean/kernel-audit.ts"
+  - "packages/cli/src/lean/audit.ts"
+  - "packages/cli/src/lean/lookalikes.ts"
+  - "packages/cli/src/lean/lookalikes-table.ts"
+  - "scripts/gen-lookalikes.mjs"
+  - "tests/test-tree-purity.test.ts"
+  - "THIRD_PARTY_NOTICES.md"
+  - "spec/changes/CCR-EL-502.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-502
 ---
 
 # T-P6-473 — A name that looks like another
 
 > **Filed 2026-12-28T06:23Z under PROTOCOL §16** by obj-O9, on the coordinator's order, from the review of T-P6-465: the second half of a finding whose first half is part D of T-P6-469.
+
+> **Changed 2026-12-28** by obj-O9, on the coordinator's order: instruction 2 becomes a finding of the audit. The audit compares names in a form in which look-alike characters are equal, and refuses a name only when it is taken for another one of the same library, of Lean or of the same declaration. A project with Greek or Cyrillic names of its own keeps working.
 
 ## Goal
 A reader of the report cannot take one name of a statement for another, or read a text in another order than it has.
