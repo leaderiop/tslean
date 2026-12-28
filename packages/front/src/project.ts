@@ -3,6 +3,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { basename, dirname, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
+import { optionProblems } from "./compiler-options.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { relativeToRoot } from "./span.ts"
 import {
@@ -245,17 +246,15 @@ function checkDirective(file: SourceFile): { readonly enabled: boolean; readonly
   return directive
 }
 
-/** TSL-E002 at the tsconfig (T-P6-541): `noCheck` switches the checker off for every file, as `@ts-nocheck` does for one
- * (TSL-E008), so no type of the project is evidence. */
-function noCheckOptionErrors(options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
-  if (options.noCheck !== true) return []
-  return [{
+/** TSL-E002 at the tsconfig (T-P6-541, T-P6-542): an option that switches the checker off or replaces what it knows, and
+ * one that nobody has given a class (`compiler-options.ts`). */
+function optionErrors(options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  return optionProblems(options).map((problem): ProjectError => ({
     code: "TSL-E002",
     category: "error",
-    message: "Required compiler option disabled: noCheck is on, so the checker reports no type error in any file and its types are not evidence.",
+    ...problem,
     span: configSpan(tsconfig, repoRoot),
-    hint: 'Remove "noCheck": true from tsconfig.json, and from what it extends, and fix what the checker reports.',
-  }]
+  }))
 }
 
 const JAVASCRIPT = /\.[cm]?jsx?$/
@@ -451,7 +450,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       errors: [
         ...outsideError,
         ...strictErrors,
-        ...noCheckOptionErrors(options, tsconfig, repoRoot),
+        ...optionErrors(options, tsconfig, repoRoot),
         ...javaScriptErrors,
         ...uncheckedSources,
         ...partitioned.errors.map((diagnostic) => errorFromTypeScript(diagnostic, program, repoRoot, tsconfig)),

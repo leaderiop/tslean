@@ -44,6 +44,7 @@ describe("what a small program is still checked for", () => {
 
 /** The files that write a configuration without the helper, or name one of the two options, each with its reason. */
 const OWN_CONFIG: Readonly<Record<string, string>> = {
+  "compiler-options.test.ts": "it tests the options themselves, `skipLibCheck` among them",
   "front-hygiene.test.ts": "its program loads the declarations of the `typescript` package, which have errors of their own",
   "program-config.test.ts": "it tests the helper",
   "support/program-config.ts": "the helper",
