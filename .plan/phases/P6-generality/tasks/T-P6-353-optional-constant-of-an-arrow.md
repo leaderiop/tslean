@@ -111,3 +111,17 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 - Regenerated artifacts: one recording. Flakes: none. Evidence: this entry.
 - Open: after the rebase onto the final head of the second train, once: `compare-outputs`, `record-tsir --check`, the affected files.
 - Next: a review of `git diff 5a72dec2f 46c78ad3b`.
+
+### 2026-12-28T13:11Z · obj-O6 · review → review
+- Did, for T-P6-350, 351 and 353 together: the rebase on main (7b497f7f6), once, and four recordings made again there. No change of the rules.
+- Tree: f6ae99f96e0cd5e13361c0074c1d70c1210faa1a, head 3598daf68 of `tsl/O6-optional-constant`; `git merge-tree` with main has no conflict.
+- Acceptance: `record-tsir --check` → 458 current. The affected test files → 237 passed.
+- Outputs: `compare-outputs: 9 of 700 programs changed (outcome 9, TSIR 3, Lean 9); 3 new, 0 gone; 2 without an end on both sides; 7b497f7f6 → 3598daf68`. Each of the nine:
+  - `constant-calls-function/refused`, `constant-initialiser-16/mutual`, `constant-initialiser-16/recursive`: refused before and after, `TSL-E502`; the text of the refusal is the one of T-P6-350.
+  - `unsound-programs` and `false-theorems`, which holds the same file: `liedInner` of `m01.ts` is refused, `TSL-E512`, and was emitted; its only reader, `constantInner`, was refused before and is refused for that now. The entry of 2026-12-28T01:51Z says why this is right.
+  - `claimed-module-function`: `first` and `second` have the declared union for result, and not the variant their body builds; a read of an optional constant that is an arrow has the function's type; one marker of an assumed cast is gone.
+  - `constant-false-tag-cast`, `uncalled-local-function`: one marker of an assumed cast is gone in each, of a function of the module under a cast. The assumption stays in the TSIR.
+  - `recursive-function-given-to-another`: the numbers of two local names in Lean, one lower.
+- Baseline-only: no full run (§9.2). Flakes: none. Probes: none new. Evidence: this entry.
+- Deviations: none.
+- Next: the review of the rebased head.
