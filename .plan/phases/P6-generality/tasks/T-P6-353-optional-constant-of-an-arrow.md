@@ -125,3 +125,12 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 - Baseline-only: no full run (§9.2). Flakes: none. Probes: none new. Evidence: this entry.
 - Deviations: none.
 - Next: the review of the rebased head.
+
+### 2026-12-28T13:49Z · obj-O6 · review → review
+- Did, for T-P6-350, 351 and 353 together: a second rebase, on main at 0339e2b58, over T-P6-488. Only import lines of `packages/front/src/lower/module.ts` met. After it, tests only: the three test files write Node's values with `support/value-printer.ts` (T-P6-427), and the row of the untyped throwers compares what is thrown; before, it took any throw.
+- Tree: 38973603d09406fc0aa458af92e51d8e0c9d621c, head fccda5437 of `tsl/O6-optional-constant`.
+- Acceptance: `record-tsir --check` → exit 0, 459 current, none made again, and none holds the refusal "a defect of ts-lean" of T-P6-488. 70 test files → 1199 passed, 1 failed: `value-printer-guard`, for the three files above. After the repair that guard and the three files → green. tsc, front hygiene, check-lean-seam, spec-changes → ok.
+- Outputs: `compare-outputs` was not run again, as no recording changed; the entry before this one has the nine programs.
+- Baseline-only: no full run (§9.2). Flakes: none. Probes: none new. Evidence: this entry.
+- Deviations: none.
+- Next: the verdict of the reviewer, who runs his programs and step 89 on this branch.
