@@ -5,7 +5,7 @@ import { basename, dirname, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
 import { optionProblems } from "./compiler-options.ts"
-import { filesNote, importFindings, type ImportFinding } from "./imported-files.ts"
+import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import {
   compareWithOwn,
@@ -365,7 +365,7 @@ function otherFileError({ file, at, says }: ImportFinding, shown: (path: string)
   return {
     code: "TSL-E010",
     category: "error",
-    message: `Import means another file for Node: "${at.text}" is ${shown(at.target!)} for the checker, and ${says}.`,
+    message: `Import means another file for Node: "${at.text}" is ${nameOfTarget(at, shown)} for the checker, and ${says}.`,
     span: positionSpan({ fileName: file, pos: at.pos, end: at.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
     hint: "Let TypeScript and Node find the same file: import it by its relative path, or give the types condition, paths and moduleSuffixes the file that runs.",
   }
@@ -552,6 +552,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         importsOf: (file) => opened.importTargets(file) ?? [],
         own: sourceFiles.filter((file) => !file.isDeclarationFile).map((file) => file.fileName),
         running: program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)),
+        isScript: (file) => program.getSourceFile(file)?.externalModuleIndicator === undefined,
         realPath,
         inRoot: (path) => relativeToRoot(slash(path), slash(repoRoot)) ?? relativeToRoot(slash(path), realPath(repoRoot)),
         // ModuleKind.CommonJS

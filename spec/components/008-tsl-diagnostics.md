@@ -59,8 +59,10 @@ require`; not an import that only asks for types).
 
 - **Another file**: the project is refused with `TSL-E010` at the import. So is
   a second module of the same file (`./s.ts?x`), a module of Node that `paths`
-  replaces, a file of the program behind a declaration file, and `./v.js` where
-  the compiler makes it of another source than the one the checker read.
+  replaces, a file of the program behind a declaration file, JavaScript that the
+  compiler makes of another source than the one the checker read, there or not
+  yet, and a text without an ending (`./v`) that stands for another source
+  without `moduleSuffixes`.
 - **Not known from the files alone**: accepted, and the report has one entry of
   the whole program, `a:files.1`, ASSUMED. It names each such import with the
   checker's file, five at most, and counts the rest: Node finds no file (`@/v`
@@ -72,6 +74,10 @@ require`; not an import that only asks for types).
   and 25.4 only.
 - **The same**: nothing is said. `./v.js`, `./v` and `.` count as the source that
   stands there.
+
+A file without import and export is no module for the checker, which then has no
+name for it. Such an import (`import "./w.ts"`) means one of these files of the
+program; where Node loads another file, the project is refused in the same way.
 
 What Node loads is told by the resolution algorithm of its documentation
 (`packages/front/src/node-file.ts`), which reads package.json files and runs

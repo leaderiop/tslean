@@ -79,6 +79,9 @@ type Manifest = Readonly<Record<string, unknown>>
 
 const isRecord = (value: unknown): value is Manifest => typeof value === "object" && value !== null && !Array.isArray(value)
 
+/** `exports` of another type than these is as if it were not there. */
+const hasExports = ({ exports }: Manifest): boolean => typeof exports === "string" || (typeof exports === "object" && exports !== null)
+
 /** With one memory for the files that were read, for as long as they do not change. */
 export function filesOfNode(): FileOfNode {
   const manifests = new Map<string, Manifest | "unreadable" | undefined>()
@@ -142,7 +145,8 @@ export function filesOfNode(): FileOfNode {
       const filled = (into: string): string => (star === undefined ? into : into.split("*").join(star))
       if (!target.startsWith("./")) {
         if (!internal || target.startsWith("/") || target.startsWith("../") || urlOf(target) !== undefined) return "invalid"
-        const found = ofPackage(filled(target), folder, given)
+        // From here on Node looks as for an `import`, also for a `require`.
+        const found = ofPackage(filled(target), folder, given, "import")
         // `require("#fs")` with `"#fs": "fs"` is an error in Node, and the `import` is not.
         return found.is === "builtin" && how === "require" ? NONE : found
       }
@@ -184,7 +188,9 @@ export function filesOfNode(): FileOfNode {
     }
 
     const ofEntries = (folder: string, entries: Manifest, name: string, internal: boolean, given: ReadonlyArray<string>): NodeFile => {
-      const entry = name.endsWith("/") ? undefined : entryFor(entries as Record<string, unknown>, name)
+      // A name that ends in `/` is none for `imports`; in `exports` only a pattern can give it.
+      const open = !name.endsWith("/") ? entries : internal ? {} : Object.fromEntries(Object.entries(entries).filter(([key]) => key.includes("*")))
+      const entry = entryFor(open as Record<string, unknown>, name)
       return entry === undefined ? NONE : fileOf(ofTarget(folder, entry.target, entry.star === "" ? undefined : entry.star, internal, given))
     }
 
@@ -221,7 +227,7 @@ export function filesOfNode(): FileOfNode {
     }
 
     /** `name` is imported by a file of `folder`, or by its package.json. */
-    const ofPackage = (name: string, folder: string, given: ReadonlyArray<string>): NodeFile => {
+    const ofPackage = (name: string, folder: string, given: ReadonlyArray<string>, search: ImportKind = how): NodeFile => {
       if (BUILTINS.has(name)) return { is: "builtin" }
       if (REMOVED.has(name)) return { is: "unknown", why: "some versions of Node have a module of that name, and others have none" }
       const [, packageName, rest] = /^((?:@[^/\\%]+\/)?[^./\\%@][^/\\%]*)(\/.*)?$/s.exec(name) ?? []
@@ -230,18 +236,18 @@ export function filesOfNode(): FileOfNode {
       const own = scopeOf(folder)
       const ownManifest = own === undefined ? undefined : manifestIn(own)
       if (own !== undefined && ownManifest === "unreadable") return unreadable(own)
-      if (own !== undefined && ownManifest !== undefined && ownManifest !== "unreadable" && ownManifest.name === packageName && ownManifest.exports !== undefined && ownManifest.exports !== null) {
+      if (own !== undefined && ownManifest !== undefined && ownManifest !== "unreadable" && ownManifest.name === packageName && hasExports(ownManifest)) {
         return ofExports(own, ownManifest.exports, subpath, given)
       }
       let missing: NodeFile = NONE
       for (let at = folder, below = ""; at !== below; below = at, at = dirname(at)) {
         const place = join(at, "node_modules", packageName)
         // `require` does not look for a folder node_modules in one of that name.
-        if ((how === "require" && basename(at) === "node_modules") || !isFolder(place)) continue
+        if ((search === "require" && basename(at) === "node_modules") || !isFolder(place)) continue
         const manifest = manifestIn(place)
         if (manifest === "unreadable") return unreadable(place)
-        if (manifest?.exports !== undefined && manifest.exports !== null) return ofExports(place, manifest.exports, subpath, given)
-        if (how === "import") return rest === undefined ? mainFile(place, manifest) : atUrl(new URL(subpath, pathToFileURL(`${place}/package.json`).href), how)
+        if (manifest !== undefined && hasExports(manifest)) return ofExports(place, manifest.exports, subpath, given)
+        if (search === "import") return rest === undefined ? mainFile(place, manifest) : atUrl(new URL(subpath, pathToFileURL(`${place}/package.json`).href), how)
         const found = required(`${place}${rest ?? ""}`)
         if (found.is !== "none") return found
         if (missing.is === "none" && missing.wanted === undefined) missing = found
