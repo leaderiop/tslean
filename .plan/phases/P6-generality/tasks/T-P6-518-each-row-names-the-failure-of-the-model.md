@@ -3,7 +3,7 @@ id: T-P6-518
 title: "Each test row that expects a failure of the model names which one"
 phase: P6
 lane: translate
-status: claimed
+status: done
 owner: obj-O1-rev-401
 claimed_at: 2026-12-28T16:01Z
 size: M
@@ -69,9 +69,9 @@ A row that expects the model to stop says with which failure: `unsupported`, `no
 4. A row that ends otherwise than its comment says is a finding, named with its program.
 
 ## Acceptance criteria
-- [ ] No row of the 25 files takes any failure of the model; another failure in the place of the named one turns each row red
-- [ ] Each changed file → exit 0 in the real Lean
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] No row of the 25 files takes any failure of the model; another failure in the place of the named one turns each row red
+- [x] Each changed file → exit 0 in the real Lean
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -98,3 +98,10 @@ A row that expects the model to stop says with which failure: `unsupported`, `no
 - The rows printed add up to 850 (794 in `ends.txt`, 56 in `nonnull-in-chain-values`). The two rows of `many-conditional-spreads` stand in a probe that has to be red; the count of exactly one false guard holds them.
 - Run by me on a2f61ac27, one worker: `unknown-constructor-match` 4, `optional-chain-calls` 12, `truthiness` 6 passed. Not run by me: the other 22 files, the planted failures again, `pnpm check`.
 - Limit, not of this task: a row of `unknown-constructor-match` whose value is a fraction says only that Lean gives a fraction, for all fractions are one `frac`.
+
+### 2026-12-28T16:46Z · obj-O7-rev-421 · claimed → done
+- The task is the first pass only since 934e8a184; the guard and the last three files are T-P6-528. The approval above holds for it, code 3e06c9ebe to 2368fbdb4.
+- Rebased onto 934e8a184: `git range-diff` shows all commits equal, and between the two bases only plan files changed, so the code is the one that was reviewed and tested.
+- First criterion: no pattern without a name is left in the 25 files (searched by me); the 2,490 planted failures and the 30 rows with a value are the author's run.
+- Second criterion: the author's runs of the 25 files, three of them run again by me, all before the rebase. Nothing has run on this head; the gate runs the tests.
+- `pnpm check` has not run on this branch; it is deferred to the sentinel (PROTOCOL §9.2).
