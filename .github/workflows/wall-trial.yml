@@ -1,0 +1,87 @@
+# T-P6-472, a trial on a branch of its own; it does not land. Does the wall of `verify` hold on a runner of GitHub?
+# It installs bubblewrap on the runner and runs the probe that `verify` uses, on the files of this checkout. It uses no
+# secret, installs no package of npm, uploads nothing, and its token can only read the repository.
+name: wall-trial
+
+on:
+  push:
+    branches: [trial/wall]
+
+permissions:
+  contents: read
+
+jobs:
+  wall:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      - run: |
+          . /etc/os-release && echo "$PRETTY_NAME, $(uname -r)"
+          sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone || true
+          command -v bwrap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends bubblewrap; }
+          bwrap --version
+      - run: |
+          node --experimental-strip-types --input-type=module -e '
+            import { spawn, spawnSync } from "node:child_process"
+            import { existsSync, mkdtempSync, rmSync } from "node:fs"
+            import { createServer } from "node:net"
+            import { tmpdir } from "node:os"
+            import { dirname, join } from "node:path"
+            import { openWall } from "./packages/cli/src/lean/wall.ts"
+            const run = ({ path, args, env }) => {
+              const r = spawnSync(path, args, { env, encoding: "utf8", timeout: 60000 })
+              return { exit: r.status ?? -1, output: r.stdout + r.stderr }
+            }
+            const later = ({ path, args, env }) => new Promise((done) => {
+              const child = spawn(path, args, { env, stdio: ["ignore", "pipe", "pipe"] })
+              let output = ""
+              for (const stream of [child.stdout, child.stderr]) stream.on("data", (text) => { output += text })
+              child.on("close", (exit) => done({ exit, output: output.trim() }))
+            })
+            const node = process.execPath
+            const wall = openWall({ reads: [process.cwd(), dirname(dirname(node))], run })
+            if ("reason" in wall) { console.error(`there is no wall on this runner: ${wall.reason}`); process.exit(1) }
+            console.log("the probe of verify says that the wall holds")
+            let wrong = 0
+            const is = (what, ok, output) => { console.log(`${ok ? "right" : "WRONG"}: ${what}: ${output}`); if (!ok) wrong += 1 }
+
+            // Each try is made outside first: there it has to work, or its refusal would show nothing.
+            const [own, other] = ["own", "other"].map((name) => mkdtempSync(join(tmpdir(), `wall-trial-${name}-`)))
+            const write = (dir) => `echo x > "${dir}/file" && echo written`
+            const plain = (script) => run({ path: "/bin/sh", args: ["-c", script], env: process.env })
+            const behind = (script) => run(wall.start("/bin/sh", ["-c", script], { cwd: own, writes: [own] }))
+            for (const dir of [other, process.cwd()]) {
+              const file = join(dir, "file")
+              const outside = plain(write(dir))
+              is(`outside the wall, a write into ${dir}`, outside.exit === 0 && existsSync(file), outside.output.trim())
+              rmSync(file, { force: true })
+              const inside = behind(write(dir))
+              is(`behind it, the same write is refused`, inside.exit !== 0 && !existsSync(file), inside.output.trim())
+            }
+            const allowed = behind(write(own))
+            is("behind it, a write into the folder that is given", allowed.exit === 0 && existsSync(join(own, "file")), allowed.output.trim())
+
+            const server = createServer((socket) => socket.end("hello"))
+            await new Promise((ready) => server.listen(0, "127.0.0.1", ready))
+            const connect = `require("node:net").connect(${server.address().port}, "127.0.0.1").on("data", (d) => { console.log("connected: " + d); process.exit(0) }).on("error", (e) => { console.log("no connection: " + e.code); process.exit(3) })`
+            const near = await later({ path: node, args: ["-e", connect], env: process.env })
+            is("outside the wall, a connection to a server on this machine", near.exit === 0, near.output)
+            const far = await later(wall.start(node, ["-e", connect], { cwd: own, writes: [own] }))
+            is("behind it, the same connection is refused", far.exit === 3, far.output)
+            const net = behind("tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d \" \"")
+            is("behind it, the only network is its own loopback", net.output.trim() === "lo", net.output.trim())
+
+            server.close()
+            wall.close()
+            for (const dir of [own, other]) rmSync(dir, { recursive: true, force: true })
+            process.exit(wrong === 0 ? 0 : 1)'
