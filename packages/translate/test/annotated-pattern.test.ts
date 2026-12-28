@@ -2,13 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
-import { indexProgram } from "../src/program.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
-import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -43,18 +42,7 @@ const ROWS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
 }
 
 /** The Lean term of a scalar at a scalar type or at the union `string | number`. */
-function term(mod: TsirModule, type: TsirType, v: unknown): string {
-  if (type.k === "ref") {
-    const decl = mod.types.find((t) => t.id === type.decl)
-    if (decl?.k !== "typeofUnion") throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-    const member = decl.members.find((m) => m.k === (typeof v === "string" ? "str" : "num"))!
-    return `(${typeofCtorName(leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT), decl, typeof v as "string" | "number")} ${term(mod, member, v)})`
-  }
-  if (type.k === "num" && Number.isInteger(v)) return `(TsLean.JsNum.int (${v as number}))`
-  if (type.k === "str" && typeof v === "string") return `(TsLean.JsString.ofString ${JSON.stringify(v)})`
-  if (type.k === "bool" && typeof v === "boolean") return String(v)
-  throw new Error(`no Lean term of ${String(v)} at ${type.k}`)
-}
+const term = (mod: TsirModule, type: TsirType, v: unknown): string => leanTerm(v, type, mod)
 
 function guard(mod: TsirModule, name: string, row: readonly unknown[], value: unknown): string {
   const fn = mod.functions.find((f) => f.name === name)!

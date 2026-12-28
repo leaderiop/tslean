@@ -1,5 +1,5 @@
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { fieldValueType, isUnknownType, memberKindOf, programTypeTable } from "@ts-lean/tsir"
+import { fieldValueType, isUnknownType, memberKindOf, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../../src/lean-names.ts"
 import { projName } from "../../src/names.ts"
@@ -207,6 +207,22 @@ export const endGuard = (call: string, end: string): string => `#guard (match ($
 
 /** A `#guard` that `call` gives the value that `term` writes. `NaN` is equal to itself here: the model's derived equality. */
 export const valueGuard = (call: string, term: string): string => endGuard(call, ENDS.value(`v == (${term} : type_of% v)`))
+
+const captured = valueCodec(typeTable([]))
+
+/** What is asked of the value `e` that Lean throws where Node throws `thrown`: `type` is the function's `throws`. A declared type
+ * has its own term. Any other thrown value is a `TsLean.TslValue`, compared by its captured text, and an `Error` is there its name
+ * and its message, as the model has it (`TsLean.JsError`), and every fraction is one: an object literal with those two keys has the same word. */
+export function thrownTest(thrown: unknown, type: TsirType | null, mod?: TsirModule): string {
+  if (type?.k === "ref" && mod !== undefined) return `e == (${leanTerm(thrown, type, mod)} : type_of% e)`
+  if (thrown instanceof Error && Object.keys(thrown).length > 0) throw new NotOfItsType(thrown, "an Error of a name and a message", "the thrown value")
+  const text = JSON.stringify(toJson(captured.encodeUntyped(thrown instanceof Error ? { name: thrown.name, message: thrown.message } : thrown))).replace(/\{"frac":"[^"]*"\}/g, '{"frac":""}')
+  if (!/^[\x20-\x7e]*$/.test(text)) throw new Error(`no Lean text for the thrown value ${text}`)
+  return `(TsLean.TslValue.toJson e).compress == ${JSON.stringify(text)}`
+}
+
+/** A `#guard` that `call` throws what Node threw: another thrown value is refused, like a value or a failure of the model. */
+export const throwGuard = (call: string, thrown: unknown, type: TsirType | null, mod: TsirModule): string => endGuard(call, ENDS.throws(thrownTest(thrown, type, mod)))
 
 const printers = new WeakMap<TsirModule, TermOf>()
 

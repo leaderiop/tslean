@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -42,28 +43,7 @@ const ROWS: readonly Row[] = [
 ]
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      // The other nil at a `T | undefined` is a wrong value in Node, never a row.
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "record") return `{ n := ${term((v as { readonly n: number }).n, { k: "num" }, mod)} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly text: string }> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

@@ -2,10 +2,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -85,25 +86,7 @@ async function fixture(): Promise<TsirModule> {
 }
 
 /** The Lean term of a JavaScript value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int ${(v as number) < 0 ? `(${v})` : v})`
-    case "bool":
-      return v ? "true" : "false"
-    case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl === undefined || decl.k !== "record") throw new Error(`not a record: ${type.decl}`)
-      const record = v as Record<string, unknown>
-      const fields = decl.fields.map((f) => `${f.name} := ${f.optional && f.type.k !== "option" ? term(record[f.name], { k: "option", some: f.type, none: "undef" }, mod) : term(record[f.name], f.type, mod)}`)
-      return `({ ${fields.join(", ")} } : ${declName(type.decl, "record")})`
-    }
-    default:
-      throw new Error(`no Lean term at ${type.k}`)
-  }
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 /** `v` equals the Node value `node`: record by field (the emitted records derive no `DecidableEq`). */
 function equal(node: unknown, type: TsirType, mod: TsirModule): string {

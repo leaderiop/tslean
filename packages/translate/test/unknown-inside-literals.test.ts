@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -28,8 +29,6 @@ async function accepted(dir: string): Promise<TsirModule> {
   expect([...translate([mod]).declarations].flatMap(([id, o]) => (o.status === "refused" ? [[names.get(id), o.code, o.detail]] : []))).toEqual([])
   return mod
 }
-
-const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
 
 /** The value of a call that can fail, which here does not. */
 const ran = (call: string): string => `(match (${call} : TsLean.JsResult Empty TsLean.JsString).run with | some (.ok s) => s | _ => ${str("failed")})`

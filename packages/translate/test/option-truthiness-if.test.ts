@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -30,11 +31,6 @@ const id = (name: string): string => `v:${REL}#${name}`
 
 type Fn = (...args: unknown[]) => unknown
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
 const nums = (vs: readonly number[]): string => `[${vs.map(num).join(", ")}]`
 const bools = (vs: readonly boolean[]): string => `[${vs.join(", ")}]`
 

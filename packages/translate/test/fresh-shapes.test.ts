@@ -11,6 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/fresh-shapes/input.ts"
 import * as shapes from "../../front/test/fixtures/fresh-shapes/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -51,11 +52,6 @@ function num(v: number): string {
   return `(.int (${Object.is(v, -0) ? 0 : v}))`
 }
 const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List JsNum)`
-function str(s: string): string {
-  const units: number[] = []
-  for (let i = 0; i < s.length; i += 1) units.push(s.charCodeAt(i))
-  return `(JsString.ofUnits #[${units.join(", ")}])`
-}
 const strs = (xs: readonly string[]): string => `([${xs.map(str).join(", ")}] : List JsString)`
 const bool = (b: boolean): string => (b ? "true" : "false")
 

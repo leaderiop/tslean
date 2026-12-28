@@ -7,7 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, inWords, leanTerm, valueGuard } from "./support/value-printer.ts"
+import { inWords, leanTerm, throwGuard, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -46,11 +46,11 @@ const ROWS: readonly Row[] = [
   ...NUMBER_FNS.flatMap((fn) => triples(NUMS, NUMS, BOOMS).map((args) => ({ fn, args }))),
 ]
 
-function guardFor(row: Row, node: { readonly ok: true; readonly value: unknown } | { readonly ok: false }, generic: ReadonlySet<string>, mod: TsirModule): string {
+function guardFor(row: Row, node: { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly thrown: unknown }, generic: ReadonlySet<string>, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")}`
   const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${node.ok ? inWords(node.value) : "throws"}`
-  return `${head}\n${node.ok ? valueGuard(call, leanTerm(node.value, fn.result, mod)) : endGuard(call, ENDS.throws())}`
+  return `${head}\n${node.ok ? valueGuard(call, leanTerm(node.value, fn.result, mod)) : throwGuard(call, node.thrown, fn.throws, mod)}`
 }
 
 async function fixture(): Promise<TsirModule> {
@@ -88,11 +88,11 @@ describe("a stored fallible `&&` / `||` VALUE over a union or numbers, tested la
     const emitted = moduleText(mod).join("\n")
     const generic = new Set([...emitted.matchAll(/^def (\w+) \{ε : Type\}/gm)].map((m) => m[1]!))
     const guards = ROWS.map((row) => {
-      let node: { readonly ok: true; readonly value: unknown } | { readonly ok: false }
+      let node: { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly thrown: unknown }
       try {
         node = { ok: true, value: exports[row.fn]!(...row.args) }
-      } catch {
-        node = { ok: false }
+      } catch (thrown) {
+        node = { ok: false, thrown }
       }
       return guardFor(row, node, generic, mod)
     })

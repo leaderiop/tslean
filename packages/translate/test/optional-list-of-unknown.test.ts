@@ -2,12 +2,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { fieldValueType, isUnknownType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, leanTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -75,35 +75,7 @@ function carrier(v: unknown): string {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  if (isUnknownType(type)) return carrier(v)
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return text(v as string)
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      // The other nil at a type that holds one is a wrong value in Node, never a row.
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, mod)
-      if (decl?.k === "record") {
-        const held = v as Record<string, unknown>
-        return `{ ${decl.fields.map((f) => `${f.name} := ${term(held[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 /** The nils a parameter's type admits. */
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : type.none === "both" ? [undefined, null] : [type.none === "undef" ? undefined : null])
@@ -121,13 +93,13 @@ const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x ==
 /** The emitted definition of `name`. */
 const defOf = (e: Emitted, name: string): string => new RegExp(`^def (?:${name}|«${name}») [\\s\\S]*?(?=\\n(?:def |end |--|$))`, "m").exec(e.text)![0]
 
-type Outcome = { readonly value: unknown } | "throws"
+type Outcome = { readonly value: unknown } | { readonly thrown: unknown }
 
 function nodeRun(exports: Record<string, unknown>, fn: string, args: readonly unknown[]): Outcome {
   try {
     return { value: (exports[fn] as (...args: readonly unknown[]) => unknown)(...args) }
-  } catch {
-    return "throws"
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -135,8 +107,8 @@ function guard(e: Emitted, name: string, args: readonly unknown[], node: Outcome
   const fn = e.mod.functions.find((f) => f.name === name)!
   const err = defOf(e, name).includes("{ε : Type}") ? "(ε := Empty) " : ""
   const call = `(${defOf(e, name).split(" ")[1]} ${err}${fn.params.map((p, i) => term(args[i], p.type, e.mod)).join(" ")})`
-  const expected = node === "throws" ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == ${term(node.value, fn.result, e.mod)}`
-  return `-- ${name}(${args.map(shown).join(", ")}) Node: ${node === "throws" ? node : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
+  const expected = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, e.mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result, e.mod)}`
+  return `-- ${name}(${args.map(shown).join(", ")}) Node: ${"thrown" in node ? "throws" : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
 }
 
 /** A guard per function, per nil its parameter admits and per value, per second argument. */
@@ -159,7 +131,7 @@ describe("an optional list, or record, of `unknown` values read through `?.` (T-
     expect(new Set([...names(ROWS), ...HELPERS])).toEqual(new Set(e.mod.functions.map((f) => f.name)))
     // The headline facts are Node's: either nil reads as `undefined`, as an element that is not there does, and skips the index.
     expect([["returned", [undefined]], ["returned", [null]], ["returned", [[]]], ["returned", [[null]]], ["field", [null]], ["thrown", [null, -1]], ["thrown", [[], -1]]].map(([fn, args]) => nodeRun(exports, fn as string, args as unknown[]))).toEqual([
-      { value: undefined }, { value: undefined }, { value: undefined }, { value: null }, { value: undefined }, { value: undefined }, "throws",
+      { value: undefined }, { value: undefined }, { value: undefined }, { value: null }, { value: undefined }, { value: undefined }, { thrown: expect.any(Error) },
     ])
     const constants = e.mod.constants.map((c) => `-- ${c.name} Node: ${shown(exports[c.name])}\n#guard ${c.name} == ${term(exports[c.name], c.type, e.mod)}`)
     expect(constants).toHaveLength(6)

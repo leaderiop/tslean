@@ -6,10 +6,10 @@ import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -49,46 +49,11 @@ interface Emitted {
   readonly names: LeanNames
 }
 
-const KEY: Readonly<Record<string, string>> = { string: "TsLean.JsKey.str", number: "TsLean.JsKey.num", boolean: "TsLean.JsKey.bool" }
-
 /** A value in a message: `JSON.stringify` prints every map as `{}`. */
 const shown = (v: unknown): string | undefined => JSON.stringify(v, (_, x: unknown) => (x instanceof Map ? [...x] : x))
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-    case "lit":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "map": {
-      // The entries in Node's order: `==` on two maps compares their entry lists.
-      const entries = type.plain === true ? Object.entries(v as object) : [...(v as ReadonlyMap<unknown, unknown>)]
-      return `(TsLean.JsMap.mk [${entries.map(([k, x]) => `(${KEY[typeof k]} ${term(k, type.key, e)}, ${term(x, type.value, e)})`).join(", ")}])`
-    }
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      // The other nil at a `T | undefined` is a wrong value in Node, never a row.
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      const fields = v as Record<string, unknown>
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${f.optional ? (f.name in fields ? `some ${term(fields[f.name], f.type, e)}` : "none") : term(fields[f.name], f.type, e)}`).join(", ")} }`
-      if (decl?.k === "union") {
-        const tag = fields[decl.tagField] as string
-        return `(${ctorName(e.names, decl, tag)} ${term(v, { k: "ref", decl: decl.variants.find((x) => x.tag === tag)!.record } as TsirType, e)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

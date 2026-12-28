@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as units } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -54,8 +55,6 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [...STRING_FNS, ...NUM_FNS].flatMap((fn) => INPUTS.map((arg) => ({ fn, arg })))
-
-const units = (s: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
 
 function expected(value: unknown): string {
   if (typeof value === "string") return units(value)

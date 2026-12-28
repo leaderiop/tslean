@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as intTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -269,9 +270,6 @@ async function errorsByOwner(text: string, name: string): Promise<{ readonly out
   }
   return { output: run.output, byOwner }
 }
-
-/** Node's term for a number result, the way `Num.lean` writes an integer. */
-const intTerm = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 /* ------------------------------------------------------------------ *
  * The tests

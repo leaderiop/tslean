@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { NOT_RUN, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -37,8 +38,6 @@ function paramRecord(mod: TsirModule, fn: string): string {
   return declName(refId(found.params[0]!.type), "record")
 }
 
-const num = (n: number): string => `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
 const list = (xs: readonly string[]): string => `[${xs.join(", ")}]`
 
 type Exports = Record<string, (arg: unknown) => unknown>

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { programReadsLocalTime, ZONE_VARIABLE } from "../src/program.ts"
@@ -11,6 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 // @ts-expect-error -- a plain ES module of the grid generators, with no declaration file
 import { encodeSnapshot, liveSnapshot, readSnapshot, ZONES } from "../../../scripts/grids/date-zones.mjs"
 import { recordings } from "./support/recorded-tsir.ts"
+import { type TermOf, valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -76,15 +77,7 @@ function rowsOf(zone: Zone): Row[] {
   return rows
 }
 
-function term(v: number, type: TsirType): string {
-  if (isDateValueType(type)) return Number.isNaN(v) ? "TsLean.JsDate.nanCell" : `(TsLean.JsDate.cellOfInt ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-  if (type.k !== "num") throw new Error(`no Lean term at ${type.k}`)
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-  if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-}
+const term: TermOf = valuePrinter([], { given: (v, type) => (typeof v === "number" && isDateValueType(type) ? term(new Date(v), type) : undefined) })
 
 function result(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(result).join(", ")}]`

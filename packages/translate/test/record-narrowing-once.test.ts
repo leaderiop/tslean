@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
-import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import * as input from "./fixtures/record-narrowing-once/input.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { NotOfItsType, leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -20,23 +20,8 @@ const fixture = async (): Promise<TsirModule> => (await recorded(`${DIR}/tsconfi
 const textOf = (text: string, name: string): string => text.split(/^(?=def )/m).find((part) => part.startsWith(`def ${name} `))!.split(/^(?=end |--|\/--)/m)[0]!
 const count = (text: string, part: string | RegExp): number => text.split(part).length - 1
 
-const CLAIM_FAILS = Symbol("the claim is false")
 /** The Lean term of a value at a TSIR type; a value that is not of the type makes the claim false. */
-function term(v: unknown, type: TsirType, mod: TsirModule, names: LeanNames): string {
-  const at = (x: unknown, t: TsirType): string => term(x, t, mod, names)
-  if (type.k === "option") return v === undefined || v === null ? "none" : `(some ${at(v, type.some)})`
-  if (type.k === "array") return `[${(v as readonly unknown[]).map((x) => at(x, type.elem)).join(", ")}]`
-  if (type.k === "tuple") return `(${type.elems.map((t, i) => at((v as readonly unknown[])[i], t)).join(", ")})`
-  const decl = type.k === "ref" ? mod.types.find((t) => t.id === type.decl) : undefined
-  // The tag of a variant is claimed, and is no field of its Lean record.
-  if (decl?.k === "record" && decl.name === "KeptLeaf" && (v as { readonly kind: string }).kind !== "a") throw CLAIM_FAILS
-  if (decl?.k === "record") return `({ ${decl.fields.map((f) => `${f.name === "from" ? "«from»" : f.name} := ${at((v as Record<string, unknown>)[f.name], f.type)}`).join(", ")} } : ${names.ref(decl.id, "record")})`
-  if (type.k === "num" && typeof v !== "number") throw CLAIM_FAILS
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "boolean") return String(v)
-  if (typeof v === "number") return `(TsLean.JsNum.int (${v}))`
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 type Row = readonly [name: keyof typeof input, ...args: readonly unknown[]]
 /** The `#guard` that a function answers as Node does. Where a predicate lies, Node goes on with a value that is not of its type, and the
@@ -45,13 +30,13 @@ function guard(mod: TsirModule, text: string, [name, ...args]: Row): string {
   const names = leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT)
   const f = mod.functions.find((x) => x.name === name)!
   const errors = /^def \w+ \{ε/.test(textOf(text, name)) ? "(ε := Empty) " : ""
-  const run = `(${name} ${errors}${f.params.map((p, i) => term(args[i], p.type, mod, names)).join(" ")}).run`
+  const run = `(${name} ${errors}${f.params.map((p, i) => term(args[i], p.type, mod)).join(" ")}).run`
   const node: unknown = (input[name] as (...xs: readonly unknown[]) => unknown)(...args)
   let arm: string
   try {
-    arm = `| some (.ok v) => v == ${term(node, f.result, mod, names)}`
+    arm = `| some (.ok v) => v == ${term(node, f.result, mod)}`
   } catch (error) {
-    if (error !== CLAIM_FAILS) throw error
+    if (!(error instanceof NotOfItsType)) throw error
     arm = "| some (.error (.model .unsupported)) => true"
   }
   return `#guard (match ${run} with ${arm} | _ => false)`

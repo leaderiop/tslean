@@ -10,6 +10,7 @@ import type { Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { ONE_PATH, moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -41,7 +42,6 @@ function programText(modules: readonly TsirModule[], translation: Translation, o
   return `${HEADER(modules)}\n${files.map((file) => file.slice(file.indexOf("namespace "))).join("\n")}`
 }
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const prim = (v: string | number): string => (typeof v === "string" ? `(.string ${jsStringTerm(v)})` : `(.number ${num(v)})`)
 
 type Arg = number | { readonly prim: string | number } | { readonly held: string | number } | { readonly paid: string | number }

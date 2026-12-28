@@ -8,6 +8,7 @@ import { derivable } from "../src/shapes.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as n, stringTerm as s } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -28,9 +29,6 @@ async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { readon
 
 type Fn = (...args: unknown[]) => unknown
 const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-
-const s = (x: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(x)})`
-const n = (k: number): string => `(TsLean.JsNum.int (${k}))`
 
 /** A JSON-like JavaScript value as the `TsLean.Unknown` carrier (integers, strings, booleans, `null`, `undefined`,
  * dense arrays and plain objects in their own-key order). */

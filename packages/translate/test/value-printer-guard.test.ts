@@ -18,7 +18,7 @@ const PRINTS = [
   /(?:ofUtf16|ofString) \$\{|ofUnits #\[\$\{/,
   /(?:\?|return|=>) ["`]\(?none\b/,
   /Nilable\.(?:undef|null)["`]/,
-  /\(\.error _\) => true|\(\.ok _\) => false \| _ => true/,
+  /\(\.error _\) => true|\(\.ok _\) => false \| _ => true|\(\.error \(\.thrown _\)\) => true|ENDS\.(?:throws\(\)|noValue\b)/,
 ]
 const withoutComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
 const prints = (source: string): boolean => PRINTS.some((each) => each.test(withoutComments(source)))
@@ -32,64 +32,36 @@ const wrong = (sources: ReadonlyMap<string, string>, listed: readonly string[]):
   ...listed.filter((name) => !prints(sources.get(name) ?? "")).map((name) => `${name} has no printer of its own any more: take it off the list`),
 ]
 
-/** The listed test files, without `.test.ts`, and files of `support/`, by what their printer can hide. A file that can hide more
- * than one thing is in the first group that fits. The groups come from the search in the task: convert from the top. */
+/** The listed test files, without `.test.ts`, and files of `support/`. */
 const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
-  // Marked: null with undefined, or a throw with a failure of the model, and the fixture has both. They come first.
-  "waiting": `
-    field-added-by-predicate name-capture narrowed-constant narrowed-to-some-variants narrowing-filters nilable-operand-of-or uncalled-local-function
+  // Null with undefined, NaN with a fraction, or a throw with a failure of the model. Other tasks change these files now.
+  "a difference": `
+    callee-option-unwrap external-lossy-arguments field-added-by-predicate name-capture narrowed-constant
+    narrowed-to-some-variants narrowing-filters nilable-operand-of-or primitive-or-record-union uncalled-local-function
   `,
-  // null and undefined are one word; the fixture types only one of the two.
-  "nil": `
-    cast-option-unwrap comments-and-checker-panic destructuring-defaults effect-callback-parameter effect-type-alias
-    element-of-narrowed-unknown field-named-union index-variant-narrowing library-member-by-key literal-or-record-union
-    negated-option-in-union-test optional-chain-in-union-test overload-implementations overloaded-functions
-    port-operation-argument present-index-narrowing primitive-or-record-union primitive-unions record-claimed-as-text
-    record-narrowing-once string-or-date-union tag-of-a-claimed-variant tag-test-of-another-discriminant tested-claimed-nil
-    truthiness-of-narrowed-unions typeof-of-narrowed-option unknown-field-by-key untagged-presence-test untagged-record-union
-  `,
-  // NaN or an infinity is written as a fraction.
-  "number": `
-    callee-option-unwrap constant-calls-function constant-initialiser-16 constant-names-function constant-record-lambda-field
-    default-parameter-values destructuring-declarations destructuring-parameters external-lossy-arguments flow-conversions
-    function-expando-properties null-and-undefined-option nullish-non-option-left omitted-optional-argument
-    option-truthiness-if record-fn-field-error-type rest-params unchecked-index-names variant-cast void-discards-option-void
-  `,
-  // Any failure is taken for the one expected; some do it on purpose, for an assumption that is violated.
-  "failure": `
-    at-call flag-dependent-types index-semantics literal-union-keyed-record-access many-conditional-spreads
-    math-computed-member narrowed-nilable-variant nilable-local-writes optional-length
-  `,
-  // No two values of one word were found by the search of T-P6-427, which went by pattern and did not read these.
-  "nothing found": `
-    accepted-then-rejected alias-variant-order annotated-pattern array-index-callbacks array-of-nils-into-unknown array-sort
-    array-to-sorted built-ins-that-cannot-throw call-result-provenance checker-string-fidelity claimed-module-function
-    claimed-rest-parameter class-heritage class-member-kinds clock-reads codec-block collection-constructors-annotated
-    collection-constructors constant-alias-name constant-false-tag-cast constant-held-function-call constant-kernel-budget
-    constant-long-text constant-undefined-field constants-of-a-type container-reads date-intl-model date-local-time
-    date-objects date-setters-local date-string-parse derived-field-names derived-instance-names effect-gen-emission
-    empty-array-local error-constructors es-global-functions every-test-is-a-boolean exponentiation expression-chain-depth
-    field-name-capture flatmap-result fresh-container-targets fresh-shapes gen-type-arguments generic-nil-alias
-    index-eval-order index-of-a-literal-text json-parse-of-a-tag lambda-builders lambda-result-exactness last-switch-clause
-    lean-reserved-names libconst-rows library-callback-flows literal-alias-text literal-at-a-record literal-keyed-collections
-    literal-keyed-lookups literal-node-text literal-of-unknown-values literal-tag-unions local-types-scope
-    lone-surrogate-literals long-function-body loops loose-equality-same-type map-get-interpreted map-size-write-back
-    model-run module-statements mono-defaults mutation-emit-print mutation-expr-s02 mutation-expr-s06 mutation-expr
-    mutation-model-run-library name-collision named-unknown-list narrowed-to-nil nested-option never-nil-comparison
-    nil-container-local nil-key-at-open-union nilable-assertions nilable-chain-tag nilable-externals nilable-union-alias
-    nilable-union-conditional number-literal-unions object-entries-records omitted-undefined-argument optional-chain-calls
-    optional-chain-tag optional-element-both-nils optional-list-of-unknown optional-tag-is-no-variant oracle-post-state
-    predicate-intersection-narrowing present-by-claimed-intersection reads-of-an-absent-tuple record-identity
-    record-member-codec record-plain-map-reads reflection-on-const-object-literals refused-owner regex-literal regex-match-all
-    regex-match result-annotated-variant schema-nested-record schema-tagged-struct set-spread-beside-a-nil shadowing shapes
-    shared-member-variants splice-rebinding spread-merge-optional spread-merge string-includes string-or-array-unions
-    string-relational-comparison string-trim support/false-theorems.ts support/runs-as-node.ts support/unsound-programs.ts
-    synthesized-names taken-nilable-elements text-cast-to-a-tag throw-values tuples unary-plus unchecked-index-uses
-    undefined-initialised-local union-helper-names union-keyed-maps union-narrowing-paths union-tag-binder
-    unknown-constructor-match unknown-element-after-nil-test unknown-element-nil-test unknown-holder-loop
-    unknown-inside-literals unknown-inspection unknown-passthrough-params unknown-record-entries
-    unknown-tuple-member-narrowing unnamed-union-across-modules variant-in-map variant-in-tuple variant-shape-collision
-    void-element-reads
+  // One word for each value of a type: a value of another type is an error there. They may still move to the one printer.
+  // `null-and-undefined-option` and `flow-conversions` write by hand on purpose: the first compares the words of the two
+  // nils, the second a record without the key that Lean does not hold. `mutation-expr-s06` compares the emitted text.
+  "nothing": `
+    array-index-callbacks array-of-nils-into-unknown array-sort array-to-sorted claimed-module-function
+    claimed-rest-parameter clock-reads codec-block collection-constructors-annotated collection-constructors
+    constant-alias-name constant-calls-function constant-false-tag-cast constant-held-function-call constant-initialiser-16
+    constant-kernel-budget constant-long-text constant-undefined-field constants-of-a-type es-global-functions
+    expression-chain-depth flatmap-result flow-conversions fresh-shapes gen-type-arguments generic-nil-alias
+    index-eval-order json-parse-of-a-tag lambda-builders lambda-result-exactness lean-reserved-names libconst-rows
+    library-callback-flows literal-alias-text literal-keyed-collections literal-keyed-lookups literal-tag-unions
+    local-types-scope lone-surrogate-literals loops loose-equality-same-type map-get-interpreted map-size-write-back
+    model-run mutation-emit-print mutation-expr-s02 mutation-expr-s06 mutation-expr mutation-model-run-library
+    name-collision named-unknown-list nested-option nilable-externals null-and-undefined-option number-literal-unions
+    optional-chain-calls optional-chain-tag optional-element-both-nils optional-list-of-unknown optional-tag-is-no-variant
+    oracle-post-state port-operation-argument predicate-intersection-narrowing reads-of-an-absent-tuple record-member-codec
+    record-plain-map-reads reflection-on-const-object-literals regex-match-all regex-match set-spread-beside-a-nil shadowing
+    shapes shared-member-variants splice-rebinding spread-merge string-or-array-unions string-or-date-union string-trim
+    support/false-theorems.ts support/runs-as-node.ts support/unsound-programs.ts text-cast-to-a-tag tuples unary-plus
+    unchecked-index-names unchecked-index-uses undefined-initialised-local union-helper-names union-keyed-maps
+    union-narrowing-paths unknown-constructor-match unknown-element-after-nil-test unknown-element-nil-test
+    unknown-inspection unknown-passthrough-params unknown-record-entries unknown-tuple-member-narrowing
+    variant-shape-collision
   `,
 }
 const namesOf = (group: string): readonly string[] => group.trim().split(/\s+/).map((name) => (name.startsWith("support/") ? name : `${name}.test.ts`))
@@ -141,6 +113,8 @@ describe("no test of the translator writes a printer of its own (T-P6-427)", () 
     ["one word for both nils", 'const term = (v: unknown) => (v === undefined || v === null ? "none" : some(v))'],
     ["a nil of both", 'if (v === null) return "TsLean.Nilable.null"'],
     ["any failure for a throw", "const guard = `#guard (match ${call}.run with | some (.error _) => true | _ => false)`"],
+    ["any throw for the one of Node", "const guard = `#guard (match ${call}.run with | some (.error (.thrown _)) => true | _ => false)`"],
+    ["any throw, in the printer's word", "endGuard(call, ENDS.throws())"],
     ["anything but a value", "const guard = `#guard (match ${call}.run with | some (.ok _) => false | _ => true)`"],
   ])("is red for a planted printer: %s", (_, source) => {
     expect(wrong(new Map([["planted.test.ts", source]]), [])).toEqual(["planted.test.ts writes Lean values itself: use support/value-printer.ts"])

@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -23,16 +24,6 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 type Fn = (...args: unknown[]) => unknown
 
-const num = (v: number): string => (Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
-function term(v: unknown): string {
-  if (v === undefined) return "none"
-  if (typeof v === "number") return num(v)
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "boolean") return v ? "true" : "false"
-  throw new Error(`no Lean term for ${String(v)}`)
-}
-/** An argument at a `T | undefined` parameter: `some v`, or `none` for `undefined`. */
-const optTerm = (v: unknown): string => (v === undefined ? "none" : `(some ${term(v)})`)
 
 interface Row {
   readonly fn: string
@@ -82,10 +73,11 @@ const ROWS: readonly Row[] = [
   { fn: "greetOmit", args: [] },
 ]
 
-function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map(([v, kind]) => ` ${kind === "opt" ? optTerm(v) : term(v)}`).join("")})`
+function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(([v], i) => leanTerm(v, fn.params[i]!.type, mod)).join(" ")})`
   const v = f(...row.args.map(([value]) => value))
-  return `-- ${row.fn}(${row.args.map(([value]) => JSON.stringify(value) ?? "undefined").join(", ")}) — Node: ${JSON.stringify(v)}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(v)}) | _ => false)`
+  return `-- ${row.fn}(${row.args.map(([value]) => JSON.stringify(value) ?? "undefined").join(", ")}) — Node: ${JSON.stringify(v)}\n${resultGuard(call, v, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
@@ -120,7 +112,7 @@ describe("a parameter with a default value is `T | undefined` at the call and `x
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     const translation = translate([mod])
     const generic = new Set(mod.functions.filter((f) => (translation.declarations.get(f.id as string) as { errorType?: string } | undefined)?.errorType === "generic").map((f) => f.name))
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic, mod))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

@@ -7,6 +7,7 @@ import { jsStringTerm } from "../src/print.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,7 +23,6 @@ const BASE = `${DIR}/base.ts`
 const ERRORS = `${DIR}/errors.ts`
 
 const codec = valueCodec(typeTable([]))
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 interface Row {
   readonly fn: string

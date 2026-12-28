@@ -10,6 +10,7 @@ import { DATE_NO_CODEC, mentionsDate } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { type TermOf, valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -69,15 +70,7 @@ const ROWS: readonly Row[] = [
   { fn: "setYear1", args: [0, 1e7], fails: "unsupported" },
 ]
 
-function term(v: number, type: TsirType): string {
-  if (isDateValueType(type)) return Number.isNaN(v) ? "TsLean.JsDate.nanCell" : `(TsLean.JsDate.cellOfInt ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-  if (type.k !== "num") throw new Error(`no Lean term at ${type.k}`)
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-  if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-}
+const term: TermOf = valuePrinter([], { given: (v, type) => (typeof v === "number" && isDateValueType(type) ? term(new Date(v), type) : undefined) })
 
 function result(v: unknown): string {
   if (typeof v === "boolean") return String(v)

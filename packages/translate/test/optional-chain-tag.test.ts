@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -34,10 +35,6 @@ const ROWS: { readonly fn: string; readonly arg: Record<string, unknown> | undef
 const CALL_ARGS = [0, 1, 2] as const
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-/** Code units, so the value is exact. */
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
 
 function term(union: "R" | "S", v: Record<string, unknown> | undefined): string {
   if (v === undefined) return `(none : Option Union_${union})`

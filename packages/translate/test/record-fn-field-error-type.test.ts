@@ -2,18 +2,17 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-const codec = valueCodec(typeTable([]))
 
 /** T-OUT-11 (C10.8, D-05): a record shape is a plain `structure`, so a function-typed field is `_ → JsResult TslValue _`.
  * A function that reads such a field (and applies it, passes it on or returns it) therefore has the error type
@@ -24,14 +23,6 @@ const DIR = "packages/translate/test/fixtures/record-fn-field-error-type"
 const REL = `${DIR}/input.ts`
 
 type Fn = (...args: unknown[]) => unknown
-
-const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
-function term(v: unknown): string {
-  if (v === undefined || v === null) return "none"
-  if (typeof v === "number") return num(v)
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
 
 interface Row {
   readonly fn: string
@@ -90,15 +81,16 @@ function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly 
   }
 }
 
-function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a) => `(${term(a)})`).join(" ")})`
+function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const outcome = run(f, row.args)
   const shown = JSON.stringify(row.args)
+  // The error type is `TslValue` whatever `throws` declares: that is what this file is about.
   if ("threw" in outcome) {
-    const json = JSON.stringify(toJson(codec.encodeUntyped(outcome.value)))
-    return `-- ${row.fn}(${shown}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`
+    return `-- ${row.fn}(${shown}) — Node throws ${JSON.stringify(outcome.value)}\n${throwGuard(call, outcome.value, null, mod)}`
   }
-  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(outcome.value)}) | _ => false)`
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n${resultGuard(call, outcome.value, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
@@ -178,7 +170,7 @@ describe("a function that reads a function value out of a record field has the e
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     const translation = translate([mod])
     const generic = new Set(mod.functions.filter((f) => errorTypeOf(translation, f.name) === "generic").map((f) => f.name))
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic, mod))
     // The rows cover every entry point of the fixture (each function that takes numbers only).
     const covered = new Set(ROWS.map((r) => r.fn))
     const helpers = new Set(["thrower", "dbl", "inc", "noRecord", "buildsOnly", "storeLambda", "storeModuleFn", "storeTypedLocal", "storeInferredLocal", "PLAIN", "buildsFromCall", "callsThrower", "typedPlain"])

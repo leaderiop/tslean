@@ -10,6 +10,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -93,10 +94,6 @@ const ROWS: Row[] = [
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-
-const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`)
-/** Code units, so a lone surrogate half is exact. */
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
 
 interface Sums {
   /** `string | string[]` */

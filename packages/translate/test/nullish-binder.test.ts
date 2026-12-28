@@ -7,7 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, inWords, leanTerm, valueGuard } from "./support/value-printer.ts"
+import { inWords, leanTerm, throwGuard, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -72,8 +72,8 @@ function guardFor(row: (typeof ROWS)[number], f: Fn, mod: TsirModule): string {
   let value: unknown
   try {
     value = f(...row.args)
-  } catch {
-    return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: throws\n${endGuard(call, ENDS.throws())}`
+  } catch (thrown) {
+    return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: throws\n${throwGuard(call, thrown, fn.throws, mod)}`
   }
   return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${inWords(value)}\n${valueGuard(call, leanTerm(value, fn.result, mod))}`
 }

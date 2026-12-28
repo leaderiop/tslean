@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, endGuard, ENDS, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -19,8 +20,6 @@ const recorded = recordings(import.meta.url)
 const REL = "packages/front/test/fixtures/primitive-unions/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/primitive-unions/tsconfig.json"
 
-type Kind = "num" | "bool" | "str" | "SN" | "SB" | "SNB" | "NBig" | "optSN" | "nullSN" | "SNs" | "Issue" | "Labelled"
-
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
@@ -28,39 +27,10 @@ interface Row {
   readonly lean?: "error"
 }
 
-interface Signature {
-  readonly params: readonly Kind[]
-  readonly result: Kind
-}
-
-const SIGNATURES: Readonly<Record<string, Signature>> = {
-  issuePathLength: { params: ["Issue"], result: "num" },
-  joinPath: { params: ["SNs"], result: "str" },
-  describe: { params: ["SN"], result: "str" },
-  kindOf: { params: ["SB"], result: "str" },
-  widen: { params: ["str"], result: "SN" },
-  lengthOrValue: { params: ["SNB"], result: "num" },
-  orderByKind: { params: ["SN", "SN"], result: "SNs" },
-  truthy: { params: ["SN"], result: "bool" },
-  castToString: { params: ["SN"], result: "str" },
-  labelText: { params: ["Labelled"], result: "str" },
-  noteFlag: { params: ["Labelled"], result: "bool" },
-  pick: { params: ["bool"], result: "SNB" },
-  optionalKind: { params: ["optSN"], result: "str" },
-  optionalNumber: { params: ["optSN"], result: "num" },
-  optionalIsOne: { params: ["optSN"], result: "bool" },
-  optionalIsNotOne: { params: ["optSN"], result: "bool" },
-  bothOptional: { params: ["optSN", "optSN"], result: "bool" },
-  nullOrOptional: { params: ["nullSN", "optSN"], result: "bool" },
-  nullBoth: { params: ["nullSN", "nullSN"], result: "bool" },
-  isA: { params: ["SN"], result: "bool" },
-  sameValue: { params: ["SN", "SN"], result: "bool" },
-  // T-P6-20: `x < y` on two unions is ECMA-262 IsLessThan (`rel`), no longer refused.
-  less: { params: ["SN", "SN"], result: "bool" },
-  code: { params: ["SN"], result: "num" },
-  firstId: { params: ["SNs"], result: "optSN" },
-  isBig: { params: ["NBig"], result: "bool" },
-}
+/** The functions that have rows. */
+const FUNCTIONS = `
+  issuePathLength joinPath describe kindOf widen lengthOrValue orderByKind truthy castToString labelText noteFlag pick optionalKind optionalNumber optionalIsOne optionalIsNotOne bothOptional nullOrOptional nullBoth isA sameValue less code firstId isBig
+`.trim().split(/\s+/)
 
 /** Refused: each needs a kind the static type does not fix (`forceType`: `String(a)` of the union, T-P6-18). */
 const REFUSED: Readonly<Record<string, string>> = {
@@ -114,75 +84,16 @@ const ROWS: Row[] = [
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-  if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-
-/** Code units, so a lone surrogate half is exact. */
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
-
-/** A value of a union of primitive members: the constructor named by its `typeof` kind. */
-function member(union: string, v: unknown): string {
-  switch (typeof v) {
-    case "string":
-      return `(${union}.string ${str(v)})`
-    case "number":
-      return `(${union}.number ${num(v)})`
-    case "boolean":
-      return `(${union}.boolean ${String(v)})`
-    case "bigint":
-      return `(${union}.bigint (${String(v)} : Int))`
-    default:
-      throw new Error(`no member for ${String(v)}`)
-  }
-}
-
-function term(kind: Kind, v: unknown): string {
-  switch (kind) {
-    case "num":
-      return num(v as number)
-    case "bool":
-      return String(v as boolean)
-    case "str":
-      return str(v as string)
-    case "SN":
-      return member("Sum_StringOrNumber", v)
-    case "SB":
-      return member("Sum_StringOrBoolean", v)
-    case "SNB":
-      return member("Sum_StringOrNumberOrBoolean", v)
-    case "NBig":
-      return member("Sum_NumberOrBigint", v)
-    case "optSN":
-      return v === undefined ? "none" : `(some ${term("SN", v)})`
-    case "nullSN":
-      return v === null ? "none" : `(some ${term("SN", v)})`
-    case "SNs":
-      return `([${(v as unknown[]).map((x) => term("SN", x)).join(", ")}] : List Sum_StringOrNumber)`
-    case "Issue": {
-      const issue = v as { code: string; path: unknown[] }
-      return `({ code := ${str(issue.code)}, path := ${term("SNs", issue.path)}, message := none } : Record_InvalidDateIssue)`
-    }
-    case "Labelled": {
-      const l = v as { label: unknown; note?: unknown }
-      return `({ label := ${term("SN", l.label)}, note := ${l.note === undefined ? "none" : `(some ${member("Sum_StringOrBoolean", l.note)})`} } : Record_Labelled)`
-    }
-  }
-}
 
 const shown = (v: unknown): string =>
   typeof v === "number" && !Number.isFinite(v) ? String(v) : typeof v === "bigint" ? `${v}n` : (JSON.stringify(v) ?? "undefined")
 
-function guardFor(row: Row, node: unknown): string {
-  const signature = SIGNATURES[row.fn] as Signature
-  const call = `(${row.fn} (ε := Empty) ${row.args.map((arg, k) => term(signature.params[k] as Kind, arg)).join(" ")})`
+function guardFor(row: Row, node: unknown, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn} (ε := Empty) ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}`
-  if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  return `${head}\n#guard (match ${call}.run with | some (.ok v) => v == ${term(signature.result, node)} | _ => false)`
+  if (row.lean === "error") return `${head} (the ASSUMED cast is violated)\n${endGuard(call, ENDS.modelFails())}`
+  return `${head}\n${resultGuard(call, node, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: ReadonlyMap<string, readonly string[]> }> {
@@ -200,7 +111,7 @@ type Fn = (...args: unknown[]) => unknown
 describe("unions of primitive members agree with Node in the real Lean compiler (T-P6-08)", () => {
   it("the rows' declarations are extracted; the uses that need an unfixed kind are refused with their codes", async () => {
     const { codes } = await extracted()
-    for (const fn of Object.keys(SIGNATURES)) expect(codes.get(fn), fn).toEqual([])
+    for (const fn of FUNCTIONS) expect(codes.get(fn), fn).toEqual([])
     for (const [fn, code] of Object.entries(REFUSED)) expect(codes.get(fn), fn).toEqual([code])
     for (const fn of BOTH_NILS) expect(codes.get(fn), fn).toEqual([])
   })
@@ -208,7 +119,7 @@ describe("unions of primitive members agree with Node in the real Lean compiler 
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(...row.args)))
+    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(...row.args), mod))
     const emitted = moduleText(mod).join("\n")
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "PrimitiveUnionsProbe" })
     expect(result.output).not.toContain("error")

@@ -11,6 +11,7 @@ import { mentionsRegExp } from "../src/regex-term.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as units, valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -58,19 +59,7 @@ const ROWS: readonly Row[] = [
   ...["", "abc", "abcb", "bb", "a\u{1F600}bb"].flatMap((s) => [...LIMITS, ...FRACTIONAL_LIMITS].map((n) => ({ fn: "limited", args: [s, n] }))),
 ]
 
-const units = (s: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-
-function term(v: unknown, type: TsirType): string {
-  if (type.k === "str") return units(v as string)
-  if (type.k === "num") {
-    const n = v as number
-    if (Number.isNaN(n)) return "TsLean.JsNum.nan"
-    if (n === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-    if (!Number.isInteger(n)) return "TsLean.JsNum.frac"
-    return `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-  }
-  throw new Error(`no Lean term at ${type.k}`)
-}
+const term = valuePrinter([])
 
 function expected(value: unknown): string {
   if (typeof value === "boolean") return String(value)

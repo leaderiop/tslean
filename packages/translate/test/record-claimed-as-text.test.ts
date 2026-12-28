@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -95,31 +95,9 @@ const fixture = async (path: string): Promise<TsirModule> => {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "tuple":
-      return `(${(v as Args).map((x, i) => term(x, type.elems[i]!, mod)).join(", ")})`
-    case "lib":
-      // `{}`, which holds an empty object here.
-      return "(TsLean.TslValue.recV [])"
-    case "option":
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "typeofUnion") return typeof v === "boolean" ? `(.boolean ${v})` : `(.record ${term(v, decl.members.find((m) => m.k === "ref")!, mod)})`
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string =>
+  // `{}`, which holds an empty object here.
+  valuePrinter([mod], { given: (_, at) => (at.k === "lib" ? "(TsLean.TslValue.recV [])" : undefined) })(v, type)
 
 /** A row as a `#guard`: `answer` is Node's. */
 function guard(name: string, args: Args, answer: unknown, mod: TsirModule): string {

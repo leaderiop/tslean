@@ -10,6 +10,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -69,17 +70,6 @@ const ROWS: Row[] = [
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-  if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-
-/** Code units, so a lone surrogate half is exact. */
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
 
 function term(kind: Kind, v: unknown): string {
   switch (kind) {

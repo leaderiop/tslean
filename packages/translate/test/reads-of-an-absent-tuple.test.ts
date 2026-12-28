@@ -2,16 +2,15 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, fieldValueType, isUnknownType } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { isMonadic } from "../src/expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix, type LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { typeofCtorName } from "../src/typeof-unions.ts"
-import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, leanTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -91,47 +90,7 @@ function carrier(v: unknown): string {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  if (isUnknownType(type)) return carrier(v)
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return text(v as string)
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "map":
-      return `(TsLean.JsMap.ofEntries [${[...(v as Map<string, unknown>)].map(([k, x]) => `(TsLean.JsKey.str ${text(k)}, ${term(x, type.value, e)})`).join(", ")}])`
-    case "tuple":
-      return `(${type.elems.map((t, i) => term((v as unknown[])[i], t, e)).join(", ")})`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      // The other nil at a type that holds one is a wrong value in Node, never a row.
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "record") {
-        const held = v as Record<string, unknown>
-        return `{ ${decl.fields.map((f) => `${f.name} := ${term(held[f.name], fieldValueType(f), e)}`).join(", ")} }`
-      }
-      if (decl?.k === "union") {
-        const tag = (v as Record<string, unknown>)[decl.tagField] as string
-        return `(${ctorName(e.names, decl, tag)} ${term(v, { k: "ref", decl: decl.variants.find((x) => x.tag === tag)!.record } as TsirType, e)})`
-      }
-      if (decl?.k === "typeofUnion") {
-        const kind = typeof v === "string" ? "str" : "num"
-        return `(${typeofCtorName(e.names, decl, typeof v as "string")} ${term(v, decl.members.find((m) => m.k === kind)!, e)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 /** The nils a parameter's type admits. */
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : type.none === "both" ? [undefined, null] : [type.none === "undef" ? undefined : null])
@@ -149,13 +108,13 @@ const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x ==
 /** The emitted definition of `name`. */
 const defOf = (e: Emitted, name: string): string => new RegExp(`^def (?:${name}|«${name}») [\\s\\S]*?(?=\\n(?:def |end |--|$))`, "m").exec(e.text)![0]
 
-type Outcome = { readonly value: unknown } | "throws"
+type Outcome = { readonly value: unknown } | { readonly thrown: unknown }
 
 function nodeRun(exports: Record<string, unknown>, fn: string, args: readonly unknown[]): Outcome {
   try {
     return { value: (exports[fn] as (...args: readonly unknown[]) => unknown)(...args) }
-  } catch {
-    return "throws"
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -163,8 +122,8 @@ function guard(e: Emitted, name: string, args: readonly unknown[], node: Outcome
   const fn = e.mod.functions.find((f) => f.name === name)!
   const err = defOf(e, name).includes("{ε : Type}") ? "(ε := Empty) " : ""
   const call = `(${defOf(e, name).split(" ")[1]} ${err}${fn.params.map((p, i) => term(args[i], p.type, e)).join(" ")})`
-  const expected = node === "throws" ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == ${term(node.value, fn.result, e)}`
-  return `-- ${name}(${args.map(shown).join(", ")}) Node: ${node === "throws" ? node : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
+  const expected = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, e.mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result, e)}`
+  return `-- ${name}(${args.map(shown).join(", ")}) Node: ${"thrown" in node ? "throws" : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
 }
 
 /** A guard per function, per nil its parameter admits and per value, per second argument. */
@@ -187,7 +146,7 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
     expect(new Set([...names(ROWS), ...HELPERS])).toEqual(new Set(e.mod.functions.map((f) => f.name)))
     // The headline facts are Node's: either nil reads as `undefined`, a member and the length alike.
     expect([["member", [undefined]], ["member", [null]], ["member", [["a", 1]]], ["length", [null]], ["length", [["a", 1]]], ["unknownMember", [["a", null]]], ["called", [null, -1]]].map(([fn, args]) => nodeRun(exports, fn as string, args as unknown[]))).toEqual([
-      { value: undefined }, { value: undefined }, { value: 1 }, { value: undefined }, { value: 2 }, { value: null }, "throws",
+      { value: undefined }, { value: undefined }, { value: 1 }, { value: undefined }, { value: 2 }, { value: null }, { thrown: expect.any(Error) },
     ])
     const constants = e.mod.constants.map((c) => `-- ${c.name} Node: ${shown(exports[c.name])}\n#guard ${c.name} == ${term(exports[c.name], c.type, e)}`)
     expect(constants).toHaveLength(8)

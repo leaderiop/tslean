@@ -6,7 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm } from "./support/value-printer.ts"
+import { ENDS, numberTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -23,7 +23,7 @@ type Js = (...args: readonly unknown[]) => unknown
 const NUMBERS = [0, 1, 2, 7]
 
 
-type Observed = { readonly value: unknown } | { readonly thrown: true }
+type Observed = { readonly value: unknown } | { readonly thrown: unknown }
 
 /** The arguments of a row: the identity for a function parameter, the number for any other. */
 const argumentsFor = (types: readonly TsirType[], n: number): readonly unknown[] => types.map((t) => (t.k === "fn" ? (x: number) => x : n))
@@ -33,8 +33,8 @@ function observe(fn: Js, args: readonly unknown[]): Observed {
   try {
     const value = fn(...args)
     return { value: typeof value === "function" ? (value as Js)(5) : Array.isArray(value) ? value.length : value }
-  } catch {
-    return { thrown: true }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -42,7 +42,7 @@ function guardFor(name: string, n: number, node: Observed, mod: TsirModule): str
   const fn = mod.functions.find((f) => f.name === name)!
   const applied = [name, ...fn.params.map((p) => (p.type.k === "fn" ? "(fun n => pure n)" : numberTerm(n)))].join(" ")
   const call = fn.result.k === "fn" ? `(${applied}) >>= fun g => g ${numberTerm(5)}` : fn.result.k === "array" ? `(${applied}) >>= fun g => pure (TsLean.Array.length g)` : applied
-  const arm = "thrown" in node ? `| ${ENDS.throws()}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
+  const arm = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
   return `#guard (match ((${call} : TsLean.JsResult TsLean.TslValue TsLean.JsNum)).run with ${arm} | _ => false)`
 }
 

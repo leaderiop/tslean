@@ -11,7 +11,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { BOOL, C, COUNTER, NUM, REL, TYPES, call, counterOf, e, field, fn, let_, lit, local, num, ret, strictEq, when } from "./support/backward-module.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm, scalarTerm } from "./support/value-printer.ts"
+import { ENDS, numberTerm, scalarTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -321,12 +321,12 @@ async function errorsByOwner(text: string, name: string): Promise<{ readonly out
   return { output: run.output, byOwner }
 }
 
-/** What Node returns for `f(x)`: the value, or `undefined` when it throws. */
-function nodeOutcome(f: (x: number) => number | boolean, x: number): number | boolean | undefined {
+/** What Node does for `f(x)`: it returns a value or throws one. */
+function nodeOutcome(f: (x: number) => number | boolean, x: number): { readonly value: number | boolean } | { readonly thrown: unknown } {
   try {
-    return f(x)
-  } catch {
-    return undefined
+    return { value: f(x) }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -335,10 +335,11 @@ function nodeOutcome(f: (x: number) => number | boolean, x: number): number | bo
 function guardOf(row: Row, outcome: Extract<DeclarationOutcome, { readonly status: "emitted" }>, f: (x: number) => number | boolean): string {
   const generic = outcome.errorType === "generic" ? " (ε := TsLean.TslValue)" : ""
   const cases = row.inputs.map((x) => {
-    const expected = nodeOutcome(f, x)
+    const node = nodeOutcome(f, x)
+    const expected = "value" in node ? node.value : undefined
     if (typeof expected === "number") expect(Number.isSafeInteger(expected), `${row.name}(${x})`).toBe(true)
     const call = `(${outcome.lean}${generic} ${numberTerm(x)}).run`
-    return expected === undefined ? `(match ${call} with | ${ENDS.throws()} | _ => false)` : `(match ${call} with | some (.ok r) => decide (r = ${scalarTerm(expected)}) | _ => false)`
+    return "thrown" in node ? `(match ${call} with | ${ENDS.throws(thrownTest(node.thrown, mod.functions.find((f) => f.name === row.name)!.throws, mod))} | _ => false)` : `(match ${call} with | some (.ok r) => decide (r = ${scalarTerm(node.value)}) | _ => false)`
   })
   return `#guard [${cases.join(",\n  ")}].all id -- ${row.name}`
 }

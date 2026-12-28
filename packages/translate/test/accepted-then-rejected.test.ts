@@ -1,14 +1,14 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { fieldValueType, type TsirModule, type TsirType } from "@ts-lean/tsir"
+import { type TsirModule, type TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 /** T-P6-296: programs that were extracted and emitted, and whose module Lean then rejected. A field write on a `let` of a union
  * was the structure update of a value that is no structure (`{ s with r := 4 }`): it is now the rebuild of the one record the
@@ -40,30 +40,7 @@ interface Emitted {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), e)}`).join(", ")} }`
-      if (decl?.k === "union") {
-        const tag = (v as Record<string, string | boolean>)[decl.tagField]!
-        return `(${ctorName(e.names, decl, tag)} ${term(v, { k: "ref", decl: decl.variants.find((x) => x.tag === tag)!.record } as TsirType, e)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

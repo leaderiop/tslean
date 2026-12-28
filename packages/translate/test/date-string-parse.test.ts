@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { programReadsLocalTime, ZONE_VARIABLE } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
@@ -10,6 +10,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 // @ts-expect-error -- a plain ES module of the grid generators, with no declaration file
 import { readSnapshot, ZONES } from "../../../scripts/grids/date-zones.mjs"
 import { recordings } from "./support/recorded-tsir.ts"
+import { valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -87,15 +88,7 @@ function rowsOf(zone: Zone): Row[] {
   return rows
 }
 
-function term(v: Arg, type: TsirType): string {
-  if (typeof v === "string") {
-    expect(type.k).toBe("str")
-    return `(TsLean.JsString.ofString ${JSON.stringify(v)})`
-  }
-  if (type.k !== "num") throw new Error(`no Lean term at ${type.k}`)
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-}
+const term = valuePrinter([])
 
 /** The fixture's answers in a child Node started with `TZ` = `zone`. */
 function nodeAnswers(zone: string, rows: readonly Row[]): number[] {

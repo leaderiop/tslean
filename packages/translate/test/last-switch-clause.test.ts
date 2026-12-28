@@ -1,10 +1,11 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { valuePrinter, ENDS, thrownTest } from "./support/value-printer.ts"
 
 /** T-P6-324: a `switch` whose last clause has no `break`, and one whose `default` shares its body with labels. Every row runs
  * the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through the
@@ -40,27 +41,13 @@ const ROWS: readonly Row[] = [
 /** Functions that only serve another. */
 const HELPERS = ["checked", "gradeOf", "shapeOf", "scale"]
 
-function term(v: unknown, type: TsirType): string {
-  switch (type.k) {
-    case "num":
-      if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-      if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUnits #[${(v as string).split("").map((c) => c.charCodeAt(0)).join(", ")}])`
-    case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some)})`
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = valuePrinter([])
 
-function nodeRun(exports: Record<string, unknown>, row: Row): { readonly value: unknown } | "throws" {
+function nodeRun(exports: Record<string, unknown>, row: Row): { readonly value: unknown } | { readonly thrown: unknown } {
   try {
     return { value: (exports[row.fn] as (...args: readonly unknown[]) => unknown)(...row.args) }
-  } catch {
-    return "throws"
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -76,11 +63,11 @@ describe("the last clause of a switch, and labels grouped with default (T-P6-324
     const seen = new Set<string>()
     const guards = ROWS.map((row) => {
       const node = nodeRun(exports, row)
-      seen.add(node === "throws" ? node : "value")
+      seen.add("thrown" in node ? "throws" : "value")
       const fn = mod.functions.find((f) => f.name === row.fn)!
       const err = new RegExp(`^def ${row.fn} \\{ε : Type\\}`, "m").test(text) ? "(ε := Empty) " : ""
-      const expected = node === "throws" ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == ${term(node.value, fn.result)}`
-      return `-- ${row.fn}(${row.args.map(String).join(", ")}) Node: ${node === "throws" ? node : String(node.value)}\n#guard (match (${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type)).join(" ")}).run with ${expected} | _ => false)`
+      const expected = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result)}`
+      return `-- ${row.fn}(${row.args.map(String).join(", ")}) Node: ${"thrown" in node ? "throws" : String(node.value)}\n#guard (match (${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type)).join(" ")}).run with ${expected} | _ => false)`
     })
     expect(seen).toEqual(new Set(["value", "throws"]))
     const outcome = await lean([HEADER([mod]), text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n"), { name: "LastSwitchClauseProbe" })

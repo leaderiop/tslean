@@ -5,10 +5,10 @@ import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -78,30 +78,7 @@ interface Emitted {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "set":
-      return [...(v as Set<string>)].reduce((s, k) => `(TsLean.JsSet.add ${s} (TsLean.JsKey.str ${term(k, { k: "str" }, e)}))`, "TsLean.JsSet.empty")
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      // The other nil at a `T | undefined` is a wrong value in Node, never a row.
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "typeofUnion") return `(${typeofCtorName(e.names, decl, typeof v as "string")} ${term(v, { k: typeof v === "string" ? "str" : "num" }, e)})`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 const emitted = (mod: TsirModule): Emitted => ({ mod, text: moduleText(mod).join("\n"), names: leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT) })
 
@@ -132,7 +109,7 @@ function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
   const call = `(${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type, e)).join(" ")})`
-  const expected = row.fails === true ? "| some (.error _) => true" : `| some (.ok v) => v == ${term(node, fn.result, e)}`
+  const expected = row.fails === true ? `| ${ENDS.modelFails()}` : `| some (.ok v) => v == ${term(node, fn.result, e)}`
   return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${shown(node)}\n#guard (match ${call}.run with ${expected} | _ => false)`
 }
 

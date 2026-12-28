@@ -5,10 +5,10 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -72,33 +72,7 @@ interface Emitted {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  switch (type.k) {
-    case "num":
-      return Number.isNaN(v) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "tuple":
-      return `(${type.elems.map((t, i) => term((v as unknown[])[i], t, e)).join(", ")})`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.type, e)}`).join(", ")} }`
-      if (decl?.k === "union") {
-        const variant = decl.variants.find((x) => x.tag === (v as Record<string, unknown>)[decl.tagField])!
-        return `(${ctorName(e.names, decl, variant.tag)} ${term(v, { k: "ref", decl: variant.record }, e)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
@@ -138,7 +112,7 @@ describe("the tag of a value a type predicate narrowed (T-P6-145)", () => {
     // A call whose result is declared at the variant runs before its tag is read.
     for (const fn of ["called", "testedCall", "chainVariantCall"]) {
       expect(() => exports[fn]!(B), fn).toThrow("no A")
-      guards.push(`#guard (match ${callOf({ fn, args: [B] }, e)}.run with | some (.error (.model _)) => false | some (.error _) => true | _ => false)`)
+      guards.push(throwGuard(callOf({ fn, args: [B] }, e), new Error("no A"), e.mod.functions.find((f) => f.name === fn)!.throws, e.mod))
     }
     const outcome = await lean(probe(e, guards), { name: "TagOfAClaimedVariantProbe" })
     expect(outcome.output).not.toContain("error")

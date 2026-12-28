@@ -6,6 +6,7 @@ import { type Translation, translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 /** T-P6-295: every module declared its own `inductive` for a union it reads, so a record with a field of a union was
  * another Lean type in each module: a value that an imported function gives, or an imported function that is passed on, did
@@ -30,7 +31,6 @@ async function fixture(): Promise<readonly TsirModule[]> {
 const programText = (modules: readonly TsirModule[], translation: Translation): string =>
   [HEADER(modules), ...ORDER.map((p) => translation.files[translation.modules.get(p)!.file]!).map((file) => file.slice(file.indexOf("namespace ")))].join("\n")
 
-const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 const guardFor = (ref: string, arg: number, node: unknown): string =>
   `#guard (match (${ref} (ε := Empty) ${num(arg)}).run with | some (.ok v) => ${typeof node === "boolean" ? `v == ${node}` : `decide (v = ${num(node as number)})`} | _ => false)`
 

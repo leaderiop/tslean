@@ -12,7 +12,7 @@ import { BOOL, C, COUNTER, NUM, REL, STR, TYPES, call, counterOf, e, field, fn, 
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm, optionTerm, scalarTerm, stringTerm } from "./support/value-printer.ts"
+import { ENDS, numberTerm, optionTerm, scalarTerm, stringTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -213,8 +213,8 @@ function guards(translation: Translation, rows: readonly Row[]): readonly string
       let value: unknown
       try {
         value = (exports[r.name] as (x: number) => unknown)(x)
-      } catch {
-        return `(match ${call} with | ${ENDS.throws()} | _ => false)`
+      } catch (thrown) {
+        return `(match ${call} with | ${ENDS.throws(thrownTest(thrown, mod.functions.find((f) => f.name === r.name)!.throws, mod))} | _ => false)`
       }
       return `(match ${call} with | some (.ok r) => r == ${r.result === "string | undefined" ? optionTerm(value) : scalarTerm(value)} | _ => false)`
     })

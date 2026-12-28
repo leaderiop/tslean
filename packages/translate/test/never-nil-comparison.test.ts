@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm, resultGuard, stringTerm, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -19,8 +20,8 @@ const DIR = "packages/translate/test/fixtures/never-nil-comparison"
 interface Value { readonly js: unknown; readonly lean: string }
 
 /** A number; either zero is the model's `int 0`. */
-const num = (n: number): Value => ({ js: n, lean: Number.isNaN(n) ? "TsLean.JsNum.nan" : n === Infinity ? "TsLean.JsNum.posInf" : n === -Infinity ? "TsLean.JsNum.negInf" : Number.isInteger(n) ? `(TsLean.JsNum.int (${n}))` : "TsLean.JsNum.frac" })
-const str = (s: string): Value => ({ js: s, lean: `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})` })
+const num = (n: number): Value => ({ js: n, lean: numberTerm(n) })
+const str = (s: string): Value => ({ js: s, lean: stringTerm(s) })
 const bool = (b: boolean): Value => ({ js: b, lean: String(b) })
 const list = (...xs: readonly Value[]): Value => ({ js: xs.map((x) => x.js), lean: `[${xs.map((x) => x.lean).join(", ")}]` })
 const some = (x: Value): Value => ({ js: x.js, lean: `(some ${x.lean})` })
@@ -90,17 +91,20 @@ async function fixture(name: string, config: string): Promise<{ readonly mod: Ts
 type Exports = Readonly<Record<string, (...args: readonly unknown[]) => unknown>>
 const nodeModule = async (name: string): Promise<Exports> => (await import(pathToFileURL(join(REPO, DIR, name)).href)) as Exports
 
-/** The guard of one row: the emitted function answers `node`, or throws when `node` is `undefined`. */
-function guard(fn: string, args: readonly Value[], node: number | boolean | undefined): string {
-  const arm = node === undefined ? "some (.error (.thrown _)) => true" : `some (.ok v) => decide (v = ${(typeof node === "number" ? num(node) : bool(node)).lean})`
-  return `#guard (match ((${[fn, ...args.map((a) => a.lean)].join(" ")} : TsLean.JsResult TsLean.TslValue _)).run with | ${arm} | _ => false)`
+type Outcome = { readonly value: number | boolean } | { readonly thrown: unknown }
+
+/** The guard of one row: the emitted function answers, or throws, what Node does. */
+function guard(mod: TsirModule, fn: string, args: readonly Value[], node: Outcome): string {
+  const { result, throws } = mod.functions.find((f) => f.name === fn)!
+  const call = `(${[fn, ...args.map((a) => a.lean)].join(" ")} : TsLean.JsResult TsLean.TslValue _)`
+  return "thrown" in node ? throwGuard(call, node.thrown, throws, mod) : resultGuard(call, node.value, result, mod)
 }
 
-function answer(fn: (...args: readonly unknown[]) => unknown, args: readonly Value[]): number | boolean | undefined {
+function answer(fn: (...args: readonly unknown[]) => unknown, args: readonly Value[]): Outcome {
   try {
-    return fn(...args.map((a) => a.js)) as number | boolean
-  } catch {
-    return undefined
+    return { value: fn(...args.map((a) => a.js)) as number | boolean }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -115,7 +119,7 @@ describe("a nil comparison and a negation at types that have none (T-P6-183)", (
     const { mod, text } = await fixture(file, config)
     const exports = await nodeModule(file)
     expect(new Set(Object.keys(rows))).toEqual(new Set(Object.keys(exports).filter((k) => typeof exports[k] === "function")))
-    const guards = Object.entries(rows).flatMap(([fn, all]) => all.map((args) => guard(fn, args, answer(exports[fn]!, args))))
+    const guards = Object.entries(rows).flatMap(([fn, all]) => all.map((args) => guard(mod, fn, args, answer(exports[fn]!, args))))
     const outcome = await lean(probe(file, mod, text, guards), { name: "NeverNilProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -123,12 +127,12 @@ describe("a nil comparison and a negation at types that have none (T-P6-183)", (
 
   it("the operand of a decided comparison throws in Node: the rows that expect a throw are not vacuous", async () => {
     const exports = await nodeModule("input.ts")
-    expect(["called", "calledNot"].map((fn) => [answer(exports[fn]!, [num(1)]), answer(exports[fn]!, [num(-1)])])).toEqual([[false, undefined], [true, undefined]])
+    expect(["called", "calledNot"].map((fn) => [answer(exports[fn]!, [num(1)]), answer(exports[fn]!, [num(-1)])])).toEqual([[{ value: false }, { thrown: expect.any(Error) }], [{ value: true }, { thrown: expect.any(Error) }]])
   })
 
   it("control: a wrong answer and a wrong throw are rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod, text } = await fixture("input.ts", "tsconfig.json")
-    const wrong = [guard("fnParam", [INC], 1), guard("dateNull", [DAY], true), guard("negString", [str("12")], 12), guard("called", [num(1)], undefined), guard("called", [num(-1)], false)]
+    const wrong = [guard(mod, "fnParam", [INC], { value: 1 }), guard(mod, "dateNull", [DAY], { value: true }), guard(mod, "negString", [str("12")], { value: 12 }), guard(mod, "called", [num(1)], { thrown: new Error("negative") }), guard(mod, "called", [num(-1)], { value: false })]
     const outcome = await lean(probe("input.ts", mod, text, wrong), { name: "NeverNilControl" })
     expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)

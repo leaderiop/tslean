@@ -8,6 +8,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -19,7 +20,6 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/front/test/fixtures/synthesized-names"
 
 type Slot = "s" | "n"
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const term = (v: unknown, slot: Slot): string => (slot === "s" ? jsStringTerm(v as string) : num(v as number))
 
 interface Row { readonly fn: string; readonly result: Slot }

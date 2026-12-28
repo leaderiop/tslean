@@ -1,12 +1,13 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { type TermOf, valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -45,23 +46,7 @@ const ROWS: readonly Row[] = [
   { fn: "eachDay", args: [[], 3] },
 ]
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-  if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) throw new Error(`no row takes a fractional number: ${v}`)
-  return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-}
-
-function term(v: unknown, type: TsirType): string {
-  if (isDateValueType(type)) {
-    const t = v instanceof Date ? v.getTime() : (v as number)
-    return Number.isNaN(t) ? "TsLean.JsDate.nanCell" : `(TsLean.JsDate.cellOfInt ${t < 0 ? `(${BigInt(t)})` : BigInt(t)})`
-  }
-  if (type.k === "array") return `[${(v as unknown[]).map((e) => term(e, type.elem)).join(", ")}]`
-  if (type.k === "num") return num(v as number)
-  throw new Error(`no Lean term at ${type.k}`)
-}
+const term: TermOf = valuePrinter([], { given: (v, type) => (typeof v === "number" && isDateValueType(type) ? term(new Date(v), type) : undefined) })
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly refused: readonly string[] }> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

@@ -9,7 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, inWords, leanTerm, resultGuard } from "./support/value-printer.ts"
+import { ENDS, endGuard, inWords, leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -114,13 +114,13 @@ const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l)
 const probe = (e: Emitted, external: (sig: ExternalSignature) => string, guards: readonly string[]): string =>
   [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures(atKnownVoids([e.mod])).map(external), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
 
-function guardFor(row: Row, node: { readonly value: unknown } | "throws", e: Emitted): string {
+function guardFor(row: Row, node: { readonly value: unknown } | { readonly thrown: unknown }, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
   const call = `${row.fn} ${err}${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}`
-  if (row.standInFails === true && node !== "throws") throw new Error(`${row.fn}: Node does not throw`)
-  const guard = row.standInFails === true ? endGuard(call, ENDS.modelFails()) : node === "throws" ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, e.mod)
-  return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${node === "throws" ? node : inWords(node.value)}\n${guard}`
+  if (row.standInFails === true && !("thrown" in node)) throw new Error(`${row.fn}: Node does not throw`)
+  const guard = row.standInFails === true ? endGuard(call, ENDS.modelFails()) : "thrown" in node ? throwGuard(call, node.thrown, fn.throws, e.mod) : resultGuard(call, node.value, fn.result, e.mod)
+  return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${"thrown" in node ? "throws" : inWords(node.value)}\n${guard}`
 }
 
 describe("an external whose signature holds `T | null | undefined` (T-P6-131)", () => {
@@ -134,11 +134,11 @@ describe("an external whose signature holds `T | null | undefined` (T-P6-131)", 
     const e = await fixture()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: readonly unknown[]) => unknown>
     expect(new Set(ROWS.map((r) => r.fn))).toEqual(new Set(e.mod.functions.map((f) => f.name)))
-    const run = (row: Row): { readonly value: unknown } | "throws" => {
+    const run = (row: Row): { readonly value: unknown } | { readonly thrown: unknown } => {
       try {
         return { value: exports[row.fn]!(...row.args) }
-      } catch {
-        return "throws"
+      } catch (thrown) {
+        return { thrown }
       }
     }
     // The headline facts are Node's: a stored `null` and an absent element are two values.

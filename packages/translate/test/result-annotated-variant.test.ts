@@ -9,6 +9,7 @@ import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -53,27 +54,7 @@ const HOLDERS: Rows = {
 const CONTROLS = { places: ["asUnion", { k: "a", n: 7 }], members: ["asIts", { k: "o", n: 7 }], holders: ["asTree", { k: "leaf", n: 7 }] } as const
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as readonly unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "union") {
-        const tag = (v as Record<string, unknown>)[decl.tagField]
-        return `(.${String(tag)} ${term(v, { k: "ref", decl: decl.variants.find((x) => x.tag === tag)!.record }, mod)})`
-      }
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `«${f.name}» := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 /** The Lean test that the term `x` is the value `v`, part by part: a union derives no equality. */
 function is(x: string, v: unknown, type: TsirType, mod: TsirModule): string {

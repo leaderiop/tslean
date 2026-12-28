@@ -9,6 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as term } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -104,15 +105,6 @@ const ROWS: readonly Row[] = [
   { fn: "sumOfSquares", args: [0], node: 0 },
   { fn: "sumOfSquares", args: [NaN], node: 0 },
 ]
-
-/** A JS number as a Lean term of the model (both zeros are `int 0`). */
-function term(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Infinity) return "TsLean.JsNum.posInf"
-  if (v === -Infinity) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-}
 
 function guardFor(row: Row, generic: ReadonlySet<string>): string {
   const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(term).join(" ")})`

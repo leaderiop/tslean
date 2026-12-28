@@ -11,7 +11,7 @@ import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
 import type { ProjectLayout } from "../src/pipeline/layout.ts"
 import { indexMaps, locateLean } from "../src/pipeline/locate.ts"
 import { expectRejected } from "../../translate/test/support/rejected.ts"
-import { ENDS, numberTerm } from "../../translate/test/support/value-printer.ts"
+import { ENDS, numberTerm, thrownTest } from "../../translate/test/support/value-printer.ts"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as
@@ -88,14 +88,14 @@ interface Probe {
   readonly generic?: boolean
 }
 
-async function nodeValue(project: string, p: Probe): Promise<number | "throws"> {
+async function nodeValue(project: string, p: Probe): Promise<{ readonly value: number } | { readonly thrown: unknown }> {
   const exports = (await import(pathToFileURL(join(project, p.file)).href)) as Record<string, unknown>
   const value = exports[p.name]
-  if (p.args === undefined) return value as number
+  if (p.args === undefined) return { value: value as number }
   try {
-    return (value as (...xs: number[]) => number)(...p.args)
-  } catch {
-    return "throws"
+    return { value: (value as (...xs: number[]) => number)(...p.args) }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -103,18 +103,18 @@ const leanName = (p: Probe): string => `TsLeanProject.${p.file.replace(/\.ts$/, 
 
 /** A `#guard` per probe that holds exactly when Lean computes Node's answer;
  * returns the Node answers too. */
-async function guards(project: string, probes: readonly Probe[]): Promise<{ readonly lines: readonly string[]; readonly node: readonly (number | "throws")[] }> {
+async function guards(project: string, probes: readonly Probe[]): Promise<{ readonly lines: readonly string[]; readonly node: readonly (number | { readonly throws: unknown })[] }> {
   const lines: string[] = []
-  const node: (number | "throws")[] = []
+  const node: (number | { readonly throws: unknown })[] = []
   for (const p of probes) {
     const v = await nodeValue(project, p)
-    node.push(v)
+    node.push("thrown" in v ? { throws: v.thrown } : v.value)
     if (p.args === undefined) {
-      lines.push(`#guard ${leanName(p)} == ${numberTerm(v as number)}`)
+      lines.push(`#guard ${leanName(p)} == ${numberTerm("value" in v ? v.value : undefined)}`)
       continue
     }
     const call = `(${leanName(p)}${p.generic === false ? "" : " (ε := Empty)"}${p.args.map((a) => ` ${numberTerm(a)}`).join("")})`
-    const ok = v === "throws" ? `| ${ENDS.throws()}` : `| some (.ok v) => decide (v = ${numberTerm(v)})`
+    const ok = "thrown" in v ? `| ${ENDS.throws(thrownTest(v.thrown, null))}` : `| some (.ok v) => decide (v = ${numberTerm(v.value)})`
     lines.push(`#guard (match ${call}.run with ${ok} | _ => false)`)
   }
   return { lines, node }
@@ -196,7 +196,7 @@ describe("ts-lean verify --project: references across modules (T-P2-55)", () => 
       { file: "a/inner.ts", name: "inner", args: [5] },
     ]
     const { lines, node } = await guards(project, probes)
-    expect(node).toEqual([10, 15, 2, "throws", 7, 13])
+    expect(node).toEqual([10, 15, 2, { throws: "negative" }, 7, 13])
     const ok = leanIn(ws, `${importsOf(probes)}\n${lines.join("\n")}\n`)
     expect(ok.output).not.toContain("error")
     expect(ok.status).toBe(0)

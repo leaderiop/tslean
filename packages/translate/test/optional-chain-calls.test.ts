@@ -9,7 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
-import { ENDS, endGuard, inWords, leanTerm, resultGuard } from "./support/value-printer.ts"
+import { ENDS, endGuard, inWords, leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-BLT-12: a method call on the value of an optional chain (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`)
  * is the plain call mapped over the chain's `Option`, inside the `some` branch: the arguments are evaluated only when
@@ -117,14 +117,14 @@ async function fixture(rel: string = REL): Promise<TsirModule> {
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
 
-function guardFor(row: Row, node: { readonly value?: unknown; readonly threw: boolean }, mod: TsirModule, generic: ReadonlySet<string>): string {
+function guardFor(row: Row, node: { readonly value: unknown } | { readonly thrown: unknown }, mod: TsirModule, generic: ReadonlySet<string>): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${fn.params.map((p, i) => leanTerm(row.args[i], p.type, mod)).join(" ")}`
-  const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${node.threw ? "throws" : inWords(node.value)}`
-  if (row.lean === "error" && node.threw) throw new Error(`${row.fn}: Node throws`)
-  if (row.standInFails === true && !node.threw) throw new Error(`${row.fn}: Node does not throw`)
+  const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${"thrown" in node ? "throws" : inWords(node.value)}`
+  if (row.lean === "error" && "thrown" in node) throw new Error(`${row.fn}: Node throws`)
+  if (row.standInFails === true && !("thrown" in node)) throw new Error(`${row.fn}: Node does not throw`)
   if (row.lean === "error" || row.standInFails === true) return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
-  return `${head}\n${node.threw ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, mod)}`
+  return `${head}\n${"thrown" in node ? throwGuard(call, node.thrown, fn.throws, mod) : resultGuard(call, node.value, fn.result, mod)}`
 }
 
 /** The functions whose error type is generic (`{ε : Type}`): called at `Empty`. A function that calls an external, or
@@ -141,11 +141,13 @@ async function guardsOf(mod: TsirModule, rows: readonly Row[] = ROWS, rel: strin
   const exports = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, (...xs: unknown[]) => unknown>
   const generic = genericFunctions(mod)
   return rows.map((row) => {
+    let node: { readonly value: unknown } | { readonly thrown: unknown }
     try {
-      return guardFor(row, { value: exports[row.fn]!(...row.args), threw: false }, mod, generic)
-    } catch {
-      return guardFor(row, { threw: true }, mod, generic)
+      node = { value: exports[row.fn]!(...row.args) }
+    } catch (thrown) {
+      node = { thrown }
     }
+    return guardFor(row, node, mod, generic)
   })
 }
 

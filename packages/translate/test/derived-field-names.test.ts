@@ -9,6 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { ONE_PATH, moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,7 +23,6 @@ const recorded = recordings(import.meta.url)
 
 const DIR = "packages/translate/test/fixtures/derived-field-names"
 const RECORDS = `${DIR}/records.ts`
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 /** Functions of a number, each at -2 and at 3. */
 const OF_A_NUMBER: readonly (readonly [string, number, number])[] = [

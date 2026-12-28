@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, endGuard, ENDS } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -25,38 +26,6 @@ const DIR = "packages/translate/test/fixtures/cast-option-unwrap"
 const REL = `${DIR}/input.ts`
 
 type Fn = (...args: unknown[]) => unknown
-
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-function str(s: string): string {
-  return `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-}
-function term(v: unknown): string {
-  if (v === undefined || v === null) return "none"
-  if (typeof v === "number") return num(v)
-  if (typeof v === "string") return str(v)
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  if (v instanceof Map) return [...v].reduce((m, [k, x]) => `(TsLean.JsMap.set ${m} (TsLean.JsKey.str ${str(k as string)}) ${term(x)})`, "TsLean.JsMap.empty")
-  if (typeof v === "object" && v !== null) return `{ ${Object.entries(v).map(([k, f]) => `${k} := ${term(f)}`).join(", ")} }`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
-
-/** Which parameters are `T | undefined` (an `Option` in Lean), and whether the result is. */
-const OPTIONAL_PARAMS: Readonly<Record<string, readonly number[]>> = {
-  recField: [0],
-  nn: [0],
-  arr: [0],
-  recDrop: [0],
-  bang: [0],
-  cast: [0],
-  keep: [0],
-  chain: [0],
-  nullCast: [0],
-}
-const OPTIONAL_RESULT = new Set(["idx", "widen", "keep"])
 
 interface Row {
   readonly fn: string
@@ -156,13 +125,9 @@ function run(row: Fn, args: readonly unknown[]): { readonly threw: true } | { re
   }
 }
 
-function guardFor(row: Row, f: Fn): string {
-  const optionals = OPTIONAL_PARAMS[row.fn] ?? []
-  const optionalElements = row.fn === "nested"
-  const args = row.args.map((a, i) => {
-    if (optionalElements && Array.isArray(a)) return `[${a.map((x) => (x === undefined ? "none" : `(some ${term(x)})`)).join(", ")}]`
-    return optionals.includes(i) ? (a === undefined || a === null ? "none" : `(some ${term(a)})`) : `(${term(a)})`
-  }).join(" ")
+function guardFor(row: Row, f: Fn, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const args = row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")
   const call = `(${row.fn} (ε := Empty) ${args})`
   const outcome = run(f, row.args)
   const shown = JSON.stringify(row.args, (_k, v) => (v === undefined ? "undefined" : v instanceof Map ? { map: [...v] } : v))
@@ -173,15 +138,10 @@ function guardFor(row: Row, f: Fn): string {
     else if (row.node === "null") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: null })
     else if (row.node === "holes") expect((outcome as { value: unknown[] }).value.includes(undefined), `${row.fn}(${shown})`).toBe(true)
     else expect(Number.isNaN((outcome as { value: number }).value), `${row.fn}(${shown})`).toBe(true)
-    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n${endGuard(call, ENDS.modelFails())}`
   }
   if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
-  const record = typeof outcome.value === "object" && outcome.value !== null && !Array.isArray(outcome.value)
-  // A record has no `DecidableEq`: its fields are compared one by one.
-  const check = record
-    ? Object.entries(outcome.value as Record<string, unknown>).map(([k, f]) => `decide (v.${k} = ${term(f)})`).join(" && ")
-    : `decide (v = ${OPTIONAL_RESULT.has(row.fn) ? (outcome.value === undefined ? "none" : `(some ${term(outcome.value)})`) : term(outcome.value)})`
-  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => ${check} | _ => false)`
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value) ?? "undefined"}\n${resultGuard(call, outcome.value, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
@@ -250,7 +210,7 @@ describe("`x as T` from an option to its payload is the total unwrap of `x!` (T-
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     const emitted = moduleText(mod).join("\n")
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, mod))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

@@ -8,6 +8,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -36,7 +37,6 @@ const body = (mod: TsirModule, name: string): string => {
   return lines.slice(start, end).join("\n").trim()
 }
 
-const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
 const term = (v: unknown): string => (typeof v === "number" ? `TsLean.JsNum.int (${v})` : str(v as string))
 
 describe("a nil test and a `typeof` of an `unknown` element or member after an earlier test of it (T-P6-175)", () => {

@@ -1,11 +1,12 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as units, valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -38,20 +39,7 @@ const ROWS: readonly Row[] = [
   ...STRINGS.map((s) => ({ fn: "lowHalf", args: [s] })),
 ]
 
-const units = (s: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-
-function term(v: unknown, type: TsirType): string {
-  if (type.k === "str") return units(v as string)
-  if (type.k === "num") {
-    const n = v as number
-    if (Number.isNaN(n)) return "TsLean.JsNum.nan"
-    if (n === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-    if (n === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-    if (!Number.isInteger(n)) return "TsLean.JsNum.frac"
-    return `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-  }
-  throw new Error(`no Lean term at ${type.k}`)
-}
+const term = valuePrinter([])
 
 const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : JSON.stringify(v))
 

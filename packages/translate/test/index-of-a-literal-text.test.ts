@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, leanTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -63,39 +64,7 @@ const HELPERS = ["at", "isGone"]
 const UNCHECKED_ROWS: readonly Row[] = [...each(["param"], ["xyz"]), ...over(["isUndefined"], ["xyz"], AT), ...each(["orUndefined"], ["xyz", undefined])]
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      // By its code units: half a surrogate pair has no Lean literal.
-      return `(TsLean.JsString.ofUnits #[${(v as string).split("").map((c) => c.charCodeAt(0)).join(", ")}])`
-    case "lit":
-      return term(v, { k: typeof type.value === "string" ? "str" : "num" }, mod)
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "tuple":
-      return `(${type.elems.map((t, i) => term((v as unknown[])[i], t, mod)).join(", ")})`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, mod)
-      if (decl?.k === "enum") return term(v, { k: "str" }, mod)
-      if (decl?.k === "record") {
-        const field = (f: (typeof decl.fields)[number]): string => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.optional ? { k: "option", some: f.type, none: "undef" } : f.type, mod)}`
-        return `{ ${decl.fields.map(field).join(", ")} }`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 async function extracted(name: "input" | "unchecked" | "refused"): Promise<TsirModule> {
   const { program, outcomes } = await recorded(`${DIR}/${name === "input" ? "tsconfig.json" : `tsconfig.${name}.json`}`)
@@ -107,11 +76,11 @@ const load = async (name: string): Promise<Record<string, unknown>> => (await im
 
 const shown = (v: unknown): string => JSON.stringify(v, (_, x) => (x === undefined ? "undefined" : x)) ?? "undefined"
 
-function nodeRun(exports: Record<string, unknown>, row: Row): { readonly value: unknown } | "throws" {
+function nodeRun(exports: Record<string, unknown>, row: Row): { readonly value: unknown } | { readonly thrown: unknown } {
   try {
     return { value: (exports[row.fn] as (...args: readonly unknown[]) => unknown)(...row.args) }
-  } catch {
-    return "throws"
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -122,8 +91,8 @@ function guards(rows: readonly Row[], exports: Record<string, unknown>, mod: Tsi
     const fn = mod.functions.find((f) => f.name === row.fn)!
     const err = new RegExp(`^def (?:${row.fn}|«${row.fn}») \\{ε : Type\\}`, "m").test(text) ? "(ε := Empty) " : ""
     const call = `(${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type, mod)).join(" ")})`
-    const expected = row.fails === true ? "| some (.error (.model _)) => true" : node === "throws" ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == ${term(node.value, fn.result, mod)}`
-    return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${node === "throws" ? node : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
+    const expected = row.fails === true ? "| some (.error (.model _)) => true" : "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result, mod)}`
+    return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${"thrown" in node ? "throws" : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
   })
 }
 

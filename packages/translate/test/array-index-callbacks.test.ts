@@ -5,6 +5,7 @@ import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-index-callbacks/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as str, ENDS, endGuard, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -41,26 +42,20 @@ function num(v: number): string {
   return `(.int (${Object.is(v, -0) ? 0 : v}))`
 }
 const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List JsNum)`
-function str(s: string): string {
-  const units: number[] = []
-  for (let i = 0; i < s.length; i += 1) units.push(s.charCodeAt(i))
-  return `(JsString.ofUnits #[${units.join(", ")}])`
-}
 const strs = (xs: readonly string[]): string => `([${xs.map(str).join(", ")}] : List JsString)`
 const bool = (b: boolean): string => (b ? "true" : "false")
 const optNum = (v: number | undefined): string => (v === undefined ? "(none : Option JsNum)" : `(some ${num(v)})`)
 
 const ok = (call: string, expected: string): string => `#guard match (${call}).run with | some (.ok r) => r == ${expected} | _ => false`
 const fails = (call: string, reason: string): string => `#guard match (${call}).run with | some (.error (.model .${reason})) => true | _ => false`
-const throws = (call: string): string => `#guard match (${call}).run with | some (.error (.thrown _)) => true | _ => false`
+const throws = (call: string, thrown: unknown): string => endGuard(call, ENDS.throws(thrownTest(thrown, null)))
 
-/** Node's answer, or `THROWN` when the JavaScript function throws. */
-const THROWN = Symbol("thrown")
-function node<T>(run: () => T): T | typeof THROWN {
+/** Node's answer, or what the JavaScript function throws. */
+function node<T>(run: () => T): { readonly value: T } | { readonly thrown: unknown } {
   try {
-    return run()
-  } catch {
-    return THROWN
+    return { value: run() }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -113,7 +108,7 @@ function guards(): string[] {
       for (const [name, fn] of [["everyThrowAt", js.everyThrowAt], ["someThrowAt", js.someThrowAt]] as const) {
         const r = node(() => fn(xs, j))
         const call = `${name} ${nums(xs)} ${num(j)}`
-        out.push(r === THROWN ? throws(call) : ok(call, bool(r)))
+        out.push("thrown" in r ? throws(call, r.thrown) : ok(call, bool(r.value)))
       }
     }
     out.push(ok(`sliceAll (ε := Empty) ${nums(xs)}`, nums(js.sliceAll(xs))))
@@ -171,7 +166,7 @@ describe("index callbacks and read-only slice through the facade (T-P2-30)", () 
       ok(`indices (ε := Empty) ${strs(["a", "b"])}`, nums([1, 2])),
       // [-1, 1, 2]: `every` stops at position 0 (-1 >= 0 is false), so a throw
       // at position 2 is never reached (Node answers false).
-      throws(`everyThrowAt ${nums([-1, 1, 2])} ${num(2)}`),
+      throws(`everyThrowAt ${nums([-1, 1, 2])} ${num(2)}`, "stop"),
     ]
     for (const row of wrong) {
       const result = await lean(`${HEADER([input])}\n${moduleText(input).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${row}\n`)

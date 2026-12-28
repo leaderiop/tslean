@@ -6,6 +6,7 @@ import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -18,7 +19,6 @@ const recorded = recordings(import.meta.url)
 const ADMITTED = "packages/front/test/fixtures/class-member-kinds/admitted.ts"
 
 const codec = valueCodec(typeTable([]))
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 const ROWS: readonly { readonly fn: string; readonly args: readonly number[] }[] = [
   ...[[3, 4], [-3, 4], [0, 7]].flatMap(([w, h]) => ["rectWidth", "rectArea", "rectPerimeter"].map((fn) => ({ fn, args: [w!, h!] }))),

@@ -7,7 +7,7 @@ import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm } from "./support/value-printer.ts"
+import { ENDS, numberTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -56,12 +56,12 @@ async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: 
   return { mod, generic: new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name)) }
 }
 
-async function nodeAnswer(exports: Record<string, (...xs: unknown[]) => unknown>, row: Row): Promise<unknown> {
+function nodeAnswer(exports: Record<string, (...xs: unknown[]) => unknown>, row: Row): { readonly value: unknown } | { readonly thrown: unknown } {
   try {
     const value = exports[row.fn]!(...row.args)
-    return row.field === undefined ? value : (value as Record<string, unknown>)[row.field]
-  } catch {
-    return "throws"
+    return { value: row.field === undefined ? value : (value as Record<string, unknown>)[row.field] }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -71,11 +71,11 @@ describe("calls of functions of no parameter (T-P2-38)", () => {
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...xs: unknown[]) => unknown>
     const guards: string[] = []
     for (const row of ROWS) {
-      const node = await nodeAnswer(exports, row)
-      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toBe(row.node)
+      const node = nodeAnswer(exports, row)
+      expect("thrown" in node ? "throws" : node.value, `${row.fn}(${JSON.stringify(row.args)})`).toBe(row.node)
       const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.lean})`
-      const ok = node === "throws" ? `| ${ENDS.throws()}` : `| some (.ok v) => decide (v${row.field === undefined ? "" : `.${row.field}`} = ${numberTerm(node as number)})`
-      guards.push(`-- ${row.fn}(${JSON.stringify(row.args)}) — Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with ${ok} | _ => false)`)
+      const ok = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, mod.functions.find((f) => f.name === row.fn)!.throws, mod))}` : `| some (.ok v) => decide (v${row.field === undefined ? "" : `.${row.field}`} = ${numberTerm(node.value)})`
+      guards.push(`-- ${row.fn}(${JSON.stringify(row.args)}) — Node: ${JSON.stringify(row.node)}\n#guard (match ${call}.run with ${ok} | _ => false)`)
     }
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)

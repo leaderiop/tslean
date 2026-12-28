@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -102,36 +102,7 @@ async function fixture(): Promise<TsirModule> {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  if (isUnknownType(type)) return v === undefined ? "TsLean.Unknown.undef" : v === null ? "TsLean.Unknown.null" : `(TsLean.Unknown.num ${term(v, { k: "num" }, mod)})`
-  switch (type.k) {
-    case "null":
-      return "()"
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "tuple":
-      return `(${type.elems.map((t, i) => term((v as Args)[i], t, mod)).join(", ")})`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, mod)
-      if (decl?.k === "typeofUnion") return `(.${typeof v} ${term(v, { k: typeof v === "string" ? "str" : typeof v === "boolean" ? "bool" : "num" }, mod)})`
-      if (decl?.k === "record") {
-        const at = (f: (typeof decl.fields)[number]): TsirType => (f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type)
-        return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], at(f), mod)}`).join(", ")} }`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 const functionOf = (mod: TsirModule, name: string): TsirModule["functions"][number] => mod.functions.find((f) => f.name === name)!
 

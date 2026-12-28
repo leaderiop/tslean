@@ -8,6 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 /** T-P6-297: the presence of a key in a value of a union of records with no tag is the presence it has in Node. Each row runs the
  * fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through the real
@@ -43,19 +44,7 @@ interface Emitted {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  if (type.k === "option") return v === undefined ? "none" : `(some ${term(v, type.some, e)})`
-  const decl = type.k === "ref" ? e.mod.types.find((t) => t.id === type.decl) : undefined
-  if (decl?.k === "alias") return term(v, decl.target, e)
-  if (decl?.k === "record") {
-    const fields = decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type, e)}`)
-    return `({ ${fields.join(", ")} } : ${e.names.ref(decl.id, "record")})`
-  }
-  if (typeof v === "string") return `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
-  if (typeof v === "number") return `(TsLean.JsNum.int (${v}))`
-  if (typeof v === "boolean") return String(v)
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 let emitted: Promise<Emitted> | undefined
 const fixture = (): Promise<Emitted> =>

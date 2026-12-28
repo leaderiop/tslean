@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, endGuard, ENDS } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -27,24 +28,6 @@ const DIR = "packages/translate/test/fixtures/nullish-non-option-left"
 const REL = `${DIR}/input.ts`
 
 type Fn = (...args: unknown[]) => unknown
-
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-function str(s: string): string {
-  return `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-}
-function term(v: unknown): string {
-  if (typeof v === "number") return num(v)
-  if (typeof v === "string") return str(v)
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
-
-/** Which parameters are `T | undefined` (an `Option` in Lean). */
-const OPTIONAL_PARAMS: Readonly<Record<string, readonly number[]>> = { bangL: [0], castL: [0], optL: [0] }
 
 interface Row {
   readonly fn: string
@@ -88,18 +71,18 @@ function run(f: Fn, args: readonly unknown[]): { readonly threw: true } | { read
   }
 }
 
-function guardFor(row: Row, f: Fn): string {
-  const optionals = OPTIONAL_PARAMS[row.fn] ?? []
-  const args = row.args.map((a, i) => (optionals.includes(i) ? (a === undefined ? "none" : `(some ${term(a)})`) : `(${term(a)})`)).join(" ")
+function guardFor(row: Row, f: Fn, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const args = row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")
   const call = `(${row.fn} (ε := Empty) ${args})`
   const outcome = run(f, row.args)
   const shown = JSON.stringify(row.args, (_k, v) => (v === undefined ? "undefined" : v))
   if (row.lean === "error") {
     expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.node })
-    return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(row.node) ?? "undefined"} (the ASSUMED assertion is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+    return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(row.node) ?? "undefined"} (the ASSUMED assertion is violated)\n${endGuard(call, ENDS.modelFails())}`
   }
   if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
-  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(outcome.value)}) | _ => false)`
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n${resultGuard(call, outcome.value, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
@@ -165,7 +148,7 @@ describe("`a ?? b` over a non-option `a` is `a`: the right operand is dead (T-FL
   it("every probe elaborates and agrees with Node in the real Lean compiler; a violated assertion is a model failure", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, mod))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

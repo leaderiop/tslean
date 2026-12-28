@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as units, ENDS, endGuard, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -52,8 +53,6 @@ interface Row {
 
 const ROWS: readonly Row[] = [...STRING_FNS, ...NUM_FNS].flatMap((fn) => INPUTS.map((arg) => ({ fn, arg })))
 
-const units = (s: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-
 function expected(value: unknown): string {
   if (typeof value === "string") return units(value)
   const n = value as number
@@ -83,7 +82,7 @@ function callsOf(node: unknown): TsirExpr[] {
 
 function guardFor(row: Row, node: { readonly value: unknown } | { readonly thrown: string }): string {
   const call = THROWING.has(row.fn) ? `(${row.fn} ${units(row.arg)})` : `(${row.fn} (ε := Empty) ${units(row.arg)})`
-  if ("thrown" in node) return `-- ${row.fn}(${JSON.stringify(row.arg)}) — Node throws: ${JSON.stringify(node.thrown)}\n#guard (match ${call}.run with | some (.error (.thrown _)) => true | _ => false)`
+  if ("thrown" in node) return `-- ${row.fn}(${JSON.stringify(row.arg)}) — Node throws: ${JSON.stringify(node.thrown)}\n${endGuard(call, ENDS.throws(thrownTest(new Error(node.thrown), null)))}`
   return `-- ${row.fn}(${JSON.stringify(row.arg)}) — Node: ${JSON.stringify(node.value)}\n#guard (match ${call}.run with | some (.ok v) => v == ${expected(node.value)} | _ => false)`
 }
 

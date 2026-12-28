@@ -2,16 +2,15 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
-const codec = valueCodec(typeTable([]))
 
 /** T-P6-19: a destructuring `const`/`let` declaration lowers to one immutable temp holding the initializer (evaluated
  * once) and one binding per name, read by index (array pattern, holes skipped) or by property (object pattern),
@@ -22,14 +21,6 @@ const DIR = "packages/translate/test/fixtures/destructuring-declarations"
 const REL = `${DIR}/input.ts`
 
 type Fn = (...args: unknown[]) => unknown
-
-const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
-function term(v: unknown): string {
-  if (v === undefined) return "none"
-  if (typeof v === "number") return num(v)
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
 
 interface Row {
   readonly fn: string
@@ -47,7 +38,6 @@ const ROWS: readonly Row[] = [
   ...[2, 0, -1].map((n) => ({ fn: "throwsOnce", args: [n] })),
 ]
 
-/** The entry points whose Lean result is `Option JsNum`. */
 const OPTIONAL_RESULT = new Set(["secondOnly"])
 
 function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly value: unknown } | { readonly value: unknown } {
@@ -58,17 +48,16 @@ function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly 
   }
 }
 
-function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a) => `(${term(a)})`).join(" ")})`
+function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const outcome = run(f, row.args)
   const shown = JSON.stringify(row.args)
   if ("threw" in outcome) {
-    const json = JSON.stringify(toJson(codec.encodeUntyped(outcome.value)))
-    return `-- ${row.fn}(${shown}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`
+    return `-- ${row.fn}(${shown}) — Node throws ${JSON.stringify(outcome.value)}\n${throwGuard(call, outcome.value, fn.throws, mod)}`
   }
   const v = outcome.value
-  const expected = OPTIONAL_RESULT.has(row.fn) ? (v === undefined ? "none" : `(some ${term(v)})`) : term(v)
-  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(v) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(v) ?? "undefined"}\n${resultGuard(call, v, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
@@ -108,7 +97,7 @@ describe("destructuring declarations agree with Node in the real Lean compiler (
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     const translation = translate([mod])
     const generic = new Set(mod.functions.filter((f) => (translation.declarations.get(f.id as string) as { errorType?: string } | undefined)?.errorType === "generic").map((f) => f.name))
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic, mod))
     // The throwing rows are real: Node throws 7.
     expect(run(exports.throwsOnce as Fn, [-1])).toEqual({ threw: true, value: 7 })
     const result = await lean(program(mod, guards))

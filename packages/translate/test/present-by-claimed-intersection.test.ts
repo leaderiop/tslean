@@ -1,12 +1,12 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, leanTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -86,37 +86,7 @@ const fixture = async (path: string): Promise<{ readonly mod: TsirModule; readon
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "lit":
-      return term(v, { k: "str" }, mod)
-    case "array":
-      return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "tuple":
-      return `(${(v as Args).map((x, i) => term(x, type.elems[i]!, mod)).join(", ")})`
-    case "set":
-      return `(TsLean.JsSet.mk [${[...(v as ReadonlySet<unknown>)].map((x) => `TsLean.JsKey.str ${term(x, type.elem, mod)}`).join(", ")}])`
-    case "map":
-      return `(TsLean.JsMap.mk [${[...(v as ReadonlyMap<string, unknown>)].map(([k, x]) => `(TsLean.JsKey.str ${term(k, type.key, mod)}, ${term(x, type.value, mod)})`).join(", ")}])`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      return absent(v) ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "typeofUnion") return typeof v === "string" ? `(.string ${term(v, { k: "str" }, mod)})` : `(.number ${term(v, { k: "num" }, mod)})`
-      if (decl?.k === "enum") return term(v, { k: "str" }, mod)
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-    }
-  }
-  if (v instanceof Date) return `(TsLean.JsDate.cellOfInt ${v.getTime()})`
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 /** A row as a `#guard`: Node's value, or the model failure of a false claim. */
 function guard(name: string, args: Args, node: () => unknown, mod: TsirModule, text: string): string {
@@ -131,7 +101,7 @@ function guard(name: string, args: Args, node: () => unknown, mod: TsirModule, t
     expected = `some (.ok v) => v == (${term(node(), fn.result, mod)} : type_of% v)`
   } catch (error) {
     if ((error as Error).message !== "empty") throw error
-    expected = "some (.error (.thrown _)) => true"
+    expected = ENDS.throws(thrownTest(error, fn.throws, mod))
   }
   return `#guard (match ${run} with | ${expected} | _ => false)`
 }

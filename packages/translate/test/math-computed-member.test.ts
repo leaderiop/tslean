@@ -9,6 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -82,22 +83,12 @@ const ROWS: readonly Row[] = [
   { fn: "viaPredicate", args: [-3, "sign"], node: -1, fails: true },
 ]
 
-/** A JS value as a Lean term of the model: `-0` folds to `int 0` (§2), a non-integral number is the opaque `frac`. */
-function term(v: Value): string {
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Infinity) return "TsLean.JsNum.posInf"
-  if (v === -Infinity) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  const i = BigInt(v)
-  return `(TsLean.JsNum.int ${i < 0n ? `(${i})` : i})`
-}
-
-function guardFor(row: Row, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(term).join(" ")})`
+function guardFor(row: Row, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const shown = `${row.fn}(${row.args.map((a) => (Object.is(a, -0) ? "-0" : JSON.stringify(a) ?? String(a))).join(", ")}) — Node: ${Object.is(row.node, -0) ? "-0" : String(row.node)}`
-  if (row.fails) return `-- ${shown} (outside the model's domain, or the ASSUMED key membership is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  return `-- ${shown}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(row.node)}) | _ => false)`
+  if (row.fails) return `-- ${shown} (outside the model's domain, or the ASSUMED key membership is violated)\n${endGuard(call, ENDS.modelFails())}`
+  return `-- ${shown}\n${resultGuard(call, row.node, fn.result, mod)}`
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
@@ -137,7 +128,7 @@ describe("a computed `Math` member call over a literal-union key in the real Lea
     }
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E/)
-    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${ROWS.map((row) => guardFor(row, generic)).join("\n")}\n`)
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${ROWS.map((row) => guardFor(row, generic, mod)).join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
@@ -154,7 +145,7 @@ describe("a computed `Math` member call over a literal-union key in the real Lea
       // a frac must fail, never answer
       { fn: "rounded", args: [2.5, "round"], node: 3 },
     ] satisfies Row[]) {
-      const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guardFor(wrong, generic)}\n`)
+      const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guardFor(wrong, generic, mod)}\n`)
       expectRejected(result, FALSE_GUARD, { about: JSON.stringify(wrong) })
     }
   })

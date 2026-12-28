@@ -8,6 +8,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -31,8 +32,6 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 const DIR = "packages/front/test/fixtures/module-statements"
 const UNIVERSAL = `${DIR}/universal`
-
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 type Located = readonly [file: string, code: string, line: number, column: number]
 

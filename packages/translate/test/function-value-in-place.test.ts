@@ -6,7 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm, scalarTerm } from "./support/value-printer.ts"
+import { ENDS, numberTerm, scalarTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -43,15 +43,15 @@ function argument(type: TsirType, n: number): readonly [unknown, string] {
   }
 }
 
-type Observed = { readonly value: unknown } | { readonly thrown: true }
+type Observed = { readonly value: unknown } | { readonly thrown: unknown }
 
 /** What the function does in Node; a function it returns is called with 5, of an array of them the length is read. */
 function observe(fn: Js, args: readonly unknown[]): Observed {
   try {
     const value = fn(...args)
     return { value: typeof value === "function" ? (value as Js)(5) : Array.isArray(value) ? value.length : value }
-  } catch {
-    return { thrown: true }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -83,7 +83,7 @@ function guardFor({ mod, text }: Fixture, name: string, n: number, node: Observe
   const applied = [name, ...fn.params.map((p) => argument(p.type, n)[1])].join(" ")
   const call = fn.result.k === "fn" ? `(${applied}) >>= fun g => g (TsLean.JsNum.int 5)` : fn.result.k === "array" ? `(${applied}) >>= fun g => pure (TsLean.Array.length g)` : applied
   const error = /: TsLean\.JsResult (\S+) /.exec(declaration(text, name).split("\n")[0]!)![1]!
-  const arm = "thrown" in node ? `| ${ENDS.throws()}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
+  const arm = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
   return `#guard (match ((${call} : TsLean.JsResult ${error === "ε" ? "TsLean.TslValue" : error} TsLean.JsNum)).run with ${arm} | _ => false)`
 }
 

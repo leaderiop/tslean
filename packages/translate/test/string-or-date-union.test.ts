@@ -1,17 +1,18 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
-import { DATE_VALUE_TYPE, ERROR_VALUE_TYPE, isDateValueType } from "@ts-lean/tsir/builtins"
+import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { DATE_VALUE_TYPE, ERROR_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { typeofCtorName, typeofNarrowing } from "../src/typeof-unions.ts"
+import { typeofNarrowing } from "../src/typeof-unions.ts"
 import type { TypeofUnionDecl } from "../src/typeof-unions.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -66,12 +67,6 @@ const ROWS: readonly Row[] = [
   { fn: "loadedLength", args: [] },
 ]
 
-const num = (v: number): string => {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (Object.is(v, -0)) throw new Error("no row holds -0")
-  if (!Number.isSafeInteger(v)) throw new Error(`no row holds ${v}`)
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
 const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
 
 interface Emitted {
@@ -80,36 +75,8 @@ interface Emitted {
 }
 
 /** The Lean term of a value at a TSIR type (a `Date` is an {@link At} or a real `Date`). */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  if (isDateValueType(type)) {
-    const t = v instanceof Date ? v.getTime() : (v as At).t
-    return Number.isNaN(t) ? "TsLean.JsDate.nanCell" : `(TsLean.JsDate.cellOfInt ${t < 0 ? `(${t})` : t})`
-  }
-  switch (type.k) {
-    case "num":
-      return num(v as number)
-    case "bool":
-      return String(v)
-    case "str":
-      return str(v as string)
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "enum") return str(v as string)
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.type, e)}`).join(", ")} }`
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k !== "typeofUnion") break
-      const tag = typeof v as TypeofTag
-      const member = decl.members.find((m) => (tag === "object" ? isDateValueType(m) || m.k === "array" : m.k === (tag === "string" ? "str" : "num")))!
-      return `(${typeofCtorName(e.names, decl, tag)} ${term(v, member, e)})`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string =>
+  valuePrinter([e.mod], { given: (x, at) => (x instanceof At ? term(new Date(x.t), at, e) : undefined) })(v, type)
 
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

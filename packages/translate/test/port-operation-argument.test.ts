@@ -9,6 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { valuePrinter, numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -47,8 +48,6 @@ const CASES: readonly (readonly [string, Args])[] = [
 /** The arguments a function value is applied to on both sides. */
 const PROBES = [{ v: 11, z: 12 }, { v: 13, z: 14 }]
 
-const num = (v: unknown): string => `(TsLean.JsNum.int (${v as number}))`
-const str = (v: unknown): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
 
 let modules: readonly TsirModule[]
 let status: ReadonlyMap<string, { readonly status: string; readonly codes: readonly string[] }>
@@ -60,25 +59,9 @@ beforeAll(async () => {
 const moduleAt = (path: string): TsirModule => modules.find((m) => m.path === path)!
 
 /** The Lean term of an argument of a case. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num": return num(v)
-    case "bool": return String(v)
-    case "array": return `[${(v as Args).map((e) => term(e, type.elem, mod)).join(", ")}]`
-    case "option": return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    // `givenNamed`'s function: twice the field.
-    case "fn": return `(fun b => TsLean.JsNum.mul b.v ${num(2)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "union") {
-        const variant = decl.variants.find((w) => w.tag === (v as { readonly _tag: string })._tag)!
-        return `(.${variant.tag as string} ${term(v, { k: "ref", decl: variant.record } as TsirType, mod)})`
-      }
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${f.name === "_tag" ? str((v as Record<string, unknown>)[f.name]) : term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string =>
+  // `givenNamed`'s function: twice the field.
+  valuePrinter([mod], { given: (_, at) => (at.k === "fn" ? `(fun b => TsLean.JsNum.mul b.v ${num(2)})` : undefined) })(v, type)
 
 /** The Lean Boolean that `lean`, of type `type`, is the value `v` Node passed. */
 function same(lean: string, v: unknown, type: TsirType, mod: TsirModule): string {

@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, endGuard, ENDS } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -27,23 +28,6 @@ const DIR = "packages/translate/test/fixtures/variant-cast"
 const REL = `${DIR}/input.ts`
 
 type Fn = (...args: unknown[]) => unknown
-
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-function str(s: string): string {
-  return `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-}
-/** A union value: its constructor (resolved against the parameter's type), carrying the variant record (no tag field). */
-function shape(v: Record<string, unknown>): string {
-  const fields = Object.entries(v).filter(([k]) => k !== "_tag").map(([k, f]) => `${k} := ${num(f as number)}`)
-  return `(.${String(v._tag)} { ${fields.join(", ")} })`
-}
-
-/** Which functions take an optional union (`Shape | undefined`, an `Option` in Lean). */
-const OPTIONAL = new Set(["optCast"])
 
 interface Row {
   readonly fn: string
@@ -97,9 +81,9 @@ function run(f: Fn, arg: unknown): { readonly threw: true } | { readonly value: 
   }
 }
 
-function guardFor(row: Row, f: Fn): string {
-  const arg = row.arg === undefined ? "none" : OPTIONAL.has(row.fn) ? `(some ${shape(row.arg)})` : shape(row.arg)
-  const call = `(${row.fn} (ε := Empty) ${arg})`
+function guardFor(row: Row, f: Fn, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn} (ε := Empty) ${leanTerm(row.arg, fn.params[0]!.type, mod)})`
   const outcome = run(f, row.arg)
   const shown = JSON.stringify(row.arg) ?? "undefined"
   if (row.lean === "error") {
@@ -109,14 +93,10 @@ function guardFor(row: Row, f: Fn): string {
     else if (row.node === "wrong") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.arg })
     else if (typeof row.node === "number") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.node })
     else expect(Number.isNaN((outcome as { value: number }).value), `${row.fn}(${shown})`).toBe(true)
-    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n${endGuard(call, ENDS.modelFails())}`
   }
   if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
-  // A record has no `DecidableEq`: its fields are compared one by one.
-  const check = typeof outcome.value === "object" && outcome.value !== null
-    ? Object.entries(outcome.value as Record<string, unknown>).map(([k, f]) => `decide (v.${k} = ${typeof f === "string" ? str(f) : num(f as number)})`).join(" && ")
-    : `decide (v = ${num(outcome.value as number)})`
-  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n#guard (match ${call}.run with | some (.ok v) => ${check} | _ => false)`
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n${resultGuard(call, outcome.value, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
@@ -157,7 +137,7 @@ describe("`s as Circle` projects a union arm with the total unwrap of `x!` (T-FL
   it("every projection agrees with Node in the real Lean compiler, and fails as a model failure on another variant", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, mod))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -203,7 +183,7 @@ describe("`s as Circle` projects a union arm with the total unwrap of `x!` (T-FL
 
   it("control: a guard that asserts a value for the violated cast `radius(Square)` is rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
-    const wrong = `#guard (match (radius (ε := Empty) ${shape(S)}).run with | some (.ok _) => true | _ => false)`
+    const wrong = `#guard (match (radius (ε := Empty) ${leanTerm(S, mod.functions.find((f) => f.name === "radius")!.params[0]!.type, mod)}).run with | some (.ok _) => true | _ => false)`
     const result = await lean(program(mod, [wrong]))
     expectRejected(result, FALSE_GUARD)
   })

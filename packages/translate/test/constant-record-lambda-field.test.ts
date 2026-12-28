@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -24,7 +25,6 @@ const NS = `${prefixUnder(REL, DEFAULT_LEAN_ROOT)}.`
 
 type Fn = (...args: unknown[]) => unknown
 
-const num = (v: number): string => (Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 function term(v: unknown): string {
   if (typeof v === "number") return num(v)
   if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`

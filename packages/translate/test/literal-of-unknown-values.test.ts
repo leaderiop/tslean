@@ -6,6 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { stringTerm as str } from "./support/value-printer.ts"
 
 /** T-P6-218: an object or a list literal at a place typed `unknown`, or a list of them, is an object or a list of `unknown` values,
  * whatever the checker makes of its members. Every constant of the fixtures is judged against real Lean and Node. */
@@ -21,7 +22,6 @@ async function outcomesOf(dir: string, file: string) {
   return { diagnostics: program.diagnostics, mod, front, translator }
 }
 
-const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
 const num = (n: number): string => `(.int ${n < 0 ? `(${n})` : n})`
 
 /** A JavaScript value as a term of the carrier `TsLean.Unknown`. */

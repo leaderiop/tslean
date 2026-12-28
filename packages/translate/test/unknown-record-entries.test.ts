@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as n, stringTerm as s } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -36,9 +37,6 @@ beforeAll(async () => {
   outcomes = extracted.outcomes
   js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
 }, 120000)
-
-const s = (x: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(x)})`
-const n = (k: number): string => `(TsLean.JsNum.int (${k}))`
 
 /** A JSON-like JavaScript value as the `TsLean.Unknown` carrier (integers, strings, booleans, `null`, `undefined`, dense
  * arrays and plain objects in their own-key order, `Object.keys`). */

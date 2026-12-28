@@ -9,6 +9,7 @@ import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -38,7 +39,6 @@ const UNIONS: Readonly<Record<string, { readonly tag: string; readonly variants:
   P: { tag: "tag", variants: { p: [["n", "n"]], q: [["s", "s"]] } },
 }
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const scalar = (kind: "n" | "s", v: unknown): string => (kind === "s" ? jsStringTerm(v as string) : num(v as number))
 
 function unionTerm(union: string, v: Record<string, unknown>): string {

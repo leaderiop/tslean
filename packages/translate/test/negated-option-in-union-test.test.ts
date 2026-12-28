@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -19,19 +20,6 @@ const DIR = "packages/translate/test/fixtures/negated-option-in-union-test"
 const REL = `${DIR}/input.ts`
 
 type Value = string | number | boolean | null | undefined | Date | { readonly kind: string; readonly n?: number; readonly s?: string }
-
-/** The Lean term of an argument, given the Lean type of its parameter as the emitted signature spells it. */
-function term(value: Value, type: string): string {
-  const option = /^\(Option (.*)\)$/s.exec(type)
-  if (option !== null) return value === null || value === undefined ? "none" : `(some ${term(value, option[1]!)})`
-  const nilable = /^\(TsLean\.Nilable (.*)\)$/s.exec(type)
-  if (nilable !== null) return value === null ? ".null" : value === undefined ? ".undef" : `(.val ${term(value, nilable[1]!)})`
-  const scalar =
-    typeof value === "boolean" ? String(value)
-    : typeof value === "number" ? (Number.isNaN(value) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int ${value})`)
-    : `(TsLean.JsString.ofUtf16 ${JSON.stringify(value)})`
-  return /\bSum_/.test(type) ? `(.${typeof value} ${scalar})` : scalar
-}
 
 const S: readonly Value[] = ["", "a"]
 const I: readonly Value[] = ["", "z", 0, 3, NaN, false, true]
@@ -77,23 +65,10 @@ async function fixture(): Promise<TsirModule> {
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 
-/** The Lean types of the parameters of `def fn`, in order (each binder is `(name : type)`, its type balanced). */
-function parameterTypes(text: string, fn: string): string[] {
-  const line = text.split("\n").find((l) => l.startsWith(`def ${fn} `))!
-  const types: string[] = []
-  for (let at = line.indexOf("("); at !== -1 && line[at] === "("; ) {
-    let depth = 0
-    let end = at
-    do {
-      if (line[end] === "(") depth++
-      if (line[end] === ")") depth--
-      end++
-    } while (depth > 0)
-    const binder = line.slice(at + 1, end - 1)
-    types.push(binder.slice(binder.indexOf(" : ") + 3))
-    at = line[end + 1] === "(" ? end + 1 : -1
-  }
-  return types
+const guard = (mod: TsirModule, fn: string, args: readonly Value[], expected: number | boolean): string => {
+  const { params, result } = mod.functions.find((f) => f.name === fn)!
+  expect(params).toHaveLength(args.length)
+  return resultGuard(`${fn} (ε := Empty) ${args.map((a, i) => leanTerm(a, params[i]!.type, mod)).join(" ")}`, expected, result, mod)
 }
 
 describe("the test of a union value that holds an option's truthiness builds in Lean (T-P6-182)", () => {
@@ -124,14 +99,11 @@ describe("the test of a union value that holds an option's truthiness builds in 
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: readonly Value[]) => number | boolean>
     const emitted = moduleText(mod).join("\n")
     const guards = Object.entries(ROWS).flatMap(([fn, rows]) => {
-      const types = parameterTypes(emitted, fn)
       const answers = new Set<number | boolean>()
       const lines = rows.map((args) => {
-        expect(types).toHaveLength(args.length)
         const value = exports[fn]!(...args)
         answers.add(value)
-        const call = `(${fn} (ε := Empty) ${args.map((a, i) => term(a, types[i]!)).join(" ")})`
-        return `#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(value, "")}) | _ => false)`
+        return guard(mod, fn, args, value)
       })
       // Both answers of the test are observed, so no row set passes on a constant.
       expect({ fn, varies: answers.size > 1 }).toEqual({ fn, varies: true })
@@ -145,7 +117,7 @@ describe("the test of a union value that holds an option's truthiness builds in 
   it("control: a guard that contradicts Node is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await fixture()
     // `f("", 0, "b")` is 0 in Node.
-    const wrong = `#guard (match (f (ε := Empty) ${term("", "")} (.number ${term(0, "")}) (some ${term("b", "")})).run with | some (.ok v) => decide (v = ${term(1, "")}) | _ => false)`
+    const wrong = guard(mod, "f", ["", 0, "b"], 1)
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`)
     expect(result.output).toContain("did not evaluate to `true`")
     expectRejected(result, FALSE_GUARD)

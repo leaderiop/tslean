@@ -3,13 +3,13 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { ObjectSource, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
-import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { B, BOOL, COUNTER, NUM, REL as HAND, STR, TYPES, bumpCounter, C, cn, counterOf, e, fn, let_, lit, local, ret, strictEq, tid } from "./support/backward-module.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { ENDS, leanTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -35,25 +35,20 @@ const ROWS: readonly Row[] = [
 ]
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule, names: LeanNames): string {
-  if (type.k === "option") return v === undefined ? "none" : `(some ${term(v, type.some, mod, names)})`
-  const decl = type.k === "ref" ? mod.types.find((t) => t.id === type.decl) : undefined
-  if (decl?.k === "record") {
-    const fields = decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type, mod, names)}`)
-    return `({ ${fields.join(", ")} } : ${names.ref(decl.id, "record")})`
-  }
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (typeof v === "number") return `(TsLean.JsNum.int (${v}))`
-  if (typeof v === "boolean") return String(v)
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
-const THROWS = Symbol("throws")
+class Thrown {
+  readonly value: unknown
+  constructor(value: unknown) {
+    this.value = value
+  }
+}
+const MODEL_FAILS = Symbol("the model fails")
 const answer = (f: (...args: unknown[]) => unknown, args: readonly unknown[]): unknown => {
   try {
     return f(...args)
-  } catch {
-    return THROWS
+  } catch (thrown) {
+    return new Thrown(thrown)
   }
 }
 
@@ -62,16 +57,16 @@ function guard(mod: TsirModule, name: string, args: readonly unknown[], node: un
   const names = leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT)
   const f = mod.functions.find((x) => x.name === name)!
   const errors = moduleText(mod).some((text) => new RegExp(`\\bdef ${name} \\{ε`).test(text)) ? "(ε := Empty) " : ""
-  const run = `(${name} ${errors}${f.params.map((p, i) => term(args[i], p.type, mod, names)).join(" ")}).run`
+  const run = `(${name} ${errors}${f.params.map((p, i) => term(args[i], p.type, mod)).join(" ")}).run`
   // A union has no equality: the variant is matched, and its record compared.
   const union = mod.types.find((t) => f.result.k === "ref" && t.id === f.result.decl)
   const ok = (): string => {
-    if (union?.k !== "union") return `(.ok v) => v == ${term(node, f.result, mod, names)}`
+    if (union?.k !== "union") return `(.ok v) => v == ${term(node, f.result, mod)}`
     const tag = (node as Record<string, unknown>)[union.tagField]
-    return `(.ok (${names.ref(union.id, "union")}.${String(tag)} v)) => v == ${term(node, { k: "ref", decl: union.variants.find((x) => x.tag === tag)!.record }, mod, names)}`
+    return `(.ok (${names.ref(union.id, "union")}.${String(tag)} v)) => v == ${term(node, { k: "ref", decl: union.variants.find((x) => x.tag === tag)!.record }, mod)}`
   }
-  const arm = `| some ${node === THROWS ? "(.error _) => true" : ok()}`
-  return `-- ${name}(${args.map((x) => JSON.stringify(x)).join(", ")}): ${node === THROWS ? "throws" : JSON.stringify(node)}\n#guard (match ${run} with ${arm} | _ => false)`
+  const arm = `| ${node === MODEL_FAILS ? ENDS.modelFails() : node instanceof Thrown ? ENDS.throws(thrownTest(node.value, f.throws, mod)) : `some ${ok()}`}`
+  return `-- ${name}(${args.map((x) => JSON.stringify(x)).join(", ")}): ${node === MODEL_FAILS ? "the model fails" : node instanceof Thrown ? "throws" : JSON.stringify(node)}\n#guard (match ${run} with ${arm} | _ => false)`
 }
 
 const probe = (mod: TsirModule, guards: readonly string[]): string => `${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
@@ -86,7 +81,7 @@ describe("an object literal with many conditional spreads (T-P6-274)", () => {
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: unknown[]) => unknown>
     const answers = ROWS.map(([name, ...args]) => answer(node[name]!, args))
     // The rows reach both: a branch taken that throws, and the many that are not.
-    const thrown = ROWS.filter((row, i) => row[0] === "fallible40" && answers[i] === THROWS).length
+    const thrown = ROWS.filter((row, i) => row[0] === "fallible40" && answers[i] instanceof Thrown).length
     expect(thrown).toBeGreaterThan(5)
     expect(ROWS.filter((row) => row[0] === "fallible40").length - thrown).toBeGreaterThan(5)
     const outcome = await lean(probe(mod, ROWS.map(([name, ...args], i) => guard(mod, name, args, answers[i]))), { name: "ManyConditionals", runTimeoutMs: 600000 })
@@ -94,7 +89,7 @@ describe("an object literal with many conditional spreads (T-P6-274)", () => {
     expect(outcome.status).toBe(0)
     // A conditional that gives nothing names nothing.
     expect(outcome.output).not.toContain("`given")
-    const control = await lean(probe(mod, [guard(mod, "taggedByCast", ["Z", true, true], THROWS), guard(mod, "taggedLate", ["Z", true, true], THROWS), guard(mod, "tagged", [3], { _tag: "A", b: 1 })]), { name: "ManyConditionalsControl", runTimeoutMs: 600000 })
+    const control = await lean(probe(mod, [guard(mod, "taggedByCast", ["Z", true, true], MODEL_FAILS), guard(mod, "taggedLate", ["Z", true, true], MODEL_FAILS), guard(mod, "tagged", [3], { _tag: "A", b: 1 })]), { name: "ManyConditionalsControl", runTimeoutMs: 600000 })
     // The tag that is not the one its type says is an error; the last row is the control.
     expect(control.output.match(/did not evaluate to `true`/g)).toHaveLength(1)
   })

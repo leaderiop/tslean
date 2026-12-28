@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,7 +23,6 @@ const CONTROLS = ["pushedRead", "methodStoredRead", "callbackStoredRead", "gette
 const CAUTIOUS: readonly (readonly [string, number])[] = [["keyLoopedRead", 1], ["objectRestedRead", 2]]
 const EXTRACTED = ["readOfRead", "storedOfRead", "givenOfRead", "defaultOfRead", "loopedOfRead", "spreadOfRead", "comparedOfRead"]
 const refused = { status: "refused", codes: ["TSL-E217"] }
-const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly statusOf: (name: string) => unknown }> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

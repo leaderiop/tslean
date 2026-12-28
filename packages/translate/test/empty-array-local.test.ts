@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as leanNum, stringTerm as leanStr } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -34,8 +35,6 @@ const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileUR
 const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
 const program = (mod: TsirModule, guards: readonly string[]): string =>
   [header(mod), moduleText(mod).join("\n"), `open ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
-const leanNum = (v: number): string => `(TsLean.JsNum.int ${v})`
-const leanStr = (s: string): string => `(TsLean.JsString.ofUtf16 "${s}")`
 const ok = (call: string, expected: string): string => `#guard (match (${call}).run with | some (.ok v) => v == ${expected} | _ => false)`
 
 describe("an empty array literal bound to a typed local elaborates in Lean (T-BLT-35, C03.44)", () => {

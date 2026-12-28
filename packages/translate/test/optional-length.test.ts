@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -23,27 +24,6 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
  * regression guard (`JsString.length` happened to elaborate already). */
 
 const REL = "packages/translate/test/fixtures/optional-length/input.ts"
-
-/** The functions whose first parameter is an anonymous record (or an optional one); the alias each one's parameter
- * has is read off the extracted module, since an anonymous record's name ends in the digest of its structural
- * identity (T-CHK-11). */
-const RECORD_FUNCTIONS = ["optLen", "optStrLen", "midLen", "lazyIdx", "eagerIdx", "strIdx", "chainField", "chainOptField", "mapSize", "setSize"]
-type Aliases = Readonly<Record<string, string>>
-
-function recordAliases(mod: TsirModule): Aliases {
-  const refOf = (type: TsirType): string => {
-    if (type.k === "option") return refOf(type.some)
-    if (type.k !== "ref") throw new Error(`not a record parameter: ${JSON.stringify(type)}`)
-    return type.decl
-  }
-  return Object.fromEntries(RECORD_FUNCTIONS.map((fn) => [fn, declName(refOf(mod.functions.find((f) => f.name === fn)!.params[0]!.type), "record")]))
-}
-/** Functions whose first parameter is `T | undefined` (an `Option` in Lean). */
-const OPTIONAL = new Set(["optLen", "optStrLen", "maybeLen", "maybeIsUndefined", "midLen", "lazyIdx", "strIdx", "chainField", "chainOptField", "mapSize", "setSize"])
-/** Functions whose result is `T | undefined` (an `Option` in Lean). */
-const OPTIONAL_RESULT = new Set(["maybeLen", "lazyIdx", "strIdx", "chainField", "chainOptField", "mapSize", "setSize"])
-/** Record fields that are optional (`Option _`) in the Lean structure. */
-const OPTIONAL_FIELDS = new Set(["pb"])
 
 interface Row {
   readonly fn: string
@@ -103,40 +83,13 @@ const ROWS: readonly Row[] = [
   { fn: "setSize", arg: undefined },
 ]
 
-function term(v: unknown): string {
-  if (v === undefined) return "none"
-  if (typeof v === "boolean") return v ? "true" : "false"
-  if (typeof v === "number") return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  if (v instanceof Map && v.size === 0) return "TsLean.JsMap.empty"
-  if (v instanceof Set && v.size === 0) return "TsLean.JsSet.empty"
-  if (typeof v === "object" && v !== null) {
-    const fields = Object.entries(v).map(([k, f]) => `${k} := ${OPTIONAL_FIELDS.has(k) && f !== undefined ? `(some ${term(f)})` : term(f)}`)
-    return `{ ${fields.join(", ")} }`
-  }
-  throw new Error(`no Lean term for ${String(v)}`)
-}
-
-/** The Lean argument: the value, wrapped in `some` when the parameter is optional. */
-function argTerm(row: Row, aliases: Aliases): string {
-  if (row.arg === undefined) return "none"
-  const alias = aliases[row.fn]
-  const inner = alias === undefined ? term(row.arg) : `(${term(row.arg)} : ${alias})`
-  return OPTIONAL.has(row.fn) ? `(some ${inner})` : inner
-}
-
-/** The result as an `Option`-typed Lean term for the `T | undefined` functions, a plain term otherwise. */
-function resultTerm(fn: string, v: unknown): string {
-  if (OPTIONAL_RESULT.has(fn)) return v === undefined ? "none" : `(some ${term(v)})`
-  return term(v)
-}
-
-function guardFor(row: Row, node: unknown, aliases: Aliases): string {
-  const call = `(${row.fn} (ε := Empty) ${argTerm(row, aliases)}${row.x === undefined ? "" : ` ${term(row.x)}`})`
+function guardFor(row: Row, node: unknown, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const args = row.x === undefined ? [row.arg] : [row.arg, row.x]
+  const call = `(${row.fn} (ε := Empty) ${args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const head = `-- ${row.fn}(${JSON.stringify(row.arg) ?? "undefined"}${row.x === undefined ? "" : `, ${row.x}`}) — Node: ${JSON.stringify(node) ?? "undefined"}`
-  if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${resultTerm(row.fn, node)}) | _ => false)`
+  if (row.lean === "error") return `${head} (a fraction is no index in the model)\n${endGuard(call, ENDS.modelFails("nonIntegral"))}`
+  return `${head}\n${resultGuard(call, node, fn.result, mod)}`
 }
 
 async function fixture(): Promise<TsirModule> {
@@ -149,8 +102,7 @@ describe("`.length` under an optional chain, in the real Lean compiler against f
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await fixture()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (x: unknown, y?: unknown) => unknown>
-    const aliases = recordAliases(mod)
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (x: unknown, y?: unknown) => unknown)(row.arg, row.x), aliases))
+    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (x: unknown, y?: unknown) => unknown)(row.arg, row.x), mod))
     const emitted = moduleText(mod).join("\n")
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
@@ -163,7 +115,7 @@ describe("`.length` under an optional chain, in the real Lean compiler against f
 
   it("control: a guard that contradicts Node is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await fixture()
-    const wrong = `#guard (match (optLen (ε := Empty) (some ({ a := [] } : ${recordAliases(mod).optLen}))).run with | some (.ok v) => decide (v = TsLean.JsNum.int 1) | _ => false)`
+    const wrong = guardFor({ fn: "optLen", arg: { a: [] } }, 1, mod)
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
     expectRejected(result, FALSE_GUARD)
   })

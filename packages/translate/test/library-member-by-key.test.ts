@@ -2,12 +2,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { isUnknownType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, unknownTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -60,52 +60,8 @@ interface Emitted {
   readonly text: string
 }
 
-/** A string by its code units: `x[0]` may be one half of a pair. */
-const text = (s: string): string => `(TsLean.JsString.mk #[${Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).join(", ")}])`
-
-/** The carrier's term of any value. */
-function carrier(v: unknown): string {
-  if (v === undefined) return "TsLean.Unknown.undef"
-  if (v === null) return "TsLean.Unknown.null"
-  if (typeof v === "boolean") return `(TsLean.Unknown.bool ${v})`
-  if (typeof v === "number") return `(TsLean.Unknown.num (TsLean.JsNum.int (${v})))`
-  if (typeof v === "string") return `(TsLean.Unknown.str ${text(v)})`
-  return `(TsLean.Unknown.arr [${(v as unknown[]).map(carrier).join(", ")}])`
-}
-
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  if (isUnknownType(type)) return carrier(v)
-  const list = (items: readonly unknown[], elem: TsirType): string => `[${items.map((x) => term(x, elem, mod)).join(", ")}]`
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return text(v as string)
-    case "array":
-      return list(v as unknown[], type.elem)
-    case "tuple":
-      return `(${type.elems.map((elem, i) => term((v as unknown[])[i], elem, mod)).join(", ")})`
-    case "set":
-      return `(TsLean.JsSet.ofValues [${[...(v as Set<string>)].map((x) => `TsLean.JsKey.str ${text(x)}`).join(", ")}])`
-    case "map":
-      return `(TsLean.JsMap.ofEntries [${[...(v as Map<string, number>)].map(([k, x]) => `(TsLean.JsKey.str ${text(k)}, ${term(x, type.value, mod)})`).join(", ")}])`
-    case "option":
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, mod)
-      if (decl?.k === "enum") return text(v as string)
-      if (decl?.k === "typeofUnion") {
-        const member = decl.members.find((m) => (m.k === "array") === Array.isArray(v))!
-        return `(.${Array.isArray(v) ? "object" : "string"} ${term(v, member, mod)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 /** The nil a parameter's type admits. */
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : [type.none === "undef" ? undefined : null])

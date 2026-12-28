@@ -9,6 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm as str, ENDS, endGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -28,14 +29,6 @@ const UNCHECKED_DIR = `${DIR}/unchecked`
 
 type Fn = (...args: unknown[]) => unknown
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-function str(s: string): string {
-  return `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-}
 function term(v: unknown): string {
   if (v === undefined) return "none"
   if (typeof v === "number") return num(v)
@@ -160,7 +153,7 @@ function guardFor(row: Row, f: Fn): string {
     if (row.node === "throws") expect(outcome).toEqual({ threw: true })
     else if (row.node === "undefined") expect(outcome).toEqual({ value: undefined })
     else expect(Number.isNaN((outcome as { value: number }).value)).toBe(true)
-    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED nonNull fact is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED nonNull fact is violated)\n${endGuard(call, ENDS.modelFails())}`
   }
   if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
   const expected = OPTIONAL_RESULT.has(row.fn) ? (outcome.value === undefined ? "none" : `(some ${term(outcome.value)})`) : term(outcome.value)
@@ -501,7 +494,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
       }
       // The ASSUMED fact violated: Node returns `undefined`, Lean fails as a model failure.
       expect((exports[fn] as Fn)(undefined)).toBeUndefined()
-      guards.push(`#guard (match (${fn} (ε := Empty) none).run with | some (.ok _) => false | _ => true)`)
+      guards.push(endGuard(`${fn} (ε := Empty) none`, ENDS.modelFails()))
       await compile(guards)
     }
   })
@@ -523,7 +516,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const nr = noted("c", "e", "n")
     expect((exports.castBang as Fn)(nr)).toBe(nr)
-    await compile([OK(`(castBang (ε := Empty) (some ${notedTerm(nr)}))`, isRule(nr)), `#guard (match (castBang (ε := Empty) none).run with | some (.ok _) => false | _ => true)`])
+    await compile([OK(`(castBang (ε := Empty) (some ${notedTerm(nr)}))`, isRule(nr)), endGuard("castBang (ε := Empty) none", ENDS.modelFails())])
   })
 
   it("castTo: siteOf never offers a check-only site to the conversion", async () => {

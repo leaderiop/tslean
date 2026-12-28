@@ -5,6 +5,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-sort/input.ts"
+import { stringTerm as str } from "./support/value-printer.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -36,11 +37,6 @@ function num(v: number): string {
   return `(.int (${Object.is(v, -0) ? 0 : v}))`
 }
 const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List JsNum)`
-function str(s: string): string {
-  const units: number[] = []
-  for (let i = 0; i < s.length; i += 1) units.push(s.charCodeAt(i))
-  return `(JsString.ofUnits #[${units.join(", ")}])`
-}
 const strs = (xs: readonly string[]): string => `([${xs.map(str).join(", ")}] : List JsString)`
 
 /** Why the model may not answer: what the comparator does on every ordered

@@ -7,6 +7,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { type Translation, translate } from "../src/translation.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 /** T-P6-425: every way found to bring a value that is `undefined` to a place whose type says `null`, or the reverse, each asked every
  * question a program can ask of an absence. A program is refused, or Lean gives Node's value (or says that the model has none). The
@@ -245,7 +246,7 @@ const accepted = (): readonly { readonly name: string; readonly ref: string; rea
 
 /** Prints the runs in which Lean gives another value, or throws. A fault that the model declares is no value. */
 const compared = (name: string, ref: string, node: readonly boolean[]): string =>
-  `#eval IO.println (" ".intercalate ("ran" :: [${ARGS.map((n, i) => `("${name}(${n})", match (show TsLean.JsResult TsLean.TslValue Bool from ${ref} (TsLean.JsNum.int ${n})).run with | some (.ok v) => v == ${node[i]!} | some (.error (.thrown _)) => false | _ => true)`).join(", ")}].filterMap fun r => if r.2 then none else some ("WRONG " ++ r.1)))`
+  `#eval IO.println (" ".intercalate ("ran" :: [${ARGS.map((n, i) => `("${name}(${n})", match (show TsLean.JsResult TsLean.TslValue Bool from ${ref} ${numberTerm(n)}).run with | some (.ok v) => v == ${node[i]!} | some (.error (.thrown _)) => false | _ => true)`).join(", ")}].filterMap fun r => if r.2 then none else some ("WRONG " ++ r.1)))`
 
 const wrongIn = (output: string): readonly string[] => [...output.matchAll(/WRONG (\S+)/g)].map((m) => m[1]!)
 

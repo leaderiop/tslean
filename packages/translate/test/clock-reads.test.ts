@@ -13,6 +13,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -78,7 +79,6 @@ function nodeAnswers(): { readonly value: number | boolean; readonly used: numbe
 }
 
 const int = (n: number): string => (n < 0 ? `(${BigInt(n)})` : `${BigInt(n)}`)
-const num = (n: number): string => `(TsLean.JsNum.int ${int(n)})`
 const term = ([v, at]: Row["args"][number]): string => (at === "bool" ? String(v) : at === "num" ? num(v as number) : v === undefined ? "none" : `(some ${num(v as number)})`)
 const clock = (row: Row): string => `(TsLean.JsDate.Clock.ofReads [${row.reads.map(([p, v]) => `([${p.join(", ")}], ${int(v)})`).join(", ")}])`
 const guard = (row: Row, value: number | boolean): string =>

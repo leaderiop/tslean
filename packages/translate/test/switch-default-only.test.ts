@@ -11,7 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, inWords, leanTerm, numberTerm, resultGuard, stringTerm } from "./support/value-printer.ts"
+import { ENDS, endGuard, inWords, leanTerm, numberTerm, resultGuard, stringTerm, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -83,14 +83,14 @@ function callOf(name: string, args: readonly unknown[], generic: ReadonlySet<str
   return `${name}${generic.has(name) ? " (ε := Empty)" : ""} ${args.map((a, i) => leanTerm(a, params[i]!.type, mod)).join(" ")}`
 }
 
-function guardOf(row: { readonly fn: string; readonly args: readonly unknown[] }, outcome: { readonly returned: unknown } | { readonly threw: true }, generic: ReadonlySet<string>, mod: TsirModule): string {
+function guardOf(row: { readonly fn: string; readonly args: readonly unknown[] }, outcome: { readonly returned: unknown } | { readonly thrown: unknown }, generic: ReadonlySet<string>, mod: TsirModule): string {
   const call = callOf(row.fn, row.args, generic, mod)
   const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: `
-  if ("threw" in outcome) return `${head}throws\n${endGuard(call, ENDS.throws())}`
+  if ("thrown" in outcome) return `${head}throws\n${throwGuard(call, outcome.thrown, mod.functions.find((f) => f.name === row.fn)!.throws, mod)}`
   return `${head}${inWords(outcome.returned)}\n${resultGuard(call, outcome.returned, mod.functions.find((f) => f.name === row.fn)!.result, mod)}`
 }
 
-function guardsFor(mod: TsirModule, rows: readonly Row[], run: (row: Row) => { readonly returned: number } | { readonly threw: true }): string[] {
+function guardsFor(mod: TsirModule, rows: readonly Row[], run: (row: Row) => { readonly returned: number } | { readonly thrown: unknown }): string[] {
   const translation = translate([mod])
   const generic = new Set(mod.functions.filter((f) => {
     const o = translation.declarations.get(f.id as string)
@@ -189,8 +189,12 @@ describe("a default-only switch from source (T-CHK-22)", () => {
     const guards = [
       ...guardsFor(mod, ROWS, nodeRow),
       ...guardsFor(mod, THROWING, (row) => {
-        expect(() => f[row.fn]!(...row.args), row.fn).toThrow()
-        return { threw: true }
+        try {
+          f[row.fn]!(...row.args)
+        } catch (thrown) {
+          return { thrown }
+        }
+        throw new Error(`${row.fn}: Node does not throw`)
       }),
     ]
     expect(guards.length).toBe(ROWS.length + THROWING.length)
@@ -880,13 +884,13 @@ export const nestedClosures = (x: number, y: number): number => {
     const generic = genericOf(mod)
     const thrown = new Set<boolean>()
     const guards = SHAPES.flatMap((fn) => [0, 1, 2, 3].flatMap((x) => [0, 1, 2, 3].map((y) => {
-      let outcome: { readonly returned: unknown } | { readonly threw: true }
+      let outcome: { readonly returned: unknown } | { readonly thrown: unknown }
       try {
         outcome = { returned: exports[fn]!(x, y) }
-      } catch {
-        outcome = { threw: true }
+      } catch (thrown) {
+        outcome = { thrown }
       }
-      thrown.add("threw" in outcome)
+      thrown.add("thrown" in outcome)
       return guardOf({ fn, args: [x, y] }, outcome, generic, mod)
     })))
     expect(thrown).toEqual(new Set([true, false]))

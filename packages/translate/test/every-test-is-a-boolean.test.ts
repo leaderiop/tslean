@@ -9,6 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -34,13 +35,15 @@ const ROWS: readonly Row[] = [
 const sourcesBelow = (root: string, dir = ""): readonly string[] =>
   readdirSync(join(root, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? sourcesBelow(root, join(dir, f.name)) : f.name.endsWith(".ts") ? [join(dir, f.name)] : []))
 
-const THROWS = Symbol("throws")
 const fixture = async (): Promise<TsirModule> => (await recorded(`${DIR}/tsconfig.json`)).program.modules.find((m) => m.path === REL)!
 
-function guard(text: string, name: string, arg: number, node: unknown): string {
+type Outcome = { readonly value: unknown } | { readonly thrown: unknown }
+
+function guard(mod: TsirModule, text: string, name: string, arg: number, node: Outcome): string {
+  const { params, result, throws } = mod.functions.find((f) => f.name === name)!
   const errors = new RegExp(`\\bdef ${name} \\{ε`).test(text) ? "(ε := Empty) " : ""
-  const arm = node === THROWS ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == TsLean.JsString.ofUtf16 ${JSON.stringify(node)}`
-  return `#guard (match (${name} ${errors}(TsLean.JsNum.int (${arg}))).run with ${arm} | _ => false)`
+  const call = `${name} ${errors}${leanTerm(arg, params[0]!.type, mod)}`
+  return "thrown" in node ? throwGuard(call, node.thrown, throws, mod) : resultGuard(call, node.value, result, mod)
 }
 
 describe("every test of the language is a boolean in Lean (T-P6-399)", () => {
@@ -48,21 +51,21 @@ describe("every test of the language is a boolean in Lean (T-P6-399)", () => {
     const mod = await fixture()
     expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (arg: number) => unknown>
-    const answers = ROWS.map(([name, arg]) => {
+    const answers = ROWS.map(([name, arg]): Outcome => {
       try {
-        return node[name]!(arg)
-      } catch {
-        return THROWS
+        return { value: node[name]!(arg) }
+      } catch (thrown) {
+        return { thrown }
       }
     })
-    expect(answers.filter((a) => a === THROWS)).toHaveLength(1)
+    expect(answers.filter((a) => "thrown" in a)).toHaveLength(1)
     const text = moduleText(mod).join("\n")
     const probe = (guards: readonly string[]): string => `${HEADER([mod])}\n${text}\nopen ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
-    const outcome = await lean(probe(ROWS.map(([name, arg], i) => guard(text, name, arg, answers[i]))), { name: "EveryTest", runTimeoutMs: 400000 })
+    const outcome = await lean(probe(ROWS.map(([name, arg], i) => guard(mod, text, name, arg, answers[i]!))), { name: "EveryTest", runTimeoutMs: 400000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
     // The answer for a true value is not the one for a false value: the guards tell them apart.
-    const control = await lean(probe([guard(text, "ofNumber", 0, node["ofNumber"]!(3)), guard(text, "ofNumber", 0, node["ofNumber"]!(2))]), { name: "EveryTestControl", runTimeoutMs: 400000 })
+    const control = await lean(probe([guard(mod, text, "ofNumber", 0, { value: node["ofNumber"]!(3) }), guard(mod, text, "ofNumber", 0, { value: node["ofNumber"]!(2) })]), { name: "EveryTestControl", runTimeoutMs: 400000 })
     expect(control.output.match(/did not evaluate to `true`/g)).toHaveLength(1)
   })
 

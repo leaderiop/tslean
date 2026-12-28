@@ -6,7 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm } from "./support/value-printer.ts"
+import { ENDS, numberTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -18,7 +18,7 @@ const DIR = "packages/translate/test/fixtures/function-stored-in-a-written-list"
 const REL = `${DIR}/input.ts`
 
 type Js = (...args: readonly unknown[]) => unknown
-type Observed = { readonly value: number } | { readonly thrown: true }
+type Observed = { readonly value: number } | { readonly thrown: unknown }
 
 const NUMBERS = [0, 1, 2, 7]
 
@@ -31,14 +31,14 @@ const parameters = (name: string): TsirModule["functions"][number]["params"] => 
 function observe(name: string, n: number): Observed {
   try {
     return { value: js[name]!(...parameters(name).map((p) => (p.type.k === "fn" ? (x: number) => x : n))) as number }
-  } catch {
-    return { thrown: true }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
 function guardFor(name: string, n: number, node: Observed): string {
   const call = [name, ...parameters(name).map((p) => (p.type.k === "fn" ? "(fun n => pure n)" : numberTerm(n)))].join(" ")
-  const arm = "thrown" in node ? `| ${ENDS.throws()}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
+  const arm = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, mod.functions.find((f) => f.name === name)!.throws, mod))}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
   return `#guard (match ((${call} : TsLean.JsResult TsLean.TslValue TsLean.JsNum)).run with ${arm} | _ => false)`
 }
 

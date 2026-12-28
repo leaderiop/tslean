@@ -7,6 +7,7 @@ import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -27,7 +28,6 @@ const REL = `${DIR}/input.ts`
 
 type Slot = "n" | "o" | "l"
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const term = (v: unknown, slot: Slot): string =>
   slot === "n" ? num(v as number) : slot === "l" ? `[${(v as number[]).map(num).join(", ")}]` : v === undefined ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
 

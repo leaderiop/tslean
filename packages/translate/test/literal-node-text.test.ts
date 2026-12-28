@@ -8,6 +8,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { docCommentText, isWellFormedUtf16, jsStringTerm, lineCommentText } from "../src/print.ts"
 import { mangleIdent } from "../src/names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -26,7 +27,6 @@ const INPUT = `${DIR}/input.ts`
 const EFFECT = `${DIR}/effect.ts`
 const CLASSES = `${DIR}/classes.ts`
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : typeof v === "boolean" ? (v ? "true" : "false") : num(v as number))
 
 /** The functions of input.ts, each run at n = 0, 1, 2. */

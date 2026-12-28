@@ -8,6 +8,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DIR, EXTRACTED, REL } from "./support/builder-frames.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -28,7 +29,6 @@ async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly Outcome[
 }
 const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
 
-const num = (k: number): string => `(TsLean.JsNum.int (${Object.is(k, -0) ? 0 : k}))`
 const nums = (xs: readonly number[]): string => `[${xs.map(num).join(", ")}]`
 const numss = (xss: readonly (readonly number[])[]): string => `[${xss.map(nums).join(", ")}]`
 const numsss = (xsss: readonly (readonly (readonly number[])[])[]): string => `[${xsss.map(numss).join(", ")}]`

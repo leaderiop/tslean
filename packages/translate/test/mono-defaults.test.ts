@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, NOT_RUN, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -45,9 +46,6 @@ const ROWS: readonly Row[] = [
   { fn: "usePr", args: [{ v: 1 }], shape: "list" },
   { fn: "useQ", shape: "list" },
 ]
-
-const num = (n: number): string => `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
 
 /** The Lean proposition that `lean` (a term of the wrapper's result type) equals the Node value `node`. */
 function holds(lean: string, node: unknown, shape: Shape): string {

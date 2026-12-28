@@ -7,10 +7,10 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { runConstant } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -64,37 +64,7 @@ interface Emitted {
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "lit":
-      return term(v, typeof v === "string" ? { k: "str" } : { k: "bool" }, e)
-    case "array":
-      return `[${(v as unknown[]).map((item) => term(item, type.elem, e)).join(", ")}]`
-    case "tuple":
-      return `(${type.elems.map((t, i) => term((v as unknown[])[i], t, e)).join(", ")})`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "enum") return term(v, { k: "str" }, e)
-      if (decl?.k === "typeofUnion") return `(.${typeof v} ${term(v, { k: typeof v === "string" ? "str" : "num" }, e)})`
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type, e)}`).join(", ")} }`
-      if (decl?.k === "union") {
-        const variant = decl.variants.find((d) => d.tag === (v as Record<string, unknown>)[decl.tagField])!
-        return `(${ctorName(e.names, decl, variant.tag)} ${term(v, { k: "ref", decl: variant.record }, e)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 const extracted = async () => {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
@@ -136,7 +106,7 @@ describe("a `_tag` test on a union that another field discriminates (T-P6-158)",
     guards.push(`#guard (match ${callOf({ fn: "claimed", args: [{ kind: "y", _tag: "q" }] }, e)}.run with | some (.error (.model .unsupported)) => true | _ => false)`)
     // A call whose result is tested runs first.
     expect(() => exports["called"]!("")).toThrow("empty")
-    guards.push(`#guard (match ${callOf({ fn: "called", args: [""] }, e)}.run with | some (.error (.model _)) => false | some (.error _) => true | _ => false)`)
+    guards.push(throwGuard(callOf({ fn: "called", args: [""] }, e), new Error("empty"), e.mod.functions.find((f) => f.name === "called")!.throws, e.mod))
     const outcome = await lean(probe(e, guards), { name: "TagTestOfAnotherDiscriminantProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

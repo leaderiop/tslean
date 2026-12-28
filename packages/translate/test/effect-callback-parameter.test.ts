@@ -2,12 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { Effect } from "effect"
 import { beforeAll, describe, expect, it } from "vitest"
-import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, numberTerm as num, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -50,26 +50,9 @@ beforeAll(async () => {
 }, 600000)
 const moduleAt = (path: string): TsirModule => modules.find((m) => m.path === path)!
 
-const num = (v: unknown): string => `(TsLean.JsNum.int (${v as number}))`
 
 /** The Lean term of an argument of a case. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num": return num(v)
-    case "undef": return "()"
-    case "array": return `[${(v as Args).map((e) => term(e, type.elem, mod)).join(", ")}]`
-    case "option": return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "union") {
-        const variant = decl.variants.find((w) => w.tag === (v as { readonly _tag: string })._tag)!
-        return `(.${variant.tag as string} ${term(v, { k: "ref", decl: variant.record } as TsirType, mod)})`
-      }
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 /** The Lean pattern and test that a run of the computation gives what Node gives: its success, or a typed failure, a variant of one
  * number. */
@@ -82,7 +65,7 @@ function outcomeOf(computation: Effect.Effect<unknown, unknown>): string {
   }
   // `narrower`: a function, read at two arguments.
   if (typeof value === "function") return `some (.ok f) => (match (f ${num(2)} ${num(3)}).run with | some (.ok r) => decide (r = ${num(value(2, 3))}) | _ => false)`
-  return `some (.ok r) => decide (r = ${typeof value === "string" ? `TsLean.JsString.ofUtf16 ${JSON.stringify(value)}` : num(value)})`
+  return `some (.ok r) => decide (r = ${typeof value === "string" ? stringTerm(value) : num(value)})`
 }
 
 const refusals = (mod: TsirModule): ReadonlyMap<string, { readonly code?: string; readonly detail?: string }> =>

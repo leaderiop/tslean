@@ -11,6 +11,7 @@ import type { Translation } from "../src/translation.ts"
 import { leanType } from "../src/types.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -35,7 +36,6 @@ function programText(modules: readonly TsirModule[], translation: Translation): 
   return `${HEADER(modules)}\n${files.map((file) => file.slice(file.indexOf("namespace "))).join("\n")}`
 }
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const boolOrNum = (v: unknown): string => (typeof v === "boolean" ? `(v == ${v})` : `decide (v = ${num(v as number)})`)
 
 /** The functions of a number, each run on both sides of the `n > 2` the fixture tests. */

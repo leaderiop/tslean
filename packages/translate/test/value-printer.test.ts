@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
-import { ENDS, NotOfItsType, endGuard, inWords, valueGuard, valuePrinter } from "./support/value-printer.ts"
+import { ENDS, NotOfItsType, endGuard, inWords, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-427: the printer of the tests that compare Lean with Node (`support/value-printer.ts`). Two values that the model keeps
  * apart have two terms, which Lean takes for two values; a value that is not of its type has none; and a throw, a failure of
@@ -119,6 +119,28 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     const outcome = await lean(program([...apart, ...ends, refused(endGuard(RUNS.throws, ENDS.throws("e == 2"))), refused(endGuard(RUNS.modelFails, ENDS.modelFails("nonIntegral")))]), { name: "ValuePrinter" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
+  })
+
+  /** Thrown values that the model keeps apart. An `Error` is a name and a message there. */
+  const THROWN = [undefined, 0, 0.5, NaN, Infinity, -Infinity, "", "0", "NaN", "null", "undefined", true, "true", [], [undefined], {}, { a: 1 }, { a: undefined }, new Error("a"), new Error(""), new RangeError("a"), "a"]
+  const wire = (v: unknown): string => JSON.stringify(toJson(valueCodec(typeTable([])).encodeUntyped(v instanceof Error ? { name: v.name, message: v.message } : v))).replace("0.5", "")
+
+  it("Lean tells a thrown value from every other one", { timeout: 900000 }, async () => {
+    const guards = THROWN.flatMap((a, i) => {
+      const run = `((TsLean.TslValue.fromJsonString ${JSON.stringify(wire(a))}).elim (failModel .unsupported) throwJs : JsResult TsLean.TslValue Nat)`
+      return THROWN.map((b, j) => {
+        const guard = endGuard(run, ENDS.throws(thrownTest(b, null)))
+        return i === j ? guard : refused(guard)
+      })
+    })
+    const outcome = await lean(program(guards), { name: "ThrownValues" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("a thrown null, and an Error with a key of its own, have no word: the model has none for them", () => {
+    expect(() => thrownTest(null, null)).toThrow("not a tsl-value/0 value")
+    expect(() => thrownTest(Object.assign(new Error("a"), { code: 1 }), null)).toThrow(NotOfItsType)
   })
 
   it("control: Lean refuses a guard with the other nil", { timeout: 900000 }, async () => {

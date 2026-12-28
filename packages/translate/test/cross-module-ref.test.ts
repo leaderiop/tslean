@@ -11,7 +11,7 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm, optionTerm, scalarTerm } from "./support/value-printer.ts"
+import { ENDS, inWords, numberTerm, optionTerm, scalarTerm, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const prefix = (path: string): string => namespacePrefix(path, DEFAULT_LEAN_ROOT)
@@ -99,14 +99,14 @@ const ROWS: readonly Row[] = [
   { module: CYCLE_B, name: "own", args: [4] },
 ]
 
-async function nodeAnswer(row: Row): Promise<number | "throws"> {
+async function nodeAnswer(row: Row): Promise<{ readonly value: number } | { readonly thrown: unknown }> {
   const exports = (await import(pathToFileURL(join(REPO, row.module)).href)) as Record<string, unknown>
   const value = exports[row.name]
-  if (typeof value !== "function") return value as number
+  if (typeof value !== "function") return { value: value as number }
   try {
-    return (value as (...xs: number[]) => number)(...row.args)
-  } catch {
-    return "throws"
+    return { value: (value as (...xs: number[]) => number)(...row.args) }
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -121,14 +121,14 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
       const qualified = `${prefix(row.module)}.${row.name}`
       const fn = mod.functions.find((f) => f.name === row.name)
       if (fn === undefined) {
-        guards.push(`-- ${row.name} — Node: ${node}\n#guard ${qualified} == ${numberTerm(node as number)}`)
+        guards.push(`-- ${row.name} — Node: ${inWords("thrown" in node ? node.thrown : node.value)}\n#guard ${qualified} == ${numberTerm("value" in node ? node.value : undefined)}`)
         continue
       }
       const outcome = translation.declarations.get(fn.id as string)!
       const generic = outcome.status === "emitted" && outcome.errorType === "generic"
       const call = `(${qualified}${generic ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${numberTerm(a)}`).join("")})`
-      const ok = node === "throws" ? `| ${ENDS.throws()}` : `| some (.ok v) => decide (v = ${numberTerm(node)})`
-      guards.push(`-- ${row.name}(${row.args.join(", ")}) — Node: ${node}\n#guard (match ${call}.run with ${ok} | _ => false)`)
+      const ok = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => decide (v = ${numberTerm(node.value)})`
+      guards.push(`-- ${row.name}(${row.args.join(", ")}) — Node: ${inWords("thrown" in node ? node.thrown : node.value)}\n#guard (match ${call}.run with ${ok} | _ => false)`)
     }
     const a = prefix(A)
     const b = prefix(B)

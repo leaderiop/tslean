@@ -1,11 +1,12 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { valuePrinter, ENDS, thrownTest } from "./support/value-printer.ts"
 
 /** T-P6-322: an update of an owned local beside a `throw`, and inside a `try` with a `catch` or only a `finally`. Every row
  * runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through
@@ -33,25 +34,13 @@ const ROWS: readonly Row[] = [
 /** Functions that only serve another. */
 const HELPERS = ["checked"]
 
-function term(v: unknown, type: TsirType): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUnits #[${(v as string).split("").map((c) => c.charCodeAt(0)).join(", ")}])`
-    case "array":
-      return `[${(v as readonly unknown[]).map((x) => term(x, type.elem)).join(", ")}]`
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = valuePrinter([])
 
-function nodeRun(exports: Record<string, unknown>, [fn, ...args]: Row): { readonly value: unknown } | "throws" {
+function nodeRun(exports: Record<string, unknown>, [fn, ...args]: Row): { readonly value: unknown } | { readonly thrown: unknown } {
   try {
     return { value: (exports[fn] as (...args: readonly unknown[]) => unknown)(...args) }
-  } catch {
-    return "throws"
+  } catch (thrown) {
+    return { thrown }
   }
 }
 
@@ -70,11 +59,11 @@ describe("an update of an owned local beside a throw and inside a try (T-P6-322)
     const guards = ROWS.map((row) => {
       const [name, ...args] = row
       const node = nodeRun(exports, row)
-      seen.add(node === "throws" ? node : "value")
+      seen.add("thrown" in node ? "throws" : "value")
       const fn = mod.functions.find((f) => f.name === name)!
       const err = new RegExp(`^def ${name} \\{ε : Type\\}`, "m").test(text) ? "(ε := Empty) " : ""
-      const expected = node === "throws" ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == ${term(node.value, fn.result)}`
-      return `-- ${name}(${args.map((a) => JSON.stringify(a)).join(", ")}) Node: ${node === "throws" ? node : JSON.stringify(node.value)}\n#guard (match (${name} ${err}${fn.params.map((p, i) => term(args[i], p.type)).join(" ")}).run with ${expected} | _ => false)`
+      const expected = "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result)}`
+      return `-- ${name}(${args.map((a) => JSON.stringify(a)).join(", ")}) Node: ${"thrown" in node ? "throws" : JSON.stringify(node.value)}\n#guard (match (${name} ${err}${fn.params.map((p, i) => term(args[i], p.type)).join(" ")}).run with ${expected} | _ => false)`
     })
     expect(seen).toEqual(new Set(["value", "throws"]))
     const outcome = await lean([HEADER([mod]), text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n"), { name: "BuiltInsThatCannotThrowProbe" })

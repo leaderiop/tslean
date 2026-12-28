@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { encodeFunction } from "../../smt/src/encode.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
-import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -62,35 +63,7 @@ const ROWS: Row[] = [
 type Fn = (...args: unknown[]) => unknown
 
 /** The Lean term of a JavaScript value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num": {
-      const n = v as number
-      if (Number.isNaN(n)) return "TsLean.JsNum.nan"
-      if (n === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-      if (n === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-      if (!Number.isInteger(n)) return "TsLean.JsNum.frac"
-      return `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-    }
-    // Code units, so a lone surrogate half (an astral character indexed by unit) is exact.
-    case "str":
-      return `(TsLean.JsString.ofUnits #[${Array.from({ length: (v as string).length }, (_, k) => (v as string).charCodeAt(k)).join(", ")}])`
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "tuple":
-      return `(${(v as unknown[]).map((x, k) => term(x, type.elems[k]!, mod)).join(", ")})`
-    case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl === undefined || decl.k !== "record") throw new Error(`not a record: ${type.decl}`)
-      const record = v as Record<string, unknown>
-      return `({ ${decl.fields.map((f) => `${f.name} := ${term(record[f.name], f.type, mod)}`).join(", ")} } : ${declName(type.decl, "record")})`
-    }
-    default:
-      throw new Error(`no Lean term at ${type.k}`)
-  }
-}
+const term = (v: unknown, type: TsirType, mod: TsirModule): string => leanTerm(v, type, mod)
 
 const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : (JSON.stringify(v) ?? "undefined"))
 
@@ -100,7 +73,7 @@ function guardFor(row: Row, node: unknown, mod: TsirModule, generic: ReadonlySet
   const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${params.join(" ")})`
   const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}${row.lean === "fractional" ? " (fractional index: Lean fails nonIntegral)" : ""}`
   if (row.lean === "fractional") return `${head}\n#guard (match ${call}.run with | some (.error (.model .nonIntegral)) => true | _ => false)`
-  if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+  if (row.lean === "error") return `${head} (a fraction is no index in the model)\n${endGuard(call, ENDS.modelFails("nonIntegral"))}`
   return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node, fn.result, mod)}) | _ => false)`
 }
 

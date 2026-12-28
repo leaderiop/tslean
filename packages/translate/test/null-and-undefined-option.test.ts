@@ -9,6 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -26,7 +27,6 @@ type Fn = (...args: unknown[]) => unknown
  * `bothSum` is a `string | number | null | undefined`, whose payload is the union of primitives `Sum_StringOrNumber`. */
 type Kind = "plain" | "both" | "bothSum" | "undef" | "null"
 
-const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 function plainTerm(v: unknown): string {
   if (typeof v === "number") return num(v)
   if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`

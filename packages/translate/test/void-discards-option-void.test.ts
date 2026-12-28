@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, ENDS, endGuard, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -26,8 +27,6 @@ const DIR = "packages/translate/test/fixtures/void-discards-option-void"
 const REL = `${DIR}/input.ts`
 
 type Fn = (...args: unknown[]) => unknown
-
-const num = (v: number): string => (Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 
 interface Row {
   readonly fn: string
@@ -149,7 +148,7 @@ describe("a function declared void discards the value of an optional void call (
     // exprPresent 5 throws 5 in Node (the callee ran); asserting it returns 15 is the callee skipped.
     const skipped = `#guard (match (exprPresent ${num(5)}).run with | some (.ok v) => decide (v = ${num(15)}) | _ => false)`
     // loopAbsent 3 returns 4 in Node; asserting a throw is a callee run where there is none.
-    const ranAbsent = `#guard (match (loopAbsent (ε := Empty) ${num(3)}).run with | some (.error _) => true | _ => false)`
+    const ranAbsent = endGuard(`loopAbsent (ε := TsLean.TslValue) ${num(3)}`, ENDS.throws(thrownTest(3, null)))
     for (const wrong of [skipped, ranAbsent]) {
       const result = await lean(program(mod, [wrong]))
       expectRejected(result, FALSE_GUARD, { about: wrong })

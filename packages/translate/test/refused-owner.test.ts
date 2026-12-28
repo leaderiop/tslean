@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { jsStringTerm, lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -34,7 +35,6 @@ const CLASSES = `${DIR}/classes.ts`
 const TAGGED = `${DIR}/tagged.ts`
 const PLAIN = `${DIR}/plain.ts`
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : num(v as number))
 
 async function fixture() {

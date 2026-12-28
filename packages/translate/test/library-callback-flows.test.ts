@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -22,13 +23,6 @@ const REL = `${DIR}/input.ts`
 
 type Fn = (...args: unknown[]) => unknown
 
-function num(v: number): string {
-  expect(Number.isSafeInteger(v)).toBe(true)
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-function str(s: string): string {
-  return `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-}
 const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List TsLean.JsNum)`
 const optStr = (s: string | undefined): string => (s === undefined ? "none" : `(some ${str(s)})`)
 const record = (r: { condition: string; effect: string; note?: string }): string => `{ condition := ${str(r.condition)}, effect := ${str(r.effect)}, note := ${optStr(r.note)} }`

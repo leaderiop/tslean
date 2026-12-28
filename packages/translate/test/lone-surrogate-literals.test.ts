@@ -11,6 +11,7 @@ import { declName } from "../src/lean-names.ts"
 import { mangleIdent } from "../src/names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -30,8 +31,6 @@ const DIR = "packages/translate/test/fixtures/lone-surrogate-literals"
 const REL = `${DIR}/input.ts`
 
 type Slot = "s" | "b" | "n" | "set" | "shape"
-
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 function term(v: unknown, slot: Slot): string {
   switch (slot) {

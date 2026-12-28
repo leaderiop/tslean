@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -48,8 +49,6 @@ interface Outcome {
   readonly because?: string
 }
 const outcomeOf = (mod: TsirModule, name: string, dir = DIR): Outcome => translate([mod]).declarations.get(id(name, dir)) as unknown as Outcome
-
-const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 
 function program(mod: TsirModule, guards: readonly string[], rewrite: (text: string) => string = (t) => t): string {
   const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")

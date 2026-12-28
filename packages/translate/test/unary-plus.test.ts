@@ -5,6 +5,7 @@ import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as units } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -35,8 +36,6 @@ function formsOf(mod: TsirModule, name: string): unknown[] {
   walk(mod.functions.find((f) => f.name === name)!.body)
   return found
 }
-
-const units = (s: string): string => `(JsString.ofUnits #[${Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).join(", ")}])`
 
 /** A JavaScript number as the model's expected `run` (an unsafe integer or a fraction erased to `frac`). */
 function num(v: number): string {

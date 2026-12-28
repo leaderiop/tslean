@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, endGuard, ENDS, numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -73,36 +74,15 @@ const ROWS: Row[] = [
 ]
 
 /** Parameter 1 is `T | undefined` (an `Option` in Lean). */
-const OPTIONAL_ARG = new Set(["chainNeg", "chainZero", "chainStr", "optArr", "optArrAt"])
 /** The result is `T | undefined` (an `Option` in Lean). */
-const OPTIONAL_RESULT = new Set(["at1", "last", "strAt", "strLast", "nanLit", "strNanLit", "chainNeg", "chainZero", "chainStr", "optArr", "optArrAt", "computed"])
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-  if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-
-function term(v: unknown): string {
-  if (v === undefined) return "none"
-  if (typeof v === "number") return num(v)
-  // Code units, so a lone surrogate half (an astral character indexed by unit) is exact.
-  if (typeof v === "string") return `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
-  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-  if (typeof v === "object" && v !== null) return `{ ${Object.entries(v).map(([k, f]) => `${k} := ${term(f)}`).join(", ")} }`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
-
-function guardFor(row: Row, node: unknown): string {
-  const first = OPTIONAL_ARG.has(row.fn) ? (row.arg === undefined ? "none" : `(some ${term(row.arg)})`) : term(row.arg)
-  const call = `(${row.fn} (ε := Empty) ${first}${row.x === undefined ? "" : ` ${num(row.x)}`})`
+function guardFor(row: Row, node: unknown, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn} (ε := Empty) ${leanTerm(row.arg, fn.params[0]!.type, mod)}${row.x === undefined ? "" : ` ${num(row.x)}`})`
   const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : (JSON.stringify(v) ?? "undefined"))
   const head = `-- ${row.fn}(${shown(row.arg)}${row.x === undefined ? "" : `, ${shown(row.x)}`}) — Node: ${shown(node)}`
-  if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  const expected = OPTIONAL_RESULT.has(row.fn) ? (node === undefined ? "none" : `(some ${term(node)})`) : term(node)
-  return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
+  if (row.lean === "error") return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
+  return `${head}\n${resultGuard(call, node, fn.result, mod)}`
 }
 
 /** `refused`: the declarations of the fixture the front end refuses, with the code each carries; every other one is extracted. */
@@ -118,7 +98,7 @@ async function fixture(dir: string, refused: Readonly<Record<string, string>> = 
 async function probe(dir: string, rows: readonly Row[], refused: Readonly<Record<string, string>> = {}): Promise<{ readonly emitted: string; readonly result: { readonly output: string; readonly status: number | null } }> {
   const { mod, rel } = await fixture(dir, refused)
   const exports = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, Fn>
-  const guards = rows.map((row) => guardFor(row, (exports[row.fn] as Fn)(row.arg, row.x)))
+  const guards = rows.map((row) => guardFor(row, (exports[row.fn] as Fn)(row.arg, row.x), mod))
   const emitted = moduleText(mod).join("\n")
   return { emitted, result: await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(rel)}\n${guards.join("\n")}\n`) }
 }

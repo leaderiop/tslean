@@ -1,13 +1,14 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -37,12 +38,7 @@ const ROWS: readonly Row[] = [
 ]
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType): string {
-  if (type.k === "num") return `(TsLean.JsNum.int (${v as number}))`
-  if (type.k === "bool") return String(v)
-  if (type.k === "undef" || type.k === "void") return "()"
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = valuePrinter([])
 
 /** Every call in `node`, its arguments writable. */
 function callsIn(node: unknown): readonly { readonly args: unknown[] }[] {

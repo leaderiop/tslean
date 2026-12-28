@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard, endGuard, ENDS } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -19,8 +20,6 @@ const recorded = recordings(import.meta.url)
 const REL = "packages/front/test/fixtures/flag-dependent-types/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/flag-dependent-types/tsconfig.json"
 
-type Kind = "num" | "bool" | "str" | "optNum" | "optStr" | "numArr" | "strArr" | "P"
-
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
@@ -28,25 +27,10 @@ interface Row {
   readonly lean?: "error"
 }
 
-interface Signature {
-  readonly params: readonly Kind[]
-  readonly result: Kind
-}
-
-const SIGNATURES: Readonly<Record<string, Signature>> = {
-  returnsOption: { params: ["numArr", "num"], result: "optNum" },
-  nullish: { params: ["numArr", "num"], result: "num" },
-  nullishParen: { params: ["numArr", "num"], result: "num" },
-  optionalArgument: { params: ["numArr", "num"], result: "num" },
-  isUndefined: { params: ["numArr", "num"], result: "bool" },
-  notEqual: { params: ["numArr", "num", "num"], result: "bool" },
-  nonNull: { params: ["numArr", "num"], result: "num" },
-  annotatedLocal: { params: ["numArr", "num"], result: "optNum" },
-  strOption: { params: ["str", "num"], result: "optStr" },
-  comparesElement: { params: ["strArr", "str"], result: "bool" },
-  valueRead: { params: ["P"], result: "bool" },
-  spreadUpdate: { params: ["P"], result: "P" },
-}
+/** The functions that have rows. */
+const FUNCTIONS = `
+  returnsOption nullish nullishParen optionalArgument isUndefined notEqual nonNull annotatedLocal strOption comparesElement valueRead spreadUpdate
+`.trim().split(/\s+/)
 
 /** Refused with both flags off (the front end's matrix in packages/front/test/flag-dependent-types.test.ts is the full one). */
 const REFUSED: Readonly<Record<string, string>> = {
@@ -90,51 +74,13 @@ const ROWS: Row[] = [
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
-  if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-
-/** Code units, so a lone surrogate half (an astral character indexed by unit) is exact. */
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
-
-function term(kind: Kind, v: unknown): string {
-  switch (kind) {
-    case "num":
-      return num(v as number)
-    case "bool":
-      return String(v as boolean)
-    case "str":
-      return str(v as string)
-    case "optNum":
-      return v === undefined ? "none" : `(some ${num(v as number)})`
-    case "optStr":
-      return v === undefined ? "none" : `(some ${str(v as string)})`
-    case "numArr":
-      return `[${(v as number[]).map(num).join(", ")}]`
-    case "strArr":
-      return `([${(v as string[]).map(str).join(", ")}] : List TsLean.JsString)`
-    case "P": {
-      const p = v as { a?: number; b: number }
-      return `({ a := ${term("optNum", p.a)}, b := ${num(p.b)} } : Record_P)`
-    }
-  }
-}
-
-function guardFor(row: Row, node: unknown): string {
-  const signature = SIGNATURES[row.fn] as Signature
-  const call = `(${row.fn} (ε := Empty) ${row.args.map((arg, k) => term(signature.params[k] as Kind, arg)).join(" ")})`
+function guardFor(row: Row, node: unknown, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `(${row.fn} (ε := Empty) ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")})`
   const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : (JSON.stringify(v) ?? "undefined"))
   const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}`
-  if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  if (signature.result === "P") {
-    const p = node as { a?: number; b: number }
-    return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v.a = ${term("optNum", p.a)} ∧ v.b = ${num(p.b)}) | _ => false)`
-  }
-  return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(signature.result, node)}) | _ => false)`
+  if (row.lean === "error") return `${head} (the ASSUMED assertion is violated)\n${endGuard(call, ENDS.modelFails())}`
+  return `${head}\n${resultGuard(call, node, fn.result, mod)}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: ReadonlyMap<string, readonly string[]> }> {
@@ -146,7 +92,7 @@ async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: 
   }
   const whole = program.modules.find((m) => m.path === REL) as TsirModule
   // The rows' functions only: `keysOfRequired` calls an `Object.keys` external the probe header does not declare.
-  const keep = new Set([...Object.keys(SIGNATURES), "take"].map((name) => `v:${REL}#${name}`))
+  const keep = new Set([...FUNCTIONS, "take"].map((name) => `v:${REL}#${name}`))
   return { mod: { ...whole, functions: whole.functions.filter((f) => keep.has(f.id)), externals: [] }, codes }
 }
 
@@ -154,7 +100,7 @@ describe("clause (e) with both flags off: the kept declarations agree with Node 
   it("the fixture runs with both flags off; the refused declarations carry their codes, the rows' declarations are extracted", async () => {
     const { codes } = await extracted()
     for (const [fn, code] of Object.entries(REFUSED)) expect(codes.get(fn), fn).toContain(code)
-    for (const fn of Object.keys(SIGNATURES)) expect(codes.get(fn), fn).toEqual([])
+    for (const fn of FUNCTIONS) expect(codes.get(fn), fn).toEqual([])
   })
 
   it("Node really yields `undefined` out of range and keeps an explicit `undefined` key (the cases the rows exercise)", async () => {
@@ -168,7 +114,7 @@ describe("clause (e) with both flags off: the kept declarations agree with Node 
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: unknown[]) => unknown>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (...args: unknown[]) => unknown)(...row.args)))
+    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (...args: unknown[]) => unknown)(...row.args), mod))
     const emitted = moduleText(mod).join("\n")
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "FlagDependentTypesProbe" })
     expect(result.output).not.toContain("error")

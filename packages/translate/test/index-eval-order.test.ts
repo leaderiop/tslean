@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -63,8 +64,6 @@ const ROWS: Row[] = [
   ...[undefined, [[1, 2], [3, 4]]].flatMap((container) => combos(3).map((fail) => ({ fn: "nestedChain", container, idx: [1, 0], fail }))),
   ...combos(3).map((fail) => ({ fn: "nestedChain", container: [[1, 2], [3, 4]], idx: [5, 0], fail })),
 ]
-
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 function term(v: unknown): string {
   if (v === undefined) return "none"

@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,22 +23,6 @@ const REL = `${DIR}/input.ts`
 interface O { readonly a: string; readonly n: number; readonly xs: readonly string[]; readonly p: { readonly z: string; readonly w?: string } }
 type Scalar = string | number | boolean
 type Value = Scalar | null | undefined | O | { readonly t: Scalar }
-
-const scalar = (value: Scalar): string =>
-  typeof value === "boolean" ? String(value)
-  : typeof value === "number" ? (Number.isNaN(value) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int ${value})`)
-  : `(TsLean.JsString.ofUtf16 ${JSON.stringify(value)})`
-const inUnion = (value: Scalar): string => `(.${typeof value} ${scalar(value)})`
-
-/** The Lean term of an argument: every scalar parameter is a `Text`, every object parameter an option of one. */
-function term(value: Value, nilable: boolean): string {
-  if (value === null || value === undefined) return !nilable ? "none" : value === null ? ".null" : ".undef"
-  if (typeof value !== "object") return inUnion(value)
-  const record =
-    "t" in value ? `{ t := ${inUnion(value.t)} }`
-    : `{ a := ${scalar(value.a)}, n := ${scalar(value.n)}, xs := [${value.xs.map(scalar).join(", ")}], p := { z := ${scalar(value.p.z)}, w := ${value.p.w === undefined ? "none" : `some ${scalar(value.p.w)}`} } }`
-  return `(${nilable ? ".val" : "some"} ${record})`
-}
 
 const O_VALUES: readonly O[] = [
   { a: "", n: 0, xs: [], p: { z: "" } },
@@ -84,8 +69,10 @@ async function fixture(): Promise<TsirModule> {
 }
 
 /** `#guard` that the call of `fn` gives `expected`. */
-const guard = (fn: string, args: readonly Value[], expected: number | boolean): string =>
-  `#guard (match (${fn} (ε := Empty) ${args.map((a) => term(a, fn === "bothNils")).join(" ")}).run with | some (.ok v) => decide (v = ${scalar(expected)}) | _ => false)`
+const guard = (mod: TsirModule, fn: string, args: readonly Value[], expected: number | boolean): string => {
+  const { params, result } = mod.functions.find((f) => f.name === fn)!
+  return resultGuard(`${fn} (ε := Empty) ${args.map((a, i) => leanTerm(a, params[i]!.type, mod)).join(" ")}`, expected, result, mod)
+}
 
 describe("the test of a union value that holds an optional chain builds in Lean (T-P6-187)", () => {
   it("every function is emitted, and a union's truthiness is an applied match", async () => {
@@ -110,7 +97,7 @@ describe("the test of a union value that holds an optional chain builds in Lean 
       const answers = rows.map((args) => exports[fn]!(...args))
       // Both answers of the test are observed, so no row set passes on a constant.
       expect({ fn, varies: new Set(answers).size > 1 }).toEqual({ fn, varies: true })
-      return rows.map((args, i) => guard(fn, args, answers[i]!))
+      return rows.map((args, i) => guard(mod, fn, args, answers[i]!))
     })
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
@@ -120,7 +107,7 @@ describe("the test of a union value that holds an optional chain builds in Lean 
   it("control: a guard that contradicts Node is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await fixture()
     // `c1({ a: "x", … }, 0)` is 0 in Node.
-    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}\n${guard("c1", [O_VALUES[1]!, 0], 1)}\n`)
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}\n${guard(mod, "c1", [O_VALUES[1]!, 0], 1)}\n`)
     expect(result.output).toContain("did not evaluate to `true`")
     expectRejected(result, FALSE_GUARD)
   })

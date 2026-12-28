@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -51,8 +52,6 @@ async function nodeLoad(dir: string, file = "input.ts"): Promise<{ readonly stat
   const run = cp.spawnSync(proc.execPath, ["--experimental-strip-types", "--no-warnings", "-e", `import(${JSON.stringify(pathToFileURL(join(REPO, DIR, dir, file)).href)}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3) })`], { encoding: "utf8", cwd: REPO })
   return { status: run.status, stderr: run.stderr }
 }
-
-const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 
 function program(mod: TsirModule, guards: readonly string[]): string {
   const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")

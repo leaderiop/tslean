@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -22,8 +23,6 @@ async function extracted(): Promise<{ readonly mod: TsirModule; readonly diagnos
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, diagnostics: program.diagnostics, outcomes: new Map(outcomes.map((o) => [o.decl, o as never])) }
 }
-
-const num = (v: number): string => (Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 
 /** A row: the export, its argument, and what the front end does with it (refused with a code at a line, or emitted). */
 type Row = { readonly name: string; readonly arg?: number } & ({ readonly refused: string; readonly line: number } | { readonly refused?: undefined })

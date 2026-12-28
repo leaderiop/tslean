@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -13,9 +14,6 @@ const recorded = recordings(import.meta.url)
  * where the library's type stands beside a nil of the program (`OS | undefined`: `undefined` is not `Option.none()`). */
 
 const INPUT = "packages/translate/test/fixtures/effect-type-alias/input.ts"
-
-const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
-const num = (n: number): string => `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
 
 /** A value of the program and the Lean term it is. */
 interface Arg {

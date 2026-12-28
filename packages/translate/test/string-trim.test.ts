@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm as units, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -58,7 +59,6 @@ const ROWS: readonly Row[] = [
   { fn: "nonEmpty", args: [" x "] },
 ]
 
-const units = (s: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
 const shown = (v: unknown): string => (v === undefined ? "undefined" : JSON.stringify(v).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`))
 
 async function fixture(): Promise<TsirModule> {
@@ -117,7 +117,7 @@ describe("`trim`, `trimStart` and `trimEnd` are their own rows, in the real Lean
     const guards = ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), mod))
     // A blank text throws in both.
     expect(() => exports.nonEmpty!(" ﻿")).toThrow("blank (2)")
-    guards.push(`#guard (match (nonEmpty ${units(" ﻿")}).run with | some (.error (.thrown _)) => true | _ => false)`)
+    guards.push(throwGuard(`nonEmpty ${units(" \ufeff")}`, new Error("blank (2)"), mod.functions.find((f) => f.name === "nonEmpty")!.throws, mod))
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name: "StringTrimProbe" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

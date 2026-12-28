@@ -5,10 +5,10 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -48,37 +48,13 @@ const ROWS: readonly Row[] = [
   { fn: "returned", args: [] },
 ]
 
-const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, k) => v.charCodeAt(k)).join(", ")}])`
-
 interface Emitted {
   readonly mod: TsirModule
   readonly names: LeanNames
 }
 
 /** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  if (type.k === "option") {
-    if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-    return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-  }
-  const decl = type.k === "ref" ? e.mod.types.find((t) => t.id === type.decl) : undefined
-  if (decl?.k === "alias") return term(v, decl.target, e)
-  if (decl?.k === "record") {
-    const fields = decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type, e)}`)
-    return `({ ${fields.join(", ")} } : ${e.names.ref(decl.id, "record")})`
-  }
-  if (decl?.k === "typeofUnion") {
-    const tag = typeof v === "object" ? "record" : (typeof v as "string" | "number" | "boolean")
-    const record = decl.members.at(-1)!
-    return `(${typeofCtorName(e.names, decl, tag)} ${term(v, tag === "record" ? record : { k: "lit", value: v as string }, e)})`
-  }
-  if (type.k === "tuple") return `(${type.elems.map((x, i) => term((v as readonly unknown[])[i], x, e)).join(", ")})`
-  if (type.k === "array") return `[${(v as readonly unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-  if (typeof v === "string") return str(v)
-  if (typeof v === "number") return `(TsLean.JsNum.int ${v})`
-  if (typeof v === "boolean") return String(v)
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
+const term = (v: unknown, type: TsirType, e: Emitted): string => leanTerm(v, type, e.mod)
 
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
@@ -115,7 +91,7 @@ describe("the `in` operator on records with no tag agrees with Node in the real 
   it("a wrong narrowing is a model failure, never a value: the empty record, which the union does not have", { timeout: 900000 }, async () => {
     const e = await fixture()
     const fn = e.mod.functions.find((f) => f.name === "either")!
-    const guard = `#guard (match (either (ε := Empty) ${term({}, fn.params[0]!.type, e)}).run with | some (.ok _) => false | _ => true)`
+    const guard = endGuard(`either (ε := Empty) ${term({}, fn.params[0]!.type, e)}`, ENDS.modelFails())
     const outcome = await lean(probe(e, [guard]), { name: "UntaggedPresenceTestFailure" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
