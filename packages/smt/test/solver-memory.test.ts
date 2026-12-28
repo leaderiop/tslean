@@ -87,6 +87,27 @@ describe("the memory of the solver does not grow with the number of checks (T-P6
     expect(answers(sequence)).toEqual({ said: ["unknown out of memory", "sat", "unsat", "sat"], instances: 2 })
   }, 120_000)
 
+  it.each([
+    // 20,000 constants take more than 30 MB, and `rlimit` then ends the search.
+    ["ends for another reason names that one, not the memory", `[await runCheck(many + "(set-option :rlimit 3000)(set-option :memory_high_watermark_mb 30)" + hard)]`, ["unknown no reason"]],
+    ["follows a script that took the memory and was refused does not name it", `[await runCheck(many + "(assert (undeclared 1))").catch((e) => ({ status: /undeclared/.test(e.message) ? "refused" : e.message })), await runCheck("(set-option :rlimit 3000)(set-option :memory_high_watermark_mb 30)" + hard)]`, ["refused no reason", "unknown no reason"]],
+  ])("a search that %s", (_, checks, said) => {
+    expect(inOwnProcess(`
+      const many = Array.from({ length: 20000 }, (_, i) => \`(declare-const q\${i} Int)(assert (> q\${i} \${i}))\`).join("")
+      const hard = "(declare-const a Int)(declare-const b Int)(declare-const c Int)(assert (> a 0))(assert (> b 0))(assert (> c 0))(assert (= (+ (* a a a) (* b b b)) (* c c c)))"
+      const all = ${checks}
+      console.log(JSON.stringify(all.map(({ status, reason }) => \`\${status} \${reason ?? "no reason"}\`)))`)).toEqual(said)
+  }, 120_000)
+
+  it("a script that is refused after it took all the memory a check may take: the next check goes to a fresh program", () => {
+    expect(inOwnProcess(`
+      const start = WebAssembly.instantiate
+      let instances = 0
+      WebAssembly.instantiate = (...given) => { instances++; return start(...given) }
+      await runCheck("(set-option :memory_high_watermark_mb 30)" + Array.from({ length: 20000 }, (_, i) => \`(declare-const q\${i} Int)(assert (> q\${i} \${i}))\`).join("") + "(assert (undeclared 1))").catch(() => {})
+      console.log(JSON.stringify([(await runCheck("(assert true)")).status, instances]))`)).toEqual(["sat", 2])
+  }, 120_000)
+
   it("a search that runs out of time below the limit does not name the memory", () => {
     const cubes = "\"(declare-const a Int)(declare-const b Int)(declare-const c Int)(assert (> a 0))(assert (> b 0))(assert (> c 0))(assert (= (+ (* a a a) (* b b b)) (* c c c)))\""
     expect(inOwnProcess(`
