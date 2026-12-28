@@ -8,8 +8,9 @@ import { builtTypeAt, contextualType } from "./demanded-type.ts"
 import { emptyFromEntriesTupleType, fromEntriesLiteralType } from "./from-entries.ts"
 import { iterableListType, landedListType, landsIf, unknownListType } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
-import { ctxSpan, isDiagnostic, refuseType } from "./lowered.ts"
+import { ctxSpan, isDiagnostic, refuseType, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
+import { useOf } from "./syntax.ts"
 import { presentType, typeofUnionDeclOf } from "./type-facts.ts"
 import { widerRecordClassValue } from "./wider-record.ts"
 
@@ -37,7 +38,7 @@ export function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   const landed = unknownListType(ctx, node) ?? landedListType(ctx, node, items)
   if (landed !== undefined) return landsIf(true, { k: "array", items, type: landed, span: ctxSpan(ctx, node) })
   const listContext = (context: TsirType | undefined): TsirType | undefined => literalListContext(ctx, context ?? iterableListType(ctx, node))
-  const typed = builtTypeAt(ctx, node, listContext)
+  const typed = spreadListType(ctx, node) ?? builtTypeAt(ctx, node, listContext)
   // `[]` is typed `never[]`, which has no TSIR type: the element type is
   // the one the context demands (`const s: State = { xs: [] }`). Under an
   // optional or nullable context the literal is typed by what it IS, the
@@ -47,6 +48,15 @@ export function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   const type = "type" in typed ? typed.type : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return landsIf(contextual !== undefined, { k: "array", items, type, span: ctxSpan(ctx, node) })
+}
+
+/** The type of a literal that the checker types as a tuple where a spread takes it, as in `f(...[a, b])`: the list that its place demands
+ * (T-P6-426). A literal that is a list for the checker has its type by the common rule, which knows a `satisfies`. */
+function spreadListType(ctx: LowerContext, node: Node): { readonly type: TsirType } | undefined {
+  const typed = typeAt(ctx, node)
+  if (!("type" in typed) || typed.type.k !== "tuple" || useOf(ctx, node).parent?.kind !== SyntaxKind.SpreadElement) return undefined
+  const place = contextualType(ctx, node)
+  return place === undefined ? undefined : { type: place }
 }
 
 /** The type an array literal without a checker type takes from its mapped

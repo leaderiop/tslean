@@ -149,6 +149,7 @@
   {"tsconfig":"packages/translate/test/fixtures/omitted-optional-argument/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/omitted-undefined-argument/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/open-function-types/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/operand-of-a-spread/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/option-eq/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/option-truthiness-if/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/optional-chain-calls/tsconfig.json"},

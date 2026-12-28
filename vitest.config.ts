@@ -387,6 +387,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/types-of-a-module-cycle.test.ts",
   "packages/translate/test/object-in-a-constraint.test.ts",
   "packages/translate/test/empty-list-as-an-argument.test.ts",
+  "packages/translate/test/operand-of-a-spread.test.ts",
   "packages/translate/test/map-of-converted-values.test.ts",
   "packages/translate/test/empty-list-at-a-union.test.ts",
   "packages/translate/test/empty-list-below-an-operator.test.ts",

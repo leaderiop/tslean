@@ -1,4 +1,4 @@
-import { isUnknownType, unaliased } from "@ts-lean/tsir"
+import { baseTypeOf, isUnknownType, iteratedElementOf, unaliased } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { thrownErrName } from "../backward-mode.ts"
@@ -24,7 +24,7 @@ import { testedCarrier } from "./fallible.ts"
 import { emitField } from "./field.ts"
 import { heldNilLands, ofHeldKind, refuseField } from "./held.ts"
 import { emitIndex } from "./index-read.ts"
-import { setValues } from "./iteration.ts"
+import { iteratedList } from "./iteration.ts"
 import { emitLambda } from "./lambda.ts"
 import { landingClaims } from "./landing.ts"
 import { emitLibCall } from "./lib-call.ts"
@@ -108,9 +108,11 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     if (asStored) return read
     const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
     const value = own.rebuild !== undefined ? own.rebuild(held) : asserted === undefined ? held : claimedRead({ ...expr, type: asserted }, held, presentType(own.type, ctx), ctx)
-    const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
+    // A spread item is the list of what its iterable gives; a list is that already.
+    const iterable = override.listed === true ? baseTypeOf(expr.type, declsOf(ctx)) : undefined
+    const elem = iterable === undefined || iterable.k === "array" ? undefined : iteratedElementOf(iterable, declsOf(ctx))
     const from: TsirType = elem === undefined ? (asserted ?? own.type) : { k: "array", elem, readonly: true }
-    const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
+    const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(iteratedList(arg(value.doc), iterable!)) }
     const typed = override.read === true ? typedFunctions(expr, emitted, ctx) : emitted
     if (site === undefined || converts === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
     const to = landing ?? site.to

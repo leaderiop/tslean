@@ -1,4 +1,4 @@
-import { allFields, alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, pushAll, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { allFields, alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -1146,6 +1146,14 @@ function undeclaredField(source: RecordTypeDecl, target: RecordTypeDecl): string
   return source.fields.find((own) => own.optional && slots.some((slot) => slot.name === own.name && (target.exact || !slot.optional)))?.name
 }
 
+/** The type `from` of a value at a place of type `to`: the list of what it gives where a spread puts it into a list (`[...m]`,
+ * T-P6-426). A Set, a Map or a text gets to a list in no other way. */
+function listedAt(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType {
+  if (unaliased(to, decls).k !== "array") return from
+  const elem = iteratedElementOf(from, decls)
+  return elem === undefined ? from : { k: "array", elem, readonly: true }
+}
+
 /** Can the key of `field` be there and hold `undefined` or `null`? An optional field says no more than that it can: the TSIR
  * has one field for `f?: T` under `exactOptionalPropertyTypes`, which excludes it, and for every other optional field. */
 function mayHoldNil(field: { readonly type: TsirType; readonly optional: boolean }, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
@@ -1709,15 +1717,15 @@ export function analyzeExactness(
     for (const site of sitesOf(decl)) {
       // The left operand of `??` and `||` lands with a value: its absences choose the other operand.
       const left = site.choosing === true
-      const given = left ? presentPart(site.value.type, decls) : site.value.type
-      const found = left && NIL_KINDS.has(given.k) ? undefined : nonRecordFlow(given, site.to, decls, originsOf(site.value, decls))
+      const from = listedAt(left ? presentPart(site.value.type, decls) : site.value.type, site.to, decls)
+      const found = left && NIL_KINDS.has(from.k) ? undefined : nonRecordFlow(from, site.to, decls, originsOf(site.value, decls))
       if (found !== undefined) {
         const at = found.path === "" ? "" : ` at \`${found.path}\``
         report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: ${flowReason(found.kind)} and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)
       }
-      const missing = missingOnWidening(site.value.type, site.to, decls)
+      const missing = missingOnWidening(from, site.to, decls)
       if (missing === undefined) continue
-      const inherited = inheritedOnWidening(site.value.type, site.to, decls)
+      const inherited = inheritedOnWidening(from, site.to, decls)
       if (inherited !== undefined) {
         report(`widening of ${describeValue(site.value)} to ${describeType(site.to, decls)} reads \`${inherited}\`, which the record of the value's class does not hold: a method or a get accessor of the class supplies it from the prototype (spec 007 R-Exact, T-P6-141)`)
         continue

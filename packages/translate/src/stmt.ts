@@ -1,10 +1,10 @@
-import { UNKNOWN_TYPE, baseTypeOf, exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, exprParts, iteratedElementOf, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect-types.ts"
 import type { LeanDoc, LeanTest } from "./leandoc.ts"
 import { decided, leanDo, paren, raw } from "./leandoc.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
-import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { localWriteOf } from "./builders.ts"
 import { isNilType, isOptionType, isUnitType } from "./types.ts"
@@ -1361,7 +1361,7 @@ function iteratesOpen(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Dec
 function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const iterable = iterableList(stmt.iterable, ctx, iteratesOpen(stmt, ctx, flow))
   const name = ctx.lean.local(String(stmt.binding))
-  const elem = iterableElem(baseTypeOf(stmt.iterable.type, declsOf(ctx)))
+  const elem = iteratedElementOf(stmt.iterable.type, declsOf(ctx))
   if (elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).

@@ -40,8 +40,8 @@ export interface ConversionOverride {
    * the checker narrowed stays the option of the declared union, at {@link heldType} (T-P6-97). A read narrowed to a nil is
    * still checked ({@link narrowedPayload}): the consumer answers for the nil from the type (T-P6-191). */
   readonly held?: boolean
-  /** The operand is the spread item of an array literal: a set lands as the array of its values in insertion order, and
-   * those are converted to the elements of the literal (`[...s, null]` holds options, T-P6-153). */
+  /** The operand is the spread item of an array literal: a set, a map or a string lands as the array of what it gives when it is
+   * iterated, and those are converted to the elements of the literal (`[...s, null]` holds options, T-P6-153, T-P6-426). */
   readonly listed?: boolean
   /** `false`: the value lands nowhere, and its consumer answers for what it takes of it. It reads one field, or the fields a spread
    * needs, from the record the value is stored as, and checks each itself ({@link storedReceiver}, {@link checkedTags}); or it is a `&&`,

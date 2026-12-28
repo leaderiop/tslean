@@ -44,9 +44,6 @@ export function mapEntriesCall(m: Map<string, number>): number {
   for (const e of m.entries()) total += e[1]
   return total
 }
-export function mapSpread(m: Map<string, number>): number {
-  return [...m].length
-}
 export function mapArrayFrom(m: Map<string, number>): number {
   return Array.from(m).length
 }

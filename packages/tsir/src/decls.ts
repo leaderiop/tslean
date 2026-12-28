@@ -139,6 +139,15 @@ export function baseTypeOf(type: TsirType, decls: DeclTable): TsirType {
   return typeof own.value === "string" ? { k: "str" } : typeof own.value === "number" ? { k: "num" } : { k: "bool" }
 }
 
+/** The type of what an iteration of a value of `type` gives (`for…of`, a spread): the element of an array or a set, the pair
+ *  `[key, value]` of a map, a string of a string's code points. `undefined` for any other value. */
+export function iteratedElementOf(type: TsirType, decls: DeclTable): TsirType | undefined {
+  const base = baseTypeOf(type, decls)
+  if (base.k === "array" || base.k === "set") return base.elem
+  if (base.k === "map") return { k: "tuple", elems: [base.key, base.value], readonly: false }
+  return base.k === "str" ? base : undefined
+}
+
 /** The type of an element of `receiver` read by its index, an option of a receiver looked through (`xs?.[i]`): an array's
  *  element, a string's one-unit string (a `string`, whatever literal the receiver is); undefined for any other receiver. */
 export function indexedElementOf(receiver: TsirType, decls: DeclTable): TsirType | undefined {

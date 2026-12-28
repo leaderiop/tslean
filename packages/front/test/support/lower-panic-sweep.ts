@@ -178,6 +178,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "callback-place" },
   // T-P6-407: a `let` that is written again, by its name and by a shorthand of a pattern, so a lost read never gives it a known value.
   { fixture: "panic-written-values" },
+  // T-P6-426: spreads whose operand takes its type from the place, so a lost read of the holder or of the rest parameter types none.
+  { fixture: "operand-of-a-spread" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -591,7 +593,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic": ["symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "signatureOfDeclaration", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "libraryTypeName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType", "admitsUndefined", "symbolsAt"],
   "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf", "shorthandValueSymbol"],
   "panic-packages": ["symbolAt", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "libraryTypeName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText"],
-  "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "tupleElements", "primaryDeclaration"],
+  "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "primaryDeclaration"],
   "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "libraryTypeName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
   "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "sourceFileOf", "get returnType [as returnType]", "parentOf", "typeText", "intersectionParts", "callSignatures", "isAssignable"],
@@ -626,6 +628,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "other-modules": ["symbolAt", "typeSymbol"],
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
   "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
+  "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

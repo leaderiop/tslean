@@ -27,15 +27,6 @@ export function iteratedList(value: string, type: TsirType): string {
   return type.k === "set" ? setValues(value, type.elem) : type.k === "str" ? codePoints(value) : type.k === "map" ? mapEntries(value, type.key) : value
 }
 
-/** The element type of a `for…of` over `type`, a {@link baseTypeOf} (see {@link iterableList}): a string's code point is a string, a map's
- * entry the pair `[key, value]` (a Lean product); `undefined` for an iterable without an emission. */
-export function iterableElem(type: TsirType): TsirType | undefined {
-  if (type.k === "array" || type.k === "set") return type.elem
-  if (type.k === "str") return { k: "str" }
-  if (type.k === "map") return { k: "tuple", elems: [type.key, type.value], readonly: false }
-  return undefined
-}
-
 /** A string's code points (ECMA-262 §22.1.5.1, `%StringIteratorPrototype%.next`, through §11.1.4 CodePointAt) as a
  * `List JsString`: a high surrogate (0xD800–0xDBFF) followed by a low one (0xDC00–0xDFFF) is one element of two code
  * units, every other code unit (a lone surrogate included) an element of its own. The right fold pairs a unit with

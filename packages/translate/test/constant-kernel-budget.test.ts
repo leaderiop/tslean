@@ -434,6 +434,12 @@ describe("the steps a run counts", () => {
     expect(work(size("ab", "ac", "b"))).toBe(built(3) + 3 * E + 5 * BYTE_COST + 3 * TEXT_KEY_COST + KEY_COST)
     expect(work(size("ab", "c", "ab"))).toBe(built(3) + 2 * E + 5 * BYTE_COST + 2 * TEXT_KEY_COST + 2 * TEXT_KEY_COST + 2 * KEY_COST)
   })
+  it("[...m] and [...s]: the keys of the collection, which is built whole", () => {
+    const [map, set] = [libCall("Map.new:entries", null, pairs("ab", "ac", "b")), libCall("Set.new:array", null, arrayOf(lit("ab"), lit("ac"), lit("b")))]
+    const keys = 5 * BYTE_COST + 3 * TEXT_KEY_COST + KEY_COST
+    expect(work(spreadItems({ spread: map }))).toBe(2 * N + B + pairList(3) + keys)
+    expect(work(spreadItems({ spread: set }))).toBe(2 * N + B + list(3) + keys)
+  })
   it("an object: a key told from an index, two where it is one, and more where it is out of place", () => {
     const made = (...keys: readonly string[]): TsirExpr => ({ ...libCall("Object.fromEntries:record", null, pairs(...keys)), type: PLAIN }) as TsirExpr
     const built = (n: number): number => N + B + pairList(n)

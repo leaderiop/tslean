@@ -114,10 +114,11 @@ describe("records, spreads and arrays", () => {
     expect(outcome(merge({ k: "when", test: lit(0), then: [props({ c: lit(3) })], else: [props({ d: lit(4) })] }, props({ e: lit(5) })))).toBe("{d: 4, e: 5}")
     expect(outcome(merge({ k: "spread", value: lit(1) }))).toBe("undecided: a spread of a value that is not a record")
   })
-  it("an array literal spreads arrays and sets in order and refuses any other spread", () => {
+  it("an array literal spreads arrays, sets and the entries of maps in order and refuses any other spread", () => {
     expect(outcome(spreadItems(lit(1), { spread: arrayOf(lit(2), lit(3)) }, { spread: libCall("Set.new:array", null, arrayOf(lit(4))) }, lit(5)))).toBe(`[1, 2, 3, 4, 5]`)
-    expect(outcome(spreadItems({ spread: lit(5) }))).toBe("undecided: a spread of a value that is neither an array nor a set")
-    expect(outcome(spreadItems({ spread: objectOf({}) }))).toBe("undecided: a spread of a value that is neither an array nor a set")
+    expect(outcome(spreadItems({ spread: libCall("Map.new:entries", null, arrayOf(arrayOf(lit("a"), lit(1)), arrayOf(lit("b"), lit(2)))) }, lit(3)))).toBe(`[["a", 1], ["b", 2], 3]`)
+    expect(outcome(spreadItems({ spread: lit(5) }))).toBe("undecided: a spread of a value that is no array, set or map")
+    expect(outcome(spreadItems({ spread: objectOf({}) }))).toBe("undecided: a spread of a value that is no array, set or map")
   })
 })
 

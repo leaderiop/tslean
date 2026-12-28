@@ -1,4 +1,4 @@
-import { baseTypeOf, fieldValueType, programTypeTable, recordsOf } from "./decls.ts"
+import { baseTypeOf, fieldValueType, iteratedElementOf, programTypeTable, recordsOf } from "./decls.ts"
 import type { RecordDecl, TypeTable } from "./decls.ts"
 import type { ArrayItem, ExprField, ExternalId, LibModelId, ObjectSource, Place, SourceSpan, SwitchCase, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType } from "./schema.ts"
 
@@ -762,22 +762,11 @@ class Enumeration {
   }
 
   private elementOfIterable(iterable: TsirType): TsirType {
-    const shape = baseTypeOf(iterable, { resolve: (id) => this.context.types.decl(id) })
-    switch (shape.k) {
-      case "array":
-      case "set":
-        return shape.elem
-      case "tuple": {
-        const first = shape.elems[0]
-        return first !== undefined && shape.elems.every((e) => typeKey(e, false) === typeKey(first, false)) ? first : UNKNOWN_LOCAL
-      }
-      case "map":
-        return { k: "tuple", elems: [shape.key, shape.value], readonly: false }
-      case "str":
-        return { k: "str" }
-      default:
-        return UNKNOWN_LOCAL
-    }
+    const decls: Exclude<Parameters<typeof baseTypeOf>[1], ReadonlyMap<string, unknown>> = { resolve: (id) => this.context.types.decl(id) }
+    const shape = baseTypeOf(iterable, decls)
+    if (shape.k !== "tuple") return iteratedElementOf(shape, decls) ?? UNKNOWN_LOCAL
+    const first = shape.elems[0]
+    return first !== undefined && shape.elems.every((e) => typeKey(e, false) === typeKey(first, false)) ? first : UNKNOWN_LOCAL
   }
 
   /** The type of a place's base, an option looked through: TypeScript only lets a place be reached below an option

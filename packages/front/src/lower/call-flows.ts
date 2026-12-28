@@ -249,8 +249,10 @@ function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): 
   if (mapped === undefined) return NOT_APPLICABLE
   const found = nonRecordFlow(site.mapped, mapped, decls(walk), site.origins, walk.bound)
   if (found !== undefined) return { k: "flow", to: mapped, ...found }
-  const viaIndex = indexRule(walk, site, param, depth)
-  if (viaIndex !== NOT_APPLICABLE) return viaIndex.k === "flow" ? viaIndex : related("R1")
+  // A tuple says what is at each position; its index signature is only the union of them all, which no position takes (T-P6-426).
+  const viaTuple = tupleRule(walk, site, param, depth)
+  const inside = viaTuple === NOT_APPLICABLE ? indexRule(walk, site, param, depth) : viaTuple
+  if (inside !== NOT_APPLICABLE) return inside.k === "flow" ? inside : related("R1")
   const mismatch = containerMismatch(site.mapped, mapped, decls(walk))
   return mismatch === undefined ? related("R1") : residualOf(walk, param, mismatch)
 }

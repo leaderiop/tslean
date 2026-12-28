@@ -9,7 +9,7 @@ export { NUM_OPS, NUM_OP_TABLE, allNumOpsCovered, isMonadic, namesCarrier } from
 export { FLAT_CHAIN_MIN, JOIN_RUN, flatChains, someHolds, thunkList, writesLocal } from "./expr/flat-chains.ts"
 export { ofHeldKind } from "./expr/held.ts"
 export { emitIndex } from "./expr/index-read.ts"
-export { iterableElem, iterableList, iteratedList } from "./expr/iteration.ts"
+export { iterableList, iteratedList } from "./expr/iteration.ts"
 export { checkedClaims } from "./expr/landing.ts"
 export { consumedAt } from "./expr/logic.ts"
 export { stringPart } from "./expr/str-concat.ts"

@@ -1,4 +1,4 @@
-import { unaliased } from "@ts-lean/tsir"
+import { baseTypeOf, unaliased } from "@ts-lean/tsir"
 import type { ArrayItem, Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { canonicalModelId } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
@@ -41,12 +41,15 @@ export function restCallOf(ctx: LowerContext, node: Node): RestCall | undefined 
   return symbol === undefined ? undefined : { fixed: parameters.length - 1, symbol }
 }
 
+/** What a spread packs into a rest list: the values a list literal takes from it (`[...xs]`). A tuple is no list. */
+const GIVES_A_LIST: ReadonlySet<TsirType["k"]> = new Set(["array", "set", "map", "str"])
+
 /** The arguments of a call of a rest signature, packed (`tsir/0.6`, T-CHK-25): the arguments at the fixed parameters one
  * for one (an omitted OPTIONAL one is the `undefined` constant, so the list keeps its position), then ONE `array` for the rest
  * parameter whose items are the trailing arguments in order and whose spread items are the `...ys` arguments (`sum(1, 2, 3)`
  * is `[1, 2, 3]`, `sum()` is `[]`, `sum(...ys)` is `[...ys]`, `sum(1, ...ys)` is `[1, ...ys]`). The list type is the rest
- * parameter's own (the instantiated one for a generic callee). A spread at a fixed parameter, and a spread of a value that is
- * not a list (a tuple, a Set, a string), are refused, as is a tuple rest (its members are separate arguments). */
+ * parameter's own (the instantiated one for a generic callee). A spread at a fixed parameter, and a spread of a tuple or of a value
+ * that may be nothing, are refused, as is a tuple rest (its members are separate arguments). */
 export function lowerRestArguments(ctx: LowerContext, node: Node, argumentNodes: readonly Node[], rest: RestCall, calleeText: string): TsirExpr[] | Diagnostic {
   const declared = certain(() => ctx.adapter.typeOfSymbol(rest.symbol))
   if (declared === undefined) return refuseExpr(ctx, "TSL-E214", node, `call of ${calleeText}: the rest parameter has no checker type`)
@@ -70,7 +73,7 @@ export function lowerRestArguments(ctx: LowerContext, node: Node, argumentNodes:
     if (arg.kind === SyntaxKind.SpreadElement) {
       const lowered = lowerExpr(ctx, (arg as unknown as { expression: Node }).expression)
       if (isDiagnostic(lowered)) return lowered
-      if (unaliased(lowered.type, decls).k !== "array") return refuseExpr(ctx, "TSL-E214", arg, `a spread argument of ${calleeText} that is not an array (a tuple, a Set or a string): only a list can be packed into the rest parameter`)
+      if (!GIVES_A_LIST.has(baseTypeOf(lowered.type, decls).k)) return refuseExpr(ctx, "TSL-E214", arg, `a spread argument of ${calleeText} that is not an array, a Set, a Map or a string: nothing else is packed into the rest parameter`)
       items.push({ k: "spread", value: lowered })
       continue
     }

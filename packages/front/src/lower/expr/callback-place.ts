@@ -90,6 +90,15 @@ function findPlace(ctx: LowerContext, node: Node, placeOf: (call: Node) => Check
       const own = holder === undefined ? undefined : itemOf(ctx, holder, (parent as unknown as { readonly elements: readonly Node[] }).elements, node)
       return own === undefined ? undefined : { own }
     }
+    // What an object literal spreads gives fields of that literal.
+    case SyntaxKind.SpreadAssignment: {
+      const own = parent.parent === undefined ? undefined : demandedOfCallback(ctx, parent.parent, placeOf)
+      return own === undefined ? undefined : { own }
+    }
+    case SyntaxKind.SpreadElement: {
+      const own = spreadPlace(ctx, parent, placeOf)
+      return own === undefined ? undefined : { own }
+    }
     case SyntaxKind.ArrowFunction:
     case SyntaxKind.ReturnStatement: {
       const fn = parent.kind === SyntaxKind.ArrowFunction ? parent : functionAround(ctx, parent)
@@ -98,6 +107,22 @@ function findPlace(ctx: LowerContext, node: Node, placeOf: (call: Node) => Check
     default:
       return undefined
   }
+}
+
+/** What a spread adds its elements to, which is what the place demands of its operand (T-P6-426): the list literal around it, or the
+ * list that the last parameter packs of the arguments of a call. A call that gives a spread to another parameter is refused
+ * (`arguments.ts`). */
+function spreadPlace(ctx: LowerContext, spread: Node, placeOf: (node: Node) => CheckerType | undefined): CheckerType | undefined {
+  const holder = certain(() => ctx.adapter.parentOf(spread))
+  if (holder?.kind === SyntaxKind.ArrayLiteralExpression) {
+    // A place may be optional, and the literal there is a list all the same.
+    const place = placeOf(holder)
+    return place === undefined ? undefined : certain(() => ctx.adapter.nonNullable(place))
+  }
+  const signature = holder === undefined ? undefined : certain(() => ctx.adapter.resolvedSignature(holder))
+  const shape = signature === undefined ? undefined : ctx.adapter.signatureShape(signature)
+  const rest = shape === undefined ? undefined : certain(() => shape.parameters).at(-1)
+  return rest === undefined ? undefined : certain(() => ctx.adapter.typeOfSymbol(rest))
 }
 
 /** What the function `fn` has to give back, when it is the callback of such a call. */
