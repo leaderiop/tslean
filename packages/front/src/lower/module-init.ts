@@ -370,8 +370,11 @@ class ModuleInitAnalysis {
   private readonly outcomesAt = new Map<string, OutcomeView[]>()
   private readonly lowered: ReadonlySet<string>
   private readonly absent: ReadonlySet<string>
+  /** What the program opens but the standard library and imported packages: declaration files of the project too. */
+  private readonly opened: readonly SourceFile[]
 
   constructor(inputs: ModuleInitInputs) {
+    this.opened = inputs.sourceFiles
     this.adapter = inputs.adapter
     this.program = inputs.program
     this.repoRoot = inputs.repoRoot
@@ -2617,7 +2620,7 @@ class ModuleInitAnalysis {
 
   /** The places that visibly call a value out of data. One refuses, and that there is none proves nothing (`visible-calls.ts`). */
   private visibleCalls(): VisibleCalls {
-    const types = new PackageTypes(this.adapter, [...this.files.values()], (name) => {
+    const types = new PackageTypes(this.adapter, this.opened, (name) => {
       const packages = this.packagesOf(name)
       const symbol = packages.length === 0 || packages.includes(undefined) ? undefined : certain(() => this.adapter.symbolAt(name))
       return symbol === undefined ? undefined : certain(() => this.adapter.canonicalSymbol(symbol))

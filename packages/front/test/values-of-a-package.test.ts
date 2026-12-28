@@ -40,7 +40,7 @@ export const plain = () => ({ use: (x) => x })
 export const give = (f) => f(kept)
 const wrap = (v) => ({ t: v })
 export const fill = (...given) => (given.length > 1 ? { value: (x) => x } : (x) => ({ value: given[0] }))
-export { last as kept, last as bounded, last as both, last as indexed, last as chosen, last as inferred, last as mapped, last as mappedList, last as orElse, last as thunk, last as either2, last as open, last as cell, last as either3, last as many, last as anyMany, last as more, last as solo, last as eitherFn, last as registered, wrap as holder, last as global }
+export { last as kept, last as bounded, last as both, last as indexed, last as chosen, last as inferred, last as mapped, last as mappedList, last as orElse, last as thunk, last as either2, last as open, last as cell, last as inNs, last as inSelf, last as virt, last as virt2, last as undeclared, last as undeclared2, last as either3, last as many, last as anyMany, last as more, last as solo, last as eitherFn, last as registered, wrap as holder, last as global }
 export const chunk = (v) => [v]
 export const brand = (name) => (v) => v
 export const pattern = (r) => r
@@ -108,6 +108,14 @@ export declare const either2: () => (() => Cell) | { readonly call: (at: null) =
 declare global { interface PkgRegister {} }
 export declare const global: () => PkgRegister extends { readonly cell: infer C } ? C : Fn
 export interface Register {}
+export declare namespace Reg { const own: 1 }
+export declare const inNs: () => typeof Reg extends { readonly cell: infer C } ? C : Fn
+export declare const inSelf: () => typeof import("pkg") extends { readonly cellX: infer C } ? C : Fn
+import type { Conf } from "virtual:conf"
+export declare const virt: () => Conf extends { readonly cell: infer C } ? C : Fn
+export declare const virt2: () => Conf["cell"]
+export declare const undeclared: () => ProjectConf extends { readonly cell: infer C } ? C : Fn
+export declare const undeclared2: () => ProjectConf["cell"]
 export declare const registered: () => Register extends { readonly cell: infer C } ? C : Fn
 export declare const cell: () => Cell
 export declare const many: { (...xs: number[]): Ref; (a: number, b: number): Cell }
@@ -322,6 +330,50 @@ const NO_PACKAGE: Readonly<Record<string, { readonly text: string; readonly othe
     text: program(`pkg.register(pkg.ref(${F})); f = open("x").value(code)`, 'import * as pkg from "pkg"\nimport { open } from "pkg"'),
     others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { function open(s: string): Cell }\n` },
   },
+  "a type of the package that the project fills in in a declaration file, for all": {
+    text: program(`pkg.register(pkg.ref(${F})); f = pkg.global().value(code)`),
+    others: { "global.d.ts": `import type { Cell } from "pkg"\ndeclare global { interface PkgRegister { readonly cell: Cell } }\n` },
+  },
+  "a type of the package that the project fills in in a declaration file, for the package": {
+    text: program(`pkg.register(pkg.ref(${F})); f = registered().value(code)`, 'import * as pkg from "pkg"\nimport { registered } from "pkg"'),
+    others: { "global.d.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { interface Register { readonly cell: Cell } }\n` },
+  },
+  "a type of the package that the project fills in in a file that is no module": {
+    text: program(`pkg.register(pkg.ref(${F})); f = pkg.global().value(code)`),
+    others: { "global.d.ts": `interface PkgRegister { readonly cell: import("pkg").Cell }\n` },
+  },
+  "a type of the package that the project fills in and alone declares": {
+    text: program(`pkg.register(pkg.ref(${F})); f = undeclared().value(code)`, 'import * as pkg from "pkg"\nimport { undeclared } from "pkg"'),
+    others: { "conf.ts": `import type { Cell } from "pkg"\ndeclare global { interface ProjectConf { readonly cell: Cell } }\n` },
+  },
+  "a type of the package that the project fills in and alone declares, by its member": {
+    text: program(`pkg.register(pkg.ref(${F})); f = undeclared2().value(code)`, 'import * as pkg from "pkg"\nimport { undeclared2 } from "pkg"'),
+    others: { "conf.ts": `import type { Cell } from "pkg"\ndeclare global { interface ProjectConf { readonly cell: Cell } }\n` },
+  },
+  "a type of the package that the project fills in and alone declares, as an alias": {
+    text: program(`pkg.register(pkg.ref(${F})); f = undeclared2().value(code)`, 'import * as pkg from "pkg"\nimport { undeclared2 } from "pkg"'),
+    others: { "conf.ts": `import type { Cell } from "pkg"\ndeclare global { type ProjectConf = { readonly cell: Cell } }\n` },
+  },
+  "a type of the package that the project fills in in a module of its own that the package imports": {
+    text: program(`pkg.register(pkg.ref(${F})); f = virt().value(code)`, 'import * as pkg from "pkg"\nimport { virt } from "pkg"'),
+    others: { "conf.d.ts": `declare module "virtual:conf" { export interface Conf { readonly cell: import("pkg").Cell } }\n` },
+  },
+  "a type of the package that the project fills in in a module of its own, by its member": {
+    text: program(`pkg.register(pkg.ref(${F})); f = virt2().value(code)`, 'import * as pkg from "pkg"\nimport { virt2 } from "pkg"'),
+    others: { "conf.d.ts": `declare module "virtual:conf" { export interface Conf { readonly cell: import("pkg").Cell } }\n` },
+  },
+  "a type of the package that the project fills in in a module of its own, as an alias": {
+    text: program(`pkg.register(pkg.ref(${F})); f = virt2().value(code)`, 'import * as pkg from "pkg"\nimport { virt2 } from "pkg"'),
+    others: { "conf.d.ts": `declare module "virtual:conf" { export type Conf = { readonly cell: import("pkg").Cell } }\n` },
+  },
+  "a type of the package that the project fills in with a value in a namespace of the package": {
+    text: program(`pkg.register(pkg.ref(${F})); f = inNs().value(code)`, 'import * as pkg from "pkg"\nimport { inNs } from "pkg"'),
+    others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { namespace Reg { const cell: Cell } }\n` },
+  },
+  "a type of the package that the project fills in with a value of the package": {
+    text: program(`pkg.register(pkg.ref(${F})); f = inSelf().value(code)`, 'import * as pkg from "pkg"\nimport { inSelf } from "pkg"'),
+    others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { const cellX: Cell }\n` },
+  },
   "a type of the package that the project fills in": {
     text: program(`pkg.register(pkg.ref(${F})); f = pkg.registered().value(code)`),
     others: { "augment.ts": `import type { Cell } from "pkg"\ndeclare module "pkg" { interface Register { readonly cell: Cell } }\n` },
@@ -364,6 +416,9 @@ const HARMLESS: Readonly<Record<string, string>> = {
 /** What the entry assumes of a package: the state changes in Node, and it is accepted under the condition. */
 const ASSUMED: Readonly<Record<string, string>> = {
   "a package that hands out a value of the project under the name of its method": `${KEPT}; f = pkg.tool().use(code)`,
+  "a member that is copied into an object of the project": `const o = { value: (x: string): unknown => x }; Object.assign(o, pkg.ref(${F})); f = o.value(code)`,
+  "a member that is copied into an object of the package": `pkg.register({ value: (x: string) => x }); const e = pkg.cell(); Object.assign(e, pkg.ref(${F})); f = e.value(code)`,
+  "a member that is stored under a joined name": `pkg.register({ value: (x: string) => x }); const e = pkg.cell(); (e as any)["val" + "ue"] = ${F}; f = e.value(code)`,
   "a package that makes its object anew from what stands under a key": `f = pkg.anew(pkg.plain(), c).use(code); void [${F}]`,
 }
 
@@ -413,6 +468,16 @@ const ROWS = [
   ...Object.entries(ATTACKS).map(([name, body]) => ({ name: `an attack: ${name}`, files: { "a.ts": program(body) }, node: 2 })),
   ...Object.entries(NO_PACKAGE).map(([name, { text, others }]) => ({ name: `no package: ${name}`, files: { "a.ts": text, ...others }, node: 2 })),
   ...Object.entries(HARMLESS).map(([name, body]) => ({ name: `harmless: ${name}`, files: { "a.ts": program(body) }, node: 1 })),
+  // What a package declares for all files (`@types/node`) is no word of the project.
+  {
+    name: "harmless: a method of the package, beside types that another package declares for all",
+    files: {
+      "a.ts": program(`void pkg.plain().use(at); void [${F}]`, '/// <reference types="ambient" />\nimport * as pkg from "pkg"'),
+      "node_modules/@types/ambient/package.json": JSON.stringify({ name: "@types/ambient", version: "1.0.0", types: "./index.d.ts" }),
+      "node_modules/@types/ambient/index.d.ts": "interface Ambient { readonly a: 1 }\n",
+    },
+    node: 1,
+  },
   ...Object.entries(ASSUMED).map(([name, body]) => ({ name: `assumed: ${name}`, files: { "a.ts": program(body) }, node: 2, assumed: true })),
 ]
 const PACKAGES = "packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: pkg"

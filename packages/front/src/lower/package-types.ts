@@ -1,4 +1,3 @@
-import { pushAll } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
@@ -6,6 +5,13 @@ import { children, strip, textOf } from "./syntax-shape.ts"
 
 /** Forms of a type that say nothing by themselves: what stands for them, the project can choose (`<A>() => A`). */
 const SAYS_NOTHING = ["typeParameter", "conditional", "indexedAccess", "substitution", "mapped"] as const
+
+const DECLARES: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.InterfaceDeclaration, SyntaxKind.TypeAliasDeclaration, SyntaxKind.ClassDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.ModuleDeclaration, SyntaxKind.FunctionDeclaration, SyntaxKind.VariableStatement,
+])
+const makesAModule = (statement: Node): boolean =>
+  statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration || statement.kind === SyntaxKind.ExportAssignment
+  || ((statement as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).some(({ kind }) => kind === SyntaxKind.ExportKeyword)
 
 interface Parts { readonly expression?: Node; readonly name?: Node; readonly initializer?: Node; readonly arguments?: readonly Node[] }
 
@@ -19,14 +25,15 @@ const known = <A>(values: readonly (A | undefined)[] | undefined): readonly A[] 
  * type of a variable, and no instance of a generic signature, which carries both. So `pkg.identity(x).m` has no member that is known, and `pkg.make().m` has. */
 export class PackageTypes {
   private readonly adapter: CheckerAdapter
-  private readonly project: readonly SourceFile[]
+  /** The files that the program opens, without those of packages (`project.ts`). */
+  private readonly opened: readonly SourceFile[]
   private filledIn: boolean | undefined
   /** The value that the project imports from a package, if `name` is one. */
   private readonly imported: (name: Node) => SymbolRef | undefined
 
-  constructor(adapter: CheckerAdapter, project: readonly SourceFile[], imported: (name: Node) => SymbolRef | undefined) {
+  constructor(adapter: CheckerAdapter, opened: readonly SourceFile[], imported: (name: Node) => SymbolRef | undefined) {
     this.adapter = adapter
-    this.project = project
+    this.opened = opened
     this.imported = imported
   }
 
@@ -40,18 +47,16 @@ export class PackageTypes {
     }) ? "method" : "other"
   }
 
-  /** The project adds to an interface from outside of it (`declare module "pkg" { interface Register { … } }`): a package can ask what
-   * stands there, so what it writes for a result (`Register extends { cell: infer C } ? C : never`) is the project's to say. */
+  /** The project declares something for all files (`declare global`, `declare module "…"`, a file that is no module), in a declaration file too. A
+   * package can ask what stands there, so what it writes for a result (`Register extends { cell: infer C } ? C : never`) can be the project's to say. */
   private fillsIn(): boolean {
-    const own = new Set(this.project.map((file) => file.fileName))
-    const queue: Node[] = [...this.project]
-    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-      if (node.kind === SyntaxKind.InterfaceDeclaration) {
-        const symbol = certain(() => this.adapter.symbolAt((node as unknown as Parts).name!))
-        if (symbol === undefined || this.adapter.declarationPaths(symbol).some((path) => !own.has(path))) return true
-      } else pushAll(queue, children(node))
-    }
-    return false
+    return this.opened.some((file) => {
+      const statements = children(file)
+      return statements.some((statement) => {
+        const { name } = statement as unknown as Parts
+        return statement.kind === SyntaxKind.ModuleDeclaration && (name?.kind === SyntaxKind.StringLiteral || textOf(name) === "global")
+      }) || (!statements.some(makesAModule) && statements.some(({ kind }) => DECLARES.has(kind)))
+    })
   }
 
   private members(types: readonly TypeRef[] | undefined, name: string): readonly SymbolRef[] | undefined {

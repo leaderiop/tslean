@@ -348,18 +348,23 @@ ASCII letters, digits and `_ . / : @ -` without `--`, a `const` of one of these 
 name that says its text, a spread and a computed name. A function or an object by its name is not shown: it can have been given another text since.
 
 So is a call of a method (`e.pipe(f)`), whatever it is given, where the packages declare the member as a method. That is asked of what they write,
-from the import on: the type of an imported value, of a member of it, of the result that each signature with a place for the arguments writes, through a `const` without regard to its
-type. The project has no say, by a cast, a type of its own or a type argument: where the result is a type parameter (`<A>(v: A) => A`) or a form over
-one, or the value a parameter or what `yield*` gives, no member is known; none is known at all where the project adds to an interface from outside of
-it (`declare module "pkg" { interface Register { … } }`), since a package can write its results by that. A property (`r.value(x)`) holds a value and
-is no method, nor is one read under a key or taken off its object; `call`, `apply` and `bind` run what they stand on. The same question says whose
-`map` it is: a list or a promise that a package made calls its callback as one of the program does (`pkg.list(x).map(f)`).
+from the import on: the type of an imported value, of a member of it, of the result that each signature with a place for the arguments writes, through
+a `const` without regard to its type. The project has no say, by a cast, a type of its own or a type argument: where the result is a type parameter
+(`<A>(v: A) => A`) or a form over one, or the value a parameter or what `yield*` gives, no member is known; none is known at all where a file of the
+project, a declaration file too, has a `declare global` or a `declare module "…"`, or declares something and is no module, since a package can write
+its results by that. A property (`r.value(x)`) holds a value and is no method, nor is one read under a key or taken off its object; `call`, `apply`
+and `bind` run what they stand on. The same question says whose `map` it is: a list or a promise that a package made calls its callback as one of the
+program does (`pkg.list(x).map(f)`).
 
 A text given to a package that has `constructor` or `__proto__` as a step of a path refuses. The entry names the packages that the project imports a
 value from, and says that they are assumed not to call a value they are given with a text and not to hand back Function or another function that
 builds code; that a method which a package declares is code of the package, not a value of the project that it hands on, is said too. Two cases rest
 on that alone: a package that hands out an object of the project under such a name, and one that makes its object anew from what stands in each member
 under a key nobody knows, where it writes the type of the result out.
+
+*Not seen*: a member that is copied in from a value the source does not write out (`Object.assign(e, v)`, `{ ...o, ...v }`, `Object.setPrototypeOf(e,
+v)`), and one stored under a joined name (`e["a" + "b"] = v`), of an object of the project and of a package alike. The entry stands on such a program,
+and its condition is false there.
 
 *Refused though right*: a program that hands on `d[k]`, and calls a value out of data, has its state refused where all that comes out is a text or a number too, and where the
 source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a
