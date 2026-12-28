@@ -1,0 +1,87 @@
+---
+id: T-P6-461
+title: 'Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time'
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-455, T-P6-457]
+human_gate: null
+touches:
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/test/function-through-a-key.test.ts"
+  - "packages/front/test/support/computed-keys.ts"
+  - "packages/translate/test/fixtures/unsound-programs/**"
+  - "packages/translate/test/recorded/**"
+  - ".reports/tsl/census/qadi.json"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
+kpis: [TSL-S2]
+adrs: [ADR-EL-005]
+evidence: []
+ccr: CCR-EL-486
+---
+
+# T-P6-461 — a call of what a key nobody knows gave can be a call of Function
+
+> **Filed 2026-12-28T02:50Z under PROTOCOL §16** by obj-O6, on the coordinator's order. Found while T-P6-455 was written. A known false result until it is closed; an edge of T-P6-316.
+
+## Goal
+In code the model does not run, a function that came out of a read under a key nobody knows can be Function, or the constructor of an async or a generator function. A call of it that can be given a text builds code, which can change what a module exports.
+
+## Why
+```ts
+export const S: { readonly v: number } = { v: 1 }
+class C { readonly v: number; constructor(v: number) { this.v = v } }
+const h = new C(1)
+const c = ["con", "structor"].join("")
+type O = { [key: string]: object }
+export const evil = (at: string): void => {
+  const code = "import(" + JSON.stringify(at) + ").then((m) => { m.S.v = 2 })"
+  const o: object = ((h as unknown as O)[c] as unknown as O)[c]!
+  ;(o as unknown as (s: string) => () => void)(code)()
+}
+export const read = (): number => S.v
+```
+After `evil(import.meta.url)`, `read()` is 2 in Node; `read` is extracted. The first key gives the class, the second one its `constructor`.
+`computedKey` counts such a read as "any code" only where the type of the object is a function, and a cast makes that type wrong. This is older than T-P6-455, which closes the prototype and the class, not Function.
+
+Accepted, so false:
+- in one step, in steps through constants, and through an `any` that a constant holds (run in Node by obj-O6)
+- `(async () => {}) as unknown as Record<string, …>`, then `f[c]!(code)()`; a tagged template as the call (judged on tsl/O1-roots by a596cfcbf3abba6f2, not run in Node)
+- not measured: a generator function
+
+Closed by T-P6-457 on its branch, so not built here: `Reflect.get` twice, also taken by a pattern; a computed key in a pattern; `x.constructor.constructor` written out; `any` as the type of the object.
+
+## What was tried
+Counted with `compare-outputs` over 658 programs, on T-P6-455:
+| Rule | Declarations lost |
+|---|---|
+| some code reads under an unknown key, and some code calls a function it does not show | 135 |
+| the object is not shown to be a plain one, and some code takes a value that is no function to the checker for one | 118 |
+
+Most of them are in tempo, which is counted in two configurations: ordinary reads such as `dict[k]`, `Math[method]` and `xs[i]` set the first half, and any cast in the program sets the second. The halves have to be joined by the way of the value.
+
+## Read first
+- `packages/front/src/lower/module-init.ts`: `keyedRead`, `keyNames`, `callsStranger`, `buildsAnything`
+- EL-COMP-005 §2.1
+
+## Instructions
+1. Start at the call, not at the read: a call, a `new` or a tag that can be given a text. Follow the callee back, in any number of steps, to a read under a key nobody knows.
+2. One unknown key on an object the source shows reaches the members of that object, not Function: `dict[k]`, `Math[method](x)`. A second one, or a receiver that is itself a function, does.
+3. A value whose way is lost, through a field, a parameter or a container, counts as reached.
+4. Count the rule on all programs before it is built out, and name each lost declaration.
+5. Rows: each form above, run in Node; the controls of instruction 2.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/function-through-a-key.test.ts` → exit 0: each form above is refused, red before; the controls stay accepted
+- [ ] Hand-applied mutants are killed
+- [ ] `node scripts/compare-outputs.mjs --base <base>`: each lost declaration named and explained
+- [ ] EL-COMP-005 §2.1 states the rule, and no text names the hole as open any more
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
