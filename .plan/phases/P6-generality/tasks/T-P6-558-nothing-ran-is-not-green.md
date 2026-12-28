@@ -3,7 +3,7 @@ id: T-P6-558
 title: "A gate that ran nothing says so, with an exit code that is not green"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T19:46Z
 size: S
@@ -72,3 +72,10 @@ Nobody, and no script, takes a run of the gate that judged nothing for a green o
 - Acceptance: tests/gate and gate-together → 54 passed; tsc 0
 - Probes: with the old gate-together.mjs the two new rows there are red; with the gate.mjs of 6dc16fef9 the new row in tests/gate.test.ts is red
 - Open: no row for the refusal on the same tree; nobody found a way to get there.
+
+### 2026-12-28T20:21Z · obj-O1-a091 (a23725fad9c9aea9e) · review → done
+- **Approved** at d70087ef3, in the second round (first round: 6dc16fef9).
+- **First round, three findings in gate-together.mjs**: no row held that it knows exit code 4 (its suite was green with the old file); "nothing ran" was then reported as green in the reason why a branch goes out; and a check whose files changed while it ran ended with 1, so that a branch could go out for a check without a result.
+- **Second round**: `redAlone` answers "red", "green" or "nothing", and the reasons say which was seen; "nothing" on the tree of all is a refusal, for which there is no row, since neither of us found a way to get there; a check without a result ends with 3. Every caller of `runCheck` handles the new answer.
+- **Run by the reviewer**: `gate`, `gate-together` and `gate-table`, 88 of 88 on d70087ef3. In the first round the two rows of `gate.test.ts` were red with the old scripts. That the three new rows are red without the second commit is the author's statement. `affected-tests` and `vitest-projects` ran on a0fe65978, which stands on this head.
+- **No path of `--only` ends with 0 without a run**, but for a check that is kept, which is said.
