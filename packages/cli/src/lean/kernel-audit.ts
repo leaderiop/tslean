@@ -58,8 +58,9 @@ import { visibleOnOneLine } from "./visible.ts"
  *   definition, a reader would take for another one, since they differ only in
  *   characters that look alike (T-P6-473, `lookalikes.ts`);
  * - `lookalike-refused`: the same, where the other name is a declaration of the
- *   program that was refused, so Lean does not have it (T-P6-567). Only the
- *   introspection knows those, and reports it;
+ *   program that was refused, so Lean does not have it (T-P6-567), or where the
+ *   constant has the very name of one. Only the introspection knows those, and
+ *   reports it;
  *
  * and one `TSL_AUDIT_SUMMARY` line (module and declaration counts, replay
  * time, the names of the modules outside the toolchain). An empty finding list with exactly one summary is a clean audit.
@@ -390,9 +391,9 @@ def lookalikes (parser env : Environment) (out : Outside) (report : String → I
   TslLookalike.lookalikes parser env (sortNames (consts.toList.map (·.1)).toArray) consts.contains (fun n => boundNames consts[n]!)
     (fun n => consts[n]!.getUsedConstantsAsSet.toArray) fun n why => report (findingLine "lookalike-name" n out.declModule[n]? why none)
 
-/-- The names outside the toolchain that look like one of \`refused\`, the names of the program that Lean does not have (T-P6-567). -/
-def lookalikesOfRefused (out : Outside) (refused : List String) (report : String → IO Unit) : CoreM Unit := do
-  TslLookalike.lookalikesOfRefused (sortNames (out.all.toList.map (·.1)).toArray) refused fun n why => report (findingLine "lookalike-refused" n out.declModule[n]? why none)
+/-- The names outside the toolchain that look like one of \`refused\`, the names of the program that Lean does not have, or are one (T-P6-567). \`translated\`: the declarations of the program that it has. -/
+def lookalikesOfRefused (out : Outside) (translated : Name → Bool) (refused : List String) (report : String → IO Unit) : CoreM Unit := do
+  TslLookalike.lookalikesOfRefused (sortNames (out.all.toList.map (·.1)).toArray) translated refused fun n why => report (findingLine "lookalike-refused" n out.declModule[n]? why none)
 
 /-- The audit of \`libs\`, which \`env\` was loaded from. When nothing was found:
 the trusted modules, and the constants outside them, each of which the kernel

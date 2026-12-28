@@ -95,7 +95,7 @@
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
-        "sha256": "2422e5cb65d08dcdf6b73e9960326a4aea5b9c7e9c2fe83cb09e8f94e4d4d064"
+        "sha256": "a59c7ef5b06cbadaf9f666f73c1c22827fd1fa2609ba1274cc5aa2e8d3a51cc3"
       },
       "result": {
         "exit": 0,

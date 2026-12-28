@@ -172,17 +172,21 @@ def lookalikes (parser env : Environment) (names : Array Name) (isOurs : Name �
         report n s!"it binds the name {b.text}{spelled b.text}, which looks like the name {other.text}{spelled other.text}, {why}"
 
 /-- The names of the libraries (\`names\`) that a reader would take for one of \`refused\`: a declaration of the program that is not in Lean,
-so what is proven is not about it (T-P6-567). A refused name is written as the Lean name it would have, without marks. -/
-def lookalikesOfRefused (names : Array Name) (refused : List String) (report : Name → String → IO Unit) : CoreM Unit := do
+so what is proven is not about it (T-P6-567). So too a constant of the very name, which the proofs can define; but not one that is \`translated\`:
+a refused type and a value can share a name. A refused name is written as the Lean name it would have, without marks. -/
+def lookalikesOfRefused (names : Array Name) (translated : Name → Bool) (refused : List String) (report : Name → String → IO Unit) : CoreM Unit := do
   if refused.isEmpty then return
   let looks ← Looks.new
   let whole := refused.map fun text => (text.splitOn ".").foldl Name.mkStr .anonymous
   let mut roots : Std.HashSet String := {}
   for n in whole do roots := roots.insert (← looks.see (root (printed n))).shape
+  let wholes := NameSet.ofList whole
   let mut taken : NameSet := {}
   let mut ours := #[]
   for n in names do
     if !roots.contains (← looks.see (root (printed n))).shape then continue
+    if wholes.contains n && !translated n then
+      report n "it has the name of a declaration of the program that was refused, so what is proven is not about that one"
     for p in withPrefixes n do
       if taken.contains p then continue
       taken := taken.insert p

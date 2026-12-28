@@ -342,7 +342,8 @@ each other without case:
    front end or the translator refused them or Lean gave up on them
    (`lookalike-refused`, T-P6-567): a name of the libraries, a theorem's
    included, that looks like one of them is refused, and the finding says which
-   of the two was refused, so what is proven is not about it. Two refused names are not
+   of the two was refused, so what is proven is not about it. So is a constant that
+   the proofs define under the very name of a refused one. Two refused names are not
    compared, since nothing is claimed about either. A pair that both libraries
    hold is said once. Names that look like no
    other are accepted in every script. Told apart, and so never a finding between

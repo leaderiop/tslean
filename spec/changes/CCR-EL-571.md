@@ -7,4 +7,4 @@ CCR-EL-571 — T-P6-567 (TSL-S2; EL-COMP-013 §1.3): the audit step refuses a na
 
 ## spec/components/013-tsl-report.md
 
-CCR-EL-571 — T-P6-567: §1.3 *lookalike-refused*: a name of the libraries that looks like a declaration that was refused is a finding of the audit step, with the name of the refused one. A pair that both libraries hold, or whose names both have an unusual character, is one finding.
+CCR-EL-571 — T-P6-567: §1.3 *lookalike-refused*: a name of the libraries that looks like a declaration that was refused, or has its very name, is a finding of the audit step, with the name of the refused one. A pair that both libraries hold, or whose names both have an unusual character, is one finding.

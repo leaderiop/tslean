@@ -233,6 +233,8 @@ def «s\u0441ope» : Nat := 2
 /- accents: one character, or a letter and a mark -/
 def «caf\u00e9» : Nat := 1
 def «cafe\u0301» : Nat := 2
+/- a third spelling, which is no part of the pair above -/
+def «caf\u0435\u0301» : Nat := 3
 /- without width -/
 def «sco\u200Bpe» : Nat := 3
 inductive «Tw\u043e» where | a | b
@@ -569,10 +571,10 @@ describe("check-lean-axioms: a name that a reader would take for another one (T-
       "«_F\u043eo»: its name (it has U+043E) looks like the name LookalikeNames._Foo",
       "«F\u043eo»._check: the namespace LookalikeNames.F\u043eo (it has U+043E) looks like the name LookalikeNames.Foo",
     ]) expect(names, results.get("LookalikeNames")!.stderr).toContain(want)
-    // The pair whose names both have an unusual character is said once, at the first of them (T-P6-567).
-    expect(names.filter((n) => n.includes("caf"))).toHaveLength(1)
+    // The pair whose names both have an unusual character is said once, at the first of them; a third name is said too (T-P6-567).
+    expect(names.filter((n) => n.includes("caf"))).toHaveLength(2)
     // Not one for each constructor of a type, nor for the names beside them.
-    expect(names).toHaveLength(29)
+    expect(names).toHaveLength(30)
     expect(results.get("LookalikeNames")!.findings.every((f) => f.kind === "lookalike-name")).toBe(true)
   })
 

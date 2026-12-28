@@ -6,6 +6,7 @@ import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake
 import type { LeanInspection, LeanProgram, LeanToolchain } from "../src/lean/index.ts"
 import { auditAndIntrospect, verdictProgram, auditLibrary, introspect } from "../src/lean/judge.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
+import type { SourceMapEntry } from "@ts-lean/translate"
 import { step } from "../src/pipeline/steps.ts"
 import { corpusTarget } from "../src/pipeline/target.ts"
 import type { VerifyTarget } from "../src/pipeline/target.ts"
@@ -29,8 +30,8 @@ function lakePackage(sources: Readonly<Record<string, string>>): string {
   return dir
 }
 
-/** The three Lean steps on the libraries `gen` and `proofs` of the package at `dir`; `refused`: declarations of the one module, whose Lean is `gen`. */
-function targetOf(dir: string, gen: string, proofs: string | null, refused: readonly string[] = []): VerifyTarget {
+/** The three Lean steps on the libraries `gen` and `proofs` of the package at `dir`; `refused` and `translated`: declarations of the one module, whose Lean is `gen`. */
+function targetOf(dir: string, gen: string, proofs: string | null, refused: readonly string[] = [], translated: readonly string[] = []): VerifyTarget {
   const base = corpusTarget(dir, { lakeRoot: dir, proofs: proofs ?? "none" })
   const libs = proofs === null ? [gen] : [gen, proofs]
   return {
@@ -39,7 +40,7 @@ function targetOf(dir: string, gen: string, proofs: string | null, refused: read
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
     translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [],
-      maps: refused.length === 0 ? [] : [{ version: "tsl-map/1", module: "m.ts", entries: [], refused: refused.map((name) => ({ tsirId: `v:m.ts#${name}`, reporter: "front", codes: ["TSL-E001"], ts: null })) }],
+      maps: refused.length === 0 ? [] : [{ version: "tsl-map/1", module: "m.ts", entries: translated.map((name) => ({ tsirId: `v:m.ts#${name}`, lean: `${gen}.${name}` }) as SourceMapEntry), refused: refused.map((name) => ({ tsirId: `v:m.ts#${name}`, reporter: "front", codes: ["TSL-E001"], ts: null })) }],
       leanModules: new Map(refused.length === 0 ? [] : [["m.ts", gen]]), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
     builds: [{ cwd: dir, targets: libs }],
     audits: libs.map((lib) => ({ cwd: dir, lib })),
@@ -206,8 +207,8 @@ const SOURCES: Record<string, string> = {
   GenPair: gen("GenPair", "def pair : Nat := 1\n"),
   PrfPair: "def «p\u0430ir» : Nat := 2\ntheorem PrfPair.t : «p\u0430ir» = 2 := rfl\n",
   // Names like those that were refused (T-P6-567): of the generated library, of a namespace, of a theorem.
-  GenOver: "def GenOver.«\u043ever» (n : Nat) : Nat := n\ndef GenOver.«L\u0456st».own : Nat := 1\ndef GenOver.List.own : Nat := 1\ndef GenOver.List.other : Nat := 1\ndef GenOver.plain : Nat := 1\n",
-  PrfOver: "import GenOver\ntheorem GenOver.«sm\u0430ll» : GenOver.«\u043ever» 1 = 1 := rfl\n",
+  GenOver: "def GenOver.«\u043ever» (n : Nat) : Nat := n\ndef GenOver.«L\u0456st».own : Nat := 1\ndef GenOver.List.own : Nat := 1\ndef GenOver.List.other : Nat := 1\ndef GenOver.plain : Nat := 1\ninductive GenOver.«Sm\u043ekey» where | a | b\n",
+  PrfOver: "import GenOver\ntheorem GenOver.«sm\u0430ll» : GenOver.«\u043ever» 1 = 1 := rfl\ndef GenOver.twin (n : Nat) : Nat := n\ndef GenOver.space.own : Nat := 1\n",
   PrfSame: "def shared : Nat := 2\ntheorem PrfSame.t : shared = 2 := rfl\n",
 }
 for (const [what, [text, header]] of Object.entries(PLANTED)) {
@@ -225,11 +226,11 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     const run = lean.build(dir, Object.keys(SOURCES))
     expect(run.exit, [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")).toBe(0)
   }, 900000)
-  async function verify(genLib: string, prfLib: string, change: (target: VerifyTarget) => VerifyTarget = (t) => t, refused: readonly string[] = []) {
+  async function verify(genLib: string, prfLib: string, change: (target: VerifyTarget) => VerifyTarget = (t) => t, refused: readonly string[] = [], translated: readonly string[] = []) {
     const calls: string[] = []
     const toolchain: LeanToolchain = { ...lean, inspect: (ws, p) => (calls.push(kindOf(p)), lean.inspect(ws, p)) }
     delete (toolchain as { buildAsync?: unknown }).buildAsync
-    const evidence = await runVerifyPipeline(change(targetOf(dir, genLib, prfLib, refused)), { toolchain })
+    const evidence = await runVerifyPipeline(change(targetOf(dir, genLib, prfLib, refused, translated)), { toolchain })
     return { evidence, calls }
   }
 
@@ -285,7 +286,7 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
 
   it("a name that looks like a refused one: it is named once with the other, and the step fails (T-P6-567)", async () => {
     const why = "and a printed statement does not tell them apart"
-    const refused = ["over", "small", "\u0440lain2", "plain", "\u201cq\\uD801\"\n\\"]
+    const refused = ["over", "small", "List.run", "Smokey", "Smokey.a", "\u0440lain2", "\u201cq\\uD801\"\n\\"]
     const { evidence, calls } = await verify("GenOver", "PrfOver", (t) => t, refused)
     expect(calls).toEqual(["verdict GenOver+PrfOver", "introspection", "audit GenOver", "audit PrfOver"])
     const said = evidence.steps[3]!.failures.map((f) => f.message)
@@ -293,8 +294,18 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     expect(said).toContain(`GenOver.«sm\u0430ll» (module PrfOver): its name (it has U+0430) looks like the name GenOver.small, ${why}: GenOver.small was refused, so what is proven is not about it`)
     // The pair of two translated names is said as before, and once.
     expect(said.filter((m) => m.includes("List"))).toEqual([expect.stringContaining("looks like the name GenOver.List")])
-    expect(said).toHaveLength(3)
+    // The namespace `List` is in Lean too, so the pair above is not said again for the refused `List.run`.
+    // Of a type one line, not one more for the constructor that looks like a refused method.
+    expect(said.filter((m) => m.includes("key"))).toEqual([expect.stringContaining("looks like the name GenOver.Smokey")])
+    expect(said).toHaveLength(4)
     expect(evidence.steps[3]!.status).toBe("fail")
+  })
+
+  it("a constant of the proofs that has the very name of a refused one: it is named; not a namespace, nor a translated declaration beside a refused type (T-P6-567)", async () => {
+    const { evidence } = await verify("GenOver", "PrfOver", (t) => t, ["twin", "space", "List.run", "plain"], ["plain"])
+    const said = evidence.steps[3]!.failures.map((f) => f.message).filter((m) => m.includes("refused"))
+    expect(said).toEqual(["GenOver.twin (module PrfOver): it has the name of a declaration of the program that was refused, so what is proven is not about that one"])
+    expect(evidence.introspection !== null && "decls" in evidence.introspection && evidence.introspection.decls.map((d) => [d.lean, d.present])).toEqual([["GenOver.plain", true]])
   })
 
   it("a refused method: the class is no name of Lean, and a namespace that looks like it is said (T-P6-567)", async () => {

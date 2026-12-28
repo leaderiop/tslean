@@ -657,8 +657,10 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       -- No audit has compared the names of these libraries with each other.
       TslKernelAudit.lookalikes here env out report
       pure (trusted, out)
+  let corpusNames : Array String := #[${corpusNames.map(lit).join(", ")}]
+  let declared : NameSet := corpusNames.foldl (fun s n => s.insert n.toName) {}
   -- The audit does not know what was refused.
-  TslKernelAudit.lookalikesOfRefused out [${refused.map(anyText).join(", ")}] report
+  TslKernelAudit.lookalikesOfRefused out declared.contains [${refused.map(anyText).join(", ")}] report
   let untrusted (n : Name) : Bool := out.contains n
   let o := opaquesIn env untrusted
   let mut names : Array Name := #[]
@@ -739,7 +741,6 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     let mod := (moduleOf env h).map (·.toString) |>.getD ""
     let externals := opaquesOf env o #[h]
     report s!"TSL_HYP {(Json.mkObj [("constant", Json.str h.toString), ("module", Json.str mod), ("line", toJson line), ("externals", strs externals)]).compress}"
-  let corpusNames : Array String := #[${corpusNames.map(lit).join(", ")}]
   -- The declarations use the same few operations: each is judged once.
   let judged ← IO.mkRef ({} : NameMap (Array Name))
   let reasonsOf (n : Name) : CoreM (Array Name) := do
@@ -747,7 +748,6 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     let r := sortNames (reasons env n).toList.toArray
     judged.modify (·.insert n r)
     return r
-  let declared : NameSet := corpusNames.foldl (fun s n => s.insert n.toName) {}
   for s in corpusNames do
     let n := s.toName
     if !env.contains n then
