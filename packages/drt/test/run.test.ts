@@ -212,6 +212,23 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(mergeReports([report]).warnings.filter((w) => w === said)).toHaveLength(1)
   }, 120000)
 
+  it("the second try of a case has no verdict when a line came with its answer that answers nothing: the right value first, then the wrong one of the model (T-P6-527)", async () => {
+    const file = join(fixtureDir, "stray-at-the-second-try.mjs")
+    writeFileSync(file, `import { existsSync, writeFileSync } from "node:fs"
+import { createInterface } from "node:readline"
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const { fn, args } = JSON.parse(line)
+  if (!fn.endsWith("#echo")) return console.log(JSON.stringify({ error: "unknown function " + fn }))
+  const seen = ${JSON.stringify(join(fixtureDir, "seen"))}
+  if (!existsSync(seen)) { writeFileSync(seen, ""); process.exit(3) }
+  process.stdout.write(JSON.stringify({ ok: args[0] }) + "\\n" + JSON.stringify({ ok: { int: "0" } }) + "\\n")
+})
+`)
+    const report = await runDrt({ functions: [fn("echo", [{ k: "str" }], { k: "str" })], codec, oracle: { command: ENV.execPath, args: [file], cwd: fixtureDir }, modules: MODULES, seed: SEED, casesPerFunction: 1, timeoutMs: 2000, profile: "test", maxShrinks: 40 })
+    expect(report.harness.map((h) => h.detail)).toEqual([expect.stringContaining("1 answer line(s) with no request pending")])
+    expect([report.verdict, report.functions[0]!.ok]).toEqual(["fail", 0])
+  }, 120000)
+
   it("T-P6-49: a returned instance of an admitted record class agrees with the model's record; an extra own property still diverges; class members are not run, by name", async () => {
     const init: TsirType = { k: "ref", decl: INIT } as unknown as TsirType
     const report = await run([

@@ -1023,7 +1023,7 @@ limit of its own (60 s, measured as above, and no option changes it). One that h
 `harness` failure of every request, and no other process is started. One that ends at this request is started
 again and asked for the cases at once; only then does its start count for the first of them. No answer to this request is one to a case:
 a case that is asked alone (a confirmation, a shrink step, a replay of `analyze`) is followed by a synchronization request of its own, as a
-chunk is (§7.1), and is a `harness` failure when that gets another answer.
+chunk is (§7.1), and is a `harness` failure when that gets another answer, or when a line came meanwhile that answers no request.
 The end of an oracle is judged when all that it wrote has been read (or 2 s after it, if something that it started keeps its
 output open): it is the crash of the first request without an answer, not of one whose answer was still on its way.
 

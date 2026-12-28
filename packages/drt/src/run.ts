@@ -657,14 +657,17 @@ export class OracleProcess {
     return Promise.all(answers)
   }
 
-  /** Asks one case. `unproved` is null when the pairing of the answer is proven, as for a chunk: the request behind it, which names
-   * itself, got its own answer. A line too many before the case, the one to {@link start}'s request as well, moves both. */
+  /** Asks one case. `unproved` is null when the pairing of the answer is proven: the request behind it, which names itself, got its own
+   * answer, as for a chunk, and no line came that answers nothing. Such a line and the answer look the same from here when they arrive
+   * together: which of the two the case got is not known. */
   async askCase(line: string): Promise<{ readonly answer: LeanAnswer; readonly unproved: Verdict | null }> {
+    const before = this.unsolicited
     const answer = (await this.ask([line]))[0]!
     // None of these is a line of the oracle, and its process is gone.
-    if (answer.k === "timeout" || answer.k === "stuck" || answer.k === "crash" || answer.k === "unstarted") return { answer, unproved: null }
+    if (ended(answer)) return { answer, unproved: null }
     const probe = syncProbe("a case", this.asked++)
-    return { answer, unproved: outOfStep(probe, (await this.ask([probe.request]))[0]!) }
+    const unproved = outOfStep(probe, (await this.ask([probe.request]))[0]!)
+    return { answer, unproved: unproved ?? (this.unsolicited > before ? { bucket: "harness", detail: tooManyLines(this.unsolicited - before) } : null) }
   }
 
   close(): void {
@@ -1185,10 +1188,16 @@ async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: num
 /** The verdict of every case of a chunk, or of one case, whose closing request got `last`: null when that proves the pairing. */
 export function outOfStep(probe: { matches(a: LeanAnswer): boolean }, last: LeanAnswer): Verdict | null {
   if (probe.matches(last)) return null
-  return last.k === "unstarted" ? { bucket: "harness", detail: last.detail } : OUT_OF_STEP
+  if (last.k === "unstarted") return { bucket: "harness", detail: last.detail }
+  const got = ended(last) ? `no answer ${describeLean(last)}` : "another answer"
+  return { bucket: "harness", detail: `the oracle's answers are out of step with its requests (the synchronization probe behind them got ${got}, EL-COMP-009 §7.1)` }
 }
 
-const OUT_OF_STEP: Verdict = { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe behind them got another answer, EL-COMP-009 §7.1)" }
+/** Not an answer that the oracle gave: it had none, and its process was replaced or never started. */
+const ended = (a: LeanAnswer): boolean => a.k === "timeout" || a.k === "stuck" || a.k === "crash" || a.k === "unstarted"
+
+/** An oracle that wrote `n` lines more than it was asked for. */
+export const tooManyLines = (n: number): string => `the oracle wrote ${n} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)`
 
 /** The verdicts of a chunk of an Effect function (T-P5-11, `effect-gate.ts`): Node runs first, with the sampled replies
  * as its stubs; the oracle is then asked with the services script built from the port calls Node made, every
@@ -1801,7 +1810,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   }
   // Records with no run of their own follow the runs' (the order `mergeReports` restores).
   const harness = ran.flatMap((f) => runs.get(f.key)!.harness)
-  if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` })
+  if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: tooManyLines(unsolicited) })
   // Every domain of a declaration this run read: a run one from its cases, a not-run one with none checked. A shard
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))

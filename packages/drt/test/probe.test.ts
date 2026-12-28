@@ -32,6 +32,7 @@ export function exitTimer(n: number): number { setTimeout(() => process.exit(3),
 export function spinTimer(n: number): number { setTimeout(() => { for (;;) { /* blocks */ } }, 10); return 9 }
 export function tooLateTimer(n: number): number { setTimeout(() => { throw new Error("too late") }, 600); return 9 }
 export function twice(n: number): number { return n }
+export function strayFirst(n: number): number { return n }
 export async function leakyTimerAsync(n: number): Promise<number> { setTimeout(() => { throw new Error("tick") }, 0); await new Promise((r) => setTimeout(r, 30)); return 9 }
 let calls = 0
 export function counter(n: number): number { calls += 1; return calls }
@@ -56,6 +57,7 @@ const models = {
   exitTimer: () => ({ ok: { int: "9" } }),
   spinTimer: () => ({ ok: { int: "9" } }),
   twice: () => [{ ok: { int: "0" } }, { ok: { int: "0" } }],
+  strayFirst: () => [{ ok: { int: "0" } }, { ok: { int: "1" } }],
   counter: () => ({ ok: { int: "1" } }),
 }
 let buf = ""
@@ -409,15 +411,18 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
   })
 
   describe("answers that cannot be paired with requests (EL-COMP-009 section 7.1)", () => {
-    it("an oracle line with no request pending is counted on the run that read it, once; the answer itself is still the paired one", async () => {
+    it("an oracle line with no request pending is counted on the run that read it, once, and that run is no verdict", async () => {
       const probe = openDifferentialProbe(env(), "per-call")
       try {
         const run = await probe.run(fn("twice"), [0])
         expect(run.unsolicited).toBe(1)
-        expect(run.verdict).toEqual({ bucket: "agree", outcome: "ok" })
+        expect(run.verdict).toMatchObject({ bucket: "harness", detail: expect.stringContaining("1 answer line(s) with no request pending") })
         // Reported once: the next call, whose answer is clean, carries none (the stray line of THAT call is its own).
         const next = await probe.run(fn("inc"), [1])
-        expect(next.unsolicited).toBe(0)
+        expect(next).toMatchObject({ unsolicited: 0, verdict: { bucket: "agree", outcome: "ok" } })
+        // The line too many comes first, and the case gets it: 0 is what the TypeScript returns, the answer of the model is 1.
+        const before = await probe.run(fn("strayFirst"), [0])
+        expect(before).toMatchObject({ unsolicited: 1, verdict: { bucket: "harness", detail: expect.stringContaining("1 answer line(s) with no request pending") } })
         const skipped = await probe.run(fn("inc", [NUM], { refused: "r" }), [1])
         expect(skipped.unsolicited).toBe(0)
       } finally {

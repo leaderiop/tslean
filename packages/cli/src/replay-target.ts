@@ -12,7 +12,7 @@
 // take, builds nothing.
 
 import { resolve } from "node:path"
-import { describeLean, describeNode, describeUndecided, openDifferentialProbe, oracleStartFailure } from "@ts-lean/drt"
+import { describeLean, describeNode, describeUndecided, openDifferentialProbe, oracleStartFailure, tooManyLines } from "@ts-lean/drt"
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
@@ -69,7 +69,7 @@ export function leanReplayOf(lean: LeanSide, verdict: Verdict | null, node: Node
   if (verdict === null) return { k: "harness", detail: "the oracle answered but the pair was not classified" }
   // Answers that cannot be paired with requests (EL-COMP-009 section 7.1) make every pairing suspect, as in DRT:
   // never agreement, whatever the paired answer says.
-  if (unsolicited > 0) return { k: "harness", detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` }
+  if (unsolicited > 0) return { k: "harness", detail: tooManyLines(unsolicited) }
   switch (verdict.bucket) {
     case "agree":
       return { k: "agree" }
