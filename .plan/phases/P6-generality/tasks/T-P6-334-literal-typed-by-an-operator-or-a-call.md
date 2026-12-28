@@ -115,3 +115,5 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 ### 2026-12-28T08:25Z · obj-O1-rev-401 · repair in the gate
 - `Array.isArray(v) ? v.map((x) => x) : []` at a `readonly unknown[]` was refused `TSL-E305` with a reason about a record, and `TSL-E100` ("a value typed `any` cannot be verified") before this task. The place decided the type parameter although the checker inferred `any` for it, which is not a result that is too narrow. `demandedResult` leaves such a call to the checker's type, so the reason is the `any` again.
 - Held by the row `mapped` of `element-of-narrowed-unknown.test.ts`, unchanged: red before, green with it.
+- **Review of the repair:** approved at f923f9d30 by agent a868d9042a7000864 (obj-O1-rev-430): 34 functions on main, before and after the repair; none is lost, and the six forms this task wins stay won.
+- **Open, filed as T-P6-487:** an `any` below the inferred type (`v.map((x) => [x])`, `v.map((x) => ({ x }))`) is still refused with the reason about a record. A wrong text, no wrong result.
