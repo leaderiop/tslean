@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: [T-P6-477]
 human_gate: null
 touches:
+  - "tests/support/reuse-repository.ts"
+  - "tests/test-reuse-during.test.ts"
+  - "tests/memory-scope.test.ts"
   - "scripts/lib/shared-modules.mjs"
   - "scripts/lib/shared-modules-run.mjs"
   - "scripts/lib/shared-modules-plugin.mjs"
