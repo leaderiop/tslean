@@ -205,3 +205,6 @@ a868d9042a7000864 approved the report writer at dc180f1d2. One commit follows, f
 **Before it lands.**
 - After T-P6-465, which builds the generated library before the proof library: `gaveUpIn` has to read the first build only, with a row in which a proof library prints exactly the line it looks for. A proof can print any file name and any head of a job, so nothing less than two builds closes that.
 - On the final head of the second train: `record-tsir --check` and `compare-outputs`, once.
+
+### 2026-12-28T05:37Z · obj-O7 · the suites on dc180f1d2
+`drt`: 765 passed. `smt` and `tsir` with `analyze`, `report` and `report-size`: 2,999 passed and 1 failed, the row of ce190c103, which was saved in the worktree during the run and met the old code. a868d9042a7000864 ran `reported-value` and `report-size` on ce190c103: 23 passed. The suites were not repeated there.

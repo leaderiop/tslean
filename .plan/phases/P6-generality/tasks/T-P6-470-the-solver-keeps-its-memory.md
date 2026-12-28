@@ -3,7 +3,7 @@ id: T-P6-470
 title: "`analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back"
 phase: P6
 lane: smt
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-28T05:12Z
 size: S
@@ -14,6 +14,8 @@ touches:
   - "packages/smt/src/check.ts"
   - "packages/smt/test/check-isolation.test.ts"
   - "packages/smt/test/solver-memory.test.ts"
+  - "packages/smt/src/z3-instance.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
@@ -53,3 +55,32 @@ Measured on the code of `main` (86f2a4f0d with T-P6-459, which does not touch th
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T05:37Z · obj-O7 · claimed → review, head 8b4ab921d
+Branch `tsl/T-P6-470-solver-memory`, from main 2f9d1ece2.
+
+**Cause: many instances side by side, and every one full of old contexts.** The JavaScript heap was never the matter (about 100 MB). Shown with weak references and the path in a heap snapshot:
+1. An instance that was ended stayed for ever, also one that never checked anything. `killThreads` of z3-solver ends the threads only. The runtime around the program waits for messages with `Atomics.waitAsync(…).then(checkMailbox)`; nobody ends that wait, and through it the engine holds the instance with its memory.
+2. Inside an instance the high-level API never deletes a context: about 8 MB for a small script.
+
+**Repair, without a process of its own:**
+1. `z3-instance.ts` ends an instance: it says that no thread lives (`_emscripten_thread_init(0, …)`) and wakes the wait once, which then does not wait again. For that it instantiates the program itself; the program is compiled once per process.
+2. `check.ts` makes the calls of the high-level API itself, in the same order, and deletes the context after each check. Under the high-level API it cannot be deleted: the finalizers of its objects use it later.
+
+| | before | after |
+| --- | --- | --- |
+| 288 checks in a row | 2,674 MB, 21 ms each | 203 MB, 9 ms each |
+| `analyze`, 100 small functions | 8.2 GB, 46 s | 341 MB, 59 s |
+| `analyze`, 300 small functions | not finished in 85 s | 359 MB, 183 s |
+| median of the bench | 192 ms | 124 ms |
+
+The machine had a load of 45 to 75, so the times are rough; the two of `analyze` were taken at different loads.
+
+**No answer changed.** 3,074 different scripts, all that the suite of `smt`, the bench, the corpus, `analyze.test`, `report.test` and the projects of 100 and 300 functions send: status, text of the model and text of the error are the same (2,328 sat, 584 unsat, 7 unknown, 155 refused). For them the old code took 27.2 GB, the new one 286 MB. The reports of the bench are equal but for times.
+
+**Tests.** `solver-memory.test.ts`, each row in a process of its own: 300 checks under 600 MB, 150 refused scripts under 600 MB, five ended instances all let go of. Mutants: no `del_context`, no `thread_init`, no `notify`; all killed. `packages/smt` 365 passed; `analyze`, `report` 44 and `check-isolation` 13 passed; quick checks of the gate without `plan-state` green.
+- `report.test` failed once in its `verify` step, in this new worktree before its Lean runtime was built, and passed after.
+- `check-isolation` failed once: a limit of 1 ms was lost and the check ran to its answer. That is not new: 4 of 500 with the old code, 0 of 500 with the new one. `analyze` uses 5,000 ms. The rows have 20 ms now.
+
+**For the next version of z3-solver:** the two exports and the wait are parts of Emscripten's runtime. If they change, the third row is red.
+Not run: whole suites of the other packages, `compare-outputs` (no Lean text is touched).

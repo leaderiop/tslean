@@ -76,3 +76,6 @@ Who reads the terminal of a command knows which comparison did not happen, why, 
 - Repaired, rows first and seen red: 1. `report` ended with a TypeError on an `--smt` document with a damaged Lean side or a row `null`, where it gave its verdict before. It says now that the side cannot be read. 2. A message of several lines was printed as several, and a line of it could read as a result.
 - Checked: "the translator refused the whole program" is said only then: in 61 projects of the fixtures with 2,831 functions the table of the translator lacks none.
 - Tests: the six files of the task, 187, green at 63c96b608; report, lean-comparison and analyze, 119, green with the repair; types and lint clean. The author's mutants I did not repeat.
+
+### 2026-12-28T05:37Z · obj-O7 · the repair of the review is read and taken, head 09bcd5e8f
+Both parts are right: a damaged row is read by the check that `claims.ts` already has, and a message stays in its line. `tsl/O9-said-on-the-terminal` stands on 09bcd5e8f now, and the second part continues from it, after T-P6-429 is on `main`.
