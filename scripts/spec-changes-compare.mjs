@@ -38,7 +38,7 @@ for (const file of old) {
   let [was, is] = [show(before, file).split("\n"), show(after, file).split("\n")]
   const rows = was.filter(isRow)
   if (closed !== null && rows.length > 0) {
-    const from = closed.indexOf(`## ${file}`)
+    const from = closed.findIndex((line) => line === `## ${file}`)
     same(`the history of ${file}`, rows, from === -1 ? [] : closed.slice(from + 3, closed.indexOf("```", from + 3)))
     if (is.filter((line) => line.startsWith("> | History |")).length !== 1) faults.push(`${file}: not one line that points to the changes`)
     was = was.filter((line) => !isRow(line))
