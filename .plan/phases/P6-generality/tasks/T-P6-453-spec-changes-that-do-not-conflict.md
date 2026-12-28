@@ -24,7 +24,10 @@ touches:
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/spec-changes.mjs"
   - "scripts/maintenance-dashboard.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/spec-changes-compare.mjs"
   - "scripts/spec-changes.mjs"
+  - "scripts/with-main-lock.mjs"
   - "spec/CHANGES.md"
   - "spec/README.md"
   - "spec/behaviors/001-tslean-foundation.md"
@@ -62,6 +65,7 @@ touches:
   - "tests/check-plan.test.ts"
   - "tests/gate.test.ts"
   - "tests/spec-changes.test.ts"
+  - "tests/with-main-lock.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
@@ -149,3 +153,15 @@ Directly after today's landing (heads before 14:00, merge about 16:10), before t
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+## Decisions and design as built (2026-12-28)
+
+- Two moves. `spec/` first; the fixtures after T-P6-439, because `ts-lean verify` reads "Deviates from" in `fixtures/README.md`. The fixture move
+  compares the verify reports and the censuses of all projects before and after, byte for byte, besides the text of the rows.
+- The landing makes the table (`scripts/gate.mjs --merge`, in the commit of the trackers), and the check holds it: one row for each file, no row
+  without a file, rows never change or move. The one change a row may have is the mark that its change was taken back.
+- A record that has landed stays. A revert brings a record of its own with `takes-back:`, and the check wants both.
+- The rule "Revision and Effective Date equal the latest history entry" leaves `.harness/` with a record of its own, `CCR-EL-480.2.md`.
+- Open branches: `--take` writes the commits of the branch again before its rebase, `--proof` compares after it. Rows that the branch edited or
+  removed are not taken: a person settles them.
+- `scripts/with-main-lock.mjs` ends red when its command moved `main` and a tracker is stale.
