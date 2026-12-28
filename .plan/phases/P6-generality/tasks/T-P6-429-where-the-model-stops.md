@@ -149,3 +149,7 @@ The report says of each function where the model may stop and why, and says of n
 - Regenerated artifacts: unchanged
 - Flakes: none
 - Open: none
+
+### 2026-12-28T06:55Z · obj-O3-rev-409 · done, one line more from the gate
+- **Did:** `operations.ts` states its layer in `tests/import-layers-translate.test.ts` (ADR-EL-026), `scope`. The gate was red there: the new file stood in no layer. It imports `emission.ts` of that layer, and `scope.ts` makes its `OperationLog`, so no lower and no higher layer fits. The test is green, 15 of 15; no source and no rule changes.
+- **review: approved, obj-O1-rev-430**, by reading the line and the imports at f4f87850e.
