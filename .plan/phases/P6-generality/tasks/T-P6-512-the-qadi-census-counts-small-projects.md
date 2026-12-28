@@ -76,3 +76,9 @@ First figures, not of one state and not to be published: `.reports/tsl/census/qa
 - The proposal of the entry before is replaced: `qadi.json` and check step 71 stay as they are. The core as a whole has its file already, `.reports/tsl/census/qadi-e2e.json` (`tsl-census.mjs --translate`), which is old (74 of 991) and which no step compares. Make it again, have a step compare it, and publish from there. What a user of qadi gets is its number `e2e`, extracted, translated and checked in Lean; 115 is the first of the three only. With qadi's own `packages/core/tsconfig.src.json` the reviewer got the same 995 rows as here. The place for it is the line on that file under O9 in `.plan/OBJECTIVES.md`.
 - Acceptance on 5e21fcd5f: `tests/tsl-census-readonly.test.ts` 4 of 4, check step 71 fresh, `guards` of the gate green.
 - Next: the reviewer reads the difference. `done` waits for T-P6-498.
+
+### 2026-12-28T23:23Z · obj-O7-rev-421 · review → review (approved)
+- Verdict: APPROVED at 5e21fcd5f850c63dd1ff9985d67693c618fc9390. The whole diff is read; after 7e1260899 it is the sentence only, in the script, `qadi.json` and the test row.
+- Run by me: `tests/tsl-census-readonly.test.ts` 4 of 4 on 7e1260899; the comparison script on the author's two result files gives the table, the 5, the 7, the generic rows and the 74; the core through qadi's own `packages/core/tsconfig.src.json` gives the same 995 rows, 115 extracted.
+- Not run by me: the 73 small projects again, check step 71, any test on 5e21fcd5f (the author's runs, all green).
+- `done` when T-P6-498 is done on main. A rebase that changes no more than context needs no new review; if `qadi.json` gets other counts from another task, the line `project` stays.
