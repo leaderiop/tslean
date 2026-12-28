@@ -33,6 +33,13 @@ export const later = (v) => Promise.resolve(v)
 export const bag = (v) => ({ all: [v] })
 export const own = () => ({ map: (f) => f })
 export const tag = (s) => s.length
+export const tool = last, held = last, either = last, maybe = last, got = last, ready = last, table = last, runner = last, symbolic = last
+export const picker = () => ({ pick: (o, name, text) => o[name](text) })
+export const plain = () => ({ use: (x) => x })
+export const give = (f) => f(kept)
+export const brand = (name) => (v) => v
+export const pattern = (r) => r
+export const schema = { check() { return this }, with() { return this }, pipe(f) { return f(this) } }
 export const text = (v) => v
 export class Box { constructor(v) { this.v = v } }
 `
@@ -61,6 +68,26 @@ export declare const bag: <A>(v: A) => { all: A[] }
 export interface Own { map(f: (...args: any[]) => unknown): unknown }
 export declare const own: () => Own
 export declare const tag: (s: TemplateStringsArray) => number
+export interface Tool { use(x: string): Fn }
+export interface Held { readonly use: (x: string) => Fn }
+export declare class Got { get use(): (x: string) => Fn }
+export interface Runner { (x: string): Fn; call(self: null, x: string): Fn; apply(self: null, xs: string[]): Fn; bind(self: null, x: string): () => Fn }
+export declare const tool: () => Tool
+export declare const plain: () => Tool
+export declare const held: () => Held
+export declare const either: () => Tool | Held
+export declare const maybe: () => { use?(x: string): Fn }
+export declare const got: () => Got
+export declare const ready: () => { [K in keyof Tool]: Tool[K] }
+export declare const table: () => { [name: string]: (x: string) => Fn }
+export declare const runner: () => Runner
+export declare const symbolic: () => { [Symbol.iterator](x: string): Fn }
+export declare const picker: () => { pick(o: unknown, name: string, text: string): Fn }
+export interface Schema<A> { check(p: RegExp): this; with(f: unknown): this; pipe<B>(f: (s: Schema<A>) => B): B }
+export declare const schema: Schema<string>
+export declare const give: (f: (x: any) => unknown) => unknown
+export declare const pattern: (r: RegExp) => RegExp
+export declare const brand: <N extends string>(name: N) => (s: Schema<string>) => Schema<N>
 export declare const text: (v: string) => string
 export declare class Box<A> { constructor(v: A); readonly v: A }
 `
@@ -86,6 +113,9 @@ const runs = (generator: string): string => `(function* (): Generator<never, voi
 const LISTED = 'const cm = "x=" + code + "//"'
 /** A text for a function that a promise calls, where no `import` has an answer. */
 const LATER = `const ct = "process.getBuiltinModule('module').createRequire(" + JSON.stringify(at) + ")(new URL(" + JSON.stringify(at) + ").pathname).S.v = 2"`
+
+/** The package keeps an object with Function under a name of a method, stored as the look for calls does not see it. */
+const KEPT = `pkg.register(Object.fromEntries([["use", ${F}]]))`
 
 /** Each changes `S` in Node. */
 const ATTACKS: Readonly<Record<string, string>> = {
@@ -123,6 +153,36 @@ const ATTACKS: Readonly<Record<string, string>> = {
   "a callback of a list said to be of the package, at a parameter": `${LISTED}; pkg.map(pkg.list(cm), ((xs: pkg.Own) => { f = (xs.map(${F}) as any)[0] }) as any)`,
   "a callback of a promise": `${LATER}; void pkg.later(ct).then(${F}).then((x: any) => { void \`\${{ toString: x } as any}\` })`,
   "a callback of a promise in a const": `${LATER}; const p = pkg.later(ct); void p.then(${F}).then((x: any) => { void \`\${{ toString: x } as any}\` })`,
+  // A method that the package declares is its code, and nothing else is: not where a cast says so (`KEPT` hides from the look for calls).
+  "a method, of a value that a cast says": `${KEPT}; f = (pkg.last() as unknown as pkg.Tool).use(code)`,
+  "a method, of a const that a cast says": `${KEPT}; const t = pkg.last() as unknown as pkg.Tool; f = t.use(code)`,
+  "a method, of a const with a type": `${KEPT}; const t: pkg.Tool = pkg.last() as any; f = t.use(code)`,
+  "a method, of what a cast argument types": `${KEPT}; f = pkg.identity(pkg.last() as unknown as pkg.Tool).use(code)`,
+  "a method, of a parameter with a type": `${KEPT}; f = pkg.map(pkg.last() as any, (t: pkg.Tool) => t.use(code))`,
+  "a method, of a parameter with a type, where no cast stands": `${KEPT}; f = pkg.give((t: pkg.Tool) => t.use(code))`,
+  "a method, of a parameter that a cast types": `${KEPT}; f = pkg.map(pkg.last(), ((t) => t.use(code)) as (t: pkg.Tool) => unknown as any)`,
+  "a method, of a value that satisfies": `${KEPT}; f = (pkg.last() as unknown as pkg.Tool satisfies pkg.Tool).use(code)`,
+  // Every declaration, of each type that the value can have, is a method.
+  "a property with a function type": `${KEPT}; f = pkg.held().use(code)`,
+  "a property of one type of a union": `${KEPT}; f = pkg.either().use(code)`,
+  "an optional method": `${KEPT}; f = pkg.maybe().use!(code)`,
+  "a get accessor": `${KEPT}; f = pkg.got().use(code)`,
+  "a member of a mapped type": `${KEPT}; f = pkg.ready().use(code)`,
+  "a member of an index type": `${KEPT}; f = pkg.table().use!(code)`,
+  // What runs a function is no method of the package, also where that declares it.
+  "call, declared by the package": `pkg.register(${F}); f = pkg.runner().call(null, code)`,
+  "apply, declared by the package": `pkg.register(${F}); f = pkg.runner().apply(null, [code])`,
+  "bind, declared by the package": `pkg.register(${F}); f = pkg.runner().bind(null, code)()`,
+  "bind, declared by the package, which gets what it makes": `${LISTED}; pkg.register(${F}); f = pkg.map(1, pkg.runner().bind(null, cm) as () => unknown)`,
+  "bind of the read itself, given to the package": `${LISTED}; f = pkg.map(1, ${F}.bind(null, cm) as () => unknown)`,
+  "a method under a symbol": `pkg.register(Object.fromEntries([[Symbol.iterator, ${F}]])); f = pkg.symbolic()[Symbol.iterator](code)`,
+  // It is not followed when it is read under a key, or taken off its object.
+  "a method by its name in a text": `${KEPT}; f = pkg.tool()["use"](code)`,
+  "a method by a pattern": `${KEPT}; const { use } = pkg.tool(); f = use(code)`,
+  "a method, run by call": `${KEPT}; f = pkg.tool().use.call(null, code)`,
+  "a method in a const": `${KEPT}; const use = pkg.tool().use; f = use(code)`,
+  "a method that is asked for Function": `f = pkg.picker().pick(C, "constructor", code); void [${F}]`,
+  "a method, where the project stores what nothing shows": `pkg.register({ use: ${F} }); f = pkg.tool().use(code)`,
   // The other forms of a call.
   "new": `pkg.register(${F}); f = new (pkg.last())(code)`,
   "a class that extends it": `pkg.register(${F}); class E extends pkg.last() { constructor() { super(code) } }; f = new E()`,
@@ -191,7 +251,16 @@ const HARMLESS: Readonly<Record<string, string>> = {
   "arithmetic, and what a const holds": `pkg.register(${F}); const n = 2; const g = (): number => 1; pkg.last()(n, at.length * 2, -n, typeof at, at === "", n > 1 ? n : undefined, g, true, null)`,
   "a callback of a member that the package declares": `const own: pkg.Own = pkg.own(); void own.map(${F})`,
   "a function in place, given to a list of the package": `const n = pkg.list(1).map((x) => x + 1); void n; void [${F}]`,
+  "a method of the package, given what a call of it gave": `void pkg.schema.check(pkg.pattern(/^[a-z]+$/)).pipe(pkg.brand(at)); void [${F}]`,
+  "a method of the package, of a value in a const": `const made = pkg.schema.check(pkg.pattern(/^[a-z]+$/)); void made.pipe(pkg.brand(at)); void [${F}]`,
+  "a method of the package, where a cast stands in a function or says const": `void pkg.schema.with((x: unknown) => x as number).with(["a"] as const).pipe(pkg.brand(at)); void [${F}]`,
   "a method that the project declares, of a parameter": `const own: Gateway = { charge: (id) => id }; pkg.map(own, (gw) => gw.charge(at, 1)); void [${F}]`,
+}
+
+/** What the entry assumes of a package: the state changes in Node, and it is accepted under the condition. */
+const ASSUMED: Readonly<Record<string, string>> = {
+  "a package that hands out a value of the project under the name of its method": `${KEPT}; f = pkg.tool().use(code)`,
+  "a package that makes its object anew from what stands under a key": `f = pkg.mapValues(pkg.plain(), c).use(code); void [${F}]`,
 }
 
 /** A text is a name where it has the characters of one, two of them too. */
@@ -235,8 +304,9 @@ const ROWS = [
   ...Object.entries(ATTACKS).map(([name, body]) => ({ name: `an attack: ${name}`, files: { "a.ts": program(body) }, node: 2 })),
   ...Object.entries(NO_PACKAGE).map(([name, { text, others }]) => ({ name: `no package: ${name}`, files: { "a.ts": text, ...others }, node: 2 })),
   ...Object.entries(HARMLESS).map(([name, body]) => ({ name: `harmless: ${name}`, files: { "a.ts": program(body) }, node: 1 })),
+  ...Object.entries(ASSUMED).map(([name, body]) => ({ name: `assumed: ${name}`, files: { "a.ts": program(body) }, node: 2, assumed: true })),
 ]
-const PACKAGES = "packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9). The project uses: pkg"
+const PACKAGES = "packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: pkg"
 
 const verdictOf = async (dir: string) => {
   const { outcomes, program: { modules, diagnostics } } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -270,7 +340,8 @@ process.stdout.write(JSON.stringify(out))`
     expect(ROWS.map(({ name }, i) => [name, inNode[i]])).toEqual(ROWS.map(({ name, node }) => [name, node]))
   })
 
-  it.each(ROWS)("$name", async ({ name, node }) => {
+  it.each(ROWS)("$name", async ({ name, node: inNode, ...row }) => {
+    const node = "assumed" in row ? 1 : inNode
     const { status, notes, inSight } = await verdictOf(dirs.get(name)!)
     expect({ status, inSight }).toEqual(node === 2 ? { status: "refused", inSight: true } : { status: "extracted", inSight: false })
     expect(notes).toEqual(node === 2 ? [] : [expect.stringContaining(PACKAGES)])

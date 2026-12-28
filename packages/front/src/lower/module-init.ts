@@ -1,7 +1,7 @@
 import { addReaching, idName, pushAll, settle } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
-import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
+import type { CheckerAdapter, Node, Program, SourceFile, SymbolFacts, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { builtinAt } from "../builtin-at.ts"
 import { declarationPackage, isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
@@ -2639,7 +2639,10 @@ class ModuleInitAnalysis {
         if (declarations.length === 0 || declarations.some((of) => of.length === 0)) return undefined
         if (declarations.flat().every((declaration) => this.programFile(declaration))) return "project"
         const paths = members.flatMap((member) => this.adapter.declarationPaths(member))
-        return paths.every((path) => !isEsLibraryPath(path) && declarationPackage(this.adapter, path) !== undefined) ? "package" : undefined
+        if (!paths.every((path) => !isEsLibraryPath(path) && declarationPackage(this.adapter, path) !== undefined)) return undefined
+        // A member of a mapped type is a property, whatever it is made of.
+        const isMethod = (facts: SymbolFacts): boolean => facts.has("method") && !facts.has("optional")
+        return members.every((member) => isMethod(this.adapter.symbolFacts(member))) ? "method" : "package"
       },
       isAny: (at) => {
         const facts = this.factsOf(certain(() => this.adapter.typeAt(at)))

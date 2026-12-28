@@ -25,8 +25,9 @@ export interface CallFacts {
   readonly packageOf: (name: Node) => string | undefined
   /** The packages that declare, in part too, the value that the name is an import of. */
   readonly packagesOf: (name: Node) => readonly string[]
-  /** Where every declaration of the member `name` of the value `owner` stands: all in the code of the project, or all in installed packages. */
-  readonly memberFrom: (owner: Node, name: string) => "project" | "package" | undefined
+  /** Where every declaration of the member `name` of the value `owner` stands: all in the code of the project, or all in installed
+   * packages, there as a method of each type that the value can have. */
+  readonly memberFrom: (owner: Node, name: string) => "project" | "package" | "method" | undefined
   readonly isAny: (at: Node) => boolean
   /** By its type the value becomes no text that somebody could choose: a number, a truth value, none, a function. */
 }
@@ -55,7 +56,8 @@ const CALLBACKS: ReadonlyMap<string, readonly number[]> = (() => {
 })()
 /** The language or the library calls what stands under these names, and no line shows it. */
 const CALLED_BY_NAME = ["toJSON", "exec", "next", "throw", "return", "then", "resolve", "toLocaleString", "prepareStackTrace"]
-const RUNS_ITS_RECEIVER: ReadonlySet<string> = new Set(["call", "apply"])
+/** `bind` runs it later, with the text that it holds. */
+const RUNS_ITS_RECEIVER: ReadonlySet<string> = new Set(["call", "apply", "bind"])
 const RUNS_ITS_FIRST: ReadonlySet<string> = new Set(["apply", "construct"])
 const DEFINES: ReadonlySet<string> = new Set(["defineProperty", "set", "__defineGetter__", "__defineSetter__"])
 /** Objects of the library that are no function, so no key reads Function out of them. */
@@ -224,7 +226,7 @@ export class VisibleCalls {
         // `find(f)` of the program itself is no member of the library.
         const library = member ?? (callee.kind === SyntaxKind.Identifier && this.facts.isGlobal(callee) ? textOf(callee) : undefined)
         // What a package does with a function that it is given is EL-COMP-007 §9's to say. A list or a promise that it made is the library's.
-        const byPackage = ofPackage && (member === undefined || this.memberOfPackage(ownerOf(callee), member))
+        const byPackage = ofPackage && (member === undefined || this.memberOfPackage(ownerOf(callee), member) !== undefined)
         const given = ((byPackage ? TAKES_A_CALLBACK : CALLBACKS).get(library ?? "") ?? []).flatMap((at) => (args[at] === undefined ? [] : [args[at]]))
         const first = member !== undefined && RUNS_ITS_FIRST.has(member) && args[0] !== undefined && textOf(ownerOf(callee)) === "Reflect" ? [args[0]] : []
         return [{ called: member !== undefined && RUNS_ITS_RECEIVER.has(member) && first.length === 0 ? ownerOf(callee) : callee, args }, ...[...first, ...given].map(unknown)]
@@ -236,19 +238,33 @@ export class VisibleCalls {
 
   // --- values of a package -------------------------------------------------
 
-  /** The package declares the member itself: its own `map`, not that of a list. A type that the project writes for the owner says nothing. */
-  private memberOfPackage(owner: Node, member: string): boolean {
+  /** The package declares the member itself: its own `map`, not that of a list. What the project says of the type of the owner is not believed. */
+  private memberOfPackage(owner: Node, member: string): "package" | "method" | undefined {
+    if (saysAType(owner)) return undefined
     if (owner.kind === SyntaxKind.Identifier) for (const declaration of this.facts.declarationsAt(owner)) {
+      if (!this.facts.inProgram(declaration)) continue
       const { initializer, type } = declaration as unknown as Named & { readonly type?: Node }
-      if (type !== undefined && this.facts.inProgram(declaration)) return initializer !== undefined && this.memberOfPackage(strip(initializer), member)
+      if (declaration.kind === SyntaxKind.VariableDeclaration) return initializer === undefined ? undefined : this.memberOfPackage(strip(initializer), member)
+      // Of a function in place: the call that is given it says the type.
+      const call = declaration.kind === SyntaxKind.Parameter ? outermost(declaration.parent!).parent : undefined
+      if (type !== undefined || call === undefined || saysAType(call)) return undefined
     }
-    return this.facts.memberFrom(owner, member) === "package"
+    const from = this.facts.memberFrom(owner, member)
+    return from === "project" ? undefined : from
+  }
+
+  /** `e.pipe(f)`: a method that a package declares, of a value that it made, is code of the package as `Effect.map` is. A property
+   * (`r.value(text)`) holds a value, and a method that is taken off its object, or read under a key, is not followed. */
+  private callsMethodOfPackage(called: Node): boolean {
+    const at = strip(called)
+    if (at.kind !== SyntaxKind.PropertyAccessExpression || outermost(called).parent?.kind !== SyntaxKind.CallExpression) return false
+    return this.memberOfPackage(ownerOf(at), memberOf(at)!) === "method"
   }
 
   /** What is called comes out of a package, and nothing that it is given can become the text of a program. A package can hand Function out
    * (`_.get(C, "constructor")`), so such a value is never shown; but what it makes of a number or of an object in place is no code that anybody wrote. */
   private takesNoText({ called, args }: Run): boolean {
-    return args !== undefined && this.madeByPackage(called) && args.every((arg) => this.isNoText(arg))
+    return args !== undefined && this.madeByPackage(called) && (args.every((arg) => this.isNoText(arg)) || this.callsMethodOfPackage(called))
   }
 
   /** A package made the value, or keeps it and gives it back: the result of a call, a member of one, what `yield*` gives, a parameter of a
@@ -273,7 +289,6 @@ export class VisibleCalls {
       case SyntaxKind.CallExpression:
       case SyntaxKind.NewExpression: {
         const callee = strip(view.expression!)
-        if (memberOf(callee) === "bind" && !(view.arguments ?? []).every((arg) => this.isNoText(arg))) return false
         return this.madeByPackage(callee) || this.nameOfPackage(callee)
       }
       case SyntaxKind.YieldExpression:
@@ -576,6 +591,15 @@ const isGivenByYield = (value: Node | undefined): boolean => value !== undefined
 const textIn = (at: Node): string | undefined => {
   const text = strip(at)
   return text.kind === SyntaxKind.StringLiteral || text.kind === SyntaxKind.NoSubstitutionTemplateLiteral ? textOf(text) : undefined
+}
+/** The code of `of`, but for functions in it, says itself which type a value has: `x as T`. */
+function saysAType(of: Node): boolean {
+  const queue = [of]
+  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+    if (isWrapper(node) && node.kind !== SyntaxKind.ParenthesizedExpression && node.kind !== SyntaxKind.NonNullExpression && textOf((node as unknown as { readonly type: { readonly typeName?: Node } }).type.typeName) !== "const") return true
+    if (!isFunctionLike(node)) pushAll(queue, children(node))
+  }
+  return false
 }
 const classAround = (at: Node): Node | undefined => {
   let around = at.parent

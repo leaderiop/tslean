@@ -346,9 +346,14 @@ since a cast says `number` of a text. Shown are a number, a truth value, `undefi
 place, an object in place without a name that says its text, a spread and a computed name, a text in place of ASCII letters, digits and
 `_ . / : @ -` without `--`, and a function or a `const` of one of these by its name, where the program names `toString` and `valueOf` only
 to call them, and `toPrimitive`, `__proto__` and `setPrototypeOf` nowhere. A list or a promise that a package made calls its callback as
-one of the program does (`pkg.list(x).map(f)`): only a member that the package declares itself is the package's. A text given to a package that has
+one of the program does (`pkg.list(x).map(f)`): only a member that the package declares itself is the package's. So is a call
+of a method (`e.pipe(f)`), whatever it is given, where each type of the value has it as a method that a package declares, no cast or type of the project says
+so, and the name is not `call`, `apply` or `bind`. A property (`r.value(x)`) holds a value and is none, nor is a method read under a key or taken off its
+object. A text given to a package that has
 `constructor` or `__proto__` as a step of a path refuses. The entry names the packages that the project imports a value from, and says that they are
-assumed not to call a value they are given with a text and not to hand back Function or another function that builds code.
+assumed not to call a value they are given with a text and not to hand back Function or another function that builds code; that a method
+which a package declares is code of the package, not a value of the project that it hands on, is said too. Two cases rest on that alone: a package that
+hands out an object of the project under such a name, and one that makes its object anew from what stands in each member under a key nobody knows.
 
 *Refused though right*: a program that hands on `d[k]`, and calls a value out of data, has its state refused where all that comes out is a text or a number too, and where the
 source writes `d` out. The message names the read and three ways out: test the value with `typeof`, read a list with `.at(i)`, keep a
