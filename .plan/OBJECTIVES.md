@@ -111,6 +111,7 @@ Cases:
 - T-P6-436 — the tracer does not look again at a call it has recorded
 - T-P6-452 — a process that a test leaves behind is ended and named
 - T-P6-453 — independent changes of `spec/` and new fixtures do not conflict
+- T-P6-460 — a refusal of the landing says why: the lock of a killed owner, and the lines of an earlier landing
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
@@ -125,8 +126,6 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `childFields` of `packages/tsir/src/flows.ts` filters the table of roles for each node of a walk. Read once from the table it saves about 10 % of an extraction (T-P6-410, one measurement). It was left out: a test of `flows.test.ts` changes the table while it runs, and must stay red for a field without a shape.
 - Branches that only add lines to the same long list conflict when `scripts/gate-together.mjs` (T-P6-443) puts them on top of each other. Of 198 neighbouring landings, `fixtures/README.md` conflicts in 34, `spec/README.md` in 19 and `vitest.config.ts` in 4; each sends the later branch back. For a named list of files whose lines are independent, two pure insertions at one place could both be kept, in the order of the branches; a change or a removal stays a conflict.
 - A branch that was rebased by hand over a conflict is judged as a new one, because nothing a machine can read says which head the reviewer approved. The review entry should name that head, so that the gate asks a person only about the lines that differ.
-- `gate.mjs --merge` of a task that lands in two parts stops when a later commit changed the same lines as the first part: "nobody can tell" (`goneLandings`, `unsure`). T-P6-421 on 2026-12-28: the lines of 659a76dc6 were changed by 1aafeabc5 (T-P6-423) and da7478ede (T-P6-440), nothing was lost, and a person had to compare before `--without 659a76dc6`. It should name the later commits that changed those lines, and stop only when one of them put lines back to what they were before the landing.
-- When the owner of the lock over `main` was killed and several wait, one of them can be refused with "the primary checkout is not clean: .git/index.lock" (`scripts/lib/main-lock.mjs#takeOver`): it sees the lock that the `git status` of another waiter takes to refresh the index. 2 refusals in 25 rounds of ten waiters, none with `GIT_OPTIONAL_LOCKS=0`; `tests/with-main-lock.test.ts` was red once for it (2026-12-28). Nothing is taken wrongly. The `git status` there should run with `--no-optional-locks`.
 
 ## O4 — Values of type unknown
 
