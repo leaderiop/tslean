@@ -3,7 +3,7 @@ id: T-P6-524
 title: "A real red of one test file makes the daily check call the records of other files wrong"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T16:01Z
 size: S
@@ -55,9 +55,18 @@ A file whose `beforeAll` runs into its time limit has no red test, so its time i
 A file that was green with other counts, or did not run, is a difference as before. The check stays red for a red test in any case.
 
 ## Acceptance criteria
-- [ ] A row for each condition, and one with two files of which one record is wrong
-- [ ] The first of them is red with the old code
+- [x] A row for each condition, and one with two files of which one record is wrong
+- [x] The first of them is red with the old code
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T16:47Z · obj-O3-375 · claimed → review
+- Did: `settle` and `resultsOf` in `scripts/lib/test-reuse.mjs`; `loadOfFile` exported and `editedSince` told what does not count, in `scripts/lib/load-flakes.mjs`; the rule in PROTOCOL §9.2; 16 rows in `tests/test-reuse.test.ts`.
+- Acceptance, on the code of cae72b830: `test-reuse` 56, `load-flakes` 38, `test-reuse-commands` 10, `test-reuse-during` 18, `test-reuse-changes` 21, `test-tree-purity` 36, all green. With the old `test-reuse.mjs` the three rows for the new behaviour were red. The conditions that came with the review only switch the reuse off, as the old code did.
+- Probes: no mutant, refused by the safety check. The reviewer checked by reading that each condition has a row that fails without it.
+- Regenerated artifacts: none
+- Flakes: none
+- Open: the known limit above; a file red outside its tests, or on a calm machine, still switches the reuse off; the limit of 6 files, a line under O3.
+- Next: this lands before T-P6-479. That one changes every key, so all files run once more then.
