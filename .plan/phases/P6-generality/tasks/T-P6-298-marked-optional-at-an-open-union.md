@@ -3,7 +3,7 @@ id: T-P6-298
 title: "Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T17:46Z
 size: S
@@ -32,7 +32,7 @@ touches:
   - "spec/changes/CCR-EL-453.md"
 kpis: [TSL-S2, TSL-C3]
 adrs: []
-evidence: []
+evidence: ["commit 9a805de39"]
 ccr: CCR-EL-453
 ---
 
@@ -67,7 +67,7 @@ export function hasC(v: V): boolean { const t: Three = v; return "c" in t }   //
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/marked-optional-at-open-union.test.ts packages/translate/test/marked-optional-at-open-union.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2), not run
 
 ## Out of scope
 - The marker itself (T-P6-277).
@@ -109,3 +109,8 @@ export function hasC(v: V): boolean { const t: Three = v; return "c" in t }   //
 - **With the option off**: qadi (9 packages), awthaq (28), Bridger, one package of institute, the corpus and the libraries, at 3cc36c9f5: no declaration changes, with the option on or off. Few unions are of this kind: none in qadi or the corpus, 9 in tempo, 1 in zod, at most 4 in a package of awthaq, 38 in the largest program. Two large packages of institute with the option off were not finished. The second rule (5745e093d) was measured on four of these programs: no change.
 - **Mutants**: 21 of 22 fail. The one that lives (`storedTypes`, a tuple read at a computed index) changes only the code of a refusal: `TSL-E500` answers there.
 - **Not run by the review**: `record-tsir --check` over all recordings, a whole suite, `pnpm check`. The train runs the first two.
+
+### 2026-12-28T10:47Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O6-rev-298 at 5745e093d, in the entry of 2026-12-27T21:00Z above. It lands with the second train of O1.
+- Green on the train at c177c4872: Lean build, source-readers, 35 test files (1,226 tests); goldens, corpus, census and the digest of the corpus unchanged. The gate follows.
+- What the review left to the train: all recordings were made again (`record-tsir --all`). No whole suite was run by hand; the gate runs its own.

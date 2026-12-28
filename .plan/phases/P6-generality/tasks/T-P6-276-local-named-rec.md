@@ -3,7 +3,7 @@ id: T-P6-276
 title: "A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-27T10:21Z
 size: S
@@ -22,7 +22,7 @@ touches:
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
-evidence: []
+evidence: ["commit 9ea1321e1"]
 ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
@@ -65,3 +65,7 @@ is emitted with `let rec := …`: "'let rec' expressions must be named". Measure
 
 ### 2026-12-27T12:44Z · obj-O6 · claimed → review
 - The handoff of the slice, with the results of these criteria, is in the file of T-P6-358.
+
+### 2026-12-28T10:47Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O6-rev-2, with T-P6-358 and in its log. It lands with the second train of O1.
+- Green on the train at c177c4872: Lean build, source-readers, 35 test files (1,226 tests); goldens, corpus, census and the digest of the corpus unchanged. The gate follows.

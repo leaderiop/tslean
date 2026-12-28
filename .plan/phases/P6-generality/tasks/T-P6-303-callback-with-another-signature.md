@@ -3,7 +3,7 @@ id: T-P6-303
 title: "A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T16:02Z
 size: M
@@ -52,7 +52,7 @@ touches:
   - "spec/changes/CCR-EL-448.md"
 kpis: [TSL-S2]
 adrs: []
-evidence: []
+evidence: ["commit 4457ddb0f"]
 ccr: CCR-EL-448
 ---
 
@@ -83,7 +83,7 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/callback-signatures.test.ts packages/translate/test/callback-signatures.test.ts` → exit 0, red before the fix (the index half; the `void` half is T-P6-262)
 - [x] Hand-applied mutants of the changed rule are killed (the index half)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2), not run
 
 ## Out of scope
 - Methods, which cannot be called yet.
@@ -159,3 +159,7 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 
 ### 2026-12-28T08:50Z · obj-O1-rev-401 · on landing 3, with the first train on main
 - T-P6-401 lost two right programs, `let y = x; if (b) y = w; f(y)` with `w` declared at another type than `x`, and a name given a choice, `const y = b ? x : w; f(y)`. This task takes the second back where `x` and `w` are declared at one type, and the first there too.
+
+### 2026-12-28T10:47Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O1-rev-303 at ef8f9cf9d, in the entry of 2026-12-27T19:50Z above. It lands with the second train of O1.
+- Green on the train at c177c4872: Lean build, source-readers, 35 test files (1,226 tests); goldens, corpus, census and the digest of the corpus unchanged. The gate follows.

@@ -3,7 +3,7 @@ id: T-P6-358
 title: "A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-27T10:21Z
 size: M
@@ -43,7 +43,7 @@ touches:
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
-evidence: []
+evidence: ["commit 9ea1321e1"]
 ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
@@ -299,3 +299,8 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 - Read: `git diff db31e0de4..df5aaecbe -- packages`: the line, its row, and `#isThere` without types. The last is right: a local that is there is given only list and record literals, or another such local, so a member read of it throws nothing in Node whatever its type claims; a value at an option's type is `undefined` or a call and is not listed.
 - The random round was not repeated for this difference: it only keeps more reads (a local with no first value) or drops a read of a literal.
 - Next: the merge waits for the coordinator. Rebase, both task tests again (T-P6-262 changes the front), the gate of §9.2 once with T-P6-276, then `done`.
+
+### 2026-12-28T10:47Z · obj-O1-rev-401 · review → done
+- **review: approved**, obj-O6-rev-2, in the entry of 2026-12-27T21:00Z above. The later changes of the train to shared code were read by obj-O1-rev-430: approved at d4aba9791, and again at c177c4872. It lands with the second train of O1.
+- Green on the train at c177c4872: Lean build, source-readers, 35 test files (1,226 tests); goldens, corpus, census and the digest of the corpus unchanged. The gate follows.
+- 500 random functions of this task (seeds 51 to 54), run by obj-O6 on d4aba9791: 463 translated, 2,315 rows against Node without a difference, 37 refused (35 `TSL-E500`, 2 `TSL-E504`).
