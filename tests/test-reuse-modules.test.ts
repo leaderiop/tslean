@@ -70,6 +70,28 @@ describe.runIf(linux)("shared modules", () => {
     expect(shape(await run())).toEqual({ vitest: [], reused: [], alone: USERS })
   })
 
+  it("runs that go on at the same moment find every entry whole, and none of them can write there", async () => {
+    const at = (name: string) => JSON.stringify(path.join(dir, name))
+    // Each waits for the other two, so all three hold the folder open together.
+    const body = `  const entries = ${ENTRIES}
+  fs.writeFileSync(${at("at-")} + process.pid, "")
+  for (let i = 0; i < 1200 && fs.readdirSync(${JSON.stringify(dir)}).filter((name) => name.startsWith("at-")).length < 3; i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
+  expect(() => fs.writeFileSync(\`\${entries}/half\`, "")).toThrow("EACCES")
+  fs.writeFileSync(${at("seen-")} + process.pid, JSON.stringify(fs.readdirSync(entries).sort().map((name) => [name, fs.statSync(\`\${entries}/\${name}\`).mtimeMs, fs.readFileSync(\`\${entries}/\${name}\`, "utf8")])))
+  expect(leaf).toBe(7)`
+    for (const file of USERS) test(file, body, IMPORT)
+    expect(shape(await run({ jobs: 3 }))).toMatchObject({ vitest: [] })
+    expect(out).toContainEqual(expect.stringMatching(SAID))
+    expect(readdirSync(dir).filter((name) => name.startsWith("at-"))).toHaveLength(3)
+    const seen = readdirSync(dir).filter((name) => name.startsWith("seen-")).map((name) => readFileSync(path.join(dir, name), "utf8"))
+    expect(seen).toHaveLength(3)
+    expect(new Set(seen).size).toBe(1)
+    const entries = JSON.parse(seen[0]!) as Array<[string, number, string]>
+    // Vitest writes an entry beside its place, under a name that begins so, and renames it.
+    expect(entries.filter(([name]) => name.startsWith(".tmp-"))).toEqual([])
+    expect(entries.filter(([, , text]) => /const (?:leaf|deep) =/.test(text) && /\n\/\/# vitestCache=\S+$/.test(text))).toHaveLength(2)
+  })
+
   it.each([
     ["a new tsconfig.json beside a module", "packages/p/src/tsconfig.json", "{}\n"],
     ["a change of a module that is imported by a module only", DEEP_SOURCE, "export const deep = 7 // seven\n"],
@@ -145,6 +167,20 @@ describe.runIf(linux)("shared modules", () => {
     expect(made).toBe(2)
     const ahead = readFileSync(dates, "utf8").trim().split("\n").map((date) => Number(date) - Date.now() > 24 * 3_600_000)
     expect(ahead).toEqual([clock, clock])
+  })
+  it.each<[string, (text: string) => string, object]>([
+    ["in its code is none: the module is translated again", (text) => text.slice(0, text.indexOf("const")), { runs: 1, record: { none: null } }],
+    ["behind its code is an error and not green", (text) => text.slice(0, -40), { record: { red: expect.any(String) } }],
+  ])("an entry that breaks off %s", async (_, cut, end) => {
+    const between = () => {
+      const folder = path.join(root, ".tmp", left().find((name) => name.includes("-modules-"))!, "entries")
+      chmodSync(folder, 0o700)
+      const whole = readdirSync(folder).filter((name) => /const (?:leaf|deep) =/.test(readFileSync(path.join(folder, name), "utf8")))
+      expect(whole).toHaveLength(2)
+      for (const name of whole) writeFileSync(path.join(folder, name), cut(readFileSync(path.join(folder, name), "utf8")))
+      chmodSync(folder, 0o500)
+    }
+    expect(await measured("", "  expect(leaf).toBe(7)", between)).toMatchObject(end)
   })
   it("a red run is made again when a source changed, and only then", async () => {
     expect(await measured("", "  expect(leaf).toBe(8)")).toMatchObject({ runs: 1, record: { red: expect.stringContaining("expected 7 to be 8") } })
