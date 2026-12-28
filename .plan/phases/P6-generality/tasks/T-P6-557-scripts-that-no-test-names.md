@@ -13,6 +13,15 @@ human_gate: null
 touches:
   - "scripts/affected-tests.mjs"
   - "tests/affected-tests.test.ts"
+  - "scripts/check-assumptions.d.mts"
+  - "scripts/check-assumptions.mjs"
+  - "scripts/check-determinism.mjs"
+  - "scripts/check-front-hygiene.mjs"
+  - "scripts/check-translate-imports.mjs"
+  - "scripts/gen-lean-grids.mjs"
+  - "tests/check-steps-empty.test.ts"
+  - "tests/check-steps-fail.test.ts"
+  - "tests/lean-files-are-built.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -58,6 +67,53 @@ And 25 check-steps:
 `11-dod-table.mjs`, `12-fixture-types.mjs`, `14-determinism.mjs`, `49-lean-grids.mjs`, `50-lake-tslean.mjs`, `51-lake-tslean-tests.mjs`, `52-lake-tslean-examples.mjs`, `53-loop-examples.mjs`, `60-typecheck-packages.mjs`, `70-front-hygiene.mjs`, `71-tsir-determinism.mjs`, `72-tsir-goldens.mjs`, `73-assumptions.mjs`, `74-corpus-lean.mjs`, `75-lake-corpus.mjs`, `76-lake-proofs.mjs`, `77-regeneration.mjs`, `78-lean-determinism.mjs`, `79-source-maps.mjs`, `80-lake-oracle.mjs`, `81-lean-scenarios.mjs`, `82-lean-seam.mjs`, `84-translate-imports.mjs`, `85-extract-callers.mjs`, `90-report-claims.mjs`
 
 `scripts/gen-lookalikes.mjs` comes with T-P6-473 and has no reader either.
+
+## Decisions
+Made by obj-O2, 2026-12-28, after reading each file. "Empty" is what happens when the checker finds nothing to look at.
+
+### The 25 check-steps
+All 25 only start something else and pass its exit code on (52 also searches the examples for `mvcgen`, 80 asks the oracle one question). **Test, one for all:** `tests/check-steps-fail.test.ts` holds for each step what it starts, with the arguments, and is red when a step stays green although one of its calls failed or was killed, or when `--check` is lost. So the steps are named by a test. What they start:
+
+| Step | Checker | Empty, before this task | Answer |
+| --- | --- | --- | --- |
+| 11 | check-dod-table | has its own test | nothing more |
+| 12 | check-fixture-types | red: tsc refuses a project without files | nothing more |
+| 14 | check-determinism | **green**, "0 fixtures passed" | fixed, test |
+| 49 | gen-lean-grids | red; but **green** for a grid whose generator is gone | fixed, test |
+| 50 | Lake, module count | red: the count is compared with a fixed number | the shared test |
+| 51, 52, 75, 76 | Lake, check-lean-axioms | red: no sources; but **green** for a Lean file that nothing imports, which is never built. There is none today | guard: `tests/lean-files-are-built.test.ts` |
+| 53 | gen-loop-examples | red; but **green** when the committed file is empty (step 52 then fails) | slice 2 |
+| 60 | tsc | red: tsc refuses a project without files | the shared test |
+| 70 | check-front-hygiene | **green**, "ok" without a number | fixed, test |
+| 71 | check-determinism --tsir | **green**, "0 files passed". It compares two files today | fixed, test |
+| 72, 74 | gen-tsir-goldens, gen-corpus-lean | red: each committed file is an orphan | nothing more |
+| 73 | check-assumptions | **green**: a module whose source is not found counted as one without a trust point. All 53 are found today | fixed, test |
+| 77 | check-regeneration | as 74 | proposed for removal, below |
+| 78 | check-determinism --lean | red; tests its own comparison | nothing more |
+| 79 | check-corpus-sourcemaps | red: each committed map is an orphan | nothing more |
+| 80 | Lake, check-lean-axioms, one request | red | the shared test |
+| 81 | lean-scenarios | **green**, "0 scenario(s) equal" | slice 2 |
+| 82 | check-lean-seam | **green**, "0 source files" | slice 2 |
+| 84 | check-translate-imports | **green**, "0 source files" | fixed, test |
+| 85 | check-extract-callers | red: each entry of its list is stale | nothing more |
+| 90 | check-report-claims | red: wants the intended refutation and a compared counterexample | nothing more |
+
+None of them is unable to become red.
+
+### The other 16
+| File | Answer | Reason |
+| --- | --- | --- |
+| `gen-lean-grids.mjs` | test | above |
+| `check-regeneration.mjs` | removal proposed | it starts `gen-corpus-lean.mjs --check` and nothing else, which step 74 has just done. Steps 74 and 77 and rows 28 and 31 of the merge gate are one check. It costs about a second |
+| the eight grids | nothing | a wrong or lost line changes a committed file (step 49), and Lean checks each `#guard` (step 51). A grid without guards is an error |
+| `drt-mutation.d.mts` | guard, slice 2 | nothing compares the types with what `drt-mutation.mjs` exports; the same for `check-assumptions.d.mts` |
+| `build-tsgoparse.sh` | nothing | run by hand, for the old front end; goes with it in P7 |
+| `fetch-generality.sh` | nothing | run by hand with the network; a wrong checksum stops it |
+| `g3-pack.mjs` | removal proposed, P7 | wrote the evidence of a gate that is closed |
+| `pilot-evidence-pack.mjs` | removal proposed | no other file uses it |
+| `qadi-e043-subcensus.mjs` | removal proposed, with the one above | only that one uses it |
+
+Slice 1 is 14, 49, 70, 71, 73, 84, the shared test and the guard for Lean files. Slice 2 is 53, 81, 82, the guard for the types, and the reasons in `affected-tests.mjs`; it waits for T-P6-555, 473, 472 and 515, which hold three of these files.
 
 ## Instructions
 1. For each file one of three answers. **Test:** its logic can be wrong and still end green. **Guard:** a small check that it is run, or that it fails on a planted fault. **Nothing:** say who sees a fault in it.
