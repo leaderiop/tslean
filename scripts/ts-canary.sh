@@ -103,7 +103,8 @@ SHAPE="ok"
 SHAPE_DETAIL=""
 if ! pnpm exec tsc -p packages/tsconfig.json --noEmit >"$TMPDIR_CANARY/tsc.log" 2>&1; then
   SHAPE="broken"
-  SHAPE_DETAIL=$(grep -E "packages/front/src/tsapi\.ts|error TS" "$TMPDIR_CANARY/tsc.log" | head -8)
+  # A module that is gone comes first: most of the other errors follow from it.
+  SHAPE_DETAIL=$({ grep "error TS2307" "$TMPDIR_CANARY/tsc.log"; grep "error TS" "$TMPDIR_CANARY/tsc.log" | grep -v "error TS2307"; } | head -8)
 fi
 
 # --- behaviour: do the corpus TSIR goldens still match? -----------------------

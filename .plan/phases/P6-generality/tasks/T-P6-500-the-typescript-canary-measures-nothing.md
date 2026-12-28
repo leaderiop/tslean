@@ -3,7 +3,7 @@ id: T-P6-500
 title: "The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1-rev-401
 claimed_at: 2026-12-28T11:39Z
 size: S
@@ -33,11 +33,12 @@ ccr: null
 ## Instructions
 1. Read the versions as JSON (`--json`: one text for one version, a list for more), and take the newest by its numbers.
 2. A version that npm lists and that cannot be installed is no "offline": say what the installer said.
-3. Run it on 7.1.2 and list what breaks, by shape and by behaviour. Repairing that is not this task.
+3. (Found on the way.) The candidate has to be in every package: `packages/front` pins its own `typescript`, and `pnpm add` at the root left it at 7.0.2. So the canary compared the pin with itself and would have called any candidate clean. When a package has another version, nothing was measured (exit 4).
+4. Run it on 7.1.2 and list what breaks, by shape and by behaviour. Repairing that is not this task.
 
 ## Acceptance criteria
-- [ ] Rows for one version, for several, for an order that is not the order of the text (7.9.0 and 7.10.0), and for no answer; those for several are red before
-- [ ] The result for 7.1.2 stands in the handoff
+- [x] Rows for one version, for several, for an order that is not the order of the text (7.9.0 and 7.10.0), and for no answer; those for several are red before
+- [x] The result for 7.1.2 stands in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -45,3 +46,10 @@ ccr: null
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T12:00Z · obj-O1-rev-401 · claimed → review
+- Did: `scripts/ts-canary.sh` reads npm's answer as JSON; sets the candidate in every manifest that names `typescript`, without moving another package; checks that each package has it; makes its worktree beside the checkout, because inside one a missing module was found in the outer `node_modules`; shows what the installer said; and names a missing module first.
+- Acceptance: `tests/ts-canary.test.ts` → green; four of its first nine rows were red before the first repair.
+- The canary on 7.1.2, run whole: exit 1. Shape: broken, `typescript/unstable/*` no longer exists. Behaviour: broken for the same reason. What lies behind that was measured in a trial and goes into the task for the move to 7.1.2.
+- Probes: none by machine (D-21).
+- Open: the job `ts-canary` is now red for a true reason, every night until the move.
