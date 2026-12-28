@@ -132,3 +132,9 @@ So the code of the refusal does not matter. In all six the refused type is an in
 - From accepted to refused: recordings 0 of 455, qadi 0 of 986 declarations (its census is the same to the byte; a run over the whole of its core gives the same rows as 10eefad43), generality corpora 1: `ZodIssueOptionalMessage` in zod (TSL-E107, its member class `ZodError`). TSL-C3 stays 26.48 %.
 - What comes back through the repair of a623eb4e5: nothing in these programs. No module of qadi can be built that could not be before: none named a missing type.
 - a868d9042a7000864 approved the code. Open: the suites (running), the last rebase, the entry.
+
+### 2026-12-28T11:56Z · obj-O1-rev-262 · rebased onto main, the runs are done; ready for the entry and the gate
+- Head 9811df7c8, four commits on dbf0002e1 (the second train is on main). `git range-diff` shows them equal to the approved 97de40109, c7c668f92, a623eb4e5, 8916bf650.
+- On this head, each exit 0: `tsc -p packages/tsconfig.json`; seven test files, 295 tests (the two of this task, `lean-probe-cache`, `program-config`, `callback-signatures`, `nested-tuples-written-out`, `blocking-calls-guard`); `record-tsir --check`, 456 recordings; `tsl-census --corpus generality --check`.
+- The package suites ran one commit base earlier, on 53597f831 (train head d4aba9791; no source under a `src/` differs from dbf0002e1). tsir 2587, cli 1450 and drt 792 tests, all passed. front: 15221 of 15222, red in `program-config`. translate: 5176 of 5207, the 31 red all in `lean-probe-cache`. Both files came red from the train, were repaired on main, and pass on this head.
+- Not run: the front and translate suites as a whole on this head, and nothing on the later main, which changes cli and drt.
