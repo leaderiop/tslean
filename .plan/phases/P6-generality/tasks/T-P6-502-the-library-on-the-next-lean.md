@@ -16,6 +16,7 @@ touches:
   - "lean/TsLean/Loop.lean"
   - "lean/TsLean/Lib/DateZone.lean"
   - "scripts/lean-canary.sh"
+  - "scripts/lean-canary-known.txt"
 kpis: []
 adrs: []
 evidence: []
@@ -30,7 +31,7 @@ ccr: null
 The library builds on the Lean version of the next upgrade, and the canary says what breaks.
 
 ## When
-With the next Lean upgrade, not before. H-7 (owner, 2026-09-26): stay on 4.34.0 until the release that ships `Std.WP`, then upgrade once. Until then the job `lean-canary` stays red, unless instruction 3 is done earlier.
+With the next Lean upgrade, not before. H-7 (owner, 2026-09-26): stay on 4.34.0 until the release that ships `Std.WP`, then upgrade once. Until then the job `lean-canary` is green with a notice that names this task, while exactly the failure of `scripts/lean-canary-known.txt` is there (T-P6-501). When a newer candidate turns it red, the file gets the new failure, or this task starts.
 
 ## Why
 Measured at main of 2026-12-28 in a temporary copy, on `leanprover/lean4:v4.38.0-rc2`:
@@ -52,7 +53,7 @@ Besides that `if_pos` and `if_neg` are deprecated, for `ite_eq_left` and `ite_eq
 ## Instructions
 1. Repair the modules one after the other until `lake build TsLean TsLean.Examples TsLean.Tests` passes on the new version. Whatever also builds on the old one can land before the upgrade.
 2. The names that the translator emits: does the new version read one of them as syntax, as it does `given`? See T-P6-276.
-3. `scripts/lean-canary.sh` prints the errors of the log, each with the lines that belong to it, in place of the last 30 lines.
+3. Empty `scripts/lean-canary-known.txt` once the library builds. (That the canary prints the errors of the log is done by T-P6-501.)
 
 ## Acceptance criteria
 - [ ] `sh scripts/lean-canary.sh <the version of the upgrade>` → `canary: build pass`
