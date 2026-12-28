@@ -15,10 +15,37 @@ touches:
   - "packages/translate/src/components.ts"
   - "packages/translate/src/program.ts"
   - "packages/translate/src/type-decls.ts"
+  - "packages/translate/src/same-calls.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/lean-key.ts"
+  - "packages/translate/src/expr/type-relations.ts"
   - "packages/front/src/types/other-modules.ts"
   - "packages/translate/test/equal-recursive-types.test.ts"
   - "packages/translate/test/fixtures/equal-recursive-types/**"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/alias-lens.test.ts"
+  - "packages/translate/test/claimed-tags-once.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
+  - "packages/translate/test/mutation-convert.test.ts"
+  - "packages/translate/test/mutation-emit-shapes.test.ts"
+  - "packages/translate/test/mutation-type-decls-audit.test.ts"
+  - "packages/translate/test/recursive-type-of-another-module.test.ts"
+  - "packages/translate/test/recursive.test.ts"
+  - "packages/translate/test/shapes.test.ts"
+  - "packages/translate/test/fixtures/recursive-type-of-another-module/**"
+  - "packages/translate/test/fixtures/field-added-by-predicate/**"
+  - "lean/TsLeanCorpus/**"
+  - "proof/TsLeanProofs/ChainSafety.lean"
+  - "proof/TsLeanProofs/DecisionFold.lean"
+  - "proof/TsLeanProofs/IterativeRoleNames.lean"
+  - "proof/TsLeanProofs/MatcherEval.lean"
+  - "proof/TsLeanProofs/MatcherRefs.lean"
+  - "proof/TsLeanProofs/MatcherUnion.lean"
+  - "proof/TsLeanProofs/PredicateAgreement.lean"
+  - "proof/TsLeanProofs/PredicateTree.lean"
+  - "proof/TsLeanProofs/RolePermissions.lean"
+  - "proof/TsLeanProofs/RulePolicyMutual.lean"
+  - "docs/getting-started.md"
   - "spec/README.md"
   - "spec/components/009-discriminated-unions.md"
   - "fixtures/README.md"
@@ -55,14 +82,16 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 ## Instructions
 1. One rule for every declaration, not for unions alone: records, tagged unions and unions told apart by `typeof`.
 2. Equal is what TypeScript compares, also where one is unrolled once more than the other.
-3. A program without two equal recursive declarations keeps its Lean text.
+3. The text of a module does not depend on a module it does not import (T-P6-119). So every recursive declaration has its shape in `Shapes.lean`, also one that is alone. *(Amended 2026-12-28 with the coordinator: it said that a program without two equal ones keeps its text, which breaks this.)*
 4. The name that the front end gives an equal union of two other modules does not depend on the order of the imports.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/translate/test/equal-recursive-types.test.ts` → exit 0, red before the change
 - [ ] Functions equal Node in real Lean: both orders of the imports, three modules, a union that is equal but for one literal, generic types, a union that holds itself, records that hold themselves, a type unrolled once more
 - [ ] Both names are readable in the emitted text, and a proof can use them
-- [ ] compare-outputs: no program without two equal recursive declarations changes
+- [ ] compare-outputs: no program without a recursive declaration changes
+- [ ] No theorem of the proof library says anything else: the statements before and after, printed with the names of the fields, are the same
+- [ ] A line in the docs and in the change history: build a generated record by its field names, never by position
 - [ ] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
