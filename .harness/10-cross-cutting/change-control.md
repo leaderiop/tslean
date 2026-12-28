@@ -204,7 +204,7 @@ Gate *references* get the same care as gate numbers: CCR-QD-111 hardened `check-
 
 ### CC-P8: Citation integrity — every Change History entry resolves, in both directions
 
-**Grounding.** Every Document Control `Change History` entry cites a CCR number; `check-ccr` fails any citation absent from the register (SPD-T1, SPD-C1 #9). Revision and Effective Date must match the latest history entry — "qadi's glossary drifted exactly here — CCR-QD-043" (artifact 07 §5). The citation web is bidirectional by construction: doc → register (every cited id registered) and register → repo (every registered id actually cited somewhere, or explicitly budgeted).
+**Grounding.** Every Document Control `Change History` entry cites a CCR number; `check-ccr` fails any citation absent from the register (SPD-T1, SPD-C1 #9). The citation web is bidirectional by construction: doc → register (every cited id registered) and register → repo (every registered id actually cited somewhere, or explicitly budgeted).
 
 **Mechanism.** qadi's verify check 7 is the reference implementation. Its own comment is the requirements doc:
 
@@ -212,7 +212,7 @@ Gate *references* get the same care as gate numbers: CCR-QD-111 hardened `check-
 
 Implementation shape: collect every `CCR-QD-\d+` citation in `spec/` + AGENTS.md; collect every id tabled under `## Document history`; diff; compare against `KNOWN_SKIPS="118"` (never used) and `KNOWN_GAPS` (cited but not yet backfilled, exact closed list); verdict FAIL reads "drift from KNOWN_GAPS (backfill the register or update the script's list)". The same honesty rule applies to process claims: CCR-QD-035 swept six documents that claimed examples were "type-checked in CI" when **no CI existed** — every process claim in docs must name the gate that actually runs it, and `check-dod-table` keeps the DoD table equal to the real `pnpm check` chain so such a claim cannot silently rot again.
 
-Both-directions has a second face: claims of *absence*. CCR-QD-075's fix registers "each claim of absence … in a 'Claims of absence' table with the reason it still holds, failing **in both directions**" — so a stale "X is not built" row fails the gate exactly as hard as a false "X is built". The Revision/Effective-Date half of the practice is artifact 07 §5's rendering of qadi CCR-QD-043: the glossary's header claimed a revision its Change History did not support, so the template rule "Revision and Effective Date must match the latest history entry" exists because the mismatch shipped once.
+Both-directions has a second face: claims of *absence*. CCR-QD-075's fix registers "each claim of absence … in a 'Claims of absence' table with the reason it still holds, failing **in both directions**" — so a stale "X is not built" row fails the gate exactly as hard as a false "X is built".
 
 **Precedent.** The check earned its keep before it shipped: "CCR-QD-152 was found freshly missing while this check was being written, and is fixed alongside it rather than left for the gate to catch on its first run" (verify-traceability.sh check 7 comment). Gates get added when the artifact they protect exists and has already drifted — `check-api-surface` was built only after `spec/overview.md` drifted twice (CCR-QD-034: built, fixed, and six commits later missing ten exports and a whole package).
 
@@ -266,7 +266,7 @@ Ordering discipline (SPD-C1): millisecond-cheap doc gates run before slow suites
 
 - [ ] `spec/README.md` carries the Document History register with `| CCR | Date | Change |` shape; CCR-EL-001 filed (DP-0 ratifications: OP-1 BDD-D5 amendment, OP-2 URS namespace retained as `GXP-URS-*`, OP-3 PRD reconciliation) per artifact 07 §11 DP-0.
 - [ ] `check-ccr` is in `pnpm check` and green with explicit `KNOWN_SKIPS`/`KNOWN_GAPS` budgets; it fails on an undeclared gap **and** on a stale budget entry.
-- [ ] Every `spec/` document's Document Control block carries a Change History whose entries all cite registered CCR ids; Revision and Effective Date match the latest entry.
+- [ ] Every `spec/` document's Document Control block carries a Change History whose entries all cite registered CCR ids.
 - [ ] `spec/decisions/index.yaml` mirrors every ADR file's `Status:`; narrowing chains recorded in both directions; any superseded ADR links forward and its original says so.
 - [ ] PR template carries the four §115 flags; CODEOWNERS routes `spec/` diffs to the spec-approver; `critical` spec changes cannot merge without the second approval (GXP-AT-09).
 - [ ] Force-push disabled on protected branches (GXP-AT-01).

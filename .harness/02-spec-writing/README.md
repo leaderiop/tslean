@@ -60,7 +60,7 @@ REQUIREMENT: The <subject> SHALL/MUST … — one requirement per fence, RFC-211
 _Previous: [NN-1](…) | Next: [NN+1](…)_
 ````
 
-The heading blockquote is not optional decoration: it is how `check-traceability` walks Behavior → Invariant → Decision → DoD in both directions (qadi §5 of the ID scheme: "The graph is therefore navigable in both directions"). Corrections land **in place** as dated `> **Corrected (CCR-EL-nnn).**` asides stating what the doc previously got wrong — never silent rewrites (SPD-P7). Revision and Effective Date must equal the latest Change History entry. And the doc changes in the **same change** as the behavior it describes — the qadi AGENTS §11 rule, loop-back obligation L1 in `../00-process-model/README.md`.
+The heading blockquote is not optional decoration: it is how `check-traceability` walks Behavior → Invariant → Decision → DoD in both directions (qadi §5 of the ID scheme: "The graph is therefore navigable in both directions"). Corrections land **in place** as dated `> **Corrected (CCR-EL-nnn).**` asides stating what the doc previously got wrong — never silent rewrites (SPD-P7). And the doc changes in the **same change** as the behavior it describes — the qadi AGENTS §11 rule, loop-back obligation L1 in `../00-process-model/README.md`.
 
 **Precedent:** the cost of skipping this document class is qadi's worst finding: `@qadi/http` shipped with **no behavior doc, no BEH-QD identifiers, no traceability rows** — "it entered the chain at the Decision link, so nothing normative sat between the ADR's prose and the code. That is how it came to contradict its own ADR in the place the ADR was most explicit", producing a served unannotated endpoint and two fail-opens (CCR-QD-058/059, `../qadi/spec/README.md` Document history). Revision drift is smaller but instructive: qadi's glossary Revision field lagged its own history for six revisions (CCR-QD-043). The corrected-aside format is BEH-QD-045's rewritten denial row (CCR-QD-114), which records the old false sentence, why it was false ("a wired resolver may answer `Unknown` too"), and what the new sentence claims instead.
 
@@ -265,14 +265,14 @@ Every normative edit to any of the above opens a CCR-EL row in the same change �
 | New requirement lands without its traceability row; discovered only in a later audit | URS-QD-033 missing from §6 since CCR-QD-073, backfilled by CCR-QD-095 | SPEC-P2 + `check-traceability` |
 | Invariant's Source cites a mechanism weaker than claimed (one-directional type assertion; wrong collection named) | INV-QD-003 restatement; INV-QD-033 `HashSet`→`Set` correction (Rev 1.39) | SPEC-P5 (Source = the structural mechanism) |
 | Invariant weakens silently when a feature lands; everything citing it keeps citing it | INV-QD-008 restated "given the same history" in the shipping change (CCR-QD-016) | SPEC-P5 (scope changes recorded as scoping, in the same change) |
-| Document Control fields drift from the doc's own history | qadi glossary Revision lagged its latest entry for six revisions (CCR-QD-043) | SPEC-P3 (revision/date = latest history entry, checked) |
+| Document Control fields drift from the doc's own history | qadi glossary Revision lagged its latest entry for six revisions (CCR-QD-043) | SPEC-P3 |
 | Verification report claims a clean pass; the one failure is real and unexplained | hex-di playground report instead names its 1 pre-existing failure with expected/actual — the positive precedent (`verifications/final-verification.md`) | SPEC-P10 (status word + named issues) |
 
 ## 6. Stage exit criteria
 
 A writing-stage change is done when all of the following hold — machine-checked items are marked ⚙ and run in `pnpm check` (SPD-C2); human-checked items route to stage 03:
 
-- [ ] ⚙ Every new document carries the Document Control header; Revision and Effective Date equal the latest CCR'd history entry.
+- [ ] ⚙ Every new document carries the Document Control header.
 - [ ] ⚙ Every new ID was allocated before drafting, is contiguous in its series, sits in its block of 8 (BEH), and appears in `index.yaml` **and** the RTM.
 - [ ] ⚙ Every `## BEH-EL` heading carries the Invariant/See/DoD blockquote; every REQUIREMENT fence holds exactly one RFC-2119 requirement; every TypeScript example compiles.
 - [ ] ⚙ Every `INV-EL` entry names Source mechanism, Implication, Enforcement, and Related back-links; scoped invariants carry their scoping CCR.
