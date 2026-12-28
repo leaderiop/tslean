@@ -64,12 +64,12 @@ A row that expects the model to stop says with which failure: `unsupported`, `no
    - `optional-chain-calls` (14): `unsupported` for `guarded`, `argIdx`, `bang` and `lenOf`, `nonIntegral` for the other ten.
    - `unknown-constructor-match` (31): 30 give Node's value and need no failure arm. Only `numPlus(0.5)` fails, `nonIntegral`.
 2. The 20 other files of `touches` that write `ENDS.modelFails()` without a name. Nobody has asked Lean about their rows yet.
-3. The guard refuses `ENDS.modelFails()` and `.model _` without a name; `value-printer.test.ts` is about the pattern itself and stays.
-   **Second pass**, by an amendment of `touches` when the holder is on main: `flow-conversions` and `value-printer-guard` (T-P6-503), `element-of-narrowed-unknown` (T-P6-498), `nonnull-in-chain-values` (T-P6-410, T-P6-435), `recursive-function-given-to-another` (T-P6-484, T-P6-350/351/353, T-P6-410, T-P6-435). `depends_on` is empty because only the second pass needs T-P6-503. `packages/drt/test/unknown-carrier.test.ts` was added at the claim: it takes any failure of the model in two places.
+3. (T-P6-528) The guard refuses `ENDS.modelFails()` and `.model _` without a name; `value-printer.test.ts` is about the pattern itself and stays.
+   This task is the first pass only (coordinator, 2026-12-28T16:45Z): the 25 test files of `touches`, which no other task held. The second pass is T-P6-528: `flow-conversions`, `element-of-narrowed-unknown`, `recursive-function-given-to-another`, and the guard.
 4. A row that ends otherwise than its comment says is a finding, named with its program.
 
 ## Acceptance criteria
-- [ ] The guard is red for a planted row that takes any failure of the model, and no file is excepted but `value-printer.test.ts`
+- [ ] No row of the 25 files takes any failure of the model; another failure in the place of the named one turns each row red
 - [ ] Each changed file → exit 0 in the real Lean
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
