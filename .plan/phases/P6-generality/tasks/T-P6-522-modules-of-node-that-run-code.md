@@ -13,8 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/diagnostics.ts"
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/node-exports.ts"
   - "packages/front/src/lower/node-modules.ts"
   - "packages/front/test/node-modules-that-run-code.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/support/node-stubs.d.ts"
   - "vitest.config.ts"
   - "spec/changes/CCR-EL-514.md"
