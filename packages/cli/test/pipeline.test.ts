@@ -877,7 +877,7 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
     expect(evidence.introspection).toEqual({ failure: expect.stringContaining("already contains") })
     expect(report.theorems).toEqual([])
     // The failing call is the introspection program, located in it.
-    const call = scenario.calls[2]!
+    const call = scenario.calls.at(-1)!
     if (call.op !== "inspect") throw new Error("unreachable")
     expect(call.program.name).toBe("introspection")
     expect(call.result.exit).not.toBe(0)

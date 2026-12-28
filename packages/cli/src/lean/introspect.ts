@@ -8,7 +8,8 @@
  *   holding only the toolchain's modules. A declaration added without kernel
  *   checking (`set_option debug.skipKernelTC true`, a raw `addDecl` in a
  *   `run_cmd`) is in the built environment with no axiom to show for it;
- *   only the replay catches it.
+ *   only the replay catches it. After a clean audit in the same run
+ *   (`verdict.ts`) they have been replayed already.
  * - `TSL_THEOREM`: every user-written theorem declared in the proof library's
  *   modules (auto-generated ones — `brecOn`, equation lemmas — have no
  *   declaration range and are skipped), with the axioms the kernel says it
@@ -49,7 +50,15 @@ export function introspectionProgram(proofLib: string | null, corpusNames: reado
   return `import Lean
 ${INSPECT_LEAN}
 ${KERNEL_AUDIT_LEAN}
-open Lean Meta
+${introspectionLean(proofLib, corpusNames, root)}
+#eval TslInspect.reporting fun report => do
+  TslVerifyIntrospect.run (← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]) none report
+`
+}
+
+/** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN` and `KERNEL_AUDIT_LEAN` before it. */
+export function introspectionLean(proofLib: string | null, corpusNames: readonly string[], root: string): string {
+  return `open Lean Meta
 
 namespace TslVerifyIntrospect
 open TslKernelAudit (sortNames moduleOf)
@@ -523,18 +532,23 @@ def axiomsOf (out : TslKernelAudit.Outside) (n : Name) : CoreM (Array Name) := d
         if let .inductInfo i := ci then work := i.ctors ++ work
   return found.toList.toArray
 
-def run (report : String → IO Unit) : CoreM Unit := do
+/-- \`accepted\`: the result of a clean audit of this \`env\`, in which the kernel
+accepted every constant outside the toolchain (\`TslKernelAudit.audit\`). What the
+theorems depend on is taken from the same constants, so it is not replayed again. -/
+def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outside)) (report : String → IO Unit) : CoreM Unit := do
   let here ← getEnv
-  let env ← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]
   let env ← TslInspect.readable here env
   setEnv env
   -- Names are printed in full: nothing is open where a statement is read.
   withReader (fun ctx => { ctx with openDecls := [], currNamespace := .anonymous }) do
-  let trusted ← TslKernelAudit.toolchainModules env
   -- Constants outside the toolchain as their own modules declare them (a
   -- re-declaration of a toolchain constant, and a constant under the replay's
   -- reserved copy prefix, are refused below: kernel-audit.ts).
-  let out := TslKernelAudit.outsideDecls env trusted
+  let (trusted, out) ← match accepted with
+    | some whole => pure whole
+    | none =>
+      let trusted ← TslKernelAudit.toolchainModules env
+      pure (trusted, TslKernelAudit.outsideDecls env trusted)
   let untrusted (n : Name) : Bool := out.contains n
   let o := opaquesIn env untrusted
   let mut names : Array Name := #[]
@@ -547,8 +561,9 @@ def run (report : String → IO Unit) : CoreM Unit := do
   -- the toolchain, into an environment holding only the toolchain (the one
   -- implementation shared with check-lean-axioms: kernel-audit.ts).
   let consts := TslKernelAudit.closureOutside out names.toList
-  let shadowed ← TslKernelAudit.shadowedModules env trusted
-  let err? ← if !shadowed.isEmpty then
+  let shadowed ← if accepted.isSome then pure #[] else TslKernelAudit.shadowedModules env trusted
+  let err? ← if accepted.isSome then pure none
+    else if !shadowed.isEmpty then
       pure (some s!"modules outside the toolchain carry toolchain module names: {shadowed}")
     else if !out.redeclared.isEmpty || !out.reserved.isEmpty then
       pure (some (String.intercalate "; " (out.redeclared.toList.map TslKernelAudit.redeclaredMessage ++
@@ -638,8 +653,6 @@ def run (report : String → IO Unit) : CoreM Unit := do
     report s!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)]).compress}"
 
 end TslVerifyIntrospect
-
-#eval TslInspect.reporting TslVerifyIntrospect.run
 `
 }
 

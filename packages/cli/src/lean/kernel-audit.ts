@@ -50,7 +50,13 @@ import { INSPECT_LEAN } from "./inspect.ts"
  *   kernel definition, or user code the elaborator runs);
  *
  * and one `TSL_AUDIT_SUMMARY` line (module and declaration counts, replay
- * time, the names of the modules outside the toolchain). An empty finding list with exactly one summary is a clean audit. */
+ * time, the names of the modules outside the toolchain). An empty finding list with exactly one summary is a clean audit.
+ *
+ * `AUDIT_LEAN` can audit several libraries in one environment with one replay
+ * (T-P6-424, `verdict.ts`): then there is one summary for each library, over the
+ * modules that the library itself imports. A finding does not say which library
+ * it belongs to, so only a run without any is used, and the program ends at
+ * the first group of them. */
 
 /** The axioms a proof may depend on (CONVENTIONS §3): the one list (D-10 §8). */
 export const ALLOWED_AXIOMS: readonly string[] = ["propext", "Classical.choice", "Quot.sound"]
@@ -273,12 +279,8 @@ def replay (trusted : NameSet) (consts : Std.HashMap Name ConstantInfo) : IO (Op
 end TslKernelAudit
 `
 
-/** The audit metaprogram for one library (run with `lake env lean` in the
- * package root; see the module comment for what it reports). */
-export function kernelAuditProgram(library: string): string {
-  return `import Lean
-${INSPECT_LEAN}
-${KERNEL_AUDIT_LEAN}
+/** `TslKernelAudit.audit`: needs `INSPECT_LEAN` and `KERNEL_AUDIT_LEAN` before it. */
+export const AUDIT_LEAN = `
 namespace TslKernelAudit
 open Lean
 
@@ -315,10 +317,31 @@ def toolchainNames (full env : Environment) (out : Outside) (names : Array Name)
     found := found.push (n, full.header.moduleNames[j.toNat]!, line n <|> line n.getPrefix)
   return found
 
-def audit (lib : Name) (report : String → IO Unit) : CoreM Unit := do
-  let finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat := none) : IO Unit :=
+/-- The modules outside the toolchain that \`lib\` imports, itself included. -/
+def modulesOf (env : Environment) (trusted : NameSet) (lib : Name) : NameSet := Id.run do
+  let mut seen : NameSet := {}
+  let mut work := [lib]
+  repeat
+    match work with
+    | [] => break
+    | m :: rest =>
+      work := rest
+      if seen.contains m || trusted.contains m then continue
+      seen := seen.insert m
+      let some i := env.getModuleIdx? m | continue
+      let some md := env.header.moduleData[i.toNat]? | continue
+      work := md.imports.toList.map (·.module) ++ work
+  return seen
+
+/-- The audit of \`libs\`, which \`env\` was loaded from. When nothing was found:
+the trusted modules, and the constants outside them, each of which the kernel
+has accepted. \`cleanOnly\`: only a clean result is asked for, so nothing more is
+done after a finding. -/
+def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : String → IO Unit) : CoreM (Option (NameSet × Outside)) := do
+  let found ← IO.mkRef false
+  let finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat := none) : IO Unit := do
+    found.set true
     report (findingLine kind decl module detail line)
-  let env ← TslInspect.libraries #[lib]
   let trusted ← toolchainModules env
   for m in ← shadowedModules env trusted do
     finding "shadow" none (some m) "a module outside the toolchain carries a toolchain module's name"
@@ -342,12 +365,12 @@ def audit (lib : Name) (report : String → IO Unit) : CoreM Unit := do
   -- \`partial def f\` adds \`f\` as a safe \`opaque\` and its body as the
   -- \`partial\` (not \`unsafe\`) \`f._unsafe_rec\`, so no legitimate source of
   -- an \`unsafe\` constant is exempt.
-  let mut skipped := 0
+  let mut skipped : NameSet := {}
   for n in names do
     let ci := consts[n]!
     if let .axiomInfo _ := ci then
       finding "axiom" n (declModule n) "an axiom declared outside the Lean toolchain"
-    if ci.isUnsafe || ci.isPartial then skipped := skipped + 1
+    if ci.isUnsafe || ci.isPartial then skipped := skipped.insert n
     if ci.isUnsafe then
       finding "unsafe" n (declModule n) "an unsafe constant outside the Lean toolchain"
   -- Environment extensions that let code other than the kernel definitions run.
@@ -395,6 +418,7 @@ def audit (lib : Name) (report : String → IO Unit) : CoreM Unit := do
               queue := p :: queue
       for n in sortNames reached.toList.toArray do
         if untrusted n then finding "uses-axiom" n (declModule n) ax.toString
+  if cleanOnly && (← found.get) then return none
   -- The kernel replay of everything outside the toolchain.
   let t0 ← IO.monoMsNow
   let err? ← replay trusted consts
@@ -404,13 +428,29 @@ def audit (lib : Name) (report : String → IO Unit) : CoreM Unit := do
     let decl? := names.find? (·.toString == culprit)
     let detail := String.intercalate " | " ((err.splitOn "\\n").filter (!·.trimAscii.isEmpty) |>.map (·.trimAscii.toString))
     finding "replay" (decl?.getD culprit.toName) (decl?.bind declModule) (String.ofList (detail.toList.take 2000))
-  report s!"TSL_AUDIT_SUMMARY {(Json.mkObj [("modules", toJson untrustedMods.size), ("declarations", toJson names.size),
-    ("replayed", toJson (names.size - skipped)), ("skipped", toJson skipped), ("replayMs", toJson ms),
-    ("moduleNames", toJson (sortNames untrustedMods |>.map (·.toString)))]).compress}"
+  for lib in libs do
+    let own := modulesOf env trusted lib
+    let mods := untrustedMods.filter own.contains
+    let declared := names.filter fun n => (declModule n).any own.contains
+    let left := (declared.filter skipped.contains).size
+    report s!"TSL_AUDIT_SUMMARY {(Json.mkObj [("modules", toJson mods.size), ("declarations", toJson declared.size),
+      ("replayed", toJson (declared.size - left)), ("skipped", toJson left), ("replayMs", toJson ms),
+      ("moduleNames", toJson (sortNames mods |>.map (·.toString)))]).compress}"
+  return if ← found.get then none else some (trusted, out)
 
 end TslKernelAudit
+`
 
-#eval TslInspect.reporting (TslKernelAudit.audit ${lit(library)}.toName)
+/** The audit metaprogram for one library (run with `LeanToolchain.inspect`; see
+ * the module comment for what it reports). */
+export function kernelAuditProgram(library: string): string {
+  return `import Lean
+${INSPECT_LEAN}
+${KERNEL_AUDIT_LEAN}
+${AUDIT_LEAN}
+#eval TslInspect.reporting fun report => do
+  let libs := #[${lit(library)}.toName]
+  discard <| TslKernelAudit.audit (← TslInspect.libraries libs) libs false report
 `
 }
 
@@ -443,6 +483,12 @@ export interface KernelAudit {
 
 /** Parse the report of the audit program: `TSL_AUDIT` and `TSL_AUDIT_SUMMARY` lines. */
 export function parseKernelAudit(report: readonly string[]): KernelAudit {
+  const { findings, summaries } = parseAudits(report)
+  return { findings, summary: summaries.length === 1 ? summaries[0]! : null }
+}
+
+/** The same, with the summary of each library. */
+export function parseAudits(report: readonly string[]): { readonly findings: readonly AuditFinding[]; readonly summaries: readonly AuditSummary[] } {
   const findings: AuditFinding[] = []
   const summaries: AuditSummary[] = []
   for (const line of report) {
@@ -450,5 +496,5 @@ export function parseKernelAudit(report: readonly string[]): KernelAudit {
     else if (line.startsWith("TSL_AUDIT ")) findings.push(JSON.parse(line.slice("TSL_AUDIT ".length)) as AuditFinding)
     else throw new Error(`the report of the kernel audit has a line that is none of its own: ${line.slice(0, 200)}`)
   }
-  return { findings, summary: summaries.length === 1 ? summaries[0]! : null }
+  return { findings, summaries }
 }

@@ -128,11 +128,32 @@ export function auditLibrary(tc: LeanToolchain, workspace: string, library: stri
     const file = item.line === undefined || item.module === null ? undefined : moduleSources([item.module], packages.packages, workspace).files[0]
     findings.push(file === undefined ? item : { ...item, file })
   }
-  // The library's own files and every module outside the toolchain it
-  // imports (the environment says which; the scan reads their sources).
-  const modules = moduleSources(summary.moduleNames, packages.packages, workspace)
-  for (const item of modules.findings) findings.push(item)
+  const scanned = scanLibrary(workspace, libraryFiles, summary, packages.packages)
+  for (const item of scanned.findings) findings.push(item)
+  return result(findings, summary, scanned.files)
+}
+
+/** The scan of the library's own files and of every module outside the toolchain it
+ * imports (the environment says which; the scan reads their sources). */
+function scanLibrary(workspace: string, libraryFiles: readonly string[], summary: AuditSummary, packages: readonly string[]): { readonly findings: readonly LeanAuditFinding[]; readonly files: number } {
+  const modules = moduleSources(summary.moduleNames, packages, workspace)
   const files = [...new Set([...libraryFiles, ...modules.files])].sort()
-  for (const item of scanSources(files, workspace)) findings.push(item)
-  return result(findings, summary, files.length)
+  return { findings: [...modules.findings, ...scanSources(files, workspace)], files: files.length }
+}
+
+/** What {@link auditLibrary} says of each of `libraries` when it finds nothing, from the summaries of one kernel audit of them all
+ * (`verdict.ts`); `null` when there is a finding in what the Lean program does not read, the lakefiles and the sources. */
+export function cleanAudits(workspace: string, libraries: readonly string[], summaries: readonly AuditSummary[]): readonly LeanAudit[] | null {
+  const packages = auditPackages(workspace)
+  if (packages.findings.length > 0 || summaries.length !== libraries.length) return null
+  const audits: LeanAudit[] = []
+  for (const [i, library] of libraries.entries()) {
+    const config = readLakefile(workspace).libraries.find((l) => l.name === library)
+    const own = config === undefined ? [] : sourceFiles(config, workspace)
+    if (own.length === 0) return null
+    const scanned = scanLibrary(workspace, own, summaries[i]!, packages.packages)
+    if (scanned.findings.length > 0) return null
+    audits.push({ library, clean: true, findings: [], summary: summaries[i]!, sourceFiles: scanned.files })
+  }
+  return audits
 }

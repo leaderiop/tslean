@@ -1,0 +1,238 @@
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake } from "../src/lean/index.ts"
+import type { LeanInspection, LeanProgram, LeanToolchain } from "../src/lean/index.ts"
+import { auditAndIntrospect, auditLibrary, introspect } from "../src/lean/judge.ts"
+import type { LeanAudit } from "../src/lean/judge.ts"
+import { step } from "../src/pipeline/steps.ts"
+import { corpusTarget } from "../src/pipeline/target.ts"
+import type { VerifyTarget } from "../src/pipeline/target.ts"
+import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
+import type { VerifyEvidence } from "../src/pipeline/verify.ts"
+
+/* T-P6-424: one `verify` replays each declaration once. One Lean run audits the libraries and reads the theorems; whatever it
+ * finds, or does not say, leads to the separate runs, which say which library is to blame. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const scratch: string[] = []
+afterAll(() => {
+  for (const d of scratch) rmSync(d, { recursive: true, force: true })
+})
+function lakePackage(sources: Readonly<Record<string, string>>): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "tsl-verdict-")))
+  scratch.push(dir)
+  writeFileSync(join(dir, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+  writeFileSync(join(dir, "lakefile.toml"), `name = "tslverdict"\n\n${Object.keys(sources).map((name) => `[[lean_lib]]\nname = "${name}"\n`).join("\n")}`)
+  for (const [name, source] of Object.entries(sources)) writeFileSync(join(dir, `${name}.lean`), `${source}\n`)
+  return dir
+}
+
+/** The three Lean steps on the libraries `gen` and `proofs` of the package at `dir`. */
+function targetOf(dir: string, gen: string, proofs: string | null): VerifyTarget {
+  const base = corpusTarget(dir, { lakeRoot: dir, proofs: proofs ?? "none" })
+  const libs = proofs === null ? [gen] : [gen, proofs]
+  return {
+    ...base,
+    layout: { ...base.layout, leanRoot: gen },
+    translateNeedsExtract: false,
+    extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
+    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map() }),
+    builds: [{ cwd: dir, targets: libs }],
+    audits: libs.map((lib) => ({ cwd: dir, lib })),
+    proofs,
+  }
+}
+
+/** Which program a call runs, and on which libraries. */
+function kindOf(program: LeanProgram): string {
+  const named = (text: string | undefined): string => [...(text ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]).join("+")
+  if (program.name === "introspection") return program.name
+  return `${program.name} ${named(/let libs := #\[(.*)\]/.exec(program.text)?.[1])}`
+}
+
+const kernelOk = (evidence: VerifyEvidence): boolean => evidence.introspection !== null && !("failure" in evidence.introspection) && evidence.introspection.kernel.ok
+const SEPARATE = ["verdict Gen+Prf", "introspection", "audit Gen", "audit Prf"]
+
+describe("the audits and the introspection come from one run only when it is whole and found nothing (no Lean)", () => {
+  type Answer = (whole: readonly string[], dir: string) => LeanInspection
+  const answer = (report: readonly string[] | null, exit = 0): LeanInspection => ({ exit, diagnostics: [], lines: [], report })
+  const summary = (lib: string): string => `TSL_AUDIT_SUMMARY ${JSON.stringify({ modules: 1, declarations: 1, replayed: 1, skipped: 0, replayMs: 1, moduleNames: [lib] })}`
+  const KERNEL = 'TSL_KERNEL {"ok":true,"checked":2,"error":null}'
+  const THEOREM = 'TSL_THEOREM {"name":"t","module":"Prf","line":1,"axioms":[],"hypotheses":[],"about":[],"reaches":[],"statement":"True"}'
+  const alone: LeanToolchain["inspect"] = (_ws, program) => (program.name === "audit" ? answer([summary(kindOf(program).slice("audit ".length))]) : answer([KERNEL, THEOREM]))
+  async function verify(verdict: Answer = (whole) => answer(whole), change: (target: VerifyTarget) => VerifyTarget = (t) => t) {
+    const dir = lakePackage({ Gen: "", Prf: "import Gen" })
+    const compiled = join(dir, ".lake/build/lib/lean")
+    mkdirSync(compiled, { recursive: true })
+    for (const lib of ["Gen", "Prf"]) writeFileSync(join(compiled, `${lib}.olean`), "")
+    const calls: string[] = []
+    const none = (): never => {
+      throw new Error("no such call")
+    }
+    const toolchain: LeanToolchain = {
+      id: "memory",
+      build: () => ({ exit: 0, diagnostics: [], lines: [] }),
+      version: () => "Lean",
+      elaborate: none,
+      inspect: (ws, program) => {
+        calls.push(kindOf(program))
+        return program.name === "verdict" ? verdict([summary("Gen"), summary("Prf"), KERNEL, THEOREM], dir) : alone(ws, program)
+      },
+    }
+    const evidence = await runVerifyPipeline(change(targetOf(dir, "Gen", "Prf")), { toolchain })
+    return { evidence, calls }
+  }
+
+  it("a clean run is the only one, and the report reads as before", async () => {
+    const { evidence, calls } = await verify()
+    expect(calls).toEqual(["verdict Gen+Prf"])
+    expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "pass"])
+    expect(evidence.steps[3]!.detail).toBe("check-lean-axioms Gen Prf: clean")
+    expect(evidence.steps[4]!.detail).toBe("1 theorems in Prf, 1 PROVEN, 0 UNPROVEN; kernel replay of 2 declarations ok")
+    expect(evidence.audits.map((a) => [a.library, a.clean, a.summary?.moduleNames, a.sourceFiles])).toEqual([["Gen", true, ["Gen"], 1], ["Prf", true, ["Prf"], 1]])
+  })
+
+  it("without a proof library too", async () => {
+    const { evidence, calls } = await verify((whole) => answer([whole[0]!, whole[2]!]), (t) => ({ ...t, audits: t.audits.slice(0, 1), proofs: null }))
+    expect(calls).toEqual(["verdict Gen"])
+    expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "pass"])
+  })
+
+  it.each<readonly [string, (target: VerifyTarget) => VerifyTarget]>([
+    ["in another package", (t) => ({ ...t, audits: t.audits.map((a, i) => (i === 0 ? a : { ...a, cwd: `${a.cwd}/.` })) })],
+    ["of another list", (t) => ({ ...t, audits: [...t.audits].reverse() })],
+  ])("a target with audits %s is not asked in one run", async (_, change) => {
+    const { evidence, calls } = await verify(undefined, change)
+    expect(calls[0]).toBe("introspection")
+    expect(calls).toHaveLength(3)
+    expect(evidence.audits.every((a) => a.clean)).toBe(true)
+  })
+
+  const stopped = (error: Error) => (): LeanInspection => {
+    throw error
+  }
+  const put = (file: string, text: string): Answer => (whole, dir) => {
+    writeFileSync(join(dir, file), text)
+    return answer(whole)
+  }
+  const AXIOM = 'TSL_AUDIT {"kind":"axiom","decl":"Prf.a","module":"Prf","detail":"d"}'
+  it.each<readonly [string, Answer]>([
+    ["a finding, at which the program ends", () => answer([AXIOM])],
+    ["a finding, and all the rest", (whole) => answer([AXIOM, ...whole])],
+    ["a crash", (whole) => answer(whole, 1)],
+    ["a report that is not whole", () => answer(null)],
+    ["a report with nothing in it", () => answer([])],
+    ["a timeout", stopped(new LeanToolchainTimeout(1000, ["lake"]))],
+    ["a kill (no memory)", stopped(new LeanToolchainError("lake was terminated by SIGKILL", ["lake"]))],
+    ["no summary of one library", (whole) => answer(whole.slice(1))],
+    ["no word of the kernel", (whole) => answer(whole.filter((l) => l !== KERNEL))],
+    ["a refusal of the kernel", (whole) => answer(whole.map((l) => (l === KERNEL ? 'TSL_KERNEL {"ok":false,"checked":2,"error":"e"}' : l)))],
+  ])("%s: the introspection and each audit run alone", async (_, verdict) => {
+    const { evidence, calls } = await verify(verdict)
+    expect(calls).toEqual(SEPARATE)
+    expect(kernelOk(evidence)).toBe(true)
+    expect(evidence.audits.map((a) => a.clean)).toEqual([true, true])
+  })
+
+  it.each<readonly [string, Answer, readonly boolean[]]>([
+    ["a refused token in a source", put("Prf.lean", "import Gen\nset_option debug.skipKernelTC true\n"), [true, false]],
+    ["a source that is missing", (whole, dir) => (rmSync(join(dir, "Prf.lean")), answer(whole)), [true, false]],
+    ["a lakefile that nobody can read", put("lakefile.toml", "name = "), [false, false]],
+    ["a second lakefile", put("lakefile.lean", ""), [false, false]],
+  ])("%s, which the Lean program does not see: the audits run alone and blame the library", async (_, verdict, clean) => {
+    const { evidence, calls } = await verify(verdict)
+    expect(calls.slice(0, 2)).toEqual(SEPARATE.slice(0, 2))
+    expect(evidence.audits.map((a) => a.clean)).toEqual(clean)
+    expect(evidence.steps[3]!.status).toBe("fail")
+  })
+
+  it("another line in the report is an error of ours", async () => {
+    await expect(verify((whole) => answer([...whole, "TSL_AUDITED {}"]))).rejects.toThrow("none of its own")
+  })
+})
+
+/* ---------------- the real Lean ---------------- */
+
+const past = (name: string): string => [
+  "open Lean Elab Command in",
+  "set_option debug.skipKernelTC true in",
+  "run_cmd liftCoreM do",
+  `  addDecl (.thmDecl { name := \`${name}, levelParams := [], type := mkConst \`\`False, value := mkConst \`\`True.intro })`,
+].join("\n")
+const gen = (lib: string, more = "", header = ""): string => `${header}def ${lib}.f (n : Nat) : Nat := n + 0\n${more}`
+const proof = (genLib: string, lib: string, more = "", header = ""): string => `import ${genLib}\n${header}theorem ${lib}.t (n : Nat) : ${genLib}.f n = n := rfl\n${more}`
+
+/** By case: the source of the generated library and of the proof library; the declaration to blame, and in which. */
+const PLANTED = {
+  Axiom: ["axiom NAME : (1 : Nat) = 2", "", "axiom"],
+  Kernel: [past("NAME"), "import Lean\n", "replay"],
+  Sorry: ["theorem NAME : (1 : Nat) = 2 := sorry", "", "uses-axiom"],
+} as const
+const SOURCES: Record<string, string> = {
+  GenClean: gen("GenClean"),
+  PrfClean: proof("GenClean", "PrfClean"),
+  GenSame: `${gen("GenSame")}def shared : Nat := 1\n`,
+  PrfSame: "def shared : Nat := 2\ntheorem PrfSame.t : shared = 2 := rfl\n",
+}
+for (const [what, [text, header]] of Object.entries(PLANTED)) {
+  const [g, p] = [`GenBad${what}`, `PrfOn${what}`]
+  SOURCES[g] = gen(g, text.replace("NAME", `${g}.bad`), header)
+  SOURCES[p] = proof(g, p)
+  SOURCES[`PrfBad${what}`] = proof("GenClean", `PrfBad${what}`, text.replace("NAME", `PrfBad${what}.bad`), header)
+}
+
+describe("the one run in the real Lean", { timeout: 900000 }, () => {
+  const lean = processToolchain(resolveLake())
+  let dir = ""
+  beforeAll(() => {
+    dir = lakePackage(SOURCES)
+    const run = lean.build(dir, Object.keys(SOURCES))
+    expect(run.exit, [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")).toBe(0)
+  }, 900000)
+  async function verify(genLib: string, prfLib: string) {
+    const calls: string[] = []
+    const toolchain: LeanToolchain = { ...lean, inspect: (ws, p) => (calls.push(kindOf(p)), lean.inspect(ws, p)) }
+    delete (toolchain as { buildAsync?: unknown }).buildAsync
+    const evidence = await runVerifyPipeline(targetOf(dir, genLib, prfLib), { toolchain })
+    return { evidence, calls }
+  }
+
+  it("clean libraries: one run, and it says what the separate runs say", async () => {
+    const { evidence, calls } = await verify("GenClean", "PrfClean")
+    expect(calls).toEqual(["verdict GenClean+PrfClean"])
+    expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "pass"])
+    expect(evidence.steps[4]!.detail).toBe("1 theorems in PrfClean, 1 PROVEN, 0 UNPROVEN; kernel replay of 2 declarations ok")
+    expect(evidence.audits.map((a) => a.summary?.moduleNames)).toEqual([["GenClean"], ["GenClean", "PrfClean"]])
+    expect(evidence.audits.map((a) => a.summary?.declarations)).toEqual([1, 2])
+    const timeless = (audits: readonly LeanAudit[]) => audits.map((a) => ({ ...a, summary: { ...a.summary, replayMs: 0 } }))
+    expect(timeless(evidence.audits)).toEqual(timeless(["GenClean", "PrfClean"].map((lib) => auditLibrary(lean, dir, lib))))
+    expect(evidence.introspection).toEqual(introspect(lean, dir, { proofs: "PrfClean", corpusNames: [], root: "GenClean" }))
+  })
+
+  it.each(Object.entries(PLANTED).flatMap(([what, [, , kind]]) => [
+    { what, where: "the generated library", libs: [`GenBad${what}`, `PrfOn${what}`] as const, kind, clean: [false, false] },
+    { what, where: "the proof library", libs: ["GenClean", `PrfBad${what}`] as const, kind, clean: [true, false] },
+  ]))("$what in $where: it is found and blamed there, and the other keeps its verdict", async ({ libs, kind, clean }) => {
+    const [genLib, prfLib] = libs
+    const module = clean[0]! ? prfLib : genLib
+    expect(auditAndIntrospect(lean, dir, { root: genLib, proofs: prfLib, corpusNames: [] })).toBeNull()
+    const { evidence, calls } = await verify(genLib, prfLib)
+    expect(calls).toEqual([`verdict ${genLib}+${prfLib}`, "introspection", `audit ${genLib}`, `audit ${prfLib}`])
+    expect(evidence.audits.map((a) => a.clean)).toEqual(clean)
+    for (const audit of evidence.audits.filter((a) => !a.clean)) {
+      const found = audit.findings.filter((f) => f.kind === kind)
+      expect(found.map((f) => ("module" in f ? [f.decl, f.module] : f))).toEqual([[`${module}.bad`, module]])
+    }
+    expect(evidence.steps[3]!.status).toBe("fail")
+  })
+
+  it("the same name in both libraries: each is audited alone and is clean, and the introspection cannot load them together", async () => {
+    const { evidence, calls } = await verify("GenSame", "PrfSame")
+    expect(calls).toEqual(["verdict GenSame+PrfSame", "introspection", "audit GenSame", "audit PrfSame"])
+    expect(evidence.audits.map((a) => a.clean)).toEqual([true, true])
+    expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "fail"])
+    expect(evidence.steps[4]!.detail).toContain("shared")
+  })
+})

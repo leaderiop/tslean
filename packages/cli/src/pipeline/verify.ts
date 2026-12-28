@@ -4,9 +4,9 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout } from "../lean/index.ts"
-import { auditLibrary, changedFiles, formatAuditFinding, introspect, workspaceMarks } from "../lean/judge.ts"
+import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, workspaceMarks } from "../lean/judge.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
-import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit } from "../lean/judge.ts"
+import type { FileMarks, Introspection, IntrospectionFailure, LeanAudit, Verdict } from "../lean/judge.ts"
 import { byString, entryOf, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
@@ -54,6 +54,8 @@ function relativeTo(dirs: readonly string[]): (text: string) => string {
 /** What the build step leaves for the steps after it. */
 interface Built {
   readonly introspection: Introspection | IntrospectionFailure
+  /** The audits, all clean, when they came with the introspection. */
+  readonly audits: readonly LeanAudit[] | null
 }
 
 /** `3` for 3000 ms, `0.5` for 500 ms: a bound as a message spells it. */
@@ -83,7 +85,10 @@ async function yieldForSignal(signal: AbortSignal | undefined): Promise<void> {
  * handled while it runs; `deps.signal` aborts it (the lake it started is killed, and the pipeline rejects). The kernel
  * audit and the theorem introspection block (`elaborate` is synchronous): after each, the pipeline yields to the event
  * loop so a signal that arrived during it is dispatched, and rejects when it aborted the run. A `lake` call that
- * outlives the toolchain's bound is a step failure, never an exception. */
+ * outlives the toolchain's bound is a step failure, never an exception.
+ *
+ * One Lean run gives the audits and the introspection when every library is clean (T-P6-424). When it does not, for a
+ * finding, or because the run failed or was ended, the introspection and each library's audit run one by one. */
 export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal }): Promise<VerifyEvidence> {
   const tc = deps.toolchain
   const signal = deps.signal
@@ -104,14 +109,32 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     tc.buildAsync === undefined ? tc.build(cwd, targets) : await tc.buildAsync(cwd, targets, signal === undefined ? {} : { signal })
   /** Reads the declarations `maps` name (and the theorems of `proofs`) from the environment of the built `imports`. */
   const introspected = async (translated: TranslatedLean, request: { readonly proofs: string | null; readonly imports?: readonly string[] }): Promise<Introspection | IntrospectionFailure> => {
-    const wanted = request.imports === undefined ? null : new Set(request.imports)
-    const maps = translated.maps.filter((m) => wanted === null || wanted.has(translated.leanModules.get(m.module)!))
     let read: Introspection | IntrospectionFailure
     try {
-      read = introspect(tc, target.workspace, { ...request, corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
+      read = introspect(tc, target.workspace, { ...request, ...asked(translated, request.imports === undefined ? null : new Set(request.imports)) })
     } catch (error) {
       if (!(error instanceof LeanToolchainError)) throw error
       read = { failure: lakeCallProblem("the theorem introspection (lake env lean)", error) }
+    }
+    await yieldForSignal(signal)
+    return read
+  }
+
+  const asked = (translated: TranslatedLean, wanted: ReadonlySet<string> | null): { readonly corpusNames: readonly string[]; readonly root: string } => {
+    const maps = translated.maps.filter((m) => wanted === null || wanted.has(translated.leanModules.get(m.module)!))
+    return { corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot }
+  }
+  /** The audits and the introspection in one run (T-P6-424), or `null`: then each is asked for alone. */
+  const verdict = async (translated: TranslatedLean): Promise<Verdict | null> => {
+    const request = { ...asked(translated, null), proofs: target.proofs }
+    const libs = auditedLibraries(request)
+    if (target.audits.length !== libs.length || target.audits.some((a, i) => a.cwd !== target.workspace || a.lib !== libs[i])) return null
+    let read: Verdict | null
+    try {
+      read = auditAndIntrospect(tc, target.workspace, request)
+    } catch (error) {
+      if (!(error instanceof LeanToolchainError)) throw error
+      read = null
     }
     await yieldForSignal(signal)
     return read
@@ -164,14 +187,16 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       }
       // Theorem introspection (needs the build): computed before the audit so
       // the audit's failures can be located through the theorems.
-      introspection = await introspected(translated, { proofs: target.proofs })
-      return step<Built>("build", "pass", detail, [], { introspection })
+      const whole = await verdict(translated)
+      introspection = whole?.introspection ?? await introspected(translated, { proofs: target.proofs })
+      return step<Built>("build", "pass", detail, [], { introspection, audits: whole?.audits ?? null })
     },
     // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
     async audit(_translated, built) {
       const intro = "failure" in built.introspection ? null : built.introspection
       const failures: ReportFailure[] = []
-      for (const a of target.audits) {
+      if (built.audits !== null) pushAll(audits, built.audits)
+      for (const a of built.audits === null ? target.audits : []) {
         let audit: LeanAudit
         try {
           audit = auditLibrary(tc, a.cwd, a.lib)

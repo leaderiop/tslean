@@ -185,7 +185,7 @@ describe("auditLibrary with a stub toolchain", () => {
     expect(audit).toEqual({ library: "L", clean: true, findings: [], summary: SUMMARY, sourceFiles: 1 })
     expect(tc.workspaces).toEqual([dir])
     expect(tc.programs.map((p) => [p.name, p.file])).toEqual([["audit", "KernelAudit.lean"]])
-    expect(tc.programs[0]!.text).toContain('#eval TslInspect.reporting (TslKernelAudit.audit "L".toName)')
+    expect(tc.programs[0]!.text).toContain('let libs := #["L".toName]')
   })
 
   it("the findings come in the order the script has always printed them: workspace, kernel, missing modules, source scan", () => {
