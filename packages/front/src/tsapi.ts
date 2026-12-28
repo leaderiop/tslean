@@ -683,20 +683,32 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return fetched
   }
 
+  /** `read`, asked once for each type. A union that is narrowed step by step is another union at each step, with the same members. */
+  const textOnce = (read: (type: Type) => string): ((type: Type) => string) => {
+    const texts = new WeakMap<Type, string>()
+    return (type) => {
+      const known = texts.get(type)
+      if (known !== undefined) return known
+      const text = read(type)
+      texts.set(type, text)
+      return text
+    }
+  }
+  const memberText = textOnce((type) => checker.typeToString(type))
+  const propertiesText = textOnce((type) =>
+    has(view(type).flags, TypeFlags.Object) ? checker.getPropertiesOfType(type).map((property) => {
+      const of = checker.getTypeOfSymbol(property)
+      return `${property.name}: ${of === undefined ? "" : checker.typeToString(of)}`
+    }).sort().join("; ") : "")
   const orderedOf = new WeakMap<Type, readonly Type[]>()
   /** The members of a union by their text, `undefined` and `null` last; of two with one text, by the text of their properties. The checker's
    * own order is that in which it met the types: it follows its version, the imports and the names of the files (T-P6-529). */
   const orderedMembers = (type: Type): readonly Type[] => {
     const known = orderedOf.get(type)
     if (known !== undefined) return known
-    const inner = (member: Type): string =>
-      has(view(member).flags, TypeFlags.Object) ? checker.getPropertiesOfType(member).map((property) => {
-        const of = checker.getTypeOfSymbol(property)
-        return `${property.name}: ${of === undefined ? "" : checker.typeToString(of)}`
-      }).sort().join("; ") : ""
     const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
-    const placed = members(type).map((member) => ({ member, nil: has(view(member).flags, TypeFlags.Undefined) || has(view(member).flags, TypeFlags.Null) ? 1 : 0, text: checker.typeToString(member) }))
-    const ordered = placed.sort((a, b) => a.nil - b.nil || compare(a.text, b.text) || compare(inner(a.member), inner(b.member))).map(({ member }) => member)
+    const isNil = (member: Type): number => (has(view(member).flags, TypeFlags.Undefined) || has(view(member).flags, TypeFlags.Null) ? 1 : 0)
+    const ordered = [...members(type)].sort((a, b) => isNil(a) - isNil(b) || compare(memberText(a), memberText(b)) || compare(propertiesText(a), propertiesText(b)))
     orderedOf.set(type, ordered)
     return ordered
   }
