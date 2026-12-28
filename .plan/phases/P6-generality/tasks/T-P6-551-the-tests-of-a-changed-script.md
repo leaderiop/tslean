@@ -3,7 +3,7 @@ id: T-P6-551
 title: "The author of a changed script runs the tests that import it, before the review"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T19:32Z
 size: S
@@ -41,9 +41,9 @@ A change under `scripts/` names its own tests, by a command and not by the autho
 3. Say what it cannot see: a test that starts a script by its path, or copies it, and does not import it. If a text search for the script's name among the tests closes that at a small price, add it.
 
 ## Acceptance criteria
-- [ ] For the diff of T-P6-532 the command names `tests/drt-mutation-key.test.ts`
-- [ ] It names it although `vitest.config.ts` or `package.json` is in the diff
-- [ ] `npx vitest run tests/check-plan.test.ts` → exit 0
+- [x] For the diff of T-P6-532 the command names `tests/drt-mutation-key.test.ts`
+- [x] It names it although `vitest.config.ts` or `package.json` is in the diff
+- [x] `npx vitest run tests/check-plan.test.ts` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -62,3 +62,10 @@ A change under `scripts/` names its own tests, by a command and not by the autho
 - Deviations: 1. The command of instruction 1 is not `vitest list --changed`: that follows imports alone, so a script started as a program is invisible to it, and it names every test when vitest.config.ts is in the diff. 2. Files that reach every test are printed as "not answered here"; they are not judged.
 - Open: not seen are a name put together from pieces, and a test that reads a folder without saying which file it means. A script without any reader is printed as such.
 - Next: after the landing the sentence in PROTOCOL §7 (pre-review gate) goes on main, with tests/check-plan.test.ts before and after: "for changed files under `scripts/`, `tests/` or a package's `test/support/`: `node scripts/affected-tests.mjs --run`, and a script that no test names is said in the handoff". T-P6-494 changes gate-rules.mjs too.
+
+### 2026-12-28T19:42Z · obj-O1-a091 (a23725fad9c9aea9e) · review → done
+- **Approved** at 2c5581ab5, after two rounds (427c508e9 and 32d0eef36 before the rebase; equal by range-diff).
+- **First round**: seven scripts had no test that names them and some that reach them through another script, `scripts/lib/test-record-run.mjs` with 25 among them. For these `--run` started only the four files that read the whole of scripts/, and ended green although nothing had looked at the change.
+- **Second round**: where no test names a script, those that reach it through another one are run. All 163 scripts and helpers asked again: wherever a test reaches a file, at least one is run, but for three mutation scripts whose tests this profile leaves out (D-21), which the command prints. The gate's own list is the same as before the split of `testsNaming`, with the helpers of tests/support/ added.
+- **Run by the reviewer**: `affected-tests` and `gate-table`, 39 of 39 on 32d0eef36. Not run by the reviewer: `--run` itself, `check-dod-table`.
+- **After the landing**: the sentence in PROTOCOL §7, by obj-O2, with `tests/check-plan.test.ts` before and after.
