@@ -31,7 +31,7 @@ const text = (types: readonly TsirTypeDecl[]): string => {
   return lines.slice(lines.findIndex((l) => l.startsWith("namespace ")) + 2, lines.indexOf(`end ${identity.lean}`)).join("\n")
 }
 /** A field that no shape has, so its record stays a declaration of the module, also in a cycle (T-P6-458). */
-const LOST: readonly [string, TsirType] = ["lost", ref("Nowhere")]
+const LOST: [string, TsirType] = ["lost", ref("Nowhere")]
 const LOST_LINE = "lost : TsLeanCorpus.M.Record_Nowhere"
 const E503 = (name: string): string =>
   `-- TSL-E503: type alias ${name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted\nopaque Alias_${name} : Type`

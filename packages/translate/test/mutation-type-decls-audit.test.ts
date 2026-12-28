@@ -65,7 +65,7 @@ const E503 = (name: string): string[] => [
 /** The abbreviation of a record, its doc comment and its line. */
 const abbreviates = (name: string, shape: string): unknown[] => [`/-- \`${name}\`: the canonical shape \`${shape}\` (structural identity, T-P2-09-F4). -/`, `abbrev Record_${name} := TsLeanCorpus.Shapes.${shape}`]
 /** A field that names no declaration: what holds it, and what reaches that, has no canonical shape. */
-const LOST: readonly [string, TsirType] = ["lost", ref("Nowhere")]
+const LOST: [string, TsirType] = ["lost", ref("Nowhere")]
 const LOST_LINE = "lost : TsLeanCorpus.M.Record_Nowhere"
 const LIT_A: TsirType = { k: "lit", value: "a" } as TsirType
 
