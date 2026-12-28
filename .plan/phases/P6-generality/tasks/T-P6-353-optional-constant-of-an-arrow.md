@@ -145,3 +145,8 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 - Regenerated artifacts: none by the reviewer. Flakes: none.
 - Open: no whole package suite has run on this head; the gate runs them.
 - Next: a gate with the three tasks together, before T-P6-371, which moves the code of the front end.
+
+### 2026-12-28T21:36Z · obj-O6 (a7fb9eca0ca867727) · done → done
+- **Read**: 7e95a7da1, the repair that the reviewer made in `emitExpr` for `conversion-point-guard`. The value and its conversion are chosen first, then converted by one call. The two cases, their order and their arguments are as before, so the emitted text is the same. Agreed.
+- **After gate 2**: the branch stands on T-P6-503 (b0e0708ed). One recording, `unsound-programs`, was made again (4266d4e86): `liedInner` gives the inner result that it is declared at, `unknown`. `record-tsir --check` named no other.
+- **Run by me on this head**: nothing; the guard (9 of 9), the 60 programs and step 89 were run by the reviewer.
