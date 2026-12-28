@@ -247,12 +247,13 @@ def choices (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (raised : T
   ⟨none, TsLean.JsString.ofString "", .int 0, true, 0, some raised⟩ :: ((List.range 4).flatMap fun length =>
     (strs.flatMap fun s => nums.flatMap fun n => [⟨none, s, n, true, length, none⟩, ⟨none, s, n, false, length, none⟩])
     ++ (List.range 16).map fun salt => ⟨some salt, TsLean.JsString.ofString "", .int 0, true, length, none⟩)
-def report (key : String) (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (raised : TsLean.TslValue) (run : Reply → TsLean.Oracle.Outcome) : IO Unit :=
+def report (key : String) (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (raised : TsLean.TslValue) (run : Reply → TsLean.Oracle.Outcome) : String :=
   let line (o : TsLean.Oracle.Outcome) : String := o.toJson.compress
   match run ⟨none⟩ with
-  | .bottom _ => IO.println ("OPEN\\t" ++ key ++ "\\t" ++ String.intercalate "\\t" (((choices strs nums raised).map fun c => line (run ⟨some c⟩)).eraseDups))
-  | o => IO.println ("DONE\\t" ++ key ++ "\\t" ++ line o)
+  | .bottom _ => "OPEN\\t" ++ key ++ "\\t" ++ String.intercalate "\\t" (((choices strs nums raised).map fun c => line (run ⟨some c⟩)).eraseDups)
+  | o => "DONE\\t" ++ key ++ "\\t" ++ line o
 end UnsoundPrograms
+section
 variable [UnsoundPrograms.Reply]`
 
 /** A file as a part of the one text: its imports are above, and so is its `open TsLean`. (Lean searches every open namespace for each
@@ -299,15 +300,15 @@ export function emittedText({ translation }: Extracted, needed: readonly string[
   return { text, files: order }
 }
 
-/** The program as one Lean text: the emitted files, then the runs. */
-export function leanText(extracted: Extracted, runs: readonly Run[]): string {
+/** The program as one Lean text, the emitted files, and the terms that say what each run gives. */
+export function leanText(extracted: Extracted, runs: readonly Run[]): { readonly text: string; readonly prints: readonly string[] } {
   const emitted = emittedText(extracted, runs.map((r) => r.file), answeredExternals, REPLIES)
   // A module with no function has no oracle.
   const oracles = emitted.files.map((file) => extracted.translation.files[oracleFile(file)]).filter((text) => text !== undefined)
-  return [emitted.text, ...oracles.map(part), ...runs.map((r) => runLine(extracted, r)), ""].join("\n")
+  return { text: [emitted.text, ...oracles.map(part), "end", ""].join("\n"), prints: runs.map((r) => runTerm(extracted, r)) }
 }
 
-function runLine({ translation, declaration }: Extracted, run: Run): string {
+function runTerm({ translation, declaration }: Extracted, run: Run): string {
   const d = declaration(run.file, run.name)!
   let call: string
   if (run.lean !== undefined) call = `UnsoundPrograms.observe (${d.lean} ${run.lean})`
@@ -323,7 +324,7 @@ function runLine({ translation, declaration }: Extracted, run: Run): string {
   const { strs, nums } = leavesOf(run.node.value)
   // An external throws what the program throws in Node; where that is nothing, the value is one no program looks at.
   const raised = run.node.k === "threw" ? `((UnsoundPrograms.decoded [${JSON.stringify(JSON.stringify(toJson(run.node.value)))}]).headD (.str (TsLean.JsString.ofString "raised")))` : `(.str (TsLean.JsString.ofString "raised"))`
-  return `#eval UnsoundPrograms.report ${JSON.stringify(run.key)} [${["", "a", ...strs].map(str).join(", ")}] [${["0", "1", "2", ...nums].map((n) => `(.int (${n}))`).join(", ")}] ${raised} fun [UnsoundPrograms.Reply] => ${call}`
+  return `UnsoundPrograms.report ${JSON.stringify(run.key)} [${["", "a", ...strs].map(str).join(", ")}] [${["0", "1", "2", ...nums].map((n) => `(.int (${n}))`).join(", ")}] ${raised} fun [UnsoundPrograms.Reply] => ${call}`
 }
 
 /** The texts and the integers in a value: answers an external may well give. */
@@ -402,8 +403,8 @@ export async function evaluate(extracted: Extracted, runs: readonly Run[], name:
     return code === undefined
   })
   if (accepted.length === 0) return out
-  const text = leanText(extracted, accepted)
-  const { output } = await lean(text, { name, runTimeoutMs: 600000 })
+  const { text, prints } = leanText(extracted, accepted)
+  const { output } = await lean(text, { name, prints, runTimeoutMs: 600000 })
   for (const line of output.split("\n")) {
     const m = /(?:^|: info: )(DONE|OPEN)\t(.*)$/.exec(line)
     if (m === null) continue

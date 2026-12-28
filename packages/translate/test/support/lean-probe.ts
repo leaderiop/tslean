@@ -5,7 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { boundedToolchain, resolveLake } from "../../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../../cli/src/lean/start.ts"
 import { translate } from "../../src/translation.ts"
-import { isVerdict, probeCacheDirectory, probeKey, readRecorded, record } from "./lean-probe-cache.ts"
+import { isVerdict, printsText, probeCacheDirectory, probeKey, readRecorded, record } from "./lean-probe-cache.ts"
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
@@ -58,6 +58,8 @@ export interface LeanOptions {
   readonly runTimeoutMs?: number
   /** The probe file's stem (default `Probe`). */
   readonly name?: string
+  /** Terms of type `String` over the text: the run prints the value of each, a line for each. A text with `#eval` is never recorded, and this one can be. */
+  readonly prints?: readonly string[]
   readonly workspace?: string
 }
 
@@ -74,12 +76,12 @@ function compilerVersion(workspace: string): string | null {
  * the same text was elaborated before by the same compiler over the same sources, in any worktree, the recorded result
  * is returned and neither runs (`lean-probe-cache.ts`, T-P6-114; `TSL_LEAN_PROBE_CACHE=off` always runs Lean). */
 export async function lean(text: string, options: LeanOptions = {}): Promise<LeanOutcome> {
-  const { workspace = REPO, buildTargets = ["TsLean"], buildTimeoutMs = 240000, runTimeoutMs = 200000, name = "Probe" } = options
+  const { workspace = REPO, buildTargets = ["TsLean"], buildTimeoutMs = 240000, runTimeoutMs = 200000, name = "Probe", prints = [] } = options
   skipWhenAsked(`lake build ${buildTargets.join(" ")}`)
   const cache = probeCacheDirectory()
   const keyNow = (): string | null => {
     const version = compilerVersion(workspace)
-    const found = version === null ? null : probeKey({ workspace, name, text, buildTargets, buildTimeoutMs, runTimeoutMs, version })
+    const found = version === null ? null : probeKey({ workspace, name, text, prints, buildTargets, buildTimeoutMs, runTimeoutMs, version })
     return found !== null && "key" in found ? found.key : null
   }
   const key = cache === null ? null : keyNow()
@@ -87,7 +89,7 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
   if (recorded !== null) return recorded
   const built = leanBuild(workspace, buildTargets, buildTimeoutMs)
   expect(built.status, built.output).toBe(0)
-  const run = boundedToolchain(resolveLake(), { timeoutMs: runTimeoutMs }).elaborate(workspace, { name, file: `${name}.lean`, text })
+  const run = boundedToolchain(resolveLake(), { timeoutMs: runTimeoutMs }).elaborate(workspace, { name, file: `${name}.lean`, text: prints.length === 0 ? text : `${text}\n${printsText(prints)}` })
   const outcome = { status: run.exit, output: renderRun(run) }
   // The key again: a source edited while Lean ran makes the result nobody's.
   if (cache !== null && key !== null && isVerdict(run, name, workspace) && keyNow() === key) record(cache, key, outcome)

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, LeanToolchainTimeout } from "../../cli/src/lean/start.ts"
 import { HEADER, LEAN_PROBE_ENV, REPO, lean } from "./support/lean-probe.ts"
 import type { LeanOptions } from "./support/lean-probe.ts"
-import { LEAN_PROBE_CACHE_ENV, harnessFiles, probeCacheDirectory, probeKey, readRecorded, record } from "./support/lean-probe-cache.ts"
+import { LEAN_PROBE_CACHE_ENV, harnessFiles, probeCacheDirectory, printsText, probeKey, readRecorded, record } from "./support/lean-probe-cache.ts"
 import type { ProbeRequest } from "./support/lean-probe-cache.ts"
 
 // The Node functions of this file that the workspace's small ambient stubs do not declare.
@@ -240,6 +240,62 @@ it("every tactic that asks the solver gives up the key", () => {
   }
   // These two do not.
   for (const tactic of ["bv_normalize", "bv_omega"]) expect(probeKey(request({ text: `${TEXT}example : True := by ${tactic}\n` }), {})).toHaveProperty("key")
+})
+
+describe("values that a run prints", () => {
+  it("are printed by commands that are written here: the text itself has none, and the result is recorded", async () => {
+    elaboration('cat "$1" > "$here/elaborated"; sed -n "s/.*String := //p" "$1"\n')
+    const prints = ['"a"', "f 1"]
+    const first = await run(TEXT, { prints })
+    expect(first.output.split("\n").filter((line) => line !== "")).toEqual(prints)
+    expect(readFileSync(join(dir, "elaborated"), "utf8")).toBe(`${TEXT}\n${printsText(prints)}`)
+    expect(await run(TEXT, { prints })).toEqual(first)
+    expect(elaborations()).toBe(1)
+  })
+
+  it("are inputs: another term, another order, or none is a miss", () => {
+    const keys = [["a", "b"], ["b", "a"], ["a"], []].map((prints) => keyOf({ prints }))
+    expect(new Set(keys).size).toBe(4)
+    expect(keyOf()).toBe(keys.at(-1))
+  })
+
+  it("a term is one line, so it cannot bring a command of its own on the next", () => {
+    for (const term of ['"a"\n#eval 1', '"a"\r#eval 1']) expect(() => printsText([term])).toThrow("one line")
+    expect(printsText(["x"])).toBe("def tslProbePrint_0 : _root_.String := x\n#eval (_root_.IO.println (α := _root_.String) _root_.tslProbePrint_0 : _root_.IO _root_.Unit)\n")
+  })
+
+  // Each way to read the world, or to give another value the next time, from a text or a term with prints.
+  const ways: Record<string, string> = {
+    "a second #eval": "#eval IO.monoMsNow",
+    "a #eval in a string": '"#eval 1"',
+    "a macro that writes the command": "macro_rules | `(command| #print $x) => `(command| #check $x)",
+    "a macro for the command that prints": 'macro "x" : term => `(1)',
+    "a notation in the place of a name": 'notation "f" => 1',
+    "a syntax of its own": 'syntax "x" : term',
+    "an action that reads the clock": "def now := IO.monoMsNow",
+    "an action that reads a file": 'def file := IO.FS.readFile "x"',
+    "another way to run an action": "instance : MonadEval M N := x",
+    "an unsafe definition": "unsafe def f := 1",
+    "an unsafe term": "def f := unsafe g",
+    "code in the place of a definition": "@[implemented_by g] def f := 1",
+    "that code, given later": "attribute [implemented_by g] f",
+    "a time printed behind a pure type": 'def f := timeit "x" fun _ => 1',
+    "a wait behind a pure type": "def f := dbgSleep 1 fun _ => 1",
+    "an address behind a pure type": "def f := withPtrAddr x k h",
+  }
+  it.each(Object.entries(ways))("give up the key with %s", (_, code) => {
+    const uncached = { uncached: expect.any(String) }
+    expect(probeKey(request({ text: `${TEXT}${code}\n`, prints: ["f"] }), {}), "in the text").toEqual(uncached)
+    expect(probeKey(request({ prints: ["f", code] }), {}), "in a term").toEqual(uncached)
+  })
+  it.each(["@[implemented_by g] def f := 1", "attribute [implemented_by g] f", "unsafe def f := 1", 'def f := timeit "x" fun _ => 1', "def f := dbgTraceVal 1"])("give up the key when an imported file has `%s`", (code) => {
+    appendFileSync(join(ws, "src/Lib/Deep.lean"), `${code}\n`)
+    expect(keyOf()).toMatch(/^[0-9a-f]{64}$/)
+    expect(probeKey(request({ prints: ["f"] }), {})).toEqual({ uncached: expect.stringMatching(/Lib\.Deep can hide an effect/) })
+  })
+  it("keep the key where such a word is only said", () => {
+    for (const text of ["-- an unsafe integer fails", "failModel .unsafeNumber", "-- no `implemented_by` here", "def prefixOf := 1"]) expect(probeKey(request({ text: `${TEXT}${text}\n`, prints: ["f"] }), {}), text).toHaveProperty("key")
+  })
 })
 
 describe("only a verdict on the text is recorded", () => {

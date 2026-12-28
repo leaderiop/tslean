@@ -4,7 +4,8 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import { REPO } from "./support/lean-probe.ts"
-import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
+import { probeKey } from "./support/lean-probe-cache.ts"
+import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, leanText, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
 import type { Extracted, NodeOutcome, OutsideCall, Row, Run } from "./support/unsound-programs.ts"
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
@@ -31,6 +32,8 @@ let extracted: Extracted
 let rows: readonly Row[]
 /** Every function that an accepted run reaches. */
 let run: ReadonlySet<string>
+/** What Lean is asked about all programs together. */
+let asked: ReturnType<typeof leanText>
 
 /** Each exported function that takes nothing. A module that throws while it loads throws at each of its functions. */
 async function closedPrograms(): Promise<readonly Program[]> {
@@ -56,6 +59,7 @@ beforeAll(async () => {
   expect(new Set(runs.map((r) => r.key)).size).toBe(runs.length)
   extracted = await translated(join(DIR, "tsconfig.json"), REPO)
   run = new Set(runs.filter((r) => extracted.declaration(r.file, r.name) !== undefined).flatMap((r) => [...reachOf(suite, r.file, r.name)]))
+  asked = leanText(extracted, runs.filter((r) => extracted.declaration(r.file, r.name) !== undefined))
   const together = await evaluate(extracted, runs, "UnsoundTogether")
   const project = writeAlone(suite, [SHARED])
   let alone: Awaited<ReturnType<typeof evaluate>>
@@ -89,6 +93,11 @@ describe("the programs whose type says something false", () => {
   it("a program that is refused beside its writer, and gives Node's value alone, is listed with that writer, and no other is", () => {
     const beside = rows.flatMap((r) => (refusedBeside(r) === undefined ? [] : [[r.key, refusedBeside(r)]]))
     expect(Object.fromEntries(beside)).toEqual(REFUSED_BESIDE)
+  })
+
+  it("the answers of Lean are kept while neither the emitted text nor the library changes (T-P6-531)", () => {
+    const kept = probeKey({ ...asked, workspace: REPO, name: "", buildTargets: ["TsLean"], buildTimeoutMs: 1, runTimeoutMs: 1, version: "Lean (version 0)" }, {})
+    expect(kept, "a word in the emitted text gives up the key: Lean would read every program again in each check").toHaveProperty("key")
   })
 
   it("each program has a run of its own beside the run with the others", () => {

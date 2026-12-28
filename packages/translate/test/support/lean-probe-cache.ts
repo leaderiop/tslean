@@ -25,7 +25,7 @@ declare module "node:path" {
  * - an import that is not a module of the toolchain or in the import closure of what the probe builds: its `.olean` may
  *   be older than its source;
  * - a text or an imported file that can run code with effects while it elaborates (`#eval`, `include_str`, `elab`, …):
- *   it could read a file, the clock or the environment;
+ *   it could read a file, the clock or the environment. A caller that wants values gives them as terms ({@link printsText});
  * - a text or an imported file that asks the SAT solver (`bv_decide`, …), whose time limit makes the answer depend on the load;
  * - a workspace whose lakefile is not the plain form read here.
  *
@@ -64,6 +64,8 @@ export interface ProbeRequest {
   readonly workspace: string
   readonly name: string
   readonly text: string
+  /** The terms whose values the run prints, after the text ({@link printsText}). */
+  readonly prints?: readonly string[]
   readonly buildTargets: readonly string[]
   readonly buildTimeoutMs: number
   readonly runTimeoutMs: number
@@ -133,7 +135,36 @@ const refuseUnsteady = (text: string, where: string): void => {
   if (solver !== null) throw new Unknown(`${where} asks a solver that has a time limit (${solver[0]})`)
 }
 
-/** The import closure of the build targets: every workspace module a build of them brings up to date, with the hash of its source. */
+/** What a term of type `String` could still do beside having a value, were it named: functions of the toolchain that print, wait or look at an address behind a
+ * pure type, and code that the compiler runs in the place of a definition. */
+const HIDES_EFFECT = /\b(?:dbg\w*|timeit|allocprof\w*|\w*[pP]tr(?:Addr|Eq)\w*|isExclusive\w*|csimp)\b|\[[^\]]*\bimplemented_by\b|\bunsafe\s+(?:def|abbrev|opaque|instance|inductive|structure)\b/
+/** What a text could change about the commands of {@link printsText}: what `#eval`, `def` or a term means, and how a value is run. An action has no use in it. */
+const CHANGES_MEANING = /\b(?:macro|macro_rules|syntax|declare_syntax_cat|notation3?|infix[lr]?|prefix|postfix|unsafe|IO|BaseIO|EIO|MonadEvalT?)\b/
+
+/** The commands that print the value of each term, one line of output for a term, in their order. They are written here and not by the caller, so what is run is
+ * known: each term is a definition of type `String`, which Lean checks, and the one action is to print it. A term is one line. */
+export function printsText(terms: readonly string[]): string {
+  return terms.map((term, i) => {
+    if (/[\r\n]/.test(term)) throw new Error(`a term to print is one line: ${term}`)
+    return `def tslProbePrint_${i} : _root_.String := ${term}\n#eval (_root_.IO.println (α := _root_.String) _root_.tslProbePrint_${i} : _root_.IO _root_.Unit)\n`
+  }).join("")
+}
+
+/** Throws when the values that a run prints could depend on more than the text, the modules and the compiler. */
+function refuseUnsteadyPrints(terms: readonly string[], text: string, modules: ReadonlyMap<string, string>): void {
+  if (terms.length === 0) return
+  for (const term of terms) refuseUnsteady(term, "a term to print")
+  for (const code of [text, ...terms]) {
+    const changed = CHANGES_MEANING.exec(code)
+    if (changed !== null) throw new Unknown(`the probe prints values and can change what is run (${changed[0]})`)
+  }
+  for (const [where, code] of [["the probe", text], ...terms.map((term) => ["a term to print", term] as const), ...modules] as const) {
+    const hidden = HIDES_EFFECT.exec(code)
+    if (hidden !== null) throw new Unknown(`${where} can hide an effect behind a value (${hidden[0]})`)
+  }
+}
+
+/** The import closure of the build targets: every workspace module a build of them brings up to date, with its source. */
 function closureOf(workspace: string, targets: readonly string[]): Map<string, string> {
   if (readOrNull(join(workspace, "lakefile.lean")) !== null) throw new Unknown("a lakefile.lean configures the workspace")
   const lakefile = readLakefile(workspace)
@@ -147,7 +178,7 @@ function closureOf(workspace: string, targets: readonly string[]): Map<string, s
     if (sources.length !== 1) throw new Unknown(`the module ${module} has ${sources.length} sources in the workspace`)
     const text = sources[0]!
     refuseUnsteady(text, module)
-    closure.set(module, sha256(text))
+    closure.set(module, text)
     for (const next of importsOf(text, module)) visit(next, false)
   }
   for (const target of targets) visit(target, true)
@@ -169,13 +200,14 @@ const COMPILER_ENV = /^(?:LEAN|LAKE|ELAN|LD_)/
 
 /** The key of a probe: a hash of everything its result depends on, or why there is none (Lean must run). */
 export function probeKey(request: ProbeRequest, env: Env = process.env, harness: readonly string[] = harnessFiles()): ProbeKey {
-  const { workspace, text, ...rest } = request
+  const { workspace, text, prints = [], ...rest } = request
   try {
     const toolchain = readOrNull(join(workspace, "lean-toolchain"))
     if (toolchain === null) throw new Unknown("the workspace has no lean-toolchain")
     if (!request.version.startsWith("Lean (version ")) throw new Unknown("the compiler does not report a version")
     refuseUnsteady(text, "the probe")
     const closure = closureOf(workspace, request.buildTargets)
+    refuseUnsteadyPrints(prints, text, closure)
     for (const module of importsOf(text, "the probe")) {
       if (!closure.has(module) && !TOOLCHAIN_ROOTS.has(module.split(".")[0]!)) throw new Unknown(`the probe imports ${module}, which its build targets do not build`)
     }
@@ -183,11 +215,12 @@ export function probeKey(request: ProbeRequest, env: Env = process.env, harness:
       key: sha256(JSON.stringify({
         ...rest,
         text: sha256(text),
+        prints: sha256(printsText(prints)),
         toolchain,
         env: Object.entries(env).filter(([name]) => COMPILER_ENV.test(name)).sort(([a], [b]) => (a < b ? -1 : 1)),
         lakefile: readOrNull(join(workspace, "lakefile.toml")),
         manifest: readOrNull(join(workspace, "lake-manifest.json")),
-        modules: [...closure].sort(([a], [b]) => (a < b ? -1 : 1)),
+        modules: [...closure].sort(([a], [b]) => (a < b ? -1 : 1)).map(([module, source]) => [module, sha256(source)]),
         harness: harness.map((path) => sha256(readFileSync(path, "utf8"))),
       })),
     }
