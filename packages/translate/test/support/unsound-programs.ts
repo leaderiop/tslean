@@ -357,6 +357,8 @@ export interface Extracted {
   readonly declaration: (file: string, name: string) => Emitted | undefined
   /** Is an assumption recorded for the module of `file`, with this start of an id and this note? */
   readonly assumes: (file: string, id: string, says: RegExp) => boolean
+  /** The refused code that can write the module state `name` of `file`, as the refusal of that state names it (TSL-E244). */
+  readonly writerOf: (file: string, name: string) => string | undefined
 }
 
 /** Extracts and translates a project of the suite. */
@@ -386,6 +388,8 @@ export async function translated(tsconfig: string, repoRoot: string): Promise<Ex
       return d?.status === "emitted" ? d : undefined
     },
     assumes: (file, id, says) => program.modules.some((m) => m.path.endsWith(`/${file}`) && m.assumptions.some((a) => a.id.startsWith(id) && says.test(a.note))),
+    writerOf: (file, name) => program.diagnostics.filter((d) => d.code === "TSL-E244" && d.span?.file.endsWith(`/${file}`) === true)
+      .map((d) => /: (\S+) holds module state that the (.+), which is not extracted/.exec(d.message)).find((found) => found?.[1] === name)?.[2],
   }
 }
 
@@ -461,6 +465,8 @@ export interface Row {
   readonly together: LeanOutcome
   /** A call from outside has no second run: its function is one of the programs. */
   readonly alone: LeanOutcome | undefined
+  /** The refused code that can write module state the program reaches. */
+  readonly writer?: string | undefined
   /** The caller breaks an assumption that is recorded for the function: its value is no claim. */
   readonly excused: boolean
 }
@@ -472,15 +478,23 @@ export function verdictOf({ node, together, alone, excused }: Row): Fault | "ano
   return alone !== undefined && outcomeKey(alone) !== outcomeKey(together) ? "another outcome alone" : undefined
 }
 
+/** The writer that a program is refused beside, where the program gives Node's value alone: there the writer is gone. No other
+ * difference between the two runs is excused. */
+export function refusedBeside({ node, together, alone, writer }: Row): string | undefined {
+  if (writer === undefined || together.k !== "refused" || together.code !== "TSL-E217" || alone === undefined) return undefined
+  const answers = alone.k === "answer" ? [alone.answer] : alone.k === "open" ? alone.answers : []
+  return answers.some((a) => a.k !== "error" && a.k !== "fail" && agrees(node, a)) ? writer : undefined
+}
+
 /** What must not depend on the other programs of the module. The answers of an open program are a search, not a result. */
 const outcomeKey = (o: LeanOutcome): string => (o.k === "open" ? "open" : shownLean(o))
 
-/** The rows that are wrong and not in `expected` (task → keys), and the entries of `expected` that no wrong row has. */
+/** The rows that are wrong and not in `expected` (task → keys), those of `refusedBeside` left out, and the entries of `expected` that no wrong row has. */
 export function wrongRows(rows: readonly Row[], expected: Readonly<Record<string, readonly string[]>>): { readonly unlisted: readonly string[]; readonly passing: readonly string[] } {
   const listed = Object.entries(expected).flatMap(([task, keys]) => keys.map((key) => ({ task, key })))
   const keys = new Set(listed.map((l) => l.key))
   if (keys.size !== listed.length) throw new Error("a program is listed twice in the expected failures")
-  const wrong = rows.filter((r) => verdictOf(r) !== undefined)
+  const wrong = rows.filter((r) => verdictOf(r) !== undefined && refusedBeside(r) === undefined)
   const wrongKeys = new Set(wrong.map((r) => r.key))
   return {
     unlisted: wrong.filter((r) => !keys.has(r.key)).map((r) => `${r.key}: ${verdictOf(r)}. Node: ${shownNode(r.node)}. Lean: ${shownLean(r.together)}${r.alone === undefined ? "" : `. Alone: ${shownLean(r.alone)}`}`),

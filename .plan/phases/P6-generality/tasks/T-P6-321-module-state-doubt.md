@@ -194,6 +194,11 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - **Another one**: `const { keys } = Object` in refused code gives up the constant that `keys` is called on. The catalogue knows `Object.keys`, which writes nothing.
 - These three are to come back as rows of the slice that turns the rule round (a596cfcbf3abba6f2, on the coordinator's order).
 
+### 2026-12-28T03:32Z · obj-O6-rev-382 · four programs of the unsound suite, refused beside a writer
+- `h18.ts#h18b` and `r1.ts#r18b`, `r18k`, `r18s` are TSL-E217 with the whole suite and give Node's value alone. No value is false in either run. Tried by extraction: with `lib.ts`, `h18.ts` and `r1.ts` alone all four are accepted; any one of the four functions of `t449.ts` that take a writer out of `Object` or `Reflect` makes them refused again, and no other file of the suite does.
+- Cause: `h18a2` (`c.m()` on what it says is a `C2`) and `r20m5` (`f.m()` of a list) call a function that their code does not show, so it can be any function of the program; those of `t449.ts` are refused and write any object they are given. What such functions write is collected over the whole program before any constant is judged, so the order of the files or declarations decides nothing.
+- `unsound-programs.test.ts` holds the four in a table with their writer; one missing, one too many or another writer is red. 22 passed.
+
 - **Census of qadi**, made again on the stack, 110/986 before and after. Two are gained, `leafTags` (Decision.ts) and `NON_FINITE` (RenderablePredicate.ts). Two are lost, both to the new rule for state that is handed on: `FAIL_CLOSED` (FieldLattice.ts), an unfrozen object with a method that a function returns to clients, and `UNTRUSTED_DECODE_OPTIONS` (Policy.ts), exported and given to Effect Schema. So the "LOST 0" of `compare-outputs` holds for the recorded programs, not for qadi. By the rule both are right: other code can hold the object, and code of the program that is not modelled writes.
 
 ### 2026-12-28T03:30Z · obj-O6-rev-382 · plan amendment (PROTOCOL §6.3)

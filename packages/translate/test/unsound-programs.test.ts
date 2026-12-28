@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import { REPO } from "./support/lean-probe.ts"
-import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, load, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
+import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
 import type { Extracted, NodeOutcome, OutsideCall, Row, Run } from "./support/unsound-programs.ts"
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
@@ -16,6 +16,10 @@ const DIR = "packages/translate/test/fixtures/unsound-programs"
 const SHARED = "lib.ts"
 
 const EXPECTED = JSON.parse(readFileSync(join(REPO, DIR, "expected-failures.json"), "utf8")) as Record<string, readonly string[]>
+/** The programs that are refused beside the refused code that can write their class, and give Node's value alone (T-P6-321). `h18a2` calls a
+ * member of an object that it says is a `C2`, and `r20m5` one of what a list holds, so each can run any function of the program on the
+ * class; the functions of `t449.ts`, which are refused, write any object they are given. */
+const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5" }
 const suite = readSuite(DIR)
 
 /** A run that Node has still to do. */
@@ -65,6 +69,7 @@ beforeAll(async () => {
     node: r.node,
     together: together.get(r.key)!,
     alone: alone.get(r.key),
+    writer: [...reachOf(suite, r.file, r.name)].map((id) => extracted.writerOf(...(id.split("#") as [string, string]))).find((w) => w !== undefined),
     excused: r.breaks !== undefined && extracted.assumes(r.file, r.breaks.assumption, r.breaks.says),
   }))
 }, 900_000)
@@ -78,6 +83,11 @@ describe("the programs whose type says something false", () => {
   it("a listed program that is right is taken off the list", () => {
     const { passing } = wrongRows(rows, EXPECTED)
     expect(passing, `remove these from ${DIR}/expected-failures.json`).toEqual([])
+  })
+
+  it("a program that is refused beside its writer, and gives Node's value alone, is listed with that writer, and no other is", () => {
+    const beside = rows.flatMap((r) => (refusedBeside(r) === undefined ? [] : [[r.key, refusedBeside(r)]]))
+    expect(Object.fromEntries(beside)).toEqual(REFUSED_BESIDE)
   })
 
   it("each program has a run of its own beside the run with the others", () => {
@@ -161,6 +171,26 @@ describe("the judge", () => {
     expect(verdictOf({ ...row, together: { k: "answer", answer: { k: "fail", reason: "unsupported" } }, alone: { k: "answer", answer: { k: "fail", reason: "nonIntegral" } } })).toBe("another outcome alone")
     expect(verdictOf({ ...row, alone: { k: "answer", answer: lean(2) } })).toBe("wrong value")
     expect(verdictOf({ ...row, together: { k: "answer", answer: lean(2) } })).toBe("wrong value")
+  })
+
+  it("only a refusal beside a writer that is named, of a program that gives Node's value alone, is an outcome of its own", () => {
+    const row = { key: "k", node: int(1), together: { k: "refused", code: "TSL-E217" }, alone: { k: "answer", answer: lean(1) }, writer: "function w", excused: false } as const
+    expect(refusedBeside(row)).toBe("function w")
+    expect(wrongRows([row], {}).unlisted).toEqual([])
+    expect(refusedBeside({ ...row, alone: { k: "open", answers: [lean(2), lean(1)] } })).toBe("function w")
+    const others: readonly Row[] = [
+      { ...row, writer: undefined },
+      { ...row, together: { k: "refused", code: "TSL-E244" } },
+      { ...row, together: { k: "answer", answer: { k: "fail", reason: "unsupported" } } },
+      { ...row, alone: { k: "refused", code: "TSL-E313" } },
+      { ...row, alone: { k: "answer", answer: { k: "fail", reason: "unsupported" } } },
+      { ...row, alone: { k: "answer", answer: lean(2) } },
+      { ...row, alone: { k: "open", answers: [lean(2)] } },
+    ]
+    for (const other of others) expect([refusedBeside(other), wrongRows([other], {}).unlisted.length]).toEqual([undefined, 1])
+    // The writer is gone and the refusal stays, or the other way round: no such outcome, and the list above is wrong.
+    expect(refusedBeside({ ...row, alone: row.together })).toBeUndefined()
+    expect(refusedBeside({ ...row, together: row.alone })).toBeUndefined()
   })
 
   it("a recorded assumption that the caller breaks excuses a value, and not Lean that does not compile", () => {
