@@ -320,7 +320,18 @@ function proof(old) {
   if (at(main, TABLE) === null) refuse("the branch does not stand on the new form yet: rebase it onto main first")
   const faults = []
   const own = new Map(filesAt(head, RECORDS, PROVENANCE).map((file) => [file, at(head, file)]))
-  for (const file of filesAt(main, RECORDS, PROVENANCE)) if (own.get(file) !== at(main, file)) faults.push(`of main: ${file} is ${own.has(file) ? "another one" : "gone"}`)
+  // The file of a fixture as a commit has it, or as its row in the table of the older form would be.
+  const rows = [base, old].map((commit) => new Map(fixtureRows(at(commit, FIXTURES) ?? "").map((row) => [fixtureFile(row.key), writeFixture(row)])))
+  const back = []
+  for (const file of filesAt(main, RECORDS, PROVENANCE)) {
+    const theirs = at(main, file)
+    const [first, was] = [base, old].map((commit, index) => at(commit, file) ?? rows[index].get(file))
+    // A row that main has as the branch found it is the branch's to change or to take out; when both changed it, a person has to look.
+    const branchs = file.startsWith(PROVENANCE) && first === theirs
+    if (own.get(file) === theirs) {
+      if (branchs && was === undefined) back.push(file)
+    } else if (!(branchs && own.get(file) === was)) faults.push(`of main: ${file} is ${own.has(file) ? "another one" : "gone"}`)
+  }
   if (at(main, TABLE) !== at(head, TABLE)) faults.push(`of main: ${TABLE} is another one`)
   const said = (doc, text) => [...own].some(([file, record]) => isRecord(file) && record.includes(text) && (doc === REGISTER || record.includes(`## ${doc}\n`)))
   const count = { rows: 0, lines: 0 }
@@ -339,7 +350,6 @@ function proof(old) {
       if (!has.has(line) && !inFile) faults.push(`of the branch: ${doc}: ${line.slice(0, 160)}`)
     }
   }
-  const back = []
   // A line that the branch took out is out: whoever keeps both sides of a conflict has it back beside its replacement. Main may have added copies of it.
   for (const doc of linesOf(git("diff", "--name-only", "--no-renames", base, old)).filter(hasHeader)) {
     const [first, was, main_, now] = [base, old, main, head].map((commit) => countOf(at(commit, doc) ?? ""))

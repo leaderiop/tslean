@@ -590,6 +590,41 @@ describe("a branch that was begun before", () => {
     expect(world.changes("--take")).toMatchObject({ code: 1, out: expect.stringContaining("fixtures/README.md: changed: | `apps/two.ts`") })
   })
 
+  const [ONE, TWO] = [fixture("apps/one.ts"), fixture("apps/two.ts")]
+  const FILE = "fixtures/provenance/apps_two.ts.md"
+  it.each<[string, string, (w: World) => void, (w: World) => void, string | null]>([
+    ["changed by the branch and settled", fixture("apps/two.ts", "sorted"), () => {}, (w) => w.edit(FILE, TWO, fixture("apps/two.ts", "sorted")), null],
+    ["changed by the branch and forgotten", fixture("apps/two.ts", "sorted"), () => {}, () => {}, "MISSING of the branch: fixtures/README.md: | `apps/two.ts`"],
+    ["changed by the branch and settled with other words", fixture("apps/two.ts", "sorted"), () => {}, (w) => w.edit(FILE, TWO, fixture("apps/two.ts", "sort")), `MISSING of main: ${FILE} is another one`],
+    ["changed by both, with the text of the branch", fixture("apps/two.ts", "sorted"), (w) => w.edit(FILE, TWO, fixture("apps/two.ts", "frozen")), (w) => w.edit(FILE, "frozen", "sorted"), `MISSING of main: ${FILE} is another one`],
+    ["taken out by the branch and settled", "", () => {}, (w) => w.git("rm", "-q", FILE), null],
+    ["taken out by the branch and forgotten", "", () => {}, () => {}, `BACK AGAIN, though the branch took it out: ${FILE}`],
+    ["changed by main only, and lost", TWO, (w) => w.edit(FILE, TWO, fixture("apps/two.ts", "frozen")), (w) => w.edit(FILE, "frozen", "none"), `MISSING of main: ${FILE} is another one`],
+  ])("the proof on the row of a fixture: %s", (_, row, onMain, settle, message) => {
+    const { world, old } = begun((w) => {
+      w.edit("fixtures/README.md", `${ONE}\n${TWO}`, [ONE, row].filter(Boolean).join("\n"))
+      w.put("src/of-the-branch.ts", "")
+      w.commit("the row")
+    })
+    world.git("switch", "-q", "main")
+    world.changes("--move", "fixtures")
+    world.commit("move fixtures")
+    onMain(world)
+    world.put("src/of-main.ts", "")
+    world.commit("main goes on")
+    world.git("switch", "-q", "work")
+    world.changes("--take")
+    // The conflict of the table is settled for main, the row is settled in its file.
+    world.git("rebase", "-X", "ours", "main")
+    world.git("checkout", "main", "--", "fixtures/README.md")
+    settle(world)
+    world.put("src/settled.ts", "")
+    world.commit("settled")
+    const { code, out } = world.changes("--proof", old)
+    if (message === null) expect({ code, out }).toEqual({ code: 0, out: expect.stringContaining("nothing is missing") })
+    else expect({ code, out }).toEqual({ code: 1, out: expect.stringContaining(message) })
+  })
+
   it.each([
     ["a line of the branch", (w: World) => w.edit("spec/a.md", "The body, longer.", "The body."), "of the branch: spec/a.md: The body, longer."],
     ["a row of the branch", (w: World) => w.edit("spec/changes/CCR-EL-010.md", "§1 has a longer body", "§1"), "of the branch: spec/a.md: > | Change History"],
