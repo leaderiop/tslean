@@ -43,8 +43,10 @@ that is off emits its own `TSL-E002` at the project config, naming the flag.
 `noCheck` on, in the tsconfig or in what it extends, emits a `TSL-E002` after
 them: the checker reports no type error in any file then. So do `noLib` and
 `libReplacement` on, which put other declarations of the standard library in the
-place of TypeScript's own, and an option that ts-lean has no class for, whatever
-its value; these come in the order of their names, one diagnostic per option.
+place of TypeScript's own; `noResolve` on and `noUncheckedSideEffectImports`
+off, which hide an imported file that the checker did not read; `preserveSymlinks`
+on, which makes two files of one; and an option that ts-lean has no class for,
+whatever its value. These come in the order of their names, one diagnostic per option.
 Every option of the pinned TypeScript has a class (`OPTION_CLASSES` of the front
 end): it changes neither types nor values, it must have a certain value, it
 changes the types, the files or the program and is modelled, or it is refused.
@@ -97,7 +99,7 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
 | `TSL-E001` | loader | The file has an error-category TypeScript diagnostic. | `Type 'string' is not assignable to type 'number'.` | Fix every error-category TypeScript diagnostic before extraction. |
-| `TSL-E002` | loader | A required compiler option is missing or disabled: `strict` is off, or `strict` is on and a strict-family option is turned off (one diagnostic per such option, naming it); or `noCheck` is on, which switches the checker off for every file; or `noLib` or `libReplacement` is on, which replaces the standard library's declarations; or an option is set that ts-lean does not know. | `strict must be enabled.` / `<option> is turned off, but ts-lean requires every option strict enables.` | Enable `strict` and remove every `<option>: false` of the strict family and `noCheck`, `noLib`, `libReplacement` and the unknown option from `tsconfig.json`. |
+| `TSL-E002` | loader | A required compiler option is missing or disabled: `strict` is off, or `strict` is on and a strict-family option is turned off (one diagnostic per such option, naming it); or `noCheck` is on, which switches the checker off for every file; or `noLib` or `libReplacement` is on, which replaces the standard library's declarations; or `noResolve` is on or `noUncheckedSideEffectImports` is off, which hides a file that was not read; or `preserveSymlinks` is on; or an option is set that ts-lean does not know. | `strict must be enabled.` / `<option> is turned off, but ts-lean requires every option strict enables.` | Enable `strict` and remove every `<option>: false` of the strict family and the option that the message names from `tsconfig.json`. |
 | `TSL-E003` | loader | The selected `tsconfig.json` is missing or invalid. | `Cannot read tsconfig.json.` | Pass an existing, valid `tsconfig.json` file. |
 | `TSL-E004` | loader | A requested file is outside the selected TypeScript project. | `src/example.ts is not included by the project.` | Include the file in the selected project or select its owning `tsconfig.json`. |
 | `TSL-E005` | loader | The project's configuration or a source file of its graph lies outside the repository root: the `tsconfig.json` itself, an `include` or `files` entry, or a relative or `paths`-mapped import. Library and `node_modules` files are not project sources. | `Project source outside the repository root: shared/a.ts (named by the tsconfig include or files)` | Select a `tsconfig.json` in a directory that contains every source file of the project, or keep the project's include, files, paths and imports inside its own directory. |

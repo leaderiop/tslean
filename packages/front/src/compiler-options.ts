@@ -8,11 +8,11 @@
  * - `neutral`: changes neither the types nor what the program does. `where` says why, or what is still refused.
  * - `required`: must have a certain value; `where` reads it.
  * - `modelled`: changes the types, the files or what the program does, and `where` takes that into account.
- * - `refused`: the project is refused when it is on, by us (`why`) or, for a removed option, by TypeScript itself.
+ * - `refused`: the project is refused when it has the value `when`, by us (`why`) or, for a removed option, by TypeScript itself.
  */
 export type OptionClass =
   | { readonly class: "neutral" | "required" | "modelled"; readonly where: string }
-  | { readonly class: "refused"; readonly why: string }
+  | { readonly class: "refused"; readonly when: boolean; readonly why: string }
   | { readonly class: "refused"; readonly byTypeScript: true }
 
 const table = (entries: ReadonlyArray<readonly [names: string, entry: OptionClass]>): ReadonlyMap<string, OptionClass> =>
@@ -20,12 +20,13 @@ const table = (entries: ReadonlyArray<readonly [names: string, entry: OptionClas
 
 const OWN_LIBRARY = "the checker reads other declarations of the standard library than TypeScript's, and what it says of a text or a list may not be what JavaScript does"
 
+const MISSING_FILE = "the checker does not report an imported file that it did not find or read, and what that file writes is not seen"
+
 export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = table([
   // What the checker reports, and nothing else.
   [
     `allowUnreachableCode allowUnusedLabels erasableSyntaxOnly forceConsistentCasingInFileNames isolatedDeclarations
-     isolatedModules noFallthroughCasesInSwitch noImplicitOverride noImplicitReturns noPropertyAccessFromIndexSignature
-     noUncheckedSideEffectImports noUnusedLocals noUnusedParameters allowUmdGlobalAccess allowImportingTsExtensions`,
+     isolatedModules noFallthroughCasesInSwitch noImplicitOverride noImplicitReturns noPropertyAccessFromIndexSignature noUnusedLocals noUnusedParameters allowUmdGlobalAccess allowImportingTsExtensions`,
     { class: "neutral", where: "switches a report of the checker on or off; the types and the program stay the same" },
   ],
   [
@@ -61,17 +62,21 @@ export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = table([
     { class: "required", where: "`strictOptionErrors` in project.ts (TSL-E002)" },
   ],
   ["allowJs checkJs", { class: "required", where: "`uncheckedJavaScriptErrors` in project.ts, which reads the files and not the setting (TSL-E007)" }],
-  ["noCheck", { class: "refused", why: "the checker reports no type error in any file and its types are not evidence" }],
-  ["noLib libReplacement", { class: "refused", why: OWN_LIBRARY }],
+  ["noCheck", { class: "refused", when: true, why: "the checker reports no type error in any file and its types are not evidence" }],
+  ["noLib libReplacement", { class: "refused", when: true, why: OWN_LIBRARY }],
+  // A file of the program that nobody is told about, and what it writes.
+  ["noResolve", { class: "refused", when: true, why: MISSING_FILE }],
+  ["noUncheckedSideEffectImports", { class: "refused", when: false, why: MISSING_FILE }],
+  ["preserveSymlinks", { class: "refused", when: true, why: "a file that is reached under two names is two files for the checker and one for Node, so a write through one name is not seen through the other" }],
   ["noUncheckedIndexedAccess exactOptionalPropertyTypes", { class: "modelled", where: "`flagEvidence` in lower/context.ts" }],
   ["lib", { class: "modelled", where: "chooses among the library files of TypeScript; a use of what is left out is a type error (TSL-E001)" }],
   // Which files the program holds: the extracted program is the one that the checker put together.
   [
-    `allowArbitraryExtensions customConditions deduplicatePackages disableSourceOfProjectReferenceRedirect
-     maxNodeModuleJsDepth moduleDetection moduleResolution moduleSuffixes noResolve paths pathsBasePath preserveSymlinks
+    `allowArbitraryExtensions customConditions deduplicatePackages maxNodeModuleJsDepth moduleDetection moduleResolution moduleSuffixes paths pathsBasePath
      resolveJsonModule resolvePackageJsonExports resolvePackageJsonImports rootDirs typeRoots types`,
-    { class: "modelled", where: "`withProject` in project.ts: the program holds the files that the checker found with it, and a result is about those files" },
+    { class: "modelled", where: "`withProject` in project.ts: the program holds the files that the checker found with it, and a result is about those files; that Node can load another one is T-P6-546" },
   ],
+  ["disableSourceOfProjectReferenceRedirect", { class: "modelled", where: "chooses between the sources and the declarations of a referenced project; that nobody checks those sources is T-P6-545" }],
   // What the compiler makes of the source.
   ["target useDefineForClassFields", { class: "modelled", where: "`classFieldsDefined` in lower/module.ts" }],
   ["experimentalDecorators emitDecoratorMetadata", { class: "modelled", where: "a class with a decorator is refused, of either kind (TSL-E242)" }],
@@ -100,10 +105,10 @@ export function optionProblems(options: object): ReadonlyArray<OptionProblem> {
           hint: `Remove "${name}" from tsconfig.json, and from what it extends.`,
         }]
       }
-      if (entry.class !== "refused" || "byTypeScript" in entry || value !== true) return []
+      if (entry.class !== "refused" || "byTypeScript" in entry || value !== entry.when) return []
       return [{
-        message: `Required compiler option disabled: ${name} is on, so ${entry.why}.`,
-        hint: `Remove "${name}": true from tsconfig.json, and from what it extends, and fix what the checker reports.`,
+        message: `Required compiler option disabled: ${name} is ${entry.when ? "on" : "off"}, so ${entry.why}.`,
+        hint: `Remove "${name}": ${entry.when} from tsconfig.json, and from what it extends, and fix what the checker reports.`,
       }]
     })
 }

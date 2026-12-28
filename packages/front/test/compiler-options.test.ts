@@ -85,8 +85,15 @@ describe("optionProblems", () => {
     ])
   })
 
+  it("says that an option is off where that is what it refuses", () => {
+    expect(optionProblems({ noUncheckedSideEffectImports: false })).toEqual([{
+      message: "Required compiler option disabled: noUncheckedSideEffectImports is off, so the checker does not report an imported file that it did not find or read, and what that file writes is not seen.",
+      hint: 'Remove "noUncheckedSideEffectImports": false from tsconfig.json, and from what it extends, and fix what the checker reports.',
+    }])
+  })
+
   it("admits a refused option that is off, and leaves a removed one to TypeScript", () => {
-    expect(optionProblems({ noCheck: false, noLib: false, libReplacement: false, baseUrl: "x", downlevelIteration: true })).toEqual([])
+    expect(optionProblems({ noCheck: false, noLib: false, libReplacement: false, noResolve: false, preserveSymlinks: false, noUncheckedSideEffectImports: true, baseUrl: "x", downlevelIteration: true })).toEqual([])
   })
 })
 
@@ -98,6 +105,8 @@ const FIRST = { "a.ts": "export const f = (s: string): number => s[0]!\n" }
 const REPLACED = { "node_modules/@typescript/lib-es5/package.json": '{ "name": "@typescript/lib-es5", "version": "1.0.0", "types": "index.d.ts" }', "node_modules/@typescript/lib-es5/index.d.ts": WRONG }
 const FIELDS = "export class A { readonly y: number = this.x; constructor(readonly x: number) {} }\nexport const f = (): number => new A(3).y\n"
 const JSX = "const h = (t: string): string => t\ndeclare global { namespace JSX { interface IntrinsicElements { b: {} } type Element = string } }\nexport const f = (): string => <b />\n"
+const GONE = { "a.ts": 'import "./gone.js"\nexport const f = (): number => 1\n' }
+const IMPORTED = { "v.ts": "export const v: number = 2\n", "a.ts": 'import { v } from "./v.js"\nexport const f = (): number => v\n' }
 const PRESENT = { "a.ts": "export const f = (xs: readonly number[]): number => xs[9]\n" }
 const OPTIONAL = { "a.ts": "export const f = (): { readonly o?: number } => ({ o: undefined })\n" }
 
@@ -107,6 +116,10 @@ describe("a program shows the class", () => {
     ["a library of the project's own", { ...FIRST, "own.d.ts": WRONG }, { noLib: true }, "TSL-E002 noLib"],
     ["a library of a package", { ...FIRST, ...REPLACED }, { libReplacement: true, lib: ["es5"] }, "TSL-E002 libReplacement"],
     ["the same package, not asked for", { ...FIRST, ...REPLACED }, { libReplacement: false, lib: ["es5"] }, "TS2322"],
+    ["an import that is not followed", IMPORTED, { noResolve: true }, "TSL-E002 noResolve"],
+    ["an import that is not found, not reported", GONE, { noUncheckedSideEffectImports: false }, "TSL-E002 noUncheckedSideEffectImports"],
+    ["an import that is not found", GONE, {}, "TS2882"],
+    ["links kept as files of their own", { "a.ts": "export const f = (): number => 1\n" }, { preserveSymlinks: true }, "TSL-E002 preserveSymlinks"],
     ["a removed option", { "a.ts": "export const f = (): number => 1\n" }, { baseUrl: "." }, "TS5102"],
     ["an option that can no longer be off", { "a.ts": "export const f = (): number => 1\n" }, { esModuleInterop: false }, "TS5108"],
     // neutral
