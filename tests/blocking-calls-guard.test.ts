@@ -11,7 +11,7 @@ import { parseAst } from "vitest/node"
  * The files are parsed, so a program inside a string is not meant, and another name for the function (`import { spawnSync as start }`) is.
  */
 
-/** What is left from before the guard: how many such calls each file has. This list only gets shorter; T-P6-486 ends when it is empty. */
+/** What is left from before the guard: how many such calls each file has. This list only gets shorter; T-P6-495 ends when it is empty. */
 const LEFT: Readonly<Record<string, number>> = {
   "features/step-definitions/DrtSteps.ts": 2,
   "packages/cli/test/analyze-lean-replay.test.ts": 3,
