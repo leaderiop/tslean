@@ -3,7 +3,7 @@ id: T-P6-539
 title: "`require(\"./a.ts\").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T18:04Z
 size: S
@@ -89,3 +89,17 @@ Which outcomes change in the 703 programs, qadi, tempo and zod. Tell the coordin
 - Against bfd606dc6: 0 of 703 programs changed (compare-outputs); qadi: no difference in the census; luxon with its tests (1,531 declarations, 31 extracted) and zod with its tests and benchmarks (1,084, 29 extracted): no declaration differs. `require.main === module` in zod's `ipv4.ts` is no call. Step 89: 27 and 82 theorems PROVEN. static-steps, source-readers, source-rows, guards, documents green.
 - Mutants by hand: `isUnknown` false; without `!isOfNode`; without `isUnknown` in the condition; `.every` to `.some` over the declarations; without `isAmbient`; without `!same`; the test for `.d.ts` files turned round: 7 killed. One survives: `.every` to `.some` over the paths of the declarations. It counts more names as Node's own, so it can only refuse more, and no row shows a difference.
 - Price, on the safe side: `const fs = require("node:fs"); fs.readFileSync(…)` in a `.cts` file is refused, while `require("node:fs").readFileSync(…)` stays, and `require` of a JSON file is refused. No program above has either. T-P6-546's resolver is the place to tell a JSON file from code.
+
+### 2026-12-28T21:47Z · obj-O1-rev-430 · review → done (head 2fbf660fd)
+- Did: read 6318acee1 whole, then the move onto bfd606dc6. The changed lines of `module-init.ts`, of the spec and of the change record are the same on both; the test file has three rows more.
+- Acceptance: on 2fbf660fd, exit 0: `npx vitest run --maxWorkers=2 packages/front/test/node-modules-that-run-code.test.ts`, 241 of 241; `tsc -p packages/tsconfig.json`; `check-plan --touches-diff T-P6-539` (5 paths, all inside).
+- Tree: eb22023bde294c85038454592a31384d9390f5ef (2fbf660fd)
+- Probes: 46 programs of my own on 2fbf660fd: forms of the call, `require` declared by `declare global` in .ts, .d.ts, .d.cts and .d.mts files, packages named `test`, `sqlite` and `punycode/`, and .cjs files that hand the module on. Each one that Node runs and gives 2 is refused, or its project is refused by the checker (2). At least 9 were extracted on ecdbdc714.
+- Mutants: 7 of 8 killed (author). The survivor, `.some` over the paths of the declarations, takes more names for Node's own, so it can only refuse more: accepted.
+- Not run by me: the comparison with main and step 89; both are the author's, on 8e857cd6c, which differs from this head only in rows of the test file and in this file. The wide test files: the gate runs them. `pnpm check`: deferred to the sentinel (§9.2).
+- Price, accepted: `const fs = require("node:fs")` with a call of `fs`, and `require` of a JSON file, are refused.
+- Valid for a move onto a later main if the range-diff shows only "=".
+- Baseline-only: no
+- Regenerated artifacts: none
+- Flakes: none
+- Next: the gate. T-P6-543 stays on its own branch.
