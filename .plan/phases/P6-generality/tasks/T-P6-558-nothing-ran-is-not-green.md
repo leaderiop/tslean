@@ -61,3 +61,6 @@ Nobody, and no script, takes a run of the gate that judged nothing for a green o
 - Deviations: none
 - Open: the other commands were tried with nothing to do (heavy.mjs, gate-together.mjs, run-check.mjs --step and --tests-only, hand-mutants, compare-outputs): each says so and exits 2 or 3.
 - Next: lands after T-P6-551. T-P6-494 changes gate.mjs too; a trial merge with its gate has no conflict in the files of this task.
+
+### 2026-12-28T20:00Z · obj-O2 · review → review
+- Correction of the entry above: the run on this change was `affected-tests.mjs --run`, without `--all`: 17 test files, exit 0. The 6 files that reach the changed scripts only through another script have not been run; the gate runs them.
