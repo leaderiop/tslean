@@ -23,7 +23,7 @@ def okOf {ε α : Type} (r : Option (Except (JsFault ε) α)) : Option α :=
   match r with
   | some (Except.ok v) => some v
   | _ => none
-def mk (name : String) (p : List String) (i : List Record_Role) : Record_Role := ⟨s name, p.map s, i⟩
+def mk (name : String) (p : List String) (i : List Record_Role) : Record_Role := { name := s name, permissions := p.map s, inherits := i }
 def walk {ε : Type} (r : Option (Except (JsFault ε) Record_WalkState)) : Option (List JsString × List JsString) :=
   (okOf r).map fun st => (st.seen, st.grants)`
 

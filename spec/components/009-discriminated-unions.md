@@ -385,16 +385,15 @@ the variant's record (which has no tag field: the tag IS the constructor; nor it
 `Union_X.tsTag` and one `Union_X.tsAs_<Tag> : Union_X → Option <record>` per variant.
 A recursive family is emitted at once: a single self-recursive record as a plain
 recursive `structure`, anything larger in one `mutual … end` block mixing `structure`
-and `inductive` (measured: accepted, including `List`/`Option` nesting). A union that does
-not reach itself is declared once for the program, in `<Root>.Shapes`, as a record is; the
-module's name of it is an abbreviation (next section). A recursive union or record is a
-declaration of its module. `deriving` is not requested for a recursive family: Lean 4.34 can derive
+and `inductive` (measured: accepted, including `List`/`Option` nesting). Each is declared once
+for the program, in `<Root>.Shapes`, and the module's name of it is an abbreviation (next section).
+`deriving` is not requested for a recursive family: Lean 4.34 can derive
 `BEq` for it, but a derived `BEq` would make `===` on two objects structural where
 JavaScript compares identity.
 
 **Expressions.** A variant record where the union is expected is wrapped in its
 constructor (also under `Option` and element-wise under `List`); a record where a
-differently declared record of the same fields is expected is rebuilt field by field. The tag of a
+record of another Lean type with the same fields is expected is rebuilt field by field. The tag of a
 variant is no field of its record and is known statically, so a field of the target with the name of
 the tag takes it as it takes any literal (`_tag?: "A"`, `string | undefined`, `unknown`), and is never
 absent; where the field cannot hold it there is no conversion (`TSL-E512`, revision 1.16). A record
@@ -423,8 +422,29 @@ each helper, so `Union_X.<Tag>`, `Union_X.tsTag` and `Union_X.tsAs_<Tag>` are al
 pattern and for `simp` and `unfold`. Field notation is not: `u.tsTag` for a `u : Union_X` finds the
 alias and does not pass `u` to it. Write `Union_X.tsTag u`, as the emission does.
 
-A declaration that reaches itself, or a type that is not declared, has no canonical form. It stays
-in its module and derives no class, and so does every declaration that reaches one.
+A type that is not declared has no canonical form. A declaration that reaches one stays in its module
+and derives no class.
+
+### A type that reaches itself
+
+*(Revision 1.19, CCR-EL-484.)* TypeScript compares what two recursive types unroll to, and so does the
+translator. Two declarations are one Lean type unless something on the way tells them apart: a field, a
+tag, a literal that names a variant, the type of a member. Their names, the order of their members, the
+module and the number of declarations in the cycle do not. `interface A { next: B | null }` and
+`interface B { next: A | null }` are one type with `interface C { next: C | null }`. The hash in the name
+is taken from what the type unrolls to. The types that reach each other are one `mutual` block of
+`<Root>.Shapes`, or one `structure` for a record alone; they derive no class.
+
+A recursive type has its shape whether or not the program declares an equal one, so the text of a module
+does not depend on a module it does not import. The order of the imports decides nothing either.
+
+Two types of one Lean type are one value only if the functions inside them are called alike (a rest
+parameter against a list, T-P6-255). The two are compared side by side to the end, also around a cycle.
+
+**Proofs.** The fields of a shape are in the order of their names, not in the order of the source, and
+that order is the translator's to change. Build a generated record by its field names,
+`{ name := n, inherits := [] }`, never by position, `⟨n, []⟩`: where two fields have one type, a record
+built by position still checks after a change of the order and is another record.
 
 ### A type that stays in another module
 
@@ -433,8 +453,9 @@ to that declaration: `t:<declaring file>#<name>`. The declaration decides, never
 (an import, a renamed or default import, `import type`, a namespace, `import("./m").T`, a re-export, or a
 type of a third module that holds it). It holds for an interface, a union, a variant of the union, what a
 test leaves of the union, an object type that no declaration names, and an instantiation of a generic that
-its module declares. No other module declares the type. Two modules that each declare a type of one name
-and one shape have two types, and a value of one is no value of the other (`TSL-E512`).
+its module declares. No other module declares the type. Two modules that each declare a type of one shape,
+under one name or two, have one Lean type (revision 1.19); until then a value of one was no value of the
+other (`TSL-E512`).
 
 A module knows these declarations before it maps a type of its own. They are what the declaring module's
 own type collection found. Three uses are refused, and each refusal names the declaring module:

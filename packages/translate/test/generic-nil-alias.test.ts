@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { leanTerm } from "./support/value-printer.ts"
@@ -61,7 +61,7 @@ async function fixture(): Promise<Emitted> {
   return { mod, text: moduleText(mod).join("\n") }
 }
 
-const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for Union_A10", ...guards].join("\n")
+const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_A10"], e.text), ...guards].join("\n")
 
 function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!

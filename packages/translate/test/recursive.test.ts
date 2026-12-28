@@ -46,6 +46,17 @@ function fn(path: string, name: string, params: [string, TsirType][], result: Ts
     ownership: null, body, span: SPAN, specs: null,
   } as unknown as TsirModule["functions"][number]
 }
+/** The declarations of `Shapes.lean`, where a recursive type has its shape (T-P6-458), each shape written as the name that `m`
+ * has for it. */
+const shapeText = (m: TsirModule): string => {
+  const file = translate([m]).files["TsLeanCorpus/Shapes.lean"]!
+  let text = file.slice(file.indexOf("namespace TsLeanCorpus.Shapes"))
+  for (const [, own, shape] of typeText(m).matchAll(/^abbrev (\w+) := TsLeanCorpus\.Shapes\.(\w+)$/gm)) text = text.replaceAll(shape!, own!)
+  return text
+}
+/** The type of a field that no shape has: a record that holds it stays a declaration of its module, also in a cycle. */
+const LOST: readonly [string, TsirType] = ["lost", { k: "ref", decl: "t:m.ts#Nowhere" } as TsirType]
+const lost = (decl: TsirTypeDecl): TsirTypeDecl => (decl.k === "record" ? { ...decl, fields: [...decl.fields, { name: LOST[0], type: LOST[1], optional: false }] } : decl) as TsirTypeDecl
 /** The module's file as `translate()` wrote it. */
 const funText = (m: TsirModule): string => translateOne({ module: m }).text
 
@@ -63,7 +74,8 @@ const weighted = record(P, "Weighted", [["condition", COND], ["weight", NUM]])
 
 describe("recursive type groups are emitted as one group (T-P0-29)", () => {
   it("a self-recursive record is a plain recursive structure, no mutual block, no deriving", () => {
-    const text = typeText(mod(P, [node]))
+    expect(shapeText(mod(P, [node]))).toBe("namespace TsLeanCorpus.Shapes\n\nstructure Record_Node where\n  kids : (List TsLeanCorpus.Shapes.Record_Node)\n  name : TsLean.JsString\n\nend TsLeanCorpus.Shapes\n")
+    const text = typeText(mod(P, [lost(node)]))
     expect(text).toContain("structure Record_Node where")
     expect(text).toContain("kids : (List TsLeanCorpus.M.Record_Node)")
     expect(text).not.toContain("mutual")
@@ -71,7 +83,11 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
   })
 
   it("a mutually recursive record pair is one mutual block, in declaration order", () => {
-    const text = typeText(mod(P, [left, right]))
+    const shapes = shapeText(mod(P, [left, right]))
+    expect(shapes).toMatch(/^mutual\n(?: {2}.*\n){4}end\n\n/m)
+    expect(shapes).toContain("  structure Record_Left where\n    right : (Option TsLeanCorpus.Shapes.Record_Right)\n")
+    expect(shapes).toContain("  structure Record_Right where\n    lefts : (List TsLeanCorpus.Shapes.Record_Left)\n")
+    const text = typeText(mod(P, [left, lost(right)]))
     expect(text).toBe(
       [
         "mutual",
@@ -79,17 +95,24 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
         "    right : (Option TsLeanCorpus.M.Record_Right)",
         "  structure Record_Right where",
         "    lefts : (List TsLeanCorpus.M.Record_Left)",
+        "    lost : TsLeanCorpus.M.Record_Nowhere",
         "end",
       ].join("\n"),
     )
   })
 
   it("a union/record group is one mutual block with an inductive, followed by the tag and narrowing helpers", () => {
-    const m = mod(P, [condLeaf, condNot, condRules, weighted, cond])
+    const shapes = shapeText(mod(P, [condLeaf, condNot, condRules, weighted, cond]))
+    expect(shapes).toContain("  inductive Union_Cond where\n    | Leaf (v : TsLeanCorpus.Shapes.Record_CondLeaf)\n    | Not (v : TsLeanCorpus.Shapes.Record_CondNot)\n    | Rules (v : TsLeanCorpus.Shapes.Record_CondRules)\n")
+    expect(shapes).toContain("  structure Record_Weighted where\n    condition : TsLeanCorpus.Shapes.Union_Cond\n    weight : TsLean.JsNum\n")
+    expect(shapes.indexOf("structure Record_CondLeaf")).toBeLessThan(shapes.indexOf("mutual"))
+    expect(shapes.indexOf("\nend\n")).toBeLessThan(shapes.indexOf("def Union_Cond.tsTag"))
+    expect(shapes).toContain("def Union_Cond.tsAs_Rules : TsLeanCorpus.Shapes.Union_Cond → Option TsLeanCorpus.Shapes.Record_CondRules\n  | .Rules v => some v\n  | _ => none")
+    const m = mod(P, [condLeaf, condNot, condRules, lost(weighted), cond])
     const text = typeText(m)
     expect(text).toContain("mutual\n")
     expect(text).toContain("  inductive Union_Cond where\n    | Leaf (v : TsLeanCorpus.M.Record_CondLeaf)\n    | Not (v : TsLeanCorpus.M.Record_CondNot)\n    | Rules (v : TsLeanCorpus.M.Record_CondRules)")
-    expect(text).toContain("  structure Record_Weighted where\n    condition : TsLeanCorpus.M.Union_Cond\n    weight : TsLean.JsNum")
+    expect(text).toContain("  structure Record_Weighted where\n    condition : TsLeanCorpus.M.Union_Cond\n    weight : TsLean.JsNum\n    lost : TsLeanCorpus.M.Record_Nowhere")
     // the acyclic variant record stays outside the group, before it (it is a canonical shape)
     expect(text.indexOf("abbrev Record_CondLeaf")).toBeLessThan(text.indexOf("mutual"))
     expect(text.indexOf("\nend\n")).toBeLessThan(text.indexOf("def Union_Cond.tsTag"))
@@ -108,8 +131,11 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
     expect(translate([m]).files["TsLeanCorpus/Shapes.lean"]).toMatch(/^inductive Union_Off_On_[0-9a-f]{8} where\n {2}\| Off \(v : TsLeanCorpus\.Shapes\.Shape_empty_[0-9a-f]{8}\)\n {2}\| On \(v : TsLeanCorpus\.Shapes\.Shape_level_[0-9a-f]{8}\)$/m)
   })
 
-  it("a record of a recursive union is a structure of the module (never a shared Shape_); a record without one is still shared", () => {
-    const m = mod(P, [condLeaf, condNot, condRules, weighted, cond])
+  it("a record of a recursive union has a shape as every other record, unless a type on the way has none (T-P6-458)", () => {
+    const whole = translate([mod(P, [condLeaf, condNot, condRules, weighted, cond])]).files["TsLeanCorpus/Shapes.lean"]!
+    expect(whole.match(/^ *structure Shape_/gm)).toHaveLength(4)
+    expect(whole.match(/^ *inductive Union_/gm)).toHaveLength(1)
+    const m = mod(P, [condLeaf, condNot, condRules, lost(weighted), cond])
     const t = translate([m])
     const shapes = t.files["TsLeanCorpus/Shapes.lean"]!
     expect(shapes.includes("Union_Cond") || shapes.includes("TslValue")).toBe(false)
@@ -120,7 +146,10 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
   it("everything outside a group that it mentions is emitted before the group", () => {
     const tagged = record(P, "Tagged", [["node", NODE], ["mode", { k: "ref", decl: `t:${P}#Mode` } as TsirType]])
     const mode = { k: "enum", id: `t:${P}#Mode`, name: "Mode", members: ["a", "b"] } as TsirTypeDecl
-    const text = typeText(mod(P, [tagged, node, mode]))
+    const shapes = shapeText(mod(P, [tagged, node, mode]))
+    expect(shapes.indexOf("structure Record_Node")).toBeGreaterThan(0)
+    expect(shapes.indexOf("structure Record_Node")).toBeLessThan(shapes.indexOf("structure Record_Tagged"))
+    const text = typeText(mod(P, [tagged, lost(node), mode]))
     expect(text.indexOf("abbrev Enum_Mode")).toBeLessThan(text.indexOf("structure Record_Tagged"))
     expect(text.indexOf("structure Record_Node")).toBeLessThan(text.indexOf("structure Record_Tagged"))
   })
@@ -244,19 +273,23 @@ const S = 'def s (x : String) : JsString := JsString.ofUtf16 x\ndef okOf {α : T
 const GUARDS = `
 ${S}
 open TsLeanCorpus.Apps.RolePermissions in
-#guard (flattenPermissions (ε := Empty) ⟨s "c", [s "r"], [⟨s "p", [s "w"], [⟨s "g", [s "x"], []⟩]⟩, ⟨s "q", [s "y"], []⟩]⟩).run
+def role (name : String) (perms : List String) (parents : List Record_RNode) : Record_RNode := { name := s name, perms := perms.map s, inherits := parents }
+open TsLeanCorpus.Apps.PolicyTrees in
+def link (op : String) (bound : JsNum) (left : Option Record_PChain) : Option Record_PChain := some { op := s op, bound, left }
+open TsLeanCorpus.Apps.RolePermissions in
+#guard (flattenPermissions (ε := Empty) (role "c" ["r"] [role "p" ["w"] [role "g" ["x"] []], role "q" ["y"] []])).run
   = some (.ok [s "r", s "w", s "x", s "y"])
 open TsLeanCorpus.Apps.RolePermissions in
-#guard (roleNames (ε := Empty) ⟨s "c", [s "r"], [⟨s "p", [s "w"], [⟨s "g", [s "x"], []⟩]⟩]⟩).run
+#guard (roleNames (ε := Empty) (role "c" ["r"] [role "p" ["w"] [role "g" ["x"] []]])).run
   = some (.ok [s "g", s "p", s "c"])
 open TsLeanCorpus.Apps.PolicyTrees in
-#guard (evalChain (ε := Empty) (some ⟨s "Gte", .int 3, some ⟨s "Lt", .int 10, none⟩⟩) (.int 5)).run = some (.ok true)
+#guard (evalChain (ε := Empty) (link "Gte" (.int 3) (link "Lt" (.int 10) none)) (.int 5)).run = some (.ok true)
 open TsLeanCorpus.Apps.PolicyTrees in
-#guard (evalChain (ε := Empty) (some ⟨s "Gte", .int 30, some ⟨s "Lt", .int 1, none⟩⟩) (.int 5)).run = some (.ok false)
+#guard (evalChain (ε := Empty) (link "Gte" (.int 30) (link "Lt" (.int 1) none)) (.int 5)).run = some (.ok false)
 open TsLeanCorpus.Apps.PolicyTrees in
 #guard (evalChain (ε := Empty) none (.int 5)).run = some (.ok false)
 open TsLeanCorpus.Apps.RulePolicyMutual in
-#guard (ruleCount (ε := Empty) (Union_Policy.Rules ⟨[⟨Union_Policy.HasRole ⟨s "a"⟩, s "Permit"⟩, ⟨Union_Policy.Not ⟨Union_Policy.HasRole ⟨s "b"⟩⟩, s "Deny"⟩]⟩)).run
+#guard (ruleCount (ε := Empty) (Union_Policy.Rules { rules := [{ condition := Union_Policy.HasRole ⟨s "a"⟩, effect := s "Permit" }, { condition := Union_Policy.Not ⟨Union_Policy.HasRole ⟨s "b"⟩⟩, effect := s "Deny" }] })).run
   = some (.ok (.int 2))
 open TsLeanCorpus.Apps.RulePolicyMutual in
 #guard (ruleCount (ε := Empty) (Union_Policy.HasRole ⟨s "a"⟩)).run = some (.ok (.int 0))
@@ -322,7 +355,7 @@ describe("the emitted recursive corpus type-checks and computes (real Lean)", ()
     const mods = ["role-permissions", "policy-trees", "rule-policy-mutual", "simplify-policy"].map(golden)
     const text = `${HEADER(mods)}\n${mods.flatMap(moduleText).join("\n")}\n${GUARDS}`
     expect(text).toContain("partial_fixpoint")
-    expect(text).toContain("inductive Union_Policy")
+    expect(text).toMatch(/^mutual\n(?: {2}.*\n)* {2}inductive Union_AllOf_/m)
     const result = await lean(text)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

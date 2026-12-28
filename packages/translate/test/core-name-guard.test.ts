@@ -43,7 +43,9 @@ describe("a Lean core name is written from `_root_` (T-P6-211)", () => {
     const translation = translate(readTsirGoldens(join(REPO, "fixtures/golden/tsir")).modules)
     const paths = [...translation.modules.keys()]
     const read = new Set(paths.flatMap((path) => freeNames(besideDeclarations(translation, path))))
-    expect([...read]).toEqual(expect.arrayContaining(["Except", "pure", "Option", "some", "none"]))
+    // `Option`, `some` and `none` are read by the helpers of a union, which are in `Shapes.lean` for each union of the corpus
+    // (T-P6-458). The next row has them in a module.
+    expect([...read]).toEqual(expect.arrayContaining(["Except", "pure"]))
     expect(paths.flatMap((path) => capturableTypeNames(translation, path).map((name) => `${path}: ${name}`))).toEqual([])
   })
 
@@ -63,7 +65,7 @@ describe("a Lean core name is written from `_root_` (T-P6-211)", () => {
       record("Holder", ref("Prim"), { k: "bigint" }, { k: "option", some: { k: "bool" }, none: "undef" }, { k: "array", elem: num, readonly: true }, { k: "tuple", elems: [str, { k: "undef" }], readonly: true }),
       record("Containers", ref("Prim"), { k: "void" }, { k: "map", key: str, value: num } as TsirType, { k: "set", elem: num } as TsirType, { k: "fn", params: [num], result: str, throws: null } as TsirType),
       decl("union", "Tagged", { tagField: "_tag", variants: [{ tag: "A", record: `t:${ONE_PATH}#Plain` }, { tag: "Node", record: `t:${ONE_PATH}#Node` }] }),
-      record("Node", ref("Tagged"), ref("Node")),
+      record("Node", ref("Tagged"), ref("Node"), ref("Endless")),
       decl("alias", "Named", { target: { k: "option", some: ref("Prim"), none: "undef" } }),
       decl("alias", "Endless", { target: { k: "array", elem: ref("Endless"), readonly: true } }),
     ]

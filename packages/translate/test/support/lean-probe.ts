@@ -128,7 +128,7 @@ export function canonicalText(m: TsirModule, name: string): string {
   const translation = translate([m])
   const shape = declaredAs(moduleText(m).join("\n"), name)
   const own = shape.slice(shape.lastIndexOf(".") + 1)
-  const block = translation.files[`${translation.root}/Shapes.lean`]!.split("\n\n").find((b) => new RegExp(`^(?:structure|inductive) ${own} where$`, "m").test(b))
+  const block = translation.files[`${translation.root}/Shapes.lean`]!.split("\n\n").find((b) => new RegExp(`^ *(?:structure|inductive) ${own} where$`, "m").test(b))
   if (block === undefined) throw new Error(`${name} has no canonical declaration`)
   return `${block.replaceAll(shape, name).replaceAll(own, name)}\n`
 }

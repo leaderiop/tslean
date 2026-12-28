@@ -139,7 +139,7 @@ describe("a union of primitive members and one record agrees with Node in the re
     expectRejected(outcome, FALSE_GUARD)
   })
 
-  it("the record is its own constructor; `instanceof Date` tests the `Date`'s; `Array.isArray` is `false`; a recursive union is in its family's block", async () => {
+  it("the record is its own constructor; `instanceof Date` tests the `Date`'s; `Array.isArray` is `false`; the shape of a recursive union is in its family's block", async () => {
     const e = await fixture()
     const emitted = moduleText(e.mod).join("\n")
     const declared = canonicalText(e.mod, "Sum_StringOrDateOrFormatOptions")
@@ -147,8 +147,11 @@ describe("a union of primitive members and one record agrees with Node in the re
     expect(declared).toMatch(/def Sum_StringOrDateOrFormatOptions\.tsTypeof [^\n]*\n {2}\| \.string _ => [^\n]*"string"\)\n {2}\| \.object _ => [^\n]*"object"\)\n {2}\| \.record _ => [^\n]*"object"\)\n/)
     expect(emitted).toMatch(/def formatIsDate [^\n]*\n {2}do\n {4}return \([^\n]*tsAs_object x\)\.isSome\n/)
     expect(emitted).toMatch(/def isList [^\n]*\n {2}do\n {4}return false\n/)
-    expect(emitted).toMatch(/mutual\n(?: {2}[^\n]*\n)*? {2}structure Record_Tree where\n(?: {2}[^\n]*\n)*end\n/)
-    expect(emitted).toMatch(/mutual\n(?: {2}[^\n]*\n)*? {2}inductive Sum_StringOrTree where\n {4}\| string \(v : TsLean\.JsString\)\n {4}\| record \(v : [^\n]*Record_Tree\)\n(?! {4}deriving)/)
+    const shape = (name: string): string => new RegExp(`^abbrev ${name} := TsLeanCorpus\\.Shapes\\.(\\w+)$`, "m").exec(emitted)![1]!
+    const [tree, union] = [shape("Record_Tree"), shape("Sum_StringOrTree")]
+    const family = HEADER([e.mod]).split("\n\n").find((b) => b.includes(`structure ${tree} where`))!
+    expect(family).toMatch(new RegExp(`^mutual\\n(?: {2}[^\\n]*\\n)*? {2}structure ${tree} where\\n(?: {2}[^\\n]*\\n)*end\\n`))
+    expect(family).toMatch(new RegExp(`^mutual\\n(?: {2}[^\\n]*\\n)*? {2}inductive ${union} where\\n {4}\\| string \\(v : TsLean\\.JsString\\)\\n {4}\\| record \\(v : [^\\n]*\\.${tree}\\)\\n(?! {4}deriving)`))
     // Its value has a form (T-P6-135) unless a member is, or holds, a `Date`.
     expect(emitted).toMatch(/def enc_Record_Holder /)
   })
@@ -178,12 +181,14 @@ describe("the translator refuses what has no emission, whatever the front end ad
     }
   })
 
-  it("the site of each union is the line that abbreviates it, or in a recursive family the line that declares its inductive", async () => {
+  it("the site of each union is the line that abbreviates it, or in a family that stays in its module the line that declares its inductive", async () => {
     const { mod, names } = await fixture()
-    const { lines, sites } = emitTypes(mod, new Map(mod.types.map((t) => [t.id, t])), names)
+    // `Tree` has a field of a type that nothing declares, so it and the union of it have no shape (T-P6-458).
+    const held = mod.types.map((t) => (t.k === "record" && t.name === "Tree" ? { ...t, fields: [...t.fields, { name: "lost", type: { k: "ref", decl: `t:${REL}#Nowhere` }, optional: false }] } : t)) as readonly TsirTypeDecl[]
+    const { lines, sites } = emitTypes({ ...mod, types: held }, new Map(held.map((t) => [t.id, t])), names)
     const unions = mod.types.filter((t) => t.k === "typeofUnion")
     expect(unions.map((t) => t.name)).toEqual(expect.arrayContaining(["StringOrOptions", "StringOrTree", "NumberOrLeaf"]))
-    for (const t of unions) expect(lines[sites.get(t.id)!], t.name).toContain(["StringOrTree", "NumberOrLeaf"].includes(t.name) ? `  inductive ${names.site(t.id, "typeofUnion")} where` : `abbrev ${names.site(t.id, "typeofUnion")} := TsLeanCorpus.Shapes.Sum_`)
+    for (const t of unions) expect(lines[sites.get(t.id)!], t.name).toContain(t.name === "StringOrTree" ? `  inductive ${names.site(t.id, "typeofUnion")} where` : `abbrev ${names.site(t.id, "typeofUnion")} := TsLeanCorpus.Shapes.Sum_`)
   })
 
   it("a narrowing takes the record member for its own record only, and keeps a `Date` a `Date`", async () => {

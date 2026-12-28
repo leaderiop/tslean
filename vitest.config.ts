@@ -472,6 +472,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/callback-built-list.test.ts",
   "packages/translate/test/restricted-on-return.test.ts",
   "packages/translate/test/recursive-type-of-another-module.test.ts",
+  "packages/translate/test/equal-recursive-types.test.ts",
   "packages/translate/test/types-of-a-module-cycle.test.ts",
   "packages/translate/test/object-in-a-constraint.test.ts",
   "packages/translate/test/empty-list-as-an-argument.test.ts",

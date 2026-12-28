@@ -248,6 +248,11 @@ simprocs of your own are refused by the audit, with that line and without it. So
 a declaration under a name that Lean's compiler uses itself, such as
 `reduceIte`: put your declarations in a namespace.
 
+Build a record of the generated code by its field names, `{ name := n, perms := [] }`,
+never by position, `⟨n, []⟩`. The order of the fields in the generated code may change.
+Where two fields have the same type, a record built by position would still check, and
+the theorem would be about another record.
+
 ## 5. When code is outside the subset
 
 A declaration that ts-lean does not support is refused with a `TSL-E` code

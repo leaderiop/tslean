@@ -159,8 +159,9 @@ describe("the declarations under a union's name are distinct (T-P2-93)", () => {
     // The codec names the same constructors.
     expect(emitted).toMatch(/\| \.rec'' r => TsLean\.TslValue\.variant "rec" /)
     expect(emitted).toMatch(/\| \.variant "rec" r => [^\n]*\.Union_Derived\.rec'' <\$> /)
-    expect(emitted).toMatch(/ {2}inductive Union_Tree where\n {4}\| below' \(v : [^)]*\)\n {4}\| brecOn' \(v : [^)]*\)\n {4}\| rec_1' \(v : [^)]*\)\n {4}\| below_1' \(v : [^)]*\)\n {4}\| brecOn_2' \(v : [^)]*\)\n {4}\| _sizeOf_2_eq' \(v : [^)]*\)\n/)
-    expect(emitted).toMatch(/def Union_Tree\.tsTag : /)
+    // A recursive union is in the block of its family (T-P6-458), its constructors in the order of the tags.
+    expect(declared("Union_Tree")).toMatch(/ {2}inductive Union_Tree where\n {4}\| _sizeOf_2_eq' \(v : [^)]*\)\n {4}\| below' \(v : [^)]*\)\n {4}\| below_1' \(v : [^)]*\)\n {4}\| brecOn' \(v : [^)]*\)\n {4}\| brecOn_2' \(v : [^)]*\)\n {4}\| rec_1' \(v : [^)]*\)\n/)
+    expect(declared("Union_Tree")).toMatch(/def Union_Tree\.tsTag : /)
   })
 
   it("names Lean declares with an inductive are the ones the translator spells apart (measured in real Lean)", { timeout: 600000 }, async () => {

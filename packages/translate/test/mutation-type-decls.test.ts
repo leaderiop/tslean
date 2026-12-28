@@ -30,6 +30,9 @@ const text = (types: readonly TsirTypeDecl[]): string => {
   const lines = t.files[identity.file]!.split("\n")
   return lines.slice(lines.findIndex((l) => l.startsWith("namespace ")) + 2, lines.indexOf(`end ${identity.lean}`)).join("\n")
 }
+/** A field that no shape has, so its record stays a declaration of the module, also in a cycle (T-P6-458). */
+const LOST: readonly [string, TsirType] = ["lost", ref("Nowhere")]
+const LOST_LINE = "lost : TsLeanCorpus.M.Record_Nowhere"
 const E503 = (name: string): string =>
   `-- TSL-E503: type alias ${name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted\nopaque Alias_${name} : Type`
 
@@ -84,6 +87,7 @@ describe("aliases that are not alias-only recursive are emitted", () => {
       ["t", { k: "tuple", elems: [ref("X"), NUM], readonly: true }],
       ["m", { k: "map", key: STR, value: ref("X") }],
       ["f", fn([ref("X")], ref("X"))],
+      LOST,
     ])
     expect(text([tree, alias("X", array(ref("T")))])).toBe(
       [
@@ -93,6 +97,7 @@ describe("aliases that are not alias-only recursive are emitted", () => {
         "  t : ((List TsLeanCorpus.M.Record_T) × TsLean.JsNum)",
         "  m : (TsLean.JsMap (List TsLeanCorpus.M.Record_T))",
         "  f : ((List TsLeanCorpus.M.Record_T) → TsLean.JsResult TsLean.TslValue (List TsLeanCorpus.M.Record_T))",
+        `  ${LOST_LINE}`,
         "abbrev Alias_X := (List TsLeanCorpus.M.Record_T)",
       ].join("\n"),
     )
@@ -102,7 +107,7 @@ describe("aliases that are not alias-only recursive are emitted", () => {
   })
 
   it("an alias chained through a second alias on a record cycle is expanded transitively", () => {
-    const out = text([record("T", [["k", ref("X")]]), alias("X", ref("Y")), alias("Y", array(ref("T")))])
+    const out = text([record("T", [["k", ref("X")], LOST]), alias("X", ref("Y")), alias("Y", array(ref("T")))])
     expect(out.split("\n").slice(0, 2)).toEqual(["structure Record_T where", "  k : (List TsLeanCorpus.M.Record_T)"])
     expect(out).toContain("abbrev Alias_X := ")
     expect(out).toContain("abbrev Alias_Y := (List TsLeanCorpus.M.Record_T)")
@@ -111,18 +116,21 @@ describe("aliases that are not alias-only recursive are emitted", () => {
 
 describe("recursive records", () => {
   it("an optional field is wrapped in Option once; an optional option field is not wrapped again", () => {
-    const out = text([record("N", [["next", ref("N"), true], ["v", option(NUM), true], ["w", NUM]])])
+    const out = text([record("N", [["next", ref("N"), true], ["v", option(NUM), true], ["w", NUM], LOST])])
     expect(out).toBe(
-      ["structure Record_N where", "  next : (Option TsLeanCorpus.M.Record_N)", "  v : (Option TsLean.JsNum)", "  w : TsLean.JsNum"].join("\n"),
+      ["structure Record_N where", "  next : (Option TsLeanCorpus.M.Record_N)", "  v : (Option TsLean.JsNum)", "  w : TsLean.JsNum", `  ${LOST_LINE}`].join("\n"),
     )
   })
 
   it("a single recursive record derives nothing (no `deriving` line)", () => {
-    expect(text([record("L", [["tail", option(ref("L"))]])])).not.toContain("deriving")
+    expect(text([record("L", [["tail", option(ref("L"))], LOST])])).toBe(`structure Record_L where\n  tail : (Option TsLeanCorpus.M.Record_L)\n  ${LOST_LINE}`)
+    const shape = run([record("L", [["tail", option(ref("L"))]])]).files["TsLeanCorpus/Shapes.lean"]!
+    expect(shape).toMatch(/^structure (Shape_tail_\w+) where\n {2}tail : \(Option TsLeanCorpus\.Shapes\.\1\)\n\n/m)
+    expect(shape.slice(shape.indexOf("structure Shape_"))).not.toContain("deriving")
   })
 
   it("two mutually recursive records form one mutual block, members indented, in declaration order", () => {
-    const out = text([record("A", [["b", option(ref("B"))]]), record("B", [["a", option(ref("A"))]])])
+    const out = text([record("A", [["b", option(ref("B"))]]), record("B", [["a", option(ref("A"))], LOST])])
     expect(out).toBe(
       [
         "mutual",
@@ -130,6 +138,7 @@ describe("recursive records", () => {
         "    b : (Option TsLeanCorpus.M.Record_B)",
         "  structure Record_B where",
         "    a : (Option TsLeanCorpus.M.Record_A)",
+        `    ${LOST_LINE}`,
         "end",
       ].join("\n"),
     )
