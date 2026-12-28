@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/foreign-writes.ts"
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/adapters/node-resolve.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/module-state-doubt.test.ts"
   - "packages/front/test/module-state-package.test.ts"
