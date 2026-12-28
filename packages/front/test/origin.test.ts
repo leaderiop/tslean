@@ -15,6 +15,7 @@ import {
 import { SyntaxKind, type Node, type SourceFile } from "../src/tsapi.ts"
 import { withProject } from "../src/project.ts"
 import { callsMade } from "./support/calls-made.ts"
+import { programConfig } from "./support/program-config.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -48,7 +49,7 @@ describe("declaration origin resolver", () => {
       const root = mkdtempSync(path.join(tmpdir(), "tslean-origin-"))
       try {
         mkdirSync(path.join(root, folder), { recursive: true })
-        writeFileSync(path.join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "esnext", moduleResolution: "bundler", target: "es2022", types: [] }, include: ["**/*.ts"] }))
+        writeFileSync(path.join(root, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, module: "esnext", moduleResolution: "bundler", target: "es2022", types: [] }, include: ["**/*.ts"] }))
         for (let i = 0; i < n; i++) writeFileSync(path.join(root, folder, `m${i}.ts`), "export function f(): number { return 1 }\nexport const g = (): number => f()\n")
         writeFileSync(path.join(root, "first.ts"), "export {}\n")
         return withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ adapter, program, sourceFiles }) => {
