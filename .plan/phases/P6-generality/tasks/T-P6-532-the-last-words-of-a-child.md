@@ -3,7 +3,7 @@ id: T-P6-532
 title: "What a child process said is read whole before it is judged, and one test file checks the repository once"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T16:56Z
 size: S
@@ -52,9 +52,9 @@ No test and no script judges the output of a child process before all of it has 
 3. The repository is checked once, by the step; the row about the report and the row about the step both read that run.
 
 ## Acceptance criteria
-- [ ] A child whose output is still in the pipe when it has ended is read whole (test)
-- [ ] Each changed test file → exit 0
-- [ ] Both rows of `drt-mutation-fresh` say what they said, with one check of the repository
+- [x] A child whose output is still in the pipe when it has ended is read whole (test)
+- [x] Each changed test file → exit 0
+- [x] Both rows of `drt-mutation-fresh` say what they said, with one check of the repository
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -78,3 +78,12 @@ No test and no script judges the output of a child process before all of it has 
 - Acceptance: tests/memory-scope, tests/heavy-queue, features/ts_lean_drt.steps → 74 passed
 - Tree: 67e71d06d9c1b89058816c6d7d95d0bd2b824f84
 - Open: a shard of `drt --jobs` is judged at `close` with no bound. Nothing that the DRT code starts has the shard's stderr; a program under test that itself starts a child with inherited output and leaves it would hold the shard for as long as that child lives. `OracleProcess`, which judges at `exit`, is repaired in T-P6-527.
+
+### 2026-12-28T17:13Z · a091-successor · review → done
+- Verdict: APPROVED, code 2da22766e (034728dee rebased onto 755253009; range-diff: both commits equal). It holds for a rebase with the same content.
+- By reading: `close` never comes before `exit`, so the listener that `whenRead` sets at the exit is in time. A child that cannot start gives `error` and `close` without `exit` (seen in a trial); `hand-mutants` and `output-baseline` end through `error` then. The group of a mutant's run has to be ended at the exit, since what is left in it holds the pipe.
+- Accepted: a shard of `drt --jobs` is judged at `close` with no bound, for the reason under Open above.
+- Added on request: the places in `DrtSteps.ts`, `memory-scope` and `heavy-queue`. They were found by reading; a small trial of mine did not lose output at `exit` (0 of 100), so the loss is not shown for them.
+- Run by me, at low weight: on f6282b8cf `last-words`, `drt-mutation-fresh` and both `helper-ends`, 95 of 95; on 034728dee `memory-scope`, `heavy-queue` and `last-words`, 72 of 72; on 2da22766e `tsc -p packages/tsconfig.json`, exit 0.
+- **Not run by me**: `specs-wiring`, `drt-gate`, `effect-gate-corpus`, the other DRT files, the `hand-mutants` files, `compare-outputs`, the DRT feature, and the planted faults; those runs are the author's. No test file was run after the rebase.
+- Open: `OracleProcess` (T-P6-527); `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
