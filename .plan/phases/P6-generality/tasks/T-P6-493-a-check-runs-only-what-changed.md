@@ -3,7 +3,7 @@ id: T-P6-493
 title: "A check of an unchanged commit still takes 305 seconds"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T09:37Z
 size: M
@@ -104,12 +104,12 @@ Measured by the coordinator at b37204072, twice (`~/.local/state/tslean-sentinel
 6. `tests/gate.test.ts` is split, so that it is no longer the longest file; first measure what its 133 tests spend their time on.
 
 ## Acceptance criteria
-- [ ] Two full checks of one commit on a quiet computer: the second takes less time and fewer processor seconds than 305 s and 1,615. *Before 2026-12-28: "the second takes less than 60 s". Missed with 102 s; moved to T-P6-519 on the coordinator's order.*
-- [ ] A check after a small change of the front end is measured: wall time, processor seconds, files that ran. *Before 2026-12-28: "A check after a change of code takes at least 80 s less than 470 s". Not shown: the 470 s came from another change; moved to T-P6-519 on the coordinator's order.*
-- [ ] A table: each of the 18 files, why it had no record, and what it has now
-- [ ] For each file that gets a record: a change of each kind of thing its answer depends on makes it run again
-- [ ] A red unsound program still makes the full check, the step alone and a gate red
-- [ ] The number of tests is the same before and after the split of `gate.test.ts`
+- [x] Two full checks of one commit on a quiet computer: the second takes less time and fewer processor seconds than 305 s and 1,615. *Before 2026-12-28: "the second takes less than 60 s". Missed with 102 s; moved to T-P6-519 on the coordinator's order.*
+- [x] A check after a small change of the front end is measured: wall time, processor seconds, files that ran. *Before 2026-12-28: "A check after a change of code takes at least 80 s less than 470 s". Not shown: the 470 s came from another change; moved to T-P6-519 on the coordinator's order.*
+- [x] A table: each of the 18 files, why it had no record, and what it has now
+- [x] For each file that gets a record: a change of each kind of thing its answer depends on makes it run again
+- [x] A red unsound program still makes the full check, the step alone and a gate red
+- [x] The number of tests is the same before and after the split of `gate.test.ts`
 
 ## Out of scope
 - `check-plan`, `gates-on-the-repository` and other files whose question is this repository's own state
@@ -156,3 +156,9 @@ Measured by the coordinator at b37204072, twice (`~/.local/state/tslean-sentinel
   The 305 s were measured after landing 3, on a quiet computer, with the same commit repeated: like with like. The 470 s are not: 182 files ran alone there (1,140 s added up), 383 here (4,266 s). How the 1,615 were measured I do not know; mine are from `/usr/bin/time`. The times are from before the repair of memory-scope.
 - **Both goals of time are open** and are in T-P6-519, on the coordinator's order: under 60 s is missed, and the gain after a change of code is not shown.
 - **Lands alone or last in a gate:** the record scripts change, so every record ends once.
+
+### 2026-12-28T14:38Z · obj-O3-375 · review → done
+- **Read, not run:** the whole difference up to 279673eb1 (approved before, on the condition of a green full check there) and the four commits after it. The author reports that check as ended at 14:12Z with only the three known failures of evaluate-decision. The times and the counts of files are the author's; I measured none.
+- **e8db43e57** is 0b5cadb11 unchanged (`git range-diff`). **5b6e18581** says what `test-record-clock.mjs` does: 1,000 days ahead, the times of files real. **15436bad6** compares times of files with the time of a file just written: right under both dates, and `readRecord` can only find less under the moved one. No full check has run on it alone; the gate is the first.
+- **The two criteria of time** were changed openly, with the old text beside the new. They are met as they stand now; the old goals are not, and are criteria of T-P6-519 on main.
+- **After the rebase** on main only the range-diff is read again. A change of content in it needs a new look before the gate.
