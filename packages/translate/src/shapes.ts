@@ -113,6 +113,8 @@ interface ProgramShapes {
   readonly types: Map<TsirType, Kept | undefined>
   /** The declarations that are being shaped and have no answer yet. */
   readonly pending: Map<string, ShapedDecl>
+  /** Have the declarations of the program been asked for their shapes? */
+  isBegun: boolean
 }
 
 const programs = new WeakMap<TypeDecls, WeakMap<LeanNames, ProgramShapes>>()
@@ -122,7 +124,7 @@ export function programShapes(decls: TypeDecls, names: LeanNames): ProgramShapes
   let byNames = programs.get(decls)
   if (byNames === undefined) programs.set(decls, (byNames = new WeakMap()))
   let shapes = byNames.get(names)
-  if (shapes === undefined) byNames.set(names, (shapes = { decls, names, byId: new Map(), byName: new Map(), open: new Set(), types: new Map(), pending: new Map() }))
+  if (shapes === undefined) byNames.set(names, (shapes = { decls, names, byId: new Map(), byName: new Map(), open: new Set(), types: new Map(), pending: new Map(), isBegun: false }))
   return shapes
 }
 
@@ -199,6 +201,7 @@ function kept(type: TsirType, shapes: ProgramShapes): Kept {
   const at = unaliased(type, shapes.decls)
   const parts = partsOfType(at)
   if (parts.length === 0) return { written: ONE_NODE, holdsFunction: false }
+  begin(shapes)
   const known = shapes.types.get(at)
   if (known !== undefined) return known
   if (shapes.types.has(at)) throw new NotCanonical()
@@ -356,8 +359,16 @@ function derivableDecl(type: Extract<TsirType, { k: "ref" }>, decls: TypeDecls):
 export const canonicalShape = (decl: ShapedDecl, decls: TypeDecls, names: LeanNames): Shape | undefined => shapeIn(decl, programShapes(decls, names))
 
 function shapeIn(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
-  if (!shapes.byId.has(decl.id)) shapeAll(decl, shapes)
+  begin(shapes)
+  if (!shapes.byId.has(decl.id)) shapeAll([decl], shapes)
   return shapes.byId.get(decl.id)
+}
+
+/** The declarations come before the first type that is asked for: a field that repeats that type would find it unanswered, and be written out. */
+function begin(shapes: ProgramShapes): void {
+  if (shapes.isBegun) return
+  shapes.isBegun = true
+  shapeAll([...shapes.decls.values()].filter(isShaped), shapes)
 }
 
 /** What a declaration is, without its name: two of one kind with one key are one Lean type. */
@@ -448,16 +459,16 @@ class Skeletons {
   }
 }
 
-/** Gives every declaration of the program its shape, or none (`undefined`).
+/** Gives each of the declarations its shape, or none (`undefined`).
  *
  * A declaration that reaches no cycle is written with the shapes of what it mentions. For the others (T-P6-458) TypeScript compares
  * what they unroll to: `interface A { next: B | null }` and `interface B { next: B | null }` are one type. So the declarations are put in
  * one class until something tells them apart: their skeletons, then the classes of what they mention. Each class is declared once for the
  * program, in one `mutual` block with the classes that reach it and that it reaches. */
-function shapeAll(asked: ShapedDecl, shapes: ProgramShapes): void {
+function shapeAll(asked: readonly ShapedDecl[], shapes: ProgramShapes): void {
   const { pending } = shapes
   pending.clear()
-  for (const decl of [asked, ...shapes.decls.values()]) if (isShaped(decl) && !shapes.byId.has(decl.id)) pending.set(decl.id, decl)
+  for (const decl of asked) if (!shapes.byId.has(decl.id)) pending.set(decl.id, decl)
   const answer = (id: string, shape: Shape | undefined): void => {
     shapes.byId.set(id, shape)
     pending.delete(id)

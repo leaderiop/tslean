@@ -254,10 +254,10 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
     expect(signatureOf(moduleText(await fixture()).join("\n"), "stepped")).toMatch(/\(s : \(TsLeanCorpus\.Shapes\.Tuple_2_\w{8} (?:ε|TsLean\.TslValue)\)\)/)
   })
 
-  it("a type that holds a recursive record is written out, as the record has no canonical shape", async () => {
-    const signature = signatureOf(moduleText(await fixture()).join("\n"), "sizeOf")
-    expect(signature).not.toMatch(NAMED)
-    expect(count(signature, ".Record_Tree")).toBe(16)
+  it("a type that holds a recursive record has a name like any other, as the record has a shape (T-P6-458)", async () => {
+    const mod = await fixture()
+    const [name] = signatureOf(moduleText(mod).join("\n"), "sizeOf").match(NAMED)!
+    expect(shapesOf(mod).split("\n").find((line) => line.startsWith(`abbrev ${name} `))).toMatch(/Shape_size_under_\w{8}/)
   })
 
   it("two types have one key exactly when their Lean text, written out, is one", async () => {
@@ -325,7 +325,7 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
         { k: "alias", id: "t:edges.ts#Held", name: "Held", target: { k: "tuple", elems: [deep, { k: "array", elem: node!, readonly: true }], readonly: true } },
       ],
     }).join("\n")
-    expect(text).toMatch(/^ *structure Record_Node where$/m)
+    expect(text).toMatch(/^abbrev Record_Node := /m)
     expect(text).toMatch(/Shapes\.Tuple_2_\w{8}/)
     expect(text.length).toBeLessThan(40_000)
     const loop: TsirModule = { ...edges(), types: [{ k: "alias", id: "t:edges.ts#Loop", name: "Loop", target: { k: "tuple", elems: [num, { k: "option", some: { k: "ref", decl: "t:edges.ts#Loop" }, none: "undef" }], readonly: true } }] }
@@ -405,11 +405,12 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
     const modules = (await recorded(`${DIR}/cycle/tsconfig.json`)).program.modules
     const shapes = shapesOf(...modules)
     // The types of `a.ts` are in the file of the shapes, since `b.ts` names them (T-P6-413), and the name of a tuple stands before the ones
-    // that mention it. `W3` holds the recursive `A`, so it has no name.
-    const [name] = shapes.match(/^abbrev Tuple_\S+/m)!
-    const moved = shapes.slice(shapes.indexOf("structure Record_A where"))
-    expect(shapes.indexOf(name)).toBeLessThan(shapes.length - moved.length)
-    expect(moved.split("\n").find((line) => line.startsWith("  deep : "))).toContain(`Shapes.${name.slice("abbrev ".length)} × `)
+    // that mention it. `W2` holds the recursive `A`, which has a shape, so it has a name after that one (T-P6-458).
+    const [first, second] = [...shapes.matchAll(/^abbrev (Tuple_\S+)/gm)].map((m) => m[1]!)
+    const record = shapes.indexOf("structure Shape_deep_n_next_")
+    expect(shapes.indexOf(`abbrev ${first} `)).toBeLessThan(record)
+    expect(shapes.indexOf(`abbrev ${second} `)).toBeGreaterThan(record)
+    expect(shapes.slice(record).split("\n").find((line) => line.startsWith("  deep : "))).toContain(`Shapes.${first} × `)
     const { ran, agrees, wrong } = await runsAsNode(modules, `${DIR}/cycle`, ["b", "a", "c"], { c: ["walk", "called", "other", "tail"], b: ["twice"] })
     expect(ran).toHaveLength(5)
     expect(agrees.output).not.toContain("error")
