@@ -3,7 +3,7 @@ id: T-P6-458
 title: "A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-28T02:39Z
 size: M
@@ -159,3 +159,16 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 - **Checks:** the tests that read shapes or recursive types, 1657 passed, none failed; `record-tsir --check` 433 clean; steps 12, 60, 70, 71 (both), 72, 75, 76, 82 and the five spec checks: 0.
 - **Known limits:** a recursive instantiation of a generic type is still named only by the module that declares it (T-P6-413). Modules whose types name each other: T-P6-445.
 - **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
+
+### 2026-12-28T21:49Z · obj-O1-rev-430 · review → done (head ff17eb59e)
+- Did: read the approved code (0e6c29f66), then the join with T-P6-448 (2806d1969) and the test commits up to a890b4745. Against 0e6c29f66 the only new lines of code there are those of T-P6-448 and the skip of a large declaration in `Skeletons`. The move onto ad5b52d05 (gate 2 is in it): range-diff of 18 commits, all "=".
+- Acceptance: on ff17eb59e, exit 0: `npx vitest run --maxWorkers=2` on `equal-recursive-types`, `random-recursive-types`, `shapes`, `mutation-emit-shapes`, `gave-up`, `shared-types` and `recursive` of `packages/translate/test`, 139 of 139; `tsc -p packages/tsconfig.json`; `check-plan --touches-diff T-P6-458` (86 paths, all inside).
+- Tree: 57dc07a86215c365172abcf0239ef44d3d59ec70 (ff17eb59e)
+- Probes: my random comparison with the types unrolled, seed 31, 800 rounds on this head: no wrong pair. Nine cases of equal recursive types beside a type over the limit or given up on by Lean: what is refused is refused with all that holds it, the equal type of the other module keeps its shape, no name of a shape is missing. `declarationsAt` on each line of a `mutual` block (on a890b4745): right for each `structure`, where Lean gives its error.
+- By the author, not repeated by me: `record-tsir --check` (484 recordings); the statements of the proof library, equal before and after (1512 lines, SHA-256 8e2d05cfc9749a84), where "before" is the tree of T-P6-490, whose Lean output is that of gate 2; step 89, 27 and 82 theorems PROVEN; compare-outputs, 58 programs changed, none newly refused; 54 mutants, 46 killed.
+- Mutants left: deleteAlways, agree2, agreeAdd, classBig, aliasMemo, opened, measureOnce, unrolledIn. Each costs only time or changes a text that is still the same for equal types: accepted.
+- Not run: the whole suites; the gate runs them. `pnpm check`: deferred to the sentinel (§9.2).
+- Valid for a move onto a later main if the range-diff shows only "=" and `record-tsir --check` is clean there.
+- Baseline-only: no
+- Flakes: none
+- Next: the gate.
