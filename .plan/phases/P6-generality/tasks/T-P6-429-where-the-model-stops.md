@@ -153,3 +153,5 @@ The report says of each function where the model may stop and why, and says of n
 ### 2026-12-28T06:55Z · obj-O3-rev-409 · done, one line more from the gate
 - **Did:** `operations.ts` states its layer in `tests/import-layers-translate.test.ts` (ADR-EL-026), `scope`. The gate was red there: the new file stood in no layer. It imports `emission.ts` of that layer, and `scope.ts` makes its `OperationLog`, so no lower and no higher layer fits. The test is green, 15 of 15; no source and no rule changes.
 - **review: approved, obj-O1-rev-430**, by reading the line and the imports at f4f87850e.
+- **Second line from the gate:** `mutation-emit-translation.test.ts` spells out the record of a declaration, which has the field `operations` since this task: none for a type, and for a constant that is the literal 2 the entry `lit` with `TsLean.JsNum.int`. **Approved, obj-O1-rev-430**: the field records every Lean name that the text of an expression adds; Lean decides afterwards which can stop.
+- **Gate:** 28 checks green on the joint head with T-P6-439, T-P6-466 and T-P6-471.
