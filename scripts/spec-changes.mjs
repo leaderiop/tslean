@@ -53,9 +53,11 @@ const at = (commit, file) => {
 const filesAt = (commit, ...paths) => linesOf(git("ls-tree", "-r", "--name-only", commit, "--", ...paths))
 const here = (folder) => (existsSync(folder) ? readdirSync(folder).sort().map((name) => folder + name) : [])
 const isRecord = (file) => file.startsWith(RECORDS) && file !== OLD
+/** Writes a file of the repository that the command was called in. */
 const put = (file, text) => {
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, text)
+  const place = path.join(process.cwd(), file)
+  mkdirSync(path.dirname(place), { recursive: true })
+  writeFileSync(place, text)
 }
 const documentsHere = () => linesOf(git("ls-files", "spec", "features/README.md", FIXTURES)).filter((file) => hasHeader(file) && existsSync(file))
 const read = (file) => readFileSync(file, "utf8")
@@ -129,7 +131,7 @@ function write() {
   const added = records.filter(({ file }) => !rows.has(file)).sort((a, b) => place(a) - place(b) || (a.file < b.file ? -1 : 1))
   const next = withRows(text, added, records)
   if (next === text) return say("every record has its row")
-  writeFileSync(TABLE, next)
+  put(TABLE, next)
   say(`a row for ${added.map(({ file }) => path.basename(file, ".md")).join(", ") || "none, a mark for what was taken back"}`)
 }
 
@@ -335,7 +337,7 @@ function moveFixtures() {
   const all = text.split("\n")
   const head = all.findIndex((line) => /^\| Fixture +\|/.test(line))
   const pointer = "Each fixture has a file of its own in [provenance/](provenance/), with one row: the fixture, its kind, the ids that own it, what makes it deterministic, how it was born."
-  writeFileSync(FIXTURES, [...all.slice(0, head), pointer, ...all.slice(head + 2 + rows.length)].join("\n"))
+  put(FIXTURES, [...all.slice(0, head), pointer, ...all.slice(head + 2 + rows.length)].join("\n"))
   say(`${files.size} rows are files in ${PROVENANCE}`)
 }
 
@@ -346,7 +348,7 @@ function moveSpec() {
     .sort((a, b) => Number(b.doc === REGISTER) - Number(a.doc === REGISTER) || (a.doc < b.doc ? -1 : 1))
   for (const { doc, all } of sections) {
     const first = all.findIndex((line) => labelOf(line) !== null)
-    writeFileSync(doc, [...all.slice(0, first), pointerOf(doc), ...all.slice(first).filter((line) => labelOf(line) === null)].join("\n"))
+    put(doc, [...all.slice(0, first), pointerOf(doc), ...all.slice(first).filter((line) => labelOf(line) === null)].join("\n"))
   }
   const old = writeOld(sections)
   put(OLD, old)

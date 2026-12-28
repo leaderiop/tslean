@@ -17,7 +17,7 @@ const FIRST = ["documents", "plan-state", "static-steps", "guards", "source-read
 describe("the table (T-P6-385)", () => {
   it("every change runs the quick checks, and a change of the plan, of the evidence or of a row of the test lists nothing more", () => {
     expect(names()).toEqual(FIRST)
-    expect(names(".plan/TRACKER.md", ".tasks/decisions/D-1.md", "docs/a.md", ".reports/tsl/x.json", "fixtures/README.md", CONFIG_ROWS)).toEqual(FIRST)
+    expect(names(".harness/02-spec-writing/README.md", ".plan/TRACKER.md", ".tasks/decisions/D-1.md", "docs/a.md", ".reports/tsl/x.json", "fixtures/README.md", CONFIG_ROWS)).toEqual(FIRST)
   })
 
   it("a path no rule knows asks for every check, also beside a known one", () => {

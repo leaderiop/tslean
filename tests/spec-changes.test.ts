@@ -187,14 +187,14 @@ describe("the table", () => {
     expect(world.changes("--write").out).toContain("every record has its row")
   })
 
-  it("orders the records of one landing by their commits", () => {
+  it("orders the records of one landing by their commits, each with a number of its own", () => {
     const world = newWorld()
     for (const id of ["CCR-EL-012", "CCR-EL-011", "CCR-EL-013"]) {
       world.record(id, "T-P0-11")
       world.commit(id)
     }
     world.changes("--write")
-    expect(world.rows().map((row) => /CCR-EL-\d+/.exec(row)?.[0])).toEqual(["CCR-EL-013", "CCR-EL-011", "CCR-EL-012"])
+    expect(world.rows().map((row) => [row.slice(2, 5), /CCR-EL-\d+/.exec(row)?.[0]])).toEqual([["1.5", "CCR-EL-013"], ["1.4", "CCR-EL-011"], ["1.3", "CCR-EL-012"]])
   })
 
   it("two independent branches meet without a conflict, and a branch needs no row", () => {

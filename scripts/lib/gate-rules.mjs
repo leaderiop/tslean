@@ -266,7 +266,7 @@ export function leftToTheSentinel(paths, jobs) {
 }
 
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
-export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS]
+export const ALWAYS_IS_ENOUGH = [".harness/", ".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS]
 
 /**
  * What a command of the repository writes, and the check that makes it again and compares: `null` when no check of the table does. Two changes of such
