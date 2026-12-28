@@ -11,6 +11,7 @@ function repositoryRoot(): string {
 const REL = "packages/front/test/fixtures/generic-recursive-interfaces/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/generic-recursive-interfaces/tsconfig.json"
 const id = (name: string): `t:${string}#${string}` => `t:${REL}#${name}`
+const OTHER_LINK: `t:${string}#${string}` = "t:packages/front/test/fixtures/generic-recursive-interfaces/other.ts#Link"
 const refTo = (name: string): TsirType => ({ k: "ref", decl: id(name) })
 
 /** T-P0-31: a recursive GENERIC interface maps by named instantiation. Each
@@ -101,12 +102,16 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", ()
     expect([...decls.keys()].filter((key) => key.includes("#Deep"))).toEqual([])
   })
 
-  it("keeps the T-P0-29 refusal for what is not a generic interface's instantiation: a non-generic interface of another module, a class merge", () => {
-    for (const [name, type] of [["linkValue", "Link"], ["mergedValue", "Merged<number>"]] as const) {
-      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
-      expect(program.diagnostics.some((d) => d.code === "TSL-E118" && d.message.includes(`recursive type ${type} has no non-generic declaration to refer to`)), name).toBe(true)
-    }
-    expect([...decls.keys()].filter((key) => key.includes("#Link") || key.includes("#Merged"))).toEqual([])
+  it("refers to a non-generic interface of another module in that module, and declares nothing for it here (T-P6-413)", () => {
+    expect(status("linkValue")?.status).toBe("extracted")
+    expect(param("linkValue")).toEqual({ k: "ref", decl: OTHER_LINK })
+    expect([...decls.keys()].filter((key) => key.includes("#Link"))).toEqual([])
+  })
+
+  it("keeps the T-P0-29 refusal for what is not a generic interface's instantiation: a class merge", () => {
+    expect(status("mergedValue")).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
+    expect(program.diagnostics.some((d) => d.code === "TSL-E118" && d.message.includes("recursive type Merged<number> has no non-generic declaration to refer to"))).toBe(true)
+    expect([...decls.keys()].filter((key) => key.includes("#Merged"))).toEqual([])
   })
 
   it("still refuses a generic recursion through a Map value (TSL-E109), emitting no declaration for it", () => {
@@ -137,13 +142,15 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", ()
     expect(program.diagnostics.some((d) => d.code === "TSL-E118" && d.message.includes(`recursive instantiation of the generic Chain of another module (${other})`))).toBe(true)
   })
 
-  it("never leaves a ref to a declaration the module does not emit", () => {
+  it("never leaves a ref to a declaration that its module does not emit", () => {
+    const emitted = new Set<string>(program.modules.flatMap((m) => m.types.map((t) => t.id)))
+    expect(emitted).toContain(OTHER_LINK)
     const dangling: string[] = []
     const walk = (value: unknown): void => {
       if (value === null || typeof value !== "object") return
       if (Array.isArray(value)) return value.forEach(walk)
       const node = value as Record<string, unknown>
-      if (node["k"] === "ref" && typeof node["decl"] === "string" && !decls.has(node["decl"])) dangling.push(node["decl"])
+      if (node["k"] === "ref" && typeof node["decl"] === "string" && !emitted.has(node["decl"])) dangling.push(node["decl"])
       for (const key of Object.keys(node)) walk(node[key])
     }
     walk(module.types)

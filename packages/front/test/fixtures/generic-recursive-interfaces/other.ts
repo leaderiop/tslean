@@ -4,8 +4,8 @@ export interface Chain<T> {
   readonly link: Chain<T> | undefined
 }
 
-// A NON-generic recursive interface of another module: not an instantiation,
-// so it keeps the T-P0-29 path (no declaration in the importing module).
+// A NON-generic recursive interface of another module: a use elsewhere refers
+// to this declaration (T-P6-413).
 export interface Link {
   readonly n: number
   readonly next: Link | undefined
