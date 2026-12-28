@@ -87,11 +87,27 @@ function send(pid, signal) {
   }
 }
 
-/** The folders of the scopes of this repository that hold one of `pids`, but none that holds this process too. */
-function scopesOf(pids) {
-  const scopeOf = (pid) => /^0::(.*\/tsl-(?:run|check)-[^/]+\.scope)(?:\/|$)/m.exec(text(`/proc/${pid}/cgroup`) ?? "")?.[1]
-  const own = text("/proc/self/cgroup") ?? ""
-  return [...new Set(pids.map(scopeOf))].filter((scope) => scope !== undefined && !own.includes(`${scope}/`) && !own.includes(`${scope}\n`)).map((scope) => path.join("/sys/fs/cgroup", scope))
+/** The scope of this repository that `group`, the text of a `/proc/<pid>/cgroup`, names, and the process that made it, by its name; or undefined. */
+const scopeIn = (group) => /^0::(.*\/tsl-(?:run|check)-(\d+)-[^/]+\.scope)(?:\/|$)/m.exec(group ?? "")
+
+/** The machine as `killTree` sees it; a test gives it another one. */
+const MACHINE = {
+  self: process.pid,
+  processes,
+  processOf,
+  isStill,
+  send,
+  groupOf: (pid) => text(`/proc/${pid}/cgroup`),
+  endScope: (scope) => {
+    try {
+      writeFileSync(path.join("/sys/fs/cgroup", scope, "cgroup.kill"), "1")
+    } catch {
+      // the scope is gone, or the kernel is older than 5.14
+    }
+  },
+  say: (message) => console.error(message),
+  now: Date.now,
+  pause: () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1),
 }
 
 const STOP_MS = 5000
@@ -103,16 +119,21 @@ const STOP_MS = 5000
  * What it started is what is below it, and what is in a group or a session that one of these leads, though its parent has ended. All of it is stopped, and looked
  * for again until nothing new is there and nothing can start any more; only then it is killed. A scope of its own the kernel ends as a whole.
  *
- * A process is signalled only when it has the start that it had when it was found, so that no other one with its number is. Not found is a process that
- * left group and session, whose parent ended before this looked, and that is in no scope of its own.
+ * A process is signalled only when it has the start that it had when it was found, so that no other one with its number is; a group only when nobody else has
+ * its number. A scope is ended as a whole only when this process or one of those found made it, and never when this process is in it: a child started before
+ * `enterScope` is still in the scope of the run around it. Not found is a process that left group and session, whose parent ended before this looked, and that
+ * is in no such scope.
  */
-export function killTree(pid) {
+export function killTree(pid, machine = MACHINE) {
+  const { self, processes, processOf, isStill, send, now } = machine
   const known = new Map() // pid -> start
-  const isKnown = (one) => processOf(one)?.start === known.get(one)
-  const until = Date.now() + STOP_MS
-  let newest = Date.now()
+  const parents = new Map() // pid -> its parent when it was seen last
+  const isKnown = (one) => known.has(one) && processOf(one)?.start === known.get(one)
+  const isOurGroup = (group) => known.has(group) && (processOf(group) === null || isKnown(group)) // it may outlive its leader
+  const until = now() + STOP_MS
+  let newest = now()
   for (;;) {
-    const still = known.size > 0 && [...known.keys()].every((one) => isStill(one, Date.now() - newest > 100))
+    const still = known.size > 0 && [...known.keys()].every((one) => !isKnown(one) || isStill(one, now() - newest > 100))
     const all = processes()
     if (all === null) {
       for (const one of [-pid, pid]) send(one, "SIGKILL")
@@ -124,38 +145,44 @@ export function killTree(pid) {
     for (let before = -1; before < found.size; ) {
       before = found.size
       for (const [one, { parent, group, session, start }] of all) {
-        if (found.has(one) || one === process.pid || !(one === pid || ours.has(parent) || ours.has(group) || ours.has(session))) continue
+        if (found.has(one) || one === self || !(ours.has(one) || ours.has(parent) || ours.has(group) || ours.has(session))) continue
         found.set(one, start)
         ours.add(one)
       }
     }
     const fresh = [...found].filter(([one, start]) => known.get(one) !== start)
-    if ((still && fresh.length === 0) || Date.now() > until) break
-    // A group is stopped at once: of a chain where each starts the next and ends, no single one is there long enough.
-    for (const group of new Set([...found.keys()].map((one) => all.get(one).group))) if (ours.has(group)) send(-group, "SIGSTOP")
-    for (const [one, start] of fresh) {
-      known.set(one, start)
-      if (isKnown(one)) send(one, "SIGSTOP")
+    for (const [one, start] of fresh) known.set(one, start)
+    for (const [one, { parent }] of all) if (found.has(one)) parents.set(one, parent)
+    if (still && fresh.length === 0) break
+    if (now() > until) {
+      machine.say(`killTree: after ${STOP_MS / 1000} s not every process below ${pid} was stopped; ${known.size} are ended, and one that was started meanwhile may go on`)
+      break
     }
-    if (fresh.length > 0) newest = Date.now()
-    else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1)
+    // A group is stopped at once: of a chain where each starts the next and ends, no single one is there long enough.
+    for (const group of new Set([...found.keys()].map((one) => all.get(one).group))) if (isOurGroup(group)) send(-group, "SIGSTOP")
+    // Not only the fresh ones: the kernel wakes a stopped group when the parent of its leader ends.
+    for (const one of known.keys()) if (isKnown(one) && !isStill(one, false)) send(one, "SIGSTOP")
+    if (fresh.length > 0) newest = now()
+    else machine.pause()
   }
   const left = [...known.keys()].filter(isKnown)
-  for (const scope of scopesOf(left)) {
-    try {
-      writeFileSync(path.join(scope, "cgroup.kill"), "1")
-    } catch {
-      // the scope is gone, or the kernel is older than 5.14
-    }
+  const around = scopeIn(machine.groupOf(self))?.[1]
+  const scopes = left.map((one) => scopeIn(machine.groupOf(one))).filter((found) => found && found[1] !== around && (Number(found[2]) === self || known.has(Number(found[2]))))
+  for (const scope of new Set(scopes.map((found) => found[1]))) machine.endScope(scope)
+  // The deepest first: the end of a parent wakes a stopped group below it, which has to be dead by then. The groups last, for the same reason.
+  const depth = (one) => {
+    let steps = 0
+    for (let above = parents.get(one); known.has(above) && steps < known.size; above = parents.get(above)) steps++
+    return steps
   }
-  for (const one of left) {
-    const group = processOf(one)?.group
-    if (group !== undefined && known.has(group)) send(-group, "SIGKILL")
-    if (isKnown(one)) send(one, "SIGKILL")
-  }
+  const groups = new Set(left.map((one) => processOf(one)?.group).filter((group) => group !== undefined && isOurGroup(group)))
+  const deepestFirst = left.map((one) => [depth(one), one]).sort(([a], [b]) => b - a)
+  for (const [, one] of deepestFirst) if (isKnown(one)) send(one, "SIGKILL")
+  for (const group of groups) if (isOurGroup(group)) send(-group, "SIGKILL")
 }
 
-/** Ends what is left in the scope `unit` of `scoped`, when its command has ended and nothing of the run may go on. */
+/** Ends what is left in the scope `unit` of `scoped`, when its command has ended and nothing of the run may go on. Without systemd there is nothing like it: a child with
+ * a group of its own then outlives a run that is interrupted. */
 export const endScope = (unit) => void systemctl("kill", "--signal=SIGKILL", unit)
 
 /** GiB of memory that the process `pid` and all below it hold for themselves, in swap too. Files the kernel keeps in memory do not count: it can drop them. */

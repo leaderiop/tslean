@@ -211,21 +211,23 @@ const marked = (mark: string): number[] =>
   })
 
 /** Each starts processes until it is ended. Were it not, it would stop by its count, and what it started ends after 30 s. */
-const STARTERS: [string, (mark: string) => string][] = [
+const STARTERS: [string, (mark: string) => string, { rounds: number; from: number }?][] = [
   // A second starter in a session of its own, and everything it starts in another one.
   ["with sessions of their own", (mark) => `L='i=0; while [ $i -lt 3000 ]; do i=$((i+1)); setsid sleep 30.${mark} & done; sleep 30.${mark}'; setsid sh -c "$L" & eval "$L"`],
   // Each starts the next one and ends, so that none is there for long and none has a parent.
+  // The end of the first shell wakes the last one, which has a group of its own in the same session: it needs several rounds to show.
+  ["by a shell that the kernel wakes", (mark) => `for i in $(seq 200); do sleep 30.${mark} & done; set -m; bash -c 'trap "" HUP; i=0; while [ $i -lt 3000 ]; do i=$((i+1)); setsid sleep 30.${mark} & sleep 0.002; done' & sleep 30.${mark}`, { rounds: 5, from: 220 }],
   ["one after the other", (mark) => `: ${mark}; f() { [ $1 -gt 0 ] && f $(($1-1)) & }; f 30000; f 30000; sleep 30.${mark}`],
 ]
 describe.runIf(process.platform === "linux").each([["in a scope", true], ["without systemd", false]] as const)("killTree while the run starts processes, %s (T-P6-510)", (_way, inScope) => {
-  it.runIf(HAS_SYSTEMD || !inScope).each(STARTERS)("nothing is left of those %s, and what is beside it goes on", async (_title, script) => {
+  const once = async (script: (mark: string) => string, from: number) => {
     const mark = `${process.pid}${Math.random().toString().slice(2, 12)}`
     const beside = [false, true].map((detached) => spawn("sleep", ["30"], { stdio: "ignore", detached }))
-    const words = [...(inScope ? scoped(1)!.words : []), "sh", "-c", script(mark)]
+    const words = [...(inScope ? scoped(1)!.words : []), "bash", "-c", script(mark)]
     const child = spawn(words[0]!, words.slice(1), { stdio: "ignore", detached: true })
     children.push(...beside, child)
     try {
-      await vi.waitFor(() => expect(marked(mark).length).toBeGreaterThan(2), { timeout: 20_000, interval: 5 })
+      await vi.waitFor(() => expect(marked(mark).length).toBeGreaterThan(from), { timeout: 20_000, interval: 5 })
       await new Promise((resolve) => setTimeout(resolve, 100))
       killTree(child.pid!)
       await ended(child)
@@ -236,6 +238,9 @@ describe.runIf(process.platform === "linux").each([["in a scope", true], ["witho
     } finally {
       for (let left = marked(mark); left.length > 0; left = marked(mark)) for (const pid of left) if (alive(pid)) process.kill(pid, "SIGKILL")
     }
+  }
+  it.runIf(HAS_SYSTEMD || !inScope).each(STARTERS)("nothing is left of those %s, and what is beside it goes on", async (_title, script, { rounds, from } = { rounds: 1, from: 2 }) => {
+    for (let round = 0; round < rounds; round++) await once(script, from)
   }, 60_000)
 })
 
@@ -258,6 +263,96 @@ it.runIf(HAS_SYSTEMD)("a run that is interrupted leaves no child with a session 
   await both.ended
   await vi.waitFor(() => expect(alive(apart)).toBe(false), { timeout: 5000 })
 }, 60_000)
+
+/** `killTree` on a machine that is only a table: nothing real is signalled. The run is 100, this process 50, whoever started it 40. */
+describe("killTree and the processes of others, on a made-up table (T-P6-510)", () => {
+  type Row = { parent: number; group: number; session: number; start: string; stopped?: boolean; neverStops?: boolean; in?: string }
+  const machine = (table: Record<number, Row>, afterLook: (look: number, all: Map<number, Row>) => void = () => {}, beforeLook: (look: number, all: Map<number, Row>) => void = () => {}) => {
+    const all = new Map(Object.entries(table).map(([pid, row]) => [Number(pid), row]))
+    const signalled: string[] = []
+    const ended: string[] = []
+    const said: string[] = []
+    let looks = 0
+    let time = 0
+    const hit = (pid: number, signal: string) => {
+      const row = all.get(pid)
+      if (row === undefined) return
+      signalled.push(`${pid}/${row.start} ${signal}`)
+      if (signal === "SIGKILL") all.delete(pid)
+      else row.stopped = row.neverStops !== true
+    }
+    return {
+      signalled, ended, said,
+      say: (message: string) => void said.push(message),
+      self: 50,
+      processes: () => {
+        beforeLook(looks + 1, all)
+        const seen = new Map([...all].map(([pid, row]) => [pid, { ...row }]))
+        afterLook(++looks, all)
+        return seen
+      },
+      processOf: (pid: number) => all.get(pid) ?? null,
+      isStill: (pid: number) => all.get(pid)?.stopped ?? true,
+      send: (pid: number, signal: string) => (pid > 0 ? hit(pid, signal) : [...all].filter(([, row]) => row.group === -pid).forEach(([one]) => hit(one, signal))),
+      groupOf: (pid: number) => `0::${all.get(pid)?.in ?? "/session.service"}\n`,
+      endScope: (scope: string) => void ended.push(scope),
+      now: () => (time += 0.5),
+      pause: () => void (time += 1),
+    }
+  }
+  const own = { 40: { parent: 1, group: 40, session: 40, start: "a" }, 50: { parent: 40, group: 40, session: 40, start: "a" } }
+  const run = { ...own, 100: { parent: 50, group: 100, session: 100, start: "a" }, 101: { parent: 100, group: 101, session: 101, start: "a" } }
+  const stranger = { parent: 1, group: 101, session: 101, start: "b" }
+
+  it("ends the run and nothing around it", () => {
+    const table = machine(structuredClone({ ...run, 60: { parent: 50, group: 40, session: 40, start: "a" }, 70: { parent: 1, group: 70, session: 70, start: "a" } }))
+    killTree(100, table)
+    expect([...new Set(table.signalled)].sort()).toEqual(["100/a SIGKILL", "100/a SIGSTOP", "101/a SIGKILL", "101/a SIGSTOP"])
+  })
+  // The number 101 goes to another process, which leads a group and has a child: after the look that found it, and after a later one.
+  it.each([1, 2, 3])("a number that has another process since look %i is not signalled, nor its group, nor what that one started", (since) => {
+    const table = machine(structuredClone(run), (look, all) => {
+      if (look !== since) return
+      all.set(101, { ...stranger })
+      all.set(102, { parent: 101, group: 101, session: 101, start: "b" })
+    })
+    killTree(100, table)
+    expect(table.signalled.filter((one) => one.includes("/b"))).toEqual([])
+    expect(table.signalled).toContain("100/a SIGKILL")
+  })
+  // The end of a parent wakes a stopped group below it.
+  it("a process is killed before the one that started it, and one that was woken is stopped again", () => {
+    const deep = Object.fromEntries([102, 103, 104].map((pid) => [pid, { parent: pid - 1, group: 100, session: 100, start: "a" }]))
+    const table = machine(structuredClone({ ...run, ...deep, 99: { parent: 104, group: 99, session: 100, start: "a" } }), undefined, (look, all) => {
+      if (look !== 2) return
+      all.get(99)!.stopped = false
+      all.set(105, { parent: 1, group: 100, session: 100, start: "a" }) // so that it looks once more
+    })
+    killTree(100, table)
+    expect(table.signalled.filter((one) => one.endsWith("SIGKILL"))).toEqual([99, 104, 103, 102, 101, 100, 105].map((pid) => `${pid}/a SIGKILL`))
+    expect(table.signalled.filter((one) => one === "99/a SIGSTOP").length).toBeGreaterThan(1)
+    expect(table.said).toEqual([])
+  })
+  it("gives up waiting after 5 s, says so, and ends also what the last look found", () => {
+    let next = 200
+    const table = machine(structuredClone({ ...run, 101: { ...run[101], neverStops: true } }), undefined, (_look, all) => void all.set(next++, { parent: 101, group: 101, session: 101, start: "a" }))
+    killTree(100, table)
+    expect(table.said).toEqual([expect.stringMatching(/^killTree: after 5 s not every process below 100 was stopped; \d+ are ended/)])
+    expect(table.signalled).toContain(`${next - 1}/a SIGKILL`)
+  })
+  it.each<[string, string, string, string[]]>([
+    ["made for the run by this process", "/app.slice/tsl-run-50-ab.scope", "/session.service", ["/app.slice/tsl-run-50-ab.scope"]],
+    ["made by a process of the run", "/app.slice/tsl-check-100-ab.scope", "/session.service", ["/app.slice/tsl-check-100-ab.scope"]],
+    ["that this process is in too", "/app.slice/tsl-run-50-ab.scope", "/app.slice/tsl-run-50-ab.scope", []],
+    ["of the run around it, which this process has left", "/app.slice/tsl-run-40-ab.scope", "/app.slice/tsl-check-50-cd.scope", []],
+    ["of the session", "/app.slice/hc-hold-50-ab.scope", "/session.service", []],
+  ])("a scope %s", (_title, ofRun, ofSelf, ended) => {
+    const table = machine(structuredClone({ ...run, 50: { ...own[50], in: ofSelf }, 100: { ...run[100], in: ofRun } }))
+    killTree(100, table)
+    expect(table.ended).toEqual(ended)
+    expect(table.signalled).toContain("101/a SIGKILL")
+  })
+})
 
 describe("a package suite (T-P6-444)", () => {
   it.skipIf(!HAS_SYSTEMD)("that dies of its memory in a scope after a green summary has no record, and one that lives has", async () => {
