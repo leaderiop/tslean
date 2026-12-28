@@ -3,7 +3,7 @@ id: T-P6-350
 title: "A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: done
+status: review
 owner: obj-O6
 claimed_at: 2026-12-27T20:44:03Z
 size: S
@@ -94,3 +94,9 @@ export const cDown: number = heldDown(3) + 1 // emitted: "Tactic `decide` failed
 - Regenerated artifacts: none by the reviewer. Flakes: none.
 - Open: no whole package suite has run on this head; the gate runs them.
 - Next: a gate with the three tasks together, before T-P6-371, which moves the code of the front end.
+
+### 2026-12-28T23:55Z · obj-O1-rev-262 · done → review
+- The joint gate found one row red in `packages/translate/test/mutation-model-run-stmts.test.ts`: "a recursion deeper than DEPTH_BUDGET fails; a shallow one completes". My review missed it.
+- Cause: this task moved the refusal of recursion from `funs.ts` into the reference run (`model-run/calls.ts`). The row asks the reference run directly and expected a shallow recursion to give 2. No program is lost by it: a constant that calls a recursive function was refused before, by `funs.ts`.
+- Repair, the test only: one row says that a call of a recursive function is refused at depth 0, 2 and 1000. The check of `DEPTH_BUDGET` stays, now with a chain of functions that are not recursive: 3 calls give 2, and `DEPTH_BUDGET / FRAME_DEPTH + 1` calls fail with the budget's message.
+- Run: this file and constant-depth, 27 of 27; `tsc` exit 0. `touches` names the file.

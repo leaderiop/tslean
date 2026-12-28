@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirStmt } from "@ts-lean/tsir"
-import { DEPTH_BUDGET, NODE_COST, WORK_BUDGET } from "../src/model-run.ts"
+import { DEPTH_BUDGET, FRAME_DEPTH, NODE_COST, WORK_BUDGET } from "../src/model-run.ts"
 import {
   AT, NUM, STR, add, arrayOf, at, body, brk, call, cond, cont, exprStmt, fails, fnOf, forOf, ifOf, index, letOf, libCall, lit, local, num, objectOf, recordT,
   one, option, outcome, ret, stmt,
@@ -171,10 +171,17 @@ describe("forms Lean's evaluator does not reduce, and the budgets", () => {
     expect(body([loop([brk()]), ret(lit(0))])).toBe("fails: a `while`/`for(;;)`/`do…while` loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
     expect(body([stmt({ k: "genBlock", body: [] }), ret(lit(0))])).toBe("undecided: a generator block")
   })
-  it("a recursion deeper than DEPTH_BUDGET fails; a shallow one completes", () => {
+  it("a call of a recursive function is refused, however shallow: Lean does not reduce a `partial_fixpoint` (T-P6-350)", () => {
     const r = fnOf("r", [ret(cond(num("le", local("n"), lit(0)), lit(0), add(call("r", num("sub", local("n"), lit(1))), lit(1))))], { n: NUM })
-    expect(outcome(call("r", lit(2)), { functions: [r] })).toMatch(/^2$/)
-    expect(outcome(call("r", lit(1000)), { functions: [r] })).toBe(`fails: its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`)
+    for (const n of [0, 2, 1000]) expect(outcome(call("r", lit(n)), { functions: [r] })).toBe("fails: it calls `r`, which is recursive (a `partial_fixpoint`, not reduced by Lean)")
+  })
+  it("calls nested deeper than DEPTH_BUDGET fail; a shallow chain completes", () => {
+    const chain = (calls: number): string =>
+      outcome(call("f1", lit(0)), {
+        functions: Array.from({ length: calls }, (_, i) => fnOf(`f${i + 1}`, [ret(i + 1 === calls ? local("n") : add(call(`f${i + 2}`, local("n")), lit(1)))], { n: NUM })),
+      })
+    expect(chain(3)).toMatch(/^2$/)
+    expect(chain(DEPTH_BUDGET / FRAME_DEPTH + 1)).toBe(`fails: its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`)
   })
   it("a run of more than WORK_BUDGET steps fails", () => {
     const many = Array.from({ length: WORK_BUDGET / NODE_COST / 2 + 1 }, (_, i) => letOf(`v${i}`, lit(1)))
