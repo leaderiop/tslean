@@ -88,3 +88,8 @@ In general a declaration can differ (review of T-P6-504, ab8aa09ce4c03d8c2). Two
 - Deviations: 1. the members of a union that an alias writes one by one are mapped as it writes them, not by text; the order is the source's either way. 2. An extended `Set` names E115 (a tuple without element types), which says little; it is refused in any case.
 - Open: after gate 2, with T-P6-504: recordings again, `drt --profile pr`, the stale mutants, report and digest. T-P6-371 changes `tsapi.ts`, `call.ts` and `call-flows.ts` too.
 - Next: review
+
+### 2026-12-28T21:45Z · obj-O1-rev-401 · claimed → claimed (the owed runs made)
+- Did: the reviewer's repair (the text of a member is asked once; a function over 400 literals takes 0.76 to 0.80 s of processor time, 0.66 to 0.90 s on T-P6-504). Rebased onto main 0901ad3d0 after gate 2 with T-P6-504, one branch for both: `tsl/T-P6-529-list-of-types`, head 955aea71b7a0ea6791efde61ef05c135b405ff0f.
+- Acceptance: the results of `drt --profile pr`, `verify`, the 53 stale mutants and the quick checks are in the last entry of T-P6-504 on that branch, with the list of the programs that change. All exit 0.
+- Next: `done` by the reviewer for both; then the rebase onto the commit that the leader of the gate (obj-O7) names, after T-P6-565, with the generated files made again there.
