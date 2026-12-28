@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 50 |
+| `claimed` | 47 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 9 |
-| `done` | 704 |
+| `review` | 8 |
+| `done` | 708 |
 | `dropped` | 21 |
 | **total** | **989** |
 
@@ -794,7 +794,7 @@ Sizes: S = 440, M = 398, L = 151 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-318](phases/P6-generality/tasks/T-P6-318-claim-levels-per-declaration.md) | The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on | evidence | M | ★ | T-P6-314 |  | `todo` | — |
 | [T-P6-319](phases/P6-generality/tasks/T-P6-319-fault-on-reach.md) | An unsupported expression refuses its whole function, where only the runs that reach it are unknown | front | L |  | T-P6-318, T-P6-317, T-P6-316, T-P6-360, T-P6-361 |  | `todo` | — |
 | [T-P6-320](phases/P6-generality/tasks/T-P6-320-score-definition.md) | TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32) | evidence | M | ★ | T-P6-318, T-P6-317, T-P6-309, T-P6-310 |  | `todo` | — |
-| [T-P6-321](phases/P6-generality/tasks/T-P6-321-module-state-doubt.md) | Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244) | front | M |  | — |  | `review` | obj-O6 |
+| [T-P6-321](phases/P6-generality/tasks/T-P6-321-module-state-doubt.md) | Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244) | front | M |  | — |  | `done` | obj-O6 |
 | [T-P6-322](phases/P6-generality/tasks/T-P6-322-built-ins-that-cannot-throw.md) | A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239) | front | M |  | T-P6-277 |  | `done` | obj-O9 |
 | [T-P6-323](phases/P6-generality/tasks/T-P6-323-false-any.md) | A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100) | front | M |  | T-P6-361 |  | `todo` | — |
 | [T-P6-324](phases/P6-generality/tasks/T-P6-324-last-switch-clause.md) | The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235) | front | S |  | — |  | `done` | wf196-impl-T-P6-324 |
@@ -886,7 +886,7 @@ Sizes: S = 440, M = 398, L = 151 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-410](phases/P6-generality/tasks/T-P6-410-long-programs.md) | The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack | front | L |  | — |  | `claimed` | obj-O7 |
 | [T-P6-411](phases/P6-generality/tasks/T-P6-411-nothing-compared.md) | `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node | drt | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `done` | obj-O9 |
-| [T-P6-413](phases/P6-generality/tasks/T-P6-413-recursive-type-of-another-module.md) | A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration | front | L | ★ | — |  | `claimed` | obj-O5 |
+| [T-P6-413](phases/P6-generality/tasks/T-P6-413-recursive-type-of-another-module.md) | A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration | front | L | ★ | — |  | `done` | obj-O5 |
 | [T-P6-414](phases/P6-generality/tasks/T-P6-414-one-command-for-the-lock-over-main.md) | The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-415](phases/P6-generality/tasks/T-P6-415-the-watchdog-only-where-a-helper-stays.md) | A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it | process | M |  | — |  | `claimed` | obj-O2 |
 | [T-P6-416](phases/P6-generality/tasks/T-P6-416-the-tests-of-the-tools-declare-their-inputs.md) | The tests of our own tools start whole checks and can have no key, so they run in every check: each declares what it needs, and every run that gives a key proves the declaration | process | M |  | — |  | `claimed` | obj-O3-375 |
@@ -914,7 +914,7 @@ Sizes: S = 440, M = 398, L = 151 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-438](phases/P6-generality/tasks/T-P6-438-intersection-narrows-a-field.md) | An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }` | front | M |  | T-P6-413 |  | `claimed` | obj-O5 |
 | [T-P6-439](phases/P6-generality/tasks/T-P6-439-deviations-have-a-file-of-their-own.md) | The verify report reads one row of fixtures/README.md, and that file changed 185 times in a week: the rows that deviate have a small file of their own | process | S |  | T-P6-418 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-440](phases/P6-generality/tasks/T-P6-440-a-built-in-keeps-a-function.md) | A function that a built-in keeps (`fs.push(f)`, `m.set("a", f)`) is taken for a callback of that call: `"toString" in v` of what `Object.groupBy` makes is proven never `false`, and Node says `false` | front | M | ★ | T-P6-423 |  | `done` | obj-O9 |
-| [T-P6-441](phases/P6-generality/tasks/T-P6-441-write-by-a-function-of-the-program.md) | The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it | front | S | ★ | T-P6-302 |  | `claimed` | obj-O1 |
+| [T-P6-441](phases/P6-generality/tasks/T-P6-441-write-by-a-function-of-the-program.md) | The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it | front | S | ★ | T-P6-302 |  | `done` | obj-O1 |
 | [T-P6-442](phases/P6-generality/tasks/T-P6-442-two-types-with-one-instance-name.md) | Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-443](phases/P6-generality/tasks/T-P6-443-one-gate-for-several-branches.md) | Finished branches land one behind the other, and each landing makes the gates of the others run again: one gate judges several approved branches together and lands them together | process | M |  | T-P6-437 |  | `done` | obj-O3-375 |
 | [T-P6-444](phases/P6-generality/tasks/T-P6-444-a-run-dies-alone-at-its-memory-limit.md) | One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone | process | M | ★ | T-P6-433 |  | `claimed` | obj-O3-375 |
@@ -922,7 +922,7 @@ Sizes: S = 440, M = 398, L = 151 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-447](phases/P6-generality/tasks/T-P6-447-a-landing-goes-before-work-that-can-wait.md) | Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
 | [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `claimed` | obj-O7 |
-| [T-P6-449](phases/P6-generality/tasks/T-P6-449-mutating-member-taken-by-a-pattern.md) | A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })` | front | S | ★ | — |  | `claimed` | obj-O1 |
+| [T-P6-449](phases/P6-generality/tasks/T-P6-449-mutating-member-taken-by-a-pattern.md) | A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })` | front | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-450](phases/P6-generality/tasks/T-P6-450-tuples-as-structures.md) | A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end | translate | L |  | T-P6-382, T-P6-412, T-P6-413, T-P6-426, T-P6-448 |  | `todo` | — |
 | [T-P6-451](phases/P6-generality/tasks/T-P6-451-a-field-name-read-as-ours.md) | A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null` | front | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-452](phases/P6-generality/tasks/T-P6-452-processes-left-behind-by-a-test.md) | A test file that leaves a process alive holds its traced run for ever, and nothing names it: the run ends what is left, is red, and names the file and each process | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
