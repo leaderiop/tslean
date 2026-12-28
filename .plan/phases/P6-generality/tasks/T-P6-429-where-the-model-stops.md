@@ -49,6 +49,7 @@ touches:
   - "packages/translate/src/operations.ts"
   - "packages/translate/src/scope.ts"
   - "packages/translate/src/translation.ts"
+  - "packages/translate/test/mutation-emit-translation.test.ts"
   - "packages/translate/test/operations.test.ts"
   - "scripts/check-report-claims.mjs"
   - "spec/README.md"
