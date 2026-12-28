@@ -33,6 +33,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 const DIR = "packages/front/test/fixtures/module-statements"
 const UNIVERSAL = `${DIR}/universal`
 const ANY_CODE = `${DIR}-any-code`
+const PROXY = `${DIR}-proxy`
 
 type Located = readonly [file: string, code: string, line: number, column: number]
 
@@ -166,7 +167,6 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["fresh.ts#F11", ["TSL-E244"]],
       ["fresh.ts#F2", ["TSL-E244"]],
       ["fresh.ts#F3", ["TSL-E244"]],
-      ["fresh.ts#F4", ["TSL-E244"]],
       ["fresh.ts#F5", ["TSL-E244"]],
       ["fresh.ts#F6", ["TSL-E244"]],
       ["fresh.ts#F7", ["TSL-E244"]],
@@ -178,7 +178,6 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["fresh.ts#f1Val", ["TSL-E217"]],
       ["fresh.ts#f2Val", ["TSL-E217"]],
       ["fresh.ts#f3Val", ["TSL-E217"]],
-      ["fresh.ts#f4Val", ["TSL-E217"]],
       ["fresh.ts#f5Val", ["TSL-E217"]],
       ["fresh.ts#f6Val", ["TSL-E217"]],
       ["fresh.ts#f7Val", ["TSL-E217"]],
@@ -186,7 +185,6 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["fresh.ts#f9Val", ["TSL-E217"]],
       ["fresh.ts#top-level@10", ["TSL-E242"]],
       ["fresh.ts#top-level@13", ["TSL-E242"]],
-      ["fresh.ts#top-level@16", ["TSL-E242"]],
       ["fresh.ts#top-level@19", ["TSL-E242"]],
       ["fresh.ts#top-level@23", ["TSL-E242"]],
       ["fresh.ts#top-level@28", ["TSL-E242"]],
@@ -301,9 +299,6 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["fresh.ts", "TSL-E244", 12, 1],
       ["fresh.ts", "TSL-E242", 13, 1],
       ["fresh.ts", "TSL-E217", 14, 22],
-      ["fresh.ts", "TSL-E244", 15, 1],
-      ["fresh.ts", "TSL-E242", 16, 1],
-      ["fresh.ts", "TSL-E217", 17, 22],
       ["fresh.ts", "TSL-E244", 18, 1],
       ["fresh.ts", "TSL-E242", 19, 1],
       ["fresh.ts", "TSL-E217", 20, 22],
@@ -423,7 +418,6 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["fresh.ts", "f1Val", 2, 1],
       ["fresh.ts", "f2Val", 3, 1],
       ["fresh.ts", "f3Val", 4, 1],
-      ["fresh.ts", "f4Val", 5, 1],
       ["fresh.ts", "f5Val", 6, 1],
       ["fresh.ts", "f6Val", 7, 1],
       ["fresh.ts", "f7Val", 8, 1],
@@ -449,6 +443,16 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       "dynkey.ts#top-level@5": ["TSL-E242"],
     })
     expect(anyCode.located(["TSL-E217", "TSL-E242", "TSL-E244"])).toEqual([["dynkey.ts", "TSL-E244", 3, 1], ["dynkey.ts", "TSL-E242", 5, 2], ["dynkey.ts", "TSL-E217", 6, 22]])
+    // And a write through a Proxy, for the same reason (T-P6-497).
+    const proxy = await fixture(PROXY)
+    const f4Val = ((await import(pathToFileURL(join(REPO, PROXY, "proxy.ts")).href)) as Record<string, (n: number) => number>)["f4Val"]!
+    expect(f4Val(0)).toBe(5)
+    expect(Object.fromEntries([...proxy.status].map(([decl, { codes }]) => [decl, codes]))).toEqual({
+      "proxy.ts#F4": ["TSL-E244"],
+      "proxy.ts#f4Val": ["TSL-E217"],
+      "proxy.ts#top-level@4": ["TSL-E242"],
+    })
+    expect(proxy.located(["TSL-E217", "TSL-E242", "TSL-E244"])).toEqual([["proxy.ts", "TSL-E244", 3, 1], ["proxy.ts", "TSL-E242", 4, 1], ["proxy.ts", "TSL-E217", 5, 22]])
     // Writes one level into objects the code allocates change no module state.
     expect(status.get("fresh.ts#F10")).toEqual({ status: "extracted", codes: [] })
     expect(status.get("fresh.ts#f10Val")).toEqual({ status: "extracted", codes: [] })

@@ -141,6 +141,19 @@ const KEEPS_ITS_OPERANDS: ReadonlySet<SyntaxKind> = new Set([
 const GIVES_ITS_OPERAND: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarToken, SyntaxKind.AmpersandAmpersandToken, SyntaxKind.QuestionQuestionToken, SyntaxKind.CommaToken])
 const STORES_IT_TOO: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarEqualsToken, SyntaxKind.AmpersandAmpersandEqualsToken, SyntaxKind.QuestionQuestionEqualsToken])
 
+/** `access` is stored into, and what is stored can be a function: not where the source writes a number, a text or a test (`o.n = 0`, `o.n += 1`). */
+export function takesAFunction(access: Node): boolean {
+  if (!isAssignmentTarget(access)) return false
+  const store = outermost(access).parent as unknown as Node & { readonly operatorToken: Node; readonly right: Node }
+  if (store.kind !== SyntaxKind.BinaryExpression) return true
+  if (KEEPS_ITS_OPERANDS.has(store.operatorToken.kind)) return false
+  const value = strip(store.right)
+  return !(value.kind === SyntaxKind.BinaryExpression ? KEEPS_ITS_OPERANDS.has((value as unknown as { readonly operatorToken: Node }).operatorToken.kind) : NO_FUNCTIONS.has(value.kind))
+}
+const NO_FUNCTIONS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.NumericLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateExpression, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.PrefixUnaryExpression,
+])
+
 /** The value of `expression` can be a function that is called on another object. Every place hands it on but those listed here, which are
  * known to keep it: it goes into an operator or a test, or only a member of it is read (`call`, `apply` and `bind` are judged by name).
  * `givesItself`: the member that `access` reads can give back what it is read out of, as `valueOf` does. That takes the names a key can be. */

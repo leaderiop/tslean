@@ -1,7 +1,7 @@
 import { pushAll } from "@ts-lean/tsir"
 import { CheckerPanicError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
-import { children, handedOn, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, outermost, same, storedInto, strip, takesAFunction, textOf } from "./syntax-shape.ts"
 
 /**
  * Function out of a key nobody knows (T-P6-461, EL-COMP-005 §2.1).
@@ -54,7 +54,8 @@ export class KeyReads {
    * is called through a member, too: `f.call(null, code)`. (`f.constructor` builds code by itself: `buildsCode`.) */
   private goesOn(value: Node, handsOnItsReceiver: (access: Node) => boolean): boolean {
     const parent = outermost(value).parent as unknown as (Node & { readonly name?: Node }) | undefined
-    if (!handedOn(value, handsOnItsReceiver)) return false
+    // A method that the program puts on the value gets it as `this`: `d[k].m = f`, whoever calls it.
+    if (!handedOn(value, (access) => takesAFunction(access) || handsOnItsReceiver(access))) return false
     // `const v = d[k]`: the uses of `v` say it.
     if (parent?.kind !== SyntaxKind.VariableDeclaration || parent.name?.kind !== SyntaxKind.Identifier) return true
     const uses = this.usesOf(parent)

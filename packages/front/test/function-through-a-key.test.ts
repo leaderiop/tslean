@@ -14,12 +14,21 @@ import { BUILT_INS } from "./support/members-given.ts"
 const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }
 const RUN = `console.log = () => {}
 const given = []
+// A program can change a built-in object, which all share.
+const shared = [Object.prototype, Function.prototype, Function, Object, Proxy, Reflect].map((object) => [object, Object.getOwnPropertyDescriptors(object)])
+const restore = () => {
+  for (const [object, members] of shared) {
+    for (const name of Reflect.ownKeys(object)) if (!Object.hasOwn(members, name)) delete object[name]
+    Object.defineProperties(object, members)
+  }
+}
 for (const [file, expected] of JSON.parse(process.argv[1])) {
   const program = await import(file)
   try { program.evil(file, class { static n = 1 }) } catch {}
   // The import of the text that a program runs takes a moment, longer on a busy machine.
   for (let turn = 0; turn < 100 && (turn < 1 || program.read() !== expected); turn++) await new Promise((done) => setTimeout(done, 10))
   given.push(program.read())
+  restore()
 }
 process.stdout.write(JSON.stringify(given))`
 

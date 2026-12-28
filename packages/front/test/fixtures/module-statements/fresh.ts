@@ -1,6 +1,6 @@
 // A write into an object the code allocates changes no module state, but an
 // object that only looks fresh can be module state: an element of a new
-// container built from module state, a Proxy, `new Object(x)`, a constructor
+// container built from module state, `new Object(x)`, a constructor
 // that returns an existing object, and `this` of a derived constructor whose
 // base constructor returns one.
 const F1: { A: number } = { A: 1 }
@@ -12,9 +12,9 @@ export const f2Val = (n: number): number => F2.A + n
 const F3: { A: number } = { A: 1 }
 { const xs = ([] as { A: number }[]).concat([F3]); xs[0]!.A = 4 }
 export const f3Val = (n: number): number => F3.A + n
-const F4: { A: number } = { A: 1 }
-{ const p = new Proxy(F4, {}); p.A = 5 }
-export const f4Val = (n: number): number => F4.A + n
+// F4, a Proxy of module state, refuses the state of its whole program:
+// it has one of its own, `module-statements-proxy/proxy.ts` (T-P6-497).
+
 const F5: { A: number } = { A: 1 }
 { const o = new Object(F5) as { A: number }; o.A = 6 }
 export const f5Val = (n: number): number => F5.A + n

@@ -298,9 +298,13 @@ on: called, stored, returned, given to anything. Neither what `d` is, nor the wa
 overload, `Object.setPrototypeOf`, a library or a callback makes a function look like anything. The read does not count where
 
 - its value ends there: in an operator (`+v`, `!!v`, `v === w`), a condition, or a template without a function before it, or where another
-  member is read out of it by a name that is not `constructor`, `call`, `apply` or `bind`; or
+  member is read out of it by a name that is not `constructor`, `call`, `apply` or `bind`. A store into a member, `d[k].m = f`, hands `d[k]` on,
+  for `f` gets it as `this`; not where the source writes a number, a text or a test there (`d[k].n = 0`, `d[k].n += 1`); or
 - it is the value of a `const` of a block, and each use of that ends so, or stands where `typeof v === "string"` holds, or another kind that is
   no function and no object. That is a fact of the run.
+
+An operator, a template and a named read run a method of the value where the program gave `Function.prototype` or `Object.prototype` one, and that
+method gets Function as `this`. A changed built-in prototype is refused by T-P6-490's rule; until that is on main, such a program can still be false.
 
 `Reflect.get(d, k)` is such a read too, and so is a description of a member: `Object.getOwnPropertyDescriptor(d, k)`, that of `Reflect`, and
 `Object.getOwnPropertyDescriptors(d)`, which gives all. Whatever is read out of a description hands it on; a comparison of it does not. What
