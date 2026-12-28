@@ -33,6 +33,7 @@ touches:
   - "tests/heavy-guards.test.ts"
   - "tests/run-check.test.ts"
   - "tests/run-check-known-failures.test.ts"
+  - "packages/front/test/support/kept-checker.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -61,6 +62,7 @@ In the night of 2026-12-28 `tests/worker-result.test.ts` (T-P6-446) held the gat
 
 ## Acceptance criteria
 - [ ] Rows for 1 to 5; hand mutants
+- [ ] Hand mutants of `packages/front/test/support/kept-checker.ts` as T-P6-477 changed it (owed by that task, which lands without them; like those above they wait for the owner's answer, and nobody runs them before)
 - [ ] The measured time that good runs need after the end of the runner
 - [ ] Which test files of today leave a process, and what was done about each
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
