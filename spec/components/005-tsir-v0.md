@@ -344,13 +344,14 @@ file with an import or an export, does not export, that no code of the program h
 message of a declaration tainted for this reason names the place that may build code.
 
 *A module of Node that runs a text, loads a file or hands out what another module holds* (T-P6-522) is such code too: `node:vm`, `node:module`, `Worker` of `node:worker_threads`, `node:child_process`, `node:cluster`,
-`node:diagnostics_channel`, whose subscribers get each module that is loaded, `createHook` of `node:async_hooks` and `promiseHooks` of `node:v8`, which get the promise of each `import()`, `run` and `mock.module` of `node:test`,
-`getBuiltinModule`, `mainModule`, `kill`, `_kill`, `_debugProcess`, `dlopen`, `binding` and `_linkedBinding` of `process`, `setEngine` of `node:crypto` and `loadExtension` of
+`node:diagnostics_channel`, whose subscribers get each module that is loaded, `createHook` of `node:async_hooks` and `promiseHooks` of `node:v8`, which get the promise of each `import()`, `setFlagsFromString` of `node:v8`, `run` and `mock.module` of `node:test`,
+`getBuiltinModule`, `mainModule`, `kill`, `_kill`, `_debugProcess`, `_getActiveHandles`, `_getActiveRequests`, `dlopen`, `binding` and `_linkedBinding` of `process`, `setEngine` of `node:crypto` and `loadExtension` of
 `node:sqlite`. It counts where a file of the program, extracted or not, imports or re-exports the value, or
 where code that the model does not run reads the member; so do `process`, `test` of `node:test` and the whole of such a module where the source does not show which member is
 read (`Object.values(process)`, `process[k]`), the options `clientCertEngine` and `privateKeyEngine`, `require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other
 modules. A type does not count, nor does a name that only answers a question (`isContext`, `isBuiltin`). The front end has a list with a decision
-for each module of Node 22.22.0 and 26.13.0; a `node:` module that is not in it is refused, and so is any other scheme (`data:`, `https:`).
+for each export of Node 22.22.0 and 26.13.0. An export or a `node:` module that is not in it counts, so a later Node opens no hole, and so does any
+other scheme (`data:`, `https:`).
 A constant that no module exports is not kept here. A worker and a child process have modules of their own, but both can attach a debugger to the thread that
 started them: the child opens it by a signal. Known limit: a worker whose file is one of the
 project is code that was read, and counts all the same.
