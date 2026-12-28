@@ -1,6 +1,20 @@
-# The failure that scripts/lean-canary.sh expects, and no other (T-P6-501). Without the line `task` none is expected.
-# After `task` come the lines that the canary prints with `>` for a build: the toolchain, then the modules, then the errors.
+# The failure that scripts/lean-canary.sh expects, and no other (T-P6-501, scripts/canary-known.mjs). Without the line `task` none is expected.
+# After `task` comes what the canary prints under "and this run has": copy it from there, from a run whose every line you have read.
+# What stays open: Lean does not build a module that imports a failed one, so a new failure behind TsLean.String is not seen until T-P6-502 is done.
+# TsLean.External and TsLean.Loop are two that are known to be there: see the task.
 task T-P6-502
-toolchain leanprover/lean4:v4.38.0-rc2
+candidate leanprover/lean4:v4.38.0-rc2
+ended 1
 module TsLean.String
 error lean/TsLean/String.lean: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+|   (List.toByteArray ?m).data.toList
+| in the target expression
+|   unitsOfUtf8 { data := { toList := List.flatMap String.utf8EncodeChar s.toList } }.data.toList 0 0 out =
+|     (List.flatMap encodeChar s.toList).reverse ++ out
+| s : String
+| out : List UInt16
+| go :
+|   ∀ (cs : List Char) (out : List UInt16),
+|     unitsOfUtf8 (List.flatMap String.utf8EncodeChar cs) 0 0 out = (List.flatMap encodeChar cs).reverse ++ out
+| ⊢ unitsOfUtf8 { data := { toList := List.flatMap String.utf8EncodeChar s.toList } }.data.toList 0 0 out =
+|     (List.flatMap encodeChar s.toList).reverse ++ out

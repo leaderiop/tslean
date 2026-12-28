@@ -12,10 +12,8 @@
 #   reports `canary: skipped (offline)` and exits 0.
 #   Example: sh scripts/lean-canary.sh leanprover/lean4:v4.34.1
 #
-# A known failure (T-P6-501): scripts/lean-canary-known.txt holds the task, the
-# toolchain, the modules that fail and their errors. While exactly that fails
-# the canary says so and exits 0. Anything else exits 1: another version,
-# module or error, and also a candidate that builds, since the task can start.
+# A failure that scripts/lean-canary-known.txt names, and nothing else, exits 0:
+# scripts/canary-known.mjs judges it (T-P6-501).
 #
 # The upgrade itself is H-7-governed: one move, when a release ships Std.WP,
 # through the TsLean.Spec facade migration (see lean/TsLean/Spec.lean).
@@ -85,41 +83,18 @@ cd "$TMP" || exit 1
 BUILD_LOG="$TMP/build.log"
 # The temp dir's lean-toolchain makes the elan lake shim use exactly the
 # candidate toolchain; nothing in $REPO is touched.
-if lake build TsLean TsLean.Examples >"$BUILD_LOG" 2>&1; then
-  RESULT=pass
-else
-  RESULT=fail
-fi
+lake build TsLean TsLean.Examples >"$BUILD_LOG" 2>&1
+ENDED=$?
+if [ "$ENDED" -eq 0 ]; then RESULT=pass; else RESULT=fail; fi
 
 DEPRECATIONS=$(grep -ci "deprecat" "$BUILD_LOG")
 
 echo "canary: build $RESULT"
 echo "canary: deprecation warnings $DEPRECATIONS"
 
-# What failed, without the numbers that a change elsewhere in a file moves.
-FOUND="$TMP/found"
-{
-  printf 'toolchain %s\n' "$TOOLCHAIN"
-  sed -nE 's/^✖ \[[0-9]+\/[0-9]+\] [A-Za-z]+ ([^ ]+).*/module \1/p' "$BUILD_LOG" | sort -u
-  sed -nE 's/^error: ([^:]+\.lean):[0-9]+:[0-9]+: (.*)/error \1: \2/p' "$BUILD_LOG" | sort -u
-} >"$FOUND"
-KNOWN="$TMP/known"
-grep -vE '^(#|task |$)' "$REPO/scripts/lean-canary-known.txt" >"$KNOWN"
-TASK=$(sed -n 's/^task //p' "$REPO/scripts/lean-canary-known.txt")
-
-if [ "$RESULT" = pass ]; then
-  [ -z "$TASK" ] && exit 0
-  echo "canary: $TASK can start: $TOOLCHAIN builds the library, and scripts/lean-canary-known.txt still names a failure"
-  exit 1
+if [ "$RESULT" != pass ]; then
+  echo "canary: errors"
+  # Each error with the lines that belong to it, up to the next message of lake.
+  awk '/^(✖|✔|⚠|ℹ|trace:|warning:|info:|Some required)/ { show = 0 } /^error:/ { show = 1 } show' "$BUILD_LOG" | head -n 120
 fi
-
-echo "canary: errors"
-# Each error with the lines that belong to it, up to the next message of lake.
-awk '/^(✖|✔|⚠|ℹ|trace:|warning:|info:|Some required)/ { show = 0 } /^error:/ { show = 1 } show' "$BUILD_LOG" | head -n 120
-if [ -n "$TASK" ] && cmp -s "$KNOWN" "$FOUND"; then
-  echo "canary: known failure, $TASK: exactly what scripts/lean-canary-known.txt names"
-  exit 0
-fi
-echo "canary: not the known failure (< scripts/lean-canary-known.txt, > this build)"
-diff "$KNOWN" "$FOUND"
-exit 1
+node "$REPO/scripts/canary-known.mjs" lean "$TOOLCHAIN" "$ENDED" "$BUILD_LOG"

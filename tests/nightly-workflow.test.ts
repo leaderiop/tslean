@@ -88,20 +88,21 @@ describe("nightly.yml: shape", () => {
     }
   })
 
-  it("the Lean canary's known failure is a notice, and a note for the row of the night", () => {
+  it.each([["ts-canary", "TypeScript canary", "TS_CANARY_NOTE"], ["lean-canary", "Lean canary", "LEAN_CANARY_NOTE"]] as const)("the known failure of %s is a notice, and a note for the row of the night", (name, title, variable) => {
     const bin = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-known-"))
     temps.push(bin)
     writeFileSync(path.join(bin, "sh"), '#!/bin/bash\nprintf "%s\\n" "$CANARY_LINE"\n', { mode: 0o755 })
-    const run = workflow().jobs["lean-canary"].steps.find((step) => step.id === "canary")?.run ?? ""
+    const run = workflow().jobs[name].steps.find((step) => step.id === "canary")?.run ?? ""
     const step = (line: string) => {
       writeFileSync(path.join(bin, "outputs"), "")
       const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, CANARY_LINE: line, GITHUB_OUTPUT: path.join(bin, "outputs") }
-      const { code: status, stdout } = runCommand("bash", ["-e", "-c", run], { cwd: bin, env })
-      return { status, notice: /^::notice title=Lean canary::known failure, T-P6-502/m.test(stdout), note: readFileSync(path.join(bin, "outputs"), "utf8") }
+      const { code, stdout } = runCommand("bash", ["-e", "-c", run], { cwd: bin, env })
+      return { code, notice: stdout.includes(`\n::notice title=${title}::known failure, T-P6-7: `), note: readFileSync(path.join(bin, "outputs"), "utf8") }
     }
-    expect(step("canary: known failure, T-P6-502: exactly what scripts/lean-canary-known.txt names")).toEqual({ status: 0, notice: true, note: "note=known failure, T-P6-502\n" })
-    expect(step("canary: build pass")).toEqual({ status: 0, notice: false, note: "" })
-    expect(record({ ...allSuccess, LEAN_CANARY_NOTE: "known failure, T-P6-502" }).out).toContain("| success (known failure, T-P6-502) | success | **green** |")
+    expect(step(`${name}: known failure, T-P6-7: exactly what scripts/${name}-known.txt names`)).toEqual({ code: 0, notice: true, note: "note=known failure, T-P6-7\n" })
+    expect(step(`${name}: it passes`)).toEqual({ code: 0, notice: false, note: "" })
+    const row = record({ ...allSuccess, [variable]: "known failure, T-P6-7" }).out
+    expect(row).toContain(name === "ts-canary" ? "| success (known failure, T-P6-7) | success | success | **green** |" : "| success | success (known failure, T-P6-7) | success | **green** |")
   })
 
   it("the record job runs after every other job, also when one failed", () => {

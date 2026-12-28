@@ -71,12 +71,12 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
 - One rule for the known failure of both canaries, by the coordinator's word: the TypeScript canary names T-P6-505. Stands on T-P6-500's branch; both land together.
 
 ### 2026-12-28T11:49Z · obj-O1-rev-401 · claimed → review
-- Did: the step of `mutation-liveness` reads `MUTATION_DEFERRED` and is green with a notice while it is true; its findings are still printed. The row of the night says "(deferred by D-21)". New: `scripts/fetch-nightly-report.mjs`. The report of 2026-12-28 is committed. KPI-GATES asks for `--check-age` at a phase exit and a release. The Lean canary prints the errors of its build, and is green with a notice only while exactly the failure of `scripts/lean-canary-known.txt` is there.
+- Did: the step of `mutation-liveness` reads `MUTATION_DEFERRED` and is green with a notice while it is true; its findings are still printed. The row of the night says "(deferred by D-21)". New: `scripts/fetch-nightly-report.mjs`. The report of 2026-12-28 is committed. KPI-GATES asks for `--check-age` at a phase exit and a release. The two canaries have one rule for a known failure, `scripts/canary-known.mjs`; see the last entry.
 - Acceptance: `tests/fetch-nightly-report.test.ts`, `tests/lean-canary.test.ts`, `tests/nightly-workflow.test.ts`, `tests/blocking-calls-guard.test.ts`, the three `tests/drt-*` that read the reports and `packages/tsir/test/value.test.ts` → green. The script against GitHub, in a local clone without a push address: one commit of one file, the bytes of the artifact; a second call commits nothing.
 - Not tried: the changed workflow on GitHub. It goes out with the sentinel's push.
 - Probes: none by machine (D-21). The rows of the liveness step run each ledger with the constant at true and at false.
 - Assumptions: 1. The age limit is 7 days; no document gave one (the coordinator agreed). 2. When the newest night's `drt` is red, the script takes the newest green one and prints a WARNING. A report that fails a check is refused, and no older one is taken instead. 3. A night with the deferred check counts as green in the record row; whether it counts for the seven nights of T-P4-19 is not decided here.
-- Open: the run stays red until `ts-canary` is green: T-P6-500 makes it measure, and it then reports 7.1.2 as a break. The sentinel does not call the script yet. The coordinator puts this at the top of its loop when the task is on `main`, after the line that waits for `tsl-main.lock`; tried with stand-ins:
+- Open: the sentinel does not call the script yet. The coordinator puts this at the top of its loop when the task is on `main`, after the line that waits for `tsl-main.lock`; tried with stand-ins:
 ```
   # the report of the newest green night, after noon UTC (GitHub starts the 02:17 run as late as 10 o'clock). It commits one file or nothing.
   # 0 = taken or nothing new, 3 = the night is red: the answer for today. Anything else: again after an hour, three times a day at most.
@@ -95,3 +95,10 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
 - 1 (a kill during the commit left `main` locked): under the lock a signal is noted, the commit is finished or undone, the lock released, and the exit code is 128 and its number. Four rows, red before: SIGTERM, SIGINT, SIGHUP to the script, and SIGTERM to the whole group. SIGKILL stays open.
 - 2: the format has to be `DRT_REPORT_FORMAT`, held by a test. 3: `flaky` has to be 0. 5: a night in the future is red.
 - 4: the report's `tsirHash` list is compared with the goldens of the run's commit. The real report passes with all 52 modules.
+
+### 2026-12-28T12:11Z · obj-O1-rev-401 · review (one rule for the known failure of both canaries)
+- Did: `scripts/canary-known.mjs` compares all that failed with `scripts/lean-canary-known.txt` or `scripts/ts-canary-known.txt`: the candidate, how each program ended, and every error whole and as often as it is there. The first form took one line of each error, once, and let three new failures pass (review of bbf4d556f): a second error of the same kind in the file, another theorem in the place of the known one, and a crash or a full disk beside it. Each is a row now, for both canaries.
+- Measured: both real canaries, after the known files were written from their own output → exit 0 with the notice, on TypeScript 7.1.2 and on Lean v4.38.0-rc2.
+- Deviation, for TypeScript: where the candidate lacks a module that the front end imports, the missing modules are compared, and the errors of types that follow are only counted. There are 113, and 18 differ from the day before by our own commits alone, so an exact set would be red each day for nothing new. When no module is missing, every error is compared.
+- Open: what stands behind a failure is not measured: modules that import `TsLean.String`, and everything behind the missing modules of TypeScript. Both files say so.
+- `scripts/ts-canary.sh` cleans up after a signal too (review of T-P6-500), three rows. It does not run the front tests when a module is missing: no file starts.

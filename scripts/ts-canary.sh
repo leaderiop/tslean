@@ -16,7 +16,10 @@
 #   The pinned version itself must pass clean: it is the same package the
 #   repo already vendors, so any diff means the check is order-dependent.
 #
-# Exit codes: 0 ok/skipped · 1 shape or behaviour break · 4 nothing measured: usage error, no worktree, or the candidate is not in place.
+# A break that scripts/ts-canary-known.txt names, and nothing else, exits 0:
+# scripts/canary-known.mjs judges it (T-P6-501).
+#
+# Exit codes: 0 ok/skipped/known · 1 shape or behaviour break · 4 nothing measured: usage error, no worktree, or the candidate is not in place.
 set -u
 
 REPO_ROOT=$(git rev-parse --show-toplevel) || exit 4
@@ -61,6 +64,10 @@ cleanup() {
   rm -rf "$TMPDIR_CANARY"
 }
 trap cleanup EXIT
+# `sh` runs that trap when it exits, and not when a signal ends it.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 git worktree add --detach "$WORKTREE" HEAD >/dev/null 2>&1 || {
   say "ts-canary: failed to create the detached temp worktree"
@@ -101,7 +108,9 @@ done
 
 SHAPE="ok"
 SHAPE_DETAIL=""
-if ! pnpm exec tsc -p packages/tsconfig.json --noEmit >"$TMPDIR_CANARY/tsc.log" 2>&1; then
+pnpm exec tsc -p packages/tsconfig.json --noEmit >"$TMPDIR_CANARY/tsc.log" 2>&1
+TSC_ENDED=$?
+if [ "$TSC_ENDED" -ne 0 ]; then
   SHAPE="broken"
   # A module that is gone comes first: most of the other errors follow from it.
   SHAPE_DETAIL=$({ grep "error TS2307" "$TMPDIR_CANARY/tsc.log"; grep "error TS" "$TMPDIR_CANARY/tsc.log" | grep -v "error TS2307"; } | head -8)
@@ -111,19 +120,29 @@ fi
 
 BEHAVIOUR="ok"
 BEHAVIOUR_DETAIL=""
-if ! node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check >"$TMPDIR_CANARY/goldens.log" 2>&1; then
+node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check >"$TMPDIR_CANARY/goldens.log" 2>&1
+GOLDENS_ENDED=$?
+if [ "$GOLDENS_ENDED" -ne 0 ]; then
   BEHAVIOUR="broken"
   BEHAVIOUR_DETAIL=$(grep -E "stale golden|diff|Error" "$TMPDIR_CANARY/goldens.log" | head -8)
 fi
 
 # --- front-end tests (behaviour at unit scale) --------------------------------
 
-TESTS="ok"
-if ! pnpm vitest run packages/front/test/ >"$TMPDIR_CANARY/vitest.log" 2>&1; then
-  TESTS="broken"
-  BEHAVIOUR="broken"
+# Without a module that the front end imports no test file starts: they would fail for ten minutes and measure nothing.
+set -- "$TSC_ENDED" "$TMPDIR_CANARY/tsc.log" "$GOLDENS_ENDED" "$TMPDIR_CANARY/goldens.log"
+if grep -qE "error TS2307: Cannot find module 'typescript" "$TMPDIR_CANARY/tsc.log"; then
   BEHAVIOUR_DETAIL="$BEHAVIOUR_DETAIL
+the front-end tests are not run: the candidate has no module of a name that the front end imports"
+else
+  pnpm vitest run packages/front/test/ >"$TMPDIR_CANARY/vitest.log" 2>&1
+  TESTS_ENDED=$?
+  if [ "$TESTS_ENDED" -ne 0 ]; then
+    BEHAVIOUR="broken"
+    BEHAVIOUR_DETAIL="$BEHAVIOUR_DETAIL
 $(grep -E "Tests  |FAIL " "$TMPDIR_CANARY/vitest.log" | head -6)"
+  fi
+  set -- "$@" "$TESTS_ENDED" "$TMPDIR_CANARY/vitest.log"
 fi
 
 # --- verdict ------------------------------------------------------------------
@@ -134,8 +153,8 @@ say "ts-canary: behaviour: $BEHAVIOUR (goldens + front-end tests)"
 [ -n "$BEHAVIOUR_DETAIL" ] && say "$BEHAVIOUR_DETAIL"
 
 if [ "$SHAPE" = "ok" ] && [ "$BEHAVIOUR" = "ok" ]; then
-  say "ts-canary: typescript@$INSTALLED is clean against the pin $PIN (exit 0)"
-  exit 0
+  say "ts-canary: typescript@$INSTALLED is clean against the pin $PIN"
+else
+  say "ts-canary: typescript@$INSTALLED diverges from the pin $PIN — plan the upgrade (R-2)"
 fi
-say "ts-canary: typescript@$INSTALLED diverges from the pin $PIN — plan the upgrade (R-2) (exit 1)"
-exit 1
+node "$REPO_ROOT/scripts/canary-known.mjs" ts "typescript@$INSTALLED" "$@"

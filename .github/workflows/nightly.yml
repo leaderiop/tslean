@@ -89,6 +89,8 @@ jobs:
   ts-canary:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      note: ${{ steps.canary.outputs.note }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -99,10 +101,17 @@ jobs:
       # Fills the pnpm store, which the canary's temp worktree installs from offline.
       - run: pnpm install --frozen-lockfile
       - name: TypeScript 7.x canary
+        id: canary
         run: |
           set -o pipefail
           sh scripts/ts-canary.sh 2>&1 | tee ts-canary.log
           if grep -qF ": skipped (" ts-canary.log; then echo "ts-canary: skipped in CI: nothing was measured"; exit 1; fi
+          # A failure that scripts/ts-canary-known.txt names, and nothing else, is green with a notice (T-P6-501).
+          note=$(sed -nE 's/^ts-canary: (known failure, T-P6-[0-9]+):.*/\1/p' ts-canary.log)
+          if [ -n "$note" ]; then
+            echo "::notice title=TypeScript canary::$note: exactly what scripts/ts-canary-known.txt names"
+            echo "note=$note" >> "${GITHUB_OUTPUT:-/dev/null}"
+          fi
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -128,9 +137,9 @@ jobs:
           sh scripts/lean-canary.sh 2>&1 | tee lean-canary.log
           if grep -qF ": skipped (" lean-canary.log; then echo "lean-canary: skipped in CI: nothing was measured"; exit 1; fi
           # A failure that scripts/lean-canary-known.txt names, and nothing else, is green with a notice (T-P6-501).
-          note=$(sed -nE 's/^canary: (known failure, T-P6-[0-9]+):.*/\1/p' lean-canary.log)
+          note=$(sed -nE 's/^lean-canary: (known failure, T-P6-[0-9]+):.*/\1/p' lean-canary.log)
           if [ -n "$note" ]; then
-            echo "::notice title=Lean canary::$note: the library does not build on the candidate, as scripts/lean-canary-known.txt says"
+            echo "::notice title=Lean canary::$note: exactly what scripts/lean-canary-known.txt names"
             echo "note=$note" >> "${GITHUB_OUTPUT:-/dev/null}"
           fi
       - uses: actions/upload-artifact@v4
@@ -194,6 +203,7 @@ jobs:
           DRT: ${{ needs.drt.result }}
           DRT_SUMMARY: ${{ needs.drt.outputs.summary }}
           TS_CANARY: ${{ needs.ts-canary.result }}
+          TS_CANARY_NOTE: ${{ needs.ts-canary.outputs.note }}
           LEAN_CANARY: ${{ needs.lean-canary.result }}
           LEAN_CANARY_NOTE: ${{ needs.lean-canary.outputs.note }}
           LIVENESS: ${{ needs.mutation-liveness.result }}
@@ -206,6 +216,6 @@ jobs:
           for result in "$DRT" "$TS_CANARY" "$LEAN_CANARY" "$LIVENESS"; do
             [ "$result" = success ] || verdict=red
           done
-          row="| $(date -u +%Y-%m-%d) | [$RUN_ID]($RUN_URL) | \`${SHA:0:12}\` | $DRT (${DRT_SUMMARY:-no report}) | $TS_CANARY | $LEAN_CANARY${LEAN_CANARY_NOTE:+ ($LEAN_CANARY_NOTE)} | $LIVENESS${LIVENESS_NOTE:+ ($LIVENESS_NOTE)} | **$verdict** |"
+          row="| $(date -u +%Y-%m-%d) | [$RUN_ID]($RUN_URL) | \`${SHA:0:12}\` | $DRT (${DRT_SUMMARY:-no report}) | $TS_CANARY${TS_CANARY_NOTE:+ ($TS_CANARY_NOTE)} | $LEAN_CANARY${LEAN_CANARY_NOTE:+ ($LEAN_CANARY_NOTE)} | $LIVENESS${LIVENESS_NOTE:+ ($LIVENESS_NOTE)} | **$verdict** |"
           echo "$row"
           printf '### Record row\n\n```\n%s\n```\n' "$row" >> "$GITHUB_STEP_SUMMARY"
