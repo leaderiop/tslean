@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { PROGRAMS } from "./support/function-keys.ts"
 import { BUILT_INS } from "./support/members-given.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-461: what is read under a key that the source does not fix can be Function, and a call of it runs any text. Node runs each program,
  * all in one process: no accepted one changes what `read` gives. */
@@ -46,7 +46,9 @@ beforeAll(() => {
     if (other !== undefined) writeFileSync(join(folder(at), "b.ts"), other)
     writeFileSync(join(folder(at), "tsconfig.json"), JSON.stringify({ compilerOptions: OPTIONS, include: ["*.ts"] }))
   }
-  ran = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify(PROGRAMS.map(({ node }, at) => [pathToFileURL(join(folder(at), "a.ts")).href, node]))], { encoding: "utf8" })) as typeof ran
+  const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify(PROGRAMS.map(({ node }, at) => [pathToFileURL(join(folder(at), "a.ts")).href, node]))])
+  expect(code, stderr).toBe(0)
+  ran = JSON.parse(stdout) as typeof ran
 })
 
 describe("Function out of keys that nobody knows", () => {
