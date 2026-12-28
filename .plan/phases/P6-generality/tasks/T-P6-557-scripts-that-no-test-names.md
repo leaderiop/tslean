@@ -162,3 +162,6 @@ This task is slice 1: 14, 49, 70, 71, 73, 79, 84, the shared test and the guard 
 - **Run by the reviewer on a copy whose folders were emptied one after the other** (fixtures/apps, then the goldens, then the generated Lean): 12 and 72 are red at once; 74 and 78 at the second step, since they read the goldens, 72 being red before; 79 as above. 85 does not read these folders. 90 was red, but no Lean was built in the copy, so this run does not show that the missing programs were the reason.
 - **The tests**: the three files with `vitest-projects` and `affected-tests`, 51 of 51 on a0fe65978. With the old scripts 7 of 34 rows are red. Three faults of the reviewer were found: step 53 without `--check`, step 78 without its self-test, an import taken out of proof/TsLeanProofs.lean.
 - **Read, not tried**: the reasons for the 16 files that are no check-steps.
+
+### 2026-12-29 · obj-O2 · slice 1 landed
+- In main be8d0de0d, all 33 checks of the joint gate green. One commit came after the review: `check-steps-empty.test.ts` and `check-steps-fail.test.ts` start their command with `runCommand`, since `blocking-calls-guard` (T-P6-483) refuses a call without a limit. a23725fad9c9aea9e read and approved it; 71 of 71 with the guard. Slice 2 is T-P6-566.

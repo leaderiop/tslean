@@ -88,3 +88,7 @@ T-P6-521 keeps a closed constant only where the source shows that nobody in the 
 ### 2026-12-28: the owed run (obj-O2)
 
 `packages/drt/test/left-threads.test.ts` and the whole of `packages/cli/test/drt.test.ts` (with the rows of T-P6-292) on 88dfd3dbc: 2 files, 71 of 71 rows passed. The code is that of 6a4a45eb2.
+
+### 2026-12-29 · obj-O2 · landed
+- In main be8d0de0d, all 33 checks of the joint gate green. One commit came after the review: `process.exit` is called on without a spread, since `packages/tsir/test/spread-calls.test.ts` lists every spread into a call; `exit()` and `exit(undefined)` stay apart. a23725fad9c9aea9e read and approved it; left-threads, spread-calls and helper-watch-copy 40 of 40.
+- **Open:** how many of the 25 constants stay is not known. The rule about signals (T-P6-521 B) is not written yet, and with the rule of today any `process.kill` counts as code. obj-O1 (a4acaf9379d5cf3d7) runs the landed code as a row when the rule stands.

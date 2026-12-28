@@ -110,3 +110,7 @@ Another set of 34 files, small process: wall 163 and 131 s, processor 354 and 32
 - **Seen by me:** a worker that ends by SIGKILL, abort, `execve` or an exit with 0 makes vitest exit with 1, with an entry in the error record, and the ratchet is red, also beside an ordinary failing test. An exit listener ran at the end of a thread no more than it does at SIGTERM.
 - **Run by me as processes:** 43 files about depth, signals and environment, 3,037 of 3,039 rows green, the two red ones being the depth row; 59 files that gate 2 brought or changed, 1,543 of 1,544, the red one being the row repaired above, 14 of 14 since; test-record, test-reuse, vitest-projects, gates-on-the-repository and left-threads on the rebased head; tsc 0.
 - **Not run by anybody:** the whole suite as processes. Main's full check is that run. It has to show the files and rows of `vitest list` for its commit, and its highest memory against 40 GiB; about 20 GiB at 8 workers is computed, not measured.
+
+### 2026-12-29 · obj-O2 · landed
+- In main be8d0de0d, all 33 checks of the joint gate green, so each suite of the gate has now run with processes, one suite at a time: cli 1,313 s, translate 1,941 s, front (first part) 916 s, script tests 738 s, with other work on the machine.
+- **Still owed by main's full check**: the whole suite in one run; its files and rows against `vitest list`; its highest memory against 40 GiB; the time of the drt-primitive-unions tests.

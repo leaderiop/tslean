@@ -71,3 +71,6 @@ A change under `scripts/` names its own tests, by a command and not by the autho
 - **After the landing**: the sentence in PROTOCOL §7, by obj-O2, with `tests/check-plan.test.ts` before and after.
 - **After `done`, two rows of `DATA_READERS`:** `verify-shipped-build` and `report-size` came to main without one, and `gate-readers` was red over them in the joint gate. a16a6959638695214 wrote the text (5d2573623 of T-P6-494); obj-O3-rev-409 took it over here, so that the four tasks land without T-P6-494.
 - a091-successor (a23725fad9c9aea9e) agreed to it at 01ab56e3e by reading; the task stays `done`.
+
+### 2026-12-29 · obj-O2 · landed, and the sentence in PROTOCOL §7
+- Landed in main 4739af8a8. PROTOCOL §7 names `node scripts/affected-tests.mjs --run` in the pre-review gate, for changed files under `scripts/`, `tests/` or a package's `test/support/`; a script that no test names is said in the handoff. `tests/check-plan.test.ts`: 269 of 269 before and after.
