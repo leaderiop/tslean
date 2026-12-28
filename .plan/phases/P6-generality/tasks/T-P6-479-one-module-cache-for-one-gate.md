@@ -3,7 +3,7 @@ id: T-P6-479
 title: "Each test file that runs alone translates the same modules to JavaScript again; one gate does it once"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T09:49Z
 size: M
@@ -84,3 +84,11 @@ A cache kept BETWEEN runs is decided against (OBJECTIVES, O3): it answered from 
 - **One expectation changed with it:** a command that ended by itself with 0 and was interrupted while its output was held open gives 128 now, and gave 0 before the join (`tests/test-reuse.test.ts`).
 - **Many processes:** they do not write the shared modules. One process makes all of them before the first run starts, and the folder is read-only after that. Two new rows: three runs at the same moment see the same whole entries and cannot write there (red with the folder left open), and an entry that breaks off is translated again or is an error.
 - **Runs** on 8f8f47848 with these commits, each file alone: ten files on 16ab292e1, `test-reuse.test.ts` (67) on d3660625e, all green. Then moved onto main be8d0de0d and later, every commit "="; there types are green, and `gate-readers`, `gate-table`, `vitest-projects` and `affected-tests` (82).
+
+### 2026-12-28T23:09Z · obj-O1-a091 · review → done
+- **Read at 0f9c4d8eb**, the join with T-P6-564 on 19971cda7. I had read a7757afaa before; the range-diff against it has 11 of 14 commits equal, and the other three differ in `finished` and `runAlone` only.
+- **The join keeps both rules:** interrupted or at its limit is never green, also when the command had ended by itself; a command that Node has collected is not signalled; the answer comes at most 5 s after the end of the tree, whoever holds the output open. Status 128 in place of 0 in the row of `tests/test-reuse.test.ts` is the stricter of the two and right: nobody has the whole output.
+- **The conflict with T-P6-519 is right:** the list of a run follows an `import("x")` only to what that run opened, and it opens the text of each shared module it takes. `opened: null` for a log that is not whole follows every import, and such a run has no key.
+- **One doubt, refuted by a try on a7757afaa:** the target of an `import("x")` inside a shared module is on the list of a run that does not load it, with the shared modules and without; after its removal none of three files was reused, and only the one that loads it was red. The probe is not committed.
+- **Run by me:** that probe only. The counts are the author's; the eleven files ran on 8f8f47848 with these commits and not again after the move onto main.
+- **Open, not a condition:** the second new row (an entry that breaks off) was not seen red with a planted fault; the processor seconds of a gate before and after; the cause of the one red of 13:44.
