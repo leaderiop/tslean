@@ -117,6 +117,7 @@ Cases:
 - T-P6-477 — a small program of a test does not pay for the check of the library, nor for a checker of its own
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
+- T-P6-480 — a changed golden or other data file asks for the checks that read it, not for all of them
 - T-P6-443 — one gate judges several approved branches together and lands them
 - T-P6-471 — branches that stand on each other land together; the gate does not run for a part of them
 - T-P6-439 — the rows of the fixtures that deviate from their origin have a file of their own
