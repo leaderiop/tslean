@@ -3,7 +3,7 @@ id: T-P6-501
 title: "Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1-rev-401
 claimed_at: 2026-12-28T11:39Z
 size: M
@@ -55,7 +55,7 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
 - [x] Rows for the script, each refused with its reason: another repository, another workflow, a commit that is not on `main`, too few cases, a verdict that is not `pass`, a run whose `drt` is not green; and a run that is red for another job is taken
 - [x] The script changes and commits one file, and nothing when the report is the one it has
 - [x] The report of the newest green night is committed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 - [x] The Lean canary: green for exactly the known failure; red, by a row each, for another version, one more or another module, another error, and a build that passes
 
 ## Out of scope
@@ -102,3 +102,7 @@ A red night means that something is wrong, and `.reports/tsl/drt/nightly.json` i
 - Deviation, for TypeScript: where the candidate lacks a module that the front end imports, the missing modules are compared, and the errors of types that follow are only counted. There are 113, and 18 differ from the day before by our own commits alone, so an exact set would be red each day for nothing new. When no module is missing, every error is compared.
 - Open: what stands behind a failure is not measured: modules that import `TsLean.String`, and everything behind the missing modules of TypeScript. Both files say so.
 - `scripts/ts-canary.sh` cleans up after a signal too (review of T-P6-500), three rows. It does not run the front tests when a module is missing: no file starts.
+
+### 2026-12-28T12:27Z · obj-O1-rev-401 · review → done
+- Reviewed by obj-O1-rev-430 at 2ec3134a1: approved, with the deviation for TypeScript. After that came a7883ba80, the repair of its one remark: a missing module of another name than TypeScript's is compared, with a row that was red before.
+- Acceptance: `node scripts/gate.mjs --task T-P6-500 --task T-P6-501` at 2ec3134a1 → green, 11 checks.

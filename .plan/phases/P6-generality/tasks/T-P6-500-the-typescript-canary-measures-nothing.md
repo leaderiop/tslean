@@ -3,7 +3,7 @@ id: T-P6-500
 title: "The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1-rev-401
 claimed_at: 2026-12-28T11:39Z
 size: S
@@ -39,7 +39,7 @@ ccr: null
 ## Acceptance criteria
 - [x] Rows for one version, for several, for an order that is not the order of the text (7.9.0 and 7.10.0), and for no answer; those for several are red before
 - [x] The result for 7.1.2 stands in the handoff
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The upgrade to 7.1.2.
@@ -53,3 +53,7 @@ ccr: null
 - The canary on 7.1.2, run whole: exit 1. Shape: broken, `typescript/unstable/*` no longer exists. Behaviour: broken for the same reason. What lies behind that was measured in a trial and goes into the task for the move to 7.1.2.
 - Probes: none by machine (D-21).
 - Open: the job `ts-canary` is now red for a true reason, every night until the move.
+
+### 2026-12-28T12:27Z · obj-O1-rev-401 · review → done
+- Reviewed by obj-O1-rev-430 at 07091234e: approved. The commits were rebased since and are equal by range-diff. The trap for signals, its one remark, is in T-P6-501.
+- It lands on one branch with T-P6-501, `tsl/T-P6-501-nightly-report`. The open point above, a job that is red each night until the move, is closed there by the known failure that names T-P6-505.
