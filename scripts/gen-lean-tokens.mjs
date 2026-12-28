@@ -2,7 +2,9 @@
 // T-P2-46: the identifier-like tokens of the pinned Lean toolchain, dumped
 // from the real token table (`Lean.Parser.getTokenTable`) in the environment
 // the emitted corpus is elaborated in (`TsLean`, `TsLean.Value`, the corpus
-// externals and shapes, with `open TsLean` active), written to
+// externals and shapes, with `open TsLean` active) and in that of a proof that
+// says `import Lean` besides, which has more tokens: a generated name must be
+// readable in both. Written to
 // `packages/translate/src/lean-tokens.ts`. `--check` fails when the committed
 // table differs from the toolchain's. Deterministic: the tokens are sorted by
 // UTF-16 code units and the file carries no timestamp.
@@ -36,6 +38,7 @@ function dump() {
   const dir = mkdtempSync(join(tmpdir(), "lean-tokens-"))
   const out = join(dir, "tokens.txt")
   const text = [
+    "import Lean",
     "import TsLean",
     "import TsLean.Value",
     "import TsLeanCorpus.External",
