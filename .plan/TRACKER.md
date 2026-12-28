@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 195 |
-| `claimed` | 31 |
+| `claimed` | 29 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 15 |
-| `done` | 740 |
+| `review` | 13 |
+| `done` | 744 |
 | `dropped` | 24 |
 | **total** | **1020** |
 
@@ -897,9 +897,9 @@ Sizes: S = 456, M = 411, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-421](phases/P6-generality/tasks/T-P6-421-an-object-without-a-prototype.md) | `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so | front | L | ★ | T-P6-412, T-P6-423, T-P6-440 |  | `done` | obj-O9 |
 | [T-P6-422](phases/P6-generality/tasks/T-P6-422-the-oracle-is-linked-in-one-move.md) | Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all | process | S |  | T-P6-415 |  | `done` | obj-O3-375 |
 | [T-P6-423](phases/P6-generality/tasks/T-P6-423-group-by-has-no-prototype.md) | `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false` | front | M | ★ | — |  | `done` | obj-O9 |
-| [T-P6-424](phases/P6-generality/tasks/T-P6-424-the-audited-library-is-not-replayed-again.md) | One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited and the theorems are read in one Lean run, with one replay | process | M |  | T-P6-419, T-P6-465 |  | `review` | obj-O2 |
+| [T-P6-424](phases/P6-generality/tasks/T-P6-424-the-audited-library-is-not-replayed-again.md) | One `ts-lean verify` replays the same declarations through the kernel up to three times: the libraries are audited and the theorems are read in one Lean run, with one replay | process | M |  | T-P6-419, T-P6-465 |  | `done` | obj-O2 |
 | [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `done` | obj-O1 |
-| [T-P6-426](phases/P6-generality/tasks/T-P6-426-operand-of-a-spread.md) | The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512 | front | M |  | T-P6-334, T-P6-396 |  | `claimed` | obj-O5 |
+| [T-P6-426](phases/P6-generality/tasks/T-P6-426-operand-of-a-spread.md) | The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512 | front | M |  | T-P6-334, T-P6-396 |  | `done` | obj-O5 |
 | [T-P6-427](phases/P6-generality/tasks/T-P6-427-one-printer-for-node-and-lean.md) | Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure | translate | L | ★ | — |  | `claimed` | obj-O2 |
 | [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `claimed` | obj-O2 |
 | [T-P6-429](phases/P6-generality/tasks/T-P6-429-where-the-model-stops.md) | `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told | evidence | L | ★ | T-P6-411 |  | `done` | obj-O9 |
@@ -938,7 +938,7 @@ Sizes: S = 456, M = 411, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-462](phases/P6-generality/tasks/T-P6-462-literal-at-a-union.md) | An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program | front | S |  | T-P6-438 |  | `done` | obj-O5 |
 | [T-P6-463](phases/P6-generality/tasks/T-P6-463-names-in-the-solvers-model.md) | `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug | smt | S |  | T-P6-448 |  | `review` | obj-O7 |
 | [T-P6-464](phases/P6-generality/tasks/T-P6-464-a-defect-refuses-one-declaration.md) | A defect of the translator in one declaration ends the run for the whole program | translate | M |  | T-P6-462, T-P6-459 |  | `claimed` | obj-O5 |
-| [T-P6-465](phases/P6-generality/tasks/T-P6-465-no-code-of-a-library-in-the-process-we-believe.md) | A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe | process | L | ★ | T-P6-429, T-P6-454 |  | `review` | obj-O2 |
+| [T-P6-465](phases/P6-generality/tasks/T-P6-465-no-code-of-a-library-in-the-process-we-believe.md) | A proof library can make `verify` report `Prf.fermat : False` as PROVEN: its syntax is active while Lean reads our own program, and replaces the lines we believe | process | L | ★ | T-P6-429, T-P6-454 |  | `done` | obj-O2 |
 | [T-P6-466](phases/P6-generality/tasks/T-P6-466-a-class-is-state-too.md) | A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2` | front | S | ★ | T-P6-441, T-P6-455, T-P6-457 |  | `done` | obj-O1 |
 | [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `claimed` | obj-O1 |
 | [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `review` | obj-O1 |
@@ -962,7 +962,7 @@ Sizes: S = 456, M = 411, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | The calls without a limit in the 27 test files that no open branch changes | process | M |  | T-P6-483 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `todo` | — |
 | [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `claimed` | obj-O1-rev-262 |
-| [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `claimed` | obj-O6 |
+| [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-490](phases/P6-generality/tasks/T-P6-490-a-changed-built-in.md) | A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original | front | M | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-491](phases/P6-generality/tasks/T-P6-491-the-configuration-of-a-package-is-code.md) | The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off | process | M | ★ | T-P6-472 |  | `todo` | — |
 | [T-P6-492](phases/P6-generality/tasks/T-P6-492-the-order-of-an-intersection.md) | With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted) | front | S |  | T-P6-488 |  | `todo` | — |

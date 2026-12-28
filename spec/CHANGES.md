@@ -9,6 +9,10 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.483 | 2026-12-28 | [CCR-EL-489](changes/CCR-EL-489.md) | T-P6-489 | components/005-tsir-v0 | |
+| 1.482 | 2026-12-27 | [CCR-EL-463](changes/CCR-EL-463.md) | T-P6-426 | components/007-ownership-tier1 | |
+| 1.481 | 2026-12-28 | [CCR-EL-488](changes/CCR-EL-488.md) | T-P6-424 | components/013-tsl-report | |
+| 1.480 | 2026-12-28 | [CCR-EL-492](changes/CCR-EL-492.md) | T-P6-465 | components/013-tsl-report | |
 | 1.479 | 2026-12-28 | [CCR-EL-461](changes/CCR-EL-461.md) | T-P6-419 | components/013-tsl-report, process/definitions-of-done | |
 | 1.478 | 2026-12-27 | [CCR-EL-457](changes/CCR-EL-457.md) | T-P6-415 | process/definitions-of-done | |
 | 1.477 | 2026-12-28 | [CCR-EL-487](changes/CCR-EL-487.md) | T-P6-462 | components/008-tsl-diagnostics, components/016-construct-coverage | |
