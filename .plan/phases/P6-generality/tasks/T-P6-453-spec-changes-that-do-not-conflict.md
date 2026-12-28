@@ -16,7 +16,6 @@ touches:
   - ".plan/PROTOCOL.md"
   - "features/README.md"
   - "fixtures/README.md"
-  - "fixtures/provenance/**"
   - "scripts/check-plan.mjs"
   - "scripts/check-steps/10-plan-lint.mjs"
   - "scripts/g2-pack.mjs"
@@ -64,6 +63,7 @@ touches:
   - "spec/urs.md"
   - "tests/check-plan.test.ts"
   - "tests/gate.test.ts"
+  - "tests/support/gate-world.ts"
   - "tests/spec-changes.test.ts"
   - "tests/with-main-lock.test.ts"
   - "vitest.config.ts"
@@ -156,7 +156,7 @@ Directly after today's landing (heads before 14:00, merge about 16:10), before t
 
 ## Decisions and design as built (2026-12-28)
 
-- Two moves. `spec/` first; the fixtures after T-P6-439, because `ts-lean verify` reads "Deviates from" in `fixtures/README.md`. The fixture move
+- Two moves. `spec/` first, in this task; the fixtures are T-P6-456, after T-P6-439, because `ts-lean verify` reads "Deviates from" in `fixtures/README.md`. The fixture move
   compares the verify reports and the censuses of all projects before and after, byte for byte, besides the text of the rows.
 - The landing makes the table (`scripts/gate.mjs --merge`, in the commit of the trackers), and the check holds it: one row for each file, no row
   without a file, rows never change or move. The one change a row may have is the mark that its change was taken back.
