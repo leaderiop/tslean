@@ -3,23 +3,29 @@ id: T-P6-563
 title: "What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-a091
+claimed_at: 2026-12-28T20:33Z
 size: S
 priority: critical-path
 depends_on: [T-P6-546]
 human_gate: null
 touches:
+  - "packages/front/src/script-files.ts"
   - "packages/front/src/project.ts"
+  - "packages/front/src/tsapi.ts"
   - "packages/front/src/diagnostics.ts"
   - "packages/front/test/script-files.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/subset/002-supported-subset-v1.md"
+  - "spec/changes/CCR-EL-563.md"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-563
 ---
 
 # T-P6-563 — A script file has no globals for Node
