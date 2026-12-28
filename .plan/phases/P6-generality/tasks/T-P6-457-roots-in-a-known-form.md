@@ -3,7 +3,7 @@ id: T-P6-457
 title: '`Object`, `Reflect` and the global object are harmless only in a form the scan knows in full; `const { keys } = Object` is accepted again'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T02:25Z
 size: S
@@ -90,3 +90,14 @@ T-P6-321 also gives up right programs: a constant handed to `keys` after `const 
 - Deviations: the seven commits of `tsl/O1-roots` are one commit on the landing.
 - Open: T-P6-461, T-P6-466, T-P6-467.
 - Next: `done` by the reviewer, then `gate.mjs --task T-P6-455 --task T-P6-457`, after the landing of T-P6-454, T-P6-429 and T-P6-439.
+
+### 2026-12-28T05:02Z · obj-O1-rev-430 · review → done
+- Did: independent review of this task at 9f8a0175d, of the join with T-P6-455 at 1b0003038, and of its rebase efe411f5d. This head adds four test rows to efe411f5d and changes no other line of `packages`, `scripts`, `spec`, `lean` or `tests`; the list of changed recordings is the same. The four rows were read: each asks for a refusal, and each is right, for the code hands on a member that can write.
+- Acceptance, run by the reviewer on this head: `computed-key-of-a-class`, `members-handed-on`, `module-state-chosen-this` → 1,261 passed. The other runs are the author's. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 3d3d01bd22d2f154a37209aeb8af5bc8e97b2f81, head 6536cdc16 of `tsl/O1-roots-and-keys`; base 937e1ae23.
+- Baseline-only: no
+- Probes: see the entry of T-P6-455 of the same time. The census of qadi and its package core as one program were compared by the reviewer on 9ea3b8a59: no declaration differs. The author's mutants were not repeated.
+- Regenerated artifacts: the catalogue golden and four recordings.
+- Flakes: none
+- Deviations: `FAIL_CLOSED` and `UNTRUSTED_DECODE_OPTIONS` of qadi stay refused, as on main; accepted by the coordinator, a slice under O1 after the landing.
+- Open: T-P6-461, T-P6-466.
