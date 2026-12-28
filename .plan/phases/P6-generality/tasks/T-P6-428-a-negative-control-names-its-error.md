@@ -23,6 +23,7 @@ touches:
   - "tests/differential/for-of-head.differential.test.ts"
   - "tests/stryker-lean-skip.test.ts"
   - "vitest.config.ts"
+  - "spec/changes/CCR-EL-473.md"
 kpis: []
 adrs: []
 evidence: []
