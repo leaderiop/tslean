@@ -189,7 +189,7 @@ describe("reifyArgs", () => {
 
   it("never defaults a parameter that is present with an undecodable value", () => {
     const fn = scalarFn([{ name: "x", type: NUM }])
-    expect(() => reifyArgs("(define-fun |v:l:input.ts_f_x| () JsNum\n  (jsWeird 1))", fn)).toThrow(EncoderBug)
+    expect(() => reifyArgs("(define-fun |v:l:input.ts_f_x| () JsNum\n  (seq.unit jsNaN))", fn)).toThrow(EncoderBug)
   })
 
   it("accepts an unsafe integer binary64 represents and refuses one it does not", () => {
@@ -360,7 +360,7 @@ describe("replayCounterexample", () => {
   it("records reification failure as an unconfirmed encoder bug", async () => {
     const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
-    const badModel = "(define-fun |v:l:index.ts_dec_x| () JsNum\n  (jsWeird 1))"
+    const badModel = "(define-fun |v:l:index.ts_dec_x| () JsNum\n  (seq.unit jsNaN))"
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("encoder bug")

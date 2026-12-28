@@ -30,8 +30,9 @@ export class EncoderBug extends Error {
   }
 }
 
-/** An input that replay does not make, because its values are too many (T-P6-448). The model is right as far as anyone knows. */
-class InputTooLarge extends Error {}
+/** Replay has no input for the model: its values are too many (T-P6-448), or it is written in a form that nothing here reads (T-P6-463). The
+ * model is right as far as anyone knows, so this is no fault of the encoder. */
+class NotReplayed extends Error {}
 
 export interface ModelEntry {
   readonly name: string
@@ -41,7 +42,9 @@ export interface ModelEntry {
 
 /** Parse the z3-solver model text (`(define-fun <name> () <Sort>\n
  *   <value>)` per binding) into entries. Structural, no evaluation; sorts
- * and values may be balanced S-expressions ((Seq Int), seq.++ chains). */
+ * and values may be balanced S-expressions ((Seq Int), seq.++ chains). A
+ * value is given without the names Z3 has for parts it uses twice
+ * ({@link withoutLets}), so whoever reads one meets values only. */
 export function parseModel(model: string): readonly ModelEntry[] {
   const entries: ModelEntry[] = []
   // A name is a quoted symbol `|…|` (any character but `|` and `\`) or a
@@ -52,10 +55,95 @@ export function parseModel(model: string): readonly ModelEntry[] {
     if (m === null) break
     const sort = readSexpr(model, m.index + m[0].length)
     const value = readSexpr(model, sort.end)
-    entries.push({ name: m[1]!, sort: sort.text, value: value.text })
+    entries.push({ name: m[1]!, sort: sort.text, value: withoutLets(value.text) })
     pattern.lastIndex = value.end
   }
   return entries
+}
+
+/** The longest text a value may have once every `let` is resolved. Each `let` can double it, so a short model can stand for a value that fits
+ * in no memory. */
+const VALUE_TEXT_LIMIT = 10_000_000
+
+/** A list that is being read, and what it is a part of. */
+interface OpenList {
+  readonly k: "term" | "let" | "bindings" | "binding"
+  /** Its parts so far. */
+  text: string
+  parts: number
+  /** Of `let`: what its names stood for outside of it. Of `bindings`: what they stand for inside. */
+  readonly names: (readonly [name: string, value: string | undefined])[]
+  /** Of `binding`: the name. */
+  name: string
+}
+
+/** `value` with each name of a `let` replaced by what it stands for. Z3 prints a part it uses more than once under a name, `(let ((a!1 …)) …)`,
+ * in a value of any sort and at any place of it. The bindings of one `let` do not see each other, and an inner name hides an outer one.
+ * A value over {@link VALUE_TEXT_LIMIT} keeps its text, and whoever reads it says so ({@link misfit}). */
+export function withoutLets(value: string): string {
+  if (!/\(\s*let[\s(]/.test(value)) return value
+  const names = new Map<string, string>()
+  const open: OpenList[] = []
+  let whole = ""
+  // A finished part goes to the list it is in. `+=` shares the text, so a name that is used often costs its length nowhere.
+  const add = (text: string): boolean => {
+    const into = open.at(-1)
+    if (into === undefined) whole = text
+    else if (into.k === "let") {
+      // `let` itself and its bindings leave nothing: the last part is the value.
+      into.text = text
+      into.parts += 1
+    } else {
+      into.text += into.parts === 0 ? text : ` ${text}`
+      into.parts += 1
+    }
+    return (into?.text.length ?? 0) <= VALUE_TEXT_LIMIT
+  }
+  for (const [token] of value.matchAll(/[()]|"(?:[^"\\]|\\[^])*"|\|[^|]*\||[^\s()"|]+/g)) {
+    const into = open.at(-1)
+    if (token === "(") {
+      const k = into?.k === "let" && into.parts === 0 ? "bindings" : into?.k === "bindings" ? "binding" : "term"
+      open.push({ k, text: "", parts: 0, names: [], name: "" })
+    } else if (token !== ")") {
+      if (into?.k === "term" && token === "let") open[open.length - 1] = { ...into, k: "let" }
+      else if (into?.k === "binding" && into.name === "") into.name = canonicalSymbol(token)
+      else if (!add(names.get(canonicalSymbol(token)) ?? token)) return value
+    } else {
+      const done = open.pop()
+      const outer = open.at(-1)
+      if (done === undefined) return value
+      if (done.k === "binding") outer!.names.push([done.name, done.text])
+      else if (done.k === "bindings") {
+        for (const [name, inside] of done.names) {
+          outer!.names.push([name, names.get(name)])
+          names.set(name, inside!)
+        }
+        outer!.parts = 1
+      } else {
+        for (const [name, outside] of done.names) outside === undefined ? names.delete(name) : names.set(name, outside)
+        if (!add(done.k === "let" ? done.text : `(${done.text})`)) return value
+      }
+    }
+  }
+  return whole
+}
+
+/** The forms a value is written in, by the head of the list. Z3 has more, for values this encoder has no sort for (`(store …)`,
+ * `((as const …) …)`, `(_ as-array …)`). */
+const VALUE_FORMS = /^\(\s*(?:(?:jsInt|jsFrac|-|\/|seq\.unit|seq\.\+\+|Seq)(?=[\s(])|as\s+seq\.empty\s|_\s+(?:bv\d+|BitVec)\s|\|mk:)/
+
+/** The part of a value that a message quotes; the evidence has the whole model beside it. */
+const quoted = (value: string): string => (value.length <= 200 ? value : `${value.slice(0, 200)}… (${value.length} characters)`)
+
+/** Why `value` is not what is looked for. One written in a form that is read, and yet of another sort, left the encoded domain: an encoder
+ * bug. One in a form that nothing here reads says nothing about the encoder. */
+function misfit(what: string, value: string, says: string): Error {
+  for (const { index } of value.matchAll(/\(/g)) {
+    const at = value.slice(index, index + 80)
+    if (/^\(\s*let[\s(]/.test(at)) return new NotReplayed(`${what}: the solver's value has more than ${VALUE_TEXT_LIMIT} characters when it is written out, and replay makes none that large`)
+    if (!VALUE_FORMS.test(at)) return new NotReplayed(`${what}: ts-lean cannot read this form of a value in the solver's model: ${quoted(readSexpr(value, index).text)}`)
+  }
+  return new EncoderBug(`${what}: ${says}`)
 }
 
 /** Read one balanced S-expression (or atom) starting at `start`. */
@@ -145,10 +233,10 @@ function recordItems(value: string, record: RecordTypeDecl, what: string): reado
   const isCtor = (atom: string): boolean => sameSymbol(atom, ctor)
   if (!t.startsWith("(")) {
     if (record.fields.length === 0 && isCtor(t)) return []
-    throw new EncoderBug(`${what}: model value ${value} is not a ${record.name} record`)
+    throw misfit(what, value, `model value ${quoted(value)} is not a ${record.name} record`)
   }
   const head = readSexpr(t, 1)
-  if (!isCtor(head.text)) throw new EncoderBug(`${what}: model value ${value} is not a ${record.name} record`)
+  if (!isCtor(head.text)) throw misfit(what, value, `model value ${quoted(value)} is not a ${record.name} record`)
   const items: string[] = []
   let i = head.end
   while (true) {
@@ -158,7 +246,7 @@ function recordItems(value: string, record: RecordTypeDecl, what: string): reado
     i = part.end
   }
   if (items.length !== record.fields.length) {
-    throw new EncoderBug(`${what}: model record ${value} has ${items.length} fields, ${record.name} declares ${record.fields.length}`)
+    throw new EncoderBug(`${what}: model record ${quoted(value)} has ${items.length} fields, ${record.name} declares ${record.fields.length}`)
   }
   return items
 }
@@ -190,7 +278,7 @@ function decodeNum(rawValue: string, what: string, state: DecodeState): number {
   }
   if (/^\(jsFrac\s/.test(t)) {
     const real = fractionValue(t)
-    if (real === undefined) throw new EncoderBug(`${what}: model fraction ${rawValue} has no rational value`)
+    if (real === undefined) throw misfit(what, rawValue, `model fraction ${quoted(rawValue)} has no rational value`)
     const key = `${real.p}/${real.q}`
     let value = state.fractions.get(key)
     if (value === undefined) {
@@ -210,7 +298,7 @@ function decodeNum(rawValue: string, what: string, state: DecodeState): number {
     }
     return value
   }
-  throw new EncoderBug(`${what}: model assigned ${rawValue}, which is not a JsNum value, to a num input`)
+  throw misfit(what, rawValue, `model assigned ${quoted(rawValue)}, which is not a JsNum value, to a num input`)
 }
 
 /** The exact value of a model fraction `(jsFrac k f)` (T-PS-17: its floor k
@@ -288,7 +376,7 @@ export function rationalToNumber(p: bigint, q: bigint): number {
 function decodeBool(value: string, what: string): boolean {
   if (value === "true") return true
   if (value === "false") return false
-  throw new EncoderBug(`${what}: model assigned ${value} to a bool input`)
+  throw misfit(what, value, `model assigned ${quoted(value)} to a bool input`)
 }
 
 /** The elements of a model sequence: `(as seq.empty …)`, `(seq.unit x)` or
@@ -297,7 +385,7 @@ function sequenceItems(value: string, what: string): readonly string[] {
   const t = value.trim()
   if (t.startsWith("(as seq.empty")) return []
   if (t.startsWith("(seq.unit ")) return [t.slice("(seq.unit ".length, -1).trim()]
-  if (!t.startsWith("(seq.++ ")) throw new EncoderBug(`${what}: model value ${value} is not a sequence`)
+  if (!t.startsWith("(seq.++ ")) throw misfit(what, value, `model value ${quoted(value)} is not a sequence`)
   const items: string[] = []
   let i = "(seq.++ ".length
   while (i < t.length - 1) {
@@ -314,7 +402,7 @@ function decodeCodeUnit(value: string, what: string): number {
   if (hex !== null) return Number.parseInt(hex[1]!, 16)
   const bv = /^\(_ bv(\d+) 16\)$/.exec(value)
   if (bv !== null) return Number(bv[1])
-  throw new EncoderBug(`${what}: model assigned ${value} as a UTF-16 code unit`)
+  throw misfit(what, value, `model assigned ${quoted(value)} as a UTF-16 code unit`)
 }
 
 function decodeString(value: string, what: string): string {
@@ -360,7 +448,7 @@ const DEFAULT_VALUE_LIMIT = 100_000
 /** The deterministic default of an unconstrained parameter's type. Throws for one of more than {@link DEFAULT_VALUE_LIMIT} values, so the
  * counterexample stays unconfirmed, with this reason. */
 function defaultOf(type: TsirType, what: string, types: ModuleDecls, made = { values: 0 }): unknown {
-  if (++made.values > DEFAULT_VALUE_LIMIT) throw new InputTooLarge(`${what.split(".")[0]!}: a value of its type has more than ${DEFAULT_VALUE_LIMIT} parts, and replay makes none that large`)
+  if (++made.values > DEFAULT_VALUE_LIMIT) throw new NotReplayed(`${what.split(".")[0]!}: a value of its type has more than ${DEFAULT_VALUE_LIMIT} parts, and replay makes none that large`)
   switch (type.k) {
     case "num": return 0
     case "bigint": return 0n
@@ -413,7 +501,7 @@ function decodeModelValue(value: string, type: TsirType, what: string, state: De
     case "num": return decodeNum(value, what, state)
     case "bigint": {
       const digits = stripInt(/^\(jsInt\s+(.+)\)$/.exec(value.trim())?.[1] ?? value)
-      if (digits === undefined) throw new EncoderBug(`${what}: model assigned ${value} to a bigint input`)
+      if (digits === undefined) throw misfit(what, value, `model assigned ${quoted(value)} to a bigint input`)
       return BigInt(digits)
     }
     case "bool": return decodeBool(value, what)
@@ -816,7 +904,7 @@ async function replayOnce(
     inputs = reifyInputs(cex.model, fn, fractionSet, tsir)
   } catch (error) {
     const evidence = unconfirmed(cex, error instanceof Error ? error.message : String(error))
-    return { kind: "unconfirmed", evidence: error instanceof InputTooLarge ? { ...evidence, reason: `not replayed: ${error.message}` } : evidence }
+    return { kind: "unconfirmed", evidence: error instanceof NotReplayed ? { ...evidence, reason: `not replayed: ${error.message}` } : evidence }
   }
   const { args } = inputs
   const recorded = { defaulted: inputs.defaulted, fractions: inputs.fractions }

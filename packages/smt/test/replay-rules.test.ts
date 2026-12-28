@@ -131,7 +131,7 @@ describe("the TS side of replay (D-06 Decision 8)", () => {
     }
     it("a replay that never ran (an undecodable model, a missing function) is `failed`, never a status that could confirm", async () => {
       const target = scriptedTarget([])
-      const bad = await replayCounterexample(MODULE_PATH, dec, "dec", { model: "(define-fun |v:l:x| () JsNum\n  (jsWeird 1))", depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
+      const bad = await replayCounterexample(MODULE_PATH, dec, "dec", { model: "(define-fun |v:l:x| () JsNum\n  (seq.unit jsNaN))", depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
       expect(bad.replay.status).toBe("failed")
       expect(bad.lean).toEqual({ k: "skipped", reason: "the replay did not run" })
     })
@@ -218,7 +218,7 @@ describe("the TS side of replay (D-06 Decision 8)", () => {
 
     it("a model that does not reify, a missing function and a missing ensures are never replayed", async () => {
       const target = scriptedTarget([])
-      const bad = await replayCounterexample(MODULE_PATH, dec, "dec", { model: "(define-fun |v:l:x| () JsNum\n  (jsWeird 1))", depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
+      const bad = await replayCounterexample(MODULE_PATH, dec, "dec", { model: "(define-fun |v:l:x| () JsNum\n  (seq.unit jsNaN))", depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
       expect(bad.confirmed).toBe(false)
       expect(bad.reason).toContain("not a JsNum value")
       const missing = await replayCounterexample(MODULE_PATH, dec, "nope", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })

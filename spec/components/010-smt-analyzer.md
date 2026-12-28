@@ -262,7 +262,13 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   the literal, `[]`) and is recorded in the evidence's `defaulted`. A
   parameter the model binds to a value its type cannot hold (a JsNum that
   is not one, `jsNaN` for the literal type `1`, an integer no binary64
-  value represents) is an encoder bug, never defaulted. `jsInt n` (also
+  value represents) is an encoder bug, never defaulted. Z3 prints a part it
+  uses more than once under a name, `(let ((a!1 …)) …)`: every value is read
+  with its names resolved, whatever its sort (T-P6-463). One of more than
+  10,000,000 characters then, or in a form that is none of those below
+  (`(ite …)`, `(_ as-array …)`), says nothing about the encoder: the
+  counterexample stays unconfirmed, and its reason begins with `not
+  replayed` and quotes the form. `jsInt n` (also
   `(- n)`) decodes to the number `n`, `jsNaN`/`jsPosInf`/`jsNegInf` to
   `NaN`/`Infinity`/`-Infinity`, strings from their UTF-16 unit sequences,
   arrays element by element, and a record `(mk:R v1 … vn)` to a plain
@@ -428,7 +434,8 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   re-solve means only that no other class exists: the answer stays
   unconfirmed, never BOUNDED. An exact counterexample is never re-solved.
 - **Unconfirmed** answers carry their reason: an exact counterexample
-  (§6) that execution does not confirm is an encoder bug; a havoc one may
+  (§6) that execution does not confirm is an encoder bug, unless it was `not
+  replayed` (above); a havoc one may
   be an over-approximation artifact. An `outside` or `failed` run is
   neither: its reason is the target's (above), and the block-and-re-solve
   rounds continue past it like past any other unconfirmed attempt.
