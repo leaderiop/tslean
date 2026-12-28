@@ -3,7 +3,7 @@ id: T-P6-570
 title: "Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-a091
 claimed_at: 2026-12-28T21:55Z
 size: M
@@ -48,11 +48,33 @@ No published figure of the 703 programs is known to be touched; count it, see be
 - `scripts/compare-outputs.mjs`, qadi, tempo, zod and our own packages before and after, each change with its cause; the front end's time on `packages/cli`, which then always has the greater number of files.
 
 ## Acceptance criteria
-- [ ] Ten runs over `packages/cli` give the same outcomes, byte for byte, and a row holds a small project where a file is reached both ways.
-- [ ] The small program above is refused.
-- [ ] Each changed recording, golden and census number has a cause.
-- [ ] Hand-applied mutants of each new branch are killed.
+- [x] Ten runs over `packages/cli` give the same outcomes, byte for byte, and a row holds a small project where a file is reached both ways.
+- [x] The small program above is refused.
+- [x] Each changed recording, golden and census number has a cause.
+- [x] Hand-applied mutants of each new branch are killed.
 - [ ] Step 89 green for both libraries.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-28T23:53Z · obj-O1-a091 · claimed → review
+- **Ready at `34a7fe4f5`** on `tsl/O1-files-of-the-program`, two commits on `51c8ed2cf` (T-P6-546 and T-P6-563, so it lands after them). Reviewer: a7fb9eca0ca867727.
+- **What decides now:** `ownFiles` in `project.ts`, for `withProject` and `uncheckedJavaScriptErrors`: a file belongs unless its real path has a `node_modules` below the root, it is TypeScript's library, or it is a declaration file outside the root. What the `tsconfig.json` names always belongs. TypeScript's mark is asked nowhere else.
+- **Decisions to look at:**
+  1. Type errors of a linked package count (`TSL-E001`), and its JavaScript file with `// @ts-check` is read.
+  2. Sources of a linked package outside the root: `TSL-E005`. Before, they were left out without a word.
+  3. A declaration file outside the root is a package's, reached by a name or by a path. By a path it was `TSL-E005`; its types can be used now, uses of its values are refused.
+  4. A real (not linked) file in `node_modules` that is reached by a relative path was the project's and is foreign now.
+- **Same answer each time:** `packages/cli` of one unchanged tree, old code: 5 runs, 4 results (2,509 to 4,051 declarations; 6 outcomes change). New code: 10 runs, 1 result (7,622 declarations, 1,083 extracted).
+- **Which others were unstable:** none of the fixtures and libraries, tempo and zod among them.
+  - TypeScript alone, 704 programs, 6 openings each with 1 to all processors: no mark changes.
+  - The new front end, 703 programs, 3 runs each (`shared-types` 4): one result each.
+  - qadi, 84 configurations: the mark changes in 49, only for files in `node_modules`; the front end over 13 of its projects, 3 runs each, old and new: one result, the same.
+  - Our own: `packages/cli` only. `front`, `drt`, `translate` and `smt` always left out 39 or 40 files.
+- **Before and after:** all 703 programs give the same program, outcomes, findings and reliances with both codes over the same tree. The translator sees nothing else, so no recording, golden or census number moves.
+- **Cost of the files that are read now** (one run, load 40 to 80, so times are rough). Declarations: `cli` up to 4,051 → 7,622 (58 to 111 s → 100 to 140 s); `front` 20,075 → 20,893 (2,149 s → 1,966 s); `drt` 5,123 → 5,953 (57 → 71 s); `smt` 3,027 → 3,862 (46 → 60 s); `tsir` 1,711 both. `translate` gives none before or after: its own fixture `expression-chain-depth/loader` is refused with `TSL-E006`.
+- **What else depends on order:** `getSourceFileNames` (`project.ts`, `origin.ts`, `project-references.ts`, `tsapi.ts`), the first declaration of a merged name (`origin.ts`, `tsapi.ts`, `adapters/effect.ts`, `lower/module-init.ts`), the members of a union (`types/substitution.ts`, `lower/module.ts`). In all openings above the files, their order, the errors and every other mark were the same; only this one mark changed. That is measured, not proven, and nothing sorts them.
+- **Pinned totals:** no tracked report was taken from an unstable run. Figures in texts that can be: T-P6-521 ("25 of the 260 extracted declarations of `packages/cli` and `packages/drt`", 1,125 declarations, 248 → 273). T-P6-543 named all packages as root files, so its 730 of 6,025 stands.
+- **Acceptance:** `npx vitest run packages/front/test/files-of-the-program.test.ts`: 16 of 16, at least 10 red with the old code. 104 front test files that name links, references, `node_modules` or declaration files: 6,602 of 6,602. 9 hand mutants, all killed (one only after a row was added). `tsc`, front hygiene, `spec-changes --check`: exit 0.
+- **Not run:** the whole front and cli suites, step 89, the qadi census (step 71), `compare-outputs.mjs`, and `packages/tsconfig.json` (all packages at once) for the before and after.
+- **Limit:** a real file of `node_modules` that writes the project's state through a relative import is still not seen, as for every installed package.
