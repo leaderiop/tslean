@@ -3,7 +3,7 @@ id: T-P6-482
 title: "A full temporary folder looks like a red test"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T08:00Z
 size: S
@@ -14,6 +14,11 @@ touches:
   - "scripts/heavy.mjs"
   - "scripts/gate.mjs"
   - "scripts/lib/temporary-room.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/memory-scope.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/heavy-guards.test.ts"
+  - "tests/heavy-queue.test.ts"
   - "tests/temporary-room.test.ts"
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"
@@ -38,10 +43,12 @@ On 2026-12-28 about 08:58 no command could write to `/tmp`: it had no free file 
 2. Below 5 % of either, nothing starts: a message with the folder, which of the two is short and how much is left, and an exit code that no reader takes for a red test.
 3. A file system that has no fixed number of entries gives 0 for it (btrfs): that is no lack.
 4. Nothing is deleted.
+5. (Added on 2026-12-28 at 10:04 on the coordinator's order: the guard of the same queue.) What scopes of low weight use counts as free for the start of a run, because they give way: a `CPUWeight` of at most a fifth of the run's own, beside the scope of the run. The guard of the memory stays as it is. `heavy.mjs --status` prints both numbers.
 
 ## Acceptance criteria
 - [x] Rows: short of entries, short of space, enough of both, no fixed number of entries, a second file system
 - [x] `heavy.mjs` and `gate.mjs` start nothing in the first two, and the exit code is not that of a red test
+- [x] Rows with made-up groups for instruction 5, and one try on the real machine
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -66,3 +73,10 @@ On 2026-12-28 about 08:58 no command could write to `/tmp`: it had no free file 
 - **Does it stop a healthy run?** No case found. Tried on the first head: btrfs with 0 of 0 entries, a TMPDIR that is not there, one that is a file, `/proc`, `/dev/shm`, `/run/user`: the run starts. On a real small tmpfs it ends with 5 for a full TMPDIR, and for a full `/tmp` alone.
 - **Run by the reviewer on this head:** `temporary-room` 16 of 16. Three mutants, all killed: no look after a failure, no look before a command, no limit for the stress part. I did not run the other six files.
 - **Outside the repository:** the script of the sentinel took exit 5 for a red main; the coordinator changes it.
+
+### 2026-12-28T09:11Z · obj-O3-375 · done → review, for instruction 5 only
+- **Did:** `readLowWeight` reads weight and use of the groups beside the scope of the run, `yieldedShare` says what a run gets from them, and the guard starts a run at idle + that ≥ 25 %. For every run of the queue, `--train` or not.
+- **Not all of their use counts:** under full load they keep the share of their weights beside the 100 of the run. Five busy scopes of 20 keep half of the processor; one of 5 keeps a twentieth.
+- **What counts as busy, as before:** a higher weight (30 too), other users, a group that is not in both readings, a kernel that does not tell niced time apart (it would count twice), a run that gets no scope.
+- **On the real machine:** the scopes of `heavy.mjs` have the weight 100 and are in `app.slice`, beside those of the agents. At 10:06 `--status` said 8.5 % idle and 18.2 % that gives way. Four busy loops of weight 5 (12.5 % of the machine) gave 9.7 % over 20 s with 38 % idle. On one shared core a scope of 100 did 167 rounds while one of 5 did 9.
+- **Tests:** heavy-guards 4 new rows, heavy-queue 1; heavy-guards, heavy-queue, memory-scope, temporary-room, gate-readers and blocking-calls-guard green. No hand mutants.

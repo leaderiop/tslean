@@ -100,8 +100,59 @@ export function readCpuTimes(file = "/proc/stat") {
 /** The idle share of the processor between two readings, or null when no time passed between them. */
 export const idleShare = (from, to) => (to.total > from.total ? (to.idle - from.idle) / (to.total - from.total) : null)
 
+/** The weight of a run of the queue: its scope is started without one, and this is what systemd gives it then. */
+export const RUN_WEIGHT = 100
+/** A group gives way to a run of the queue when its weight is at most this. */
+export const LOW_WEIGHT = RUN_WEIGHT / 5
+/** `cpu.stat` counts microseconds; a tick of `/proc/stat` is a hundredth of a second for every program (USER_HZ). */
+const USEC_PER_TICK = 10_000
+
 /**
- * A function that takes a reading and returns `{ share, ms }`, the idle share over at least the last `windowMs`; `share`
+ * What the groups of low weight in the control group `slice` have used: `Map<name, { weight, ticks }>`. Only the children of `slice`, because
+ * the kernel compares the weights of siblings; `slice` must be where the scope of the run will be. Niced time is left out: `readCpuTimes` has it as idle.
+ */
+export function readLowWeight(slice) {
+  const groups = new Map()
+  let names
+  try {
+    names = readdirSync(slice, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+  } catch {
+    return groups
+  }
+  for (const { name } of names) {
+    try {
+      const weight = Number(readFileSync(path.join(slice, name, "cpu.weight"), "utf8").trim() || Number.NaN)
+      if (!(weight >= 1 && weight <= LOW_WEIGHT)) continue // 0 is SCHED_IDLE, which `cpu.idle` sets: nobody uses it here
+      const stat = readFileSync(path.join(slice, name, "cpu.stat"), "utf8")
+      const [used, niced] = ["usage_usec", "nice_usec"].map((field) => new RegExp(`^${field} (\\d+)$`, "m").exec(stat)?.[1])
+      // A kernel that does not tell the niced time apart could have it counted twice.
+      if (used !== undefined && niced !== undefined) groups.set(name, { weight, ticks: (Number(used) - Number(niced)) / USEC_PER_TICK })
+    } catch {
+      // the group has ended, or has no processor controller
+    }
+  }
+  return groups
+}
+
+/**
+ * The part of the processor that groups of low weight used between two readings and a run of the queue would get. Not all of it: under full
+ * load they keep the share of their weights beside {@link RUN_WEIGHT}, and eight groups of 5 have the weight of 40. A group that is not in both
+ * readings counts as busy.
+ */
+export function yieldedShare(from, to) {
+  if (from.low === undefined || to.low === undefined || !(to.total > from.total)) return 0
+  const total = to.total - from.total
+  const used = [...to.low].flatMap(([name, { weight, ticks }]) => {
+    const before = from.low.get(name)
+    return before === undefined || ticks <= before.ticks ? [] : [{ weight, share: (ticks - before.ticks) / total }]
+  })
+  const contended = idleShare(from, to) + used.reduce((sum, { share }) => sum + share, 0)
+  const weights = RUN_WEIGHT + used.reduce((sum, { weight }) => sum + weight, 0)
+  return used.reduce((sum, { weight, share }) => sum + Math.max(0, share - (contended * weight) / weights), 0)
+}
+
+/**
+ * A function that takes a reading and returns `{ share, yielded, ms }`, the idle share and `yieldedShare` over at least the last `windowMs`; `share`
  * is null until the readings cover the window. Returns null when the processor times cannot be read.
  */
 export function idleMeter(windowMs, read = readCpuTimes, now = () => performance.now()) {
@@ -116,7 +167,8 @@ export function idleMeter(windowMs, read = readCpuTimes, now = () => performance
     readings.push(last)
     while (readings.length > 2 && last.at - readings[1].at >= windowMs) readings.shift()
     const ms = last.at - readings[0].at
-    return { share: ms >= windowMs ? idleShare(readings[0].cpu, cpu) : null, ms }
+    const full = ms >= windowMs
+    return { share: full ? idleShare(readings[0].cpu, cpu) : null, yielded: full ? yieldedShare(readings[0].cpu, cpu) : 0, ms }
   }
 }
 
@@ -432,8 +484,8 @@ export class SlotTimeoutError extends Error {}
  *
  * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head (but see `FULL_YIELD_MS`), `stress: true`
  * lets the other runs pass for a time (`arrange`). A guard is
- * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
- * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
+ * optional: with `minIdle` the run also waits until at least that share of the processor was idle, or used by groups that give way to it
+ * (`low` of a reading of `readCpu`), over the last `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
  * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
  * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
@@ -533,8 +585,9 @@ export async function acquireSlot(opts = {}) {
       if (!(load <= maxLoad)) return `${NEXT}${processor}, above ${maxLoad}`
     } else {
       if (cpu.share === null) return `${NEXT}measuring how much of the processor is idle`
-      processor = `${percent(cpu.share)} of the processor was idle over the last ${Math.round(cpu.ms / 1000)} s`
-      if (cpu.share < opts.minIdle) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
+      const yielded = cpu.yielded > 0 ? ` and ${percent(cpu.yielded)} was used by runs of low weight that give way,` : ""
+      processor = `${percent(cpu.share)} of the processor was idle${yielded} over the last ${Math.round(cpu.ms / 1000)} s`
+      if (cpu.share + cpu.yielded < opts.minIdle) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
     }
     const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
     const last = Math.max(0, ...live.map((run) => run.owner?.admittedAt ?? 0))

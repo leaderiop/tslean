@@ -10,6 +10,7 @@
  * queue, the slot directory of scripts/lib/check-slots.mjs: four runs at a time, one of them at most a full check, which starts
  * beside at most one suite (T-P6-433). `--train` goes first: every run, full check or suite, that a merge about to happen waits for has it,
  * and no other; only a full check that has waited 15 minutes goes before it. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
+ * or used by programs of a low weight (`CPUWeight` of at most 20) in the same slice, which give way to it: their part without what their weights leave them,
  * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
  * machine must not be waiting for its swap (T-P6-282, MAX_START_PRESSURE); a run waits 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
@@ -41,8 +42,8 @@ import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
-import { describeDeath, describeUse, diedOfMemory, killTree, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
+import { describeDeath, describeUse, diedOfMemory, killTree, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
@@ -112,6 +113,18 @@ function watchdog(group) {
 const readMemory = () => readAvailableMemory((process.env.TSL_SLOT_DIR && process.env.TSL_HEAVY_MEMINFO) || undefined)
 const readPressure = () => readMemoryPressure((process.env.TSL_SLOT_DIR && process.env.TSL_HEAVY_PRESSURE) || undefined)
 
+/**
+ * Reads the processor, with what the groups of low weight beside the scope of this run use. Without a scope a run has no weight of its own, and
+ * nothing counts as giving way. With a private slot directory only made-up groups are read.
+ */
+function processorReader() {
+  const slice = process.env.TSL_SLOT_DIR ? process.env.TSL_HEAVY_SLICE || null : knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : sliceOfRuns()
+  return () => {
+    const cpu = readCpuTimes()
+    return cpu === null || slice === null ? cpu : { ...cpu, low: readLowWeight(slice) }
+  }
+}
+
 /** The guard of this queue for a run of `kind`. A load limit that somebody sets replaces all of it. */
 function startGuard(kind) {
   const maxLoad = knob("TSL_HEAVY_MAX_LOAD", undefined)
@@ -119,6 +132,7 @@ function startGuard(kind) {
   return {
     minIdle: knob("TSL_HEAVY_MIN_IDLE", MIN_START_IDLE),
     idleWindowMs: knob("TSL_HEAVY_IDLE_WINDOW_MS", IDLE_WINDOW_MS),
+    readCpu: processorReader(),
     maxLoad: MAX_START_LOAD,
     minMemory: START_MEMORY[kind],
     memoryPerLiveSuite: MEMORY_PER_LIVE_SUITE,
@@ -142,14 +156,14 @@ function describeMemory() {
 }
 
 /** What the guard reads now, and its bound. The idle share is taken over a shorter time than the guard's. */
-async function describeGuard({ minIdle, idleWindowMs, maxLoad }) {
+async function describeGuard({ minIdle, idleWindowMs, maxLoad, readCpu }) {
   const load = `1-minute load ${os.loadavg()[0].toFixed(1)}`
-  const from = minIdle === undefined ? null : readCpuTimes()
+  const from = minIdle === undefined ? null : readCpu()
   if (from !== null) await setTimeout(STATUS_WINDOW_S * 1000)
-  const to = from === null ? null : readCpuTimes()
+  const to = from === null ? null : readCpu()
   const share = to === null ? null : idleShare(from, to)
   if (share === null) return `${load} (a run starts at ${maxLoad} or less)`
-  return `${(share * 100).toFixed(1)} % of the processor idle over the last ${STATUS_WINDOW_S} s (a run starts at ${minIdle * 100} % or more over ${idleWindowMs / 1000} s), ${load}`
+  return `${(share * 100).toFixed(1)} % of the processor idle and ${(yieldedShare(from, to) * 100).toFixed(1)} % used by runs of low weight that give way over the last ${STATUS_WINDOW_S} s (a run starts at ${minIdle * 100} % or more over ${idleWindowMs / 1000} s), ${load}`
 }
 
 const argv = process.argv.slice(2)

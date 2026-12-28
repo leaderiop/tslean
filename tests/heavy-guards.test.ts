@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, arrange, defaultSlotDir, FULL_YIELD_MS, idleMeter, idleShare, MAX_START_PRESSURE, MIN_START_IDLE, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, arrange, defaultSlotDir, FULL_YIELD_MS, idleMeter, idleShare, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
@@ -281,6 +281,60 @@ describe("the idle guard (T-P6-136)", () => {
     expect(idleShare({ idle: 1, total: 4 }, { idle: 2, total: 8 })).toBe(0.25)
     expect(idleShare({ idle: 1, total: 4 }, { idle: 1, total: 4 })).toBe(null)
   })
+  describe("runs of low weight", () => {
+    const group = (name: string, weight: string, usage: number, niced: number | null = 0) => {
+      mkdirSync(path.join(dir, "slice", name), { recursive: true })
+      writeFileSync(path.join(dir, "slice", name, "cpu.weight"), `${weight}\n`)
+      writeFileSync(path.join(dir, "slice", name, "cpu.stat"), `usage_usec ${usage}\nuser_usec 1\nsystem_usec 2\n${niced === null ? "" : `nice_usec ${niced}\n`}`)
+    }
+    const low = (groups: Record<string, [weight: number, ticks: number]>) => new Map(Object.entries(groups).map(([name, [weight, ticks]]) => [name, { weight, ticks }]))
+    const start = { idle: 0, total: 0 }
+
+    it("reads the groups beside the run whose weight is at most a fifth of its own", () => {
+      group("five.scope", "5", 1_000_000)
+      group("twenty.scope", "20", 1_000_000, 400_000)
+      group("above.scope", "21", 1_000_000)
+      group("normal.scope", "100", 1_000_000)
+      group("idle-class.scope", "0", 1_000_000)
+      group("empty.scope", "", 1_000_000)
+      group("no-niced-time.scope", "5", 1_000_000, null)
+      group("normal.scope/below.scope", "5", 1_000_000)
+      mkdirSync(path.join(dir, "slice", "no-controller.scope"))
+      writeFileSync(path.join(dir, "slice", "cpu.weight"), "5\n")
+      expect(readLowWeight(path.join(dir, "slice")), "niced time is idle already").toEqual(low({ "five.scope": [5, 100], "twenty.scope": [20, 60] }))
+      expect(readLowWeight(path.join(dir, "no-such-slice"))).toEqual(new Map())
+    })
+    it("counts what the weights take from them, not all they use", () => {
+      const yielded = (idle: number, before: ReturnType<typeof low>, after: ReturnType<typeof low>) => yieldedShare({ ...start, low: before }, { idle, total: 1000, low: after })
+      expect(yielded(0, low({ a: [20, 0] }), low({ a: [20, 600] })), "a sixth of the 60 % stays with it").toBeCloseTo(0.5)
+      expect(yielded(0, low({ a: [20, 0], b: [20, 0], c: [20, 0], d: [20, 0], e: [20, 0] }), low({ a: [20, 100], b: [20, 100], c: [20, 100], d: [20, 100], e: [20, 100] })), "five of them weigh as much as the run").toBeCloseTo(0.25)
+      expect(yielded(500, low({ a: [20, 0] }), low({ a: [20, 50] })), "it needs less than its part: nothing to give").toBe(0)
+      expect(yielded(0, low({ a: [5, 10] }), low({ b: [5, 500] })), "a group that is in one reading only").toBe(0)
+      expect(yielded(0, low({ a: [5, 500] }), low({ a: [5, 10] })), "another group of the same name").toBe(0)
+      expect(yieldedShare(start, { idle: 0, total: 1000 }), "no groups were read").toBe(0)
+      expect(yieldedShare({ ...start, low: low({ a: [5, 0] }) }, { ...start, low: low({ a: [5, 9] }) }), "no time passed").toBe(0)
+    })
+    it("a run starts on what they give, and waits when the same work has a normal weight", async () => {
+      const cpu = processor(0.05)
+      const reader = (share: number) => () => {
+        const { idle, total } = cpu.read()
+        return { idle, total, low: low({ a: [5, total * share] }) }
+      }
+      const slot = await guarded(reader(0.5), 60)
+      expect(slot.measure).toMatch(/^5\.0 % of the processor was idle and 47\.4 % was used by runs of low weight that give way, over the last \d+ s$/)
+      slot.release()
+      await heldBackBy(/^5\.0 % of the processor was idle and 9\.3 % was used by runs of low weight that give way, over the last \d+ s, below 25\.0 %$/, (stoppable) => guarded(stoppable(reader(0.1)), 1, { settleMs: 0 }))
+      await heldBackBy(/^5\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, (stoppable) => guarded(stoppable(() => ({ ...cpu.read(), low: new Map() })), 1, { settleMs: 0 }))
+    })
+    it("memory that they hold is not free", async () => {
+      const cpu = processor(0.05)
+      const readCpu = () => {
+        const { idle, total } = cpu.read()
+        return { idle, total, low: low({ a: [5, total * 0.9] }) }
+      }
+      await heldBackBy(/^9\.0 GiB of memory available, below 10\.0 GiB/, (stoppable) => guarded(stoppable(readCpu), 1, { settleMs: 0, minMemory: 10, readMemory: () => 9 }))
+    })
+  })
   it("the meter forgets what is older than the window, and starts again after a failed reading", () => {
     let at = 0
     let cpu: { idle: number; total: number } | null = { idle: 0, total: 0 }
@@ -290,14 +344,14 @@ describe("the idle guard (T-P6-136)", () => {
       cpu = { idle: (cpu?.idle ?? 0) + idle, total: (cpu?.total ?? 0) + idle + busy }
       return meter()
     }
-    expect(meter()).toEqual({ share: null, ms: 0 })
-    expect(after(19, 100, 0)).toEqual({ share: null, ms: 19 })
-    expect(after(1, 0, 100)).toEqual({ share: 0.5, ms: 20 })
-    expect(after(19, 0, 100)).toEqual({ share: 0, ms: 20 })
-    expect(after(20, 30, 10)).toEqual({ share: 0.75, ms: 20 })
+    expect(meter()).toEqual({ share: null, yielded: 0, ms: 0 })
+    expect(after(19, 100, 0)).toEqual({ share: null, yielded: 0, ms: 19 })
+    expect(after(1, 0, 100)).toEqual({ share: 0.5, yielded: 0, ms: 20 })
+    expect(after(19, 0, 100)).toEqual({ share: 0, yielded: 0, ms: 20 })
+    expect(after(20, 30, 10)).toEqual({ share: 0.75, yielded: 0, ms: 20 })
     cpu = null
     expect(meter()).toBe(null)
-    expect(after(5, 1, 0)).toEqual({ share: null, ms: 0 })
+    expect(after(5, 1, 0)).toEqual({ share: null, yielded: 0, ms: 0 })
   })
 })
 

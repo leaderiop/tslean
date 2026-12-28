@@ -88,18 +88,26 @@ export function watchTree(pid, { limit = Infinity, over = () => {}, everyMs = 50
 const systemctl = (...args) => spawnSync("systemctl", ["--user", ...args], { encoding: "utf8", timeout: 10_000 })
 const limitsOf = (gib) => ({ max: Math.round(gib * GIB), swap: 0 })
 
+// Without the last option systemd puts the values of variables into the words of the command.
+const START_SCOPE = ["--user", "--scope", "--quiet", "--expand-environment=no"]
+const canScope = () => spawnSync("systemd-run", [...START_SCOPE, "--", "true"], { stdio: "ignore", timeout: 10_000 }).status === 0
+
+/** The folder of the control group in which `scoped` starts its scopes, or null when it cannot start one. */
+export function sliceOfRuns() {
+  const manager = /^0::(.*\/user@\d+\.service)(?:\/|$)/m.exec(text("/proc/self/cgroup") ?? "")?.[1]
+  return manager !== undefined && canScope() ? path.join("/sys/fs/cgroup", manager, "app.slice") : null
+}
+
 /**
  * The words that start a command in a scope of its own with `limit` GiB, or null when the user has no systemd. The command keeps the process id, the
  * folder, the environment and the open files, but for `INVOCATION_ID`,
  * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more.
  */
 export function scoped(limit) {
-  // Without the last option systemd puts the values of variables into the words of the command.
-  const start = ["--user", "--scope", "--quiet", "--expand-environment=no"]
-  if (spawnSync("systemd-run", [...start, "--", "true"], { stdio: "ignore", timeout: 10_000 }).status !== 0) return null
+  if (!canScope()) return null
   const unit = `tsl-run-${process.pid}-${randomBytes(4).toString("hex")}.scope`
   const { max, swap } = limitsOf(limit)
-  return { unit, words: ["systemd-run", ...start, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
+  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
 }
 
 /** `{ peak }` in GiB of a scope that the kernel ended for its memory, `peak` null when systemd does not know it; else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */

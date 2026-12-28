@@ -420,12 +420,32 @@ describe("the idle guard (T-P6-136)", () => {
     const idle = heavy(["--kind", "suite", "--", "true"], { TSL_HEAVY_SETTLE_MS: "", TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "100" })
     expect([idle.status, idle.stderr]).toEqual([0, expect.stringMatching(/slot-suite-1 after [0-5] s/)])
   }, 60_000)
+  it("heavy.mjs counts what a group of low weight uses, and says so", async () => {
+    const slice = path.join(dir, "slice")
+    mkdirSync(path.join(slice, "low.scope"), { recursive: true })
+    writeFileSync(path.join(slice, "low.scope", "cpu.weight"), "5\n")
+    // More than any machine does: the group used every processor all the time, so 100/105 of what it used and of what was idle is there for a run.
+    let used = 0
+    const use = () => writeFileSync(path.join(slice, "low.scope", "cpu.stat"), `usage_usec ${(used += 1e12)}\nnice_usec 0\n`)
+    use()
+    const timer = setInterval(use, 20)
+    try {
+      const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", "true"], { env: environment({ TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "1.01", TSL_HEAVY_IDLE_WINDOW_MS: "100", TSL_HEAVY_SLICE: slice }), stdio: ["ignore", "ignore", "pipe"] })
+      children.push(child)
+      let stderr = ""
+      child.stderr.on("data", (chunk) => (stderr += chunk))
+      await exited(child)
+      expect(stderr).toMatch(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle and \d+\.\d % was used by runs of low weight that give way, over the last/)
+    } finally {
+      clearInterval(timer)
+    }
+  }, 60_000)
   it("heavy.mjs uses it unless TSL_HEAVY_MAX_LOAD is set, and prints what it read", async () => {
     const idle = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_IDLE_WINDOW_MS: "100" }
     const started = heavy(["--kind", "suite", "--", "true"], { ...idle, TSL_HEAVY_MIN_IDLE: "0" })
     expect([started.status, started.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle over the last \d+ s\), load /)])
     expect(heavy(["--kind", "suite", "--", "true"]).stderr).toMatch(/after \d+ s \(the 1-minute load is [\d.]+\)/)
-    expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "" }).stdout).toMatch(/, [\d.]+ % of the processor idle over the last 2 s \(a run starts at 25 % or more over 20 s\), 1-minute load [\d.]+, /)
+    expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "" }).stdout).toMatch(/, [\d.]+ % of the processor idle and 0\.0 % used by runs of low weight that give way over the last 2 s \(a run starts at 25 % or more over 20 s\), 1-minute load [\d.]+, /)
     const knobs = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0.5", TSL_HEAVY_IDLE_WINDOW_MS: "5000" }
     expect(heavy(["--status"], knobs).stdout).toContain("(a run starts at 50 % or more over 5 s)")
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "7" }).stdout).toMatch(/, 1-minute load [\d.]+ \(a run starts at 7 or less\)\n/)
@@ -459,7 +479,7 @@ describe("the memory guard (T-P6-157)", () => {
       const because = (free: number, bound: number) => ` in ${process.cwd()}; ${free}.0 GiB of memory available, below ${bound}.0 GiB (it waits 15 min for that at most)`
       const waiting = () => heavy(["--status"], little).stdout.trimEnd().split("\n").slice(1)
       await until(() => expect(waiting()).toEqual([expect.stringContaining(because(full - 1, full))]))
-      expect(heavy(["--status"], little).stdout).toContain(` idle over the last 2 s (a run starts at 0 % or more over 0.1 s), 1-minute load `)
+      expect(heavy(["--status"], little).stdout).toContain(` that give way over the last 2 s (a run starts at 0 % or more over 0.1 s), 1-minute load `)
       expect(heavy(["--status"], little).stdout.split("\n")[0]).toMatch(new RegExp(`, ${full - 1}\\.0 GiB of memory available \\(a full check starts at ${full} or more, a suite at ${suite}, and ${MEMORY_PER_LIVE_SUITE} more for each live suite\\), memory pressure cannot be read$`))
       // A train goes to the head: what the first run wrote when it was next no longer holds.
       const train = start(["--kind", "suite", "--train", "--", ...step("train")], machine(suite - 1))
