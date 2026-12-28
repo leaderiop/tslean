@@ -126,6 +126,23 @@ describe("nothing takes the error for an answer", () => {
     expect(leanKey(NUM, scope)).toBe("TsLean.JsNum")
     expect(() => leanKey({ k: "ref", decl: "t:input.ts#Missing" } as never, scope)).toThrow("planted")
   })
+  it("a function that is emitted a first time only to be asked is refused for an error met there (T-P6-358)", () => {
+    // f(n, h) { const g = h; return typeof g === "function" ? n : 0 }: the text of the test does not have `g`.
+    const step = { k: "fn", params: [NUM], result: NUM, throws: null }
+    const held = (name: string, type: object) => ({ k: "var", ref: `l:${name}`, type, span: SPAN })
+    const body = [
+      { k: "let", id: "l:g", name: "g", type: step, mutable: false, init: held("h", step), span: SPAN },
+      { k: "return", value: { k: "cond", test: { k: "typeTest", op: "typeof", arg: held("g", step), value: "function", type: { k: "bool" }, span: SPAN }, then: held("n", NUM), else: { k: "lit", value: 0, type: NUM, span: SPAN }, type: NUM, span: SPAN } },
+    ]
+    // Read anew each time: no table knows a node of it.
+    const module = () => structuredClone(moduleOf("input.ts", { functions: [functionOf("input.ts", "f0", { params: { n: NUM, h: step as never }, result: NUM, body: body as never })] }))
+    const { result, operations } = planting(new Map(), () => translate([module()]), new Set([id(0)]))
+    // The second emission has it: `g` starts at a function that does nothing.
+    expect(Object.values(result.files).some((text) => text.includes("let g : ") && !text.includes(":= h"))).toBe(true)
+    for (let at = 1; at <= operations.get(id(0))!; at++) {
+      expect(defectsOf(() => planting(new Map([[id(0), { at, error: () => new Error("planted") }]]), () => translate([module()]))).defects.map((d) => d.id), `at ${at}`).toEqual([id(0)])
+    }
+  })
 })
 
 describe("a test that meets a defect fails", () => {
