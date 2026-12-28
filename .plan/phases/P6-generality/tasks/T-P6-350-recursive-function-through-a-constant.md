@@ -23,6 +23,8 @@ touches:
   - "packages/translate/test/recursive-function-through-a-constant.test.ts"
   - "packages/translate/test/fixtures/recursive-function-through-a-constant/**"
   - "fixtures/README.md"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "spec/changes/CCR-EL-464.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

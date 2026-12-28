@@ -25,6 +25,7 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "spec/changes/CCR-EL-465.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

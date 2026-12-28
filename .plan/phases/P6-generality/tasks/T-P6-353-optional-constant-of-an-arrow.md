@@ -17,6 +17,11 @@ touches:
   - "fixtures/README.md"
   - "packages/translate/test/recorded/**"
   - "vitest.config.ts"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/expr/var.ts"
+  - "packages/translate/src/expr/assume-cast.ts"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/expr/narrowing.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
