@@ -3,7 +3,7 @@ id: T-P6-469
 title: "A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T05:01Z
 size: M
@@ -19,6 +19,13 @@ touches:
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
   - "packages/cli/src/caller-inputs.ts"
+  - "packages/cli/src/lean/audit.ts"
+  - "packages/cli/src/lean/kernel-audit.ts"
+  - "packages/translate/src/index.ts"
+  - "packages/translate/src/types.ts"
+  - "spec/CHANGES.md"
+  - "spec/changes/CCR-EL-496.md"
+  - "vitest.config.ts"
   - "packages/cli/src/node-comparison.ts"
   - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
@@ -56,12 +63,23 @@ The review of T-P6-465 found a definition of the name `False      »`, equal to 
 3. Decide with the corpus proofs whether instances of `TsLean` belong there too, and say why.
 
 ## Acceptance criteria
-- [ ] A: the trial (program, theorem, result in Node, report) is in the handoff; its rows are red before the change
-- [ ] B: a row for a function that is not exported, one without a codec, and one that was compared
-- [ ] Rows with a real `verify`: a library's `LE Nat`, `OfNat Nat 5`, `HAdd`, a coercion, an implicit argument; and a library with none of them
-- [ ] D: the row of the review, a bound variable, a field and a namespace with such a name; honest names of every kind stay without a finding
-- [ ] The paragraph of the spec that says it is not covered is replaced
+- [x] A: the trial (program, theorem, result in Node, report) is in the handoff; its rows are red before the change
+- [x] B: a row for a function that is not exported, one without a codec, and one that was compared
+- [x] Rows with a real `verify`: a library's `LE Nat`, `OfNat Nat 5`, `HAdd`, a coercion, an implicit argument; and a library with none of them
+- [x] D: the row of the review, a bound variable, a field and a namespace with such a name; honest names of every kind stay without a finding
+- [x] The paragraph of the spec that says it is not covered is replaced
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T08:03Z · obj-O9 · ready for review, before the last rebase
+- Branch: `tsl/T-P6-469`, head 5150b99541dd31fe61122d0f30b8775bf09c76aa, tree 4afa856da0cb5598fef3572c276530d20c6b8ec7, one commit on T-P6-465 (d381bdef3). After landing 3 it is rebased once more, with the change records of T-P6-453.
+- A, the trial, before the change: `∀ user, mayEnter user = pure !user.blocked` was PROVEN, Node answers `false` for `mayEnter({ name: "x", blocked: 0 })` where the theorem says `true`, `add("1", "2")` is `"12"`, and the report said nothing. Now: one entry `c:callers` with `inputs` (180 declarations of the corpus and what each takes: parameters, `this`, services of an Effect, the arguments of functions given back), exported or not, and `callers` of each theorem (669 of 956). One whose parameters are all `unknown` has none. The other ways in for a wrong value are a table in §4 of 013; `this`, a field written before the call, the type of a callback's answer and the services were covered by nothing before.
+- B: `node` of each translated function and constant: 173 compared themselves, 25 only through a caller, none never. In a project each row says that there is no DRT report.
+- C: `hides` of each theorem. In the corpus 4 theorems have one: three on `flatOf`, one on `stubSignatureHistory_none`. The coercion of a library is printed by its name, so nothing is hidden there. Instances of `TsLean` are not listed: they are part of the model.
+- D: the audit has the finding `unreadable-name`. Tried on the 217,918 constants of Lean, TsLean and the proofs: only 334 internal names of Lean have a part that does not count, the numbers in them. A name with a control character reads back and is refused all the same: with a line break it wrote `verify: verdict pass` as a line of its own.
+- Report: 1,819,360 → 2,001,879 bytes (10 %). No entry, theorem or declaration that was there has changed; each only has the new keys.
+- Tests: `proven-limits.test.ts` (one run of `verify` for all rows, Node beside it), two libraries in `axiom-audit.test.ts`, five rows in `statement-assumptions.test.ts` that now name what they hide. 34 files that read an answer of Lean, a scenario or the report → 1,253 passed; after them only `servicesOf` moved into the translator and the test went on the list of `vitest.config.ts`; the files for that → 68 passed. Quick checks of the gate on this head: documents, static-steps, guards, source-readers, source-rows green. Mutants by hand: 29, each killed.
+- Limits: a static method whose first parameter is called `self` would be said to take `this`. A name that reads back and looks like another is T-P6-473.
+- Flakes: none
