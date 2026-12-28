@@ -178,6 +178,32 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     await until(() => isGone(Number(readFileSync(path.join(dir, "pid"), "utf8"))))
   })
 
+  it("a signal right after the start of the command ends the command too, and releases the lock (T-P6-507)", async () => {
+    // The script stands still between the start of its command and its next line, as it can on a full machine.
+    const hook = path.join(dir, "hook.mjs")
+    writeFileSync(hook, `import childProcess from "node:child_process"
+import { syncBuiltinESMExports } from "node:module"
+const { spawn } = childProcess
+childProcess.spawn = (...args) => {
+  const child = spawn(...args)
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500)
+  return child
+}
+syncBuiltinESMExports()
+`)
+    const { child, ended } = start(["--import", hook, ...words("me", "--", "sh", "-c", `sleep 60 > /dev/null 2>&1 & echo $! > '${dir}/pid'; touch '${dir}/me.in'; wait`)])
+    await until(isIn("me"))
+    child.kill("SIGTERM")
+    expect((await ended).code).toBe(128 + os.constants.signals.SIGTERM)
+    const pid = Number(readFileSync(path.join(dir, "pid"), "utf8"))
+    try {
+      expect(existsSync(lock)).toBe(false)
+      await until(() => isGone(pid))
+    } finally {
+      if (!isGone(pid)) process.kill(pid, "SIGKILL")
+    }
+  })
+
   it("what the command left running, and does not end at SIGTERM, still has the lock until it has ended", () => {
     const { status } = run(words("me", "--", "sh", "-c", `(trap '' TERM; touch '${dir}/me.in'; sleep 1; ls -d .git/tsl-main.lock > '${dir}/late') > /dev/null 2>&1 & while [ ! -e '${dir}/me.in' ]; do sleep 0.05; done`))
     expect(status).toBe(0)

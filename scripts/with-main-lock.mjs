@@ -45,7 +45,6 @@ function options() {
 /** The command in a process group of its own, so that a signal reaches all it started. Resolves to the exit code. */
 function run([program, ...args], { cwd, lock, follow }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, args, { cwd, stdio: "inherit", detached: true, env: { ...process.env, PWD: cwd, [HELD]: lock } })
     const send = (signal) => {
       try {
         return process.kill(-child.pid, signal)
@@ -55,6 +54,7 @@ function run([program, ...args], { cwd, lock, follow }) {
     }
     let ended = null
     let timer
+    // First: a signal that came between the start and this would end this process alone, and the command would go on without the lock (T-P6-507).
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
       process.on(signal, () => {
         if (child.pid === undefined) return
@@ -63,6 +63,7 @@ function run([program, ...args], { cwd, lock, follow }) {
         timer ??= setTimeout(() => send("SIGKILL"), END_MS)
       })
     }
+    const child = spawn(program, args, { cwd, stdio: "inherit", detached: true, env: { ...process.env, PWD: cwd, [HELD]: lock } })
     child.on("error", (error) => reject(new LockRefused(`${program} did not start: ${error.message}`)))
     child.on("exit", async (code, signal) => {
       clearTimeout(timer)
