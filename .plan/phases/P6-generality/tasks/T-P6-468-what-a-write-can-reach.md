@@ -13,7 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/module.ts"
-  - "packages/front/src/lower/builtin-at.ts"
+  - "packages/front/src/builtin-at.ts"
+  - "packages/front/test/fixtures/what-a-write-reaches/**"
+  - "packages/front/test/module-state-doubt.test.ts"
+  - "packages/front/test/refused-writers.test.ts"
   - "packages/front/test/value-of-a-claimed-literal.test.ts"
   - "packages/front/test/fixtures/value-of-a-claimed-literal/**"
   - "packages/front/test/panic-survivors.test.ts"
