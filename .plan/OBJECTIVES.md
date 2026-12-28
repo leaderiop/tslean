@@ -26,6 +26,7 @@ Cases:
 - T-P6-311 — Each assumption text has a counterexample test: the text must be false of the program that breaks the claim
 - T-P6-313 — The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write
 - T-P6-314 — The three scored libraries are compared with Node, and the report says how many declarations were
+- T-P6-578 — An answer of a TypeScript process that was ended from outside is no answer (critical path)
 - T-P6-316 — Gate 0: no known false statement is open
 - T-P6-352 — The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement
 - T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws
@@ -104,6 +105,8 @@ Cases:
 - T-P6-375 — Use the results per test file in the pre-merge gate and in the check of main
 - T-P6-377 — Trial of Turborepo with a stop rule
 - T-P6-569 — One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times
+- T-P6-577 — A row about the reuse has the reuse in the daily check too
+- T-P6-579 — The gate runs the tests of the reuse once more without it
 - T-P6-378 — Measure the development speed again, and decide the number of agents
 - T-P6-379 — The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker
 - T-P6-383 — The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once
