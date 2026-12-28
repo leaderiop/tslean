@@ -78,6 +78,9 @@ shift 2
 . "$here/elaborate.sh"
 `)
   chmodSync(join(dir, "lake"), 0o755)
+  // The version is asked of the `lean` beside `lake` (T-P6-465); the stand-in answers for both.
+  writeFileSync(join(dir, "lean"), `#!/bin/sh\nexec '${join(dir, "lake")}' env lean "$@"\n`)
+  chmodSync(join(dir, "lean"), 0o755)
   savedEnv = {}
   setEnv("TSL_LAKE", join(dir, "lake"))
   setEnv("XDG_CACHE_HOME", join(dir, "cache"))
