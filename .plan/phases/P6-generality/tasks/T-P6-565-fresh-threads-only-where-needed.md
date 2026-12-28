@@ -11,6 +11,13 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/mutation.json"
+  - ".reports/tsl/drt/pr.json"
+  - "packages/translate/src/funs.ts"
+  - "packages/front/test/writes-that-outlive-a-call.test.ts"
+  - "packages/front/test/tsir-walk.test.ts"
+  - "packages/front/src/lower/module.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/src/tsrunner.ts"
   - "packages/drt/test/worker-isolation.test.ts"
