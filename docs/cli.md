@@ -253,6 +253,21 @@ having no end without a second try. A `drt: warning:` line says how many
 `--pin` the run fails when a function has more such cases than the pinned report,
 because a model failure could be hidden in one of them.
 
+Node cannot stop every function: one that calls `JSON.parse` on a large text
+again and again goes on when it is told to stop. `ts-lean drt` and
+`ts-lean analyze` then run nothing more of that module beside it. In `drt` each
+case left is a harness failure that names the call that goes on, so the gate
+fails; in `analyze` such a replay confirms nothing. The process ends all the
+same, with its usual exit code. Before Node 22.15, and on Windows, Node cannot
+give that code while the function goes on, so the process ends itself: exit
+**137** in a shell (**1** on Windows), also where 0 would have been right, as
+for `analyze`. The report is complete: it was written before. A line on stderr
+says why, and which exit code the run would have had
+(`This process ends itself with SIGKILL: ... Its exit code would have been 0.`).
+With `drt --jobs N` the shard processes do this and the run itself ends with its
+usual exit code; a shard that is ended by anything else fails the run, by its
+number.
+
 The timeout of the Lean side is processor time of the oracle and of every
 process it starts, so `--oracle` may name a script. An oracle that has its work
 done elsewhere (a container, a service) shows no processor time: a case without

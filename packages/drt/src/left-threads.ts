@@ -1,4 +1,4 @@
-import { writeSync } from "node:fs"
+import { writeFileSync, writeSync } from "node:fs"
 import { isMainThread } from "node:worker_threads"
 import type { Worker } from "node:worker_threads"
 
@@ -34,6 +34,14 @@ const host = process as unknown as Host
 
 const left = new Map<string, Set<Left>>()
 let watching = false
+let exitCodeFile: string | null = null
+
+/** For a process that another one waits for: when it cannot end with its exit code, it writes the code to `file` first (one line, the last
+ * thing it does). The file is there in no other case, so whoever finds it knows that the process had come to its end. Name it when the
+ * results are written. */
+export function leaveExitCodeIn(file: string): void {
+  exitCodeFile = file
+}
 
 /** Stops `worker`, which was at `what`, and remembers it under `module` until it has ended. */
 export function stopBusy(module: string, worker: Worker, what: string): void {
@@ -71,7 +79,8 @@ export function whenEnded(module: string, patienceMs: number): Promise<string | 
 }
 
 /** The process exits, and would wait for the threads that are left. It becomes another program in their place, one that only gives the exit
- * code; where Node cannot do that (before 22.15, Windows) it ends itself, which is never a success, and says so. */
+ * code; where Node cannot do that (before 22.15, Windows) it ends itself, which is never a success, and says so, to the process that waits for it too
+ * ({@link leaveExitCodeIn}). */
 function leave(code: number): void {
   if (left.size === 0) return
   // The listeners that came after this one have their turn first: they remove files and end processes.
@@ -89,6 +98,11 @@ function leave(code: number): void {
     writeSync(2, `This process ends itself with SIGKILL: ${what} goes on in a thread that Node cannot stop. Its exit code would have been ${status}.\n`)
   } catch {
     // nobody reads it
+  }
+  try {
+    if (exitCodeFile !== null) writeFileSync(exitCodeFile, `${status}\n`)
+  } catch {
+    // then it ended by the signal, for that process too
   }
   host.kill(host.pid, "SIGKILL")
 }

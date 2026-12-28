@@ -1,5 +1,5 @@
 import { execFileSync, spawn as nodeSpawn } from "node:child_process"
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { caseArbitrary } from "@ts-lean/drt"
@@ -22,6 +22,8 @@ import { withLean } from "./support/fake-lake.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const ENV = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+/** The start of a preload that acts when a shard has written its report and ends. */
+const AT_ITS_END = 'const out = process.argv[process.argv.lastIndexOf("--out") + 1]; const fs = require("node:fs"); if (require("node:worker_threads").isMainThread) process.on("exit", () => { '
 const existsSync = (path: string): boolean => {
   try {
     lstatSync(path)
@@ -570,6 +572,9 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     ["is killed", 'process.kill(process.pid, "SIGKILL")', "drt: shard 1/2 was ended by SIGKILL: "],
     ["ends well and leaves no report", "process.exit(0)", "drt: shard 1/2 ended without a whole report: ENOENT"],
     ["ends well and leaves half a report", 'const out = process.argv[process.argv.lastIndexOf("--out") + 1]; const fs = require("node:fs"); fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(out + "/pr.json", "{"); process.exit(0)', "drt: shard 1/2 ended without a whole report: "],
+    ["is killed after half a word about its exit code", `${AT_ITS_END}fs.writeFileSync(out + "/exit-code", "0"); process.kill(process.pid, "SIGKILL") })`, "drt: shard 1/2 was ended by SIGKILL: "],
+    ["says it ended with 1 and is killed", `${AT_ITS_END}fs.writeFileSync(out + "/exit-code", "1\\n"); process.kill(process.pid, "SIGKILL") })`, "drt: shard 1/2 exited with 1: "],
+    ["says it ended well, without a report, and is killed", `${AT_ITS_END}fs.rmSync(out + "/pr.json"); fs.writeFileSync(out + "/exit-code", "0\\n"); process.kill(process.pid, "SIGKILL") })`, "drt: shard 1/2 ended without a whole report: ENOENT"],
   ])("a --jobs shard that %s: exit 2, the shard is named, and no report is written (T-P6-292)", async (_, does, words) => {
     const dir = temp()
     const first = join(dir, "first.cjs")
@@ -585,6 +590,42 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
       expect(await runDrtCommand(["--root", REPO, "--out", join(dir, "reports"), "--oracle", oracle, "--jobs", "2", "--timeout", "100", "--cases", "1", "--only", "v:apps/predicate-tree.ts"])).toBe(2)
       expect(err.mock.calls.join("\n")).toContain(words)
       expect(existsSync(join(dir, "reports"))).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+      log.mockRestore()
+      err.mockRestore()
+    }
+  }, 60_000)
+
+  it("--jobs where Node has no process.execve: a shard with a function that Node cannot stop ends itself, and its report and its exit code count (T-P6-292)", async () => {
+    const dir = temp()
+    mkdirSync(join(dir, "fixtures", "apps"), { recursive: true })
+    symlinkSync(join(REPO, "fixtures", "golden"), join(dir, "fixtures", "golden"))
+    for (const name of readdirSync(join(REPO, "fixtures", "apps"))) if (name !== "predicate-tree.ts") symlinkSync(join(REPO, "fixtures", "apps", name), join(dir, "fixtures", "apps", name))
+    writeFileSync(join(dir, "fixtures", "apps", "predicate-tree.ts"), "export function evalTree(): boolean { for (;;) { /* for ever */ } }\n")
+    // In the shards no thread stops, and the 60 s that the runner waits for one are short. The first line says that a shard ended itself.
+    const first = join(dir, "first.cjs")
+    writeFileSync(first, `if (process.argv.includes("--shard") && require("node:worker_threads").isMainThread) {
+  const kill = process.kill
+  process.kill = (pid, signal) => { if (pid === process.pid) require("node:fs").appendFileSync(${JSON.stringify(join(dir, "ended"))}, signal + "\\n"); return kill.call(process, pid, signal) }
+  delete process.execve
+  require("node:worker_threads").Worker.prototype.terminate = () => new Promise(() => {})
+  const wait = globalThis.setTimeout
+  globalThis.setTimeout = (f, ms, ...rest) => wait(f, ms > 50000 ? 200 : ms, ...rest)
+}
+`)
+    const oracle = join(dir, "oracle.sh")
+    writeFileSync(oracle, "#!/bin/sh\nexit 1\n")
+    execFileSync("chmod", ["755", oracle])
+    vi.stubEnv("NODE_OPTIONS", `--require ${first}`)
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await runDrtCommand(["--root", dir, "--out", join(dir, "reports"), "--oracle", oracle, "--jobs", "2", "--timeout", "100", "--cases", "2", "--only", "v:apps/predicate-tree.ts#evalTree"])).toBe(1)
+      expect(err.mock.calls).toEqual([])
+      expect(readFileSync(join(dir, "ended"), "utf8")).toBe("SIGKILL\n")
+      const report = JSON.parse(readFileSync(join(dir, "reports", "pr.json"), "utf8")) as { verdict: string; totals: { cases: number; harness: number } }
+      expect([report.verdict, report.totals.cases, report.totals.harness]).toEqual(["fail", 2, 2])
     } finally {
       vi.unstubAllEnvs()
       log.mockRestore()

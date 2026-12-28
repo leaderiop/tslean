@@ -147,6 +147,8 @@ Exit codes:
   0  report written
   2  usage error (including a bad --lean-replay value), or project refused (ill-typed: TSL-E001; strict missing:
      TSL-E002), with the located diagnostics; nothing written
+  137  (1 on Windows) before Node 22.15 and on Windows only: report written and complete, but a replayed function
+     goes on that Node cannot stop, so the process ended itself; stderr says so, with the exit code it would have had
 
 \`//@ requires <expr>\` / \`//@ ensures <expr>\` lines directly above a
 function are its spec (\`__result\` names the result); annotations that

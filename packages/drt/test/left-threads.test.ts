@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { Worker } from "node:worker_threads"
@@ -14,6 +14,7 @@ import type { TsCall, TsRunner } from "../src/tsrunner.ts"
  * the stop away instead: `terminate` does nothing until the row lets it. The rows at the end start a process that also has the real loop. */
 
 const RUNNER = resolve(import.meta.dirname, "../src/tsrunner.ts")
+const LEFT = resolve(import.meta.dirname, "../src/left-threads.ts")
 let dir: string
 let count = 0
 beforeAll(() => { dir = mkdtempSync(join(tmpdir(), "tsl-left-")) })
@@ -196,6 +197,21 @@ describe("the process ends", { timeout: 120_000 }, () => {
     const { out, err, ...end } = await ends(`process.on("exit", (c) => writeFileSync(${JSON.stringify(mark)}, String(c)))\n${program}`)
     expect([end, out.length, out.slice(-4), err]).toEqual([{ code, signal: null }, 3e6 + 4, "end\n", ""])
     expect(readFileSync(mark, "utf8")).toBe(String(code))
+  })
+
+  it.concurrent("leaves its exit code in the file that was named, after every exit listener, and only when it cannot end with it", async () => {
+    const old = join(dir, "older.cjs")
+    writeFileSync(old, "delete process.execve\n")
+    const files = ["with", "without", "gone/none"].map((n) => join(dir, `exit-${n}`))
+    const program = (file: string): string => `const { leaveExitCodeIn } = await import(${JSON.stringify(LEFT)})
+const { existsSync } = await import("node:fs")
+leaveExitCodeIn(${JSON.stringify(file)})
+process.on("exit", () => { process.stdout.write(String(existsSync(${JSON.stringify(file)}))); process.exitCode = 5 })
+process.exit(3)`
+    const runs = await Promise.all([ends(program(files[0]!)), ends(program(files[1]!), ["--require", old]), ends(program(files[2]!), ["--require", old])])
+    expect(runs.map((r) => [r.code, r.signal, r.out])).toEqual([[5, null, "false"], [null, "SIGKILL", "false"], [null, "SIGKILL", "false"]])
+    expect(readdirSync(dir).filter((n) => n.startsWith("exit-"))).toEqual(["exit-without"])
+    expect(readFileSync(files[1]!, "utf8")).toBe("5\n")
   })
 
   it.concurrent("without process.execve: by SIGKILL, never a success, with its whole output and a line that says why", async () => {

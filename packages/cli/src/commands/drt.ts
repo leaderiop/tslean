@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -228,9 +228,14 @@ Exit codes:
   1  fail
   3  nothing compared with Node, and nothing failed: no exported function was, or --only names a declaration
      that is none, or there is only what the front end refused; 0 when the modules run export nothing at all
-  2  usage error, a program that reads local time outside UTC with no --zone,
+  2  usage error, a --jobs shard that broke off, a program that reads local time outside UTC with no --zone,
      a --zone for a program that reads none, unreadable TSIR or --pin, a --pin of other run parameters,
      or the oracle does not build (or timed out)
+
+A function that Node itself cannot stop (docs/cli.md) is reported like one that
+does not end. Before Node 22.15, and on Windows, a run without --jobs then ends
+itself: exit 137 (1 on Windows), a line on stderr with the exit code it would
+have had, and a report that is complete.
 
 SIGINT/SIGTERM kill the lake build and the --jobs shard processes, remove the
 run's temporary directory and end the process with the signal.`
@@ -360,6 +365,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     keepCompileCacheIn(out)
     const part = await runDrt({ ...options, shard: args.shard, ...(shardZone === undefined ? {} : { zone: shardZone }) })
     writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(part)}\n`)
+    leaveExitCodeIn(join(out, SHARD_EXIT))
     return 0
   }
   if (args.zone === null && !args.zones) return await runAndReport(args, argv, root, options, { runnable: runnable.length, notExtracted }, pin, guard, null, resolve(root, args.out))
@@ -452,6 +458,18 @@ export const exitOfBoth = (a: number, b: number): number => (a === 1 || b === 1 
 export const exitOf = (report: Pick<DrtReport, "verdict">, held: boolean): number =>
   report.verdict === "fail" || !held ? 1 : report.verdict === "nothing-compared" ? NOTHING_COMPARED_EXIT : 0
 
+/** Where a shard leaves its exit code when it cannot end with it (T-P6-292), beside its report. */
+const SHARD_EXIT = "exit-code"
+/** The exit code that a shard left in `out`; null when it left none, as every shard that was ended by something else. */
+const leftExitCode = (out: string): number | null => {
+  try {
+    const m = /^(\d+)\n$/.exec(readFileSync(join(out, SHARD_EXIT), "utf8"))
+    return m === null ? null : Number(m[1])
+  } catch {
+    return null
+  }
+}
+
 type ShardSpawn = (command: string, args: readonly string[], options: { readonly cwd: string; readonly env: Readonly<Record<string, string | undefined>>; readonly stdio: readonly ["pipe", "pipe", "pipe"] }) => DrtChild
 
 /** `--jobs N`: N child processes of this command, one shard of the modules
@@ -492,7 +510,9 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
         errors += chunk
         if (args.verbose) console.error(chunk.trimEnd())
       })
-      child.on("exit", (code: number | null, signal: string | null) => {
+      child.on("exit", (status: number | null, signal: string | null) => {
+        // Not asked by the signal: on Windows a process that ends itself has the exit code 1 and no signal.
+        const code = leftExitCode(out) ?? status
         running.delete(child)
         helperEnded(child.pid)
         done(code === 0 ? null : `shard ${i}/${args.jobs} ${code === null ? `was ended by ${signal ?? "a signal"}` : `exited with ${code}`}: ${errors.slice(-2000)}`)

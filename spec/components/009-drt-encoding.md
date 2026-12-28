@@ -970,8 +970,11 @@ call (or the import, or the timer) that goes on. The process that has such a
 thread ends all the same. When it exits, after its reports are written and its
 output is flushed, it becomes a program that only gives its exit code
 (`process.execve`, Node 22.15, not on Windows). Where that is missing it ends
-itself with SIGKILL and says so on stderr: never a success. A shard of `--jobs`
-that ends so, or leaves no whole report, fails the run by its number. `analyze`
+itself with SIGKILL and says so on stderr: never a success, and its reports are
+complete. A shard of `--jobs` that ends so has written its exit code to a file
+beside its report, as the last thing it does, and the run takes that code for
+the shard's own. Without that file a shard that was ended by a signal fails the
+run by its number, and so does one that leaves no whole report. `analyze`
 (EL-COMP-010 §7) has the same runner and the same rule: a replay that was not
 run is `failed`, and confirms nothing.
 
