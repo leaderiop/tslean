@@ -78,6 +78,9 @@ export const DATA_READERS = [
 ]
 /** The same for files whose readers start no Lean: these checks wait for no build of it. */
 export const DOCUMENT_READERS = [
+  // Is each configuration of the compiler there a program that compare-outputs sees? Only folders with a rule: a row for all of fixtures/ would take
+  // fixtures/apps/ out of those that ask for every check.
+  ...["fixtures/analyze-claims/*.json", "fixtures/generality/", "fixtures/ownership/*.json"].map((pattern) => [pattern, named("tests", "compare-outputs")]),
   ["Contracts/", named("tests", "contract-command")],
   [".github/", named("tests", "nightly-workflow")],
   [".reports/tsl/census/generality/", named("tests", "census-generality")],

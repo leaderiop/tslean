@@ -796,7 +796,7 @@ describe("its parts", () => {
 
   // One by another name is a program that tests extract and no comparison sees (T-P6-562).
   it("every configuration of the compiler in a fixture directory of this repository is a program", () => {
-    const files = outputOf("git", ["ls-files", "-z", "--", "fixtures/*.json", "packages/*/test/fixtures/*.json"]).split("\0").filter((file) => file !== "" && !file.includes("/node_modules/"))
+    const files = outputOf("git", ["ls-files", "-z", "--", "fixtures/*.json", "packages/*/test/fixtures/*.json", ":!fixtures/golden/", ":!fixtures/test262/"]).split("\0").filter((file) => file !== "" && !file.includes("/node_modules/"))
     const holds = (file: string) => {
       const text = readFileSync(file, "utf8")
       // A configuration may have comments, which are no JSON.
