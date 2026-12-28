@@ -8,10 +8,13 @@ owner: obj-O9
 claimed_at: 2026-12-28T20:08Z
 size: S
 priority: normal
-depends_on: [T-P6-538]
+depends_on: [T-P6-538, T-P6-552]
 human_gate: null
 touches:
   - "packages/front/src/project.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/support/kept-checker.ts"
+  - "spec/changes/CCR-EL-553.md"
   - "packages/front/test/project.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
 kpis: []

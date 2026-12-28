@@ -12,6 +12,8 @@ depends_on: [T-P6-538]
 human_gate: null
 touches:
   - "scripts/lib/census-generality.mjs"
+  - "scripts/tsl-census-generality.mjs"
+  - "packages/front/src/project.ts"
   - "tests/census-generality.test.ts"
 kpis: [TSL-S2]
 adrs: []
