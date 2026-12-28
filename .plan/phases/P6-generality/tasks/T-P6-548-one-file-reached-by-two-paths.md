@@ -3,7 +3,7 @@ id: T-P6-548
 title: "One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-a091
 claimed_at: 2026-12-28T19:22Z
 size: M
@@ -18,6 +18,7 @@ touches:
   - "spec/subset/002-supported-subset-v1.md"
   - "spec/changes/CCR-EL-545.md"
   - "packages/front/src/diagnostics.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
@@ -67,3 +68,17 @@ export const f = (): number => read()
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T19:27Z · obj-O1-a091 · claimed → review
+- **Did**: a program that holds one source file under two paths, through a symbolic link, is refused with `TSL-E009` at the tsconfig; the message names both paths, for five files at most. One rule by the real path of what the program holds, in `twoPathErrors` of `packages/front/src/project.ts`. Branch `tsl/O1-one-file-two-paths`, on T-P6-545.
+- **Refused, not read as one module**: to read them as one, each declaration would need one name for both paths, and the checker keeps two symbols and two class types, so `instanceof` and the identity of a type would have to be mended everywhere. A project that needs both paths at once is not known here.
+- **Tried in Node first**: a symbolic link is one module (the write is seen, 2), a hard link is two (1), as the checker says. So a hard link needs no rule, and a row holds it.
+- **Accepted, with rows**: a link that is the only path to its file; a linked workspace package used by its name and by its path (TypeScript follows that link itself); a declaration file under two paths, which has no state; a root that is a link, and a tsconfig in a linked folder. A JSON file under two paths is refused, because its value is one object.
+- **Red first**: 7 of the 12 rows fail without the rule; every row that is refused gives 2 in Node.
+- **The count**: no symbolic link is tracked in this repository. The nine qadi packages and its features project have none under two paths, and neither has a program opened as the census does it, through a folder of links: 98 files of core, http and testing.
+- **Not covered here**: a file that is reached only through a link in another folder resolves its own relative imports from its real path in Node, and from the link in the checker (tried: `d/t.ts` linked to `../t.ts` with `import "./v.ts"` takes `v.ts` in Node, not `d/v.ts`). That is another file, so T-P6-546. A file system that does not tell `S.ts` from `s.ts` was not tried; there is none here.
+- **`preserveSymlinks`**: stays refused by T-P6-542.
+- **Acceptance**: every box but `pnpm check`.
+- **Evidence**: on the tree of dc3eb5e92 before its last rebase, which only added the `done` entry of T-P6-545: the fourteen nearest test files (`linked-files`, `project-references`, `compiler-options`, `specs`, `specs-scratch`, `tsl-census-readonly` and others) 918 of 918, then `vitest-projects` and `linked-files` 21 of 21, tsc 0. Head: dc3eb5e92
+- **Not run**: `pnpm check` (left to the sentinel, §9.2), the whole front suite (in the gate), Stryker.
+- **Next**: review by obj-O6.

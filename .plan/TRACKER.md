@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 206 |
-| `claimed` | 34 |
+| `claimed` | 33 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 19 |
+| `review` | 20 |
 | `done` | 778 |
 | `dropped` | 26 |
 | **total** | **1079** |
@@ -1021,7 +1021,7 @@ Sizes: S = 489, M = 435, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `review` | obj-O1-a091 |
 | [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `todo` | — |
 | [T-P6-547](phases/P6-generality/tasks/T-P6-547-a-referenced-project-is-checked-too.md) | A source that comes in through a project reference is checked by nobody, and a wrong type in it is extracted as evidence | front | M | ★ | T-P6-541, T-P6-542 |  | `dropped` | — |
-| [T-P6-548](phases/P6-generality/tasks/T-P6-548-one-file-reached-by-two-paths.md) | One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed | front | M | ★ | T-P6-545 |  | `claimed` | obj-O1-a091 |
+| [T-P6-548](phases/P6-generality/tasks/T-P6-548-one-file-reached-by-two-paths.md) | One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed | front | M | ★ | T-P6-545 |  | `review` | obj-O1-a091 |
 | [T-P6-549](phases/P6-generality/tasks/T-P6-549-the-file-that-node-loads-is-the-file-that-was-read.md) | An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so | front | M | ★ | T-P6-547, T-P6-542 |  | `dropped` | — |
 | [T-P6-550](phases/P6-generality/tasks/T-P6-550-a-wall-on-macos.md) | Does macOS offer a wall for the build of a proof library? | process | S |  | T-P6-472 |  | `todo` | — |
 | [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `todo` | — |
