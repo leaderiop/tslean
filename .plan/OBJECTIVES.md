@@ -385,6 +385,7 @@ Cases:
 - T-P6-429 — `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told
 - T-P6-446 — The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module
 - T-P6-459 — `analyze` leaves out the comparison with Lean and says so only in its report file, and `verify --project` never says that nothing was compared with Node
+- T-P6-527 — An oracle that starts slowly is not reported as a program without an end
 
 Found on the way (one line each: the program, what happens, what should happen):
 - Beside each assumption and each premise of a theorem the report should say that nobody checked whether it can hold, and that a theorem with a false one says nothing: `(h : safe 1 = false)` is listed as an assumption and the theorem is PROVEN, with no such word (row `false_in_itself` of T-P6-454). A possible second step, not promised: find a false one by itself, for example with a witness of the DRT.
