@@ -3,7 +3,7 @@ id: T-P6-445
 title: "Modules whose recursive types name each other are refused TSL-E118: their types are collected together"
 phase: P6
 lane: front
-status: claimed
+status: dropped
 owner: obj-O5
 claimed_at: 2026-12-27T22:29Z
 size: L
@@ -48,7 +48,11 @@ export interface A { readonly n: number; readonly b: readonly B[] }
 import type { A } from "./a.ts"
 export interface B { readonly n: number; readonly a: readonly A[] }
 ```
-A use of `A` in `b.ts` is refused `TSL-E118`, "a module on a cycle of modules whose types name each other". The cycle is one of modules: `Issue` of `errors.ts` may name an enum of `parse.ts`, whose `Ctx` holds an `Issue`, and no declaration is recursive across the two.
+(Corrected 2026-12-28 by a run of this example.) A use of `A` in `b.ts` is accepted: `b.ts` declares its own copy of the type. Two uses are refused:
+- a use of `A` or `B` in a third module: `TSL-E118`, "a module on a cycle of modules whose types name each other";
+- a call from `a.ts` of a function of `b.ts` that takes an `A`: `TSL-E512` by the translator, "A → RecordBN-ef58cd586df3 has no conversion".
+
+The cycle is one of modules: `Issue` of `errors.ts` may name an enum of `parse.ts`, whose `Ctx` holds an `Issue`, and no declaration is recursive across the two.
 
 **Count, 2026-12-27, tree of T-P6-413:** no declaration of qadi, zod, luxon, tempo, std-semver or compare-versions is refused for this reason. qadi has one `TSL-E118` left, for a generic (`Role`). The count sees the first refusal of a declaration, so a use behind another refusal is not in it.
 
@@ -74,3 +78,25 @@ A use of `A` in `b.ts` is refused `TSL-E118`, "a module on a cycle of modules wh
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T06:53Z · obj-O5 · claimed → dropped
+- Decision of the coordinator, on the count of instruction 3: the rule would admit no declaration of the programs counted. No rule was written.
+- Count, tree d8e65022a: the modules on a cycle of type imports (`onCycle`), their recursive types and those that reach one, and each top-level declaration of another module that names or infers such a type, also behind another refusal. One run, the front end only.
+
+| Program | Modules on a type cycle | Their recursive types, and those reaching one | Declarations elsewhere that use one | Admitted by the rule |
+|---|---|---|---|---|
+| qadi (`packages/core`, 73 files) | 0 | 0 | 0 | 0 |
+| std-semver | 0 | 0 | 0 | 0 |
+| compare-versions | 0 | 0 | 0 | 0 |
+| tempo | 1 | 0 | 0 | 0 |
+| luxon (JavaScript) | 2 | 2 | 9 | 0 |
+| zod | 4 | 152 (70 recursive) | 59 | 0 |
+
+- luxon: the two types are the classes `DateTime` and `Interval`, which their own modules refuse (`TSL-E121`).
+- zod: the classes are refused `TSL-E121` or `TSL-E122`; the functions need `ZodIssue`, which holds an `any` (`TSL-E100`), or `ParseContext`, a union that is not discriminated (`TSL-E103`), or are generic or mutable state (`TSL-E122`, `TSL-E231`). Five type aliases pass today. No type is recursive across two modules, so instruction 2 has no case.
+- "Admitted 0" is read from the first refusals and the types behind them; the rule was not built to try it.
+- **The count covers these six programs only.** A seventh real project is a reason to count again.
+- Open it again when: a declaration of a real program is refused first for one of the two refusals under "Why".
+- Nothing depends on this task. T-P6-413 has the modules that import each other where only one direction goes through types.
+- Until then a user puts the types of the cycle in one module: the example, so written, is translated with no refusal (not built in Lean). Neither message says so: a line under O5 in `OBJECTIVES.md`.
+- CCR-EL-475 was reserved and is not used.

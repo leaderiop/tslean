@@ -7,13 +7,13 @@
 | Status | Count |
 |---|---|
 | `todo` | 191 |
-| `claimed` | 48 |
+| `claimed` | 47 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 15 |
 | `done` | 711 |
-| `dropped` | 23 |
+| `dropped` | 24 |
 | **total** | **1003** |
 
 Sizes: S = 445, M = 405, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -918,7 +918,7 @@ Sizes: S = 445, M = 405, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-442](phases/P6-generality/tasks/T-P6-442-two-types-with-one-instance-name.md) | Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-443](phases/P6-generality/tasks/T-P6-443-one-gate-for-several-branches.md) | Finished branches land one behind the other, and each landing makes the gates of the others run again: one gate judges several approved branches together and lands them together | process | M |  | T-P6-437 |  | `done` | obj-O3-375 |
 | [T-P6-444](phases/P6-generality/tasks/T-P6-444-a-run-dies-alone-at-its-memory-limit.md) | One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone | process | M | ★ | T-P6-433 |  | `claimed` | obj-O3-375 |
-| [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `claimed` | obj-O5 |
+| [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `dropped` | obj-O5 |
 | [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-447](phases/P6-generality/tasks/T-P6-447-a-landing-goes-before-work-that-can-wait.md) | Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
 | [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `review` | obj-O7 |

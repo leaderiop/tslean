@@ -205,7 +205,7 @@ Cases:
 - T-P6-413 — A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration
 - T-P6-426 — The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512
 - T-P6-438 — An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }`
-- T-P6-445 — Modules whose recursive types name each other are refused TSL-E118: their types are collected together
+- T-P6-445 — Modules whose recursive types name each other are refused TSL-E118: their types are collected together (dropped 2026-12-28: no declaration of six real programs needs it)
 - T-P6-458 — A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports
 - T-P6-462 — An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program
 - T-P6-464 — A defect of the translator in one declaration ends the run for the whole program
@@ -223,6 +223,8 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A record that a type predicate claims and that goes back to a place of the type it is stored at (`if (isA(l)) { const xs: readonly Loose[] = [l] }`, `const k: Loose = { ...l }`) is read as claimed first: a false claim ends in a model failure where Node goes on. It should be the stored record, as at the argument of a call.
 - `const t: U = { ...u, ...(c1 ? { k: "c", x: 1 } : {}), … }` at a tagged union, where every conditional spread keeps the tag: each spread doubles the Lean text, 2.2 MB for 12 of them, and the same literal at a plain record has 11 KB (a868d9042a7000864, review of T-P6-462; older than that). The text should grow with the number of spreads.
 - `[...(s ?? [])]`, `[...(s || [])]` and `[...(c ? s : [])]` where `s` is a `Set`, a `Map` or a text: refused TSL-E512 by the translator (T-P6-426 gives the empty list its type; it was TSL-E116). Each branch has to land at the list as the operand of a spread does. A conversion of a `Set` to a list is wrong outside a spread, where a cast would reach it.
+- `a.ts` with `interface A { b: readonly B[] }` and `b.ts` with `interface B { a: readonly A[] }`: a use of `A` in a third module is refused TSL-E118, and a call from `a.ts` of a function of `b.ts` that takes an `A` is refused TSL-E512. T-P6-445 is dropped (six real programs counted, none needs it); a real program whose first refusal is one of these two opens it again.
+- Neither of these two messages says what to do. The hint of TSL-E118 is "Name intermediate types with interfaces or type aliases", which does not help here, and TSL-E512 says "A → RecordBN-… has no conversion". Both should say: put the types of the cycle in one module. The same program written so is translated.
 
 ## O6 — Lean accepts what we accept
 
