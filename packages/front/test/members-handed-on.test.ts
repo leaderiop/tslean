@@ -9,7 +9,7 @@ const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.re
 const DIR = "packages/front/test/fixtures/members-handed-on"
 
 async function verdicts(file: string): Promise<ReadonlyMap<string, string>> {
-  const { outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: ROOT })
+  const { outcomes } = await extractTypeValid(`${DIR}/${file.replace(/[^/]*$/, "")}tsconfig.json`, { repoRoot: ROOT })
   return new Map(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/${file}#`)).map((o) => [o.decl.split("#")[1]!, o.status === "refused" ? o.codes.join() : o.status]))
 }
 
@@ -78,7 +78,10 @@ describe("a member that writes and is handed on (T-P6-449)", () => {
 
   it("a constant stays when the members taken write nothing", async () => {
     const seen = await verdicts("reads.ts")
-    for (const name of ["keys", "literal", "rest", "index", "owner"]) expect([name, seen.get(`K_${name}`), seen.get(`read_${name}`)]).toEqual([name, "extracted", "extracted"])
+    for (const name of ["literal", "index"]) expect([name, seen.get(`K_${name}`), seen.get(`read_${name}`)]).toEqual([name, "extracted", "extracted"])
+    // Right programs that the rule gives up: `Object` in a pattern is a value of its own (T-P6-321), and a function taken out of it is not known, so it is handed the constant.
+    const lost = await verdicts("given-up/given-up.ts")
+    for (const name of ["keys", "rest", "owner"]) expect([name, lost.get(`K_${name}`), lost.get(`read_${name}`)]).toEqual([name, "TSL-E244", "TSL-E217"])
   })
 
   it.each(Object.entries(ANY_CODE))("no constant is left beside %s, also one the code does not name", async (_what, code) => {

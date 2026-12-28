@@ -422,7 +422,8 @@ class ModuleInitAnalysis {
       if (!this.lowered.has(unit.rel)) continue
       if (this.unmodelledCode(unit) === undefined || !holdsFunction(unit.node)) continue
       // Code that builds code taints every constant, so none is left to have an entry.
-      if (!this.summary(unit).writes) continue
+      // The assignment of a name changes no object that the code is handed.
+      if (![...this.summary(unit).writes].some((kind) => !kind.startsWith("binding:"))) continue
       const isNamed = unit.node.kind === SyntaxKind.FunctionDeclaration || unit.node.kind === SyntaxKind.VariableDeclaration || unit.node.kind === SyntaxKind.ClassDeclaration
       const refused = this.outcomesOf(unit).filter((o) => o.status === "refused").map((o) => idName(o.decl))
       found.push({
