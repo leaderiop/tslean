@@ -3,7 +3,7 @@ id: T-P6-629
 title: "49 of the 61 test files with type errors have none, and the three known failures are gone"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T13:31Z
 size: M
@@ -101,10 +101,10 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 **Cut in two 2026-12-29T14:12Z** on the coordinator's order, since only a task that is `done` can land: the 12 files that other open tasks hold are T-P6-630.
 
 ## Acceptance criteria
-- [ ] The list names 12 files with 174 errors, each in the `touches` of another open task
-- [ ] `evaluate-decision.differential` passes without an entry in `tests/known-failures.json`, and the list is empty
-- [ ] Every changed test file was run, or the handoff names what kept it from running
-- [ ] The handoff names each test that did not test what it says, or that there was none
+- [x] The list names 12 files with 174 errors, each in the `touches` of another open task
+- [x] `evaluate-decision.differential` passes without an entry in `tests/known-failures.json`, and the list is empty
+- [x] Every changed test file was run, or the handoff names what kept it from running
+- [x] The handoff names each test that did not test what it says, or that there was none
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -128,3 +128,12 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 **A thing the entry above did not say.** `evaluate-decision.differential` was red on main, not only wrongly typed: its three rows were the three entries of `tests/known-failures.json` ("`fiber.succeedWith` is not a function"). qadi was built with effect 4.x and the test ran it with our 4.0.0-rc.117. With the effect that qadi itself installs all three pass, and nothing in `../qadi` changed. So the list is empty; with the entries the check would be red, as it asks that a listed test fails.
 **Did.** `tests/known-failures.json` is `[]`. The rows of the ratchet in `run-check-known-failures.test.ts` have a list of their own, given through `TSL_KNOWN_FAILURES_FILE`, as the real one shows nothing now. A new row holds `withKnownFailures` of the gate, since the line about it in `gate-table.test.ts` is true of an empty list whatever the gate does. PROTOCOL §7 says that no test may fail.
 **Ran, green.** evaluate-decision, run-check-known-failures, check-plan, gate-table, load-flakes: 380 tests in 5 files.
+
+### 2026-12-29T14:16Z · obj-O1-rev-262 · review → done
+- **Approved:** 03c493540, on `tsl/T-P6-629-reviewed`.
+- **The scripts do what they did:** the 17 changed `.mjs` have the same tokens as on b0ae26301 without their comments. The new types were held against the bodies with `checkJs` and by reading. That found `Stages` and `openQadi`, repaired in d3516b599.
+- **The list of known failures is empty with reason:** the three rows of evaluate-decision pass with qadi's own effect. CI installs qadi from its own lockfile, so it has that one too (read in check.yml, not run there).
+- **By hand:** `withKnownFailures` that adds nothing: the new row is red.
+- **Ran:** evaluate-decision, run-check-known-failures and check-plan, 304 rows green; before that check-test-types, both widening tests, tagged-data-union, policy-trees and policy-relationship-signature; `check-test-types`: 12 files, 174 errors.
+- **Not run by me:** the gate; mutation-ledger, mutation-runner and mutation-timeouts, which start Stryker (D-21). They have to run when its runs begin again.
+- **For the landing:** after T-P6-606. This file is on main too, since the task was filed there: the branch's text is the right one.
