@@ -13,6 +13,9 @@ import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
 import { NotOfItsType, valuePrinter } from "./value-printer.ts"
 
+/** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
+const ANY_STOP = ["unsafeNumber", "nonIntegral", "signOfZero", "unsupported"].map((name) => `some (.error (.model .${name}))`).join(" | ")
+
 /** The functions that say they throw nothing (`throws: null`), run in Node and in Lean on values made from the types of their parameters
  * (T-P6-573).
  *
@@ -432,7 +435,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           }
         }
         const run = (call: string, error: string, ok: string, thrown: string): string =>
-          `(match (show TsLean.JsResult ${error} _ from ${call}).run with | some (.ok ${ok} | some (.error (.model _)) => "model" | some (.error _) => "${thrown}" | none => "no end")`
+          `(match (show TsLean.JsResult ${error} _ from ${call}).run with | some (.ok ${ok} | ${ANY_STOP} => "model" | some (.error (.thrown _)) => "${thrown}" | none => "no end")`
         const call = (some: readonly string[]): string => run(`${entry.lean}${some.join("")}`, "TsLean.TslValue", `v) => ${answer}`, "throws")
         const asks = made === undefined ? call(terms)
           : run(`${names[1]}${terms.slice(0, made.args).join("")}`, made.maker.throws === null ? "TsLean.TslValue" : "_", `self) => ${call([" self", ...terms.slice(made.args)])}`, "no object")

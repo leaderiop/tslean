@@ -33,7 +33,7 @@ const prints = (source: string): boolean => PRINTS.some((each) => each.test(with
 
 /** T-P6-528. A pattern that takes any failure of the model: the row stays green when Lean stops for another reason than the one it was written
  * for. No file is excepted but this one, which plants them. */
-const ANY_FAILURE = /\.model (?:_|\(_\))(?!\w)|\.model [a-z]\w*\)+ =>|\bmodelFails\(\s*(?:undefined\s*)?\)/
+const ANY_FAILURE = /\.model\s+(?:_|\(_\))(?!\w)|\.model\s+[a-z]\w*\)*\s*=>|\bmodelFails\(\s*(?:undefined\s*)?\)/
 const anyFailure = (source: string): boolean => ANY_FAILURE.test(withoutComments(source))
 /** Every TypeScript file below a folder, but the fixtures. */
 const below = (dir: string): readonly string[] =>
@@ -175,11 +175,13 @@ describe("no test of the translator writes a printer of its own (T-P6-427)", () 
     ["the pattern", "`#guard (match ${call}.run with | some (.error (.model _)) => true | _ => false)`"],
     ["the pattern, named and not read", "`#guard (match ${call}.run with | some (.error (.model m)) => true | _ => false)`"],
     ["the pattern as an answer", '`(match ${call}.run with | some (.error (.model _)) => "model" | _ => "other")`'],
+    ["the pattern with more space", "`#guard (match ${call}.run with | some (.error (.model  _)) => true | _ => false)`"],
+    ["the pattern of a failure alone", "`(match failure with | .model m => true | _ => false)`"],
     ["the word without a name", "endGuard(call, ENDS.modelFails())"],
     ["the word with nothing", "endGuard(call, ENDS.modelFails(undefined))"],
   ])("sees a planted row that takes any failure of the model: %s", (_, source) => {
     expect(anyFailure(source)).toBe(true)
-    for (const reason of ["unsupported", "nonIntegral"]) expect(anyFailure(source.replace(/\.model \w+\)/, `.model .${reason})`).replace(/modelFails\(\w*\)/, `modelFails("${reason}")`))).toBe(false)
+    for (const reason of ["unsupported", "nonIntegral"]) expect(anyFailure(source.replace(/\.model\s+\w+/, `.model .${reason}`).replace(/modelFails\(\w*\)/, `modelFails("${reason}")`))).toBe(false)
   })
 
   it.each([
