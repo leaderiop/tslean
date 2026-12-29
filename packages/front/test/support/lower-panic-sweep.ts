@@ -624,7 +624,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeSymbol", "callSignatures", "constructSignatures", "indexInfos", "properties", "resolveAll"],
   "module-statements": ["nodeText", "symbolAt", "resolveAll", "typeArguments"],
-  "panic-module-state": ["symbolAt", "typesAt", "resolveAll", "sourceFileOf", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "typeAt", "nonNullable", "propertyNamed"],
+  "panic-module-state": ["symbolAt", "canonicalSymbol", "typesAt", "resolveAll", "sourceFileOf", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "typeAt", "nonNullable", "propertyNamed"],
   "panic-module-state-any-code": ["unionParts"],
   "panic-function-key": ["symbolAt", "resolveAll", "typeAt", "unionParts", "callSignatures", "constructSignatures"],
   "panic-visible-calls/package": ["shorthandValueSymbol", "resolveAll", "typeAt", "symbolAt", "primaryDeclaration", "canonicalSymbol", "typeOfSymbol", "unionParts", "intersectionParts", "callSignatures", "get returnType [as returnType]", "propertyNamed", "get parameters [as parameters]", "get rest [as rest]", "sourceFileOf", "typesAt"],

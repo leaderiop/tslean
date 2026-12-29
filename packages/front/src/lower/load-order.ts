@@ -523,7 +523,7 @@ class Loading<U extends LoadedUnit> {
   /** The first value the unit reads too early. */
   read(): EarlyRead | undefined {
     const { statement, node } = this.unit
-    if (statement.kind === SyntaxKind.ImportDeclaration || (statement.kind === SyntaxKind.ImportEqualsDeclaration && !this.copies(statement)) || statement.kind === SyntaxKind.ExportDeclaration || isType(statement)) return undefined
+    if (statement.kind === SyntaxKind.ImportDeclaration || (statement as unknown as ImportView).moduleReference?.kind === SyntaxKind.ExternalModuleReference || statement.kind === SyntaxKind.ExportDeclaration || isType(statement)) return undefined
     try {
       let read = this.inCode(this.unit, false, false)
       for (let next = this.open.pop(); read === undefined && next !== undefined; next = this.open.pop()) read = this.inCode(next.unit, true, next.isAway)
@@ -532,12 +532,6 @@ class Loading<U extends LoadedUnit> {
       if (!(error instanceof CheckerPanicError)) throw error
       return { at: node, name: "a name that the checker cannot resolve", from: this.unit.file }
     }
-  }
-
-  /** Whether an `import x = …` is there when the program runs: not where it loads a file, which is an import, and not for a type. */
-  private copies(statement: Node): boolean {
-    const declarations = declarationsAt(this.program.adapter, nameOf(statement)!)
-    return (statement as unknown as ImportView).moduleReference?.kind !== SyntaxKind.ExternalModuleReference && (declarations.length === 0 || isValue(declarations))
   }
 
   /** `runsAll`: the functions in it run too, for the code is called, or what it holds is handed to a call. */

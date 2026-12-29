@@ -100,3 +100,13 @@ Node gives `NaN` for `h()`: `b` is `undefined`, for `b.ts` runs before `a.ts` re
 - **T-P6-303**: two constants of two modules that are each other's value load from no entry. The row in `callback-signatures.test.ts` says TSL-E249 in place of "extracted".
 - **T-P6-523** speaks about the same circle of constants. This task refuses it before the translator sees it. **T-P6-538** (checked JavaScript) and **T-P6-546** (`require` by its exact path) are as the entry above says.
 - `text-cast-to-a-tag`: `first` and `second` load from no entry. The front end refuses them, TSL-E249, where the translator did, TSL-E511. Its recording is made again on the last head.
+
+### 2026-12-29 obj-O1: the gap that a868d9042a7000864 found, and three beside it; ready for review
+
+- **The gap**: `export { x } from "./c.ts"` hands `x` on when that line has run. The rule asked only whether `c.ts` has run. Under CommonJS `r.ts` can stand at an import above that line, and Node gives NaN. The front end now goes the way of the name from the reader to its declaration and asks each file on it (`onTheWay`): `export { x } from`, an import that is exported again, `default as`, `export *`, `export * as`, a second file in between. A file that has not ended stands at its first import that leads into the cycle, so what it handed on above is free.
+- **Found beside it, also under ES modules**: `export default x` with an imported `x` and `import x = A.x` take a value and keep it. (1) Taken too early, it stays wrong for every later read, also in a function: `read` was extracted, and is refused now. (2) Before the statement runs there is no copy, though `x` itself is there. (3) A file that imports itself is a cycle of one file, which the rule left out. A later constant of the same file is refused by the translator as before (TSL-E502), also through such an import.
+- A `require` in a function runs wherever the function is called, not where it stands. A panic of the checker on the way refuses.
+- Rows: 256 in `import-cycles.test.ts`. Random programs of four to seven files out of these ways of handing on, each compiled and loaded in Node once from each file, 660 with each kind of modules: of the 477 that go wrong in Node none is accepted; 517 of the 843 others are extracted. This generator found (2). It is not part of the tests.
+- Mutants by hand: 30 of the changed lines, 29 killed. `at > stop` for `at >= stop` stays: there the import that a file stands at is the handing line itself, and the file it loads can be late and is refused.
+- Price: nothing. No TSL-E249 in 729 programs (fixtures, all libraries, qadi) nor in our own packages (21468 declarations).
+- EL-COMP-005 §2.1, EL-COMP-008 and CCR-EL-543 say it.
