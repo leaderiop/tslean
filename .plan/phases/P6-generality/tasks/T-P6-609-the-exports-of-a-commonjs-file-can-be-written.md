@@ -18,6 +18,19 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-609.md"
+  - "packages/front/src/lower/exports-object.ts"
+  - "packages/front/src/lower/file-kind.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/import-cycles.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-exports-object/**"
+  - "packages/cli/test/written-export.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "spec/components/013-tsl-report.md"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -66,6 +79,7 @@ As ES modules the exports of a module cannot be written. T-P6-543 refuses what a
 2. Reuse the rule that covers a constant object that is given away: the object of a module is one. Only under CommonJS; `writesExports` and `kindsOf` in `lower/load-order.ts` say which files that concerns.
 3. Whoever only reads names of an `import * as` keeps his values.
 4. Decided by the coordinator, 2026-12-29: a write that the source shows refuses every reader (its own file too); an exports object that reaches code which the source does not show gives an entry in the claim; ES modules stay silent.
+   Second decision, the same day (answer B): code that is built out of a text is code that the source does not show, so an export without state gets an entry that names the place and the exports, through callers too. Refused stay a write that the source shows, `module.children`, `require.cache`, a loader, units with state, and an alias of `module` or `exports` that ends in built code. The comparison with Node must report a function whose export such code writes.
 5. Whether a file is a CommonJS module comes from the options and the kind of the file: `.cts` and `.cjs`, and the `type` of the nearest `package.json`. `kindsOf` does not read the `type` yet and takes `Node16` to `NodeNext` for both kinds at once.
 6. Count what it costs in the fixtures, the libraries and our own packages.
 
