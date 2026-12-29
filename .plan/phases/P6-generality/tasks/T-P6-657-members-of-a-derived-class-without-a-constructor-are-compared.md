@@ -3,7 +3,7 @@ id: T-P6-657
 title: "No comparison runs a member of a class that writes no constructor"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T20:33Z
 size: M
@@ -75,14 +75,14 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 6. Until this lands the limit is named, but with too little: the report of `drt` says "none runs where the model has no constructor (a derived class)" (`run.ts`), spec 009 says the same, and the comment at `NO_OBJECT` names inherited and refused constructors only. Correct the three texts in the first commit: a class that writes no constructor, plain or derived, and one whose constructor is refused.
 
 ## Acceptance criteria
-- [ ] First commit: a class in the fixture of `throw-free` whose constructor calls a function like `slow`, with a member that only returns a field, is expected as "throw alone: it reaches a library function without a body", and one whose constructor reads the clock as "throw alone: it reads the clock". Both rows are red under the planted mistake `names = [entry.lean]` in `throw-free.ts` (the constructor is not asked), which every test that was run passes today.
-- [ ] Also in it: `throw-free-compared.test.ts` itself finds `fn.name` in place of `exportNameOf(fn)` (a default export whose name another class has; only `drt-blind-spots` finds it today) and `makers` without its question whether the constructor is emitted.
-- [ ] The 9 functions of plain classes and the 17 of derived ones leave the list; `AssignsMethod.m` stays, with the reason that its constructor is refused.
-- [ ] Rows, in `drt` and in `throw-free`: a plain class with field initialisers, a base whose constructor has arguments, a field of the derived class that reads a field of the base, two levels, a constructor of the base that throws.
-- [ ] A row for a base that is a built-in: not compared, with that reason.
-- [ ] A fault planted in a member, in a field initialiser and in the constructor of the base is found through a member of the derived class, and was not before.
-- [ ] A function compared for the first time that gives another value than Node goes to the coordinator at once.
-- [ ] Hand-applied mutants of the changed lines are killed.
+- [x] First commit: a class in the fixture of `throw-free` whose constructor calls a function like `slow`, with a member that only returns a field, is expected as "throw alone: it reaches a library function without a body", and one whose constructor reads the clock as "throw alone: it reads the clock". Both rows are red under the planted mistake `names = [entry.lean]` in `throw-free.ts` (the constructor is not asked), which every test that was run passes today.
+- [x] Also in it: `throw-free-compared.test.ts` itself finds `fn.name` in place of `exportNameOf(fn)` (a default export whose name another class has; only `drt-blind-spots` finds it today) and `makers` without its question whether the constructor is emitted.
+- [x] The 9 functions of plain classes and the 17 of derived ones leave the list; `AssignsMethod.m` stays, with the reason that its constructor is refused.
+- [x] Rows, in `drt` and in `throw-free`: a plain class with field initialisers, a base whose constructor has arguments, a field of the derived class that reads a field of the base, two levels, a constructor of the base that throws.
+- [x] A row for a base that is a built-in: not compared, with that reason.
+- [x] A fault planted in a member, in a field initialiser and in the constructor of the base is found through a member of the derived class, and was not before.
+- [x] A function compared for the first time that gives another value than Node goes to the coordinator at once.
+- [x] Hand-applied mutants of the changed lines are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -109,3 +109,18 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 
 ### 2026-12-29T22:15Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the export of a type of the front end, three tests that count the rows of a class (a derived class has one more now), the reader of the classes for `throw-free` with its test, the comparison with Node in `packages/cli`, and its line in `vitest.config.ts`. `spec/components/005-tsir-v0.md` is out: it does not say how a class is lowered.
+
+### 2026-12-29T22:35Z · obj-O6 · claimed → review
+- Did, 1: the five mistakes in the judge of `throw-free` that nothing found have a row each; `err-type` needed a constructor that throws a record.
+- Did, 2 (the front end, `lower/module.ts`): a class that extends one of the program and writes no constructor has `Class.constructor`. It calls the function of its base with the base's parameters, a rest parameter as `...others`, and then runs its own initialisers in order. An initialiser may read `this` only as a field of the base. Refused, each with a row: a method, an accessor or a field of its own through `this`; a base whose constructor is refused (`Over`, whose base calls a method that it overrides); a default, a pattern or a tuple rest in the base. A built-in base refuses the whole class, as before. `new` of such a class stays TSL-E205.
+- Compared with Node by the DRT (`packages/cli/test/derived-class-constructor.test.ts`, 100 cases for each function, no divergence): an initialiser that reads a base field, one that throws, a base constructor that throws, two levels, a base of another module with a rest parameter, a module constant that has the name of a parameter of the base. A wrong initialiser is found in its class and in the one below it.
+- Recordings, against main: 5 constructors are new in programs that were there (`Longer`, `Dearer`, `Tripler`, `Derived1`, `InitDerived`); 0 functions removed, 0 changed, 0 outcomes changed. `gen-corpus-lean --check`: 161 files byte-identical.
+- Did, 3 (`throw-free` only): a member of a class of which no code gives a field its value runs on an object whose fields are filled (`Object.create` of the prototype, the fields in the order of declaration). `support/throw-free-classes.ts` reads the source for it; what it cannot decide is not filled (22 rows). They are a group of their own, "fields filled".
+- The 27 entries: 11 have a constructor now, 15 are filled, `AssignsMethod.m` stays with "the constructor of its class, or an initialiser, is refused". `throw-free.mjs --only` on the six programs: exit 0, 0 functions with a fault, no value differs from Node.
+- The row that ended near its limit of 30 s: the tests of `throw-free-compared.test.ts` have 180 s now.
+- The DRT does not run the 15; its report and spec 009 say so and name T-P6-659.
+- Probes: 24 mutants of the changed lines. 18 killed at first; `own-not-asked`, `base-not-asked`, `default-param`, `pattern-param` and `code-as-unread` lived and are killed by new rows; `tuple-rest` was a condition that nothing needs and is gone.
+- Acceptance on 492fb3d85: tsc 0; `check-plan --touches-diff` 0; gate groups static-steps, guards, source-rows 0; source-readers was red for one import of the new test and is run again on the head.
+- Open: whole suites translate, cli, front, drt and `throw-free` (whole suites: open, after the yes). smt: open too, since a derived class has one function more.
+- Not ticked: `pnpm check`, deferred to the sentinel.
+- Next: review by a16a6959638695214.
