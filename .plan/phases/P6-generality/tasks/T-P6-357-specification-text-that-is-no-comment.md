@@ -3,7 +3,7 @@ id: T-P6-357
 title: "Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T13:36Z
 size: S
@@ -115,3 +115,14 @@ export function f() {}
 - **Ran, green:** `record-tsir --check`: all 504 recordings are what the front end gives; ten test files, 901 tests: alias-chains, mutation-specs-effects-specs, specification-text, comments-and-checker-panic, specs, specs-scratch, specs-wiring, program-config, front-hygiene, noted-extractions; `tsc -p packages/tsconfig.json`; `check-test-types`.
 - **Not run:** the whole front suite, `compare-outputs`, mutants.
 - **Next:** a868d9042a7000864 looks at this commit, then landing place 2 takes it.
+
+### 2026-12-29T19:08Z · obj-O1-rev-430 · review → done (head b80d84ef2)
+- **Did:** read the new commit. The blocks go from `extract` to `attachSpecAnnotations` as an argument and stand in no result; they are still read once, from the text that the checker has. My review of the commits before it holds: the author's range-diff over main 1c0d0dd1b shows "=".
+- **Acceptance:** as in my first review; all boxes but `pnpm check`.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-448, detached.
+- **Probes, mutants:** none new; no rule of the front end changes.
+- **Commands:** `specification-text`, `mutation-specs-effects-specs`, `alias-chains`, `program-config`, `noted-extractions` 169 of 169; static steps green.
+- **Not run by me:** `record-tsir --check` (the author: 504 recordings unchanged), the whole front suite, `pnpm check`, macOS, Windows.
+- **Limits:** `annotations-in.ts` counts every `//@` line as a comment. It serves two tests that call `attachSpecAnnotations` themselves, and no text in them hides one.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** no recording moves.
+- **Valid for:** this head, and one move whose range-diff shows only "=".
