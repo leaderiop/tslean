@@ -14,6 +14,8 @@ structure World where
   stopping : NameSet
   /-- Can a value of this type hold a stop? -/
   holds : Expr → Bool
+  /-- And can it hold one that is no function's? A record of the program can not: no value of TypeScript is an outcome. -/
+  isOutcome : Expr → Bool
   /-- Declared by \`TsLean\` or the generated library. -/
   ours : Name → Bool
   /-- Declared outside the toolchain. -/
@@ -43,9 +45,24 @@ def unfolded? (w : World) (e : Expr) : Walk (Option Expr) := do
   modify (· - 1)
   return some ((d.value.instantiateLevelParams d.levelParams us).beta e.getAppArgs)
 
-/-- What the toolchain has that hands a stop on: a \`do\` block, and the wrapping of \`JsResult\`. -/
-def handsOn : List Name :=
-  [\`\`Bind.bind, \`\`Functor.map, \`\`Seq.seq, \`\`SeqLeft.seqLeft, \`\`SeqRight.seqRight, \`\`ExceptT.run, \`\`ExceptT.mk]
+/-- Has a computation of \`m\` nothing but its value and an error, as in \`JsResult\` and \`EffM\`? A state may hold a stop and be written over. -/
+partial def onlyAnswers (m : Expr) : MetaM Bool := do
+  let .forallE n d _ bi ← whnf (← inferType m) | return false
+  withLocalDecl n bi d fun a => answers a (mkApp m a)
+where
+  answers (a type : Expr) : MetaM Bool := do
+    match ← whnf type with
+    | .forallE n d b bi => withLocalDecl n bi d fun x => answers a (b.instantiate1 x)
+    | .app (.const \`\`Option _) r =>
+      let r ← whnf r
+      return r.isAppOfArity \`\`Except 2 && r.appArg! == a
+    | _ => return false
+
+/-- What the toolchain has that hands a stop on: a \`do\` block of such a monad. -/
+def handsOn (c : Name) (args : Array Expr) : MetaM Bool := do
+  if ![\`\`Bind.bind, \`\`Functor.map, \`\`Seq.seq, \`\`SeqLeft.seqLeft, \`\`SeqRight.seqRight].contains c then return false
+  let some m := args[0]? | return false
+  onlyAnswers m
 
 /-- Which arguments of a function of the type \`type\` are instances. -/
 def instances : Expr → List Bool
@@ -71,13 +88,18 @@ partial def runs (w : World) (e : Expr) : Walk Bool := do
       let some e ← unfolded? w e | return false
       return ← runs w e
     let mut given := false
+    let mut asValue := false
     for (a, i) in e.getAppArgs.toList.zip (instances ci.type ++ List.replicate e.getAppNumArgs false) do
       if i then
         if a.getUsedConstants.any fun n => w.untrusted n && !w.ours n then return false
       else
         if !(← runs w a) then return false
-        if !(← isProof a) && w.holds (← inferType a) then given := true
-    if !given || ci matches .ctorInfo _ || handsOn.contains c then return true
+        if w.holds (← inferType a) then given := true
+        if (← whnf (← inferType a)).isSort && w.isOutcome a && !(← whnf a).isForall then asValue := true
+    if !given || ci matches .ctorInfo _ || c == \`\`ExceptT.run || c == \`\`ExceptT.mk then return true
+    -- At the type of an outcome, a stop is a value like another, and may be left where it is. A function that is left has not run.
+    if asValue then return false
+    if ← handsOn c e.getAppArgs then return true
     -- A function that is given a stop and cannot give it back has looked at it; so has whatever takes a value apart.
     let program := match ci with
       | .defnInfo _ | .opaqueInfo _ => !c.isInternalDetail

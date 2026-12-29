@@ -989,7 +989,8 @@ is read, its definitions unfolded, and only what cannot be false that way is lef
 
 - a claim that a call gave a value or an error that JavaScript throws, `run (f x) = some (.ok v)`, `f x = pure v` or
   `run (f x) = some (.error (.thrown e))`: the model did not stop there. The call may be a `do` block of calls and have functions
-  as arguments, as long as nothing in it looks at whether another call stopped;
+  as arguments, as long as nothing in it looks at whether another call stopped, or
+  leaves its outcome aside as `run (g y) *> …` of `Option` does;
 - a part in which nothing can stop;
 - `∧`, `∨`, `∀`, `∃` and `↔` of such parts, where a variable that `∃` claims, or that an assumption is about, cannot hold a stop.
 

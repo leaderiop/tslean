@@ -722,7 +722,8 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]
     | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
   report s!"TSL_KERNEL {kernel.compress}"
-  let world : TslAnswers.World := { stopping := stopping env untrusted, holds := (canHoldStop env · untrusted != some false), ours := inLibraries env, untrusted, fault := jsFault }
+  let beside : Name → Bool := fun n => untrusted n && !(inLibraries env n && match env.find? n with | some (.inductInfo _) => true | _ => false)
+  let world : TslAnswers.World := { stopping := stopping env untrusted, holds := (canHoldStop env · untrusted != some false), isOutcome := (canHoldStop env · beside != some false), ours := inLibraries env, untrusted, fault := jsFault }
   let shownIn ← IO.mkRef ({} : NameMap (Array Name × Array String))
   let mut hypDefs : NameSet := {}
   -- By the name an assumption has in the register (its definition, else its text): the propositions that have it, each with the

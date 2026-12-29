@@ -24,6 +24,8 @@ export function caught(xs: readonly string[]): number { try { return size(xs) } 
 export const half = (x: number): number => x / 2
 export function thrower(x: number): number { if (x > 1) throw new Error("no"); return x }
 export const apply = (f: (n: number) => number): number => f(1)
+export interface Port { readonly ask: (n: number) => number; readonly most: number }
+export const served = (p: Port): number => p.ask(1)
 export const same = (s: string): string => s
 `
 
@@ -33,6 +35,9 @@ namespace P
 abbrev R := JsResult JsString JsNum
 def one : JsNum := .int 1
 def two : R := A.half (.int 4)
+def effect : Lib.Effect.EffM Unit JsString JsNum := fun _ => A.half (.int 4)
+def port : JsResult TslValue A.Record_Port := do let n ← A.half (.int 4); pure ⟨fun m => pure m, n⟩
+def handler : JsResult JsString (JsNum → R) := do let n ← A.half (.int 4); pure (fun _ => pure n)
 def stopped : R := A.caught []
 def Never (r : R) : Prop := run r ≠ some (.ok one)
 def Answers (r : R) (n : JsNum) : Prop := run r = some (.ok n)
@@ -46,6 +51,9 @@ structure Box where
   sound : True
 theorem sound (_ : R) : True := .intro
 noncomputable def twoIf (p : Prop) : JsNum := open Classical in if p then .int 2 else one
+abbrev Outcome := Option (Except (JsFault JsString) JsNum)
+def answer : Outcome := some (.ok one)
+def written (o : Outcome) : StateT (Option (Except (JsFault JsString) JsNum)) (JsResult JsString) Unit := fun _ => ExceptT.mk (some (.ok ((), o)))
 def gone : R := ExceptT.mk (some (.error (.model .unsupported)))
 def catching : Bind (JsResult JsString) := ⟨fun r next => match run r with
   | some (.ok n) => next n
@@ -67,6 +75,13 @@ const HOLDS: Readonly<Record<string, string>> = {
   of_a_list: "(s : JsString) (xs : List JsString) (h : xs = []) : xs.length = 0 ∧ run two = some (.ok (.int 2)) := ⟨by simp [h], rfl⟩",
   block: ": run (do let a ← two; A.half a) = some (.ok one) := rfl",
   block_map: ": run ((fun n => n) <$> two) = some (.ok (.int 2)) := rfl",
+  block_of_a_record: ": run (do let p ← port; p.ask one : JsResult TslValue JsNum) = some (.ok one) := rfl",
+  block_of_a_function: ": run (do let f ← handler; f one) = some (.ok (.int 2)) := rfl",
+  block_seq: ": run ((fun _ n => n) <$> two <*> two) = some (.ok (.int 2)) := rfl",
+  block_seq_left: ": run (two <* two) = some (.ok (.int 2)) := rfl",
+  block_seq_right: ": run (two *> two) = some (.ok (.int 2)) := rfl",
+  block_of_effects: ": run ((do let a ← effect; let b ← effect; pure (if a = b then a else one) : Lib.Effect.EffM Unit JsString JsNum) ()) = some (.ok (.int 2)) := rfl",
+  block_made: ": run (ExceptT.mk (run two)) = some (.ok (.int 2)) := rfl",
   block_run: ": ExceptT.run two = some (.ok (.int 2)) := rfl",
   in_a_structure: ": run (Box.mk two (sound two)).inner = some (.ok (.int 2)) := rfl",
   no_stop_to_catch: ": run two = some (.ok (.int 2)) ∧ run (TsLean.tryCatch (pure one : R) (fun _ => pure one)) ≠ some (.ok (.int 2)) := ⟨rfl, by decide⟩",
@@ -112,6 +127,15 @@ const NOTED: Readonly<Record<string, string>> = {
   looked_at_by_recursor: "(f : JsFault JsString) : run two = some (.ok (.int 2)) ∧ run (JsFault.rec (motive := fun _ => R) (fun _ => pure one) (fun _ => pure one) f) = some (.ok one) := ⟨rfl, by cases f <;> rfl⟩",
   looked_at_as_a_claim: ": run (A.thrower (twoIf (isOk (A.caught [] : R)))) = some (.ok one) := by have h : ¬ isOk (A.caught [] : R) := (by intro ⟨_, h⟩; cases h); simp only [twoIf, if_neg h]; rfl",
   looked_at_by_toolchain: ": ((run stopped).filter (fun _ => false)).or (some (.ok one)) = some (.ok one) := rfl",
+  thrown_away_by_map: ": ((fun _ => .ok one) <$> run stopped : Outcome) = answer := rfl",
+  thrown_away_by_seq: ": (run stopped *> answer) = answer := rfl",
+  thrown_away_by_bind: ": (do let _ ← run stopped; answer) = answer := rfl",
+  thrown_away_by_seq_left: ": (answer <* run stopped) = answer := rfl",
+  thrown_away_by_another_monad: ": (do let _ ← (ExceptT.mk (some (.ok one)) : ExceptT String Option JsNum); let _ ← ExceptT.mk ((fun _ => .ok one) <$> run stopped); pure one : ExceptT String Option JsNum).run = some (.ok one) := rfl",
+  thrown_away_in_a_state: ": (written (run stopped) *> written answer) answer = written answer answer := rfl",
+  thrown_away_as_a_value: ": run (do let _ ← (ExceptT.mk (some (.ok (run stopped))) : JsResult JsString Outcome); pure one) = answer := rfl",
+  thrown_away_as_a_call: ": run (do let _ ← (ExceptT.mk (some (.ok stopped)) : JsResult JsString (JsResult JsString JsNum)); pure one) = answer := rfl",
+  thrown_away_by_the_library: ": run (TsLean.Array.atIndex [run stopped, answer] one : JsResult JsString (Option Outcome)) = some (.ok (some answer)) := rfl",
   looked_at_by_cases: ": (JsFault.casesOn (motive := fun _ => R) (.model .unsupported : JsFault JsString) (fun _ => pure one) (fun _ => pure one) : R) = pure one ∧ run two = some (.ok (.int 2)) := ⟨rfl, rfl⟩",
   looked_at_by_instance: ": @Bind.bind (JsResult JsString) catching JsNum JsNum two (fun n => A.half n) = pure one := rfl",
   too_large: ": Twice13 := twice13",
