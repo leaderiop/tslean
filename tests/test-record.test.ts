@@ -1500,6 +1500,12 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     await isGone(pidIn("pid"))
   })
 
+  it("a run that left a process alive is not made again under the right date: a second one that leaves none would be green (T-P6-452)", async () => {
+    test("first-only", `  if (fs.existsSync("data/been")) return\n  fs.writeFileSync("data/been", "")\n${LEAVES("first", '{ stdio: "ignore", detached: true }')}`, SPAWN)
+    expect(await measured("tests/first-only.test.ts")).toMatchObject({ spent: expect.stringContaining("LEFT ALIVE 1 process") })
+    await isGone(pidIn("first"))
+  })
+
   it("a process that ends soon after the tests is no fault", async () => {
     test("soon", `  spawn("sleep", ["1"], { stdio: "ignore", detached: true }).unref()\n  expect(1).toBe(1)`, SPAWN)
     expect(await measured("tests/soon.test.ts")).toMatchObject({ none: null, counts: { passed: 1 } })
