@@ -198,21 +198,23 @@ class Proof {
     return this.#isNoPrimitive(part) ? true : undefined
   }
 
-  /** Every value of the type is an object or a function. A text is a `{ readonly length: number }` too. */
+  /** Every value of the type is an object or a function: for each kind of primitive value the type has a member that must be there and that no
+   * such value has. Whether TypeScript lets a text stand for the type is not asked: it says no for `{ readonly a?: number }`, and lets the same
+   * text through as a `{}` (`const e: {} = ""; const w: W = e`). A text is a `{ readonly length: number }` too. */
   #isNoPrimitive(part: TypeRef): boolean {
-    return this.#adapter.typeFacts(part).has("object") && PRIMITIVES.every((kind) => {
+    if (!this.#adapter.typeFacts(part).has("object")) return false
+    const needed = certain(() => this.#adapter.properties(part)).filter((member) => !this.#adapter.symbolFacts(member).has("optional")).map((member) => this.#adapter.symbolName(member))
+    return PRIMITIVES.every((kind) => {
       const primitive = certain(() => this.#adapter.primitiveType(kind))
-      return primitive !== undefined && certain(() => this.#adapter.isAssignable(primitive, part)) === false
+      return primitive !== undefined && needed.some((name) => certain(() => this.#adapter.propertyNamed(primitive, name)) === undefined)
     })
   }
 
+  /** The part is one of the claimed type. That TypeScript lets an object stand for another type proves
+   * nothing: a `{ k }` can have a `t` that its type does not show, and `{ k; t?: number }` says that it is a number. */
   #is(part: Possible, claimed: TypeRef): boolean {
-    if (typeof part !== "string") {
-      const facts = this.#adapter.typeFacts(part)
-      // `any` fits every type and says nothing.
-      return !facts.has("any") && certain(() => this.#adapter.isAssignable(part, claimed)) === true
-    }
     return certain(() => this.#adapter.unionParts(claimed)).some((one) => {
+      if (typeof part !== "string") return this.#adapter.typeId(one) === this.#adapter.typeId(part)
       const facts = this.#adapter.typeFacts(one)
       return facts.has(part) || facts.has("unknown")
     })

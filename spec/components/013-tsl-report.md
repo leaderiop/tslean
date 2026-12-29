@@ -1078,7 +1078,10 @@ it by reaching that declaration. A predicate has no entry when its body proves
 it: a `return` of, or an assertion whose one statement throws after, a
 condition of `===`, `!==`, `&&`, `||`, `!` over the parameter, its `typeof`
 and one member of it, by which every part of the declared type that the
-condition lets through is assignable to the claimed type. For an answer of
+condition lets through is one of the parts of the claimed type, the same type. Another object type that TypeScript lets stand for the
+claimed one proves nothing: a `{ k }` can have a `t` that its type does not show,
+and the claim `{ k; t?: number }` says that it is a number. A type whose members
+may all be left out can be a text. For an answer of
 `true` or `false` the other side has to hold too: no value of the claimed type
 makes the condition `false`. TypeScript takes the claimed type away from the
 type that the caller has, which can be narrower than the declared one:

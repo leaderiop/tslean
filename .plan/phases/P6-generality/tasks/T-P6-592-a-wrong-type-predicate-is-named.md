@@ -125,3 +125,9 @@ A reader sees the proof in the body for none of the entries on qadi and std-semv
 
 **The join with T-P6-497.** `Proxy` counts as code that builds code now, so the refused shapes of the tests are a program of their own.
 
+### 2026-12-29 obj-O1: the two gaps of the review are closed
+
+- **A member that the declared type hides.** The body proves a part of the value only where that part is one of the claimed type, the same type. `isAssignable` is not asked any more, for primitives neither. Price: an entry where the same literal type is written twice instead of named.
+- **A type whose members may all be left out can be a text.** A type is no primitive only where each kind of primitive lacks one of its required members.
+- Six rows. Nine mistakes made by hand in the changed lines are killed; asking for a primitive that the checker does not know lives (it is an error either way). The counts are the same: qadi 6, std-semver 2, the others 0. The random test proves 304 of 1521 predicates, as before the repair.
+- The reviewer's 80 programs: every accepted one without an entry gives in Node what an honest predicate gives.

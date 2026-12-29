@@ -18,6 +18,12 @@ const S = `type Item = { readonly k: "item"; readonly tag: string; readonly yes:
 const NAMED: Readonly<Record<string, readonly [line: string, claim: string]>> = {
   "a body that asks something else": [`export const f = (s: S): s is Item => s.k.length > 0`, "s is Item"],
   "a function declaration": [`export function f(s: S): s is Item { return s.k.length > 0 }`, "s is Item"],
+  "a member that the declared type hides": [`export const f = (x: { readonly k: string } | null): x is { readonly k: string; readonly t?: number } => x !== null`, "x is { readonly k: string; readonly t?: number }"],
+  "a member that a part of the declared type hides": [`export const f = (s: S): s is { readonly k: "gap"; readonly yes: false; readonly perhaps: 0; readonly t?: number } => s.k === "gap"`, `s is { readonly k: "gap"; readonly yes: false; readonly perhaps: 0; readonly t?: number }`],
+  "a member that the declared type hides one level down": [`export const f = (x: { readonly o: { readonly n: number } } | null): x is { readonly o: { readonly n: number; readonly t?: number } } => x !== null`, "x is { readonly o: { readonly n: number; readonly t?: number } }"],
+  "a type whose members may all be left out, which a text can have": [`type W = { readonly a?: number }\nexport const f = (x: W | undefined): x is W => !!x`, "x is W"],
+  "the same, asked for its kind": [`type W = { readonly a?: number }\nexport const f = (x: W | undefined): x is W => typeof x === "object"`, "x is W"],
+  "a type whose one member that has to be there a text has": [`type W = { readonly length: number; readonly at?: number }\nexport const f = (x: W | undefined): x is W => !!x`, "x is W"],
   "an assertion": [`export function f(s: S): asserts s is Item { if (s.k.length === 0) throw new Error("no") }`, "asserts s is Item"],
   "an assertion of a condition": [`export function f(c: boolean): asserts c { if (c) throw new Error("no") }`, "asserts c"],
   "one in a filter": [`export const f = (xs: readonly S[]): readonly string[] => xs.filter((s): s is Item => s.k.length > 0).map((s) => s.tag)`, "s is Item"],
@@ -203,7 +209,7 @@ const TEXT_OR_OBJECT = `export const f = (x: T | string): x is string => typeof 
 /* Predicates that are put together at random. Node runs each on a value of every part of the declared type. */
 const VALUES = [`{ k: "item", tag: "", yes: true, perhaps: 0 }`, `{ k: "item", tag: "a", yes: true, perhaps: 1 }`, `{ k: "gap", yes: false, perhaps: 0 }`, `{ k: "both", n: 1, yes: {}, perhaps: undefined }`, `"a"`, `""`, `0`, `2`, `true`, `false`, `null`, `undefined`, `Object.assign(() => 0, { k: "item" })`] as const
 const PARTS: readonly (readonly [type: string, values: readonly number[]])[] = [
-  ["Item", [0, 1]], ["Gap", [2]], [`{ readonly k: "both"; readonly n: number; readonly yes: object; readonly perhaps?: number }`, [3]], ["string", [4, 5]], ["number", [6, 7]], ["boolean", [8, 9]], ["null", [10]], ["undefined", [11]],
+  ["Item", [0, 1]], ["Gap", [2]], ["Both", [3]], ["string", [4, 5]], ["number", [6, 7]], ["boolean", [8, 9]], ["null", [10]], ["undefined", [11]],
 ]
 const ATOMS = [
   `x?.k === "item"`, `"gap" === x?.k`, `x === null`, `x !== undefined`, `typeof x === "string"`, `typeof x !== "number"`, `typeof x === "object"`, `typeof x === "boolean"`, `x === "a"`, `x === 0`, `x === true`, `x`, `!x`, `true`, `false`, `other(x)`,
@@ -288,7 +294,7 @@ beforeAll(async () => {
   // Many of these compare what TypeScript knows to differ, so they are no program for the front end: the proof alone is asked.
   const random = join(root, "random")
   mkdirSync(random)
-  writeFileSync(join(random, "random.ts"), `// @ts-nocheck\n${S}const other = (x: unknown): boolean => x === "a"\n${ALONE.map(({ text }) => text).join("\n")}\n`)
+  writeFileSync(join(random, "random.ts"), `// @ts-nocheck\n${S}type Both = { readonly k: "both"; readonly n: number; readonly yes: object; readonly perhaps?: number }; const other = (x: unknown): boolean => x === "a"\n${ALONE.map(({ text }) => text).join("\n")}\n`)
   files.set("reached.ts", `${S}const isItem = (s: S): s is Item => s.k.length > 0\nexport const tags = (xs: readonly S[]): readonly string[] => xs.filter((s) => isItem(s)).map((s) => s.tag)\n`)
   files.set("order.ts", `${U}export const f = (p: (x: T) => x is A | B, x: T): string => (p(x) ? "" : x.z)\nexport const g = (x: T): x is A => x.k.length > 0\nexport const h = (p: (x: T) => x is A | B, x: T): string => (p(x) ? "" : x.z)\n`)
   files.set("refused.ts", `${S}declare const outside: (s: S) => boolean\nexport const isItem = (s: S): s is Item => outside(s)\nexport const asks = (p: (s: S) => s is Item, s: S): boolean => outside(s) && p(s)\nexport const free = (n: number): number => n\n`)
@@ -330,7 +336,7 @@ beforeAll(async () => {
     alone.set("two.ts", all("two.ts").map(({ note }) => note))
     alone.set("text-or-object.ts", all("text-or-object.ts").map(({ note }) => note))
     // A checker that gives up proves nothing.
-    const down = { ...adapter, isAssignable: () => { throw new CheckerPanicError("down") } }
+    const down = { ...adapter, unionParts: () => { throw new CheckerPanicError("down") } }
     allDown = all("random.ts", down).length
     const deaf = { ...adapter, symbolAt: (node: Parameters<typeof adapter.symbolAt>[0]) => { if (node.getText() === "x.k.slice") throw new CheckerPanicError("deaf"); return adapter.symbolAt(node) } }
     const blind = { ...adapter, typeAt: () => undefined }
@@ -413,8 +419,8 @@ describe("a type predicate that a program writes (T-P6-592)", () => {
     expect(own("refused.ts")).toEqual([])
   })
   it("a checker that gives up proves none", () => {
-    // It is not asked where no answer lets a value through.
-    expect(allDown).toBeGreaterThan(unproved.size)
+    expect(unproved.size).toBeLessThan(ALONE.length)
+    expect(allDown).toBe(ALONE.length)
   })
   it("no predicate that is said to be proved gives another answer in Node", () => {
     const accepted = ALONE.map((one, i) => ({ i, ...one, isProved: !unproved.has(i + 6) }))
