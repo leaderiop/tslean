@@ -431,6 +431,9 @@ function queue(dir) {
   return arrange(names.map((name) => readOwner(path.join(dir, name))).filter((owner) => owner !== null && RUN_KINDS.includes(owner.kind) && typeof owner.token === "string"))
 }
 
+/** Does a run of a landing wait in the queue? For work that can stop by itself and go on later (scripts/hand-mutants.mjs). */
+export const landingWaits = (dir = defaultSlotDir()) => queue(dir).some((run) => run.train === true && !ownerProvablyDead(run))
+
 /**
  * The waiting run that may start next, or null. `live` holds the kind of every live run, `waiting` is the ordered queue.
  *

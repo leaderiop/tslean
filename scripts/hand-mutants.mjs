@@ -42,8 +42,13 @@
  * should both be killed, the next run does it. A file that somebody else changed meanwhile is not overwritten. At the end every
  * file of the worktree git does not ignore is compared with the start by hash. Do not edit or commit in the worktree during a run.
  *
+ * It gives way to a landing (T-P6-447): after each run without a mutant and after each mutant it asks whether a run of a landing waits in the
+ * queue of scripts/heavy.mjs. Then it compares the worktree as at the end, writes the list with the answers so far into the git directory, and ends
+ * with 3. The same command with that file goes on from there and names all answers again at the end. The answers and the green runs count only while
+ * every file of the worktree is the same; else all of it runs again. A kill whose tests were not green since gets that run at the end of the last part.
+ *
  * Exit 0: every mutant was killed. 1: some survived, and no error. 2: a mutant is an error, or the run cannot be trusted; then the
- * last line says why, and which kills do not count.
+ * last line says why, and which kills do not count. 3: a landing waits, and there is no result yet: the last line has the command for the rest.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -51,13 +56,16 @@ import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, rea
 import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
-import { processStart } from "./lib/check-slots.mjs"
+import { landingWaits, processStart } from "./lib/check-slots.mjs"
 import { whenRead } from "./lib/last-words.mjs"
 
 /** Seconds of processor time after which a run counts as one that does not end: this, or ten times the run without a mutant. */
 const MIN_LIMIT = Number(process.env.HAND_MUTANTS_LIMIT ?? 30)
 /** Milliseconds after which a run hangs that has not used that time. Vitest bounds each test itself; this is for a worker it cannot stop. */
 const HANGS_AFTER = 30 * 60_000
+
+/** The exit code when a landing waits and something is left to run. */
+const GAVE_WAY = 3
 
 /** The run cannot be made, or cannot be trusted. */
 class CannotRun extends Error {}
@@ -265,7 +273,7 @@ export default class {
 
 const isTexts = (value) => Array.isArray(value) && value.length > 0 && value.every((text) => typeof text === "string")
 
-/** The mutants of a list, each with its own tests. Throws when the list has another form than the one described above. */
+/** The `mutants` of a list, each with its own tests, and what an earlier part of the run left (`giveWay`), or null. Throws when the list has another form than the one described above. */
 function mutantsOf(text) {
   let list
   try {
@@ -278,9 +286,9 @@ function mutantsOf(text) {
     const other = Object.keys(value).find((key) => !keys.includes(key))
     if (other !== undefined) throw new CannotRun(`${what} has an unknown field "${other}" (known: ${keys.join(", ")})`)
   }
-  onlyKeys(list, ["tests", "name", "mutants"], "the list")
+  onlyKeys(list, ["tests", "name", "mutants", "earlier"], "the list")
   if (!Array.isArray(list.mutants) || list.mutants.length === 0) throw new CannotRun("the list has no mutants")
-  return list.mutants.map((entry, index) => {
+  const mutants = list.mutants.map((entry, index) => {
     const what = `mutant ${entry?.id ?? index + 1}`
     onlyKeys(entry, ["id", "file", "old", "new", "tests", "name"], what)
     const { tests = list.tests, name = list.name } = entry
@@ -297,6 +305,7 @@ function mutantsOf(text) {
     }
     return { id: String(entry.id ?? index + 1), file: entry.file, old: entry.old, new: entry.new, tests: [...new Set(tests.map((test) => path.normalize(test)))].sort(), name }
   })
+  return { mutants, earlier: list.earlier ?? null }
 }
 
 /** The file and the two texts of a mutant, or why it does not apply. */
@@ -395,9 +404,23 @@ function judge({ failures = [], broken = [], passed = 0, endless, died }) {
 
 const timedOut = (answer) => judge(answer).why.startsWith("not answered")
 
-/** Runs the mutants of `text` in the worktree `root` and gives their states. `say` gets every answer at once. */
+/** One hash for all that decides the answers. */
+const hashOf = (tree) => createHash("sha256").update(JSON.stringify([process.version, MIN_LIMIT, [...tree].sort(([a], [b]) => (a < b ? -1 : 1))])).digest("hex")
+
+/** Writes the list `text` with what this part of the run knows, for the next one, and gives the place. One file for each list. */
+function giveWay(root, text, earlier) {
+  const { earlier: _, ...list } = JSON.parse(text)
+  const dir = path.join(git(root, "rev-parse", "--absolute-git-dir").trimEnd(), "hand-mutants-rest")
+  const place = path.join(dir, `${createHash("sha256").update(JSON.stringify(list)).digest("hex").slice(0, 12)}.json`)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(`${place}.new`, JSON.stringify({ ...list, earlier }))
+  renameSync(`${place}.new`, place)
+  return place
+}
+
+/** Runs the mutants of `text` in the worktree `root` and gives their `states`, and `rest`, the file to go on from when it gave way, else null. `say` gets every answer at once. */
 async function runMutants(root, text, say) {
-  const mutants = mutantsOf(text)
+  const { mutants, earlier } = mutantsOf(text)
   const dir = openRecord(path.join(git(root, "rev-parse", "--absolute-git-dir").trimEnd(), "hand-mutants"))
   const watch = spawn(process.execPath, [import.meta.filename, "--guard", dir], { detached: true, stdio: ["pipe", "ignore", "ignore"] })
   watch.stdin.on("error", () => {})
@@ -417,6 +440,13 @@ async function runMutants(root, text, say) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(128 + os.constants.signals[signal]))
 
   const before = treeOf(root)
+  const tree = hashOf(before)
+  const known = earlier?.tree === tree ? earlier : null
+  if (earlier !== null && known === null) say("hand-mutants: the worktree is not that of the earlier part, so its answers do not count: every mutant runs")
+  const requireSame = () => {
+    const others = changedBetween(before, treeOf(root))
+    if (others.length > 0) throw new CannotRun(`the worktree is not what it was at the start, by a test or by somebody else: ${others.join(", ")}`)
+  }
   const { parseAst } = await import("vitest/node")
   const plans = mutants.map((mutant) => {
     const plan = planned(root, mutant)
@@ -424,9 +454,22 @@ async function runMutants(root, text, say) {
     return error === null ? plan : { error: `does not parse: ${error}` }
   })
   const keyOf = ({ tests, name }) => JSON.stringify([tests, name])
-  const limits = new Map()
+  const limits = new Map(known?.limits)
+  const results = known?.results ?? []
+  const done = results.length
+  /** The kills whose tests were not green since: key of the tests → ids. */
+  const open = new Map(known?.open)
+  /** What `runMutants` gives when a landing waits, else null. Each part does something, however often a landing waits. */
+  let moved = false
+  const pause = () => {
+    if (!moved || !landingWaits()) return null
+    requireSame()
+    return { states: results.map(({ state }) => state), rest: giveWay(root, text, { tree, results, limits: [...limits], open: [...open] }) }
+  }
   for (const [index, mutant] of mutants.entries()) {
     if (plans[index].error !== undefined || limits.has(keyOf(mutant))) continue
+    const paused = pause()
+    if (paused !== null) return paused
     const answer = await run(mutant)
     const { state, why } = judge(answer)
     if (state !== "SURVIVED") throw new CannotRun(`the tests are not green without a mutant: ${why}`)
@@ -434,11 +477,10 @@ async function runMutants(root, text, say) {
     if (missing.length > 0) throw new CannotRun(`not a test file of vitest: ${missing.join(", ")}`)
     limits.set(keyOf(mutant), Math.max(MIN_LIMIT, 10 * answer.used))
     say(`GREEN  without a mutant  ${why}, ${Math.round(answer.used)} s of processor time; a mutant gets ${Math.round(limits.get(keyOf(mutant)))} s  ${mutant.tests.join(" ")}`)
+    moved = true
   }
 
-  const states = []
-  /** The kills whose tests were not green since: key of the tests → ids. */
-  const open = new Map()
+  for (const { line } of results) say(line)
   const stop = (why) => {
     const ids = [...open.values()].flat()
     return new CannotRun(`${why}${ids.length === 0 ? "" : `. These kills do not count, their tests were not green again after them: ${ids.join(", ")}`}`)
@@ -456,6 +498,10 @@ async function runMutants(root, text, say) {
   const ignoredAtStart = ignoredOf(root)
   let ignored = ignoredAtStart
   for (const [index, mutant] of mutants.entries()) {
+    if (index < done) continue
+    const paused = pause()
+    if (paused !== null) return paused
+    moved = true
     const plan = plans[index]
     let verdict = { state: "ERROR", why: plan.error }
     if (plan.error === undefined) {
@@ -473,8 +519,9 @@ async function runMutants(root, text, say) {
       if (verdict.state === "KILLED" && !isParsed(plan.place)) verdict.why += ` (${path.extname(plan.place) || "this file"} is not parsed here: check that the mutant compiles, or this is no kill)`
       if (verdict.state === "KILLED") open.set(key, [...(open.get(key) ?? []), mutant.id])
     }
-    states.push(verdict.state)
-    say([verdict.state, mutant.id, mutant.file, verdict.why].join("  "))
+    const line = [verdict.state, mutant.id, mutant.file, verdict.why].join("  ")
+    results.push({ state: verdict.state, line })
+    say(line)
     if (plan.error !== undefined) continue
     const now = ignoredOf(root)
     if (changedBetween(ignored, now).length > 0) {
@@ -489,11 +536,10 @@ async function runMutants(root, text, say) {
     if (why !== null) red.push({ key: keyOf(mutant), why })
   }
   if (red.length > 0) throw stop(red[0].why)
-  const others = changedBetween(before, treeOf(root))
-  if (others.length > 0) throw new CannotRun(`the worktree is not what it was at the start, by a test or by somebody else: ${others.join(", ")}`)
+  requireSame()
   const left = changedBetween(ignoredAtStart, ignoredOf(root))
   if (left.length > 0) say(`hand-mutants: the tests created or changed files git ignores: ${some(left)}`)
-  return states
+  return { states: results.map(({ state }) => state), rest: null }
 }
 
 const some = (files) => `${files.slice(0, 5).join(", ")}${files.length > 5 ? ` and ${files.length - 5} more` : ""}`
@@ -510,7 +556,11 @@ async function main([source, ...rest]) {
   }
   try {
     const text = readFileSync(source === "-" ? 0 : source, "utf8")
-    const states = await runMutants(realpathSync(git(process.cwd(), "rev-parse", "--show-toplevel").trimEnd()), text, (line) => console.log(line))
+    const { states, rest } = await runMutants(realpathSync(git(process.cwd(), "rev-parse", "--show-toplevel").trimEnd()), text, (line) => console.log(line))
+    if (rest !== null) {
+      console.log(`hand-mutants: GIVES WAY to a landing after ${states.length} mutants, no result yet; the worktree is unchanged. When it has merged: node scripts/hand-mutants.mjs ${rest}`)
+      return GAVE_WAY
+    }
     const count = (state) => states.filter((other) => other === state).length
     if (count("KILLED") > 0) console.log("hand-mutants: read the message of each kill; one from a time limit inside the test, from a child process, or from a state outside the worktree may be no kill: run that mutant alone (--help, two limits)")
     console.log(`hand-mutants: ${states.length} mutants, ${count("KILLED")} killed, ${count("SURVIVED")} survived, ${count("ERROR")} errors; green before and after, the worktree is unchanged`)

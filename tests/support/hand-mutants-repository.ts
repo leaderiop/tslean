@@ -156,8 +156,15 @@ export const records = (root: string): string[] => (existsSync(path.join(root, "
 export function start(root: string, mutants: readonly Mutant[], tests: readonly string[] = ["test/a.test.ts"], through: readonly string[] = []) {
   const list = path.join(root, "list.scratch")
   writeFileSync(list, JSON.stringify({ tests, mutants }))
+  return startOn(root, list, through)
+}
+
+/** The queue is one of its own: a landing that waits in the real one would stop these runs. */
+export const queueOf = (root: string): string => path.join(root, ".git/slots")
+
+export function startOn(root: string, list: string, through: readonly string[] = []) {
   const [command, ...rest] = [...through, process.execPath, RUNNER]
-  const child = spawn(command as string, [...rest, list], { cwd: root, env: environment, detached: true })
+  const child = spawn(command as string, [...rest, list], { cwd: root, env: { ...environment, TSL_SLOT_DIR: queueOf(root) }, detached: true })
   groups.push(child.pid as number)
   let output = ""
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (text) => (output += text))

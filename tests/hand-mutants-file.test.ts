@@ -1,8 +1,10 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { hostname, tmpdir } from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { describe, expect, it } from "vitest"
-import { a, answers, guardOf, HELD, held, isAlive, MUTATED, records, repository, run, SOURCE, source, start, until, useRepositories } from "./support/hand-mutants-repository.ts"
+import { processStart } from "../scripts/lib/check-slots.mjs"
+import { a, answers, guardOf, HELD, held, isAlive, MUTATED, queueOf, records, repository, run, SOURCE, source, start, startOn, until, useRepositories } from "./support/hand-mutants-repository.ts"
 
 /** scripts/hand-mutants.mjs (T-P6-392): the file comes back on every end. */
 useRepositories()
@@ -141,5 +143,72 @@ describe.concurrent("hand-mutants: the file comes back", { timeout: 120_000 }, (
     expect(source(root)).toBe(edit)
     const [record] = records(root)
     expect(readFileSync(path.join(root, ".git/hand-mutants", record as string, "original"), "utf8")).toBe(SOURCE)
+  })
+})
+
+describe.concurrent("hand-mutants: a landing that waits (T-P6-447)", { timeout: 180_000 }, () => {
+  /** A run that waits in the queue of `root`; this process is its owner. */
+  const waiting = (root: string, train: boolean, procStart = processStart(process.pid)) => {
+    const ticket = path.join(queueOf(root), `wait-${process.pid}-${train}`)
+    mkdirSync(ticket, { recursive: true })
+    writeFileSync(path.join(ticket, "owner.json"), JSON.stringify({ host: hostname(), pid: process.pid, procStart, kind: "suite", train, token: "a", startedAt: Date.now() }))
+  }
+  const restOf = (output: string) => /GIVES WAY to a landing after \d+ mutants, no result yet.*: node scripts\/hand-mutants\.mjs (\S+)\n$/.exec(output)?.[1]
+  const less = a("less", "a < b", "a > b")
+  const equal = a("equal", "a < b", "a <= b")
+  const size = { id: "size", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }
+
+  it("ends the run after each step, with the worktree as it was, and the parts together say what one run says", async () => {
+    const root = repository()
+    waiting(root, true)
+    const parts = [await run(root, [less, equal, size])]
+    for (let rest = restOf(parts[0]!.output); rest !== undefined && parts.length < 9; rest = restOf(parts.at(-1)!.output)) {
+      expect(parts.at(-1)!.code).toBe(3)
+      expect(source(root)).toBe(SOURCE)
+      expect(records(root)).toEqual([])
+      parts.push(await startOn(root, rest).ended)
+    }
+    // Two runs without a mutant, each made once, and three mutants.
+    expect(parts.map(({ output }) => output.split("\n").filter((line) => line.startsWith("GREEN")).length)).toEqual([1, 1, 0, 0, 0])
+    const { code, output } = parts.at(-1)!
+    expect(output.split("\n").filter((line) => /^(?:KILLED|SURVIVED) /.test(line)).map((line) => line.split("  ").slice(0, 2))).toEqual([["KILLED", "less"], ["SURVIVED", "equal"], ["KILLED", "size"]])
+    expect(output).toContain("3 mutants, 2 killed, 1 survived, 0 errors")
+    expect(code).toBe(1)
+  })
+
+  it("not for a run that no landing waits for, nor for one whose process is gone", async () => {
+    const root = repository()
+    waiting(root, false)
+    waiting(root, true, "another time")
+    await answers(root, [[less, "KILLED", "compares"], [equal, "SURVIVED", "3 tests passed"]])
+  })
+
+  it("nothing of an earlier part counts when a file has changed since", async () => {
+    const root = repository()
+    waiting(root, true)
+    const first = await run(root, [less])
+    writeFileSync(path.join(root, "src/one.ts"), "export const size = 1 // edited\n")
+    rmSync(queueOf(root), { recursive: true })
+    const { code, output } = await startOn(root, restOf(first.output)!).ended
+    expect(output).toContain("the worktree is not that of the earlier part")
+    expect(output).toMatch(/^GREEN /m)
+    expect(output).toContain("1 mutants, 1 killed")
+    expect(code).toBe(0)
+  })
+
+  it("a kill of an earlier part whose tests are red afterwards does not count", async () => {
+    const root = repository()
+    const left = path.join(tmpdir(), `${path.basename(root)}-left`)
+    writeFileSync(path.join(root, "src/place.json"), JSON.stringify({ left }))
+    waiting(root, true)
+    const leaves = { ...less, id: "leaves", tests: ["test/leaves.test.ts"] }
+    try {
+      let part = await run(root, [leaves, size])
+      for (let count = 0; part.code === 3 && count < 9; count++) part = await startOn(root, restOf(part.output)!).ended
+      expect(part.output).toContain("These kills do not count, their tests were not green again after them: leaves")
+      expect(part.code).toBe(2)
+    } finally {
+      rmSync(left, { force: true })
+    }
   })
 })
