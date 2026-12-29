@@ -3,7 +3,7 @@ id: T-P6-599
 title: "What a join or a rebase loses, a test or a line of main, stands on a list that whoever rebases reads"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T04:23Z
 size: M
@@ -51,11 +51,11 @@ On the same day a line of T-P6-455 in `packages/front/src/lower/module-init.ts` 
 6. Write in PROTOCOL §9.2 how a removal is named.
 
 ## Acceptance criteria
-- [ ] A row with the case above: three files cut by 817 lines, once by the join and once already on the branch; both are red and name the files.
-- [ ] A row with the line of T-P6-455 lost in the rebase of T-P6-461 and T-P6-497, and one where the title of the commit changed on the way: both are red and print the line.
-- [ ] Rows for a removed file, removed rows, a rename, and a removal that a commit names.
-- [ ] The false alarms over the landings of the last weeks, counted; the cost is a few seconds.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A row with the case above: three files cut by 817 lines, once by the join and once already on the branch; both are red and name the files.
+- [x] A row with the line of T-P6-455 lost in the rebase of T-P6-461 and T-P6-497, and one where the title of the commit changed on the way: both are red and print the line.
+- [x] Rows for a removed file, removed rows, a rename, and a removal that a commit names.
+- [x] The false alarms over the landings of the last weeks, counted; the cost is a few seconds.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -198,3 +198,12 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 - **Why:** 19 of the last 30 landings would be red, with 3,291 hunks. So many would be marked as read without being read.
 - **This replaces** "red" in the Goal and the Instructions 2, 3 and 5. The hunks, the names and `Read-by-hand` are as reviewed on 0906c32a3; only the exit code and the wording changed.
 - **Tests:** check-lost-lines, gate-table and check-plan, 361 green.
+
+### 2026-12-29T09:58Z · a091-successor · review → done (717d313e5, on main as 02e697b91)
+- **Did:** read all four versions as somebody who wants to get a loss past it, with losses planted in throwaway repositories. The first version missed 15 of 15, the second left 11 of 13 new ones unnoticed. On 0906c32a3 every one is a printed hunk or a name on the list; the controls, a clean rebase and a second slice, print no hunk. Then read the change to 717d313e5: only the exit code, the wording and PROTOCOL; no gate runs it.
+- **Criteria:** "red" in them reads "printed" since the coordinator's order of 2026-12-29. The false alarms are the author's count (19 of 30 landings, 3,291 hunks), not run again by me. The cost is not "a few seconds": 6 s for 2 commits, 32 s for 54 (mine), at most 61 s (the author's); accepted for something that is run once after a rebase.
+- **Tree:** the five commits laid on ad3787748 without a conflict; the script and its tests are the bytes of 717d313e5, and the script finds nothing to read in them.
+- **Commands:** `npx vitest run tests/check-lost-lines.test.ts tests/gate-table.test.ts tests/check-plan.test.ts` on 02e697b91: 361 of 361.
+- **Not run:** the gate (the merge runs it), `pnpm check` (sentinel, §9.2), mutants of my own; the author's 45 of 51 are not repeated.
+- **Open:** an old copy of a file that was never committed, written over a newer one, is only a name with a number of lines; git cannot know more. A commit that a rebase dropped whole, and a loss in a file that is made again, are not seen here.
+- **Valid for:** this head, and a move of it where range-diff shows only "=".
