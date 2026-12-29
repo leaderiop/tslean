@@ -1,5 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
-import { SyntaxKind } from "../tsapi.ts"
+import { CheckerPanicError, SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { isOfNode } from "./node-modules.ts"
 import { children, isAssignmentTarget, outermost, same, strip, textOf } from "./syntax-shape.ts"
@@ -126,7 +126,15 @@ export class TextMakers {
         pushAll(queue, children(at))
       }
     }
-    return nodes.filter((at) => this.#makes(at))
+    return nodes.filter((at) => {
+      try {
+        return this.#makes(at)
+      } catch (error) {
+        // What the checker does not say counts as a place (T-CHK-13).
+        if (!(error instanceof CheckerPanicError)) throw error
+        return true
+      }
+    })
   }
 
   #makes(at: Node): boolean {
