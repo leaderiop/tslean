@@ -90,5 +90,8 @@ The replay asks Node for the export `f` and runs `g`. It then prints a false "en
 - Open: `export * from` another module gives a name that this module's syntax does not show. It is no fault: a name that the module declares itself wins over a star, and a function that it does not declare is not judged here.
 - Next: lands after T-P6-610 and T-P6-628. T-P6-639 stands on it.
 
+### 2026-12-29T18:00Z · obj-O6 · note (review of a868d9042a7000864)
+- `export-names.ts` is in `front-core` of `.plan/mutation-scope.json`, and in the list that `tests/mutation-scope.test.ts` pins. Check-step 67: exit 0. `mutation-scope`, `program-config`, `export-names`, `version`: 206 passed.
+
 ### 2026-12-29T18:00Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`: check-step 67 asks for the new file `export-names.ts` in `front-core` (review of a868d9042a7000864).
