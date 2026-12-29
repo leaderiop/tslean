@@ -27,12 +27,17 @@ function writeWhole(file, data) {
   renameSync(temporary, file)
 }
 
-/** The content of a file of the store, or null; reading it keeps it from being dropped. */
+/**
+ * The content of a file of the store, or null; reading it keeps it from being dropped. The time it gets is that of the files, as `prune` asks for it: one of a clock
+ * that is ahead would keep it for as long as that. Our own clock only says whether to ask, so that not every read writes a file.
+ */
 function readUsed(file) {
   try {
     const data = readFileSync(file)
-    const now = new Date()
-    if (now - statSync(file).mtimeMs > MAX_AGE_MS / 7) utimesSync(file, now, now)
+    if (Date.now() - statSync(file).mtimeMs > MAX_AGE_MS / 7) {
+      const now = timeOfFiles(path.dirname(file)) / 1000
+      utimesSync(file, now, now)
+    }
     return data
   } catch {
     return null

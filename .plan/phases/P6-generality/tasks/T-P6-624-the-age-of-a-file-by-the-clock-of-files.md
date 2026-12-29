@@ -54,3 +54,10 @@ A process whose clock is ahead of that of its files drops no kept result.
 - **Run:** `tests/test-record`, `tests/compare-outputs`, `tests/test-reuse`: 397 rows green. Types clean. The gate was not run.
 - **Not changed:** `readUsed` (`scripts/lib/output-store.mjs`) still stamps a used file with the clock of the process. A clock that is ahead keeps that file longer, and drops nothing. The sweeps of old folders in `packages/front/src/specs.ts`, `scripts/lib/qadi-snapshot.mjs` and `scripts/tsl-census.mjs` leave a folder alone while its owner lives.
 - **Landing:** only with the next landing that ends all kept results anyway (instruction 2).
+
+### 2026-12-29T13:23Z · obj-O3-375 · after the first review
+- **Found by the reviewer (a23725fad9c9aea9e):** the entry before is wrong to leave `readUsed` as it was. Under the clock of a recorded test a text that was read got a time about 1,000 days ahead, and `prune` kept it as long. No result was wrong; the store could only grow.
+- **Done:** `readUsed` asks our own clock only whether an entry seems a day old, and writes the time of a new file in the same folder.
+- **Row:** "what is read gets the time of the files, not that of the process". It moves the whole `Date`, so `new Date()` too. Red with the old line, green now.
+- **Run:** `tests/compare-outputs`, `tests/test-record`, `tests/test-reuse` whole, green; types clean. The gate was not run.
+- **Three other places take an age by the clock of the process, and stay (read, not tried):** `scripts/tsl-census.mjs` and `scripts/lib/qadi-snapshot.mjs` look only in `os.tmpdir()`, and a recorded test has a folder of its own there. `sweepStaleSpecDirs` (`packages/front/src/specs.ts`) also looks in the project, and there only an empty folder with a name of the old form is judged by its age.

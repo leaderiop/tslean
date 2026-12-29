@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -958,6 +958,23 @@ describe("its parts", () => {
       clock.mockRestore()
     }
     expect(readBlob(store(), id)).toBe("fresh")
+  })
+
+  it("what is read gets the time of the files, not that of the process (T-P6-624)", () => {
+    const id = writeBlob(store(), "read")
+    const file = path.join(store(), "texts", id.slice(0, 2), `${id}.gz`)
+    const written = statSync(file).mtimeMs
+    const twoDays = 2 * 24 * 3_600_000
+    utimesSync(file, new Date(written - twoDays), new Date(written - twoDays))
+    // `new Date()` too, which a spy on `Date.now` does not move.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 * 24 * 3_600_000 })
+    try {
+      expect(readBlob(store(), id)).toBe("read")
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(Math.abs(statSync(file).mtimeMs - written), "ms").toBeLessThan(twoDays / 4)
+    expect(readdirSync(path.dirname(file)), "nothing is left of the question").toEqual([`${id}.gz`])
   })
 
   it("a comparison cleans the store", async () => {
