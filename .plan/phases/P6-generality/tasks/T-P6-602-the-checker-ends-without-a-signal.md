@@ -76,3 +76,10 @@ No answer is lost by it: `close()` comes after the last answer.
 - **The author's numbers, not repeated:** the 1,600 processes and the look for files left behind.
 - **Mistakes by hand:** none by me.
 - **Not run:** the gate, the whole suites, `pnpm check`.
+
+### 2026-12-29T12:24Z · obj-O2 · done, one repair more at 365c3cb45, found by gate E
+- **Found:** `script-tests` (`tests/tsl-census-readonly.test.ts` 4 rows, `tests/qadi-snapshot.test.ts` 2 rows) and `outcomes` (step 71) were red. The watch over the server in `scripts/lib/worker-result.mjs` excused only SIGTERM as our own signal, so since this task it reported every good census worker as ended by SIGKILL, "the kernel sends it when memory runs out". The kernel had not: both files are red alone on the join in 6 seconds and green on main, 19 of 19.
+- **The repair:** a signal counts when we did not send it (`killed` of the process is false). `killed` is also true when the server was dead already and nobody had read its end; then the front end throws `CheckerEndedError`, the worker hands that on, and any signal counts. SIGTERM from outside counts now too.
+- **Tried:** the two files and `worker-result.test.ts` 30 of 30, with a new row for the dead server that is closed; the stand-in front end closes with SIGKILL, as the real one does. `outcomes` green. Four planted mistakes in the watch are red (1, 5, 2 and 1 rows). They only judge a signal and send none.
+- **Corrects the entry above:** `worker-result.mjs` did not only explain the line, it also relied on SIGTERM.
+- **Not run:** the whole suites, `pnpm check`.
