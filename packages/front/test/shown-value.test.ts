@@ -71,6 +71,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a class that extends itself": [`class A extends B {}\nclass B extends A {}`, "new A()", "?", false],
   "a base that nobody knows": [`const base = (): any => class { constructor() { return EVIL } }\nclass C extends base() {}`, "new C()", "?", false],
   "a function in a constructor returns": [`class C { constructor() { [1].forEach(() => { return EVIL }) } }`, "new C()", "made instance", true],
+  // The checker gives no symbol for a label, so it can be a use of any name.
+  "a list beside a label of its name": [`const xs = [2, 1]\nxs: for (;;) { break xs }`, "xs.map((x) => x)", "?", false],
   "a list of a list": [`const xs = [2, 1]`, "xs.map((x) => x)", "made list", true],
   "a list in place": ["", "[2, 1].sort()", "made list", true],
   "a new Map": ["", "new Map([[1, 2]])", "made instance Map", true],
