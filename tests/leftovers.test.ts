@@ -45,9 +45,10 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     mkdirSync(path.join(dir, "tests"))
     writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }\n')
     const lib = (name: string) => JSON.stringify(path.join(REPO, "scripts/lib", name))
-    writeFileSync(path.join(dir, "vitest.config.ts"), `export default { test: { isolate: false, pool: "forks", maxWorkers: 1, globalSetup: [${lib("leftovers-global.mjs")}], projects: [{ extends: true, test: { name: "unit", include: ["tests/*.test.ts"], setupFiles: [${lib("leftovers-setup.mjs")}] } }] } }\n`)
+    const settings = (teardownTimeout: number) => writeFileSync(path.join(dir, "vitest.config.ts"), `export default { test: { teardownTimeout: ${teardownTimeout}, isolate: false, pool: "forks", maxWorkers: 1, globalSetup: [${lib("leftovers-global.mjs")}], projects: [{ extends: true, test: { name: "unit", include: ["tests/*.test.ts"], setupFiles: [${lib("leftovers-setup.mjs")}] } }] } }\n`)
     const test = (name: string, seconds: string, stdio = "ignore") =>
       writeFileSync(path.join(dir, `tests/${name}.test.ts`), `import { spawn } from "node:child_process"\nimport { readFileSync, writeFileSync } from "node:fs"\nimport { expect, it } from "vitest"\nit("t", () => {\n  const child = spawn("sleep", ["${seconds}"], { stdio: "${stdio}", detached: true })\n  child.unref()\n  writeFileSync("${name}.pid", String(child.pid))\n  expect(readFileSync("/proc/self/environ", "utf8"), "the worker is not what a test leaves").not.toContain(process.env.${MARK}.split(":")[0])\n})\n`)
+    settings(60_000)
     const run = () => {
       const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run"], { cwd: dir, encoding: "utf8" })
       return { status, out: stripVTControlCharacters(stdout + stderr) } // colours, when this file runs alone
@@ -68,6 +69,14 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
       await isGone(pid)
     }
     expect(status).toBe(1)
+    // Vitest ends itself before the look has ended: not green. These two end by themselves.
+    settings(1)
+    test("one", "3")
+    test("two", "3")
+    const early = run()
+    expect(early.out).toContain("Tests  2 passed")
+    expect(early.out).toContain("close timed out after 1ms")
+    expect(early.status).toBe(3)
   })
 })
 
