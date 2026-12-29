@@ -66,6 +66,7 @@ touches:
   - "tests/census-generality.test.ts"
   - ".reports/tsl/census/generality/**"
   - "packages/translate/src/types.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/cli/test/drt.test.ts"
   - "packages/translate/test/mutation-expr-s01.test.ts"
   - "packages/translate/test/oracle.test.ts"
