@@ -344,3 +344,9 @@ it("a function that can run too early and that is neither extracted nor refused 
   expect(() => ids(outcomes)).toThrow(/a\.ts:3:14 can run before a value it reads is there, and nothing says what became of it/)
   expect(ids(outcomes.map((each) => (each.decl === "v:a.ts#g" ? { ...each, status: "refused" as const } : each)))).toEqual([])
 })
+
+it("a function that is refused together with a namespace of its name, or with others of its statement, is no error", async () => {
+  const { entries, refused } = await judged(at("es", one(`export function g(): number { return limit }\nexport namespace g { export const k = 1 }\nexport const a = (): number => new WeakMap().has({}) ? 1 : limit, b = (): number => limit\ncall(g)\ncall(a)\ncall(b)\n${LIMIT}`)))
+  expect(refused).toEqual(expect.arrayContaining(["a.ts#g", "a.ts#a"]))
+  expect(Object.keys(entries)).toEqual(["a.ts#b"])
+})

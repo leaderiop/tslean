@@ -322,10 +322,12 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
       return `${path}:${line}:${column}`
     }
     const isOne = unit.statement.kind !== SyntaxKind.VariableStatement
-    const isWithin = (inner: SourceSpan | undefined): boolean => inner !== undefined && inner.file === span.file && span.start <= inner.start && inner.end <= span.end
+    const holds = (outer: SourceSpan, inner: SourceSpan): boolean => inner.file === outer.file && outer.start <= inner.start && inner.end <= outer.end
     // A variable shares its span with the others of its statement. Every other declaration is the one that stands there, whatever its name.
-    const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? isWithin(decl.span) : decl.name === name || decl.name.startsWith(`${name}__`)))
-    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && isWithin(outcome.span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
+    const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? holds(span, decl.span) : decl.name === name || decl.name.startsWith(`${name}__`)))
+    // A refusal of a function and a namespace of one name spans both.
+    const isOf = (other: SourceSpan | undefined): boolean => other !== undefined && (holds(span, other) || holds(other, span))
+    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && isOf(outcome.span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
       throw new Error(`ts-lean internal error: ${placeOf(unit.node, unit.file)} can run before a value it reads is there, and nothing says what became of it`)
     }
     for (const decl of declarations) {
