@@ -64,7 +64,7 @@ describe("the audits and the introspection come from one run only when it is who
   const summary = (lib: string): string => `TSL_AUDIT_SUMMARY ${JSON.stringify({ modules: 1, declarations: 1, replayed: 1, skipped: 0, replayMs: 1, moduleNames: [lib] })}`
   const KERNEL = 'TSL_KERNEL {"ok":true,"checked":2,"error":null}'
   const THEOREM = 'TSL_THEOREM {"name":"t","module":"Prf","line":1,"axioms":[],"hypotheses":[],"about":[],"reaches":[],"statement":"True"}'
-  async function verify(verdict: Answer = (whole) => answer(whole), change: (target: VerifyTarget) => VerifyTarget = (t) => t, introspection: readonly string[] = [KERNEL, THEOREM], audited: readonly string[] = []) {
+  async function verify(verdict: Answer = (whole) => answer(whole), change: (target: VerifyTarget) => VerifyTarget = (t) => t, introspection: readonly string[] = [KERNEL, THEOREM], audited: readonly string[] = [], readsText: (kind: string) => boolean = () => true) {
     const alone: LeanToolchain["inspect"] = (_ws, program) => (program.name === "audit" ? answer([...audited, summary(kindOf(program).slice("audit ".length))]) : answer(introspection))
     const dir = lakePackage({ Gen: "", Prf: "import Gen" })
     const compiled = join(dir, ".lake/build/lib/lean")
@@ -81,7 +81,9 @@ describe("the audits and the introspection come from one run only when it is who
       elaborate: none,
       inspect: (ws, program) => {
         calls.push(kindOf(program))
-        return program.name === "verdict" ? verdict([summary("Gen"), summary("Prf"), KERNEL, THEOREM], dir) : alone(ws, program)
+        const run = program.name === "verdict" ? verdict([summary("Gen"), summary("Prf"), KERNEL, THEOREM], dir) : alone(ws, program)
+        // As the process does it: only a program that names our library can have it loaded.
+        return program.library === undefined || readsText(kindOf(program)) ? run : { ...run, loaded: true }
       },
     }
     const evidence = await runVerifyPipeline(change(targetOf(dir, "Gen", "Prf")), { toolchain })
@@ -95,16 +97,6 @@ describe("the audits and the introspection come from one run only when it is who
     expect(evidence.steps[3]!.detail).toBe("check-lean-axioms Gen Prf: clean")
     expect(evidence.steps[4]!.detail).toBe("1 theorems in Prf, 1 PROVEN, 0 UNPROVEN; kernel replay of 2 declarations ok")
     expect(evidence.audits.map((a) => [a.library, a.clean, a.summary?.moduleNames, a.sourceFiles])).toEqual([["Gen", true, ["Gen"], 1], ["Prf", true, ["Prf"], 1]])
-  })
-
-  it.each([
-    ["loaded", { loaded: true }, "compiled", [true, true]],
-    ["read as text", {}, "text", [undefined, undefined]],
-  ] as const)("our program was %s: the evidence and the record of each library say that and nothing else (T-P6-614)", async (_, how, program, records) => {
-    const { evidence, calls } = await verify((whole) => ({ ...answer(whole), ...how }))
-    expect(calls).toEqual(["verdict Gen+Prf"])
-    expect(evidence.auditProgram).toBe(program)
-    expect(evidence.audits.map((a) => a.loaded)).toEqual(records)
   })
 
   it("without a proof library too", async () => {
@@ -147,6 +139,20 @@ describe("the audits and the introspection come from one run only when it is who
     expect(calls).toEqual(SEPARATE)
     expect(kernelOk(evidence)).toBe(true)
     expect(evidence.audits.map((a) => a.clean)).toEqual([true, true])
+  })
+
+  it.each<readonly [string, Answer, readonly string[], "compiled" | "text", readonly (true | undefined)[]]>([
+    ["the one run loads it", (whole) => answer(whole), [], "compiled", [true, true]],
+    ["the one run reads the text", (whole) => answer(whole), ["verdict Gen+Prf"], "text", [undefined, undefined]],
+    ["each of the separate runs loads it", () => answer(null), [], "compiled", [true, true]],
+    ["the introspection alone reads the text", () => answer(null), ["introspection"], "text", [true, true]],
+    ["the first audit alone reads the text", () => answer(null), ["audit Gen"], "text", [undefined, true]],
+    ["the last audit alone reads the text", () => answer(null), ["audit Prf"], "text", [true, undefined]],
+  ])("our own program, %s: the evidence and the record of each library say it (T-P6-614)", async (_, verdict, asText, program, records) => {
+    const { evidence, calls } = await verify(verdict, undefined, undefined, undefined, (kind) => asText.includes(kind))
+    expect(calls).toEqual(verdict([], "").report === null ? SEPARATE : SEPARATE.slice(0, 1))
+    expect(evidence.auditProgram).toBe(program)
+    expect(evidence.audits.map((a) => a.loaded)).toEqual(records)
   })
 
   it.each<readonly [string, Answer, readonly boolean[]]>([
@@ -285,6 +291,8 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     expect(auditAndIntrospect(lean, dir, { root: genLib, proofs: prfLib, corpusNames: [] })).toBeNull()
     const { evidence, calls } = await verify(genLib, prfLib)
     expect(calls).toEqual([`verdict ${genLib}+${prfLib}`, "introspection", `audit ${genLib}`, `audit ${prfLib}`])
+    // Each of the four runs had our program as the repository compiled it.
+    expect(evidence.auditProgram).toBe("compiled")
     expect(evidence.audits.map((a) => a.clean)).toEqual(clean)
     for (const audit of evidence.audits.filter((a) => !a.clean)) {
       const found = audit.findings.filter((f) => f.kind === kind)
