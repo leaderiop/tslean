@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-313]
 human_gate: null
 touches:
+  - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/drt/pr.json"
   - "lean/TsLean/Oracle.lean"
   - "lean/TsLean/Tests/Oracle.lean"
@@ -86,3 +87,6 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 ### 2026-12-29T09:54Z · obj-O6 · todo → claimed
 - Claimed before T-P6-313 is done, on the coordinator's word. Branch `tsl/T-P6-610`, on c683003ec of `tsl/T-P6-313`; it lands after it.
 - Order: class members, then callbacks.
+
+### 2026-12-29T16:59Z · obj-O6 · plan amendment (PROTOCOL §6.3, M2)
+- `touches` += `.reports/tsl/drt/mutation.json`: check-step 86 is red on 27f02a7a5, 53 of 717 results are of programs whose module this task changed. No active task holds the report.
