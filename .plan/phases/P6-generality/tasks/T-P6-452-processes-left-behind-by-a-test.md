@@ -37,6 +37,7 @@ touches:
   - "tests/type-errors-open.json"
   - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
+  - "tests/shadow-extractions.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/run-check.test.ts"
   - "tests/run-check-known-failures.test.ts"
