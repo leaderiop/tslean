@@ -103,3 +103,8 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 - **The fifth survived**: a record that can be two variants of the target took the first one. A true claim about the second then fails in the model, where Node gives `"del"`. The code refuses such a cast, as it should; no row said so. I added `apartE` in `casts.ts`: green on the code, red with the mutant. Somebody else has to read this commit.
 - **Limit that stays**: such a cast is refused although its claim is true, as `splitE` and `levelsE` are.
 - **Run**: `contradicting-constants.test.ts`, 5 passed, and the types, on ce46b15fe with the new row; after the rebase nothing. The gate is the coordinator's.
+
+### 2026-12-29T03:35Z · obj-O7 · the reviewer's test row confirmed, on the stack of gate B
+- Did: read b5d74e035 (one test row, a record that can be two variants of the target); it says what the code is meant to do. On the stack two commits differ from the reviewed ones, in recordings and in the revision line of EL-COMP-018 (1.21 and 1.22 stand before 1.23); no code differs.
+- Regenerated artifacts: five recordings, made again on the joined tree; the order of types and members only (T-P6-529).
+- Next: the gate.
