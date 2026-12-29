@@ -71,6 +71,7 @@ Cases:
 - T-P6-596 — A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption (after T-P6-592)
 - T-P6-615 — `verify` believes a compiled file of TsLean that another source gave, and proves what is false (critical path)
 - T-P6-636 — `drt` and `analyze` believe the program `tsl-oracle` that lies in the build folder, and `check-lean-axioms` the compiled files, whoever made them (critical path; after T-P6-635)
+- T-P6-669 — Signatures of a default function without a name and an implementation with one are one overload set
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export const T: readonly [number, number] = [1, 1]` has an entry `a:unwritten.T.1` it does not need (T-P6-302): the TSIR records `readonly: false` for every tuple (EL-COMP-005), so each counts as one that can be written. Not false, one assumption too many.
