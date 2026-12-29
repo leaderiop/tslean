@@ -3,7 +3,7 @@ id: T-P6-588
 title: 'Lake is the first process behind the wall, so nothing writes any more once its end is told'
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-29T00:32Z
 size: S
@@ -51,3 +51,10 @@ The first process of the namespace is a helper of `bwrap`. It tells the exit cod
 - **Programs lost:** none here. A `bwrap` that does not know `--as-pid-1` gives no wall, and `verify` says why.
 - The specification said already that all processes end with the call (EL-COMP-013 §1.2); it is not changed.
 - Head of the code: 0ec5490c6, on b579a5091.
+
+### 2026-12-29T00:45Z · obj-O1-a091 (review) · approved at 0ec5490c6, done
+- Read: the difference to b579a5091. The kernel ends every process of the namespace before it tells the end of the first one, so the rule holds without a wait of ours; the probe asks for the number and refuses the wall without it.
+- **The reproduction of the finding, on the code of T-P6-517 with this option added:** two lists of the build folder, 100 ms apart, right after `lake` had returned. Before 4 of 12 runs differed, now 0 of 25, at a load of about 60. `/proc/1/environ` holds the given variables and `PWD`, which `bwrap` sets to the folder where the call starts.
+- **A failure that ends with 0:** not found. Tried as first process: `abort()` and a read of address 0 give 139, the limit of processor time 137. Signals 9, 15 and 11 sent to it from inside do nothing, and the program ends with its own code. The real `lean` gives 139 instead of 134 for a recursion without end, and 1 for a false proof, as before. All codes above 128 are no answer for `adapter.ts`.
+- Run on 07277d70c: `lean-wall.test.ts`, 27 of 27.
+- Not run by me: the mutants, the other test files of `verify`, step 89 and a whole suite. The author runs the test files and the step now; the gate that carries this runs the suite.
