@@ -1587,12 +1587,17 @@ Each end-to-end value has one verdict:
 
 | Verdict | Meaning |
 |---|---|
-| `equal` | At least one case gave a value on both sides, and no case differs |
+| `equal` | At least 30 cases gave a value on both sides, in every zone that was run, and no case differs. One case is enough for a constant and for a function without parameters, which have no other |
+| `weak` | Some case gave an equal value and none differs, but in some zone fewer than 30 did: weakly compared, and not counted as compared |
 | `threw` | Every case inside the model threw the same on both sides: nothing says what it does when it does not throw |
 | `different` | At least one case differs. The smallest input found is named |
 | `outside` | It ran, and every case is outside the model (§7.4, §8.1), with the count for each reason |
 | `not-run` | It cannot be run, with the reason: a type without a form (§1, §7.3) or no oracle entry |
 
+- **Why 30.** When a function is wrong on one input in ten of those that are
+  drawn, 30 equal cases in a row come up in about 4 of 100 runs (0.9^30). With fewer,
+  equality says too little. The number was set before it was applied, and it is
+  not moved to win or lose a function.
 - **`equal` is a comparison of some inputs and no proof.** So the report gives for
   each function the cases, how many gave an equal value, how many of the
   library's own calls did, how many threw the
