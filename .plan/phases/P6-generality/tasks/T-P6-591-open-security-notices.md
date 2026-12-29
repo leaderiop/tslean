@@ -3,7 +3,7 @@ id: T-P6-591
 title: "The open security notices of our dependencies are closed in one change, and none of them reaches a user of ts-lean"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T00:59Z
 size: S
@@ -101,3 +101,17 @@ of the root only through `@effect/vitest`; the root is private and nothing is pu
 - 24 test files ran on the first commit, five of them again on the head. Between the two only the place of the pins differs; the installed versions are the same.
 - Every kept result ends with this lock file. The sentinel installs with `--offline`: the packages are in the store of this machine.
 - Not run: `pnpm check` (the sentinel, §9.2).
+
+### 2026-12-29T01:38Z · obj-O2 · review → done (head d1d0c19fa)
+- **Did:** read both commits, and checked them with programs of my own. No code changed by me.
+- **Notices:** the 23 open ones, read from GitHub: the versions in the lock file are outside the range of each. `pnpm audit` names none.
+- **Packages:** the 31 new entries of the lock file have the hash that the npm registry gives, none has an install script or is deprecated, and no entry that stayed has another hash. The youngest, minimatch 11.0.10, is of 2026-11-30. The two hashes in go.sum are those of sum.golang.org.
+- **Pins in pnpm-workspace.yaml:** a frozen offline install of the head in an empty folder works with the store of this machine, and gives the pinned versions; both patches apply.
+- **vitest 5.0.1 to 5.0.3:** compared the two builds by their lines. A matcher inside `toMatchObject` is exact now, a repeat that failed stays failed, and the module cache looks up its imports again and drops an entry that no longer resolves to the same file. Each of these can make a run red or slower, none makes a red one green.
+- **minimatch 10.2.6 and 11.0.10:** 74 patterns (those in the Stryker settings and seven hard ones), 7,730 paths, relative and absolute, three settings: 162,579 matches, no difference.
+- **Tree:** 285398b95fa5e24347c0805d31a81b1a5fc2088c
+- **Commands:** vitest-projects, check-pool, suite-record, recorded-tsir-faults, stryker-lean-skip, stress-lane and drt arbitrary: 243 of 243. `tsc -p packages/tsconfig.json` 0.
+- **Not run:** whole suites, `pnpm check`, a mutation run, the joined tree with T-P6-479 (the author ran it). The time that the module cache saves is not measured with 5.0.3.
+- **Valid for:** one move, if `git range-diff` shows only "=".
+- **Baseline-only:** none. **Regenerated artifacts:** none. **Flakes:** none seen.
+- **Next:** the gate, together with T-P6-589. Every kept result ends with it.
