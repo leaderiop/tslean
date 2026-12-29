@@ -3,7 +3,7 @@ id: T-P6-606
 title: "The tests are type-checked: what tests/ and features/ say of the code is held by the compiler, and the files still open can only get fewer"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T05:31Z
 size: M
@@ -61,12 +61,40 @@ The rows that tested nothing are T-P6-608, which lands first.
 7. `src/` and the scripts are not in this task. The handoff says what they would need and who takes them.
 
 ## Acceptance criteria
-- [ ] A row each: a new error in a file outside the list, one more in a listed file, one less, a listed file without errors or that is gone, a compiler that ends without an answer
-- [ ] The check is in the gate, the main check and GitHub, and the table of the definition of done has it
-- [ ] Each mistake found is repaired in its own commit, and its row is red on code that is wrong
-- [ ] The search for promises that nobody waits for: what was looked at, and what was found
-- [ ] The cost in seconds, and the files that stay open with who takes them
+- [x] A row each: a new error in a file outside the list, one more in a listed file, one less, a listed file without errors or that is gone, a compiler that ends without an answer
+- [x] The check is in the gate, the main check and GitHub, and the table of the definition of done has it
+- [x] Each mistake found is repaired in its own commit, and its row is red on code that is wrong
+- [x] The search for promises that nobody waits for: what was looked at, and what was found
+- [x] The cost in seconds, and the files that stay open with who takes them
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T13:17Z · obj-O7-rev-421 · claimed → review
+- **Branch:** `tsl/T-P6-606`, on main 7bbdbda60 (gate E, with T-P6-608). Worktree /home/yopu/Project/Perso/tsl-T-P6-606. Reviewer: a16a6959638695214.
+- **Check-step 61** (`scripts/check-test-types.mjs`, `tsconfig.tests.json`) reads `tests/`, `features/` and `vitest.config.ts` with the options of the packages, none loosened. It stands beside step 60: in `static-steps` of the gate, in the main check and on GitHub, and it is row 57 of the definition of done.
+- **Cost:** 4.4 s on an idle machine, 16 s of processor, 2.1 GB at the peak; 7 to 8 s at load 60. Its result is not kept by content, and neither is that of step 60.
+- **The list** `tests/type-errors-open.json`: 61 files, 719 errors. It can only shrink: one more is red, and one less is red until `--write` has lowered the number.
+
+| Kind | Errors |
+| --- | --- |
+| an argument or a value of another type (TS2345, 2322, 2375, 2739, 2741) | 367 |
+| possibly `undefined` or `null` (TS18047, 18048, 2531, 2532, 2722) | 140 |
+| a property that the type does not have (TS2339, 2551) | 98 |
+| implicit `any` (TS7006, 7016, 7024, 7053) | 40 |
+| the number of arguments (TS2554) | 20 |
+| a property too many in a literal (TS2353) | 16 |
+| a name that a module does not export, or a module that is not there (TS2305, 2724, 2307) | 16 |
+| no matching overload, an iteration or an index (TS2769, 2488, 2537) | 10 |
+| others (TS2698, 2835, 4104, 1294) | 12 |
+
+- **What of them I read:** the 160 of the third, fifth, sixth, seventh and eighth line one by one; none hides a wrong test. They are the same 160 on this main, but for their line numbers. Of the first line, 206 come from a default `null` or `{}` in a script, and I read the others as they were on gate E's content; the errors that came in with gate E's last commits I have read too (10). There is no TS2367, a comparison that can never be true.
+- **Real mistakes:** those in rows that compared nothing are T-P6-608, each in its own commit there. No other was found.
+- **Two broken logs** in `test-record` and `gate-readers` were written with an octal escape, which TypeScript refuses, and then it looks at no type at all. They have the same bytes in another writing now.
+- **Promises that nobody waits for:** looked for once with the types of the compiler: none in `tests/` and `features/`, two in `packages/*/test`, both on purpose.
+- **Not covered:** `src/` (the old extractor, 7 files, about 390 errors) and the scripts (about 175 `.mjs`, 6,695 errors with `checkJs` and our options). Nobody has them; each would need a task of its own.
+- **Who empties the list:** obj-O7-rev-421, after this has landed. Most of it goes away with types in the scripts that the tests call (`test-reuse`, `compare-outputs`, `mutation-*`), and not by changing tests.
+- **Run:** `check-test-types`, `check-steps-fail`, `gate-readers`, `vitest-projects` and `gate-table`, 121 of 121; `check-gate-readers --any` ok.
+- **For whoever lands a branch after this:** a new error in a test file is red in `static-steps`. `node scripts/check-test-types.mjs <file>` names them.
+- **Open:** `pnpm check` by the sentinel.
