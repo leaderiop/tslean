@@ -8,7 +8,7 @@ owner: obj-O3-rev-409
 claimed_at: 2026-12-28T15:58Z
 size: L
 priority: critical-path
-depends_on: [T-P6-519]
+depends_on: [T-P6-519, T-P6-594]
 human_gate: null
 touches:
   - "packages/front/test/overload-function-types.test.ts"
