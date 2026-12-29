@@ -45,3 +45,9 @@ A new fact about a built-in that only the front end reads makes no test of `tran
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:18Z · obj-O2 · counted, not taken
+- What such changes cost, computed from the kept records (1,086 test files, 20,660 s, the time of each file alone) and the files each landing changed; no test was run. A change of the catalogue reaches 954 files, 18,661 s; 529 of them, 9,098 s, do not load the front end.
+- Four landings added a fact that only the front end reads: 2288dc63d (`nullPrototype`), 47263abef (`onlyCalls`), 6793d72f8 (`choosesThisAt`), acbdd6c48 (`handsOnNothing`). With the facts apart they would have asked for 27,107 s less, all between 27 December 22:29 and 28 December 07:05.
+- Of the test time of all landings: 2.1 % since 26 December (130 landings), 3.5 % since the 27th (72), 0 % in the 26 landings after acbdd6c48. Only landings are counted, not the runs of authors and reviewers. It is an upper bound: each landing is taken as one run with nothing recorded for its new text.
+- Instruction 1 is wrong for `rebinds`: `packages/translate/src/builders.ts` builds its tables from it. That fact stays in the catalogue; the other eight were found in `packages/front/src` only, by a search for their names.
