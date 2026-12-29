@@ -33,6 +33,7 @@ touches:
   - "packages/front/src/types/plain-types.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/test/plain-types.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/cli/src/plain-objects.ts"
   - "packages/cli/test/fixtures/analyze-derived-types/**"
   - ".plan/mutation-scope.json"
@@ -87,3 +88,6 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 
 ### 2026-12-29T19:54Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - The rule is turned round, on the coordinator's order after the review: an input is run only if each object in it is of a type that is seen to be plain. An interface that extends a class and a class expression were two ways past the first rule. `touches` += the module that decides it, its call in the mapper, its test, the second fixture and the lists that a new front module is in; `class-objects.ts` becomes `plain-objects.ts`.
+
+### 2026-12-29T22:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/front/test/support/lower-panic-sweep.ts`: its list `UNREACHED` names the queries that no fixture of the panic sweep reaches. The five of `plain-types.ts` are asked for `analyze` only.

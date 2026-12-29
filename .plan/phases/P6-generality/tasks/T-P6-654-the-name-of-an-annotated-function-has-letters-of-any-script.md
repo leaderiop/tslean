@@ -8,11 +8,16 @@ owner: obj-O6
 claimed_at: 2026-12-29T22:10Z
 size: S
 priority: normal
-depends_on: []
+depends_on: [T-P6-357]
 human_gate: null
 touches:
   - "packages/front/src/specs.ts"
   - "packages/front/test/specs.test.ts"
+  - "packages/front/test/specs-wiring.test.ts"
+  - "packages/front/test/mutation-specs-effects-specs.test.ts"
+  - "packages/front/test/comments-and-checker-panic.test.ts"
+  - "packages/front/test/alias-chains.test.ts"
+  - "packages/front/test/support/annotations-in.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -40,3 +45,6 @@ A `//@` block belongs to the declaration below it, whatever letters its name has
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T22:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `depends_on` T-P6-357, which hands the syntax tree to the reading of the blocks; the branch stands on it. `touches`: the tests that asked the reader for the name.
