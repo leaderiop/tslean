@@ -10,6 +10,7 @@ import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE, nodeGlobal } from "../src/lower/n
 import { withProject } from "../src/project.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { programConfig } from "./support/program-config.ts"
+import { realmEntries } from "./support/unshown-entry.ts"
 
 /** T-P6-533 (EL-COMP-005 §2.1): Node loads modules with the classes of its global object, so a program that writes to one of them can get other
  * code than was read. Every row that is refused for the state runs in Node: `read` gives 2 there. */
@@ -53,7 +54,7 @@ async function outcomesOf(root: string): Promise<{ readonly status: Readonly<Rec
   return {
     status: Object.fromEntries(outcomes.filter((o) => o.decl.startsWith("v:a.ts#")).map((o) => [o.decl.slice("v:a.ts#".length), o.status])),
     said: program.diagnostics.map((d) => d.message).join("\n"),
-    notes: program.modules.flatMap((m) => m.assumptions).flatMap((a) => (/^a:realm\.1\./.test(a.id) ? [`${a.id}: ${(a as { readonly note?: string }).note}`] : [])),
+    notes: realmEntries(program).map((a) => `${a.id}: ${a.note}`),
   }
 }
 /** What `read` gives in Node when `b.ts` ran before `a.ts` is loaded for the first time. */
@@ -305,7 +306,7 @@ describe("a value of a package can be an object of Node", () => {
     expect(status).toEqual(KEPT)
     expect(notes.map((note) => note.split(":")[1]).toSorted()).toEqual([...OF_STATE, ...more].toSorted())
     // (Under a key that nobody knows it can be any other built-in object too, and a use of one is said first. `k` uses `join`.)
-    for (const note of notes) expect(note).toMatch(/ (?:holds or reads module state|uses a built-in in line \d+), which the program could change at b\.ts:1:\d+ /)
+    for (const note of notes) expect(note).toMatch(/ (?:holds or reads module state|uses a built-in in line \d+), .*: b\.ts:1:\d+ /)
   })
   // No object of Node loads a module with its elements.
   it("an index is none", async () => {

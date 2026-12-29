@@ -72,6 +72,9 @@ interface Found {
   readonly what: string
 }
 const assumptionOf = ({ decl, what }: Found, name: string): Assumption => ({ id: `a:realm.1.${idName(decl.id as DeclId)}.${name}`, k: "realm", span: decl.span, note: `${decl.id} ${what} (spec 007 §10)` })
+/** The one entry of a program for its writes whose target the source does not show (T-P6-574). The places are in its text and not in the id, so
+ * that a line which moves changes no id. A declaration that rests on it has a short entry of its own, `a:realm.1.<name>.unshown`: what it uses. */
+const UNSHOWN = "a:realm.1.unshown"
 /** What a node uses, said for the message, if it does. */
 type Judge = (node: Node, line: number) => string | undefined
 
@@ -101,11 +104,12 @@ class Users {
   runsChanged(node: Node): boolean {
     return answered(() => this.#changes.some((c) => (this.#isOfPackage(node) ? isOfLibrary(c) : this.#uses(node, c))), true)
   }
-  /** Those that use what a write changes if it reaches a built-in, one entry for each, and `stateful`. The places that reach most come first. */
+  /** One entry for the program, in each module that has a declaration which rests on it, and one for each of those: they use what a write changes if
+   * it reaches a built-in, or are `stateful`. The places that reach most come first. */
   ofUnshown(program: TsirProgram, { changes, runs, keys }: Unshown, stateful: readonly Declaration[]): readonly Assumption[] {
     const { repoRoot } = this.#source.inputs
     const found = new Map<Declaration, string>()
-    const reach = new Map<string, Set<Declaration>>()
+    const reach = new Map<string, { readonly at: SourceSpan; readonly by: Set<Declaration> }>()
     // (Every use is one of a member that nobody knows: those of the others say more.)
     for (const [member, of] of [...Map.groupBy(changes, (change) => change.member)].toSorted(([a], [b]) => Number(a === undefined) - Number(b === undefined))) {
       const uses = this.#where(program, (node, line) => {
@@ -114,15 +118,24 @@ class Users {
       })
       for (const { decl, what } of uses) if (!found.has(decl)) found.set(decl, what)
       for (const { at } of of) {
-        const reached = once(reach, placeInFile(at), () => new Set(runs.has(placeInFile(at)) ? stateful : []))
-        for (const { decl } of uses) reached.add(decl)
+        const { by } = once(reach, placeInFile(at), () => ({ at, by: new Set(runs.has(placeInFile(at)) ? stateful : []) }))
+        for (const { decl } of uses) by.add(decl)
       }
     }
     for (const decl of stateful) if (!found.has(decl)) found.set(decl, "holds or reads module state")
-    const where = listOfPlaces([...reach].filter(([, { size }]) => size > 0).toSorted(([, a], [, b]) => b.size - a.size).map(([place, { size }]) => `${place} (reaches ${size})`))
+    // (A declaration that rests on a place of its own is named with it.)
+    const files = this.#files()
+    const holds = ({ id, span }: Declaration, at: SourceSpan): boolean => span.file === at.file && this.#rangesOf(id, files.get(at.file)!, span).some(({ start, end }) => start <= at.start && at.start < end)
+    const own = (at: SourceSpan, by: ReadonlySet<Declaration>): string => [...by].filter((decl) => holds(decl, at)).map(({ id }) => `in \`${idName(id)}\`, `)[0] ?? ""
+    const places = [...reach].filter(([, { by }]) => by.size > 0).toSorted(([, a], [, b]) => b.by.size - a.by.size).map(([place, { at, by }]) => `${place} (${own(at, by)}reaches ${by.size})`)
     const at = inFileOrder(keys.map((node) => ({ name: textOf(node) ?? "", at: spanOf(node, fileOf(node), repoRoot) })))
-    const numbers = at.length === 0 ? "" : `. Only the type says that these keys are numbers, and \`Number(…)\` around one would show it: ${listOfPlaces(at.map(({ name, at }) => `\`${name}\` (${placeInFile(at)})`))}`
-    return [...found].map(([decl, what]) => assumptionOf({ decl, what: `${what}, which the program could change at ${where}: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be \`constructor\` or \`__proto__\`)${numbers}` }, "unshown"))
+    const numbers = at.length === 0 ? "" : `Only the type says that these keys are numbers, and \`Number(…)\` around one would show it: ${listOfPlaces(at.map(({ name, at }) => `\`${name}\` (${placeInFile(at)})`))}. `
+    const note = `the source does not show which object, or which member of it, some places write to, and it is assumed to be none of the library (a key can also be \`constructor\` or \`__proto__\`) (spec 007 §10). ${numbers}The places, with the number of declarations that use what each could change: ${places.join("; ")}`
+    const modules = [...new Set([...found.keys()].map(({ span }) => span.file))]
+    return [
+      ...modules.map((file): Assumption => ({ id: UNSHOWN, k: "realm", span: { file, start: 0, end: 0, line: 1, column: 1 }, note })),
+      ...[...found].map(([decl, what]) => assumptionOf({ decl, what: `${what}, which a place in ${UNSHOWN} could change` }, "unshown")),
+    ]
   }
   /** Those that name a constructor which a package was given, or a member of it. */
   ofHandedOut(program: TsirProgram, { owner, to, at }: HandedOut): readonly Assumption[] {
@@ -130,9 +143,12 @@ class Users {
     return this.#where(program, (node, line) => (answered(() => names(node), true) ? `uses \`${owner}\` in line ${line}, and ${at.file}:${at.line} hands it to the package \`${to}\`` : undefined)).map(({ decl, what }) => assumptionOf({ decl, what: `${what}, which is assumed not to change it` }, `${owner}.${to}`))
   }
 
+  #files(): ReadonlyMap<string, SourceFile> {
+    return new Map(this.#source.inputs.sourceFiles.map((file) => [spanOf(file, file, this.#source.inputs.repoRoot).file, file]))
+  }
   /** The first use in each declaration that has one, by what `judge` says of a node. */
   #where(program: TsirProgram, judge: Judge): readonly Found[] {
-    const files = new Map(this.#source.inputs.sourceFiles.map((file) => [spanOf(file, file, this.#source.inputs.repoRoot).file, file]))
+    const files = this.#files()
     const spans = new Map<SourceFile, number[]>()
     for (const module of program.modules) for (const { span } of [...module.functions, ...module.constants]) {
       const file = files.get(span.file)

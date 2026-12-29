@@ -1301,7 +1301,9 @@ extracted, or whether anybody seems to call it.
 - *A constructor* goes to a list, a field or a function in order to be called, so there it has only *escaped*. A write to a value whose
   type names a constructor counts for that one. A write of the member `m` to any value that the source does not show (a literal, a class, a
   `const` that holds one) counts for each constructor that has escaped and has `m`, whatever the type of the value says; `C.prototype` of such a
-  value is the prototype of each. A write under a key that nobody knows counts for those that the type of the value admits.
+  value is the prototype of each. A store `o[k] = v` to such a value under a key that nobody knows counts for none: neither the object nor the member is
+  seen, so it is a write whose target the source does not show (below). A function of the library that writes such a member (`Object.defineProperty`
+  that is handed on) counts for all.
 - *An unknown prototype.* `Object.getPrototypeOf(o)`, `o.__proto__` and `o.constructor`, in any form, are a prototype that nobody
   knows, whatever the type of `o` says: `new C()` can get another prototype, and the constructor of `C` can return any object. What is written there counts for
   this member of every built-in, and an unknown prototype that is handed on, for every member of every one.
@@ -1318,7 +1320,9 @@ extracted, or whether anybody seems to call it.
   built-in: `L.includes(3)` hands `L` to what stands there now. The source has to show the primitive (a literal, an operator, a `const` that holds one); a type can say so of a
   function. An accessor is code. A `delete` stores nothing. In a script each top-level function and `var` is a
   member of the global object, and counts unless the source shows a primitive, a list, an object, or a function without `this`, `super` and `eval`.
-  One store is no code on a built-in object:
+  Two stores are no code on a built-in object:
+  - a name of the global object that gets its own value back, directly or through one `const` (`const M = Map; globalThis.Map = undefined;
+    globalThis.Map = M`). That the name was changed counts all the same;
   - a member of a namespace object that gets its own value back, `Intl.X = Intl.X`, directly or through one `const` (tests do this). The source
     has to name the object and the member at both places. A name that every object inherits counts: the store would make a new member of it. So
     does a member of a constructor or a prototype, which can be inherited without being in a list.
@@ -1364,7 +1368,10 @@ not shown. Such a write is
   inherits. That is so for a class with a base that is not one of the program, unless the class writes the member with a value (`declare static` is no such
   member); for a literal that does not write the member itself and has a `__proto__`, or can have got a prototype or a member later; and for `push` and its
   likes of a list that are called on another object. `constructor` of such a literal can be `Function`;
-- such a function handed on, and any member taken out under a key that nobody knows and handed on, or called with arguments: it can be such a function;
+- such a function handed on, and any member taken out under a key that nobody knows and handed on, or called with arguments: it can be such a function.
+  It is not handed on where the value ends: in an operator or a test, where a member of it is read by name, as an argument of a function of `Math` or of
+  `String`, `Number`, `Boolean`, `parseInt` and their likes, as what the callback of `filter`, `some`, `every` or a `find` gives, and in a variable or the
+  parameter of an arrow function whose every use is such a place. Where the project puts code on a built-in object a conversion can run it, and none of this holds;
 - what the language writes for the program: a field of a class whose base is not shown to give a new object; the results of `Array.from`, `Array.of`
   and the methods of a list, which go into what a constructor gives, so a constructor that returns a value that is not shown, `Array.from` called on or
   handed to another object, a `Proxy`, and `Symbol.species` or a static member under a key that nobody knows;
@@ -1372,10 +1379,11 @@ not shown. Such a write is
   decide where the language writes;
 - code made out of a text: `Function`, `eval`, `import()` of a `data:` URL or of a name that nobody knows, and the `constructor` of a value that can be a function.
 
-Each declaration that uses, itself or through a constant, a member that would be changed if the target were one of the library has one
-assumption, `a:realm.1.<name>.unshown`; so has each that holds or reads module state which code put there could write. It names the
+All of them are one assumption of the program, `a:realm.1.unshown`. It names the
 places, those that reach most declarations first, with their number, and the keys that are a number by their type alone: `Number(i)` around such a key shows that it is
-the name of no prototype. A key that is shown to be a number changes an index, and only what reads one has the assumption. A function of a
+the name of no prototype. The places are its text and not its id, so a line that moves changes no id. Each declaration that uses, itself or through a constant, a member that
+would be changed if the target were one of the library rests on it; so does each that holds or reads module state which code put there could write.
+It says so in an entry of its own, `a:realm.1.<name>.unshown`: what it uses, and where. A key that is shown to be a number changes an index, and only what reads one has the assumption. A function of a
 package that gets an object and writes to it is not followed: that packages leave the built-ins alone is the first assumption.
 
 **A write of an export that is shown, and still only assumed away (T-P6-609).** Three ways to write the object with the exports of a CommonJS file (EL-COMP-005 §2.1)

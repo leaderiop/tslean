@@ -68,7 +68,7 @@ const SOURCE = [
 
 type Report = {
   declarations: { id: string; assumptions: string[] }[]
-  assumptions: { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; source: { line: number; column: number } | null }[]
+  assumptions: { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; source: { line: number; column: number } | null; uses?: { decl: string; what: string }[] }[]
   theorems: { name: string; about: string[]; assumptions: string[]; callers: string[]; reads: string[] }[]
 }
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
@@ -202,21 +202,45 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     expect(text(true).join("\n")).not.toContain("PROVEN · rests on")
   })
 
-  it("prints one line for all that rest on the same writes, in gate mode too (T-P6-490)", () => {
-    const counted = reportDeclarations({ refused: [], typeSpans: [] }, report.declarations as unknown as Parameters<typeof reportDeclarations>[1])
-    const entry = (name: string, uses: string, place: string) => ({ ...report.assumptions[0]!, id: `a:realm.1.${name}.unshown`, decls: [id(name)], statement: `${id(name)} uses ${uses}, which the program could change at ${place}` })
-    // (The program of this file has such a write too.)
-    const plain = { ...report, assumptions: report.assumptions.filter((a) => !a.id.includes(".unshown")) }
-    const believing = { ...plain, assumptions: [...plain.assumptions, entry("viaFn", "`Math.abs` in line 2", "a.ts:1:1"), { ...entry("caller", "`Array.of` in line 3", "a.ts:1:1"), id: "a:realm.1.caller.unshown@input.ts" }, entry("plain", "`Math.abs` in line 4", "b.ts:1:1"), { ...entry("twice", "`Math.abs`", "c.ts:1:1"), id: "a:realm.1.twice.Date" }] }
-    const lines = (of: unknown, gate: boolean) => textSummary(of as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.includes(".unshown)"))
-    for (const gate of [false, true]) expect(lines(believing, gate)).toEqual([
-      "verify: assumed of 2 declarations (a:realm.1.<name>.unshown): they use a built-in, or state of a module, which the program could change at a.ts:1:1",
-      "verify: assumed of 1 declarations (a:realm.1.<name>.unshown): they use a built-in, or state of a module, which the program could change at b.ts:1:1",
-    ])
-    expect(lines(plain, false)).toEqual([])
-    // Five use `v`. The others hold or read module state, which a write to an object of Node could change (T-P6-533): the file is a CommonJS
-    // module, so each export is a member of an object, a function too (T-P6-609).
-    expect(lines(report, false)).toEqual([expect.stringContaining("input.ts:17:53 (reaches 38)")])
+  describe("the entry of the whole program (T-P6-574)", () => {
+    const PROGRAM = "a:realm.1.unshown"
+    const lines = (of: unknown): string[][] => {
+      const counted = reportDeclarations({ refused: [], typeSpans: [] }, (of as Report).declarations as unknown as Parameters<typeof reportDeclarations>[1])
+      return [false, true].map((gate) => textSummary(of as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.startsWith("verify: ") && line.includes(PROGRAM)))
+    }
+    const entry = (): Report["assumptions"][number] => report.assumptions.find((a) => a.id === PROGRAM)!
+    const withEntry = (change: object): unknown => ({ ...report, assumptions: report.assumptions.map((a) => (a.id === PROGRAM ? { ...a, ...change } : a)) })
+
+    it("stands once, says what each declaration uses, and each of them and of their theorems names it", () => {
+      const resting = report.declarations.filter((d) => d.assumptions.includes(PROGRAM)).map((d) => d.id)
+      expect(resting.length).toBeGreaterThan(3)
+      expect(entry().decls).toEqual(resting.toSorted())
+      expect(entry().uses!.map(({ decl }) => decl)).toEqual(entry().decls)
+      for (const { decl, what } of entry().uses!) expect(what).toMatch(new RegExp(`^${decl.replace(".", "\\.")} (?:uses .* in line \\d+|holds or reads module state), which a place in ${PROGRAM} could change`))
+      expect(report.assumptions.filter((a) => a.id.endsWith(".unshown"))).toEqual([entry()])
+      const theorems = report.theorems.filter((t) => t.about.some((decl) => resting.includes(decl)))
+      expect(theorems.length).toBeGreaterThan(0)
+      for (const theorem of theorems) expect(theorem.assumptions, theorem.name).toContain(PROGRAM)
+    })
+    it("is one line on the screen, in gate mode too, with the places that most declarations rest on", () => {
+      const said = `verify: assumed of ${entry().decls.length} declarations (${PROGRAM}): `
+      for (const got of lines(report)) expect(got).toEqual([expect.stringMatching(new RegExp(`^${said.replaceAll(/[.()]/g, "\\$&")}the source does not show .*: input\\.ts:17:53 \\(reaches \\d+\\)$`))])
+      const places = Array.from({ length: 7 }, (_, i) => `b.ts:${i + 1}:1 (reaches ${9 - i})`)
+      for (const [count, more] of [[5, ""], [7, "; and 2 more, which the report lists"]] as const) {
+        for (const got of lines(withEntry({ statement: `a word: ${places.slice(0, count).join("; ")}` }))) expect(got).toEqual([`${said}a word: ${places.slice(0, 5).join("; ")}${more}`])
+      }
+      expect(lines({ ...report, assumptions: report.assumptions.filter((a) => a.id !== PROGRAM) })).toEqual([[], []])
+    })
+    it.each<readonly [string, () => unknown, string]>([
+      ["no uses", () => withEntry({ uses: undefined }), ".uses: missing"],
+      ["a use without its text", () => withEntry({ uses: entry().uses!.map(({ decl }) => ({ decl })) }), ".uses: missing"],
+      ["a use too few", () => withEntry({ uses: entry().uses!.slice(1) }), ".uses: not the declarations of the entry"],
+      ["a declaration that does not name it", () => ({ ...report, declarations: report.declarations.map((d) => (d.id === entry().decls[0] ? { ...d, assumptions: d.assumptions.filter((a) => a !== PROGRAM) } : d)) }), ".decls: not the declarations that name"],
+      ["uses at another entry", () => ({ ...report, assumptions: report.assumptions.map((a) => (a.id === PROGRAM ? a : { ...a, uses: [] })) }), ".uses: not for "],
+    ])("the validation of a report finds %s", (_, broken, problem) => {
+      expect(validateReport(report)).toEqual([])
+      expect(validateReport(broken()).join("\n")).toContain(problem)
+    })
   })
 
   it("the DRT report says that no case tests the reliance", () => {

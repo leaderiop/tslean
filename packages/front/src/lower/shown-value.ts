@@ -5,7 +5,7 @@ import { isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { numericLiteralKey, staticPropertyKey } from "./literal-text.ts"
-import { children, hasModifier, isAssignmentTarget, isFunctionLike, isModule, isWrapper, outermost, same, sameFile, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isFunctionLike, isModule, isWrapper, outermost, runsIt, same, sameFile, strip, textOf } from "./syntax-shape.ts"
 
 /**
  * What the source shows about a value (T-P6-560, T-P6-490; EL-COMP-005 §2.1).
@@ -85,6 +85,10 @@ const COMPUTED: ReadonlyMap<SyntaxKind, readonly Shown[]> = new Map([
 const ADDS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PlusToken, SyntaxKind.PlusEqualsToken])
 const GIVES_EITHER: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarToken, SyntaxKind.AmpersandAmpersandToken, SyntaxKind.QuestionQuestionToken, SyntaxKind.BarBarEqualsToken, SyntaxKind.AmpersandAmpersandEqualsToken, SyntaxKind.QuestionQuestionEqualsToken])
 const GIVES_THE_RIGHT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.CommaToken, SyntaxKind.EqualsToken])
+/** The value of such an expression can be the operand itself, and goes where the whole goes. */
+const PASSES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ConditionalExpression, SyntaxKind.BarBarToken, SyntaxKind.AmpersandAmpersandToken, SyntaxKind.QuestionQuestionToken, SyntaxKind.CommaToken])
+/** The methods of a list that ask no more of what their first argument gives than whether it is true. */
+const ASKS_ITS_CALLBACK: ReadonlySet<string> = new Set(["filter", "some", "every", "find", "findIndex", "findLast", "findLastIndex"])
 const COMPARES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken])
 
 /** Of those that give their first argument back, the ones that put nothing on it: `Object.freeze`, `seal`, `preventExtensions`, and not
@@ -629,6 +633,59 @@ export class ShownValues {
     if (at.kind === SyntaxKind.ClassStaticBlockDeclaration || (at.kind === SyntaxKind.PropertyDeclaration && isStatic(at))) return { k: "made", shape: "class", at: of }
     if (at.kind !== SyntaxKind.Constructor && at.kind !== SyntaxKind.PropertyDeclaration) return none
     return this.#givesInstance(of) ? { k: "made", shape: "instance", at: of } : none
+  }
+
+  // --- where a value ends -----------------------------------------------------
+
+  /** Nobody calls the value of `node` or gets it: wherever it goes, it is asked something, a member of it is read by name, or it becomes a primitive.
+   * The places are listed here, and any other hands it on. (That a prototype is as the library left it is for the caller to know.) */
+  endsHere(node: Node, seen: Set<Node> = new Set()): boolean {
+    if (!handedOn(node, runsIt)) return true
+    let at = outermost(node)
+    for (let up = view(at.parent!); PASSES.has(up.kind === SyntaxKind.BinaryExpression ? up.operatorToken!.kind : up.kind); up = view(at.parent!)) at = outermost(at.parent!)
+    const parent = at.parent!
+    const { expression, arguments: args, left, operatorToken } = view(parent)
+    switch (parent.kind) {
+      case SyntaxKind.VariableDeclaration:
+        return this.#nameEnds(parent, seen)
+      case SyntaxKind.BinaryExpression: {
+        const symbol = operatorToken!.kind === SyntaxKind.EqualsToken && left!.kind === SyntaxKind.Identifier ? this.#symbolAt(left!) : undefined
+        const [declaration] = symbol === undefined ? [] : certain(() => this.#adapter.declarationsOf(symbol))
+        return declaration !== undefined && this.#nameEnds(declaration, seen) && this.endsHere(parent, seen)
+      }
+      case SyntaxKind.CallExpression: {
+        const index = args!.findIndex((arg) => same(arg, at))
+        if (args!.slice(0, index).some(({ kind }) => kind === SyntaxKind.SpreadElement)) return false
+        const ref = this.libraryFunction(expression!)
+        if (ref !== undefined) return (ref.owner === GLOBAL_OWNER && converts(ref.member)) || (ref.owner === "Math" && ref.placement === "static")
+        const [called, more] = this.shown(expression!)
+        if (called?.k !== "made" || called.shape !== "function" || more !== undefined || called.at.kind !== SyntaxKind.ArrowFunction) return false
+        const parameter = view(called.at).parameters![index]
+        // (What nobody takes is dropped: an arrow function has no `arguments`.)
+        return parameter === undefined ? !view(called.at).parameters!.some(({ dotDotDotToken }) => dotDotDotToken !== undefined) : parameter.dotDotDotToken === undefined && this.#nameEnds(parameter as Node, seen)
+      }
+      case SyntaxKind.ArrowFunction: {
+        // `xs.filter((x) => o[x])`: the list asks whether it is true.
+        const call = outermost(parent).parent
+        const ref = hasModifier(parent, SyntaxKind.AsyncKeyword) || call?.kind !== SyntaxKind.CallExpression || !same(view(call).arguments![0], outermost(parent)) ? undefined : this.libraryFunction(view(call).expression!)
+        return ref !== undefined && ASKS_ITS_CALLBACK.has(ref.member)
+      }
+      default:
+        return false
+    }
+  }
+  /** The name is seen wherever it is used, and its value ends at each use. (Another file sees only what is exported and what a script declares. `eval` is a
+   * place of its own.) */
+  #nameEnds(declaration: Node, seen: Set<Node>): boolean {
+    if (seen.has(declaration)) return true
+    seen.add(declaration)
+    const isVariable = declaration.kind === SyntaxKind.VariableDeclaration
+    if ((!isVariable && declaration.kind !== SyntaxKind.Parameter) || view(declaration).name!.kind !== SyntaxKind.Identifier) return false
+    if (isVariable && (this.#isOfScript(declaration) || hasModifier(declaration.parent!.parent!, SyntaxKind.ExportKeyword))) return false
+    return this.#usesOf(declaration).every((use) => {
+      const { parent } = outermost(use)
+      return (parent?.kind === SyntaxKind.BinaryExpression && view(parent).operatorToken!.kind === SyntaxKind.EqualsToken && same(view(parent).left, outermost(use))) || this.endsHere(use, seen)
+    })
   }
 
   // --- untouched --------------------------------------------------------------

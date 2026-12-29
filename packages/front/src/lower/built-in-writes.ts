@@ -155,8 +155,8 @@ export class Changes {
   #add(place: Place, member: string | undefined, at: Node, takes = false): void {
     if (!place.isReal()) return
     if (place.part.owner === ESCAPED) {
-      // (A dictionary holds data under a key that nobody knows.)
-      if (member !== undefined || place.of === undefined || !this.#source.isDictionary(place.of)) this.#open.push({ place, member, at, takes })
+      // (`o[k] = v`: neither the object nor the member is seen, and `built-in-unshown.ts` has it. A dictionary holds data under a key that nobody knows.)
+      if (member !== undefined || (!isWritten(at) && (place.of === undefined || !this.#source.isDictionary(place.of)))) this.#open.push({ place, member, at, takes })
     } else this.#record(place.part.owner === SOME ? ANY_PROTOTYPE : place.part, member, at)
   }
   #record(part: Part, member: string | undefined, at: Node, from?: Node): void {
@@ -511,8 +511,10 @@ export class Changes {
    * itself.) An inherited member would become a new one of the object, which a loop over it sees; `Math` and its likes inherit from
    * `Object.prototype` alone. */
   #putsBack({ owner }: Part, name: string | undefined, value: Node | undefined): boolean {
-    if (value === undefined || name === undefined || !NAMESPACES.has(owner) || INHERITED.has(name)) return false
+    if (value === undefined || name === undefined || INHERITED.has(name)) return false
     const from = this.#shown(value)
+    if (owner === GLOBAL_OWNER) return from.kind === SyntaxKind.Identifier && textOf(from) === name && this.#source.isLibrary(from)
+    if (!NAMESPACES.has(owner)) return false
     if (!isAccess(from) || this.#source.memberOf(from) !== name) return false
     const object = strip(view(from).expression!)
     return object.kind === SyntaxKind.Identifier && textOf(object) === owner && this.#source.isLibrary(object)

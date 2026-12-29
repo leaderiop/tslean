@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path"
 import { NUMBERS_HELD, modelStops, stopsProblems, stopsText } from "../model-stops.ts"
 import type { ModelFault, ModelStop } from "../model-stops.ts"
 import type { ModuleSourceMap, SourceMapEntry, SourceOperation } from "@ts-lean/translate"
-import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
+import type { DeclId, SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
@@ -260,6 +260,8 @@ interface RegisterEntry {
   inputs?: readonly CallerInput[]
   /** The same entry (T-P6-560): the constants that a wrong value could change, and the declarations it could come through. */
   state?: CallerState
+  /** An entry of the whole program (T-P6-574): what each declaration that rests on it uses. */
+  uses?: { readonly decl: string; readonly what: string }[]
 }
 
 /** The discharge of an input-domain assumption, as the report records it: ASSUMED before; after it, `validated` or
@@ -391,6 +393,17 @@ const MODULE_WIDE_ID = /^a:(?:realm\.\d+|files\.1)$/
 const namedDeclaration = (id: string): string | null => {
   const m = /^a:(?:(?:realm\.4|effect\.sequential)\.(.+)|(?:function-input|unwritten|prototype|keyed-reads)\.(.+)\.\d+)$/.exec(id)
   return m === null ? null : (m[1] ?? m[2]!)
+}
+
+/** The assumptions that a program states once (T-P6-574), and how the declarations that rest on one name it in the TSIR: each has a short entry that says
+ * what it uses. The register holds the one entry, with those texts in `uses`, and every row and theorem names it. */
+const OF_THE_PROGRAM: ReadonlyMap<string, RegExp> = new Map([["a:realm.1.unshown", /^a:realm\.1\.(.+)\.unshown$/]])
+function programEntry(id: string): { readonly id: string; readonly name: string } | undefined {
+  for (const [entry, own] of OF_THE_PROGRAM) {
+    const name = own.exec(id)?.[1]
+    if (name !== undefined) return { id: entry, name }
+  }
+  return undefined
 }
 
 /** The declarations of a module whose TSIR holds the `assumeCast` node of each cast and non-null assertion, by the
@@ -561,6 +574,20 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     const owners = [...mod.functions, ...mod.constants].map((f) => ({ id: f.id as string, name: f.name, span: f.span }))
     const holders = castHolders(mod)
     for (const a of mod.assumptions) {
+      // (Its declarations follow, with their own entries.)
+      if (OF_THE_PROGRAM.has(a.id)) {
+        if (!register.has(a.id)) addRegister({ id: a.id, kind: a.k, statement: a.note, scope: "declaration", source: null, uses: [] }, null, [])
+        continue
+      }
+      const shared = programEntry(a.id)
+      if (shared !== undefined) {
+        const row = rowById.get(owners.find((o) => idName(o.id as DeclId) === shared.name)!.id)!
+        const entry = register.get(shared.id)!
+        addRegister(entry, mod.path, [row.id])
+        entry.uses!.push({ decl: row.id, what: a.note })
+        row.assumptions.push(shared.id)
+        continue
+      }
       const reliance = ctx.manifest.realmReliances.find((r) => r.id === a.id && moduleOf(r.decl) === mod.path)
       const moduleWide = MODULE_WIDE_ID.test(a.id)
       const exact = /^a:exact\.([^.]+)\./.exec(a.id)
@@ -736,6 +763,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   for (const e of register.values()) {
     e.modules.sort(byString)
     e.decls.sort(byString)
+    e.uses?.sort((a, b) => byString(a.decl, b.decl))
   }
 
   const count = <T,>(xs: readonly T[], p: (x: T) => boolean): number => xs.filter(p).length
@@ -839,6 +867,25 @@ function callerProblems(report: Record<string, unknown>): string[] {
   return problems
 }
 
+/** An entry of the whole program says of each declaration that rests on it what that one uses, and each of those names it (T-P6-574). */
+function programEntryProblems(report: Record<string, unknown>): string[] {
+  const list = (v: unknown): readonly Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => typeof x === "object" && x !== null) : [])
+  const texts = (v: unknown): readonly string[] => (Array.isArray(v) ? v.map(String) : [])
+  const same = (a: readonly string[], b: readonly string[]): boolean => a.join("\0") === b.join("\0")
+  return list(report.assumptions).flatMap((a, i) => {
+    const at = `report.assumptions[${i}]`
+    const id = String(a.id)
+    if (!OF_THE_PROGRAM.has(id)) return a.uses === undefined ? [] : [`${at}.uses: not for ${id}`]
+    const uses = list(a.uses)
+    const naming = list(report.declarations).filter((d) => texts(d.assumptions).includes(id)).map((d) => String(d.id)).sort(byString)
+    return [
+      ...(uses.length === 0 || uses.some(({ decl, what }) => typeof decl !== "string" || typeof what !== "string") ? [`${at}.uses: missing, or not what each declaration uses`] : []),
+      ...(same(uses.map(({ decl }) => String(decl)), texts(a.decls)) ? [] : [`${at}.uses: not the declarations of the entry`]),
+      ...(same(naming, texts(a.decls)) ? [] : [`${at}.decls: not the declarations that name ${id}`]),
+    ]
+  })
+}
+
 /** Validation of a `tsl-report/1` document (EL-COMP-013 §6): every required
  * key with its type, no undeclared key, a `pass` verdict only when every step
  * passed, and then every claim level re-judged from the evidence the document
@@ -929,7 +976,7 @@ export function validateReport(report: unknown): string[] {
   }
   if (!Array.isArray(report.assumptions)) problems.push("report.assumptions: not an array")
   else report.assumptions.forEach((a, i) => {
-    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge", "inputs", "state"])) return
+    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge", "inputs", "state", "uses"])) return
     if (a.discharge !== undefined && !keys(`report.assumptions[${i}].discharge`, a.discharge, ["before", "after", "reason", "schema", "evidence"])) return
     str(`report.assumptions[${i}].id`, a.id)
     str(`report.assumptions[${i}].kind`, a.kind)
@@ -1000,6 +1047,7 @@ export function validateReport(report: unknown): string[] {
     })
   })
   pushAll(problems, callerProblems(report))
+  pushAll(problems, programEntryProblems(report))
   // The claim levels, re-judged from the recorded evidence (claims.ts, one rule).
   pushAll(problems, claimInvariants(report))
   return problems
@@ -1012,9 +1060,15 @@ function stopMark(d: DeclRow): string {
   return d.modelFault === "not-determined" && d.translation.status === "translated" ? " · may stop: not determined" : ""
 }
 
-/** The entry of a declaration that a write could reach whose target the source does not show (EL-COMP-007 §10), and where its text begins to be the same for all. */
-const UNSHOWN_ID = /^a:realm\.1\..+\.unshown(?:@.*)?$/
-const CHANGED_AT = "which the program could change at"
+/** Where the places of an entry begin in its text, and how many the summary prints. */
+const PLACES = /^(.*: )([^:]*:\d+:\d+ .*)$/s
+const MOST_PLACES = 5
+function entryText(statement: string): string {
+  const [, text, places] = PLACES.exec(statement) ?? []
+  if (text === undefined) return statement
+  const all = places!.split("; ")
+  return `${text}${all.slice(0, MOST_PLACES).join("; ")}${all.length > MOST_PLACES ? `; and ${all.length - MOST_PLACES} more, which the report lists` : ""}`
+}
 
 export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance): string {
   const lines: string[] = []
@@ -1082,9 +1136,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     const { constants, through } = callers.state!
     if (constants.length > 0) lines.push(`verify: a wrong value could also change ${constants.length} constants that hold an object (${constants.map(idName).join(", ")}). It could come through ${through.length} declarations, and every theorem that reads such a constant assumes ${CALLERS_ID} of all of them: ${through.map(idName).join(", ")}`)
   }
-  // One line for all that rest on the same writes (T-P6-490): each has the entry, and the places are the same.
-  const unshown = Map.groupBy((report.assumptions as readonly RegisterEntry[]).filter((a) => UNSHOWN_ID.test(a.id)), (a) => a.statement.slice(Math.max(0, a.statement.indexOf(CHANGED_AT))))
-  for (const [what, entries] of unshown) lines.push(`verify: assumed of ${new Set(entries.flatMap((a) => a.decls)).size} declarations (a:realm.1.<name>.unshown): they use a built-in, or state of a module, ${what}`)
+  // What the program is assumed not to do, told once (T-P6-490, T-P6-574).
+  for (const a of report.assumptions as readonly RegisterEntry[]) if (OF_THE_PROGRAM.has(a.id)) lines.push(`verify: assumed of ${a.decls.length} declarations (${a.id}): ${entryText(a.statement)}`)
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {
     const d = a.discharge

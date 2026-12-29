@@ -14,6 +14,7 @@ export const stored = [Number]
 export function onAnyType<T extends object>(o: T): void { (o as any).isInteger = 1 }
 export function onAnyKey<T extends { isInteger: unknown }>(o: T, k: string): void { (o as any)[k] = 1 }
 export function onNodesName(o: { readonly URL: object }): void { (o.URL as any).x = 1 }
+export function onAnyNames(o: Record<string, unknown>, from: object): void { Object.assign(o, from) }
 export function onBoth(o: { readonly a: number } & { readonly b: number }): void { (o as any).c = 1 }
 export function onEither(k: "trim" | "at"): void { (give<{ trim: number } | { trim: string }>() as any)[k] = 1 }
 export const inLists = (xs: number[], pair: readonly [number, number]): boolean => xs.includes(Math as any) || pair.includes(Math as any)

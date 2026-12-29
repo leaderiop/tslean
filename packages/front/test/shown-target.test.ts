@@ -9,7 +9,7 @@ import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { fileOf, Source } from "../src/lower/built-in-source.ts"
 import { TO_AN_ARGUMENT, TO_THE_RECEIVER, TO_WHAT_IT_MAKES, unshownWrites } from "../src/lower/built-in-unshown.ts"
-import { ALTERED, COMPILED, MORE_TARGETS, READERS, SEEN, SHOWN_TARGETS, UNSHOWN } from "./support/shown-target-programs.ts"
+import { ALTERED, COMPILED, ENDS, GOES_ON, MORE_TARGETS, READERS, SEEN, SHOWN_TARGETS, UNSHOWN } from "./support/shown-target-programs.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-490 (EL-COMP-007 §10): a write is silent only where the source shows that the program made its target. */
@@ -102,10 +102,10 @@ it("the functions of the library that write to what they get, or to what they ar
 })
 
 /** What is found in each line, a file of its own. */
-const found = (lines: readonly string[], isAltered: boolean, isSeen: boolean): readonly string[] => {
+const found = (lines: readonly string[], isAltered: boolean, isSeen: boolean, end = "export {}"): readonly string[] => {
   const root = mkdtempSync(join(tmpdir(), "tslean-unshown-"))
   folders.push(root)
-  lines.forEach((line, i) => writeFileSync(join(root, `r${i}.ts`), `declare const own: any\ndeclare const k: string\nconst f = (): number => 7\nvoid [k, f, own]\n;${line}\nexport {}\n`))
+  lines.forEach((line, i) => writeFileSync(join(root, `r${i}.ts`), `declare const own: any\ndeclare const k: string\nconst f = (): number => 7\nvoid [k, f, own]\n;${line}\n${end}\n`))
   writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
   return withProject({ tsconfig: "tsconfig.json", repoRoot: root }, ({ adapter, program, sourceFiles }) => {
     const writes = unshownWrites(new Source({ adapter, program, sourceFiles, repoRoot: root }), isAltered, () => isSeen)
@@ -207,5 +207,38 @@ Reflect.ownKeys(own.t).length !== 1 || [Number, Object, String].some((one) => "z
   // The object that is written is the one that the program made.
   it.each([["l.push.apply(l, [1])", ""], ["l.push.call(l, 1)", ""], ["l.push.call(...own)", "an index! length"], ["l.push.call()", "an index! length"], ["l.push.bind(l)", ""], ["own.push.call(l, 1)", ""], ["own.push.call(own, 1)", "an index! length"]])("const l = [1]; l.push(2); %s: %s", (line, what) => {
     expect(found([`const l: any = [1]; l.push(2); ${line}`], false, false)).toEqual([what])
+  })
+})
+
+/** T-P6-574: `own[k]` can be a function of the library that writes. Where its value ends, nobody runs it on anything. */
+describe("a member under a key that nobody knows", () => {
+  it("is nothing where its value ends", () => {
+    expect(found(ENDS, false, false).map((what, i) => [ENDS[i], what])).toEqual(ENDS.map((line) => [line, expect.not.stringContaining("*!")]))
+  })
+  it("is found where somebody gets it", () => {
+    expect(found(GOES_ON, false, false).map((what, i) => [GOES_ON[i], what])).toEqual(GOES_ON.map((line) => [line, expect.stringContaining("*!")]))
+  })
+  it("is found everywhere where a conversion runs code of the project", () => {
+    const converted = ENDS.filter((line) => /Math|Number|String|Boolean|isNaN|parseInt|filter|const v = own\[k\]; void `/.test(line))
+    expect(found(converted, true, false).map((what, i) => [converted[i], what])).toEqual(converted.map((line) => [line, expect.stringContaining("*!")]))
+  })
+  it("is found where a script gives it a name, which every other script sees", () => {
+    const lines = ["let v = own[k]; void !v", "var v = own[k]; void !v"]
+    // (Of the same names in two scripts the checker sees one, so each is a program of its own.)
+    expect(lines.map((line) => found([line], false, false, ""))).toEqual(lines.map(() => ["*!"]))
+    expect(found(["{ let v = own[k]; void !v }"], false, false, "")).toEqual([""])
+  })
+  /** Each line runs with each value of the library as `own` and each name that one of them has as `k`, and then every built-in object is as it was. */
+  it.each(ENDS.filter((line) => !line.includes("(own[k] = 1)")))("changes nothing in Node: %s", (line) => {
+    const changed: unknown = runInContext(`(() => {
+      const owners = [Object, Function, Array, Math, Reflect, JSON, Map, Object.prototype, Function.prototype, Array.prototype, Map.prototype, String.prototype, RegExp.prototype, Promise.prototype]
+      const state = () => owners.flatMap((o) => Reflect.ownKeys(o).map((key) => { const d = Reflect.getOwnPropertyDescriptor(o, key); return [o, key, d.value, d.get, d.set] }).concat([[o, "proto", Reflect.getPrototypeOf(o)]])).flat()
+      const f = () => 7, before = state()
+      const names = new Set(owners.flatMap((o) => Object.getOwnPropertyNames(o)))
+      for (const own of [...owners, {}, [1], () => 1, "a", /a/]) for (const k of names) { try { (() => { ${stripTypeScriptTypes(line)} })() } catch { } }
+      const after = state()
+      return before.length !== after.length || before.some((one, i) => !Object.is(one, after[i]))
+    })()`, createContext({}))
+    expect(changed).toBe(false)
   })
 })

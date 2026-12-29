@@ -15,6 +15,7 @@ import { probeNativeReads } from "../src/tsapi.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CODE_ON_A_PROTOTYPE, GETS_THE_GLOBAL_OBJECT, NOT_SHOWN, UNDER_A_FALSE_TYPE, WAYS_TO_A_WRITE, WAYS_TO_USE } from "./support/changed-built-in-programs.ts"
 import { programConfig } from "./support/program-config.ts"
+import { NOTE_OF_F, noteOf, realmEntries } from "./support/unshown-entry.ts"
 
 // The hand-written `node:module` declaration of the workspace does not have it.
 const { stripTypeScriptTypes } = nodeModule as unknown as { readonly stripTypeScriptTypes: (code: string) => string }
@@ -36,9 +37,6 @@ function project(files: Readonly<Record<string, string>>): string {
   }
   return root
 }
-
-/** An entry of `f` for writes whose target the source does not show. */
-const UNSHOWN = /^v:a\.ts#f (?:uses .* in line \d+|holds or reads module state), which the program could change at b\.ts:\d+:\d+ \(reaches \d+\)(?:, b\.ts:\d+:\d+ \(reaches \d+\))*(?:, and \d+ more)?: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library \(a key can also be `constructor` or `__proto__`\)(?:\. Only the type says that these keys are numbers, and `Number\(…\)` around one would show it: `\w+` \(b\.ts:\d+:\d+\)(?:, `\w+` \(b\.ts:\d+:\d+\))*)? \(spec 007 §10\)$/
 
 /** The answer of `call` in a realm of its own, after the code of the files ran there. */
 function inNode(files: readonly string[], call: string): string {
@@ -193,11 +191,11 @@ describe("a program of the review", () => {
     if (files === undefined) expect(inNode([write, use], call), "Node gives the changed answer").not.toBe(inNode([use], call))
     const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${use}\n`, "b.ts": `import "./a.ts"\n${write}\nexport {}\n`, ...files }) })
     expect(outcomes.find((o) => o.decl === "v:a.ts#f")?.status).toBe("extracted")
-    expect(program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.f.")).map(({ id, k, note }) => ({ id, k, note }))).toEqual([{ id: "a:realm.1.f.unshown", k: "realm", note: expect.stringMatching(UNSHOWN) }])
+    expect(realmEntries(program).filter((a) => a.id.startsWith("a:realm.1.f."))).toEqual([{ id: "a:realm.1.f.unshown", k: "realm", note: expect.stringMatching(NOTE_OF_F) }])
   })
   it("a write under a key that is a number by its type reaches every built-in, one under a shown number an index", async () => {
     const files = (key: string) => ({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\nexport const at = (xs: readonly number[]): number => xs[0] ?? 0\n", "b.ts": `export const put = (l: number[], i: number): void => { l[${key}] = 1 }\n` })
-    const ids = async (key: string) => (await extractTypeValid("tsconfig.json", { repoRoot: project(files(key)) })).program.modules.flatMap((m) => m.assumptions).map(({ id }) => id).filter((id) => id.endsWith(".unshown"))
+    const ids = async (key: string) => realmEntries((await extractTypeValid("tsconfig.json", { repoRoot: project(files(key)) })).program).map(({ id }) => id).filter((id) => id.endsWith(".unshown"))
     expect(await ids("i")).toEqual(["a:realm.1.at.unshown", "a:realm.1.f.unshown"])
     expect(await ids("Number(i)")).toEqual(["a:realm.1.at.unshown"])
   })
@@ -206,11 +204,20 @@ describe("a program of the review", () => {
     ["(l: any[], k: string): void => { l[k as any] = 1 }", undefined], ["(l: any[], i: number): void => { l[Number(i)] = 1; l[i + 1] = 1 }", undefined], ["(l: any[]): void => { const i = l.length; l[i] = 1 }", "i"], ["(l: any[]): void => { const i = [1].length; l[i] = 1 }", undefined],
   ] as const)("the entry names the keys that are numbers by their type alone: %s", async (put, name) => {
     const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\n", "b.ts": `export const hold: any[] = []\nexport const put = ${put}\nexport const other = (l: number[], k: string): void => { l[k as any] = 1 }\n` }) })
-    const [note] = program.modules.flatMap((m) => m.assumptions).filter(({ id }) => id === "a:realm.1.f.unshown").map(({ note }) => note)
-    expect(note).toContain("which the program could change at")
-    const named = /Only the type says that these keys are numbers, and `Number\(…\)` around one would show it: (.*) \(spec 007 §10\)$/.exec(note!)?.[1]
+    const [note] = realmEntries(program).filter(({ id }) => id === "a:realm.1.f.unshown").map(({ note }) => note)
+    expect(note).toContain("which a place in a:realm.1.unshown could change")
+    const named = /Only the type says that these keys are numbers, and `Number\(…\)` around one would show it: (.*?)\. The places, /.exec(note!)?.[1]
     if (name === undefined) expect(named).toBeUndefined()
     else expect(named).toMatch(new RegExp(`^\`${name}\` \\(b\\.ts:2:\\d+\\)$`))
+  })
+  it("a place in a declaration that rests on it is named with that one, and the constructor of a class is not named for a method", async () => {
+    const b = "export const put = (o: any): number => { o.abs = 1; return Math.abs(1) }\nexport class C { readonly n = Math.abs(1); set(o: any): void { o.abs = 2 } }"
+    const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (n: number): number => Math.abs(n)\n", "b.ts": `${b}\n` }) })
+    const ids = outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)
+    expect(ids).toContain("v:b.ts#C.constructor")
+    const note = realmEntries(program).find(({ id }) => id === "a:realm.1.f.unshown")!.note
+    expect(note).toMatch(ids.includes("v:b.ts#put") ? /b\.ts:1:\d+ \(in `put`, reaches \d\)/ : /b\.ts:1:\d+ \(reaches \d\)/)
+    expect(note).toMatch(/b\.ts:2:\d+ \(reaches \d\)/)
   })
   it("a constructor that a method of a parameter gets to call is an assumption", async () => {
     const b = "export const some = (xs: readonly (number | undefined)[]): unknown => xs.map(Number)\nexport const put = (o: any, k: string): void => { o[k] = () => 1 }"
@@ -258,6 +265,17 @@ describe("code on a built-in object can be called on Function", () => {
     const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": stateAnd(both) }) })
     const [message, more] = program.diagnostics.map((d) => d.message).filter((m) => m.includes("S holds module state"))
     expect([more, message]).toEqual([undefined, expect.stringMatching(/: it may build code at run time \(a\.ts:/)])
+  })
+  it.each([
+    ["const Real = Map; (globalThis as any).Map = Real", "extracted"],
+    ["const Real = Map; (globalThis as any).Map = undefined; (globalThis as any).Map = Real", "extracted"],
+    ["const Real = Map; (globalThis as any).Set = Real", "refused"],
+    ["{ const Map: any = function (this: any) { return this }; (globalThis as any).Map = Map }", "refused"],
+    ["{ let Map: any = function (this: any) { return this }; (globalThis as any).Map = Map }", "refused"],
+    ["const Real = Map; (globalThis as any).Map = class extends Real { }", "refused"],
+  ])("a name of the global object that gets its own value back holds no code of the project: %s", async (write, status) => {
+    const { outcomes } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const S: { readonly v: number } = { v: 1 }\nexport const read = (): number => S.v\n", "b.ts": `${write}\nexport {}\n` }) })
+    expect(outcomes.filter((o) => /#(?:S|read)$/.test(o.decl)).map((o) => o.status)).toEqual([status, status])
   })
   it.each(GETS_THE_GLOBAL_OBJECT)("and on the global object: %s", async (body, after, use) => {
     const write = `let leak: any; (Object.prototype as any).valueOf = function (this: any) { ${body}; return 1 }; void ((globalThis as any) + "a"); ${after}`
@@ -424,7 +442,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
     const asked = async (b: string, use: string) => {
       const root = project({ ...PACKAGE, "a.ts": `${use}\n`, "b.ts": `import { any, back, map, patch } from "pkg"\n// @ts-ignore\nimport { expect } from "@unknown/runner/expect"\n${b}\nexport const used = [any, back, map, patch, expect]\n` })
       const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
-      const notes = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1."))
+      const notes = realmEntries(program)
       return [outcomes.find((o) => o.decl === "v:a.ts#f")?.status, ...notes.map((a) => a.note)]
     }
     it.each<readonly [string, string]>([
@@ -498,7 +516,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
       /** What is said of `f`: its status, and what it is assumed to take for granted. */
       const said = async (all: Readonly<Record<string, string>>) => {
         const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project(all) })
-        return [outcomes.find((o) => o.decl === "v:a.ts#f")?.status, ...program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.f.")).map((a) => a.note)]
+        return [outcomes.find((o) => o.decl === "v:a.ts#f")?.status, ...realmEntries(program).filter((a) => a.id.startsWith("a:realm.1.f.")).map((a) => a.note)]
       }
       const math = (b: string) => [b, abs] as const
       it.each<readonly [string, Case]>([
@@ -593,9 +611,9 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         const [status, ...notes] = await said(all)
         expect(status).toBe("extracted")
         expect(notes.length).toBeGreaterThan(0)
-        for (const note of notes) expect(note).toMatch(UNSHOWN)
+        for (const note of notes) expect(note).toMatch(NOTE_OF_F)
       })
-      const note = (what: string, ...at: readonly string[]) => `v:a.ts#f ${what}, which the program could change at ${at.join(", ")}: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be \`constructor\` or \`__proto__\`) (spec 007 §10)`
+      const note = (what: string, ...at: readonly string[]) => noteOf("v:a.ts#f", what, ...at)
       it("each function that uses the member names each write, through a constant too", async () => {
         const b = 'import { own } from "pkg"\nconst o: any = own\no.abs = () => 7\nObject.assign(o, { abs: 1 })\no.max = 1'
         expect(await said(files(b, abs.use))).toEqual(["extracted", note("uses `abs` of some built-in object in line 1", "b.ts:3:1 (reaches 1)", "b.ts:4:1 (reaches 1)")])
@@ -612,7 +630,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
       })
       it("the places that reach most come first", async () => {
         const use = "export const f = (n: number): number => Math.abs(n) + Math.max(n, 1)\nexport const g = (n: number): number => Math.max(n, 2)"
-        expect(await said(files('import { own } from "pkg"\nown.abs = 1\nown.max = 1', use))).toEqual(["extracted", expect.stringContaining("could change at b.ts:3:1 (reaches 2), b.ts:2:1 (reaches 1):")])
+        expect(await said(files('import { own } from "pkg"\nown.abs = 1\nown.max = 1', use))).toEqual(["extracted", expect.stringContaining("could change: b.ts:3:1 (reaches 2); b.ts:2:1 (reaches 1)")])
       })
       it.each([
         ["used in another file", 'import { on } from "pkg"; on(() => 0)', 1],
@@ -643,8 +661,8 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         expect(await said(files('import { own } from "pkg"; own[Symbol.iterator] = () => 7', plain))).toEqual(["extracted", note("holds or reads module state", "b.ts:1:28 (reaches 2)")])
         // (Under any key, the read of `v` is a use, and the state itself uses nothing.)
         const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project(files('import { own } from "pkg"; export const put = (k: string): void => { own[k] = () => 7 }', plain)) })
-        expect(program.modules.flatMap((m) => m.assumptions).map(({ note }) => note)).toContainEqual(expect.stringMatching(/^v:a\.ts#S holds or reads module state, which the program could change at b\.ts:1:70 /))
-        expect(await said(files('import { own } from "pkg"; own.includes = () => true', "const L: number[] = [7]\nexport const o = (): boolean => L.includes(7)\nexport const f = (): number => L.length"))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f holds or reads module state, which the program could change at b\.ts:1:28 /)])
+        expect(realmEntries(program).map(({ note }) => note)).toContainEqual(expect.stringMatching(/^v:a\.ts#S holds or reads module state, .*: b\.ts:1:70 /))
+        expect(await said(files('import { own } from "pkg"; own.includes = () => true', "const L: number[] = [7]\nexport const o = (): boolean => L.includes(7)\nexport const f = (): number => L.length"))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f holds or reads module state, .*: b\.ts:1:28 /)])
       })
       it("a parameter can be such a value, whatever its type says", async () => {
         const b = 'import { own } from "pkg"\nexport const all: unknown = own\nexport const g = (o: Date): void => { Object.assign(o, { max: 1 }) }'
@@ -654,7 +672,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         expect(await said(files('import { own } from "pkg"; own.abs = 1', isInteger.use))).toEqual(["extracted"])
       })
       it("nobody asks where the value comes from", async () => {
-        expect(await said(files('import { own } from "pkg"; const make = (): any => ({ own }); make().abs = () => 7', abs.use))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f uses `abs` of some built-in object in line 1, which the program could change at b\.ts:1:\d+ \(reaches 1\): /)])
+        expect(await said(files('import { own } from "pkg"; const make = (): any => ({ own }); make().abs = () => 7', abs.use))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f uses `abs` of some built-in object in line 1, .*: b\.ts:1:\d+ \(reaches 1\)$/)])
       })
       it.each([
         ["a name that no built-in has", 'import { own } from "pkg"; own.label = () => 7'],
@@ -668,7 +686,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         ["one of two, whose types both say it", 'import { give } from "pkg"; const m = give<{ abs: number } | { abs: number; n: 1 } | null>(); if (m) m.abs = 1'],
         ["a field under one of its names", 'import { give } from "pkg"; const o = give<{ at: number; abs: number }>(); const put = (k: "at" | "abs"): void => { (o as any)[k] = 1 }; put("abs")'],
       ])("%s can be one", async (_, b) => {
-        expect(await said(files(b, abs.use))).toEqual(["extracted", expect.stringMatching(UNSHOWN)])
+        expect(await said(files(b, abs.use))).toEqual(["extracted", expect.stringMatching(NOTE_OF_F)])
       })
       // (The sweep of `lower-panic-fixtures.test.ts` compares no assumptions.)
       it("where the checker fails to answer, each function that has an entry keeps it or is refused", { timeout: 900_000 }, async () => {
@@ -688,7 +706,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
           })
           try {
             const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
-            const entries = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.")).map((a) => a.id.slice("a:realm.1.".length).replace(/\d+$/, "n"))
+            const entries = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.")).map((a) => a.id.slice("a:realm.1.".length).replace(/\d+$/, "n")).filter((id) => id !== "unshown")
             return { places, entries: new Set(entries), refused: new Set(outcomes.filter((o) => o.status === "refused").map((o) => o.decl.split("#")[1])) }
           } finally {
             probeNativeReads(undefined)
@@ -706,7 +724,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
       it("tempo keeps its functions, and each that uses a built-in or state has one entry", async () => {
         const { outcomes, program } = await extractProgram("fixtures/generality/tempo@e80e7f2/tsconfig.json", { repoRoot: join(import.meta.dirname, "../../..") })
         expect(outcomes.filter((o) => o.status === "extracted")).toHaveLength(69)
-        const entries = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1."))
+        const entries = realmEntries(program)
         expect(entries.map((a) => a.id)).toContain("a:realm.1.addDay.unshown")
         expect(entries.every((a) => /\/src\/ap\.ts:10:28 \(reaches 66\)/.test(a.note))).toBe(true)
         // Of the three others, two have nothing to do with built-ins or state, and one calls a function that says it.

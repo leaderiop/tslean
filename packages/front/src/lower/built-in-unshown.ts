@@ -5,7 +5,7 @@ import type { Source } from "./built-in-source.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { ShownValues } from "./shown-value.ts"
 import type { LibraryFunction, Shown } from "./shown-value.ts"
-import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, runsIt, same, strip, textOf } from "./syntax-shape.ts"
 
 /** The second half of T-P6-490 (EL-COMP-007 §10). `built-in-writes.ts` finds the built-in objects that the project is seen to write to. Here is
  * every other write of its source, and **the default is that it reaches one**: a write is left out only where {@link ShownValues} says of each
@@ -31,8 +31,6 @@ export const ANY_INDEX = "an index"
 const OF_A_LIST = [ANY_INDEX, "length"] as const
 const never = (): boolean => false
 const CALLERS: ReadonlySet<string | undefined> = new Set(["call", "apply", "bind"])
-/** `o.f.call(p)` runs `f` on another object. Any other member of a function does not give it. */
-const CALLS_IT = (access: Node): boolean => access.kind === SyntaxKind.ElementAccessExpression || CALLERS.has(textOf(view(access).name)) || textOf(view(access).name) === "valueOf"
 /** They write to their first argument. */
 export const TO_AN_ARGUMENT: ReadonlySet<string> = new Set([...HANDLERS].filter((name) => name !== "get" && name !== "getPrototypeOf"))
 const ACCESSORS: ReadonlySet<string> = new Set(["__defineGetter__", "__defineSetter__"])
@@ -145,10 +143,10 @@ class Unshown {
         if (isWritten(node)) this.#stored(node)
         // (So does a class that says itself what is made for the results of a list.)
         else if (textOf(view(node).name) === "species") this.#add(undefined, node, true)
-        else if (this.#membersOf(node).some((member) => MAKERS_OF_CODE.has(member)) && !this.#isShown(view(node).expression!) && handedOn(node, CALLS_IT)) this.#add(undefined, node, true)
+        else if (this.#membersOf(node).some((member) => MAKERS_OF_CODE.has(member)) && !this.#isShown(view(node).expression!) && handedOn(node, runsIt)) this.#add(undefined, node, true)
         else if (isMadeOfNothing(node)) return
         else if (isConstantOf(node) && this.#values.libraryFunction(node) !== undefined) return
-        else if (!isCalled(node) && handedOn(node, CALLS_IT)) this.#readOut(view(node).expression!, this.#membersOf(node), node)
+        else if (!isCalled(node) && handedOn(node, runsIt) && (this.#isAltered || !this.#values.endsHere(node))) this.#readOut(view(node).expression!, this.#membersOf(node), node)
         return
       case SyntaxKind.ImportKeyword: {
         // (The text of a module can be in its name.)
@@ -159,7 +157,7 @@ class Unshown {
       }
       case SyntaxKind.Identifier: {
         // They make code out of a text.
-        if (MAKERS_OF_CODE.has(textOf(node)) && !isNameOfMember(node) && this.#source.isDeclaredByLibrary(node) && handedOn(node, CALLS_IT) && !isTestedFor(node)) return this.#add(undefined, node, true)
+        if (MAKERS_OF_CODE.has(textOf(node)) && !isNameOfMember(node) && this.#source.isDeclaredByLibrary(node) && handedOn(node, runsIt) && !isTestedFor(node)) return this.#add(undefined, node, true)
         // What a proxy makes, or gives as a constructor, is anything.
         if (textOf(node) === "Proxy" && !isNameOfMember(node) && this.#source.isDeclaredByLibrary(node) && !isTestedFor(node)) return this.#addList(node)
         // A function of the library under the name of a constant.

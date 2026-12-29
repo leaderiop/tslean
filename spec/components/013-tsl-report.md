@@ -1303,10 +1303,12 @@ and `decls`, and the declaration's row and the theorems that reach it list
 that entry. A reliance is resolved by its id and its module, never by the id
 alone. Only the module-wide `a:realm.<n>` and `a:files.1` are one entry of every module.
 
-**A write that is not shown (T-P6-490).** One line of code can give the entry
-`a:realm.1.<name>.unshown` to most declarations of a project (EL-COMP-007 §10). `verify` prints one line, in gate mode too, for all entries
-that name the same places: the number of declarations, the places, those that reach most declarations first, and the keys where `Number(…)` would show a
-number. The register keeps one entry for each declaration, and a theorem lists those that it reaches.
+**An assumption of the whole program (T-P6-490, T-P6-574).** The writes whose target the source does not show are one assumption,
+`a:realm.1.unshown` (EL-COMP-007 §10). The register has it once, with every module and every declaration that rests on it. Its `uses`,
+`[{ decl, what }]`, sorted by `decl`, say of each of those what it uses; only such an entry has the field. Each of those declarations, and each
+theorem that reaches one, lists the id as it lists any other. `verify --check` refuses a report in which the declarations of `uses`, of `decls`
+and those that list the id are not the same. `verify` prints one line, in gate mode too: the number of declarations, the keys where `Number(…)` would
+show a number, and the five places that reach most declarations; the report has all of them.
 
 **Input-domain discharge (T-P5-12, EL-COMP-011 §6).** An `input-domain` entry,
 and no other, carries `discharge: { before, after, reason, schema, evidence }`:

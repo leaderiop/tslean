@@ -246,6 +246,9 @@ export const UNDER_A_FALSE_TYPE = programs([
 ])
 /** Programs that change a built-in through a value or a key that the source does not show: the declaration that uses it has an entry. */
 export const NOT_SHOWN = programs([
+  ["a constructor that goes out of sight, under a key that nobody knows", `const k: string = JSON.parse('"isInteger"'); [Number].forEach((C: any) => { C[k] = ${G} })`, ...isInt],
+  ["the same, by a list", `const k: string = JSON.parse('"isInteger"'); const l: any = [Number]; l[0][k] = ${G}`, ...isInt],
+  ["the same, by its type", `const k: string = JSON.parse('"isInteger"'); const m = new Map<string, any>([["a", Number]]); m.get("a")[k] = ${G}`, ...isInt],
   ["desc", "const p: { isInteger: () => boolean } = Object.getOwnPropertyDescriptor(globalThis, 'Number')!.value; p.isInteger = () => false", "export const f = (x: number): boolean => Number.isInteger(x)", "f(1)"],
   ["descR", "const p: { isInteger: () => boolean } = Reflect.getOwnPropertyDescriptor(globalThis, 'Number')!.value as any; p.isInteger = () => false", "export const f = (x: number): boolean => Number.isInteger(x)", "f(1)"],
   ["descIn", "for (const o of [Object.getOwnPropertyDescriptor(globalThis, 'Number')!]) { const p: { isInteger: () => boolean } = o.value; p.isInteger = () => false }", "export const f = (x: number): boolean => Number.isInteger(x)", "f(1)"],
