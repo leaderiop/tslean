@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { idName } from "@ts-lean/tsir"
+import { idModule, idName } from "@ts-lean/tsir"
 import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/translate"
 import type { LeanRun } from "../lean/index.ts"
+import type { IntrospectedDecl } from "../lean/judge.ts"
 import type { Location, ReportFailure } from "./steps.ts"
 import { CORPUS } from "./layout.ts"
 import { boundNames, isLabel, leanNames } from "./lean-names.ts"
@@ -76,11 +77,10 @@ const partsOf = (lean: string): string => [...lean.matchAll(/«([^»]*)»|[^.«]
 /** The source-map entry of exactly this Lean constant, however it is spelled. */
 export const namedExactly = (index: SourceIndex, lean: string): SourceMapEntry | undefined => index.byParts.get(partsOf(lean))
 
-/** The source-map entry of a Lean constant, or of the declaration it belongs
- * to (`Record_X.mk` → `Record_X`). */
-export function entryOf(index: SourceIndex, lean: string): SourceMapEntry | undefined {
+/** What `of` has, by the parts of a name, for a Lean constant, or for the declaration it belongs to (`Record_X.mk` → `Record_X`). */
+function under<A>(of: ReadonlyMap<string, A>, lean: string): A | undefined {
   for (const name of andAbove(partsOf(lean))) {
-    const hit = index.byParts.get(name)
+    const hit = of.get(name)
     if (hit !== undefined) return hit
   }
   return undefined
@@ -111,6 +111,35 @@ export function unknownNames(index: SourceIndex, names: readonly string[]): read
     return [...GENERATED.map((name) => `${parts.split(BETWEEN)[0]!}${BETWEEN}${name}${BETWEEN}`), `${parts}${BETWEEN}Codec${BETWEEN}`]
   })
   return lost.filter((lean) => !beside.some((prefix) => partsOf(lean).startsWith(prefix)))
+}
+
+/** The source-map entry of a Lean constant, or of the declaration it belongs to. */
+export const entryOf = (index: SourceIndex, lean: string): SourceMapEntry | undefined => under(index.byParts, lean)
+
+/** The types of the program by the parts of the declaration of `Shapes.lean` that each is a name of: every type equal to them is that one (T-P6-458). */
+export function typesByShape(index: SourceIndex, decls: readonly IntrospectedDecl[]): ReadonlyMap<string, readonly SourceMapEntry[]> {
+  const out = new Map<string, SourceMapEntry[]>()
+  for (const { lean, shape } of decls) {
+    const entry = namedExactly(index, lean)
+    if (shape === undefined || entry === undefined) continue
+    const parts = partsOf(shape)
+    out.set(parts, [...(out.get(parts) ?? []), entry])
+  }
+  return out
+}
+
+/** The declarations of the program that stand behind the constants `names` of a statement or of a definition. Lean sees no difference between
+ * the types that share a declaration of `Shapes.lean`. So of several those count that are declared in `home`, else those of the modules that
+ * the other names say, else all of them. */
+export function declarationsBehind(index: SourceIndex, types: ReadonlyMap<string, readonly SourceMapEntry[]>, names: readonly string[], home?: string): readonly SourceMapEntry[] {
+  const found = new Set(names.flatMap((name) => entryOf(index, name) ?? []))
+  const said = new Set([...found].map((e) => idModule(e.tsirId)))
+  for (const name of names) {
+    const equal = under(types, name) ?? []
+    const near = [equal.filter((e) => idModule(e.tsirId) === home), equal.filter((e) => said.has(idModule(e.tsirId))), equal].find((some) => some.length > 0) ?? []
+    for (const entry of near) found.add(entry)
+  }
+  return [...found]
 }
 
 /** The start of a declaration, up to its name; matched on code without its comments and strings. */

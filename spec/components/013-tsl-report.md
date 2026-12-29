@@ -868,6 +868,13 @@ constant the generated library declares, never one the proof library
 declares under the generated namespace (a proof library's
 `<Root>.M.f.fake` is followed through its definition, not taken for `f`).
 
+Types of the program that are equal share one Lean declaration in
+`<Root>.Shapes`, and a statement can name that one alone. The introspection
+says of each type which shared declaration it is a name of. Lean sees no
+difference between such types, so of several those count that the module of the
+definition declares, else those of the modules that the other names say, else
+all of them. The same holds for `deps`.
+
 **Hypotheses.** Every Prop binder of the statement (instance binders
 included) is classified by what it reaches, never by its name. It is
 **external** when it reaches an opaque constant declared outside the

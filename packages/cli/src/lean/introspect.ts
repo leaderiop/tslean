@@ -31,7 +31,8 @@
  *   the model may stop in it (EL-COMP-013 §2.2, T-P6-429): the reasons its
  *   definition can give, which of the operations it uses gives which, and
  *   where it is given a function: by a parameter, or later through its result
- *   (a syntactic over-approximation: nothing means no path exists).
+ *   (a syntactic over-approximation: nothing means no path exists); of a type
+ *   the declaration in `Shapes.lean` that it is a name of (T-P6-458).
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
 import { ANSWERS_LEAN } from "./answers.ts"
@@ -115,6 +116,11 @@ def inProofLib (env : Environment) (n : Name) : Bool :=
   match proofLib?, moduleOf env n with
   | some lib, some m => lib.isPrefixOf m
   | _, _ => false
+
+/-- What stands under the binders of a function or of its type. -/
+def bodyOf : Expr → Expr
+  | .lam _ _ b _ | .forallE _ _ b _ => bodyOf b
+  | e => e
 
 /-- Corpus constants reached from \`roots\` through the proof library's own
 declarations: what a statement is about. -/
@@ -819,6 +825,10 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     let r := sortNames (reasons env n).toList.toArray
     judged.modify (·.insert n r)
     return r
+  let sharedAs (ci : ConstantInfo) : Option Name := do
+    let .defnInfo d := ci | none
+    let (.sort _, .const c _) := (bodyOf d.type, (bodyOf d.value).getAppFn) | none
+    if (corpusPrefix ++ \`Shapes).isPrefixOf c then some c else none
   for s in corpusNames do
     let n := s.toName
     if !env.contains n then
@@ -837,7 +847,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       ("given", Json.arr (given.map fun (g, i) => Json.mkObj [
         ("name", if g.hasMacroScopes then Json.null else Json.str (g.toString (escape := false))), ("at", toJson i)])),
       ("later", match later with | some b => Json.bool b | none => Json.null)]
-    report s!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)]).compress}"
+    report s!"TSL_DECL {(Json.mkObj ([("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)] ++ (match sharedAs ci with | some c => [("shape", Json.str c.toString)] | none => []))).compress}"
 
 end TslVerifyIntrospect
 `
@@ -885,6 +895,8 @@ export interface IntrospectedDecl {
   readonly deps?: readonly string[]
   readonly opaques?: readonly string[]
   readonly stops?: IntrospectedStops
+  /** The type is another name of this one of `Shapes.lean`, which every declaration of an equal type shares. */
+  readonly shape?: string
 }
 
 /** Where the model may stop in one definition (EL-COMP-013 §2.2): every reason it can give, the operations it uses that can give one, and

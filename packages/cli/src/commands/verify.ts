@@ -23,7 +23,7 @@ import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
 import { DEFECT_HELP, NO_RESULT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
-import { byString, entryOf, indexMaps, namedExactly, relative, toPosix, tsPath } from "../pipeline/locate.ts"
+import { byString, declarationsBehind, indexMaps, namedExactly, relative, toPosix, tsPath, typesByShape } from "../pipeline/locate.ts"
 import type { SourceIndex } from "../pipeline/locate.ts"
 import type { ModuleBuild } from "../pipeline/module-builds.ts"
 import type { Location, Only, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
@@ -500,6 +500,9 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     if (status === undefined || ctx.intro === null) return "not-determined"
     return present ? "built" : "missing"
   }
+  const types = typesByShape(index, ctx.intro?.decls ?? [])
+  const behind = (names: readonly string[], home?: string): readonly string[] =>
+    [...new Set(declarationsBehind(index, types, names, home).map((e) => e.tsirId))].sort(byString)
   const declInfo = new Map((ctx.intro?.decls ?? []).map((d) => [d.lean, d]))
   const register = new Map<string, RegisterEntry>()
   const addRegister = (e: Omit<RegisterEntry, "modules" | "decls">, module: string | null, decls: readonly string[]): string => {
@@ -540,7 +543,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         stops: null,
         node: null,
         opaques: info?.opaques ?? [],
-        deps: [...new Set((info?.deps ?? []).map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined && x !== d.id))].sort(byString),
+        deps: behind(info?.deps ?? [], mod.path).filter((id) => id !== d.id),
         assumptions: [],
         theorems: [],
       })
@@ -679,7 +682,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const trusted = ctx.proofBuild?.wall === false
   const evidenceOf = evidenceIn(ctx.intro ?? { kernel: { ok: false, checked: 0, error: null }, decls: [] }, index, trusted)
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
-    const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
+    const about = behind(t.about)
     const externals = [...t.reaches].sort(byString)
     const reach = new Set<string>(about)
     for (const id of about) for (const dep of rowById.get(id)?.deps ?? []) reach.add(dep)

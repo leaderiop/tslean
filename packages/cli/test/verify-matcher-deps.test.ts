@@ -39,8 +39,21 @@ const SOURCE = [
   "def k (v : V) : Nat := match v with",
   "  | .arr _ => f v",
   "  | _ => 2",
+  // Types as the generated library has them (T-P6-458), and what is no name of a shape.
+  "structure Shapes.Shape_n where",
+  "  n : Nat",
+  "structure Shapes.Shape_f (ε : Type) where",
+  "  run : Nat → Except ε Nat",
+  "abbrev Record_A := Mc.Shapes.Shape_n",
+  "abbrev Record_F (ε : Type) := Mc.Shapes.Shape_f ε",
+  "abbrev Many := List Mc.Shapes.Shape_n",
+  "abbrev Own := Mc.V",
+  "def one : Mc.Record_A := ⟨1⟩",
   "end Mc",
 ].join("\n")
+
+/** The type of `Shapes.lean` that each is a name of. */
+const SHAPES = [["Mc.Record_A", "Mc.Shapes.Shape_n"], ["Mc.Record_F", "Mc.Shapes.Shape_f"], ["Mc.Many", undefined], ["Mc.Own", undefined], ["Mc.one", undefined]] as const
 
 const scratch: string[] = []
 let result: Introspection
@@ -54,7 +67,7 @@ beforeAll(() => {
   writeFileSync(join(dir, "Mc.lean"), `${SOURCE}\n`)
   const built = TOOLCHAIN.build(dir, ["Mc"])
   expect(built.exit, [...built.diagnostics.map((d) => d.message), ...built.lines].join("\n")).toBe(0)
-  const run = introspect(TOOLCHAIN, dir, { proofs: null, corpusNames: ["Mc.f", "Mc.g", "Mc.h", "Mc.k"], root: "Mc" })
+  const run = introspect(TOOLCHAIN, dir, { proofs: null, corpusNames: ["Mc.f", "Mc.g", "Mc.h", "Mc.k", ...SHAPES.map(([name]) => name)], root: "Mc" })
   if ("failure" in run) throw new Error(run.failure)
   result = run
   // The premise of the test: `g` and `k` really reuse `f`'s matcher.
@@ -115,5 +128,11 @@ describe("verify dependency closure: a shared Lean matcher is not a dependency (
     expect(decl("Mc.h").deps).toContain("Mc.f")
     expect(decl("Mc.k").deps).toContain("Mc.f")
     expect(decl("Mc.k").deps).not.toContain("Mc.f.match_1")
+  })
+})
+
+describe("which declaration of `Shapes.lean` a type is a name of (T-P6-458)", () => {
+  it.each(SHAPES)("%s: %s", (name, shape) => {
+    expect(decl(name).shape).toBe(shape)
   })
 })

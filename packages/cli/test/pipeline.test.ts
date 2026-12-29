@@ -10,7 +10,7 @@ import { LeanToolchainError, LeanToolchainMissing, LeanToolchainTimeout, WORKSPA
 import { UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, recordedToolchain } from "../src/lean/recording.ts"
 import type { LeanRun, LeanToolchain, WorkspaceSpec } from "../src/lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../src/pipeline/layout.ts"
-import { indexMaps, lakeFailures } from "../src/pipeline/locate.ts"
+import { declarationsBehind, indexMaps, lakeFailures, typesByShape } from "../src/pipeline/locate.ts"
 import { runSteps, skipped, step } from "../src/pipeline/steps.ts"
 import type { StepOutcome } from "../src/pipeline/steps.ts"
 import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
@@ -1288,5 +1288,33 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
     const files = [...walk(SRC).map((f) => [rel(f), f] as const), ["scripts/gen-tsir-goldens.mjs", join(REPO, "scripts/gen-tsir-goldens.mjs")] as const, ["scripts/gen-corpus-lean.mjs", join(REPO, "scripts/gen-corpus-lean.mjs")] as const]
     const restating = files.filter(([, f]) => /"fixtures\/golden\/tsir"|"apps\/"/.test(readFileSync(f, "utf8"))).map(([name]) => name)
     expect(restating).toEqual(["pipeline/layout.ts"])
+  })
+})
+
+describe("the declarations behind the constants of a statement, where equal types share one of `Shapes.lean` (T-P6-458)", () => {
+  const entry = (tsirId: string, lean: string) => ({ tsirId, lean, kind: "type", leanLine: 1, ts: null })
+  const maps = [
+    { module: "a.ts", refused: [], entries: [entry("t:a.ts#Node", "R.A.Record_Node"), entry("v:a.ts#size", "R.A.size")] },
+    { module: "b.ts", refused: [], entries: [entry("t:b.ts#Tree", "R.B.Record_Tree"), entry("t:b.ts#Same", "R.B.Record_Same"), entry("t:b.ts#Other", "R.B.Record_Other")] },
+    { module: "c.ts", refused: [], entries: [entry("v:c.ts#use", "R.C.use")] },
+  ] as unknown as ModuleSourceMap[]
+  const index = indexMaps(maps, new Map([["a.ts", "R.A"], ["b.ts", "R.B"], ["c.ts", "R.C"]]))
+  const shape = "R.Shapes.Shape_n"
+  const types = typesByShape(index, [
+    ...["R.A.Record_Node", "R.B.Record_Tree", "R.B.Record_Same", "R.Gone.Record_X"].map((lean) => ({ lean, present: true, shape })),
+    { lean: "R.B.Record_Other", present: true, shape: "R.Shapes.Shape_no" },
+    { lean: "R.A.size", present: true },
+  ])
+  it.each([
+    ["the type is named itself", ["R.A.Record_Node"], undefined, ["t:a.ts#Node"]],
+    ["another name says the module", [shape, "R.A.size"], undefined, ["t:a.ts#Node", "v:a.ts#size"]],
+    ["two of the module are equal", [shape, "R.B.Record_Other"], undefined, ["t:b.ts#Other", "t:b.ts#Same", "t:b.ts#Tree"]],
+    ["the module of the definition comes first", [shape, "R.A.size"], "b.ts", ["t:b.ts#Same", "t:b.ts#Tree", "v:a.ts#size"]],
+    ["the definition's module has none", [shape, "R.A.size"], "c.ts", ["t:a.ts#Node", "v:a.ts#size"]],
+    ["no name says a module that has one", [shape, "R.C.use"], undefined, ["t:a.ts#Node", "t:b.ts#Same", "t:b.ts#Tree", "v:c.ts#use"]],
+    ["a member of the type", [`${shape}.mk`, "R.A.size.eq_1"], undefined, ["t:a.ts#Node", "v:a.ts#size"]],
+    ["a type of the library that no declaration is a name of", ["R.Shapes.Shape_x", "R.Shapes"], undefined, []],
+  ])("%s", (_, names, home, ids) => {
+    expect(declarationsBehind(index, types, names, home).map((e) => e.tsirId).sort()).toEqual(ids)
   })
 })

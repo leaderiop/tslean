@@ -12,7 +12,7 @@ import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
 import type { FileMarks, AuditFinding, IntrospectedTheorem, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
 import { join } from "node:path"
-import { byString, relative, entryOf, gaveUpIn, indexMaps, namedExactly, lakeFailures, locateLean, toPosix, tsPath, unknownNames } from "./locate.ts"
+import { byString, declarationsBehind, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, namedExactly, relative, toPosix, tsPath, typesByShape, unknownNames } from "./locate.ts"
 import type { SourceIndex } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
@@ -163,7 +163,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   let unread: readonly string[] = []
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
   const tsOf = (about: readonly string[]): ReportFailure["ts"] => {
-    const ts = about.map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
+    const types = typesByShape(index, introspection !== null && "decls" in introspection ? introspection.decls : [])
+    const ts = declarationsBehind(index, types, about).filter((e) => e.ts !== null).map(located)
     return [...new Map(ts.map((x) => [x.decl, x])).values()]
   }
 
