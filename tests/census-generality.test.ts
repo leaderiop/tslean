@@ -77,7 +77,7 @@ function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated
 function lib(name: string, rows: { outcomes: object[]; diagnostics: object[]; translation?: object[] | null; realmReliances?: Reliance[] }) {
   const translation = rows.translation ?? []
   const realmReliances = rows.realmReliances ?? []
-  return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation, realmReliances, verify: verifyOf(rows.outcomes as Outcome[], (translation ?? []) as Translated[], [], realmReliances), againstNode: { seed: 1, casesPerFunction: 1, declarations: [], trouble: [] } }
+  return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation, realmReliances, verify: verifyOf(rows.outcomes as Outcome[], (translation ?? []) as Translated[], [], realmReliances), againstNode: { seed: 1, casesPerFunction: 1, tests: { files: 0, unread: [] }, readsLocalTime: false, zones: [], declarations: [], trouble: [] } }
 }
 
 const REGEX = "Regular expressions are outside the verified subset: regular expression literal"

@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { lastChanges, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport, DrtZone } from "@ts-lean/drt"
+import type { FormOutcome, TsirType, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { corpusFunctions } from "./drt-corpus.ts"
 import { extractTypeValid } from "./extract.ts"
 import { processProgramOracleAsync } from "./oracle-build.ts"
@@ -32,6 +33,10 @@ export interface ComparedWithNode {
   /** Of these, the cases with an equal value on both sides, and those where both sides threw the same. */
   readonly returned: number
   readonly threw: number
+  /** How many different answers the cases with an equal value gave (the result, and what the call wrote into its arguments); `oneValued`: its result type has one
+   * value only, so there can be no second one. */
+  readonly answers?: number
+  readonly oneValued?: true
   /** Of these, the calls that the project's own tests make of it, and how many of them gave an equal value. Absent: there was none. */
   readonly own?: { readonly cases: number; readonly returned: number }
   /** Of these, the cases outside the model, by reason. */
@@ -117,6 +122,29 @@ export function exportInner(functions: readonly DrtFunction[]): DrtFunction[] {
   return open
 }
 
+/** Whether a type has one value and no second one: `null`, `undefined`, one literal, or a record or a tuple of such parts. */
+export function hasOneValue(type: TsirType, codec: ValueCodec): boolean {
+  const asked = new Set<string>()
+  const one = (outcome: FormOutcome): boolean => "form" in outcome && oneForm(outcome.form)
+  const oneForm = (form: ValueForm): boolean => {
+    switch (form.k) {
+      case "undef": case "void": case "null": case "numLit": case "boolLit": return true
+      case "strIn": return new Set(form.members).size === 1
+      case "tuple": return form.elems.every(oneForm)
+      case "record": {
+        // A record that holds itself has no smallest part of one value.
+        if (asked.has(form.decl)) return false
+        asked.add(form.decl)
+        const all = codec.recordForm(form.decl).fields?.every((field) => !field.optional && oneForm(field.form)) ?? false
+        asked.delete(form.decl)
+        return all
+      }
+      default: return false
+    }
+  }
+  return one(codec.form(type))
+}
+
 /** One verdict per function of `functions`, from the report of the run over them (pure). */
 export function verdictsOf(functions: readonly Pick<DrtFunction, "key" | "kind">[], report: Pick<DrtReport, "functions" | "notRun" | "divergences">): ComparedWithNode[] {
   const ran = new Map(report.functions.map((f) => [f.key, f]))
@@ -125,7 +153,7 @@ export function verdictsOf(functions: readonly Pick<DrtFunction, "key" | "kind">
     .map(({ key: id, kind }): ComparedWithNode => {
       const f = ran.get(id)
       if (f === undefined) return { id, kind, verdict: "not-run", cases: 0, returned: 0, threw: 0, outside: {}, differing: 0, reason: reasons.get(id) ?? "the run says nothing of it" }
-      const counts = { cases: f.cases, returned: f.ok, threw: f.throw, ...(f.given === undefined ? {} : { own: { cases: f.given.cases, returned: f.given.ok } }), outside: Object.fromEntries(Object.entries(f.outside).sort(([a], [b]) => (a < b ? -1 : 1))), differing: f.divergences }
+      const counts = { cases: f.cases, returned: f.ok, threw: f.throw, ...(f.given === undefined ? {} : { own: { cases: f.given.cases, returned: f.given.ok } }), ...(f.answers === undefined ? {} : { answers: f.answers }), outside: Object.fromEntries(Object.entries(f.outside).sort(([a], [b]) => (a < b ? -1 : 1))), differing: f.divergences }
       if (f.divergences > 0) {
         const found = report.divergences.find((d) => d.key === id)
         return { id, kind, verdict: "different", ...counts, reason: `smallest input found: ${JSON.stringify(found?.minimal?.input ?? found?.input ?? null)}` }
@@ -171,8 +199,9 @@ export async function compareProjectWithNode(options: AgainstNodeOptions): Promi
   const oracle = await (options.buildOracle ?? processProgramOracleAsync)({ modules: program.modules, repository: options.repository }, join(options.work, "lean"))
   if ("unavailable" in oracle) throw new Error(oracle.unavailable)
   const { seed, casesPerFunction, timeoutMs, zone } = options
+  const oneValued = new Set(functions.filter((f) => hasOneValue(f.result, corpus.codec)).map((f) => f.key))
   const instants = zone === undefined ? [] : lastChanges(zone.table, CHANGES)
   const literals = new Map([...corpus.literals].map(([module, pools]) => [module, { ...pools, instants }] as const))
-  const report = await runDrt({ functions, codec: corpus.codec, literals, given: calls, oracle, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node", ...(zone === undefined ? {} : { zone }) })
-  return { seed, casesPerFunction, readsLocalTime: functions.some((f) => f.readsLocalTime === true), declarations: verdictsOf(functions, report), tests: { files, unread }, trouble: troubleOf(report) }
+  const report = await runDrt({ functions, codec: corpus.codec, literals, given: calls, oracle, countAnswers: true, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node", ...(zone === undefined ? {} : { zone }) })
+  return { seed, casesPerFunction, readsLocalTime: functions.some((f) => f.readsLocalTime === true), declarations: verdictsOf(functions, report).map((d) => (oneValued.has(d.id) ? { ...d, oneValued: true as const } : d)), tests: { files, unread }, trouble: troubleOf(report) }
 }

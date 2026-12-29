@@ -3,8 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { compareProjectWithNode } from "../src/pipeline/against-node.ts"
+import { compareProjectWithNode, hasOneValue } from "../src/pipeline/against-node.ts"
 import type { ProjectAgainstNode } from "../src/pipeline/against-node.ts"
+import { typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 
@@ -68,6 +70,10 @@ describe("`Date` and `null` against Node", () => {
     const r = await compare()
     expect(r.trouble).toEqual([])
     expect(verdicts(r)).toEqual(Object.fromEntries(["closed", "endOf", "firstOf", "isBefore", "isValid", "later", "monthOf", "nothing", "orNull", "orUndefined", "timeOf"].map((name) => [name, "equal"])))
+    // `nothing` has no parameter and one value; the others gave more than one answer.
+    expect(r.declarations.filter((d) => d.oneValued === true).map((d) => d.id)).toEqual([expect.stringMatching(/#nothing$/)])
+    for (const d of r.declarations) expect(d.answers, d.id).toBe(/#(?:isBefore|isValid)$/.test(d.id) ? 2 : d.oneValued === true ? 1 : d.answers)
+    for (const d of r.declarations) if (d.oneValued !== true) expect(d.answers, d.id).toBeGreaterThan(1)
     const counts = Object.fromEntries(r.declarations.map((d) => [d.id.replace(/.*#/, ""), d.returned]))
     for (const [name, returned] of Object.entries(counts)) if (name !== "nothing" && name !== "later") expect(returned, name).toBeGreaterThan(150)
   })
@@ -84,5 +90,23 @@ describe("`Date` and `null` against Node", () => {
     expect(verdicts(nil)).toMatchObject({ orNull: "different", orUndefined: "equal" })
     const off = await compare({ after: "def later ", from: "86400000", to: "86400001" })
     expect(verdicts(off)).toMatchObject({ later: "different", isBefore: "equal" })
+  })
+})
+
+describe("a type with one value", () => {
+  it("is `null`, `undefined`, one literal, or a record or a tuple of such parts; any other has more", () => {
+    const record = (name: string, fields: readonly (readonly [string, TsirType, boolean?])[]) => ({ k: "record", id: `t:m.ts#${name}`, name, exact: true, fields: fields.map(([field, type, optional = false]) => ({ name: field, type, optional })) })
+    const ref = (name: string) => ({ k: "ref", decl: `t:m.ts#${name}` }) as unknown as TsirType
+    const lit = (value: string | number | boolean) => ({ k: "lit", value }) as unknown as TsirType
+    const NULL: TsirType = { k: "null" }
+    const codec = valueCodec(typeTable([
+      record("Nothing", [["status", lit("valid")], ["value", NULL]]),
+      record("Some", [["status", lit("valid")], ["value", { k: "num" }]]),
+      record("Maybe", [["value", NULL, true]]),
+      record("Outer", [["inner", ref("Nothing")], ["other", ref("Nothing")]]),
+    ] as unknown as TsirTypeDecl[]))
+    const tuple = (...elems: TsirType[]) => ({ k: "tuple", elems }) as unknown as TsirType
+    for (const type of [NULL, { k: "undef" } as unknown as TsirType, lit("a"), lit(0), lit(true), ref("Nothing"), ref("Outer"), tuple(NULL, lit(1))]) expect(hasOneValue(type, codec), JSON.stringify(type)).toBe(true)
+    for (const type of [{ k: "num" }, { k: "bool" }, { k: "option", some: NULL, none: "undef" }, ref("Some"), ref("Maybe"), tuple(NULL, { k: "bool" })] as unknown as TsirType[]) expect(hasOneValue(type, codec), JSON.stringify(type)).toBe(false)
   })
 })

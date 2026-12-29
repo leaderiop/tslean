@@ -7,11 +7,11 @@ import { COMPARED_WITH_NODE, againstNodeLine, againstNodeOf, againstNodeViolatio
 
 const outcome = (decl: string, status = "extracted") => ({ decl, status, codes: [], span: { file: "a.ts", start: 0, end: 1 } })
 const row = (id: string, build = "built") => ({ id, extraction: { status: "extracted" }, translation: { status: "translated" }, build })
-const compared = (id: string, kind: string, verdict: string, over: object = {}) => ({ id, kind, verdict, cases: 40, returned: 0, threw: 0, outside: {}, differing: 0, ...over })
+const compared = (id: string, kind: string, verdict: string, over: object = {}) => ({ id, kind, verdict, cases: 40, returned: 0, threw: 0, answers: 2, outside: {}, differing: 0, ...over })
 
 const LIB = {
-  outcomes: ["f", "few", "g", "thrower", "out", "none", "K", "lost", "unbuilt"].map((n) => outcome(`v:a.ts#${n}`)).concat(outcome("t:a.ts#T", "typeOnly")),
-  verify: { declarations: [...["f", "few", "g", "thrower", "out", "none", "K", "lost"].map((n) => row(`v:a.ts#${n}`)), row("v:a.ts#unbuilt", "not-built"), row("t:a.ts#T")] },
+  outcomes: ["f", "few", "same", "g", "thrower", "out", "none", "K", "lost", "unbuilt"].map((n) => outcome(`v:a.ts#${n}`)).concat(outcome("t:a.ts#T", "typeOnly")),
+  verify: { declarations: [...["f", "few", "same", "g", "thrower", "out", "none", "K", "lost"].map((n) => row(`v:a.ts#${n}`)), row("v:a.ts#unbuilt", "not-built"), row("t:a.ts#T")] },
   translation: [{ id: "v:a.ts#lost", kind: "function", status: "emitted" }],
   againstNode: {
     seed: 1,
@@ -23,6 +23,7 @@ const LIB = {
     declarations: [
       compared("v:a.ts#f", "function", "equal", { returned: 30, threw: 7, own: { cases: 2, returned: 1 }, outside: { "none:external": 3 } }),
       compared("v:a.ts#few", "function", "equal", { returned: 29, threw: 11 }),
+      compared("v:a.ts#same", "function", "equal", { returned: 40, answers: 1 }),
       compared("v:a.ts#g", "function", "different", { returned: 39, differing: 1, reason: "smallest input found: [0]" }),
       compared("v:a.ts#thrower", "function", "threw", { threw: 40 }),
       compared("v:a.ts#out", "function", "outside", { outside: { "clock-read": 40 } }),
@@ -38,7 +39,7 @@ const censusOf = (lib: object, name = "l@1") => ({ censusVersion: "x", groups: {
 describe("the end-to-end values compared with Node", () => {
   it("counts functions apart from constants, over the values that go end to end, and one that is missing is not run", () => {
     const { againstNode } = againstNodeOf(LIB)
-    expect(againstNode!.functions).toEqual({ endToEnd: 7, equal: 1, weak: 1, onlyThrew: 1, different: 1, outside: 1, notRun: 2 })
+    expect(againstNode!.functions).toEqual({ endToEnd: 8, equal: 1, weak: 2, onlyThrew: 1, different: 1, outside: 1, notRun: 2 })
     expect(againstNode!.constants).toEqual({ endToEnd: 1, equal: 1, weak: 0, onlyThrew: 0, different: 0, outside: 0, notRun: 0 })
     expect(againstNode!.declarations.map((d: { id: string }) => d.id)).not.toContain("v:a.ts#unbuilt")
     expect(againstNode!.declarations.find((d: { id: string }) => d.id === "v:a.ts#lost")).toMatchObject({ kind: "function", verdict: "not-run", reason: "the comparison has no entry for it" })
@@ -46,14 +47,15 @@ describe("the end-to-end values compared with Node", () => {
 
   it("the line and the page give the counts, the cases of each function, and each reason", () => {
     const census = censusOf(LIB)
-    expect(againstNodeLine(census)).toBe("compared with Node: 2 of the 8 values end to end (1 of 7 functions, 1 of 1 constants); of the 40 cases of these functions in UTC, 30 gave an equal value, in 7 both sides threw the same, and 3 are outside the model; 1 weakly compared (fewer than 30 equal values), 1 differ, 1 only threw, 1 ran with every case outside the model, 2 were not run")
+    expect(againstNodeLine(census)).toBe("compared with Node: 2 of the 9 values end to end (1 of 8 functions, 1 of 1 constants); of the 40 cases of these functions in UTC, 30 gave an equal value, in 7 both sides threw the same, and 3 are outside the model; 2 weakly compared (fewer than 30 equal values, or one answer in all of them), 1 differ, 1 only threw, 1 ran with every case outside the model, 2 were not run")
     const page = renderAgainstNode(census)
-    expect(page).toContain("| l@1 | 7 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |")
-    expect(page).toContain("| `a.ts#f` | equal | 40 | 30 | 1 of 2 | 7 | 0 | none:external: 3 |")
+    expect(page).toContain("| l@1 | 8 | 1 | 2 | 1 | 1 | 1 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |")
+    expect(page).toContain("| `a.ts#f` | equal | 40 | 30 | 2 | 1 of 2 | 7 | 0 | none:external: 3 |")
     expect(page).toContain("| `a.ts#few` | weak | 40 | 29 |")
+    expect(page).toContain("| `a.ts#same` | weak | 40 | 40 | 1 |")
     expect(page).toContain("| l@1 | UTC | 1 | 40 | 30 | 7 | 3 |")
     expect(page).toContain("It reads no local time.")
-    expect(page).toContain("| `a.ts#g` | different | 40 | 39 | none | 0 | 1 | 0 |")
+    expect(page).toContain("| `a.ts#g` | different | 40 | 39 | 2 | none | 0 | 1 | 0 |")
     expect(page).toContain("the calls of 3 test files of the library.")
     expect(page).toContain("Test files that could not be loaded to their end: `b_test.ts`.")
     expect(page).toContain("Compared on the fewest values: `a.ts#f` (30 of 40).")
@@ -70,6 +72,9 @@ describe("a library that reads local time", () => {
   it("a function is compared only when it is in every zone, and the worst zone decides", () => {
     expect(got(inZone(f("equal", { returned: 35, threw: 5 })))).toMatchObject({ verdict: "equal", returned: 40, inZones: { "Europe/Paris": { returned: 35, threw: 5 } } })
     expect(got(inZone(f("equal", { returned: 29, threw: 11 })))).toMatchObject({ verdict: "weak" })
+    expect(got(inZone(f("equal", { returned: 40, answers: 1 })))).toMatchObject({ verdict: "weak" })
+    expect(got({ ...LIB, againstNode: { ...LIB.againstNode, declarations: [f("equal", { returned: 40, answers: 1, oneValued: true })] } })).toMatchObject({ verdict: "equal" })
+    expect(got({ ...LIB, againstNode: { ...LIB.againstNode, declarations: [f("equal", { returned: 40, answers: undefined })] } })).toMatchObject({ verdict: "weak" })
     expect(got(inZone(f("threw", { threw: 40 })))).toMatchObject({ verdict: "threw" })
     expect(got(inZone(f("different", { returned: 39, differing: 1, reason: "smallest input found: [0]" })))).toMatchObject({ verdict: "different", reason: "in Europe/Paris: smallest input found: [0]" })
     expect(got(inZone(undefined))).toMatchObject({ verdict: "not-run" })
@@ -83,8 +88,8 @@ describe("a library that reads local time", () => {
     const page = renderAgainstNode(censusOf(inZone(f("equal", { returned: 35, threw: 5 }))))
     expect(page).toContain("It reads local time: run in UTC, Europe/Paris.")
     expect(page).toContain("| l@1 | Europe/Paris | 1 | 40 | 35 | 5 | 0 |")
-    expect(page).toContain("Outside the model | Equal values in Europe/Paris |")
-    expect(page).toContain("| 0 | 35 of 40 |")
+    expect(page).toContain("Outside the model | Equal values in Europe/Paris | Different answers there |")
+    expect(page).toContain("| 0 | 35 of 40 | 2 |")
   })
 })
 

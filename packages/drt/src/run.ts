@@ -198,6 +198,8 @@ export interface DrtOptions {
   readonly casesPerFunction: number
   /** Per-call timeout on each side (ms). */
   readonly timeoutMs: number
+  /** Say of each function how many different answers its equal cases gave ({@link FunctionReport.answers}; absent: false). */
+  readonly countAnswers?: true
   /** Give every case the full limits: none is cut short (T-P6-408; absent: false). */
   readonly fullLimits?: boolean
   /** How long the TypeScript runner waits beyond a budget for a worker the machine does not run (`TsRunnerOptions.patienceMs`; absent: its
@@ -980,6 +982,9 @@ export interface FunctionReport {
   readonly cases: number
   /** Of these, how many were given and not drawn ({@link DrtOptions.given}), and how many of them agreed on a value. Absent: none was given. */
   readonly given?: { readonly cases: number; readonly ok: number }
+  /** How many different answers the cases in `ok` gave: the result, and what the call left in the arguments it writes. Only with {@link DrtOptions.countAnswers},
+   * and of no Effect function. */
+  readonly answers?: number
   readonly distinctInputs: number
   /** Agreeing normal completions and agreeing throws. */
   readonly ok: number
@@ -1221,7 +1226,7 @@ interface CaseBudgets {
 }
 
 /** The verdicts of a chunk of a plain declaration: Node and the oracle run in parallel on the same encoded inputs. */
-async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions, budgets: CaseBudgets): Promise<Verdict[]> {
+async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions, budgets: CaseBudgets, texts: Map<number, string>): Promise<Verdict[]> {
   const sig = signatureOf(fn)
   const probe = syncProbe(fn.key, start)
   const [answers, nodes] = await Promise.all([
@@ -1231,7 +1236,11 @@ async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: num
   // Answers carry no request id: the self-identifying probe after the
   // chunk proves every answer before it was paired with its own request.
   const unproved = outOfStep(probe, answers[chunk.length]!)
-  return chunk.map((c, i) => unproved ?? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.codec), answers[i]!, sig, opts.codec))
+  return chunk.map((c, i) => {
+    const node = captureNode(fn, c, nodes[i]!, opts.codec)
+    if (opts.countAnswers === true && node.k === "ok") texts.set(c.index, jsonText([node.value, ...node.post].map(toJson)))
+    return unproved ?? classifyCase(c, node, answers[i]!, sig, opts.codec)
+  })
 }
 
 /** The verdict of every case of a chunk, or of one case, whose closing request got `last`: null when that proves the pairing. */
@@ -1433,6 +1442,8 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   const drawn = cases.length
   pushAll(cases, givenCases(fn, cases, opts))
   let givenOk = 0
+  const texts = new Map<number, string>()
+  const answers = new Set<string>()
   const worker = laneWorker(lane, fn, opts, isolateModules)
   const outside = new Map<string, number>()
   const divergent = new Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>()
@@ -1451,7 +1462,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   const confirmed = new Map<string, number>()
   for (let start = 0; start < cases.length; start += CHUNK) {
     const chunk = cases.slice(start, start + CHUNK)
-    const verdicts = isEffectFunction(fn) ? await effectChunk(fn, chunk, start, lane, worker, opts, budgets) : await plainChunk(fn, chunk, start, lane, worker, opts, budgets)
+    const verdicts = isEffectFunction(fn) ? await effectChunk(fn, chunk, start, lane, worker, opts, budgets) : await plainChunk(fn, chunk, start, lane, worker, opts, budgets, texts)
     // A timeout or a crash on either side may be the machine, not the
     // program: such a case is re-run once on fresh processes with a
     // RETRY_FACTOR× longer budget, and that verdict is the case's verdict (a
@@ -1494,6 +1505,8 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
           if (verdict.outcome === "ok" || verdict.outcome === "success") {
             ok += 1
             if (c.index >= drawn) givenOk += 1
+            const text = texts.get(c.index)
+            if (text !== undefined) answers.add(text)
           } else thrown += 1
           if (verdict.dropped === true) dropped += 1
           break
@@ -1531,6 +1544,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     seed,
     cases: cases.length,
     ...(cases.length === drawn ? {} : { given: { cases: cases.length - drawn, ok: givenOk } }),
+    ...(opts.countAnswers === true && !isEffectFunction(fn) ? { answers: answers.size } : {}),
     distinctInputs: new Set(cases.map((c) => c.request)).size,
     ok,
     throw: thrown,

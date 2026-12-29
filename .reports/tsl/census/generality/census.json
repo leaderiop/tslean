@@ -74,8 +74,8 @@
         },
         "functions": {
           "endToEnd": 13,
-          "equal": 9,
-          "weak": 1,
+          "equal": 8,
+          "weak": 2,
           "onlyThrew": 0,
           "different": 0,
           "outside": 3,
@@ -99,6 +99,7 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0
           },
@@ -109,6 +110,7 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0
           },
@@ -119,8 +121,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#BUILD",
@@ -129,8 +133,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#BUILD_IDENTIFIER",
@@ -139,8 +145,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#COMPARATOR",
@@ -149,8 +157,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#FULL_VERSION",
@@ -159,8 +169,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#MAX_LENGTH",
@@ -169,8 +181,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#NON_NUMERIC_IDENTIFIER",
@@ -179,8 +193,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#NUMERIC_IDENTIFIER",
@@ -189,8 +205,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#PRERELEASE",
@@ -199,8 +217,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#PRERELEASE_IDENTIFIER",
@@ -209,8 +229,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#VERSION_CORE",
@@ -219,8 +241,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#WILDCARD_IDENTIFIER",
@@ -229,8 +253,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#XRANGE",
@@ -239,8 +265,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#XRANGE_IDENTIFIER",
@@ -249,8 +277,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:semver/_shared.ts#checkIdentifier",
@@ -263,6 +293,7 @@
               "cases": 61,
               "returned": 61
             },
+            "answers": 3,
             "outside": {},
             "differing": 0
           },
@@ -277,6 +308,7 @@
               "cases": 39,
               "returned": 39
             },
+            "answers": 3,
             "outside": {
               "fail:nonIntegral": 38
             },
@@ -293,6 +325,7 @@
               "cases": 42,
               "returned": 41
             },
+            "answers": 3,
             "outside": {
               "fail:nonIntegral": 267
             },
@@ -309,6 +342,7 @@
               "cases": 16,
               "returned": 16
             },
+            "answers": 2,
             "outside": {
               "fail:nonIntegral": 25
             },
@@ -321,6 +355,7 @@
             "cases": 1000,
             "returned": 1000,
             "threw": 0,
+            "answers": 2,
             "outside": {},
             "differing": 0
           },
@@ -335,6 +370,7 @@
               "cases": 98,
               "returned": 98
             },
+            "answers": 2,
             "outside": {},
             "differing": 0
           },
@@ -349,6 +385,7 @@
               "cases": 200,
               "returned": 199
             },
+            "answers": 15,
             "outside": {
               "fail:unsafeNumber": 1
             },
@@ -365,6 +402,7 @@
               "cases": 12,
               "returned": 12
             },
+            "answers": 8,
             "outside": {
               "fail:nonIntegral": 171
             },
@@ -381,6 +419,7 @@
               "cases": 165,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "fail:nonIntegral": 235,
               "none:external": 930
@@ -398,6 +437,7 @@
               "cases": 3,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "fail:nonIntegral": 244,
               "none:external": 759
@@ -415,6 +455,7 @@
               "cases": 63,
               "returned": 0
             },
+            "answers": 1,
             "outside": {
               "fail:nonIntegral": 218,
               "none:external": 843
@@ -432,6 +473,7 @@
               "cases": 53,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "fail:nonIntegral": 147,
               "none:external": 906
@@ -441,7 +483,7 @@
           {
             "id": "v:semver/parse_range.ts#isWildcard",
             "kind": "function",
-            "verdict": "equal",
+            "verdict": "weak",
             "cases": 1014,
             "returned": 632,
             "threw": 0,
@@ -449,6 +491,7 @@
               "cases": 14,
               "returned": 0
             },
+            "answers": 1,
             "outside": {
               "none:external": 382
             },
@@ -558,6 +601,7 @@
               "cases": 200,
               "returned": 199
             },
+            "answers": 307,
             "outside": {
               "clock-read": 350,
               "fail:nonIntegral": 53,
@@ -574,7 +618,8 @@
                   "fail:nonIntegral": 54,
                   "fail:unsafeNumber": 37
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 323
               },
               "Asia/Kolkata": {
                 "cases": 1200,
@@ -585,7 +630,8 @@
                   "fail:nonIntegral": 54,
                   "fail:unsafeNumber": 37
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 323
               }
             }
           },
@@ -600,6 +646,7 @@
               "cases": 11,
               "returned": 10
             },
+            "answers": 158,
             "outside": {
               "clock-read": 356,
               "fail:nonIntegral": 56,
@@ -616,7 +663,8 @@
                   "fail:nonIntegral": 54,
                   "fail:unsafeNumber": 31
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 175
               },
               "Asia/Kolkata": {
                 "cases": 1011,
@@ -627,7 +675,8 @@
                   "fail:nonIntegral": 54,
                   "fail:unsafeNumber": 31
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 175
               }
             }
           },
@@ -642,6 +691,7 @@
               "cases": 6,
               "returned": 6
             },
+            "answers": 175,
             "outside": {
               "clock-read": 356,
               "fail:nonIntegral": 57,
@@ -658,7 +708,8 @@
                   "fail:nonIntegral": 49,
                   "fail:unsafeNumber": 43
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 173
               },
               "Asia/Kolkata": {
                 "cases": 1006,
@@ -669,7 +720,8 @@
                   "fail:nonIntegral": 49,
                   "fail:unsafeNumber": 43
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 173
               }
             }
           },
@@ -684,6 +736,7 @@
               "cases": 10,
               "returned": 10
             },
+            "answers": 160,
             "outside": {
               "clock-read": 366,
               "fail:nonIntegral": 45,
@@ -700,7 +753,8 @@
                   "fail:nonIntegral": 51,
                   "fail:unsafeNumber": 48
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 164
               },
               "Asia/Kolkata": {
                 "cases": 1010,
@@ -711,7 +765,8 @@
                   "fail:nonIntegral": 51,
                   "fail:unsafeNumber": 48
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 164
               }
             }
           },
@@ -726,6 +781,7 @@
               "cases": 10,
               "returned": 9
             },
+            "answers": 186,
             "outside": {
               "clock-read": 352,
               "fail:nonIntegral": 50,
@@ -742,7 +798,8 @@
                   "fail:nonIntegral": 39,
                   "fail:unsafeNumber": 38
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 200
               },
               "Asia/Kolkata": {
                 "cases": 1010,
@@ -753,7 +810,8 @@
                   "fail:nonIntegral": 39,
                   "fail:unsafeNumber": 38
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 200
               }
             }
           },
@@ -764,6 +822,7 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -772,14 +831,16 @@
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -794,6 +855,7 @@
               "cases": 26,
               "returned": 26
             },
+            "answers": 4,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -802,14 +864,16 @@
                 "returned": 26,
                 "threw": 1000,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 4
               },
               "Asia/Kolkata": {
                 "cases": 1026,
                 "returned": 26,
                 "threw": 1000,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 4
               }
             }
           },
@@ -824,6 +888,7 @@
               "cases": 14,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "fail:nonIntegral": 261,
               "fail:unsafeNumber": 157,
@@ -840,7 +905,8 @@
                   "fail:unsafeNumber": 157,
                   "none:external": 596
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1014,
@@ -851,7 +917,8 @@
                   "fail:unsafeNumber": 157,
                   "none:external": 596
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -862,6 +929,7 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -870,14 +938,16 @@
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -892,6 +962,7 @@
               "cases": 16,
               "returned": 16
             },
+            "answers": 2,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -900,14 +971,16 @@
                 "returned": 1016,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1016,
                 "returned": 1016,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -945,6 +1018,7 @@
             "cases": 1000,
             "returned": 0,
             "threw": 0,
+            "answers": 0,
             "outside": {
               "fail:nonIntegral": 650,
               "fail:unsafeNumber": 194,
@@ -961,7 +1035,8 @@
                   "fail:unsafeNumber": 194,
                   "none:external": 156
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1000,
@@ -972,7 +1047,8 @@
                   "fail:unsafeNumber": 194,
                   "none:external": 156
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -987,6 +1063,7 @@
               "cases": 32,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "fail:nonIntegral": 692,
               "fail:unsafeNumber": 30,
@@ -1003,7 +1080,8 @@
                   "fail:unsafeNumber": 30,
                   "none:external": 310
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1032,
@@ -1014,7 +1092,8 @@
                   "fail:unsafeNumber": 30,
                   "none:external": 310
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -1025,22 +1104,26 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
+            "oneValued": true,
             "inZones": {
               "Europe/Paris": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -1051,6 +1134,7 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -1059,14 +1143,16 @@
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -1077,22 +1163,26 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
+            "oneValued": true,
             "inZones": {
               "Europe/Paris": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -1107,6 +1197,7 @@
               "cases": 12,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "fail:nonIntegral": 254,
               "fail:unsafeNumber": 131,
@@ -1123,7 +1214,8 @@
                   "fail:unsafeNumber": 131,
                   "none:external": 627
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1012,
@@ -1134,7 +1226,8 @@
                   "fail:unsafeNumber": 131,
                   "none:external": 627
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -1149,6 +1242,7 @@
               "cases": 198,
               "returned": 197
             },
+            "answers": 404,
             "outside": {
               "clock-read": 374,
               "fail:unsupported": 1
@@ -1163,7 +1257,8 @@
                   "clock-read": 374,
                   "fail:unsupported": 1
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 455
               },
               "Asia/Kolkata": {
                 "cases": 1198,
@@ -1173,7 +1268,8 @@
                   "clock-read": 374,
                   "fail:unsupported": 1
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 460
               }
             }
           },
@@ -1188,6 +1284,7 @@
               "cases": 200,
               "returned": 198
             },
+            "answers": 189,
             "outside": {
               "fail:unsupported": 1002
             },
@@ -1200,7 +1297,8 @@
                 "outside": {
                   "fail:unsupported": 1002
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 195
               },
               "Asia/Kolkata": {
                 "cases": 1200,
@@ -1209,7 +1307,8 @@
                 "outside": {
                   "fail:unsupported": 1002
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 194
               }
             }
           },
@@ -1224,6 +1323,7 @@
               "cases": 1,
               "returned": 1
             },
+            "answers": 146,
             "outside": {
               "clock-read": 384
             },
@@ -1236,7 +1336,8 @@
                 "outside": {
                   "clock-read": 384
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 112
               },
               "Asia/Kolkata": {
                 "cases": 1001,
@@ -1245,7 +1346,8 @@
                 "outside": {
                   "clock-read": 384
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 111
               }
             }
           },
@@ -1260,6 +1362,7 @@
               "cases": 9,
               "returned": 9
             },
+            "answers": 115,
             "outside": {
               "clock-read": 351
             },
@@ -1272,7 +1375,8 @@
                 "outside": {
                   "clock-read": 351
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 93
               },
               "Asia/Kolkata": {
                 "cases": 1009,
@@ -1281,7 +1385,8 @@
                 "outside": {
                   "clock-read": 351
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 100
               }
             }
           },
@@ -1296,6 +1401,7 @@
               "cases": 1,
               "returned": 1
             },
+            "answers": 176,
             "outside": {
               "clock-read": 347
             },
@@ -1308,7 +1414,8 @@
                 "outside": {
                   "clock-read": 347
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 115
               },
               "Asia/Kolkata": {
                 "cases": 1001,
@@ -1317,7 +1424,8 @@
                 "outside": {
                   "clock-read": 347
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 116
               }
             }
           },
@@ -1332,6 +1440,7 @@
               "cases": 15,
               "returned": 5
             },
+            "answers": 8,
             "outside": {
               "clock-read": 456,
               "fail:nonIntegral": 47
@@ -1346,7 +1455,8 @@
                   "clock-read": 445,
                   "fail:nonIntegral": 68
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 6
               },
               "Asia/Kolkata": {
                 "cases": 1015,
@@ -1356,7 +1466,8 @@
                   "clock-read": 445,
                   "fail:nonIntegral": 68
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 6
               }
             }
           },
@@ -1371,6 +1482,7 @@
               "cases": 7,
               "returned": 1
             },
+            "answers": 2,
             "outside": {
               "clock-read": 469,
               "fail:nonIntegral": 40,
@@ -1386,7 +1498,8 @@
                   "clock-read": 474,
                   "fail:nonIntegral": 55
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1008,
@@ -1396,7 +1509,8 @@
                   "clock-read": 474,
                   "fail:nonIntegral": 55
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -1411,6 +1525,7 @@
               "cases": 19,
               "returned": 17
             },
+            "answers": 35,
             "outside": {
               "clock-read": 472
             },
@@ -1423,7 +1538,8 @@
                 "outside": {
                   "clock-read": 503
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 32
               },
               "Asia/Kolkata": {
                 "cases": 1019,
@@ -1432,7 +1548,8 @@
                 "outside": {
                   "clock-read": 503
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 32
               }
             }
           },
@@ -1447,6 +1564,7 @@
               "cases": 9,
               "returned": 5
             },
+            "answers": 5,
             "outside": {
               "clock-read": 456,
               "fail:nonIntegral": 54
@@ -1461,7 +1579,8 @@
                   "clock-read": 460,
                   "fail:nonIntegral": 58
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 8
               },
               "Asia/Kolkata": {
                 "cases": 1009,
@@ -1471,7 +1590,8 @@
                   "clock-read": 460,
                   "fail:nonIntegral": 58
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 8
               }
             }
           },
@@ -1486,6 +1606,7 @@
               "cases": 200,
               "returned": 198
             },
+            "answers": 44,
             "outside": {
               "clock-read": 452
             },
@@ -1498,7 +1619,8 @@
                 "outside": {
                   "clock-read": 460
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 43
               },
               "Asia/Kolkata": {
                 "cases": 1200,
@@ -1507,7 +1629,8 @@
                 "outside": {
                   "clock-read": 460
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 42
               }
             }
           },
@@ -1522,6 +1645,7 @@
               "cases": 199,
               "returned": 199
             },
+            "answers": 561,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -1530,14 +1654,16 @@
                 "returned": 1199,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 454
               },
               "Asia/Kolkata": {
                 "cases": 1199,
                 "returned": 1199,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 456
               }
             }
           },
@@ -1552,6 +1678,7 @@
               "cases": 34,
               "returned": 7
             },
+            "answers": 147,
             "outside": {
               "fail:nonIntegral": 292
             },
@@ -1564,7 +1691,8 @@
                 "outside": {
                   "fail:nonIntegral": 292
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 147
               },
               "Asia/Kolkata": {
                 "cases": 1034,
@@ -1573,7 +1701,8 @@
                 "outside": {
                   "fail:nonIntegral": 292
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 147
               }
             }
           },
@@ -1588,6 +1717,7 @@
               "cases": 7,
               "returned": 5
             },
+            "answers": 5,
             "outside": {
               "clock-read": 475,
               "fail:nonIntegral": 52
@@ -1602,7 +1732,8 @@
                   "clock-read": 465,
                   "fail:nonIntegral": 54
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 4
               },
               "Asia/Kolkata": {
                 "cases": 1007,
@@ -1612,7 +1743,8 @@
                   "clock-read": 465,
                   "fail:nonIntegral": 54
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 4
               }
             }
           },
@@ -1627,6 +1759,7 @@
               "cases": 10,
               "returned": 2
             },
+            "answers": 4,
             "outside": {
               "clock-read": 491,
               "fail:nonIntegral": 43
@@ -1641,7 +1774,8 @@
                   "clock-read": 470,
                   "fail:nonIntegral": 57
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 4
               },
               "Asia/Kolkata": {
                 "cases": 1010,
@@ -1651,7 +1785,8 @@
                   "clock-read": 470,
                   "fail:nonIntegral": 57
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 4
               }
             }
           },
@@ -1666,6 +1801,7 @@
               "cases": 200,
               "returned": 51
             },
+            "answers": 9,
             "outside": {
               "clock-read": 451,
               "fail:nonIntegral": 171
@@ -1680,7 +1816,8 @@
                   "clock-read": 453,
                   "fail:nonIntegral": 164
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 10
               },
               "Asia/Kolkata": {
                 "cases": 1200,
@@ -1690,7 +1827,8 @@
                   "clock-read": 453,
                   "fail:nonIntegral": 166
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 8
               }
             }
           },
@@ -1701,6 +1839,7 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -1709,14 +1848,16 @@
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -1727,6 +1868,7 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -1735,14 +1877,16 @@
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -1757,6 +1901,7 @@
               "cases": 3,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "clock-read": 1003
             },
@@ -1769,7 +1914,8 @@
                 "outside": {
                   "clock-read": 1003
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1003,
@@ -1778,7 +1924,8 @@
                 "outside": {
                   "clock-read": 1003
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -1793,6 +1940,7 @@
               "cases": 4,
               "returned": 4
             },
+            "answers": 218,
             "outside": {
               "clock-read": 351
             },
@@ -1805,7 +1953,8 @@
                 "outside": {
                   "clock-read": 351
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 171
               },
               "Asia/Kolkata": {
                 "cases": 1004,
@@ -1814,7 +1963,8 @@
                 "outside": {
                   "clock-read": 351
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 162
               }
             }
           },
@@ -1829,6 +1979,7 @@
               "cases": 4,
               "returned": 4
             },
+            "answers": 232,
             "outside": {
               "clock-read": 348
             },
@@ -1841,7 +1992,8 @@
                 "outside": {
                   "clock-read": 348
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 169
               },
               "Asia/Kolkata": {
                 "cases": 1004,
@@ -1850,7 +2002,8 @@
                 "outside": {
                   "clock-read": 348
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 162
               }
             }
           },
@@ -1865,6 +2018,7 @@
               "cases": 8,
               "returned": 2
             },
+            "answers": 2,
             "outside": {
               "clock-read": 479
             },
@@ -1877,7 +2031,8 @@
                 "outside": {
                   "clock-read": 475
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1008,
@@ -1886,7 +2041,8 @@
                 "outside": {
                   "clock-read": 475
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -1901,6 +2057,7 @@
               "cases": 9,
               "returned": 2
             },
+            "answers": 2,
             "outside": {
               "clock-read": 500
             },
@@ -1913,7 +2070,8 @@
                 "outside": {
                   "clock-read": 495
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1009,
@@ -1922,7 +2080,8 @@
                 "outside": {
                   "clock-read": 495
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -1937,6 +2096,7 @@
               "cases": 5,
               "returned": 2
             },
+            "answers": 2,
             "outside": {
               "clock-read": 487
             },
@@ -1949,7 +2109,8 @@
                 "outside": {
                   "clock-read": 478
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1005,
@@ -1958,7 +2119,8 @@
                 "outside": {
                   "clock-read": 478
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -1973,6 +2135,7 @@
               "cases": 1,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "clock-read": 561
             },
@@ -1985,7 +2148,8 @@
                 "outside": {
                   "clock-read": 561
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1001,
@@ -1994,7 +2158,8 @@
                 "outside": {
                   "clock-read": 561
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -2009,6 +2174,7 @@
               "cases": 1,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "clock-read": 549
             },
@@ -2021,7 +2187,8 @@
                 "outside": {
                   "clock-read": 550
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1002,
@@ -2030,7 +2197,8 @@
                 "outside": {
                   "clock-read": 550
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -2045,6 +2213,7 @@
               "cases": 200,
               "returned": 200
             },
+            "answers": 2,
             "outside": {},
             "differing": 0,
             "inZones": {
@@ -2053,14 +2222,16 @@
                 "returned": 1200,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1200,
                 "returned": 1200,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2102,6 +2273,7 @@
               "cases": 2,
               "returned": 2
             },
+            "answers": 219,
             "outside": {
               "clock-read": 336
             },
@@ -2114,7 +2286,8 @@
                 "outside": {
                   "clock-read": 336
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 224
               },
               "Asia/Kolkata": {
                 "cases": 1002,
@@ -2123,7 +2296,8 @@
                 "outside": {
                   "clock-read": 336
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 224
               }
             }
           },
@@ -2138,6 +2312,7 @@
               "cases": 2,
               "returned": 2
             },
+            "answers": 214,
             "outside": {
               "clock-read": 339
             },
@@ -2150,7 +2325,8 @@
                 "outside": {
                   "clock-read": 339
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 244
               },
               "Asia/Kolkata": {
                 "cases": 1002,
@@ -2159,7 +2335,8 @@
                 "outside": {
                   "clock-read": 339
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 244
               }
             }
           },
@@ -2174,6 +2351,7 @@
               "cases": 198,
               "returned": 198
             },
+            "answers": 5,
             "outside": {
               "clock-read": 349
             },
@@ -2186,7 +2364,8 @@
                 "outside": {
                   "clock-read": 349
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 5
               },
               "Asia/Kolkata": {
                 "cases": 1199,
@@ -2195,7 +2374,8 @@
                 "outside": {
                   "clock-read": 349
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 5
               }
             }
           },
@@ -2210,6 +2390,7 @@
               "cases": 197,
               "returned": 197
             },
+            "answers": 332,
             "outside": {
               "clock-read": 342
             },
@@ -2222,7 +2403,8 @@
                 "outside": {
                   "clock-read": 342
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 348
               },
               "Asia/Kolkata": {
                 "cases": 1198,
@@ -2231,7 +2413,8 @@
                 "outside": {
                   "clock-read": 342
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 346
               }
             }
           },
@@ -2246,6 +2429,7 @@
               "cases": 3,
               "returned": 3
             },
+            "answers": 130,
             "outside": {
               "clock-read": 338
             },
@@ -2258,7 +2442,8 @@
                 "outside": {
                   "clock-read": 338
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 85
               },
               "Asia/Kolkata": {
                 "cases": 1003,
@@ -2267,7 +2452,8 @@
                 "outside": {
                   "clock-read": 338
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 87
               }
             }
           },
@@ -2282,6 +2468,7 @@
               "cases": 79,
               "returned": 0
             },
+            "answers": 0,
             "outside": {
               "none:external": 1079
             },
@@ -2294,7 +2481,8 @@
                 "outside": {
                   "none:external": 1079
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               },
               "Asia/Kolkata": {
                 "cases": 1079,
@@ -2303,7 +2491,8 @@
                 "outside": {
                   "none:external": 1079
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 0
               }
             }
           },
@@ -2318,6 +2507,7 @@
               "cases": 6,
               "returned": 5
             },
+            "answers": 2,
             "outside": {
               "clock-read": 468
             },
@@ -2330,7 +2520,8 @@
                 "outside": {
                   "clock-read": 480
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1006,
@@ -2339,7 +2530,8 @@
                 "outside": {
                   "clock-read": 480
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2354,6 +2546,7 @@
               "cases": 5,
               "returned": 4
             },
+            "answers": 2,
             "outside": {
               "clock-read": 472
             },
@@ -2366,7 +2559,8 @@
                 "outside": {
                   "clock-read": 483
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1005,
@@ -2375,7 +2569,8 @@
                 "outside": {
                   "clock-read": 483
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2390,6 +2585,7 @@
               "cases": 5,
               "returned": 4
             },
+            "answers": 2,
             "outside": {
               "clock-read": 469
             },
@@ -2402,7 +2598,8 @@
                 "outside": {
                   "clock-read": 476
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1005,
@@ -2411,7 +2608,8 @@
                 "outside": {
                   "clock-read": 476
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2426,6 +2624,7 @@
               "cases": 5,
               "returned": 4
             },
+            "answers": 2,
             "outside": {
               "clock-read": 467
             },
@@ -2438,7 +2637,8 @@
                 "outside": {
                   "clock-read": 477
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1005,
@@ -2447,7 +2647,8 @@
                 "outside": {
                   "clock-read": 477
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2462,6 +2663,7 @@
               "cases": 5,
               "returned": 4
             },
+            "answers": 2,
             "outside": {
               "clock-read": 474
             },
@@ -2474,7 +2676,8 @@
                 "outside": {
                   "clock-read": 472
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1005,
@@ -2483,7 +2686,8 @@
                 "outside": {
                   "clock-read": 472
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2498,6 +2702,7 @@
               "cases": 5,
               "returned": 4
             },
+            "answers": 2,
             "outside": {
               "clock-read": 490
             },
@@ -2510,7 +2715,8 @@
                 "outside": {
                   "clock-read": 490
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1005,
@@ -2519,7 +2725,8 @@
                 "outside": {
                   "clock-read": 490
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2534,6 +2741,7 @@
               "cases": 5,
               "returned": 4
             },
+            "answers": 2,
             "outside": {
               "clock-read": 482
             },
@@ -2546,7 +2754,8 @@
                 "outside": {
                   "clock-read": 470
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               },
               "Asia/Kolkata": {
                 "cases": 1005,
@@ -2555,7 +2764,8 @@
                 "outside": {
                   "clock-read": 470
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 2
               }
             }
           },
@@ -2570,6 +2780,7 @@
               "cases": 3,
               "returned": 3
             },
+            "answers": 127,
             "outside": {
               "clock-read": 349,
               "fail:nonIntegral": 69,
@@ -2586,7 +2797,8 @@
                   "fail:nonIntegral": 76,
                   "fail:unsafeNumber": 62
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 126
               },
               "Asia/Kolkata": {
                 "cases": 1003,
@@ -2597,7 +2809,8 @@
                   "fail:nonIntegral": 76,
                   "fail:unsafeNumber": 62
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 125
               }
             }
           },
@@ -2612,6 +2825,7 @@
               "cases": 4,
               "returned": 3
             },
+            "answers": 116,
             "outside": {
               "clock-read": 356,
               "fail:nonIntegral": 77,
@@ -2628,7 +2842,8 @@
                   "fail:nonIntegral": 67,
                   "fail:unsafeNumber": 59
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 135
               },
               "Asia/Kolkata": {
                 "cases": 1004,
@@ -2639,7 +2854,8 @@
                   "fail:nonIntegral": 67,
                   "fail:unsafeNumber": 62
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 135
               }
             }
           },
@@ -2654,6 +2870,7 @@
               "cases": 4,
               "returned": 3
             },
+            "answers": 127,
             "outside": {
               "clock-read": 404,
               "fail:nonIntegral": 67,
@@ -2670,7 +2887,8 @@
                   "fail:nonIntegral": 69,
                   "fail:unsafeNumber": 66
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 113
               },
               "Asia/Kolkata": {
                 "cases": 1004,
@@ -2681,7 +2899,8 @@
                   "fail:nonIntegral": 69,
                   "fail:unsafeNumber": 66
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 114
               }
             }
           },
@@ -2696,6 +2915,7 @@
               "cases": 4,
               "returned": 3
             },
+            "answers": 136,
             "outside": {
               "clock-read": 342,
               "fail:nonIntegral": 74,
@@ -2712,7 +2932,8 @@
                   "fail:nonIntegral": 72,
                   "fail:unsafeNumber": 65
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 141
               },
               "Asia/Kolkata": {
                 "cases": 1004,
@@ -2723,7 +2944,8 @@
                   "fail:nonIntegral": 72,
                   "fail:unsafeNumber": 65
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 141
               }
             }
           },
@@ -2734,22 +2956,26 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
             "differing": 0,
+            "oneValued": true,
             "inZones": {
               "Europe/Paris": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               },
               "Asia/Kolkata": {
                 "cases": 1,
                 "returned": 1,
                 "threw": 0,
                 "outside": {},
-                "differing": 0
+                "differing": 0,
+                "answers": 1
               }
             }
           },
@@ -2764,6 +2990,7 @@
               "cases": 4,
               "returned": 4
             },
+            "answers": 135,
             "outside": {
               "clock-read": 336,
               "fail:nonIntegral": 59,
@@ -2780,7 +3007,8 @@
                   "fail:nonIntegral": 70,
                   "fail:unsafeNumber": 36
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 126
               },
               "Asia/Kolkata": {
                 "cases": 1004,
@@ -2791,7 +3019,8 @@
                   "fail:nonIntegral": 70,
                   "fail:unsafeNumber": 36
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 126
               }
             }
           },
@@ -2806,6 +3035,7 @@
               "cases": 199,
               "returned": 199
             },
+            "answers": 161,
             "outside": {
               "clock-read": 352,
               "fail:nonIntegral": 36,
@@ -2822,7 +3052,8 @@
                   "fail:nonIntegral": 61,
                   "fail:unsafeNumber": 35
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 148
               },
               "Asia/Kolkata": {
                 "cases": 1199,
@@ -2833,7 +3064,8 @@
                   "fail:nonIntegral": 61,
                   "fail:unsafeNumber": 35
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 147
               }
             }
           },
@@ -2848,6 +3080,7 @@
               "cases": 9,
               "returned": 9
             },
+            "answers": 5,
             "outside": {
               "clock-read": 354
             },
@@ -2860,7 +3093,8 @@
                 "outside": {
                   "clock-read": 354
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 5
               },
               "Asia/Kolkata": {
                 "cases": 1009,
@@ -2869,7 +3103,8 @@
                 "outside": {
                   "clock-read": 354
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 5
               }
             }
           },
@@ -2884,6 +3119,7 @@
               "cases": 1,
               "returned": 1
             },
+            "answers": 78,
             "outside": {
               "clock-read": 340
             },
@@ -2896,7 +3132,8 @@
                 "outside": {
                   "clock-read": 340
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 60
               },
               "Asia/Kolkata": {
                 "cases": 1001,
@@ -2905,7 +3142,8 @@
                 "outside": {
                   "clock-read": 340
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 63
               }
             }
           },
@@ -2920,6 +3158,7 @@
               "cases": 1,
               "returned": 1
             },
+            "answers": 72,
             "outside": {
               "clock-read": 334
             },
@@ -2932,7 +3171,8 @@
                 "outside": {
                   "clock-read": 334
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 69
               },
               "Asia/Kolkata": {
                 "cases": 1001,
@@ -2941,7 +3181,8 @@
                 "outside": {
                   "clock-read": 334
                 },
-                "differing": 0
+                "differing": 0,
+                "answers": 72
               }
             }
           }
@@ -3042,8 +3283,10 @@
             "cases": 1000,
             "returned": 1000,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:src/helpers/parseUtil.ts#OK__str",
@@ -3052,6 +3295,7 @@
             "cases": 1000,
             "returned": 1000,
             "threw": 0,
+            "answers": 712,
             "outside": {},
             "differing": 0
           },
@@ -3062,8 +3306,10 @@
             "cases": 1000,
             "returned": 1000,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:src/types.ts#_emojiRegex",
@@ -3072,8 +3318,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:src/types.ts#base64Regex",
@@ -3115,8 +3363,10 @@
             "cases": 1,
             "returned": 1,
             "threw": 0,
+            "answers": 1,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "oneValued": true
           },
           {
             "id": "v:src/types.ts#durationRegex",
@@ -3173,6 +3423,7 @@
               "cases": 21,
               "returned": 21
             },
+            "answers": 2,
             "outside": {},
             "differing": 0
           },
