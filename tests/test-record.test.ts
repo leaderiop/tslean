@@ -318,6 +318,8 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     ["open_tree", 'D, "one.txt", 0', "changes its view of the files"],
     ["chroot", '"a"', "changes its view of the files"],
     ["pivot_root", '"a", "a"', "changes its view of the files"],
+    ["setns", 'open("/proc/self/ns/mnt", O_RDONLY), 0', "changes its view of the files"],
+    ["fsmount", "-1, 0, 0", "changes its view of the files"],
   ])("no key after the call %s", (call, args, reason) => {
     expect(calling(`SYS_${call}, ${args}`).none).toContain(reason)
   })
@@ -388,6 +390,173 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(looks.filter((name: string) => name.startsWith("b/folder/") || name.startsWith("a/new"))).toEqual([])
     expect(lists).not.toContain("a/new")
     expect(none).toBe("removes a file it did not write")
+  })
+
+  it("an open folder can be the root of a path (openat2): its links and its `..` stay in it", () => {
+    symlinkSync("/two.txt", path.join(root, "a/link"))
+    writeFileSync(path.join(dir, "in-root.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <linux/openat2.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+int main(int count, char **names) {
+  struct open_how how = {.flags = O_RDONLY, .resolve = RESOLVE_IN_ROOT};
+  for (int i = 2; i < count; i++) if (syscall(SYS_openat2, open(names[1], O_PATH), names[i], &how, sizeof how) < 0) write(1, "none\\n", 5);
+}
+`)
+    expect(spawnSync("cc", ["-o", path.join(dir, "in-root"), path.join(dir, "in-root.c")]).status).toBe(0)
+    const { looks, none, stdout } = trace(`${path.join(dir, "in-root")} a /one.txt ../../link /nope.txt`)
+    expect(stdout).toBe("none\n")
+    expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "a/link", "a/two.txt", "a/nope.txt"]))
+    expect(looks.filter((name: string) => /^\/(?:one|two|nope|link)/.test(name))).toEqual([])
+    expect(none).toBeNull()
+  })
+
+  it("the interpreter of a script, that of an interpreter, and the loader of a program are inputs: the kernel opens them itself", () => {
+    copyFileSync(realpathSync("/bin/sh"), path.join(root, "a/shell"))
+    chmodSync(path.join(root, "a/shell"), 0o755)
+    put("a/first", "#! a/shell\n", 0o755)
+    put("b/second", `#!${root}/a/first -x\n`, 0o755)
+    const { looks, none, status } = trace("b/second")
+    expect(status).toBe(0)
+    expect(looks).toEqual(expect.arrayContaining(["a/first", "a/shell", "b/second"]))
+    expect(looks.some((name: string) => /\/ld[-.\w]*\.so\.\d+$/.test(name)), "the loader").toBe(true)
+    expect(none).toBeNull()
+  })
+
+  it.skipIf(process.getuid?.() === 0)("no key: a program that starts and cannot be read, so nobody knows what else the kernel opened for it", () => {
+    copyFileSync(realpathSync("/bin/sh"), path.join(root, "a/shell"))
+    chmodSync(path.join(root, "a/shell"), 0o111)
+    expect(trace("a/shell -c true").none).toBe(`starts a file by a program that the kernel does not name (${root}/a/shell)`)
+  })
+
+  describe.runIf(overlays)("a program with mounts of its own", () => {
+    const SYSTEM = "--ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp"
+    /** Runs `script` behind mounts that hold the programs of the system and what `mounts` names. */
+    const behind = (mounts: string, script: string, before = "") => trace(`${before} bwrap --unshare-all ${SYSTEM} ${mounts} sh -c '${script}'`)
+    const inTree = (names: readonly string[]) => names.filter((name) => !name.startsWith("/"))
+
+    beforeEach(() => put("b/one.txt", "the other one\n"))
+
+    it("a folder that is mounted on another path: what was read is written down, and what is at that path here is not", () => {
+      const { looks, lists, none, stdout } = behind(`--ro-bind ${root}/a ${root}/b --chdir ${root}/b`, "cat one.txt; test -e none.txt; test -e deep/none; ls . > /dev/null")
+      expect(stdout).toBe("1\n")
+      expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "a/none.txt", "a/deep/none"]))
+      expect(inTree(looks).filter((name) => name.startsWith("b"))).toEqual([])
+      expect(lists).toContain("a")
+      expect(lists).not.toContain("b")
+      expect(none).toBeNull()
+    })
+
+    it("the same path inside and outside, in one run", () => {
+      const { looks, stdout } = behind(`--ro-bind ${root}/a ${root}/b`, `cat ${root}/b/one.txt`, "cat b/one.txt;")
+      expect(stdout).toBe("the other one\n1\n")
+      expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "b/one.txt"]))
+    })
+
+    it("a single file on another path, also over one of `/proc`; a folder of the name `/proc`", () => {
+      const one = behind(`--ro-bind ${root}/a/one.txt /data/x --ro-bind ${root}/a/two.txt /proc/cpuinfo`, "cat /data/x /proc/cpuinfo")
+      expect(one).toMatchObject({ stdout: "1\n2\n", none: null, looks: expect.arrayContaining(["a/one.txt", "a/two.txt"]) })
+      const named = trace(`bwrap ${SYSTEM.replace("--proc /proc", `--ro-bind ${root}/a /proc`)} cat /proc/one.txt`)
+      expect(named).toMatchObject({ stdout: "1\n", looks: expect.arrayContaining(["a/one.txt"]) })
+    })
+
+    it("a new /proc says what the one here says, wherever it is", () => {
+      expect(behind("", "cat /proc/cpuinfo /proc/self/mountinfo /proc/sys/kernel/ostype > /dev/null").none).toBeNull()
+      expect(behind("", "cat /proc/loadavg").none).toContain("reads how busy the machine is (/proc/loadavg)")
+      expect(behind("--proc /data", "cat /data/loadavg").none).toContain("reads how busy the machine is (/proc/loadavg)")
+      expect(behind("--proc /data", "ls /data").none).toContain("lists the processes of the machine")
+      expect(behind(`--ro-bind ${root}/a /data --chdir /data`, "cat /proc/self/cwd/one.txt").none).toContain("looks at a file through /proc")
+    })
+
+    it("a tmpfs over a folder: what is written and read there is nothing of here, and hides nothing of here", () => {
+      const script = `echo x > ${root}/a/one.txt; cat ${root}/a/one.txt; test -e ${root}/a/two.txt; ls ${root}/a ${root}/b > /dev/null`
+      const { looks, lists, none, stdout } = behind(`--ro-bind ${root} ${root} --tmpfs ${root}/a`, script)
+      expect(stdout).toBe("x\n")
+      expect(inTree(looks).filter((name) => name.startsWith("a/"))).toEqual([])
+      expect(lists).toContain("b")
+      expect(lists).not.toContain("a")
+      expect(none).toBeNull()
+      expect(trace(`bwrap ${SYSTEM} --tmpfs ${root}/a sh -c '${script}' 2> /dev/null; cat a/one.txt`).looks).toContain("a/one.txt")
+    })
+
+    it("each link on the way, resolved behind the mounts: an absolute one leads to the file there", () => {
+      symlinkSync("/data/two.txt", path.join(root, "a/absolute"))
+      symlinkSync("/data/b", path.join(root, "a/folder"))
+      symlinkSync("../../../../data/folder/three.txt", path.join(root, "b/far"))
+      const { looks, none, stdout } = behind(`--ro-bind ${root}/a /data --ro-bind ${root}/b /data/b --symlink /data/folder /tmp/own`, "cat /data/absolute /data/b/far /tmp/own/three.txt; test -e /data/folder/none", "mkdir -p a/b;")
+      expect(stdout).toBe("2\n3\n3\n")
+      expect(looks).toEqual(expect.arrayContaining(["a/absolute", "a/two.txt", "a/folder", "b/far", "b/three.txt", "b/none"]))
+      expect(looks.filter((name: string) => name.startsWith("/data") || name.startsWith("/tmp/own"))).toEqual([])
+      expect(none).toBeNull()
+    })
+
+    it("paths from the current folder and from an open one, after a relative `chdir`", () => {
+      put("a/deep/x", "deep\n")
+      const { looks, none, stdout } = behind(`--ro-bind ${root}/a /data --chdir /data`, "cd deep; cat x ../one.txt; cd /data; find deep -name x -size +0 | wc -l")
+      expect(stdout).toBe("deep\n1\n1\n")
+      expect(looks).toEqual(expect.arrayContaining(["a/deep", "a/deep/x", "a/one.txt"]))
+      expect(none).toBeNull()
+    })
+
+    it("a mount made later, by a program that is behind others already", () => {
+      const { looks, none, stdout } = trace(`bwrap --dev-bind / / --ro-bind ${root}/a /tmp sh -c "cat /tmp/one.txt; bwrap --dev-bind / / --ro-bind ${root}/b /tmp cat /tmp/one.txt; cat /tmp/two.txt"`)
+      expect(stdout).toBe("1\nthe other one\n2\n")
+      expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "b/one.txt", "a/two.txt"]))
+      expect(looks).not.toContain("b/two.txt")
+      expect(none).toBeNull()
+    })
+
+    it("no key: a current folder that a mount has covered, and a mounted file that is gone", () => {
+      const covered = trace(`unshare -rm sh -c 'cd a; mount --bind ${root}/b ${root}/a; cat one.txt; cat ${root}/a/one.txt'`)
+      expect(covered.stdout).toBe("1\nthe other one\n")
+      expect(covered.none).toContain("looks behind mounts at a file whose place here is not known")
+      const gone = behind(`--bind ${root} ${root} --ro-bind ${root}/a/one.txt /data`, `rm ${root}/a/one.txt; cat /data`)
+      expect(gone.stdout).toBe("1\n")
+      expect(gone.none).toContain("looks behind mounts at a file whose place here is not known (/data)")
+    })
+
+    it("no key: a file system that is not known, as an overlay", () => {
+      const { stdout, none } = trace(`unshare -rm sh -c 'mount -t tmpfs none /mnt; mkdir /mnt/up /mnt/work /mnt/all; mount -t overlay none -o lowerdir=${root}/a,upperdir=/mnt/up,workdir=/mnt/work /mnt/all && cat /mnt/all/one.txt'`)
+      if (stdout !== "") expect([stdout, none]).toEqual(["1\n", expect.stringContaining("(/mnt/all/one.txt)")])
+      else expect(none).not.toBeUndefined()
+    })
+
+    it("of two names of one file, the one that was used, also where another mount shows the other one at its path", () => {
+      spawnSync("ln", ["a/one.txt", "a/twin"], { cwd: root })
+      spawnSync("ln", ["a/one.txt", "b/twin"], { cwd: root })
+      const log = path.join(dir, "log")
+      // The tracer has mounts of its own here: `a` is at /mnt, and at its path is `b`. The tree is `/mnt/a` and more for the program.
+      const run = spawnSync("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/mnt", "--bind", path.join(root, "a"), "/mnt/x", "--bind", path.join(root, "b"), path.join(root, "a"),
+        tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", "/mnt/x", "/tmp", "cat", "/tmp/twin"], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin" } })
+      expect(run.stdout).toBe("1\n")
+      const { looks } = readLog(readFileSync(log), { root })
+      expect(looks).toContain("/mnt/x/twin")
+      expect(looks).not.toContain("a/twin")
+    })
+
+    it("how full a file system of the run is, and a program under the name of `rm` that asks for it", () => {
+      expect(behind("", "stat -f -c %a /tmp").none).toBe("asks how full a disk is")
+      writeFileSync(path.join(dir, "full.c"), "#include <fcntl.h>\n#include <sys/vfs.h>\nint main(void) { struct statfs s; return fstatfs(open(\"/tmp\", O_RDONLY), &s); }\n")
+      expect(spawnSync("cc", ["-o", path.join(dir, "full"), path.join(dir, "full.c")]).status).toBe(0)
+      expect(behind(`--ro-bind ${dir}/full /usr/bin/rm`, "rm").none).toBe("asks how full a disk is")
+      expect(behind("", `mkdir -p /tmp/t/c; ${gnu("rm")} -r /tmp/t`).none).toBeNull()
+    })
+
+    it("a local socket by its place here", () => {
+      writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
+      expect(spawnSync("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).status).toBe(0)
+      const connect = (mounts: string, to: string) => behind(`--ro-bind ${dir}/peer /peer ${mounts}`, `/peer ${to}`).none
+      expect(connect(`--ro-bind ${root}/a "$OWN"`, '"$OWN/s"').replaceAll(root, "ROOT")).toBe("connects (unix:ROOT/a/s)")
+      expect(connect("", "/tmp/s")).toBeNull()
+      expect(connect("", "s")).toContain("whose place here is not known")
+    })
+
+    it("a write into a folder that is mounted elsewhere counts at its own place", () => {
+      const { none, looks } = behind(`--bind ${root}/a /data --bind "$OWN" /own`, `echo x > /own/f; cat /own/f; echo y > /data/new; cat /data/new; cat /data/one.txt; ${gnu("rm")} /data/two.txt`)
+      expect(none).toBe("removes a file it did not write")
+      expect(inTree(looks).filter((name) => name.startsWith("a/"))).toEqual(["a/one.txt", "a/two.txt"])
+    })
   })
 
   it("a log that ends in the middle of a line gives no key", () => {

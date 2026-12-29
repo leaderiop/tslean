@@ -411,7 +411,11 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     }
     // The state of a path says neither how full its disk is, nor what a path means after a mount.
     if (operation === "f" && !MACHINE.test(file) && !SELINUX.includes(file)) reasons.add("asks how full a disk is")
-    if (operation === "v") reasons.add(`changes its view of the files (${file})`)
+    if (operation === "v") {
+      const why = { lost: "looks behind mounts at a file whose place here is not known", format: "starts a file by a program that the kernel does not name" }
+      reasons.add(`${why[second] ?? "changes its view of the files"} (${file})`)
+      continue
+    }
     if (operation === "i") look(file, lists)
     if (operation === "l") look(file, lists)
     else if (error === "0" && (operation === "w" || operation === "d" || operation === "m")) {

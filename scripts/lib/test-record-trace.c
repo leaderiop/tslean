@@ -7,7 +7,9 @@
  *   r  opened, content kept          w  opened and emptied, or created by this open
  *   s  asked about (stat, access, readlink, extended attributes, chdir), or its rights, owner, times or length changed in place
  *   l  listed (a directory)          i  watched              f  asked how full its file system is
- *   v  the view of the file system changed (mount, chroot): paths no longer mean what they meant
+ *   v  the view of the file system changed (mount, chroot) for this process too: paths no longer mean what they meant. With a second path
+ *                                       it is another reason: `lost`, a program behind mounts looked at this path, and nobody can say which
+ *                                       file that is; `format`, the kernel started this file by a program that it does not name
  *   x  started as a program          d  created as a directory                          m  put in place (rename, link: second path is the source)
  *   u  removed                       n  a socket of a network (path: `family:` and its number), or a connection to a local
  *                                       one (path: `unix:` and its address), or memory, a semaphore or a queue that is found by a
@@ -19,6 +21,9 @@
  * `..` in its folders (a test removes its own folders, so later nobody could tell where a link in them went). When the path
  * itself is a link, or an opened file is somewhere else, the second path is where it leads. A link in its folders is a record of its own.
  *
+ * A program can have mounts of its own (`bwrap`), and there a path means another file than here. So the file is found in its view and
+ * written down by its place in ours (`walk`). That place counts only when the same file is there.
+ *
  * Each record is written once, at its first time. A second one says nothing new: what was read stays read, and what the
  * command wrote itself stays its own.
  *
@@ -29,25 +34,30 @@
  * Linux on x86-64 only. Elsewhere this file does not compile, nothing is measured, and every test file runs.
  */
 #define _GNU_SOURCE
+#include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <linux/audit.h>
 #include <linux/filter.h>
+#include <linux/magic.h>
 #include <linux/openat2.h>
 #include <linux/seccomp.h>
+#include <sched.h>
 #include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/ipc.h>
 #include <sys/ptrace.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/vfs.h>
 #include <sys/uio.h>
 #include <sys/un.h>
 #include <sys/user.h>
@@ -114,7 +124,7 @@ static const struct call CALLS[] = {
     {SYS_mount, 'v', -1, 1, -1, -1},        {SYS_umount2, 'v', -1, 0, -1, -1},      {SYS_move_mount, 'v', 2, 3, -1, -1},
     {SYS_open_tree, 'v', 0, 1, -1, -1},     {SYS_chroot, 'v', -1, 0, -1, -1},       {SYS_pivot_root, 'v', -1, 0, -1, -1},
     {SYS_shmget, 'n', -1, 0, -1, -1},       {SYS_semget, 'n', -1, 0, -1, -1},       {SYS_msgget, 'n', -1, 0, -1, -1},
-    {SYS_mq_open, 'n', -1, 0, -1, -1},
+    {SYS_mq_open, 'n', -1, 0, -1, -1},      {SYS_setns, 'v', 0, -1, -1, -1},        {SYS_fsmount, 'v', 0, -1, -1, -1},
 };
 #define COUNT ((int)(sizeof CALLS / sizeof *CALLS))
 
@@ -147,6 +157,10 @@ struct thread {
   pid_t tid;
   const struct call *call;
   uint64_t flags;
+  /* `elsewhere`: it has a view of its own. `ready`: `path` is its place in ours already. `format`: it starts a file that is no program by itself. */
+  int elsewhere, ready, format;
+  /* The folder that is the root of the path (`openat2` with RESOLVE_IN_ROOT), in the view of the thread; mostly empty. */
+  char top[PATH_MAX];
   char path[PATH_MAX + 64], second[PATH_MAX + 64];
   struct thread *next;
 };
@@ -338,6 +352,498 @@ static void resolve(char *path, char *end) {
   snprintf(path, PATH_MAX + 64, "%s", found);
 }
 
+/* ---- a program with a view of its own ---- */
+
+/* Did any program of the run change a view? Until then nobody has another one. */
+static int views;
+
+/* A line of a `mountinfo`: the folder `root` of the file system on `device` is at the path `at`. */
+struct mount {
+  uint64_t id;
+  char *device, *root, *at, *type;
+};
+struct table {
+  struct mount *rows;
+  size_t count, room;
+};
+
+static void unescape(char *text) {
+  char *to = text;
+  for (; *text != 0; text++) {
+    if (text[0] == '\\' && text[1] >= '0' && text[1] <= '3' && text[2] >= '0' && text[2] <= '7' && text[3] >= '0' && text[3] <= '7') {
+      *to++ = (char)((text[1] - '0') * 64 + (text[2] - '0') * 8 + text[3] - '0');
+      text += 3;
+    } else *to++ = *text;
+  }
+  *to = 0;
+}
+
+static void drop_table(struct table *table) {
+  for (size_t i = 0; i < table->count; i++) {
+    free(table->rows[i].device);
+    free(table->rows[i].root);
+    free(table->rows[i].at);
+    free(table->rows[i].type);
+  }
+  free(table->rows);
+  *table = (struct table){0};
+}
+
+/* One that cannot be read is empty, and then no file has a place. */
+static void read_table(const char *name, struct table *table) {
+  *table = (struct table){0};
+  FILE *file = fopen(name, "re");
+  if (file == NULL) return;
+  char *line = NULL;
+  size_t size = 0;
+  while (getline(&line, &size, file) > 0) {
+    struct mount row = {0};
+    char *rest = strstr(line, " - ");
+    if (rest == NULL || sscanf(line, "%lu %*s %ms %ms %ms", &row.id, &row.device, &row.root, &row.at) != 4 || sscanf(rest, " - %ms", &row.type) != 1) die("a line of a mountinfo");
+    unescape(row.root);
+    unescape(row.at);
+    if (table->count == table->room) {
+      table->room = table->room * 2 + 32;
+      table->rows = realloc(table->rows, table->room * sizeof *table->rows);
+      if (table->rows == NULL) die("realloc");
+    }
+    table->rows[table->count++] = row;
+  }
+  free(line);
+  fclose(file);
+}
+
+static const struct mount *mount_of(const struct table *table, uint64_t id) {
+  for (size_t i = 0; i < table->count; i++)
+    if (table->rows[i].id == id) return &table->rows[i];
+  return NULL;
+}
+
+/* What `path` has below `folder`, with its first slash; NULL when it is not in it. */
+static const char *below(const char *path, const char *folder) {
+  size_t length = strcmp(folder, "/") == 0 ? 0 : strlen(folder);
+  return strncmp(path, folder, length) == 0 && (path[length] == 0 || path[length] == '/') ? path + length : NULL;
+}
+
+static int look_at(const char *path, int flags, struct statx *found) {
+  return statx(AT_FDCWD, path, flags | AT_NO_AUTOMOUNT, STATX_BASIC_STATS | STATX_MNT_ID, found);
+}
+static int same_file(const struct statx *a, const struct statx *b) {
+  return a->stx_dev_major == b->stx_dev_major && a->stx_dev_minor == b->stx_dev_minor && a->stx_ino == b->stx_ino;
+}
+static int same_place(const struct statx *a, const struct statx *b) { return a->stx_mnt_id == b->stx_mnt_id && same_file(a, b); }
+
+static int is_proc(const char *path) {
+  struct statfs system;
+  return statfs(path, &system) == 0 && system.f_type == PROC_SUPER_MAGIC;
+}
+
+/* Has the thread the mounts and the root of this process? What cannot be read is another view, where it cannot be read either. */
+static int shares_view(pid_t tid) {
+  if (!views) return 1;
+  char name[64], here[128], there[128];
+  struct statx ours, theirs;
+  link_target(here, sizeof here, "/proc/%d/ns/mnt", getpid(), 0);
+  link_target(there, sizeof there, "/proc/%d/ns/mnt", tid, 0);
+  if (here[0] == 0 || strcmp(here, there) != 0) return 0;
+  snprintf(name, sizeof name, "/proc/%d/root/", tid);
+  return look_at("/", 0, &ours) == 0 && look_at(name, 0, &theirs) == 0 && same_place(&ours, &theirs);
+}
+
+struct view {
+  struct table inner, outer;
+  char root[32];
+};
+static void open_view(struct view *view, pid_t tid) {
+  char name[64];
+  snprintf(view->root, sizeof view->root, "/proc/%d/root", tid);
+  snprintf(name, sizeof name, "/proc/%d/mountinfo", tid);
+  read_table(name, &view->inner);
+  read_table("/proc/self/mountinfo", &view->outer);
+}
+static void close_view(struct view *view) {
+  drop_table(&view->inner);
+  drop_table(&view->outer);
+}
+
+/* An open file or folder (`/proc/<tid>/fd/<n>`) that lies in no mount of ours: a thread with our view can hold one, and its name says nothing. */
+static int foreign(const char *name) {
+  struct statx open;
+  if (!views || look_at(name, 0, &open) != 0 || (!S_ISREG(open.stx_mode) && !S_ISDIR(open.stx_mode))) return 0;
+  struct table ours;
+  read_table("/proc/self/mountinfo", &ours);
+  int known = mount_of(&ours, open.stx_mnt_id) != NULL;
+  drop_table(&ours);
+  return !known;
+}
+
+/* Are the folders around `inside` and `here`, two names of one file, the same? A file can have several names (hard links), and only one of them was used. */
+static int same_folder(const struct view *view, const char *inside, const char *here) {
+  char a[PATH_MAX + 64], b[2 * PATH_MAX];
+  struct statx one, other;
+  snprintf(a, sizeof a, "%s%s", view->root, inside);
+  snprintf(b, sizeof b, "%s", here);
+  strrchr(a, '/')[1] = 0;
+  strrchr(b, '/')[1] = 0;
+  return look_at(a, 0, &one) == 0 && look_at(b, 0, &other) == 0 && same_file(&one, &other);
+}
+
+/* RAW: it leads through a link of `/proc`, and is written down as it is. */
+enum place { LOST = -1, NOWHERE, FOUND, RAW };
+
+/*
+ * Where the file `found` lies in our view, into `to`. `path` is its path in the other view, without links. NOWHERE: it is in a tmpfs or
+ * among the terminals that a program of the run made for itself, so nothing in it is from here. A `/proc` says the same in each view.
+ */
+static enum place outside(const struct view *view, const struct statx *found, const char *path, char *to, size_t size) {
+  const struct mount *mount = mount_of(&view->inner, found->stx_mnt_id);
+  const char *rest = mount == NULL ? NULL : below(path, mount->at);
+  to[0] = 0;
+  if (rest == NULL) return LOST;
+  char whole[2 * PATH_MAX], place[2 * PATH_MAX], worktree[PATH_MAX];
+  if (getcwd(worktree, sizeof worktree) == NULL) worktree[0] = 0;
+  snprintf(whole, sizeof whole, "%s%s", strcmp(mount->root, "/") == 0 ? "" : mount->root, rest);
+  if (strcmp(mount->type, "proc") == 0) return (size_t)snprintf(to, size, "/proc%s", whole) < size ? FOUND : LOST;
+  int known = 0, best = 0;
+  for (size_t i = 0; i < view->outer.count; i++) {
+    const struct mount *ours = &view->outer.rows[i];
+    if (strcmp(ours->device, mount->device) != 0) continue;
+    known = 1;
+    const char *part = below(whole, ours->root);
+    struct statx here;
+    if (part == NULL || (size_t)snprintf(place, sizeof place, "%s%s", part[0] != 0 && strcmp(ours->at, "/") == 0 ? "" : ours->at, part) >= size) continue;
+    if (look_at(place, AT_SYMLINK_NOFOLLOW, &here) != 0 || !same_file(&here, found)) continue;
+    if (!S_ISDIR(found->stx_mode) && found->stx_nlink > 1 && rest[0] != 0 && !same_folder(view, path, place)) continue;
+    /* Of several places the one in the worktree, else the first by name: the order of the mounts is no input. */
+    int rank = worktree[0] != 0 && below(place, worktree) != NULL ? 2 : 1;
+    if (rank > best || (rank == best && strcmp(place, to) < 0)) {
+      snprintf(to, size, "%.*s", (int)size - 1, place);
+      best = rank;
+    }
+  }
+  if (best > 0) return FOUND;
+  return !known && (strcmp(mount->type, "tmpfs") == 0 || strcmp(mount->type, "devpts") == 0) ? NOWHERE : LOST;
+}
+
+/* Where the open file or the folder `name` (`/proc/<tid>/fd/<n>`, `/proc/<tid>/exe`) lies in our view; `path` is what its link says. */
+static enum place opened(pid_t tid, const char *name, const char *path, char *to, size_t size) {
+  struct statx found;
+  struct view view;
+  to[0] = 0;
+  if (look_at(name, 0, &found) != 0) return LOST;
+  open_view(&view, tid);
+  enum place place = outside(&view, &found, path, to, size);
+  close_view(&view);
+  if (place != LOST) return place;
+  /* A file without a name: its last one was seen when it was made or removed. */
+  if (S_ISREG(found.stx_mode) && found.stx_nlink == 0) return NOWHERE;
+  /* A `/proc` that is still open, and mounted nowhere any more. */
+  if (is_proc(name)) return (size_t)snprintf(to, size, "%s%s", below(path, "/proc") == NULL ? "/proc" : "", path) < size ? FOUND : LOST;
+  return LOST;
+}
+
+/* Does the kernel find the same as `walk`? It is asked with the root of the thread as the root of every link. */
+static int agrees(const struct view *view, const char *top, const char *path, int there, const struct statx *found) {
+  struct open_how how = {.flags = O_PATH | O_CLOEXEC, .resolve = RESOLVE_IN_ROOT};
+  char name[PATH_MAX + 64];
+  snprintf(name, sizeof name, "%s%s", view->root, top);
+  int root = open(name, O_PATH | O_CLOEXEC);
+  if (root < 0) return 0;
+  int file = (int)syscall(SYS_openat2, root, path, &how, sizeof how);
+  int error = errno;
+  close(root);
+  if (file < 0) return !there && (error == ENOENT || error == ENOTDIR);
+  struct statx kernel;
+  int same = there && statx(file, "", AT_EMPTY_PATH, STATX_BASIC_STATS | STATX_MNT_ID, &kernel) == 0 && same_place(&kernel, found);
+  close(file);
+  return same;
+}
+
+/*
+ * `path` of a thread with another view, link by link, and never by the kernel: it would follow an absolute link from our root. `to` is
+ * its place in our view with the links in its folders followed; `end` where the whole of it leads, empty when that is the same place;
+ * `real` that end in its own view, empty when nothing is there. Each other link on the way is written down. What does not exist has
+ * the place of the last folder that does, and the rest as it is written. `top` is the root of the path, empty for that of the thread.
+ */
+static enum place walk(pid_t tid, const char *top, const char *path, char *to, size_t size, char *end, char *real) {
+  struct view view;
+  size_t floor = strcmp(top, "/") == 0 ? 0 : strlen(top);
+  char at[PATH_MAX] = "", rest[2 * PATH_MAX], next[2 * PATH_MAX] = "", full[PATH_MAX + 64], place[PATH_MAX + 64];
+  struct statx found;
+  enum place answer = LOST;
+  int links = 0, over = 0, is_link = 0;
+  to[0] = end[0] = real[0] = 0;
+  open_view(&view, tid);
+  snprintf(at, sizeof at, "%.*s", (int)floor, top);
+  snprintf(rest, sizeof rest, "%s", path);
+  for (;;) {
+    char *name = rest + strspn(rest, "/");
+    size_t length = strcspn(name, "/"), before = strlen(at);
+    if (length == 0) break;
+    char *after = name + length;
+    int last = after[strspn(after, "/")] == 0;
+    if (strncmp(name, "..", length) == 0) {
+      /* `.` stays, and `..` goes up, from the root to the root. */
+      if (length == 2 && before > floor) *strrchr(at, '/') = 0;
+      memmove(rest, after, strlen(after) + 1);
+      continue;
+    }
+    if (before + length + 2 > sizeof at) goto done;
+    snprintf(at + before, sizeof at - before, "/%.*s", (int)length, name);
+    snprintf(full, sizeof full, "%s%s", view.root, at);
+    if (look_at(full, AT_SYMLINK_NOFOLLOW, &found) != 0) {
+      if (errno != ENOENT && errno != ENOTDIR) goto done;
+      at[before] = 0;
+      snprintf(next, sizeof next, "/%s", name);
+      over = 1;
+      break;
+    }
+    if (!S_ISLNK(found.stx_mode)) {
+      memmove(rest, after, strlen(after) + 1);
+      continue;
+    }
+    enum place here = outside(&view, &found, at, place, sizeof place);
+    if (here == LOST) goto done;
+    const struct mount *mount = mount_of(&view.inner, found.stx_mnt_id);
+    if (strcmp(mount->type, "proc") == 0) {
+      /* `/proc/self` is another process here, so what is behind the link stays as it is written. Then nothing may be mounted at a process. */
+      for (size_t i = 0; i < view.inner.count; i++) {
+        const char *part = below(view.inner.rows[i].at, mount->at);
+        if (part != NULL && part[0] == '/' && part[1] >= '0' && part[1] <= '9') goto done;
+      }
+      char *result = is_link ? end : to;
+      if ((size_t)snprintf(result, PATH_MAX, "%s%s", place, after) >= PATH_MAX) goto done;
+      snprintf(real, PATH_MAX, "%s%s", at, after);
+      answer = RAW;
+      goto done;
+    }
+    /* The link that the path itself names has its place in `to`; one in a file system of the run has none. */
+    if (last && !is_link) {
+      is_link = 1;
+      snprintf(to, size, "%s", place);
+    } else if (here == FOUND) put('s', 0, place, "");
+    char target[PATH_MAX];
+    ssize_t got = readlink(full, target, sizeof target - 1);
+    if (got <= 0) goto done;
+    if (++links > 40) {
+      /* The kernel gives up as well: nothing is there. */
+      answer = to[0] == 0 ? NOWHERE : FOUND;
+      goto done;
+    }
+    target[got] = 0;
+    if ((size_t)snprintf(next, sizeof next, "%s%s", target, after) >= sizeof next) goto done;
+    snprintf(rest, sizeof rest, "%s", next);
+    at[target[0] == '/' ? floor : before] = 0;
+  }
+  snprintf(full, sizeof full, "%s%s", view.root, at[0] == 0 ? "/" : at);
+  if (look_at(full, AT_SYMLINK_NOFOLLOW, &found) != 0) goto done;
+  enum place here = outside(&view, &found, at[0] == 0 ? "/" : at, place, sizeof place);
+  if (here == LOST || !agrees(&view, top, path, !over, &found)) goto done;
+  if (!over) snprintf(real, PATH_MAX, "%s", at[0] == 0 ? "/" : at);
+  if (here == FOUND && (size_t)snprintf(is_link ? end : to, PATH_MAX, "%s%s", over && strcmp(place, "/") == 0 ? "" : place, over ? next : "") >= PATH_MAX) goto done;
+  answer = to[0] == 0 && end[0] == 0 ? NOWHERE : FOUND;
+done:
+  if (answer == LOST) to[0] = end[0] = real[0] = 0;
+  close_view(&view);
+  return answer;
+}
+
+static void lost(const char *path) { put('v', 0, path[0] == 0 ? "?" : path, "lost"); }
+
+/*
+ * As `absolute`, in the view of the thread. LOST when the folder that the path starts from is not at its name. NOWHERE: the thread has a
+ * `/proc` open that is mounted nowhere any more, and `to` is ready to be written down.
+ */
+static enum place absolute_there(pid_t tid, const uint64_t *args, int dir, int path, char *to, size_t size) {
+  absolute(tid, args, dir, path, to, size);
+  if (path < 0 || to[0] == 0) return FOUND;
+  char text[2] = "", name[64], full[PATH_MAX + 64], base[PATH_MAX];
+  if (copy(tid, args[path], text, 1) == 1 && text[0] == '/') return FOUND;
+  if (dir < 0 || (int)args[dir] == AT_FDCWD) snprintf(name, sizeof name, "/proc/%d/cwd", tid);
+  else snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)args[dir]);
+  ssize_t length = readlink(name, base, sizeof base - 1);
+  /* No open folder: the call fails, whatever is there. */
+  if (length <= 0) {
+    to[0] = 0;
+    return FOUND;
+  }
+  base[length] = 0;
+  struct statx open, there;
+  snprintf(full, sizeof full, "/proc/%d/root%s", tid, base);
+  if (look_at(name, 0, &open) != 0) return LOST;
+  if (look_at(full, AT_SYMLINK_NOFOLLOW, &there) == 0 && same_place(&open, &there)) return FOUND;
+  if (!is_proc(name) || strstr(to, "/cwd/") != NULL || strstr(to, "/root/") != NULL || strstr(to, "/fd/") != NULL) return LOST;
+  char whole[PATH_MAX + 64];
+  snprintf(whole, sizeof whole, "%s%s", below(to, "/proc") == NULL ? "/proc" : "", to);
+  snprintf(to, size, "%s", whole);
+  return NOWHERE;
+}
+
+/* A path of a thread with another view, in place, as `resolve`. */
+static enum place resolve_there(pid_t tid, const char *top, char *path, char *end, char *real) {
+  char to[PATH_MAX + 64], leads[PATH_MAX];
+  end[0] = real[0] = 0;
+  if (path[0] == 0) return NOWHERE;
+  enum place place = walk(tid, top, path, to, sizeof to, leads, real);
+  if (place == LOST) {
+    lost(path);
+    path[0] = 0;
+    return LOST;
+  }
+  snprintf(path, PATH_MAX + 64, "%s", to);
+  snprintf(end, PATH_MAX, "%s", leads);
+  return place;
+}
+
+/* A record whose first place can be missing: a link in a file system of the run that leads out of it. */
+static void put_there(char operation, int error, const char *path, const char *end) {
+  if (path[0] == 0) put(operation, error, end, "");
+  else put(operation, error, path, end);
+}
+
+/*
+ * The kernel opens the interpreter of a script and the loader of a program itself, without a call. `file` is where this process can read
+ * the program that starts. False when the kernel needs another program for it, which it does not name (`binfmt_misc`).
+ */
+static int started(pid_t tid, const char *file, int elsewhere, int depth) {
+  char head[512] = "", next[PATH_MAX] = "";
+  int input = open(file, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+  if (input < 0) return 0;
+  ssize_t got = pread(input, head, sizeof head - 1, 0);
+  int known = 0;
+  if (got > 2 && head[0] == '#' && head[1] == '!') {
+    char *start = head + 2 + strspn(head + 2, " \t");
+    snprintf(next, sizeof next, "%.*s", (int)strcspn(start, " \t\n"), start);
+    known = 1;
+  } else if (got >= (ssize_t)sizeof(Elf64_Ehdr) && memcmp(head, ELFMAG, SELFMAG) == 0 && head[EI_CLASS] == ELFCLASS64) {
+    Elf64_Ehdr elf;
+    memcpy(&elf, head, sizeof elf);
+    known = elf.e_machine == EM_X86_64;
+    for (int i = 0; i < elf.e_phnum; i++) {
+      Elf64_Phdr part;
+      if (pread(input, &part, sizeof part, elf.e_phoff + (uint64_t)i * elf.e_phentsize) != sizeof part) break;
+      if (part.p_type != PT_INTERP) continue;
+      if (part.p_filesz >= sizeof next || (got = pread(input, next, part.p_filesz, part.p_offset)) < 0) known = 0;
+      else next[got] = 0;
+    }
+  }
+  close(input);
+  if (!known || next[0] == 0) return known;
+  char whole[PATH_MAX + 64], end[PATH_MAX], real[PATH_MAX], base[PATH_MAX], there[PATH_MAX + 64];
+  if (next[0] == '/') snprintf(whole, sizeof whole, "%s", next);
+  else {
+    link_target(base, sizeof base, "/proc/%d/cwd", tid, 0);
+    if ((size_t)snprintf(whole, sizeof whole, "%s/%s", base, next) >= PATH_MAX) return 0;
+  }
+  if (elsewhere) {
+    if (resolve_there(tid, "", whole, end, real) == LOST) return 1;
+    if (real[0] == 0) there[0] = 0;
+    else snprintf(there, sizeof there, "/proc/%d/root%s", tid, real);
+  } else {
+    struct statx found;
+    resolve(whole, end);
+    snprintf(there, sizeof there, "%s", look_at(whole, 0, &found) == 0 ? whole : "");
+  }
+  put_there('x', there[0] == 0 ? ENOENT : 0, whole, end);
+  return there[0] == 0 || depth >= 5 || started(tid, there, elsewhere, depth + 1);
+}
+
+/* A local socket by its place in our view. One in a tmpfs of the run is the run's own. */
+static void peer_there(pid_t tid, const uint64_t *args, int at, char *path, size_t size) {
+  char place[PATH_MAX + 64], end[PATH_MAX], real[PATH_MAX], first = 0;
+  struct iovec local = {&first, 1}, remote = {(void *)(args[at] + offsetof(struct sockaddr_un, sun_path)), 1};
+  /* A name of no file begins with a zero. */
+  if (strncmp(path, "unix:", 5) != 0 || process_vm_readv(tid, &local, 1, &remote, 1, 0) != 1 || first == 0) return;
+  snprintf(place, sizeof place, "%s", path + 5);
+  path[0] = 0;
+  if (place[0] != '/') {
+    lost(place);
+    return;
+  }
+  if (resolve_there(tid, "", place, end, real) == LOST) return;
+  const char *found = end[0] != 0 ? end : place;
+  if (found[0] != 0) snprintf(path, size, "unix:%s", found);
+}
+
+/* An `openat2` whose open folder is the root of its path. */
+static void enter_in_root(pid_t tid, struct thread *t, const uint64_t *args) {
+  char name[64], full[PATH_MAX + 64], text[PATH_MAX] = "";
+  struct statx open, there;
+  if ((int)args[0] == AT_FDCWD) snprintf(name, sizeof name, "/proc/%d/cwd", tid);
+  else snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)args[0]);
+  t->path[0] = 0;
+  if (args[1] == 0 || copy(tid, args[1], text, sizeof text) <= 0 || look_at(name, 0, &open) != 0) return;
+  text[sizeof text - 1] = 0;
+  link_target(t->top, sizeof t->top, name[strlen(name) - 1] == 'd' ? "/proc/%d/cwd" : "/proc/%d/fd/%d", tid, (int)args[0]);
+  snprintf(full, sizeof full, "/proc/%d/root%s", tid, t->top);
+  if (look_at(full, AT_SYMLINK_NOFOLLOW, &there) == 0 && same_place(&open, &there)) snprintf(t->path, sizeof t->path, "/%s", text);
+  else lost(text);
+}
+
+/* The paths of a call of a thread with another view: found now when the call changes what is there, else after it (`leave`). */
+static void enter_there(pid_t tid, struct thread *t, const uint64_t *args) {
+  char end[PATH_MAX], real[PATH_MAX], text[PATH_MAX + 64], file[PATH_MAX + 64];
+  char kind = t->call->kind;
+  t->path[0] = 0;
+  if (kind == 'v') {
+    /* Its mounts are its own, and each look of it finds them. But a view that another program made is unknown. */
+    if (t->call->number == SYS_setns && (args[1] == 0 || args[1] & CLONE_NEWNS)) lost("/");
+    if (t->call->number != SYS_mount || !(args[3] & (MS_BIND | MS_MOVE))) return;
+    enum place source = absolute_there(tid, args, -1, 0, text, sizeof text);
+    if (source == LOST) lost(text);
+    else if (resolve_there(tid, "", text, end, real) != LOST) put_there('s', 0, text, end);
+    return;
+  }
+  for (int second = 0; second <= (t->call->path2 >= 0); second++) {
+    char *path = second ? t->second : t->path;
+    enum place start = absolute_there(tid, args, second ? t->call->dir2 : t->call->dir, second ? t->call->path2 : t->call->path, path, sizeof t->path);
+    if (start == LOST) {
+      lost(path);
+      path[0] = 0;
+    }
+    if (start == NOWHERE) t->ready = 1;
+    if (start != FOUND || (!second && strchr("dmux", kind) == NULL)) continue;
+    enum place found = resolve_there(tid, "", path, end, real);
+    if (kind != 'x' || found == LOST) continue;
+    if (path[0] == 0 && end[0] == 0 && real[0] == 0 && t->call->dir >= 0) snprintf(file, sizeof file, "/proc/%d/fd/%d", tid, (int)args[t->call->dir]);
+    else snprintf(file, sizeof file, "/proc/%d/root%s", tid, real);
+    put_there('x', real[0] == 0 ? ENOENT : 0, path, end);
+    if (real[0] != 0 || t->call->dir >= 0) t->format = !started(tid, file, 1, 0);
+  }
+  /* One of the two is in a file system of the run: the other one is only looked at. */
+  if (t->call->path2 >= 0 && t->path[0] == 0) put('s', 0, t->second, "");
+}
+
+/* The same for a thread that sees what this process sees. */
+static void enter_here(pid_t tid, struct thread *t, const uint64_t *args) {
+  for (int second = 0; second <= (t->call->path2 >= 0); second++) {
+    int dir = second ? t->call->dir2 : t->call->dir;
+    char name[64];
+    if (dir < 0 || (int)args[dir] == AT_FDCWD) snprintf(name, sizeof name, "/proc/%d/cwd", tid);
+    else snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)args[dir]);
+    if (foreign(name)) lost(name);
+  }
+  absolute(tid, args, t->call->dir, t->call->path, t->path, sizeof t->path);
+  /* These change what is at the path, so it is found before they run. */
+  char end[PATH_MAX];
+  if (strchr("dmux", t->call->kind) != NULL) resolve(t->path, end);
+  if (t->call->path2 >= 0) {
+    absolute(tid, args, t->call->dir2, t->call->path2, t->second, sizeof t->second);
+    resolve(t->second, end);
+  }
+  /* A program that starts replaces its thread: the exit of the call may be reported for another one. */
+  if (t->call->kind == 'x') {
+    /* A search along PATH tries places where nothing is. */
+    struct stat there;
+    int none = lstat(t->path, &there) != 0 && errno == ENOENT;
+    put('x', none ? ENOENT : 0, t->path, end);
+    /* Without a path it is an open file (AT_EMPTY_PATH). */
+    char file[64];
+    if (t->path[0] == 0 && t->call->dir >= 0) snprintf(file, sizeof file, "/proc/%d/fd/%d", tid, (int)args[t->call->dir]);
+    if (t->path[0] == 0 ? t->call->dir >= 0 : !none) t->format = !started(tid, t->path[0] == 0 ? file : t->path, 0, 0);
+  }
+}
+
 static void enter(pid_t tid, const struct user_regs_struct *regs) {
   struct thread *t = thread_of(tid);
   t->call = NULL;
@@ -357,34 +863,30 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
     snprintf(t->path, sizeof t->path, "%s", t->call->number != SYS_mq_open && (int)args[0] == IPC_PRIVATE ? "" : "shared:");
     return;
   }
+  if (t->call->kind == 'v') views = 1;
+  t->elsewhere = !shares_view(tid);
   if (t->call->kind == 'n') {
     peer(tid, args, t->call->path, t->path, sizeof t->path);
+    if (t->elsewhere) peer_there(tid, args, t->call->path, t->path, sizeof t->path);
     return;
   }
-  absolute(tid, args, t->call->dir, t->call->path, t->path, sizeof t->path);
-  /* These change what is at the path, so it is found before they run. */
-  char end[PATH_MAX];
-  if (strchr("dmux", t->call->kind) != NULL) resolve(t->path, end);
-  if (t->call->path2 >= 0) {
-    absolute(tid, args, t->call->dir2, t->call->path2, t->second, sizeof t->second);
-    resolve(t->second, end);
+  t->ready = t->format = 0;
+  t->top[0] = 0;
+  struct open_how how = {0};
+  if (t->call->number == SYS_openat2) {
+    struct iovec local = {&how, sizeof how}, remote = {(void *)args[2], sizeof how};
+    /* Unread, it is a read: the kind that counts most. */
+    if (process_vm_readv(tid, &local, 1, &remote, 1, 0) < (ssize_t)sizeof how) how = (struct open_how){.flags = O_RDONLY};
   }
+  /* The kernel takes the open folder as the root of the path, as `walk` can. */
+  if (how.resolve & RESOLVE_IN_ROOT) t->elsewhere = 1;
+  if (how.resolve & RESOLVE_IN_ROOT) enter_in_root(tid, t, args);
+  else if (t->elsewhere) enter_there(tid, t, args);
+  else enter_here(tid, t, args);
   if (t->call->number == SYS_open) t->flags = args[1];
   if (t->call->number == SYS_openat) t->flags = args[2];
   if (t->call->number == SYS_creat) t->flags = O_CREAT | O_WRONLY | O_TRUNC;
-  if (t->call->number == SYS_openat2) {
-    struct open_how how = {0};
-    struct iovec local = {&how, sizeof how}, remote = {(void *)args[2], sizeof how};
-    /* Unread, it is a read: the kind that counts most. */
-    if (process_vm_readv(tid, &local, 1, &remote, 1, 0) < (ssize_t)sizeof how.flags) how.flags = O_RDONLY;
-    t->flags = how.flags;
-  }
-  /* A program that starts replaces its thread: the exit of the call may be reported for another one. */
-  if (t->call->kind == 'x') {
-    /* A search along PATH tries places where nothing is. */
-    struct stat there;
-    put('x', lstat(t->path, &there) != 0 && errno == ENOENT ? ENOENT : 0, t->path, end);
-  }
+  if (t->call->number == SYS_openat2) t->flags = how.flags;
 }
 
 /*
@@ -400,9 +902,56 @@ static int asks_only_the_kind(pid_t tid) {
                                         "/usr/bin/gnurm", "/usr/bin/gnuchown", "/usr/bin/gnuchgrp"};
   char program[PATH_MAX];
   link_target(program, sizeof program, "/proc/%d/exe", tid, 0);
+  if (!shares_view(tid)) {
+    /* Another program can be mounted there. */
+    char name[64], place[PATH_MAX];
+    snprintf(name, sizeof name, "/proc/%d/exe", tid);
+    if (opened(tid, name, program, place, sizeof place) != FOUND) return 0;
+    snprintf(program, sizeof program, "%s", place);
+  }
   for (size_t i = 0; i < sizeof WALKERS / sizeof *WALKERS; i++)
     if (strcmp(program, WALKERS[i]) == 0) return 1;
   return 0;
+}
+
+/* The kind of a successful open. */
+static char kind_of(uint64_t flags) { return (flags & O_CREAT && flags & O_EXCL) || flags & O_TRUNC || (flags & O_TMPFILE) == O_TMPFILE ? 'w' : 'r'; }
+
+/* As `leave`, for a thread with another view. No name of its view may reach the log untranslated. */
+static void leave_there(pid_t tid, struct thread *t, const struct user_regs_struct *regs, int error) {
+  char inner[PATH_MAX + 64], real[PATH_MAX] = "", place[PATH_MAX], name[64], full[2 * PATH_MAX + 128], kind = t->call->kind;
+  snprintf(inner, sizeof inner, "%s", t->path);
+  if (kind == 'O') kind = error == 0 ? kind_of(t->flags) : 'r';
+  if (t->call->path < 0 && kind != 'v') {
+    snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)regs->rdi);
+    if (inner[0] == '/') {
+      if (opened(tid, name, inner, place, sizeof place) == LOST) lost(inner);
+      snprintf(t->path, sizeof t->path, "%s", place);
+    }
+  } else if (strchr("Osif", t->call->kind) != NULL && !t->ready && inner[0] != 0) {
+    struct statx open, there;
+    enum place found = resolve_there(tid, t->top, t->path, t->second, real);
+    snprintf(full, sizeof full, "/proc/%d/root%s/%s", tid, t->top, inner);
+    /* The call and the walk have to agree on whether something is there. A link that leads nowhere is there for some calls and not for others. */
+    if ((found == FOUND || found == NOWHERE) && (error == ENOENT ? real[0] != 0 : error == 0 && real[0] == 0 && look_at(full, AT_SYMLINK_NOFOLLOW, &there) != 0)) lost(inner);
+    if (t->call->kind == 'O' && error == 0 && found != LOST) {
+      snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)regs->rax);
+      snprintf(full, sizeof full, "/proc/%d/root%s", tid, real);
+      if (look_at(name, 0, &open) != 0) lost(inner);
+      else if ((S_ISREG(open.stx_mode) && open.stx_nlink > 0) || S_ISDIR(open.stx_mode)) {
+        if (found == RAW) {
+          link_target(real, sizeof real, "/proc/%d/fd/%d", tid, (int)regs->rax);
+          if (opened(tid, name, real, t->second, PATH_MAX) == LOST) lost(real);
+        } else if (real[0] == 0 || look_at(full, AT_SYMLINK_NOFOLLOW, &there) != 0 || !same_place(&open, &there)) lost(inner);
+      }
+    }
+  }
+  if (t->call->number == SYS_fstatfs && asks_only_the_kind(tid)) kind = 's';
+  /* How full a tmpfs of the run is depends on the memory of the machine. */
+  if (kind == 'f' && t->path[0] == 0 && t->second[0] == 0) put(kind, error, inner, "");
+  else if (kind == 'm') put(kind, error, t->path, t->second);
+  else put_there(kind, error, t->path, t->second);
+  t->call = NULL;
 }
 
 static void leave(pid_t tid, const struct user_regs_struct *regs) {
@@ -411,6 +960,10 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
   long result = (long)regs->rax;
   int error = result < 0 ? (int)-result : 0;
   char kind = t->call->kind;
+  if (t->elsewhere) {
+    leave_there(tid, t, regs, error);
+    return;
+  }
   if (strchr("Osif", kind) != NULL) resolve(t->path, t->second);
   if (t->call->number == SYS_fstatfs && asks_only_the_kind(tid)) kind = 's';
   if (kind == 'O') {
@@ -418,11 +971,12 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
     else {
       char real[PATH_MAX];
       link_target(real, sizeof real, "/proc/%d/fd/%d", tid, (int)result);
-      if ((t->flags & O_CREAT && t->flags & O_EXCL) || t->flags & O_TRUNC || (t->flags & O_TMPFILE) == O_TMPFILE) kind = 'w';
-      else kind = 'r';
+      kind = kind_of(t->flags);
       if (real[0] == '/') snprintf(t->second, sizeof t->second, "%s", strcmp(real, t->path) == 0 ? "" : real);
     }
   }
+  /* A call that names nothing changes the view all the same. */
+  if (kind == 'v' && t->path[0] == 0) snprintf(t->path, sizeof t->path, "/");
   put(kind, error, t->path, t->second);
   t->call = NULL;
 }
@@ -481,6 +1035,12 @@ int main(int argc, char **argv) {
       int stopped = signal_number == SIGSTOP || signal_number == SIGTSTP || signal_number == SIGTTIN || signal_number == SIGTTOU;
       ptrace(stopped ? PTRACE_LISTEN : PTRACE_CONT, tid, 0, 0);
     } else if (event != 0) {
+      unsigned long before = 0;
+      if (event == PTRACE_EVENT_EXEC && ptrace(PTRACE_GETEVENTMSG, tid, 0, &before) == 0) {
+        struct thread *t = thread_of((pid_t)before);
+        if (t->format) put('v', 0, t->path[0] == 0 ? "?" : t->path, "format");
+        t->format = 0;
+      }
       ptrace(PTRACE_CONT, tid, 0, 0);
     } else {
       /* A signal can stop a thread between the entry and the exit of a call: the exit is still wanted. */
