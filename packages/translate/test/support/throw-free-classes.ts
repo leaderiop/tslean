@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { REPO } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
+
+const REPO = resolve(import.meta.dirname, "../../../..")
 
 /** Which classes give their fields no value (T-P6-657): neither the class nor one that it extends has a constructor or an initialiser, so no code
  * decides which values go together. The TSIR does not say it (T-P6-659), so the source is read. */
