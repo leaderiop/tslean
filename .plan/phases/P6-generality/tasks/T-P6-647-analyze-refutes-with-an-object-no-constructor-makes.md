@@ -16,17 +16,17 @@ touches:
   - "packages/front/test/export-names.test.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/src/replay-target.ts"
-  - "packages/smt/test/reify.test.ts"
+  - "packages/smt/test/precision.test.ts"
   - "packages/cli/src/class-objects.ts"
   - "packages/cli/src/pipeline/extract.ts"
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/replay-target.ts"
-  - "packages/cli/src/lean-comparison.ts"
   - "packages/cli/test/analyze-class-objects.test.ts"
   - "packages/cli/test/fixtures/analyze-class-objects/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/010-smt-analyzer.md"
   - "vitest.config.ts"
+  - "fixtures/README.md"
   - "spec/changes/CCR-EL-644.md"
 kpis: [TSL-S8]
 adrs: []
@@ -69,3 +69,6 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 
 ### 2026-12-29T18:35Z · obj-O6 · todo → claimed
 - Claimed with the filing. Branch `tsl/T-P6-647` on b4ac53e24 of T-P6-639; it lands after it. `CCR-EL-644` is reserved.
+
+### 2026-12-29T19:10Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches`: the row for further models stands in `packages/smt/test/precision.test.ts` (it needs a query with more than one model), not in `reify.test.ts`; `fixtures/README.md` gets the row of the fixture; `lean-comparison.ts` is not changed.
