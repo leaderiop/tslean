@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-628]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
   - "packages/front/src/export-names.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/module.ts"
@@ -26,6 +27,7 @@ touches:
   - "packages/cli/test/fixtures/analyze-members/**"
   - "packages/cli/test/drt-blind-spots.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
+  - "tests/mutation-scope.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/009-drt-encoding.md"
   - "spec/components/010-smt-analyzer.md"
@@ -74,3 +76,6 @@ The replay asks Node for the export `f` and runs `g`. It then prints a false "en
 
 ### 2026-12-29T16:56Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the recordings are those of `packages/translate`; the front end's test writes its programs itself, so no fixture and no row in `fixtures/README.md`.
+
+### 2026-12-29T18:00Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`: check-step 67 asks for the new file `export-names.ts` in `front-core` (review of a868d9042a7000864).
