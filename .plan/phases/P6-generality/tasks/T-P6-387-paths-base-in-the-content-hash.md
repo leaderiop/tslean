@@ -16,6 +16,7 @@ touches:
   - "packages/translate/test/recorded-tsir.test.ts"
   - "packages/translate/test/support/recorded-program.ts"
   - "tests/record-tsir.test.ts"
+  - "packages/front/test/program-config.test.ts"
 kpis: []
 adrs: []
 evidence: []
