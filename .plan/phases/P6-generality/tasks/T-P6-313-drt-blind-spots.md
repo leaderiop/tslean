@@ -4,13 +4,17 @@ title: "The differential test never creates aliases, key orders, fractions, -0, 
 phase: P6
 lane: drt
 status: claimed
-owner: obj-O1-rev-401
-claimed_at: 2026-12-28T11:35Z
+owner: obj-O6
+claimed_at: 2026-12-29T05:06Z
 size: L
 priority: critical-path
 depends_on: [T-P6-277]
 human_gate: null
 touches:
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/probe.ts"
+  - "packages/drt/src/effect-gate.ts"
   - "packages/drt/src/compare.ts"
   - "packages/cli/test/drt-blind-spots.test.ts"
   - "packages/drt/test/blind-spots.test.ts"
@@ -79,3 +83,8 @@ The generator creates each of the seven situations, and the gate finds the S fam
 
 ### 2026-12-28T11:39Z · obj-O1-rev-401 · plan amendment
 - Instruction 4 is a task of its own, T-P6-501, by the coordinator's word, and its files leave the `touches`. What is left waits for T-P6-484 and T-P6-448.
+
+### 2026-12-29T05:06Z · obj-O6 · claimed → claimed (handed over by the coordinator's word)
+- obj-O1-rev-401 has other work; T-P6-484, T-P6-448 and T-P6-501, which this waited for, are done. `touches` get back the files of the generator and of the run.
+- Branch `tsl/T-P6-313` on 36fae70a7, the top of gate B's stack (T-P6-496, T-P6-565). T-P6-598 changes other lines of `run.ts` and `compare.ts`; its author knows.
+- Order: aliases, key orders, fractions and -0, an own key that holds `undefined`, class members, callbacks that write. One commit each.
