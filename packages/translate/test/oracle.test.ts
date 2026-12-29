@@ -205,13 +205,12 @@ describe("oracle generation (T-P4-02)", () => {
       ],
     } as unknown as TsirModule
     const reasons = Object.fromEntries(translate([mod], { root: DEFAULT_LEAN_ROOT }).oracle.map((e) => [e.name, e.refused]))
-    expect(reasons.takesNull).toMatch(/null/)
     expect(reasons.takesBigint).toMatch(/bigint/)
     expect(reasons.returnsFn).toMatch(/function value/)
-    expect(reasons.nullable).toMatch(/none is null/)
-    expect(reasons.fine).toBeNull()
+    // `null` and `T | null` have a form (T-P6-632).
+    for (const name of ["takesNull", "nullable", "fine"]) expect(reasons[name], name).toBeNull()
     const text = translate([mod], { root: DEFAULT_LEAN_ROOT }).files[`${DEFAULT_LEAN_ROOT}/Apps/Probe/Oracle.lean`]!
-    expect(text).toContain('.error "no oracle for v:apps/probe.ts#takesNull')
+    expect(text).toContain('.error "no oracle for v:apps/probe.ts#takesBigint')
   })
 
   it("a monomorphized instance's entry names its generic's Node export (`instanceOf`, tsir/0.11, T-P4-17); a default-exported plain function `default` (`defaultExport`, tsir/0.12, T-P4-18); a plain function and a constant their own name", () => {

@@ -221,6 +221,8 @@ const BOUNDED: ReadonlyArray<{ readonly file: string; readonly call: string; rea
     "fc.constantFrom(...NEAR_INSTANTS)",
     'fc.constantFrom("a", "z", ...HIGH_BMP_CHARS, ...ASTRAL_CHARS)',
   ].map((call) => ({ file: "packages/drt/src/arbitrary.ts", call, why: "a constant table of the generator" })),
+  { file: "packages/drt/src/arbitrary.ts", call: "fc.constantFrom(...instants)", why: "the last changes of the clock in one zone, four of them (`CHANGES`)" },
+  { file: "packages/drt/src/arbitrary.ts", call: "fc.oneof({ weight: 2, arbitrary: fc.constant(Number.NaN) }", why: "the spread is a conditional of at most one arm" },
   ...[
     "fc.constantFrom(...pool)",
     "fc.constantFrom(...named)",

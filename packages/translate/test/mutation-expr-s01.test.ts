@@ -176,7 +176,7 @@ describe("null cast to an option type", () => {
   })
 
   it("stays the bare `none` for an opaque payload", () => {
-    expect(body({ expr: cast(option({ k: "opaque" } as TsirType, "null")) }, { types })).toBe(["-- assumeCast a:cast.1", "return none"].join("\n"))
+    expect(body({ expr: cast(option({ k: "opaque", origin: { k: "lib", name: "es/Error" } } as unknown as TsirType, "null")) }, { types })).toBe(["-- assumeCast a:cast.1", "return none"].join("\n"))
   })
 
   it("a non-null assertion of a local unwraps it and adds no ascription", () => {

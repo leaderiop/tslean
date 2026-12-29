@@ -147,7 +147,7 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
   })
 
   it("a thrown null, and an Error with a key of its own, have no word: the model has none for them", () => {
-    expect(() => thrownTest(null, null)).toThrow("not a tsl-value/0 value")
+    expect(() => thrownTest(null, null)).toThrow("a `null` that no type names has no tsl-value/0 encoding")
     expect(() => thrownTest(Object.assign(new Error("a"), { code: 1 }), null)).toThrow(NotOfItsType)
   })
 

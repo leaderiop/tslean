@@ -184,12 +184,13 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
     })
   })
 
+  // An option of an option has no Lean type at all (`TSL-E500`): the front end writes `T | null | undefined` as one option.
   describe("a `Date` and `null` (T-P6-632): encoded where a type names them, refused where a value is thrown and no type does", () => {
     const VALUES: readonly (readonly [string, TsirType, string])[] = [["Date", DATE_VALUE_TYPE, DATE_THROWN], ["null", { k: "null" }, NULL_THROWN], ["T | null", { k: "option", some: NUM, none: "null" }, NULL_THROWN]]
     const REACHED = new Set(["an array's element", "a tuple's component", "an option", "a map's value"])
     for (const [name, type, why] of VALUES) {
       it(name, () => {
-        for (const [position, inside] of [["alone", (t: TsirType) => t] as const, ...HOLDERS.filter(([p]) => REACHED.has(p))]) {
+        for (const [position, inside] of [["alone", (t: TsirType) => t] as const, ...HOLDERS.filter(([p]) => REACHED.has(p) && !(p === "an option" && type.k === "option"))]) {
           const { text: _text, ...got } = verdicts(inside(type))
           expect(got, position).toEqual({ parameter: null, result: null, thrown: why })
           const { text, ...field } = verdicts(arrayOf(HOLDER), [holder([NUM, inside(type)])])

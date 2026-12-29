@@ -354,10 +354,9 @@ describe("the DRT generator refuses what the oracle refuses (T-VAL-06)", () => {
   it("the same holds with every first parameter replaced by a type without a form: equal text, in the oracle table and in the generator", () => {
     const refusals: readonly TsirType[] = [
       { k: "bigint" },
-      { k: "null" },
       // A parameter that is a function itself is drawn (T-P6-610); the next row shows it. Inside a value it has no form.
       { k: "array", elem: { k: "fn", params: [], result: { k: "num" }, throws: null }, readonly: true },
-      { k: "option", some: { k: "num" }, none: "null" },
+      { k: "option", some: { k: "bigint" }, none: "null" },
       { k: "array", elem: { k: "bigint" }, readonly: true },
       { k: "tuple", elems: [{ k: "num" }, { k: "fn", params: [], result: { k: "num" }, throws: null }], readonly: true },
     ]

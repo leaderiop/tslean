@@ -170,7 +170,7 @@ function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: Typ
 const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, "pkg:effect/Result#Result", "pkg:effect/Option#Option"])
 
 /** Does `type` mention an Effect adapter type anywhere in it (an element, a component, a map's key or value, a library
- * type argument, a function's parameter, result or thrown type)? The positions are those of `mentionsDate`, and
+ * type argument, a function's parameter, result or thrown type)? The positions are those of `someType`, and
  * references are not followed. Such a value is no `TslValue`, so it has no tsl-value/0 codec (T-P5-03b: the DRT oracle
  * and the record codecs refuse it, as `unknown` and `RegExp`). */
 export const mentionsEffect = (type: TsirType): boolean => someType(type, (part) => part.k === "lib" && EFFECT_ADAPTER_MODELS.has(part.model))
