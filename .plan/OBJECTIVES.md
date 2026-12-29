@@ -55,6 +55,7 @@ Cases:
 - T-P6-468 — One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`
 - T-P6-533 — A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted (after T-P6-490)
 - T-P6-560 — a cast, a type predicate or an `any` hands a kept constant to code that writes it (false on main; before everything else)
+- T-P6-618 — A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place
 - T-P6-539 — `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it (after T-P6-522)
 - T-P6-545 — A source that comes in through a project reference is checked by nobody: `const n: number = "x" as string` in it is extracted (after T-P6-542)
 - T-P6-548 — One file reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node, so a write through the other path is missed (after T-P6-545)
