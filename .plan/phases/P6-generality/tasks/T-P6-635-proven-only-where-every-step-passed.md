@@ -47,6 +47,7 @@ touches:
   - "spec/components/004-source-maps.md"
   - "spec/components/013-tsl-report.md"
   - "vitest.config.ts"
+  - "tests/source-rows-guard.test.ts"
 kpis: []
 adrs: []
 ccr: CCR-EL-635
