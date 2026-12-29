@@ -9,6 +9,7 @@ import { builtInWrites } from "../src/lower/changed-built-in.ts"
 import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE, nodeGlobal } from "../src/lower/node-globals.ts"
 import { withProject } from "../src/project.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-533 (EL-COMP-005 §2.1): Node loads modules with the classes of its global object, so a program that writes to one of them can get other
  * code than was read. Every row that is refused for the state runs in Node: `read` gives 2 there. */
@@ -38,10 +39,10 @@ type Lib = "DOM" | "node" | "declared"
 function project(files: Readonly<Record<string, string>>, lib: Lib = "DOM"): string {
   const root = mkdtempSync(join(tmpdir(), "tslean-changed-node-globals-"))
   scratch.push(root)
-  const compilerOptions = { target: "ESNext", lib: lib === "DOM" ? ["ESNext", "DOM"] : ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "force", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }
+  const compilerOptions = { target: "ESNext", lib: lib === "DOM" ? ["ESNext", "DOM"] : ["ESNext"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "force", noEmit: true, allowImportingTsExtensions: true, types: [] }
   const global = lib === "DOM" ? "" : `declare global {${CLASSES.replaceAll("export class", "class")}\n  const console: { log(...x: unknown[]): void }; const fetch: (u: string) => Promise<unknown>\n}\nexport {}\n`
   const more = lib === "node" ? { "node_modules/@types/node/index.d.ts": global, "node_modules/@types/node/package.json": '{ "name": "@types/node", "version": "1.0.0" }' } : { "own.d.ts": global }
-  for (const [name, text] of Object.entries({ "a.ts": A, "types.d.ts": TYPES, ...more, ...files, "tsconfig.json": JSON.stringify({ compilerOptions: { ...compilerOptions, types: lib === "node" ? ["node"] : [] }, include: ["*.ts"] }) })) {
+  for (const [name, text] of Object.entries({ "a.ts": A, "types.d.ts": TYPES, ...more, ...files, "tsconfig.json": programConfig({ compilerOptions: { ...compilerOptions, types: lib === "node" ? ["node"] : [] }, include: ["*.ts"] }) })) {
     mkdirSync(dirname(join(root, name)), { recursive: true })
     writeFileSync(join(root, name), text)
   }
