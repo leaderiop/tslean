@@ -1262,12 +1262,19 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
   }
   const userStore = (): string | null => (deps.store !== undefined ? deps.store : deps.toolchain === undefined ? storeFolder() : null)
   const store = usedStore(userStore)
+  let said = false
   if (store !== null) {
     const found = settleKeptLibrary(store)
-    if ("problem" in found) console.error(`verify: nothing is taken from earlier builds and nothing is kept: ${found.problem}`)
+    if ("problem" in found) {
+      console.error(`verify: nothing is taken from earlier builds and nothing is kept: ${found.problem}`)
+      said = true
+    }
+  } else if (deps.store === undefined && deps.toolchain === undefined && usedStore(() => "") !== null) {
+    console.error("verify: nothing is kept for the next run: ~/.cache/ts-lean/builds cannot be made, or it or a folder on the way to it is a link or can be written by others")
   }
   try {
     const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild, disturbed: kept.disturbed, store, userStore, onInterrupt: guard.onInterrupt })
+    if (evidence.unkept !== null && !said) console.error(`verify: ${evidence.unkept}`)
     // A run that gave them up itself has looked before that, and what it says rests on its own packages by name.
     const disturbed = evidence.proofBuild?.wall === false ? null : kept.disturbed()
     if (disturbed !== null) {

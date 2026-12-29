@@ -45,6 +45,8 @@ export interface VerifyEvidence {
   readonly introspection: Introspection | IntrospectionFailure | null
   /** How the packages of others were built: their names, and whether behind a wall (`wall.ts`). `null`: none was. */
   readonly proofBuild: { readonly wall: boolean; readonly packages: readonly string[] } | null
+  /** Why builds of this run do not stay for the next one, as a sentence, or `null` when all do or there is no store. */
+  readonly unkept: string | null
   /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
   readonly refused: boolean
 }
@@ -114,6 +116,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   const { foreign } = target
   let wall: Wall | null = null
   let proofBuild: VerifyEvidence["proofBuild"] = null
+  let nothingKept: string | null = null
   /** What builds behind the wall; `undefined` until a wall was looked for, `null` where there is none. */
   let builds: WalledBuilds | null | undefined
   const closeBuilds = (): void => {
@@ -184,11 +187,14 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         if ("start" in offered) {
           wall = offered
           const store = deps.store == null ? null : buildStore(deps.store)
-          builds = walledBuilds({ wall, repository, store, release: store === null ? null : toolchain.releaseOf?.(repository) ?? null, run: (dir, targets, behind) => toolchain.buildAsync!(dir, targets, { ...(signal === undefined ? {} : { signal }), behind }) })
+          const release = store === null ? null : toolchain.releaseOf?.(repository) ?? null
+          if (deps.store != null && store === null) nothingKept = "another run with --trust-proof-build is at work"
+          else if (store !== null && release === null) nothingKept = "this Lean is no release as elan installs it"
+          builds = walledBuilds({ wall, repository, store, release, run: (dir, targets, behind) => toolchain.buildAsync!(dir, targets, { ...(signal === undefined ? {} : { signal }), behind }) })
         } else if (foreign !== null && deps.trustProofBuild !== true) {
           const why = `the proof library ${target.proofs!} runs its code while it is built, and nothing here can shut that code off: ${offered.reason}. Nothing was built. Run verify on Linux with bubblewrap (the program bwrap), or, if you know that code, with --trust-proof-build: what is proven then rests on it`
           return step("build", "fail", "the proofs were not built: there is no wall for their code", [{ message: why, lean: null, theorem: null, ts: [] }])
-        }
+        } else if (deps.store != null) nothingKept = `there is no wall: ${offered.reason}`
       }
       const problem = target.prepare()
       if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
@@ -388,6 +394,9 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     moduleBuilds: modulesBuilt,
     introspection,
     proofBuild,
+    unkept: nothingKept !== null
+      ? `nothing is kept for the next run: ${nothingKept}`
+      : builds == null || builds.unkept.size === 0 ? null : `not kept for the next run: ${[...builds.unkept].map(([name, why]) => `${name} (${why})`).join(", ")}`,
     refused: steps[0].value === null && translation === null,
   }
 }

@@ -90,7 +90,8 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
 - What was built behind the wall stays in `~/.cache/ts-lean/builds` (1 GiB at most). A
   later run with the same sources, the same Lean and the same repository takes it from
   there instead of building it again. You can delete the folder at any time, and with
-  `TSL_BUILD_STORE=off` nothing is taken from there or kept. Library code
+  `TSL_BUILD_STORE=off` nothing is taken from there or kept. When something else
+  keeps a build from staying, `verify` says so with the reason in one line on standard error. Library code
   that asks for the time, a random number or something of the system while it is built
   is not asked again then.
 - Where the wall cannot be made, `verify` says why and builds nothing. This is so

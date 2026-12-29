@@ -44,6 +44,8 @@ export interface WalledBuilds {
   build(plan: PackageBuild, targets?: readonly string[]): Promise<LeanRun>
   /** Whether builds stay for the next run. */
   readonly keeps: boolean
+  /** The packages that were built and do not stay, by their names, each with the reason. */
+  readonly unkept: ReadonlyMap<string, string>
   close(): void
 }
 
@@ -76,6 +78,7 @@ export function walledBuilds({ wall, repository, store, release, run }: {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), "tsl-build-")))
   const copies = new Map<string, Copy>()
   const home = { dir: realpathSync(repository), lakefile: readLakefile(repository) }
+  const unkept = new Map<string, string>()
   const ours = new Map<string, { readonly at: string; readonly files: readonly Listed[] }>()
 
   /** The modules of the repository with their compiled files, and nothing else of it. */
@@ -170,7 +173,10 @@ export function walledBuilds({ wall, repository, store, release, run }: {
       })))
       const belongs = ownFile(modules)
       // Only what began with an empty folder is kept: what lies there is then made of what the key says, and of nothing older.
-      const key = !first || store === null || release === null || seen.some((each) => each.built === null) ? null : buildKey({
+      const why = !first
+        ? "it was built in several steps"
+        : seen.some((each) => each.built === null) ? "a package that it needs left something else than files" : null
+      const key = store === null || release === null || why !== null ? null : buildKey({
         lean: release,
         wall: wall.rules,
         command: [copy.place, ...Object.entries(LAKE_ENV).map(([name, value]) => `${name}=${value}`), "lake", "build", ...targets],
@@ -198,10 +204,12 @@ export function walledBuilds({ wall, repository, store, release, run }: {
         mkdirSync(build, { recursive: true })
       }
       const result = await lake(true)
-      if (key !== null && result.exit === 0) store!.put(key, build, belongs)
+      const reason = result.exit !== 0 || store === null || release === null ? null : key === null ? why : store.put(key, build, belongs)
+      if (reason !== null) unkept.set(copy.name, reason)
       return done(result)
     },
     keeps: store !== null && release !== null,
+    unkept,
     // A Lake that was just killed can still let go of files there.
     close: () => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
   }

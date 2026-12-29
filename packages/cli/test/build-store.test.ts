@@ -134,7 +134,7 @@ describe("the store of built packages", () => {
   it("an entry with a file of a module that the package does not have is neither written nor used", () => {
     const { kept, entries } = store()
     for (const path of ["lib/lean/TsLean/Num.olean", "lib/lean/P/B.olean", "lib/lean/P.lean/x", "lib/P.olean", "P.olean", "bin/P"]) {
-      kept.put(KEY, built({ ...BUILD, [path]: "x" }), belongs)
+      expect(kept.put(KEY, built({ ...BUILD, [path]: "x" }), belongs)).toBe(`${path} is a file of no module of the package`)
       expect(readdirSync(entries), path).toEqual([])
     }
     kept.put(KEY, built(), belongs)
@@ -190,7 +190,7 @@ describe("the store of built packages", () => {
     expect(kept.take(key("1"), target(), belongs)).toBe(true)
     kept.put(key("3"), built(small), belongs)
     expect(readdirSync(entries).sort()).toEqual([key("1"), key("3")])
-    kept.put(key("4"), built({ "lib/lean/P.olean": "x".repeat(26) }), belongs)
+    expect(kept.put(key("4"), built({ "lib/lean/P.olean": "x".repeat(26) }), belongs)).toMatch(/^it is larger than the \d+ MiB that all builds may take$/)
     expect(readdirSync(entries).sort()).toEqual([key("1"), key("3")])
   })
 })
@@ -208,9 +208,9 @@ describe("the store beside a run without a wall, whose code can write there", ()
     expect([kept.take(KEY, to, belongs), exists(to)]).toEqual([false, false])
     end()
     expect(buildStore(dir)!.take(KEY, target(), belongs)).toBe(false)
-    // It keeps nothing where the folder went, and does not fail for it.
-    kept.put(KEY, built(), belongs)
-    expect(exists(join(dir, ENTRIES, KEY))).toBe(false)
+    // Nor does it keep what it built meanwhile: that code could change it. The folder is there again by now.
+    expect(kept.put(KEY, built(), belongs)).toBe("another run with --trust-proof-build came in")
+    expect(readdirSync(join(dir, ENTRIES))).toEqual([])
   })
 
   it("a stopped one costs the entries that were there, and the next run keeps what it builds", () => {
@@ -220,8 +220,12 @@ describe("the store beside a run without a wall, whose code can write there", ()
     put(join(entries, "../ts-lean-trusted"), { stopped: "" })
     const next = buildStore(join(entries, "../.."))!
     expect(next.take(OTHER, target(), belongs)).toBe(false)
-    next.put(KEY, built(), belongs)
-    expect(next.take(KEY, target(), belongs)).toBe(true)
+    expect([next.put(KEY, built(), belongs), next.put(KEY, built(), belongs)]).toEqual([null, null])
+    rmSync(entries, { recursive: true })
+    expect(next.put(OTHER, built(), belongs)).toMatch(/^ENOENT/)
+    const last = buildStore(join(entries, "../.."))!
+    last.put(KEY, built(), belongs)
+    expect(last.take(KEY, target(), belongs)).toBe(true)
     expect(lstatSync(entries).mode & 0o777).toBe(0o700)
   })
 

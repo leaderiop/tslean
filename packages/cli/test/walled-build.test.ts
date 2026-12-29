@@ -54,6 +54,7 @@ interface Ran {
   /** The packages that were built, and those that Lake only held against their sources. */
   readonly built: readonly string[]
   readonly taken: readonly string[]
+  readonly unkept: Readonly<Record<string, string>>
 }
 /** One run of `verify`, as far as the proofs of `P` go. */
 async function build(dir: string, store: string | null, { release = "Lean", rules, after, again }: { readonly rules?: string; readonly release?: string | null; readonly after?: (name: string, at: string) => void; readonly again?: () => void } = {}): Promise<Ran> {
@@ -85,7 +86,7 @@ async function build(dir: string, store: string | null, { release = "Lean", rule
       again()
       runs.push(await builds.build(plan.builds.at(-1)!))
     }
-    return { runs, built, taken }
+    return { runs, built, taken, unkept: Object.fromEntries(builds.unkept) }
   } finally {
     builds.close()
     wall.close()
@@ -99,7 +100,7 @@ describe("a build that stays for the next run", { timeout: 300_000 }, () => {
   it("is taken when nothing changed, by another project at another path too, and says the same", async () => {
     const [dir, store] = [project(), newStore()]
     const first = await build(dir, store)
-    expect([ok(first), first.built, first.taken, entries(store).length]).toEqual([[0, 0], ["R", "P"], [], 2])
+    expect([ok(first), first.built, first.taken, entries(store).length, first.unkept]).toEqual([[0, 0], ["R", "P"], [], 2, {}])
     const other = project({}, dirname(dir))
     const second = await build(other, store)
     expect([ok(second), second.built, second.taken, entries(store).length]).toEqual([[0, 0], [], ["R", "P"], 2])
@@ -248,7 +249,7 @@ run_cmd do
       rmSync(join(dir, "P/P/Old.lean"))
       put(dir, { "P/P.lean": "import R\ntheorem P.now : R.claim := rfl\n" })
     } })
-    expect([ok(ran), ran.built, entries(store).length]).toEqual([[0, 0, 0], ["R", "P", "P"], 2])
+    expect([ok(ran), ran.built, entries(store).length, Object.keys(ran.unkept)]).toEqual([[0, 0, 0], ["R", "P", "P"], 2, ["P"]])
     const next = await build(dir, store)
     expect([ok(next), next.built, next.taken]).toEqual([[0, 0], ["P"], ["R"]])
     // What is no source any more is not seen: this build fails, the first of the run did not.
@@ -287,6 +288,7 @@ run_cmd do
     put(secret, { key: "secret" })
     const ran = await build(dir, store, { after: (name, at) => void (name === "R" && symlinkSync(join(secret, "key"), join(at, "lib/lean/x.olean"))) })
     expect([ok(ran), exists(join(dir, "R", ENTRIES, "lib/lean/x.olean")), entries(store)]).toEqual([[0, 0], false, []])
+    expect(ran.unkept).toEqual({ R: "lib/lean/x.olean is no file", P: "a package that it needs left something else than files" })
   })
 })
 
@@ -316,6 +318,8 @@ describe("a real verify, twice", { timeout: 900_000 }, () => {
   it("builds nothing the second time and reports the same; a changed program is built again; what lies in the workspace counts for nothing", async () => {
     const dir = tsProject({ "index.ts": SAME, "P.lean": "import TsLeanProject.Index\nopen TsLean TsLeanProject.Index in\ntheorem P.t : same (ε := Empty) (JsNum.int 2) = pure (JsNum.int 2) := by rfl\n" })
     const store = newStore()
+    // A run without a wall was stopped: the next one empties the store, and keeps what it builds all the same.
+    put(join(store, ".lake/ts-lean-trusted"), { stopped: "" })
     const run = async (): Promise<readonly [number, readonly string[], string]> => {
       const { toolchain, built } = watched()
       const { code, stdout } = await verifyInProcess(args(dir), toolchain, store)
@@ -324,6 +328,7 @@ describe("a real verify, twice", { timeout: 900_000 }, () => {
     const [code, built, said] = await run()
     expect(code, said).toBe(0)
     expect([built, entries(store).length]).toEqual([["TsLeanProject", "P"], 2])
+    expect(said).not.toContain("kept")
     const first = report(dir)
     // The compiled files that the first run left in the workspace, changed under the names that Lake believes.
     const left = join(dir, "out/workspace", ENTRIES, "lib/lean/TsLeanProject/Index.olean")
@@ -362,6 +367,7 @@ theorem P.t : True := trivial
     vi.stubEnv("TSL_BUILD_STORE", used)
     const trusted = await verifyInProcess(args(dir, ["--root", root, "--trust-proof-build"]), lean, store)
     expect(trusted.code, trusted.stdout).toBe(0)
+    expect(/^verify: nothing is kept for the next run: there is no wall: .+$/m.test(trusted.stdout), trusted.stdout).toBe(used === "on")
     // The mark lay there while the code ran, so no other run used the store; what the code put there is gone with the rest.
     expect(readFileSync(watch, "utf8")).toMatch(/^\d+-/)
     expect([exists(join(store, ENTRIES)), readdirSync(join(store, ".lake/ts-lean-trusted"))]).toEqual([false, []])

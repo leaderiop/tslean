@@ -3,6 +3,7 @@ import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync,
 import { userInfo } from "node:os"
 import { dirname, join } from "node:path"
 import { emptyKeptLibrary, giveUpKeptLibrary, settleKeptLibrary } from "./kept-library.ts"
+import { exists } from "./lakefile.ts"
 
 /** What was built of a package, kept for the next run (T-P6-517): a folder for each key, with the files of the build and a list of
  * them. The key says all that the build could see of the project (`buildKey`), so what lies under it is what a new build would make,
@@ -147,8 +148,9 @@ const dropped = (path: string): void => {
 export interface BuildStore {
   /** Puts what was built under `key` into the new folder `to`: true, or false when it is not there or does not fit. */
   readonly take: (key: string, to: string, belongs: (path: string) => boolean) => boolean
-  /** Keeps the build folder `from` under `key`. Nothing is kept of a folder that holds what does not belong to the package. */
-  readonly put: (key: string, from: string, belongs: (path: string) => boolean) => void
+  /** Keeps the build folder `from` under `key`, and says why when it does not. Nothing is kept of a folder that holds what does not belong
+   * to the package. */
+  readonly put: (key: string, from: string, belongs: (path: string) => boolean) => string | null
   /** Removes the entry `key`: Lake did not take it for the build of these sources. */
   readonly drop: (key: string) => void
 }
@@ -158,15 +160,12 @@ export function buildStore(dir: string, bound = BOUND): BuildStore | null {
   const kept = settleKeptLibrary(dir)
   if ("problem" in kept) return null
   const entries = join(dir, ENTRIES)
-  if (kept.removed !== null) {
-    // The folder that `storeFolder` made went with what the stopped run left: without a new one this run could keep nothing.
-    try {
-      mkdirSync(entries, { mode: 0o700 })
-    } catch (error) {
-      // What somebody else put there was not looked at.
-      if (!isFault(error)) throw error
-      return null
-    }
+  // The folder that `storeFolder` made went with what a stopped run left, if there was a mark: without a new one this run keeps nothing.
+  try {
+    mkdirSync(entries, { mode: 0o700 })
+  } catch (error) {
+    if (!isFault(error)) throw error
+    if (codeOf(error) !== "EEXIST") return null
   }
   const at = (key: string): string => {
     if (!isKey(key)) throw new Error(`${key} is no key`)
@@ -203,18 +202,24 @@ export function buildStore(dir: string, bound = BOUND): BuildStore | null {
       const made = join(entries, `new-${process.pid}-${randomBytes(8).toString("hex")}`)
       try {
         const paths = walk(from)
-        if (!paths.every(belongs)) return
+        const other = paths.find((path) => !belongs(path))
+        if (other !== undefined) return `${other} is a file of no module of the package`
         // Not with the folders above it: a run without a wall took them away, and `storeFolder` makes them.
         mkdirSync(made, { mode: 0o700 })
         const files = copyListed(from, join(made, FILES), paths)
         const size = files.reduce((sum, f) => sum + f.size, 0)
-        if (size > bound) return
+        if (size > bound) return `it is larger than the ${Math.round(bound / 2 ** 20)} MiB that all builds may take`
         makeRoom(entries, bound - size)
         writeFileSync(join(made, LIST), `${JSON.stringify({ form: FORM, key, files })}\n`, "utf8")
+        // The code of a run without a wall could change what was built here too, wherever it lies.
+        if (kept.disturbed() !== null) return "another run with --trust-proof-build came in"
         renameSync(made, entry)
+        return null
       } catch (error) {
-        // Another run was first, whose entry is the same build, or the disk is full, or there is no right to write.
         if (!isFault(error)) throw error
+        // Another run was first, whose entry is the same build.
+        if (["EEXIST", "ENOTEMPTY"].includes(codeOf(error)) && exists(entry)) return null
+        return error instanceof Error ? error.message : String(error)
       } finally {
         dropped(made)
       }
