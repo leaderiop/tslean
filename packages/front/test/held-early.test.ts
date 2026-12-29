@@ -177,6 +177,15 @@ const HELD: Readonly<Record<string, Row>> = {
   "the exports of the module that asked for this one": { files: { "host.d.ts": HOST, "a.ts": POKES, "b.ts": "export function poke(): string { return String(module.parent!.exports.g()) }\n" }, run: ASKED, node: { commonjs: "undefined" } },
   "the cache of `node:module`": { files: { "host.d.ts": HOST, "a.ts": POKES, "b.ts": "import m = require(\"node:module\")\nexport function poke(): string { return String(Object.values((m as any)._cache as Record<string, any>).find((x) => x.exports?.g !== undefined).exports.g()) }\n" }, run: ASKED, node: { commonjs: "undefined" } },
   "code that `node:vm` runs": { files: { "host.d.ts": HOST, "a.ts": POKES, "b.ts": "import { runInThisContext } from \"node:vm\"\nexport function poke(): string { return String(runInThisContext(\"process.getBuiltinModule('node:module').createRequire(process.argv[1])('./a.js').g()\")) }\n" }, run: ASKED, node: { commonjs: "undefined" } },
+  "a module that the first line of an imported file asks for": { files: { "host.d.ts": HOST, "a.ts": `import { got } from "./c.ts"\nexport function g(): number { return limit }\nexport const early: string = got\n${LIMIT}`, "c.ts": "import { createRequire } from \"node:module\"\nexport const got: string = String((createRequire(process.argv[1]!)(\"./a.js\") as { readonly g: () => number }).g())\n" }, run: ASKED, node: { commonjs: "undefined" } },
+  "a module that a file behind another one asks for": { files: { "host.d.ts": HOST, "a.ts": `import { got } from "./d.ts"\nexport function g(): number { return limit }\nexport const early: string = got\n${LIMIT}`, "d.ts": "export { got } from \"./c.ts\"\n", "c.ts": "export const got: string = String((module.require(\"./a.js\") as { readonly g: () => number }).g())\n" }, run: ASKED, node: { commonjs: "undefined" } },
+  "a loader that lies on `globalThis`": { files: { "host.d.ts": HOST, "a.ts": `import "./c.ts"\n${POKES}`, "c.ts": "(globalThis as any).req = (path: string): unknown => require(path)\n", "b.ts": "export function poke(): string { return String((globalThis as any).req(\"./a.js\").g()) }\n" }, run: ASKED, node: { commonjs: "undefined" } },
+  "a loader that lies in an object of a third file": { files: { "host.d.ts": HOST, "a.ts": `import "./c.ts"\n${POKES}`, "d.ts": "export const kept: { f?: (path: string) => unknown } = {}\n", "c.ts": "import { kept } from \"./d.ts\"\nkept.f = require\n", "b.ts": "import { kept } from \"./d.ts\"\nexport function poke(): string { return String((kept.f!(\"./a.js\") as { readonly g: () => number }).g()) }\n" }, run: ASKED, node: { commonjs: "undefined" } },
+  "a loader in a map": { files: { "host.d.ts": HOST, "a.ts": `import "./c.ts"\n${POKES}`, "d.ts": "export const store = new Map<string, (path: string) => unknown>()\n", "c.ts": "import { store } from \"./d.ts\"\nstore.set(\"r\", require)\n", "b.ts": "import { store } from \"./d.ts\"\nexport function poke(): string { return String((store.get(\"r\")!(\"./a.js\") as { readonly g: () => number }).g()) }\n" }, run: ASKED, node: { commonjs: "undefined" } },
+  "a loader behind a function that is only declared": { files: { "host.d.ts": HOST, "a.ts": `import "./c.ts"\n${POKES}`, "outside.d.ts": "declare function outside(): string\n", "c.ts": "(globalThis as any).outside = (): string => String((require(\"./\" + \"a.js\") as { readonly g: () => number }).g())\n", "b.ts": "export function poke(): string { return outside() }\n" }, run: ASKED, node: { commonjs: "undefined" } },
+  "a value of a file that has not ended, which no import leads back to": { files: { "host.d.ts": HOST, "holder.ts": HOLDER, "a.ts": `import { createRequire } from "node:module"\ncreateRequire(process.argv[1]!)("./c.js")\n${LIMIT}`, "c.ts": `import { limit } from "./a.ts"\n${IMPORT}export const h = (): number => limit\ncall(h)\n` }, run: SEEN, node: { commonjs: "undefined" }, held: ["c.ts#h"] },
+  // Node gives nothing here, but the program asks the loader itself, and no more is asked then.
+  "a `require` that is tried again after the loading threw": { files: { "a.ts": `${G}${THROWS}export const bad: number = boom(1)\n${LIMIT}`, "host.d.ts": HOST, "x.ts": 'export function twice(): string { let held: { readonly g: () => number } | undefined; for (let i = 0; i < 2; i++) try { held = require("./a.js") as { readonly g: () => number } } catch { continue } return String(held?.g()) }\n' }, run: 'async (load) => (await load("x")).twice()', node: { commonjs: "undefined" } },
   "a name of a package that a file of the cycle has not handed on yet": { files: { "effect.txt": "", "holder.ts": HOLDER, "c.ts": 'import "./b.ts"\nexport { Effect } from "effect"\n', "a.ts": 'import { Effect } from "./c.ts"\nexport const g = (): Effect.Effect<number> => Effect.succeed(2)\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\ncall(() => (g as unknown as () => number)())\n` }, run: 'async (load) => { await load("c"); return (await load("holder")).seen.join() }', node: { commonjs: "TypeError" }, options: { lib: ["ES2024", "ESNext.Disposable", "DOM"] } },
   "a decorator of a parameter": { files: one(`const dec = (_: object, __: string | symbol | undefined, ___: number): void => call(g)\n${G}class K { m(@dec p: number): number { return p } }\n${LIMIT}`), run: SEEN, node: BOTH, options: { experimentalDecorators: true } },
   "a decorator of a parameter of the constructor": { files: one(`const dec = (_: object, __: string | symbol | undefined, ___: number): void => call(g)\n${G}class K { constructor(@dec p: number) { void p } }\n${LIMIT}`), run: SEEN, node: BOTH, options: { experimentalDecorators: true } },
@@ -225,6 +234,19 @@ describe("a function that can run before a value it reads is there has an entry"
   })
 })
 
+describe("what hands a loader on, whoever takes it, gives every function that reads a value below it an entry", () => {
+  const WHOLE = ["f(globalThis)", "f(process)", "f(module)", "f(require)", "const { require: r } = module; f(r)", "f((globalThis as any)['pro' + 'cess'])", "f(eval)", "f(Function)", "f(f.constructor)"]
+  it.each(WHOLE)("%s", async (line) => {
+    const files = { "host.d.ts": HOST, "a.ts": G + LIMIT, "b.ts": `import { g } from "./a.ts"\nexport const f = (x: any): void => { void x; void g }\n${line}\n` }
+    expect((await judged(at("commonjs", files))).entries["a.ts#g"]).toMatch(/the code at b\.ts:3:\d+ can get at a file that has not ended, and so at `g`/)
+    expect((await judged(write(files, NODE, KINDS.es[1]))).entries).toEqual({})
+  })
+  it.each(["f(1)", "f(process.argv)", "f(globalThis.Math)", "f(module.id)"])("not %s", async (line) => {
+    const files = { "host.d.ts": HOST.replace("declare const module: {", "declare const module: { readonly id: string;"), "a.ts": G + LIMIT, "b.ts": `import { g } from "./a.ts"\nexport const f = (x: any): void => { void x; void g }\n${line}\n` }
+    expect((await judged(at("commonjs", files))).entries).toEqual({})
+  })
+})
+
 describe("a cycle that loads code of a package, which can throw", () => {
   it.each([["a package", "pkg", true], ["a module of Node", "node:path", false]] as const)("%s", async (_, name, isHeld) => {
     const { entries, extracted } = await judged(at("commonjs", {
@@ -270,7 +292,7 @@ describe("which declarations have it", () => {
     expect(outcomes.filter(({ status }) => status === "extracted")).not.toEqual([])
     const names = (fails: boolean): readonly string[] => withProject({ repoRoot: dir, tsconfig }, (project) => {
       const adapter = new Proxy(project.adapter, { get: (target, key, receiver) => (fails && key === "symbolsAt" ? () => { throw new CheckerPanicError("symbolsAt") } : (Reflect.get(target, key, receiver) as unknown)) })
-      return [...heldEarlyAssumptions(program, outcomes, { ...project, adapter }, dir, () => []).values()].flat().map(({ id }) => id)
+      return [...heldEarlyAssumptions(program, outcomes, { ...project, adapter }, dir, () => undefined).values()].flat().map(({ id }) => id)
     })
     expect(names(false)).toEqual([])
     expect(names(true)).toEqual(expect.arrayContaining(["a:held-early.g.1", "a:held-early.h.1"]))
@@ -288,9 +310,8 @@ describe("no entry", () => {
     "a throw in a file that imports itself alone": { files: { "a.ts": `import * as self from "./a.ts"\n${G}export const k = (): number => self.g()\n${THROWS}export const bad: number = boom(1)\n${LIMIT}` }, run: 'async (load) => String(await load("a"))', node: { commonjs: "undefined", es: "undefined" } },
     "a module that `createRequire` cannot give half loaded, for it is an ES module": { files: { "host.d.ts": HOST, "a.ts": POKES, "b.ts": 'import { createRequire } from "node:module"\nexport function poke(): string { try { return String((createRequire(process.argv[1]!)("./a.js") as { readonly g: () => number }).g()) } catch { return "refused" } }\n' }, run: ASKED, node: { es: "refused" } },
     "an `import()` that is tried again after the loading threw": { files: { "a.ts": `${G}${THROWS}export const bad: number = boom(1)\n${LIMIT}`, "x.ts": 'export async function twice(): Promise<string> { let held: { readonly g: () => number } | undefined; for (let i = 0; i < 2; i++) try { held = await import("./a.ts") } catch { continue } return String(held?.g()) }\n' }, run: 'async (load) => await (await load("x")).twice()', node: { commonjs: "undefined", es: "undefined" } },
-    "a `require` that is tried again after the loading threw": { files: { "a.ts": `${G}${THROWS}export const bad: number = boom(1)\n${LIMIT}`, "host.d.ts": HOST, "x.ts": 'export function twice(): string { let held: { readonly g: () => number } | undefined; for (let i = 0; i < 2; i++) try { held = require("./a.js") as { readonly g: () => number } } catch { continue } return String(held?.g()) }\n' }, run: 'async (load) => (await load("x")).twice()', node: { commonjs: "undefined" } },
     "a module of Node that gives no way to a loaded module": { files: { "path.d.ts": 'declare module "node:path" { export const sep: string }\n', ...one(`import * as path from "node:path"\nexport const n = path.sep.length\n${G}${LIMIT}call(g)\n`) }, run: SEEN, node: { commonjs: "2" } },
-    "a class with a type parameter, whose methods could make code": { files: one(`${G}export class K<T = number> { readonly x?: T; made(): unknown { return new (this as any).constructor() } }\n${LIMIT}call(g)\n`), run: SEEN, node: { commonjs: "2" } },
+    "a class with a type parameter": { files: { "a.ts": `import { one } from "./b.ts"\n${G}export class K<T = number> { readonly x?: T }\nexport const k = (): number => one\n${LIMIT}`, "b.ts": 'import * as a from "./a.ts"\nexport const one: number = 1\nexport const h = (): number => a.g()\n' }, run: 'async (load) => String((await load("a")).g())', node: { commonjs: "2" } },
     "a class that only extends another": { files: one(`export class B { m(): number { return limit } }\nexport class D extends B {}\n${LIMIT}`), run: 'async (load) => String(new (await load("a")).D().m())', node: { commonjs: "2", es: "2" } },
   }
   it.each(Object.entries(NONE).flatMap(([name, row]) => (Object.keys(row.node) as Kind[]).map((kind) => [name, kind, row] as const)))("%s (%s)", async (_, kind, { files, run, node: answers }) => {
@@ -453,7 +474,7 @@ it.each([["a variable, beside a refused one of its statement", "export const r =
     const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
     expect(outcomes.filter(({ status }) => status === "refused").map(({ decl }) => decl)).toContain("v:a.ts#r")
     const without = { ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => name !== "g") })) }
-    const ids = (given: typeof outcomes): readonly string[] => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(without, given, project, dir, () => []).values()].flat().map(({ id }) => id))
+    const ids = (given: typeof outcomes): readonly string[] => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(without, given, project, dir, () => undefined).values()].flat().map(({ id }) => id))
     expect(() => ids(outcomes)).toThrow(/a\.ts:\d+:\d+ can run before a value it reads is there, and nothing says what became of it/)
     expect(ids(outcomes.map((each) => (each.decl === "v:a.ts#g" ? { ...each, status: "refused" as const } : each)))).toEqual([])
   })
@@ -462,7 +483,7 @@ it("a class whose member nobody accounts for is an error too, and no type alone"
   const dir = at("es", { "a.ts": `const call = (f: () => number): void => { f() }\nexport class K { m(): number { return limit } }\ncall(() => new K().m())\n${LIMIT}` })
   const tsconfig = join(dir, "tsconfig.json")
   const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
-  const entries = (given: typeof program, judgedAs = outcomes): number => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(given, judgedAs, project, dir, () => []).values()].flat().length)
+  const entries = (given: typeof program, judgedAs = outcomes): number => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(given, judgedAs, project, dir, () => undefined).values()].flat().length)
   expect(entries(program)).toBeGreaterThan(0)
   const without = { ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => !name.startsWith("K")) })) }
   expect(() => entries(without)).toThrow(/nothing says what became of it/)

@@ -12,7 +12,7 @@ import { idModule, idName, pushAll } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined } from "./compiler-options.ts"
-import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type StatePlaces, type DeclarationOutcome as LoweredOutcome, codeThatBuildsCode, writersNotVerified, type LateRefusal } from "./lower/module.ts"
+import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type StatePlaces, type DeclarationOutcome as LoweredOutcome, loaderOfProject, writersNotVerified, type LateRefusal } from "./lower/module.ts"
 import { builtInAssumptions, builtInWrites, runsOneOf, usersOf } from "./lower/changed-built-in.ts"
 import type { Writes } from "./lower/built-in-writes.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
@@ -321,7 +321,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const stateful = unshown.receiving.length === 0 && unshown.loading.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, placesOf(unshown))
       const ofBuiltIns = builtInAssumptions(program, inputs, builtIns, new Set(stateful.map(({ decl }) => decl)))
       // Every function that can run before a value it reads is there (T-P6-640).
-      const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => codeThatBuildsCode(program, project, outcomes, options.repoRoot))
+      const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => loaderOfProject(program, project, outcomes, options.repoRoot))
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path

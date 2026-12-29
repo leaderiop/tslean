@@ -44,6 +44,8 @@ interface HeldEarly {
   readonly value: Unit
   /** The code that can have it by then; `undefined`: another file of the cycle, once the loading has thrown. */
   readonly holder: Node | undefined
+  /** The place that can get at a loaded module, where that is the only way to `unit`. */
+  readonly loader?: Node
 }
 
 const TYPE_KEYWORDS: ReadonlySet<SyntaxKind> = new Set([
@@ -190,13 +192,13 @@ class Holders {
   /** The names of the accessors of the program; `undefined`: one of them can have any name. */
   private readonly accessors: ReadonlySet<string> | undefined
 
-  /** Where the program makes code out of a text, or can get at a module that is loaded. */
-  private readonly codeBuilders: () => readonly Node[]
-  private builders: ReadonlySet<Unit> | undefined
+  /** The first place where the program makes code out of a text or can get at a module that is loaded. */
+  private readonly loaderAt: () => Node | undefined
+  private asked: { readonly at: Node | undefined } | undefined
 
-  constructor(adapter: CheckerAdapter, options: LoadedProgram<Unit>["options"], files: ReadonlyMap<string, SourceFile>, isEsModule: (file: string) => boolean, codeBuilders: () => readonly Node[]) {
+  constructor(adapter: CheckerAdapter, options: LoadedProgram<Unit>["options"], files: ReadonlyMap<string, SourceFile>, isEsModule: (file: string) => boolean, loaderAt: () => Node | undefined) {
     this.adapter = adapter
-    this.codeBuilders = codeBuilders
+    this.loaderAt = loaderAt
     this.isEsModule = isEsModule
     this.files = files
     this.accessors = accessorNames(files.values())
@@ -227,29 +229,18 @@ class Holders {
     return this.order.areEs || this.isEsModule(path)
   }
 
-  /** Whether `unit` can get at the functions of the program without their names (it asks the loader for a module, or makes code out of a text). */
-  private buildsCode(unit: Unit): boolean {
-    this.builders ??= new Set([...this.units.keys()].every((path) => this.isWhole(path)) ? [] : this.codeBuilders().flatMap((at) => this.unitAt((at.getSourceFile() as SourceFile).fileName.toLowerCase(), at) ?? []))
-    return this.builders.has(unit)
-  }
-
   /** The units that the code of `unit` names, its functions with it. */
   private names(unit: Unit): ReadonlySet<Unit> {
     const known = this.named.get(unit.key)
     if (known !== undefined) return known
     // Whoever uses one name of an import asks for no other of it.
-    const found = isLoading(unit.statement) ? this.gotBy(unit) : this.namesIn(unit, [unit.node])
+    const found = isLoading(unit.statement) ? new Set<Unit>() : this.namesIn(unit, [unit.node])
     this.named.set(unit.key, found)
     return found
   }
 
-  /** What `unit` gets at without a name: everything in the files that can be handed out half loaded. */
-  private gotBy(unit: Unit): Set<Unit> {
-    return new Set(this.buildsCode(unit) ? [...this.units].flatMap(([path, units]) => (this.isWhole(path) ? [] : units)) : [])
-  }
-
   private namesIn(unit: Unit, nodes: readonly Node[]): Set<Unit> {
-    const found = this.gotBy(unit)
+    const found = new Set<Unit>()
     const all = (path: string): void => this.units.get(path)?.forEach((other) => found.add(other))
     const everything = (): void => [...this.units.keys()].forEach(all)
     /** The lines that hand a name on: before they have run it is not there. */
@@ -335,6 +326,14 @@ class Holders {
     return !this.order.areEs && this.order.lastImportAt(unit.path) > (unit.isHoisted ? -1 : unit.node.pos)
   }
 
+  /** Whether `value` can be missing for `unit` where the program asks the loader itself: it can be handed out a file that has not ended, and load one
+   * that imports such a file. What it gets goes from hand to hand (a member of `globalThis`, a list), so neither the order of the lines nor
+   * the imports say who has it. */
+  private isHalfLoaded(unit: Unit, value: Unit): boolean {
+    if (!value.isValue || value === unit || this.isWhole(value.path)) return false
+    return value.path !== unit.path || unit.isHoisted || startsAbove(unit.node, value.node)
+  }
+
   private runsBefore(code: Unit, value: Unit): boolean {
     if (code.path === value.path) return !startsAbove(value.node, code.node)
     if (this.order.cycleOf(code.path).size > 0) return this.order.isLate(code.path, code.node.pos, value.path)
@@ -348,10 +347,13 @@ class Holders {
     for (const units of this.units.values()) {
       for (const unit of units) {
         if (isImport(unit.statement) || isSignature(unit.node) || !hasFunction(unit.node)) continue
-        const missing = [...this.reach(unit)].filter((value) => this.isMissing(unit, value)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
-        if (missing.length === 0) continue
-        const found = this.holderOf(unit, missing, active, throwers)
+        const read = [...this.reach(unit)].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
+        const missing = read.filter((value) => this.isMissing(unit, value))
+        const found = missing.length === 0 ? undefined : this.holderOf(unit, missing, active, throwers)
+        const value = found === undefined ? read.find((each) => this.isHalfLoaded(unit, each)) : undefined
+        this.asked ??= value === undefined ? undefined : { at: this.loaderAt() }
         if (found !== undefined) yield { unit, ...found }
+        else if (value !== undefined && this.asked?.at !== undefined) yield { unit, value, holder: undefined, loader: this.asked.at }
       }
     }
   }
@@ -374,7 +376,7 @@ class Holders {
 
 /** The functions, and the constants and classes with one, that can run before a value they read is there: one assumption for each, by the
  * path of its module. */
-export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly DeclarationOutcome[], { adapter, program: checked, sourceFiles }: LoadedProject, repoRoot: string, codeBuilders: () => readonly Node[]): ReadonlyMap<string, readonly Assumption[]> {
+export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly DeclarationOutcome[], { adapter, program: checked, sourceFiles }: LoadedProject, repoRoot: string, loaderAt: () => Node | undefined): ReadonlyMap<string, readonly Assumption[]> {
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
   const options = checked.getCompilerOptions()
   // Node takes a file for an ES module by its ending or by the nearest package.json, unless TypeScript writes CommonJS. The checker says it only
@@ -382,7 +384,7 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
   const isEsModule = (path: string): boolean => options.module !== COMMON_JS && checked.getSourceFileMetadata(files.get(path)!.fileName)?.impliedNodeFormat === ES_FORMAT
   const out = new Map<string, Assumption[]>()
   const modules = new Map(program.modules.map((module) => [module.path as string, module]))
-  for (const { unit, value, holder } of new Holders(adapter, options, files, isEsModule, codeBuilders).held()) {
+  for (const { unit, value, holder, loader } of new Holders(adapter, options, files, isEsModule, loaderAt).held()) {
     const span = spanOf(unit.statement, unit.file, repoRoot)
     const module = modules.get(span.file)
     if (module === undefined) continue
@@ -407,7 +409,7 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
     }
     for (const decl of declarations) {
       const missing = isImport(value.statement) ? `the import at ${placeOf(value.node, value.file)} gives nothing until its line has run` : `\`${nameOf(value)}\` (${placeOf(value.node, value.file)}) has none until its line has run`
-      const held = holder !== undefined ? `, and the code at ${placeOf(holder, holder.getSourceFile() as SourceFile)} can run before that and has a way to \`${decl.name}\`` : `, and never has one when the loading throws before that; a file whose imports lead back to ${span.file} still has a way to \`${decl.name}\` then`
+      const held = holder !== undefined ? `, and the code at ${placeOf(holder, holder.getSourceFile() as SourceFile)} can run before that and has a way to \`${decl.name}\`` : loader !== undefined ? `, and the code at ${placeOf(loader, loader.getSourceFile() as SourceFile)} can get at a file that has not ended, and so at \`${decl.name}\`` : `, and never has one when the loading throws before that; a file whose imports lead back to ${span.file} still has a way to \`${decl.name}\` then`
       const note = `no code of \`${decl.name}\` runs before each value that it reads at module level is there (EL-COMP-007 §9, ASSUMED): ${missing}${held}. In Node such a run finds \`undefined\`, or throws a \`ReferenceError\``
       out.set(module.path, [...(out.get(module.path) ?? []), { id: `${HELD_EARLY_PREFIX}${decl.name}.1` as Assumption["id"], k: "external", span, note }])
     }

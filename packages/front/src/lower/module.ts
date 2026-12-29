@@ -42,7 +42,7 @@ import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessa
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
-import { codeBuilders, isAmbientStatement, isInstantiatedNamespace, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs, type UnverifiedWriters } from "./module-init.ts"
+import { isAmbientStatement, isInstantiatedNamespace, loaderAt, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs, type UnverifiedWriters } from "./module-init.ts"
 import type { BelievedPlaces, GivenExports } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, serviceTable } from "../adapters/effect.ts"
@@ -682,9 +682,9 @@ const namesThatCanBeAbsent = (program: TsirProgram): ReadonlySet<string> =>
 export const writersNotVerified = (program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): UnverifiedWriters =>
   unverifiedWriters(moduleInitInputs(program, project, outcomes, repoRoot))
 
-/** The code of the project that can get at a function without its name (T-P6-640), once the outcomes are final. */
-export const codeThatBuildsCode = (program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): readonly Node[] =>
-  codeBuilders(moduleInitInputs(program, project, outcomes, repoRoot))
+/** The place of the project that can get at a function without its name (T-P6-640), once the outcomes are final. */
+export const loaderOfProject = (program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): Node | undefined =>
+  loaderAt(moduleInitInputs(program, project, outcomes, repoRoot))
 
 /** A declaration the post-lowering analyses refuse (the thrown-type rules,
  * the ownership passes), with the span of the declaration when it is no

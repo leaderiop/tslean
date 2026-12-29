@@ -386,9 +386,9 @@ export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlyS
   return { ...judgement, refusals: [...judgement.refusals, ...never].sort((a, b) => a.decl.localeCompare(b.decl) || a.code.localeCompare(b.code)) }
 }
 
-/** What stands at module level, a statement or a variable of one, and can make code out of a text or hand out a module that is loaded: it can
- * get at every function of a CommonJS file whose name it does not write (T-P6-640). */
-export const codeBuilders = (inputs: ModuleInitInputs): readonly Node[] => new ModuleInitAnalysis(inputs).codeBuilders()
+/** The first place where code of the program makes code out of a text or hands out a module that is loaded, or what does either: it gets at every
+ * function of a CommonJS file whose name it does not write (T-P6-640). */
+export const loaderAt = (inputs: ModuleInitInputs): Node | undefined => new ModuleInitAnalysis(inputs).loaderAt()
 
 /** The declarations of the files whose loading surely throws (T-P6-640): none of them has a value in Node, or can be called when it is over. */
 function neverLoaded({ adapter, program, sourceFiles, repoRoot }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
@@ -3249,10 +3249,15 @@ class ModuleInitAnalysis {
     return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), keys: open.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(underReads.map(({ decl }) => decl)) }, underReads }
   }
 
-  /** {@link codeBuilders}. The names in an import or an `export { … }` are no use of a value: `importsLoader` judges the statement. */
-  codeBuilders(): readonly Node[] {
-    const isImport = ({ statement }: Unit): boolean => statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration
-    return [...this.unitByKey.values()].filter((unit) => this.importsLoader(unit) || (!isImport(unit) && this.summary(unit).universal !== false)).map(({ node }) => node)
+  /** {@link loaderAt}. The names in an import or an `export { … }` are no use of a value: `importsLoader` judges the statement. */
+  loaderAt(): Node | undefined {
+    for (const unit of this.unitByKey.values()) {
+      if (this.importsLoader(unit)) return unit.statement
+      if (unit.statement.kind === SyntaxKind.ImportDeclaration || unit.statement.kind === SyntaxKind.ExportDeclaration) continue
+      const { universal, universalAt } = this.summary(unit)
+      if (universal !== false) return universalAt ?? unit.node
+    }
+    return undefined
   }
 
   private placeOf(at: Node): SourceSpan {
