@@ -3,7 +3,7 @@ id: T-P6-252
 title: "A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T14:26Z
 size: S
@@ -85,3 +85,11 @@ Read in the code, not measured: two refusals of `expr.ts` print `ctx.lean.local(
 **Tests that quote a message** were changed to the new text; `respelled` moved from `ownership-under-emission-names.test.ts` to `support/backward-module.ts`, as both tests use it.
 **Left as it is:** two refusals of `effect.ts` and `expr/call.ts` print the full id of a DECLARATION (`v:<file>#<name>`), which says the file. Messages of the front end can print a raw local id too ("widening of l:h to …", `predicate-over-a-present-undefined.test.ts`); that is another package and not in this task.
 **After the gate part source-readers:** the helper takes a list; as spread arguments an input-sized list went into a call, which `spread-calls.test.ts` refuses (T-CHK-16).
+
+### 2026-12-29T14:44Z · obj-O1-rev-262 · review → done
+- **Approved:** 1eedb8976, on `tsl/T-P6-252-reviewed`.
+- **Is a place missing?** I searched `packages/translate/src` by myself, for every use of `lean.local` and for every refusal that prints an id, a callee or a name: none left that names a local. The other uses of `lean.local` make Lean text. A name that a refusal takes from `name` (a parameter, a `let`) is the source's own, since `withEmissionNames` changes the ids only.
+- **Who reads the old texts?** Outside `packages/translate` nothing quotes or parses them.
+- **Agreed:** the id in brackets after a parameter said nothing more than its name; the full id of a declaration stays, as it says the file; the messages of the front end are another task.
+- **Ran on 1eedb8976:** the 113 test files of the package that name TSL-E500, E501, E505 or "undecided": 2175 of 2175. The branch joins main without a conflict.
+- **Not run by me:** the gate, the rest of the package, `gen-corpus-lean --check`.
