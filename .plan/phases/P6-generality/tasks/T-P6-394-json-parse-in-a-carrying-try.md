@@ -3,17 +3,20 @@ id: T-P6-394
 title: "`JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T16:19Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/translate/src/expr/arguments.ts"
+  - "packages/translate/src/adapters/json.ts"
+  - "packages/translate/src/expr/lib-call.ts"
+  - "packages/translate/src/facade.ts"
   - "packages/translate/test/json-parse-in-a-carrying-try.test.ts"
   - "packages/translate/test/fixtures/json-parse-in-a-carrying-try/**"
+  - "packages/translate/test/recorded/**"
   - "fixtures/README.md"
   - "vitest.config.ts"
 kpis: [TSL-C3]
@@ -58,3 +61,6 @@ Measured on 2a1143335: `Application type mismatch: Json.syntaxError has type Tsl
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/arguments.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-29T16:19Z · obj-O6 · todo → claimed
+- `touches`: whether a call passes a thrown value is what its facade row knows, so the rule is in `facade.ts`, `adapters/json.ts` and `expr/lib-call.ts`. `expr/arguments.ts` is held by T-P6-252 and not needed. Probed on 29bb600e6 in a carrying `try`: `toFixed`, `repeat`, `reduce` with no start and `map` build; only `JSON.parse` is rejected. Branch `tsl/T-P6-394`.

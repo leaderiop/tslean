@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 200 |
-| `claimed` | 35 |
+| `todo` | 199 |
+| `claimed` | 36 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -867,7 +867,7 @@ Sizes: S = 535, M = 467, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-391](phases/P6-generality/tasks/T-P6-391-helpers-end-with-their-parent.md) | A helper program never outlives the test or command that started it | drt | M | ★ | — |  | `done` | wf199-impl-T-P6-391 |
 | [T-P6-392](phases/P6-generality/tasks/T-P6-392-hand-mutant-runner.md) | One shared runner for hand-made mutants that keeps the test process warm | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-393](phases/P6-generality/tasks/T-P6-393-checker-stays-open.md) | Tests that open the same program many times keep one checker open | front | L | ★ | T-P6-389 |  | `done` | obj-O7 |
-| [T-P6-394](phases/P6-generality/tasks/T-P6-394-json-parse-in-a-carrying-try.md) | `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project | translate | S |  | — |  | `todo` | — |
+| [T-P6-394](phases/P6-generality/tasks/T-P6-394-json-parse-in-a-carrying-try.md) | `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project | translate | S |  | — |  | `claimed` | obj-O6 |
 | [T-P6-395](phases/P6-generality/tasks/T-P6-395-instance-with-to-json.md) | `JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved | front | S | ★ | T-P6-277 |  | `done` | obj-O1 |
 | [T-P6-396](phases/P6-generality/tasks/T-P6-396-map-of-converted-values.md) | `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere | translate | S |  | T-P6-277 |  | `done` | obj-O5 |
 | [T-P6-397](phases/P6-generality/tasks/T-P6-397-recorded-tsir-last-batch.md) | Move translator tests onto recorded TSIR, the files other tasks held | translate | M | ★ | T-P6-293, T-P6-368, T-P6-370, T-P6-390 |  | `dropped` | — |
