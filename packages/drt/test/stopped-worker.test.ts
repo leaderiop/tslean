@@ -53,7 +53,7 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-const call = (exportName: string): TsCall => ({ exportName, kind: "function", async: exportName === "waits" || exportName === "rests", args: [] })
+const call = (exportName: string): TsCall => ({ exportName, kind: "function", async: ["waits", "rests", "pokes"].includes(exportName), args: [] })
 
 describe("a shared worker that is stopped in a call", () => {
   const faultsOf = async (names: readonly string[], file = "m.ts") => {
@@ -156,6 +156,11 @@ export const forgets = () => { process.removeAllListeners(); return 7 }
 export const leaves = () => { crypto.pbkdf2("a", "b", 200000, 32, "sha512", () => process.exit(4)); return 7 }
 export const blocks = () => { setTimeout(() => { for (;;) { /* no end */ } }, 50).unref(); return 7 }
 export const rests = async () => { await new Promise((resolve) => setTimeout(resolve, 200)); return 7 }
+export const waitsAsyncInPeace = () => { Atomics.waitAsync(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); return 7 }
+let kept
+export const blocksWhenPoked = () => { const c = new MessageChannel(); c.port1.onmessage = () => { for (;;) { /* no end */ } }; kept = c.port2; return 7 }
+export const pokes = async () => { kept?.postMessage(1); await new Promise((resolve) => setTimeout(resolve, 200)); return 7 }
+export const leavesByMessage = () => { const c = new MessageChannel(); c.port1.onmessage = () => process.exit(4); c.port2.postMessage(1); return 7 }
 export const holdsOpen = () => { new MessageChannel().port1.onmessage = () => {}; return 7 }
 `
 const LATE = ["immediate", "interval", "channel", "channelLate", "broadcast", "derives", "subtle", "zips", "reads", "readsAsPromise", "lookup", "sleeps", "aborts", "letGo", "letGoTwice", "waitsAsync", "compiles", "imports"]
@@ -197,8 +202,18 @@ describe("what a call leaves behind and Node does not list", () => {
     expect([kinds, faults]).toEqual([["returned", "returned", "returned"], [expect.stringContaining("killed the worker")]])
   })
 
-  it("a block by an unref()ed timer while an async call waits is a fault, and the call has its answer", { timeout: 60_000 }, async () => {
-    const { kinds, faults } = await played(["blocks", "rests"], true)
+  it("a call beside something open that Node does not list has its answer, also when it ends the worker at once", { timeout: 60_000 }, async () => {
+    const { kinds, faults } = await played(["holdsOpen", "leavesByMessage", "clean"], true)
+    expect(kinds).toEqual(["returned", "returned", "returned"])
+    expect(faults).toContainEqual(expect.stringContaining("killed the worker"))
+  })
+
+  it("a wait that ends without a throw is no longer open", { timeout: 60_000 }, async () => {
+    expect(await played(["waitsAsyncInPeace", "clean"], true)).toEqual({ kinds: ["returned", "returned"], faults: [], pending: 0 })
+  })
+
+  it.each([["an unref()ed timer", "blocks", "rests"], ["a channel", "blocksWhenPoked", "pokes"]])("a block by %s while an async call waits is a fault, and the call has its answer", { timeout: 60_000 }, async (_, blocks, waits) => {
+    const { kinds, faults } = await played([blocks, waits], true)
     expect([kinds, faults]).toEqual([["returned", "returned"], ["lost since 0", expect.stringContaining("blocked the worker")]])
   })
 

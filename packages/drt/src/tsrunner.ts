@@ -237,7 +237,7 @@ const calm = clearInterval
 const holdPort = parentPort.ref.bind(parentPort)
 const leavePort = parentPort.unref.bind(parentPort)
 // What the module started and does not hold the event loop with (T-P6-616): nothing in Node names it, and its throw would be gone with the worker. Each of them has
-// one way in, which is counted: \`unref()\` of a timer or an immediate, \`AbortSignal.timeout\`, \`Atomics.waitAsync\`.
+// one way in, which is counted: \`unref()\` of a timer or an immediate (Node itself calls it for \`AbortSignal.timeout\`), and \`Atomics.waitAsync\`.
 let loose = []
 const looseLeft = () => {
   if (loose.length === 0) return 0
@@ -265,7 +265,6 @@ const [timer, immediate] = [pause(() => {}, 0), defer(() => {})]
 const [letTimerGo, letImmediateGo] = [unrefOf(timer), unrefOf(immediate)]
 calm(timer)
 clearImmediate(immediate)
-counted(AbortSignal, "timeout", (signal) => () => !signal.aborted)
 if (Atomics.waitAsync !== undefined) counted(Atomics, "waitAsync", ({ async, value }) => {
   if (!async) return null
   let open = true
