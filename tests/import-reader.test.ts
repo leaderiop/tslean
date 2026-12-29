@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { SyntaxKind as K } from "typescript/unstable/ast"
 import { describe, expect, it, vi } from "vitest"
 import { importsOf } from "../scripts/lib/test-record.mjs"
 import { withSourceFiles } from "../scripts/mutation-guard-census.mjs"
+import { outputOf } from "./support/run-command.mjs"
 
 /** T-P6-590: the reader of imports helps to decide which test results are used again. So TypeScript's own parser says what the imports of a text are, and the reader may miss none. */
 vi.setConfig({ testTimeout: 120_000 })
@@ -173,7 +173,7 @@ describe("the reader of imports against TypeScript's parser", () => {
   })
 
   it("every source of this repository", () => {
-    const files = execFileSync("git", ["ls-files", "-z", "--", ...["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"].map((end) => `*.${end}`)], { cwd: REPO, encoding: "utf8" }).split("\0").filter((file) => file !== "")
+    const files = outputOf("git", ["ls-files", "-z", "--", ...["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"].map((end) => `*.${end}`)], { cwd: REPO }).split("\0").filter((file) => file !== "")
     // No text without one of these words has an import. A program in JavaScript is read as TypeScript, whose parser takes it too.
     const texts = new Map(files.map((file) => [file, readFileSync(path.join(REPO, file), "utf8")] as const).filter(([, text]) => /import|export|require/.test(text)).map(([file, text]) => [file.replace(/\.([mc]?)js(x?)$/, ".$1js.$1ts$2"), text]))
     const { wrong, seen } = compared(texts)
