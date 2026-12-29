@@ -5,7 +5,7 @@ import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/tra
 import type { LeanRun } from "../lean/index.ts"
 import type { Location, ReportFailure } from "./steps.ts"
 import { CORPUS } from "./layout.ts"
-import { leanNames } from "./lean-names.ts"
+import { boundNames, leanNames } from "./lean-names.ts"
 import type { ProjectLayout } from "./layout.ts"
 
 /** Where a Lean failure comes from in the TypeScript (T-P2-10, moved from
@@ -81,12 +81,18 @@ export function entryOf(index: SourceIndex, lean: string): SourceMapEntry | unde
 /** The start of a declaration, up to its name; matched on code without its comments and strings. */
 const DECL_START = /^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|partial|unsafe)\s+)*(theorem|lemma|def|abbrev|instance|example|structure|inductive|class|opaque|axiom)\b[^\S\n]*/
 
+/** Is the name at `at` the one that a declaration on its line declares? */
+function isDeclared(code: string, at: number): boolean {
+  const line = code.lastIndexOf("\n", at - 1) + 1
+  return DECL_START.exec(code.slice(line, at))?.[0].length === at - line
+}
+
 /** The TS declarations a failure at `file:line` is about. In a corpus Lean
  * module: the declaration whose Lean text contains the line (source map). In
  * a proof file: the corpus declarations named in the enclosing Lean
- * declaration's text, resolved in the corpus modules the file imports. A
- * short name that two of them have is the one whose namespace the file opens
- * above; when that does not decide, both are given (T-P6-345). */
+ * declaration's text, resolved in the corpus modules the file imports or
+ * opens. A short name gives every declaration that it may mean, and none when
+ * the file declares or binds it, or when it may mean a type (T-P6-345). */
 export function locateLean(
   index: SourceIndex,
   lakeRoot: string,
@@ -111,41 +117,59 @@ export function locateLean(
   } catch {
     return { theorem: null, ts: [] }
   }
-  const { code, names } = leanNames(text)
+  const read = leanNames(text)
+  const { code, names } = read
   const lines = code.split("\n")
   let start = Math.min(loc.line, lines.length) - 1
   while (start > 0 && !DECL_START.test(lines[start]!)) start -= 1
   let end = Math.max(start + 1, loc.line)
-  while (end < lines.length && !DECL_START.test(lines[end]!)) end += 1
+  while (end < lines.length && !DECL_START.test(lines[end]!) && !/^(?:open|namespace|section|end|variable|export)\b/.test(lines[end]!)) end += 1
   const offsetOf = (line: number): number => lines.slice(0, line).reduce((sum, l) => sum + l.length + 1, 0)
   const [from, until] = [offsetOf(start), offsetOf(end)]
   const head = DECL_START.exec(lines[start] ?? "")
-  const theorem = head === null ? null : (names.find(({ at }) => at === from + head[0].length)?.name ?? null)
-  const imported = [...code.matchAll(new RegExp(`^import\\s+(${root}\\.\\S+)`, "gm"))].map((m) => m[1]!).filter((m) => index.byModule.has(m))
-  // Every way to write a declaration: its whole name, and what is left of it below an opened namespace.
-  const written = new Map<string, { readonly module: string; readonly entry: SourceMapEntry }[]>()
-  for (const module of imported) {
+  const nameAt = from + (head?.[0].length ?? 0)
+  const own = head === null ? undefined : names.find(({ at }) => at === nameAt)
+  const theorem = own?.name ?? null
+  // What the file names up to there after `open` or `namespace`, in whatever scope and form: a short name can only be of these. A
+  // `namespace` opens what is above it too.
+  const before = code.slice(0, until)
+  const opened = [...before.matchAll(/\b(open|namespace|export)\b[^\n]*/g)].flatMap((m) =>
+    names.filter(({ at }) => at > m.index && at < m.index + m[0].length).flatMap(({ name }) => (m[1] === "namespace" ? name.split(".").map((_, i, parts) => parts.slice(0, i + 1).join(".")) : [name])))
+  const isOpened = (namespace: string): boolean => opened.some((name) => namespace === name || namespace.endsWith(`.${name}`))
+  const renamed = new Map([...before.matchAll(/\brenaming\b[^\n]*/g)].flatMap((line) => [...line[0].matchAll(/(\S+)\s*(?:→|->)\s*([^\s,]+)/g)]).map((m) => [m[2]!, m[1]!]))
+  const modules = [...index.byModule.keys()].filter((module) => new RegExp(`^import\\s+${module.replaceAll(".", "\\.")}\\s*$`, "m").test(code) || isOpened(module))
+  // Every way to write a declaration: its whole name, and what is left of it below the namespace `below`.
+  const written = new Map<string, { readonly below: string | null; readonly entry: SourceMapEntry }[]>()
+  for (const module of modules) {
     const above = module.split(".")
     for (const entry of index.byModule.get(module)!.entries) {
-      if (entry.kind === "type") continue
-      const own = entry.lean.slice(module.length + 1)
+      const rest = entry.lean.slice(module.length + 1)
       for (let i = 0; i <= above.length; i += 1) {
-        const name = [...above.slice(i), own].join(".")
-        written.set(name, [...(written.get(name) ?? []), { module, entry }])
+        const name = [...above.slice(i), rest].join(".")
+        written.set(name, [...(written.get(name) ?? []), { below: i === 0 ? null : above.slice(0, i).join("."), entry }])
       }
     }
   }
-  const opened = new Set([...code.slice(0, from).matchAll(/^\s*(?:open|namespace)\s+(.*)$/gm)].flatMap((m) => m[1]!.split(/\s+/)))
+  // Names of the user: what the file declares, and what the proof binds.
+  const declared = names.filter(({ at }) => at !== nameAt && isDeclared(code, at)).map(({ name }) => name)
+  const bound = boundNames(read, own?.end ?? nameAt, until)
+  const meant = (whole: string): readonly SourceMapEntry[] => {
+    const rooted = whole.startsWith("_root_.")
+    let name = whole.slice(rooted ? "_root_.".length : 0)
+    while (!written.has(name) && name.includes(".")) name = name.slice(0, name.lastIndexOf(".")) // `f.eq_1` is about `f`
+    const all = [...(written.get(name) ?? []), ...(written.get(renamed.get(name) ?? "") ?? [])]
+    const full = all.filter(({ below }) => below === null)
+    if (full.length > 0 || rooted) return full.map(({ entry }) => entry)
+    if (bound.has(name) || declared.some((d) => d === name || d.endsWith(`.${name}`))) return []
+    const open = all.filter(({ below }) => isOpened(below!))
+    const may = (open.length > 0 ? open : all).map(({ entry }) => entry)
+    return may.some(({ kind }) => kind === "type") ? [] : may
+  }
   const found = new Map<string, ReportFailure["ts"][number]>()
   for (const { name, at } of names) {
-    if (at < from || at >= until) continue
-    // `f.eq_1` is about `f`.
-    let known = name.replace(/^_root_\./, "")
-    while (!written.has(known) && known.includes(".")) known = known.slice(0, known.lastIndexOf("."))
-    const candidates = written.get(known) ?? []
-    const open = candidates.filter(({ module }) => opened.has(module))
-    for (const { entry } of open.length > 0 ? open : candidates) {
-      const ts = asTs(entry)
+    if (at < from || at >= until || at === nameAt) continue
+    for (const entry of meant(name)) {
+      const ts = entry.kind === "type" ? null : asTs(entry)
       if (ts !== null) found.set(entry.tsirId, ts)
     }
   }
