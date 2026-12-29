@@ -452,7 +452,7 @@ export function annotationBlocks(path: string, source: SourceFile): readonly Ann
   return scanSpecAnnotations(path, source.text, (at) => lines.has(at), (from, to) => {
     declarations ??= declarationsOf(source)
     // Only blanks and comments stand in the line before it: the block is not that of what follows another statement or a `}`.
-    return declarations.find(({ after, start }) => after <= from && from <= start && start <= to)
+    return declarations.find(({ after, start }) => after < from && from <= start && start <= to)
   })
 }
 

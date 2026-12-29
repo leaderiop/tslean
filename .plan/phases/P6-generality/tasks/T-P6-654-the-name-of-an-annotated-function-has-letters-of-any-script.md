@@ -3,7 +3,7 @@ id: T-P6-654
 title: "An annotation above a function whose name has a letter outside ASCII is refused, naming a part of the name"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T22:10Z
 size: S
@@ -38,9 +38,9 @@ A `//@` block belongs to the declaration below it, whatever letters its name has
 2. Look at the other forms that the pattern reads or misses: `export default async function`, a name written with an escape (`\u0061`), a name on the next line.
 
 ## Acceptance criteria
-- [ ] Rows with `größe`, a name in another script and an escaped name: the annotation is read, red before the change.
-- [ ] The annotations that are refused today for another cause stay refused, with the full name in the message.
-- [ ] Hand-applied mutants of the changed lines are killed.
+- [x] Rows with `größe`, a name in another script and an escaped name: the annotation is read, red before the change.
+- [x] The annotations that are refused today for another cause stay refused, with the full name in the message.
+- [x] Hand-applied mutants of the changed lines are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -48,3 +48,15 @@ A `//@` block belongs to the declaration below it, whatever letters its name has
 
 ### 2026-12-29T22:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `depends_on` T-P6-357, which hands the syntax tree to the reading of the blocks; the branch stands on it. `touches`: the tests that asked the reader for the name.
+
+### 2026-12-29T23:59Z · obj-O6 · claimed → review
+- Did: the reader of the `//@` blocks (`packages/front/src/specs.ts`) asks the syntax tree which function or variable statement begins in the line after a block, and no pattern reads the name any more. Forms that this reads and the pattern did not: letters of any script, a name with an escape, a name on the next line, `export const f: (` with the type over several lines. `//@ exact` takes a parameter name of any script.
+- Refused as before with TSL-E261, now with the whole name: a refused function, a call signature of an overload set, a function in another body.
+- Review by a7951d5ea849e3dc6: a function behind something else in the same line (`class C {}; export function f`, or after the `}` of another body) got the block. A declaration counts only if what stands before it ends before that line. Rows for a class, an interface, the end of a body and the end of an object literal; a comment before the declaration is accepted.
+- Acceptance: the seven test files of the annotations, 772 passed on 1e73569aa (before the review); `specs-wiring` and `mutation-specs-effects-specs`, 61 passed on the last code. `record-tsir --check` exit 0: no recording changes. The lines that follow the review: see the entry below.
+- Mutants by hand: 12 on the last code, 11 killed. The survivor turned `after <= from` into `after < from`: equivalent, because the block itself is between the two places. The code has the second form now. Two of the first ten (`upper`, `lower`) were asked again in the new line.
+- No CCR: spec 008 says "directly above the function" for TSL-E261, and that is what holds now.
+- Flakes: none.
+- Not ticked: `pnpm check`, deferred to the sentinel.
+- Open: none.
+- Next: review of the difference by a7951d5ea849e3dc6.
