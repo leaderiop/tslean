@@ -4,9 +4,9 @@ import type { BuiltinRow } from "@ts-lean/tsir/builtins"
 import { isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
-import { numericLiteralKey, staticPropertyKey } from "./literal-text.ts"
-import { children, handedOn, hasModifier, isAssignmentTarget, isFunctionLike, isModule, isWrapper, outermost, runsIt, same, sameFile, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isFunctionLike, isModule, outermost, runsIt, same, sameFile, strip, textOf } from "./syntax-shape.ts"
 import { TypeofTests } from "./typeof-test.ts"
+import { numericLiteralKey, staticPropertyKey } from "../literal-text.ts"
 
 /**
  * What the source shows about a value (T-P6-560, T-P6-490; EL-COMP-005 §2.1).

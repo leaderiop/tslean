@@ -2,7 +2,7 @@ import { allFields, exprParts, isPrimitiveType, placeExprs, recordOf, resolveDec
 import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, isWritableStorage, restrictsItsOperand, returnedLocal, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
-import { localSourceName } from "./context.ts"
+import { localSourceName } from "../tsir-scope.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
  *

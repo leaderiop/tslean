@@ -1,18 +1,14 @@
 import { declEdges, forEachNode } from "@ts-lean/tsir"
 import { spanOf } from "../span.ts"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
-import { holdsUnknown } from "../unknown-holders.ts"
 import type { TsirField, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
 import { type CheckerPanicError, SyntaxKind, certain } from "../tsapi.ts"
-import { findEmbeddedDiagnostic } from "../lower/context.ts"
-import { declaredTypeNames, namesAType } from "./naming.ts"
+import { declaredTypeNames } from "./names.ts"
+import { fieldSignature } from "./record-shape.ts"
+import { isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./class-shape.ts"
+import { notePrototypeKeys } from "../prototype-keys.ts"
 import { noteRecord } from "./declared-values.ts"
-import { mapType, nameSpelledAt } from "./map-type.ts"
-import { fieldSignature, repeatedExpansion } from "./structural.ts"
-import type { GenericInstance } from "./structural.ts"
-import { importedRecordClasses, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
-import { notePrototypeKeys } from "../ownership/exact.ts"
 
 /** A checker type: the adapter's `TypeRef` (kept under its old name for the
  * unmigrated `lower/expr.ts`, `call-flows.ts`, `effect.ts` and `mono.ts`). */
@@ -296,7 +292,7 @@ export interface ClassMember {
   readonly at: Node
 }
 
-type AnswerKind = "adapted" | "structural"
+export type AnswerKind = "adapted" | "structural"
 
 /** A record its fields alone decided: all fields of the object type, those the record leaves out among them. */
 export interface ShapeRecord {
@@ -306,7 +302,7 @@ export interface ShapeRecord {
 }
 
 /** What a type was mapped to, and what that answer depends on ({@link mappedOnce}). */
-interface Answer {
+export interface Answer {
   readonly mapped: TsirType
   readonly state: number
   readonly typeBindings: TypeMapContext["typeBindings"]
@@ -707,15 +703,6 @@ export function noteClassMember(ctx: TypeMapContext, union: TypeId, member: Clas
   caches(ctx).classMembers.set(union, [...known, member])
 }
 
-/** The admitted record classes the variant of `union` with the tag `tag` stands for (T-P6-103). */
-export function variantClassesOf(ctx: TypeMapContext, union: TypeId, tag: TsirTag): readonly RecordClassMembers[] {
-  return (caches(ctx).classMembers.get(union) ?? []).filter((member) => member.tag === tag).flatMap(({ type, at }) => {
-    const mapped = mapTypeDetached(ctx, type, at)
-    const cls = mapped?.k === "ref" ? recordClassOf(ctx, mapped.decl) : undefined
-    return cls === undefined ? [] : [cls]
-  })
-}
-
 /** The one writer outside the mapper (the Effect library adapter's data-class
  * records): registers a declaration, idempotent by id; a rollback undoes it. */
 export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): void {
@@ -741,91 +728,6 @@ export function noteDeclSite(ctx: TypeMapContext, id: string, at: Node, statemen
   const end = at.getEnd()
   if (!statement && known !== undefined && (known.span.start < start || (known.span.start === start && known.span.end <= end))) return
   sites.set(id, { span: spanOf(at, ctx.sourceFile, ctx.repoRoot), statement })
-}
-
-/** The own alias whose name `at` spells, which {@link mapType} takes for the type `at` names. */
-function aliasNamedAt(ctx: TypeMapContext, at: Node): string | undefined {
-  if (!namesAType(ctx.adapter, at)) return undefined
-  const spelled = nameSpelledAt(ctx.adapter, at)
-  return caches(ctx).aliases.has(spelled) ? spelled : undefined
-}
-
-/** Whether the expansions under way tell the mapping of `answer` what they told it: that the types it refers to are being expanded, that
- * no other it asked about is, and that no instantiation it expands repeats one of theirs at a larger argument. */
-function sameExpansions(ctx: TypeMapContext, { asked, within }: Answer): boolean {
-  const { expanding, expandingInstances } = caches(ctx)
-  for (const id of within) if (!expanding.has(id)) return false
-  for (const id of expanding) if (asked.has(id) && !within.has(id)) return false
-  if (expandingInstances.size === 0) return true
-  for (const [id, instance] of asked) {
-    if (instance !== undefined && !within.has(id) && repeatedExpansion(ctx, instance)) return false
-  }
-  return true
-}
-
-/** `map()`, the mapping of `type`, unless the type was mapped before and a second mapping would give the same: a type that several
- * fields mention is mapped once, and not once per path that leads to it, which are exponentially many in the depth of types that
- * mention another twice (T-P6-380).
- *
- * An answer is taken only where all that its mapping read is the same. What {@link mapType} and what it calls read, and how the
- * answer holds it:
- *
- * - The type, and what the checker and the syntax say of it and of the program: they do not change. So are the tables that hold only
- *   that (`declaredTypeNames`, the union aliases, the service table, the facts of the library types,
- *   the string literals).
- * - The caches: `state`, the number of what they hold. A write is a new number unless its cache is declared `unread`, so a new cache is
- *   held by default. A mapping that wrote is not kept: what it wrote would be missing.
- * - `settledRecords` and `unclaimableUnions`, which outlive a rollback and with it the number: a write forgets every answer.
- * - `typeBindings` and `instantiateConditional`: they are part of the answer.
- * - `at`: the alias it names is part of the answer. Else it is where a refusal and a site are, and no more.
- * - The depth: `height`, for the bound. (An opaque library type maps its arguments from depth 0: they count from there, so the height is
- *   at least what it needs.)
- * - The expansions under way (`expanding`, `expandingInstances`): `asked` and `within`, asked again by {@link sameExpansions}.
- * - The collection of another module, which refuses its classes until it is done: only a refusal depends on it.
- *
- * What a mapping refuses: a refusal is located, and it can come from the depth, from an expansion or from another module's collection,
- * so it is not kept. Nor is an answer whose mapping met one and mapped to something else (the name of an instantiation, a library
- * type, the array or the `Date` of a union, a trial that was undone): {@link mapType} counts each refusal, whatever its
- * reason, so no place that drops one has to say so. A panic of the checker is thrown through here, and nothing is kept.
- *
- * What a mapping writes beside the caches: the sites it notes (`noted`: a taken answer notes `at` too), and the data class of a record
- * and the record class of another module, which are written for good under the record they belong to. */
-export function mappedOnce<A extends TsirType | Diagnostic | undefined>(ctx: TypeMapContext, kind: AnswerKind, type: CheckerType, at: Node, depth: number, maxDepth: number, map: () => A): A | TsirType {
-  const own = caches(ctx)
-  const answers = own.answers[kind]
-  const id = ctx.adapter.typeId(type)
-  const { state } = own
-  const { typeBindings, instantiateConditional } = ctx
-  const known = answers.get(id)
-  if (
-    known !== undefined && known.state === state && known.typeBindings === typeBindings && known.instantiateConditional === instantiateConditional &&
-    depth + known.height <= maxDepth && known.alias === aliasNamedAt(ctx, at) && sameExpansions(ctx, known)
-  ) {
-    own.reached = Math.max(own.reached, depth + known.height)
-    for (const decl of known.noted) noteDeclSite(ctx, decl, at)
-    for (const [object, instance] of known.asked) own.asked.set(object, instance)
-    return known.mapped
-  }
-  const outer = { reached: own.reached, noted: own.noted, asked: own.asked }
-  const { refused } = own
-  own.reached = depth
-  own.noted = own.noting()
-  own.asked = new Map()
-  try {
-    const mapped = map()
-    if (mapped !== undefined && !("code" in mapped) && own.state === state && own.refused === refused) {
-      const { asked } = own
-      const within = new Set([...own.expanding].filter((object) => asked.has(object)))
-      answers.set(id, { mapped, state, typeBindings, instantiateConditional, alias: aliasNamedAt(ctx, at), height: own.reached - depth, asked, within, noted: new Set(own.noted) })
-    }
-    return mapped
-  } finally {
-    for (const decl of own.noted) outer.noted.add(decl)
-    for (const [object, instance] of own.asked) outer.asked.set(object, instance)
-    own.reached = Math.max(outer.reached, own.reached)
-    own.noted = outer.noted
-    own.asked = outer.asked
-  }
 }
 
 /** True when `decl` is not synthesized: a type the module's own source declares by name (an interface, enum, class or
@@ -916,46 +818,17 @@ export function rollbackTypeMap(ctx: TypeMapContext, checkpoint: TypeMapCheckpoi
 /** Whether the declaration `id` was registered after `checkpoint`: a rollback to it takes the declaration back. */
 export const declaredSince = (ctx: TypeMapContext, checkpoint: TypeMapCheckpoint, id: string): boolean => caches(ctx).declaredSince(checkpoint, id)
 
-const usableMapping = (mapped: TsirType | Diagnostic): TsirType | undefined =>
-  "code" in mapped ? undefined : findEmbeddedDiagnostic(mapped) === undefined ? mapped : undefined
+/** The admitted record classes a module has met as the type of another module's class (T-P6-47), per checker adapter, by
+ * repository root and record id: what their own module's collection registered for them ({@link recordClassOf}). A
+ * function of the program alone, so it is never rolled back with a module's caches. */
+export const importedRecordClasses = new WeakMap<CheckerAdapter, Map<string, RecordClassMembers>>()
 
-/** Map `type` and leave nothing behind: EVERY mapper cache (decls, ids,
- * aliases, namedAliases, refusedEnums, expanding, declaration diagnostics) is
- * rolled back. Undefined when the mapping is a diagnostic or embeds one. A
- * result that refers to declarations the mapping registered is only
- * resolvable until the rollback; a caller that must relate it to those
- * declarations maps inside `withDetachedMapper`. */
-export function mapTypeDetached(ctx: TypeMapContext, type: CheckerType, at: Node): TsirType | undefined {
-  return withDetachedMapper(ctx, (mapper) => mapper.map(type, at))
-}
-
-/** A scratch session over one mapper: the mappings made through it (and the
- * declarations they register) stay visible through `declarations(ctx)` until
- * `withDetachedMapper` returns, then every cache is rolled back. For a caller
- * that relates several mapped types to each other and to their declarations
- * (`call-flows.ts`). */
-export interface DetachedMapper {
-  /** `mapTypeDetached` without the per-call rollback: the session's one rollback undoes it. */
-  map(type: CheckerType, at: Node): TsirType | undefined
-}
-
-/** `keepUnknown`: a type that holds an `unknown` maps as it does in the program, for a caller that relates the rest of it
- * (T-P6-103); without it such a type is unmapped. */
-export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: DetachedMapper) => A, keepUnknown = false): A {
-  const checkpoint = checkpointTypeMap(ctx)
-  let open = true
-  try {
-    return use({
-      map(type, at) {
-        if (!open) throw new Error("DetachedMapper used after its session ended")
-        // The scratch session serves the call-flow relation (what a callee outside the program may do with a value): an
-        // `unknown` there is the callee's, never an inspection the program makes, so it stays unmapped as before T-P0-45.
-        const mapped = usableMapping(mapType(ctx, type, at, 0))
-        return !keepUnknown && mapped !== undefined && holdsUnknown(mapped, declarations(ctx)) ? undefined : mapped
-      },
-    })
-  } finally {
-    open = false
-    rollbackTypeMap(ctx, checkpoint)
-  }
+/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and declared name (`declaredName`), and its type arguments in the
+ * checker's order (those of enclosing declarations first, then its own). */
+export interface GenericInstance {
+  readonly symbolId: number
+  readonly name: string
+  readonly args: readonly CheckerType[]
+  /** The file that declares the generic, or `undefined` when the checker does not say. */
+  readonly home: SourceFile | undefined
 }

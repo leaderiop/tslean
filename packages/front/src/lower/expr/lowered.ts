@@ -6,7 +6,7 @@ import { certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { declarations, mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
-import { findEmbeddedDiagnostic } from "../context.ts"
+import { findEmbeddedDiagnostic } from "../../types/codes.ts"
 import type { LowerContext } from "../context.ts"
 
 /* What lowering one expression gives (a typed TSIR expression or a recorded refusal), and the checker's type at a node. */

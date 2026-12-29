@@ -1,22 +1,27 @@
 import { refuse } from "../diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { allFields, idName, unaliased, canonicalJson, typeKey } from "@ts-lean/tsir"
+import { allFields, idName, unaliased, canonicalJson } from "@ts-lean/tsir"
 import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { Node, SignatureRef, SourceFile, SymbolRef } from "../tsapi.ts"
+import type { Node, SignatureRef, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
-import { dataClassOfType, registerDataClassRecord } from "../adapters/effect.ts"
+import { dataClassOfType, registerDataClassRecord } from "../adapters/effect-types.ts"
 import { isEsLibraryPath } from "../origin.ts"
 import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { instanceKey } from "../mono.ts"
-import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteRefusedType, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
-import type { CheckerType, ShapeRecord, TypeMapContext } from "./context.ts"
+import { caches, checkpointTypeMap, declarations, declareType, isOfAnotherModule, noteDeclSite, noteRefusedType, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
+import type { CheckerType, GenericInstance, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, structuralName, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
+import { declaredName, declaredTypeNames, DEFAULT_EXPORT, symbolKeyOf } from "./names.ts"
+import { absentKinds, anonymousRecordIdentity, declIdOrRefusal, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, recordField, registerAnonymousRecord, relativeDeclFile, symbolKeyRefusal } from "./naming.ts"
+import { exactPropertyName } from "./exact-text.ts"
+import { typeArgumentsOf } from "./substitution.ts"
 import { noteRecord } from "./declared-values.ts"
 import { orderedProperties } from "./member-order.ts"
-import { declaredVariantOf, mapType } from "./map-type.ts"
+import { mapType } from "./map-type.ts"
+import { repeatedExpansion } from "./mapped-once.ts"
+import { fieldSignature, sameType } from "./record-shape.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
 const TUPLE_MEMBER_PHRASE: Readonly<Record<TupleElementKind, string>> = {
@@ -422,25 +427,9 @@ const recordParts = (held: readonly TsirField[], constants: readonly TsirConstan
 export const objectRecordIdentity = (ctx: TypeMapContext, held: readonly TsirField[], constants: readonly TsirConstantField[], at: Node): { readonly id: TypeId; readonly name: string } | Diagnostic =>
   anonymousRecordIdentity(ctx, "Record", recordParts(held, constants), held, at, constants)
 
-/** Structural type equality for shape matching. `readonly` is not part of a
- * TypeScript type's identity for assignability (a `T[]` flows into a
- * `ReadonlyArray<T>` and back through a read), and Lean's `List` is the same
- * carrier either way, so it is ignored (as in the translator's shapes). */
-const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
-const shapeKey = (type: TsirType): string => typeKey(type, true)
-
 /** Whether two fields of one name are one field: the same optionality, the same marker of a present `undefined` (T-P6-277: a type
  * that excludes it is not read as a declared one that admits it) and the same type. */
 const sameField = (a: TsirField, b: TsirField): boolean => a.optional === b.optional && a.admitsUndefined === b.admitsUndefined && sameType(a.type, b.type)
-
-/** A record's fields as one key: name, optionality, marker and `shapeKey` of each, in name order. Two field lists with unique
- * names have the same signature exactly when each field of one has a field of the other of the same name and `sameField`
- * (what `namedRecordOf` matches), so the signature selects its candidates. */
-export function fieldSignature(fields: readonly TsirField[]): string {
-  const keyed = fields.map((f) => [f.name, f.optional, f.admitsUndefined === true, shapeKey(f.type)] as const)
-  keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-  return JSON.stringify(keyed)
-}
 
 /** The collected NAMED union (a registered alias) whose tag field, tags and
  * variant fields equal these. Of several, the one union that has one of these
@@ -592,16 +581,6 @@ export function hasOwnRecord(ctx: TypeMapContext, type: CheckerType, kinds: read
   return declaration !== undefined && kinds.includes(declaration.kind) && !isGenericDeclaration(declaration)
 }
 
-/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and declared name (`declaredName`), and its type arguments in the
- * checker's order (those of enclosing declarations first, then its own). */
-export interface GenericInstance {
-  readonly symbolId: number
-  readonly name: string
-  readonly args: readonly CheckerType[]
-  /** The file that declares the generic, or `undefined` when the checker does not say. */
-  readonly home: SourceFile | undefined
-}
-
 /** The generic declaration `type` instantiates (T-P6-13): a generic interface (of any module, T-P0-31), or a generic type
  * alias of an object type declared by the module being mapped (`type Pair<A, B = string> = { … }` met as `Pair<number>`,
  * its arguments with the defaults applied). `undefined` for any other type: a non-generic declaration, an anonymous
@@ -726,27 +705,6 @@ function namedInstanceRecord(
   return declared
 }
 
-/** Polymorphic recursion (T-P0-31): `instance` re-enters a generic whose expansion is in flight at a type argument that
- * properly contains a type argument of that enclosing instantiation (`Nest<number>` → `Nest<Nest<number>>`, or
- * `Nest<number[]>`). Each such step is a new instantiation, so the set never closes: it is refused, never expanded until
- * the depth bound. Conservative: a growing argument whose own instantiation would close is refused as well. */
-export function repeatedExpansion(ctx: TypeMapContext, instance: GenericInstance): boolean {
-  for (const outer of caches(ctx).expandingInstances.values()) {
-    if (outer.symbolId !== instance.symbolId) continue
-    const outerIds = new Set(outer.args.map((arg) => ctx.adapter.typeId(arg)))
-    if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds, 0))) return true
-  }
-  return false
-}
-
-/** Whether a type argument of `type` (of a reference: an instantiation, an array), at any depth up to the bound, has one
- * of `ids`. A growth hidden in a union argument (`Nest<Nest<T> | undefined>`) is not seen here; it still stops, at the
- * mapper depth bound (TSL-E118). */
-function properlyContains(ctx: TypeMapContext, type: CheckerType, ids: ReadonlySet<number>, depth: number): boolean {
-  if (depth > 16) return false
-  return (typeArgumentsOf(ctx, type) ?? []).some((part) => ids.has(ctx.adapter.typeId(part)) || properlyContains(ctx, part, ids, depth + 1))
-}
-
 /** Registers the record of a recursive instantiation under the id its re-entry chose (T-P0-31). The same instantiation
  * mapped again registers the same record; a different record at that id is refused (TSL-E108). A recursion through a
  * Map/Set value or a function type is refused TSL-E109, as for a named interface (T-P0-29 positivity). */
@@ -855,4 +813,16 @@ export function restListOf(ctx: TypeMapContext, mapped: TsirType): { readonly k:
   const resolved = unaliased(mapped, declarations(ctx))
   if (resolved.k === "array") return { k: "list", type: resolved }
   return resolved.k === "tuple" ? { k: "tuple" } : { k: "other" }
+}
+
+/** The variant record of an object type that is a member of a union the module declares (T-P6-208): that of the first such
+ * union, in source order, that the collection does not refuse. The declarations decide it, never their order, nor the way or
+ * the moment the type is reached: every record was chosen before a field mapped ({@link chooseVariants}), and a union refused
+ * after a member was read as its variant runs the collection again without it (`claimedUnions`). So an alias, a field and a
+ * value of the type are at one record. `undefined` when no declared union has the member. */
+export function declaredVariantOf(ctx: TypeMapContext, type: CheckerType): TypeId | undefined {
+  const variants = caches(ctx).variantRecords.get(ctx.adapter.typeId(type)) ?? []
+  const own = variants.find(({ union }) => caches(ctx).ids.get(idName(union)) === union || isOfAnotherModule(ctx, union))
+  if (own !== undefined) caches(ctx).claimedUnions.add(own.union)
+  return own?.record
 }

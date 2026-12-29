@@ -1,6 +1,6 @@
 import type { CheckerAdapter, Node, SymbolRef } from "./tsapi.ts"
 import { CheckerPanicError, SyntaxKind, certain } from "./tsapi.ts"
-import { declaredName } from "./types/naming.ts"
+import { declaredName } from "./types/names.ts"
 
 /** A numeric literal whose value is not a finite double (T-CHK-35, C09.35): `1e999`, `2e308`, `0.1e1000`, a hex or
  * binary literal past 2^1024. JavaScript reads it as `Infinity`, but the native checker cannot hand out the type

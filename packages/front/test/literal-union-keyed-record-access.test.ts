@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirExpr, TsirModule } from "@ts-lean/tsir"
-import { NEVER } from "../src/adapters/effect.ts"
+import { NEVER } from "../src/adapters/effect-types.ts"
 import { extractProgram } from "../src/extract.ts"
 
 /** T-P6-23: `rec[k]`, where `rec` names a `const` whose initializer is an object literal with only static keys and `k`'s

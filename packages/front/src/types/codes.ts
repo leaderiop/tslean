@@ -3,6 +3,7 @@ import type { Node } from "../tsapi.ts"
 import type { TypeFacts } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import type { TypeMapContext } from "./context.ts"
+import { findNode } from "@ts-lean/tsir"
 
 export const TYPE_CODES = {
   // The one code of the statement block a TYPE can be refused with: a function type whose rest parameter is a tuple
@@ -235,3 +236,11 @@ export function typeDiagnostic(
 
 export const isDiagnostic = <T>(value: T | Diagnostic): value is Diagnostic =>
   (value as Diagnostic).code !== undefined
+
+/** A type-mapper diagnostic embedded where a `TsirType` belongs. `typeAt`
+ * casts `mapType`'s diagnostic result to a type, so an unmappable type
+ * (`never[]`, an untagged union) can ride into the IR unnoticed. Anything
+ * lowered must be free of these: the front-end refuses, it never emits a
+ * diagnostic-shaped type (KPI TSL-S1). Returns the first one, in key order. */
+export const findEmbeddedDiagnostic = (value: unknown): Diagnostic | undefined =>
+  findNode(value, (node) => node["category"] === "error" && typeof node["code"] === "string" && typeof node["message"] === "string") as unknown as Diagnostic | undefined

@@ -2,6 +2,7 @@ import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldVa
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
+import { PROTOTYPE_KEYS } from "../prototype-keys.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
  *
@@ -854,17 +855,6 @@ type WalkPosition = "value" | "passed" | "inside" | "prototype"
 
 /** The position of a pair below one at `position`. */
 const inner = (position: WalkPosition): WalkPosition => (position === "prototype" ? position : "inside")
-
-/** The keys an instance of a class finds on its prototype, not among its own: the methods and get accessors of the class and
- * of its bases, by the span object of the class's record declaration, which the TSIR declaration carries. Written only
- * where the record is declared (`types/context.ts` `declareType`). The program alone does not say it: a refused method
- * leaves no function there. */
-const PROTOTYPE_KEYS = new WeakMap<SourceSpan, ReadonlySet<string>>()
-
-/** The type mapper's hand-off (T-P6-141). */
-export function notePrototypeKeys(record: SourceSpan, keys: ReadonlySet<string>): void {
-  PROTOTYPE_KEYS.set(record, keys)
-}
 
 /** Where converting a value of type `from` to type `to` would fill a field with `none` that a class instance has on its
  * prototype (T-P6-141): `r(new C())` with `r: (i: I)`, `interface I { inner?: () => number }` and a method or a get accessor

@@ -3,7 +3,7 @@ import type { TsirType } from "@ts-lean/tsir"
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
-import { mapType } from "../types.ts"
+import { mapType } from "../types/map-type.ts"
 import type { LowerContext } from "../lower/context.ts"
 
 /** The JSON adapter's front-end half for `JSON.parse` (T-P5-09, ADR-EL-016, EL-COMP-011 §12).

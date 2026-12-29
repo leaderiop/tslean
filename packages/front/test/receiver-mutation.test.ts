@@ -6,7 +6,7 @@ import { FIELD_SHAPES, type TsirExpr, type TsirStmt, type TsirTypeDecl, walkExpr
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { admittedInteriorAssignments, admittedLocalBuilders, findInteriorAssignments, findReceiverMutations, rebuildUnionWrites, recordWrittenValue, refuseReceiverMutation, uncarriedWriteRefusal } from "../src/lower/receiver-mutation.ts"
-import { localSourceName } from "../src/lower/context.ts"
+import { localSourceName } from "../src/tsir-scope.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"

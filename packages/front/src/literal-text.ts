@@ -1,5 +1,5 @@
-import type { Node, SourceFile } from "../tsapi.ts"
-import { SyntaxKind } from "../tsapi.ts"
+import type { Node, SourceFile } from "./tsapi.ts"
+import { SyntaxKind } from "./tsapi.ts"
 
 /* The exact value of a string or template literal (T-P2-47).
  *

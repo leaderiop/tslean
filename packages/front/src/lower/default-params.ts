@@ -1,29 +1,16 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
 import { certain } from "../tsapi.ts"
-import type { Node, SignatureRef } from "../tsapi.ts"
-import { mapType } from "../types.ts"
+import type { Node } from "../tsapi.ts"
+import { mapType } from "../types/map-type.ts"
 import { spanOf } from "../span.ts"
-import { bindLocal, freshSynthesizedLocal, refuseExpr, type LowerContext } from "./context.ts"
-import { lowerExpr } from "./expr.ts"
-import { bindPatternParameter, isBindingPattern, refusePatternForms, selectDefault } from "./stmt.ts"
+import { bindLocal, freshSynthesizedLocal, ownSignature, refuseExpr, type LowerContext } from "./context.ts"
+import { lowerExpr } from "./expr/lower.ts"
+import { bindPatternParameter, isBindingPattern, refusePatternForms, selectDefault } from "./patterns.ts"
 
 /** The base of a destructuring parameter's synthesized id (`l:pat'`, T-P6-45): the parameter plays the part of the temp
  * T-P6-19 binds for `const <pattern> = e` (its nested temps are `l:pat'#2`, …). */
 const PATTERN_PARAMETER_BASE = "pat"
-
-/** The signature `fn` writes itself, which its parameter types and an inferred result are read from. The checker lists a
- * function's own signature as its only call signature, except for the implementation of an overload set (T-P6-93): there it
- * lists the overloads and never the implementation's, so ONE listed signature may be another's. `undefined` when the function
- * has no call signature (a constructor), or has others beside its own (a module augmentation adds an overload to a function
- * that has none): a call may then be typed by a signature the body does not answer for. */
-export function ownSignature(ctx: LowerContext, fn: Node): SignatureRef | undefined {
-  const type = certain(() => ctx.adapter.typeAt(fn))
-  const listed = type === undefined ? [] : certain(() => ctx.adapter.callSignatures(type))
-  const own = certain(() => ctx.adapter.signatureOfDeclaration(fn))
-  const besideOthers = listed.length > 1 && listed.some((signature) => signature === own)
-  return listed.length === 0 || besideOthers ? undefined : own
-}
 
 /** A parameter with a default value (`function f(x: T = e)`, a lambda's `(x: T = e) => …`, a method's), T-P6-31.
  *

@@ -1,7 +1,8 @@
 import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl, metAgain } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
-import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
+import { declarations, type CheckerType, type TypeMapContext } from "../types/context.ts"
+import { withDetachedMapper, type DetachedMapper } from "../types/detached.ts"
 import { orderedProperties } from "../types/member-order.ts"
 import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
@@ -9,7 +10,7 @@ import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
 import { typeArgumentAtItsPlace } from "./expr/demanded-type.ts"
 import { LANDED } from "./expr/landing.ts"
-import type { Lowered } from "./expr.ts"
+import type { Lowered } from "./expr/lowered.ts"
 
 /** Non-record values passed to a library or external call (T-P3-15, spec 007
  * §6 *Non-record values*).

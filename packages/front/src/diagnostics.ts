@@ -1,4 +1,4 @@
-import type { Diagnostic } from "@ts-lean/tsir"
+import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
 import { spanOf } from "./span.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
@@ -440,4 +440,14 @@ export function refuse(
 export function format(diagnostic: Diagnostic): string {
   const { file, line, column } = diagnostic.span
   return `${file}:${line}:${column}: ${diagnostic.code} ${diagnostic.message}`
+}
+
+/** A declaration the post-lowering analyses refuse (the thrown-type rules,
+ * the ownership passes), with the span of the declaration when it is no
+ * longer in the program. */
+export interface LateRefusal {
+  readonly decl: string
+  readonly code: DiagnosticCode
+  readonly message: string
+  readonly span?: SourceSpan
 }

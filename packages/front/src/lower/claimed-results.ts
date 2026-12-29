@@ -6,7 +6,8 @@ import { declarations } from "../types.ts"
 import { literalValue } from "../types/naming.ts"
 import { knownValues, type KnownValue } from "./expr/constant-value.ts"
 import { unionMembers } from "../types/substitution.ts"
-import { findEmbeddedDiagnostic, refuseExpr, type LowerContext } from "./context.ts"
+import { findEmbeddedDiagnostic } from "../types/codes.ts"
+import { refuseExpr, type LowerContext } from "./context.ts"
 
 /** What the ES library only CLAIMS of a call no form models (T-P6-301).
  *

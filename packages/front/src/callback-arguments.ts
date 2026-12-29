@@ -1,8 +1,7 @@
 import { alignFunctionParams, allFields, deeper, givenArguments, idName, logicLeftFlows, programFlows, programTypeTable, unaliased, walked, walkExpr, walkStmts, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
-import { calledOperands, type FunctionSources } from "./external-reads.ts"
-import { taken } from "./lower/expr/own-parameters.ts"
-import type { LateRefusal } from "./lower/module.ts"
+import { calledOperands, taken, type FunctionSources } from "./function-sources.ts"
+import type { LateRefusal } from "./diagnostics.ts"
 import { localTypes, RelatedPairs, typeKey } from "./ownership/exact.ts"
 
 /** A function that is given more arguments than its type shows (T-P6-303; EL-COMP-013 §3).

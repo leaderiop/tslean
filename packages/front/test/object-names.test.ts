@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { Body } from "../src/external-reads.ts"
+import type { Body } from "../src/function-sources.ts"
 import { Names, Node, endsOf } from "../src/object-names.ts"
 import { below as numbersBelow } from "../../../tests/support/random.ts"
 

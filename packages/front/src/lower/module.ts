@@ -2,26 +2,8 @@ import { realpathSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { isAbsolute, relative } from "node:path"
 
-import type {
-  Assumption,
-  DeclId,
-  Diagnostic,
-  ExternalId,
-  SourceSpan,
-  LocalId,
-  Origin,
-  Place,
-  TsirConst,
-  TsirExpr,
-  TsirExternal,
-  TsirFunction,
-  TsirModule,
-  TsirProgram,
-  TsirStmt,
-  TsirType,
-  TsirTypeDecl,
-} from "@ts-lean/tsir"
-import { fieldValueType, findNode, forEachNode, idModule, idName, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import type { Assumption, DeclId, Diagnostic, ExternalId, SourceSpan, LocalId, Origin, Place, TsirConst, TsirExpr, TsirExternal, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { fieldValueType, forEachNode, idModule, idName, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -32,21 +14,21 @@ import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
 import { withUses } from "../types/declared-values.ts"
-import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassBase, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassBase, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
-import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, functionInitializer, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { beginDeclaration, bindLocal, bug, functionInitializer, freshSynthesizedLocal, makeLowerContext, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext, ownSignature } from "./context.ts"
+import { findEmbeddedDiagnostic } from "../types/codes.ts"
 import { assertWellScoped, missingTypes, namedTypes, type Lowered } from "../tsir-scope.ts"
 import { SELF_ID, lowerExpr, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
-import { lowerDefaultParameter, lowerPatternParameter, ownSignature, prependHeadBindings } from "./default-params.ts"
+import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
-import { isAmbientStatement, isInstantiatedNamespace, loaderAt, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs, type UnverifiedWriters } from "./module-init.ts"
-import type { BelievedPlaces, GivenExports } from "./module-init.ts"
+import { isAmbientStatement, isInstantiatedNamespace, loaderAt, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
-import { LAYER_TYPE, dataClassOf, serviceTable } from "../adapters/effect.ts"
+import { dataClassOf, LAYER_TYPE, serviceTable } from "../adapters/effect-types.ts"
 import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -96,7 +78,11 @@ function isDiagnostic(value: LoweredFunction | LoweredStatements | Diagnostic): 
 }
 
 
-import { isBindingPattern, lowerFunctionBody, lowerStmtList, resetLabelState } from "./stmt.ts"
+import { isBindingPattern } from "./patterns.ts"
+import { lowerFunctionBody, lowerStmtList, resetLabelState } from "./stmt.ts"
+import type { LateRefusal } from "../diagnostics.ts"
+import { type UnverifiedWriters } from "../foreign-writes.ts"
+import type { BelievedPlaces, GivenExports } from "../foreign-writes.ts"
 
 /** Per-declaration census record (TSL-C1 counts declarations). All-or-nothing
  * per declaration: a declaration either lowers fully or is omitted from the
@@ -686,16 +672,6 @@ export const writersNotVerified = (program: TsirProgram, project: LoadedProject,
 /** The place of the project that can get at a function without its name (T-P6-640), once the outcomes are final. */
 export const loaderOfProject = (program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): Node | undefined =>
   loaderAt(moduleInitInputs(program, project, outcomes, repoRoot))
-
-/** A declaration the post-lowering analyses refuse (the thrown-type rules,
- * the ownership passes), with the span of the declaration when it is no
- * longer in the program. */
-export interface LateRefusal {
-  readonly decl: string
-  readonly code: DiagnosticCode
-  readonly message: string
-  readonly span?: SourceSpan
-}
 
 /** Refuse declarations AFTER lowering (T-P3-08): each is removed from its
  * module with the externals only it used, its outcome becomes `refused` with

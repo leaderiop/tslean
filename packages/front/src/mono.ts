@@ -3,9 +3,9 @@ import { canonicalJson, typeKey, sharedTypeIdentity } from "@ts-lean/tsir"
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import { certain, CheckerPanicError, SyntaxKind } from "./tsapi.ts"
-import type { CheckerAdapter, Node, SourceFile, SymbolRef, VariableStatement } from "./tsapi.ts"
-import type { CheckerType } from "./types.ts"
-import { exactPropertyName } from "./types.ts"
+import type { CheckerAdapter, Node, SourceFile, VariableStatement } from "./tsapi.ts"
+import type { CheckerType } from "./types/context.ts"
+import { exactPropertyName } from "./types/exact-text.ts"
 
 /** Generic monomorphization (T-P0-19, review 08 D-10).
  *

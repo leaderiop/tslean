@@ -5,7 +5,7 @@ import { assignedIdentifiers } from "../../ownership/captures.ts"
 import { exactStringLiteralOf } from "../../types.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
-import { exactLiteralText, staticPropertyKey } from "../literal-text.ts"
+import { exactLiteralText, staticPropertyKey } from "../../literal-text.ts"
 import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT, stripValueWrappers } from "./syntax.ts"
 
 /* The value the program fixes for a key, a name or a member: literals, `const` bindings, object literals. */

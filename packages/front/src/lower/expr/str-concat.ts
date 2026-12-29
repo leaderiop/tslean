@@ -1,7 +1,7 @@
 import type { TsirExpr } from "@ts-lean/tsir"
 import type { Node } from "../../tsapi.ts"
 import type { LowerContext } from "../context.ts"
-import { exactLiteralText } from "../literal-text.ts"
+import { exactLiteralText } from "../../literal-text.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"

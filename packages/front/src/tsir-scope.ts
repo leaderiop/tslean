@@ -1,4 +1,4 @@
-import { RESULT_LOCAL, exprParts, forEachNode, idModule, placeExprs, type LocalId, type SourceSpan, type TsirExpr, type TsirModule, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
+import { RESULT_LOCAL, exprParts, forEachNode, idModule, placeExprs, type LocalId, type SourceSpan, type TsirExpr, type TsirModule, type TsirProgram, type TsirStmt, idName } from "@ts-lean/tsir"
 
 /** TSIR well-scopedness (T-P0-54, EL-COMP-005 §5.1).
  *
@@ -267,3 +267,7 @@ function assertNever(value: never): never {
   throw new Error(`ts-lean internal error: TSIR scope check reached an unhandled statement ${JSON.stringify(value)}`)
 }
 
+/** The source name of a local id: `l:x#2` → `x` (EL-COMP-005 §5.1). */
+export function localSourceName(id: LocalId | string): string {
+  return idName(String(id))
+}

@@ -3,11 +3,8 @@ import { SyntaxKind, bindingKind, certain, type Node, type SymbolRef } from "../
 import { declarations, mapType } from "../../types.ts"
 import type { LowerContext } from "../context.ts"
 import { valueDeclarationOf } from "./constant-value.ts"
-
-type FunctionType = Extract<TsirType, { readonly k: "fn" }>
-
-/** How many arguments a function of this type shows that it takes. */
-export const taken = (type: FunctionType): number => (type.rest === true ? Infinity : type.params.length)
+import { taken } from "../../function-sources.ts"
+import type { FunctionType } from "../../function-sources.ts"
 
 /** `type`, what the checker gives the name at `node`, with the parameters of the function the name is bound to, where that function
  * takes more than the type shows (T-P6-303). TypeScript drops them from the type (`const f: (a: number) => number = (a, i = 0) => a + i`),

@@ -1,4 +1,4 @@
-import { metAgain, typeKey, isUnknownType, mentionsUnknown, pushAll, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
+import { metAgain, typeKey, isUnknownType, pushAll, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
 import type { DeclTable } from "@ts-lean/tsir"

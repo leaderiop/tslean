@@ -1,9 +1,9 @@
-import { findNode, idName, isUnknownType } from "@ts-lean/tsir"
+import { isUnknownType } from "@ts-lean/tsir"
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
-import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef } from "../tsapi.ts"
+import type { CheckerAdapter, Node, Program, SignatureRef, SourceFile, SymbolRef } from "../tsapi.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
-import type { MonoInstance, MonoPlan } from "../mono.ts"
+import type { MonoPlan } from "../mono.ts"
 import type { TypeMapContext } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
@@ -308,11 +308,6 @@ export function carrierNameType(ctx: LowerContext, id: string): TsirType | undef
   return carrierNames.get(ctx)?.get(id)
 }
 
-/** The source name of a local id: `l:x#2` → `x` (EL-COMP-005 §5.1). */
-export function localSourceName(id: LocalId | string): string {
-  return idName(String(id))
-}
-
 /** The local a reference names: the binding in scope whose symbol is the
  * checker's symbol at `node` (at a shorthand property `{ name }`, the value's
  * symbol, not the property's). `undefined` when the reference is not a local
@@ -402,10 +397,15 @@ export function refuseTupleRestCall(ctx: LowerContext, callee: Node, name: strin
   return refuseExpr(ctx, "TSL-E230", callee, `call of \`${name}\`, whose signature has a tuple-typed rest parameter: the call passes the members as separate arguments`)
 }
 
-/** A type-mapper diagnostic embedded where a `TsirType` belongs. `typeAt`
- * casts `mapType`'s diagnostic result to a type, so an unmappable type
- * (`never[]`, an untagged union) can ride into the IR unnoticed. Anything
- * lowered must be free of these: the front-end refuses, it never emits a
- * diagnostic-shaped type (KPI TSL-S1). Returns the first one, in key order. */
-export const findEmbeddedDiagnostic = (value: unknown): Diagnostic | undefined =>
-  findNode(value, (node) => node["category"] === "error" && typeof node["code"] === "string" && typeof node["message"] === "string") as unknown as Diagnostic | undefined
+/** The signature `fn` writes itself, which its parameter types and an inferred result are read from. The checker lists a
+ * function's own signature as its only call signature, except for the implementation of an overload set (T-P6-93): there it
+ * lists the overloads and never the implementation's, so ONE listed signature may be another's. `undefined` when the function
+ * has no call signature (a constructor), or has others beside its own (a module augmentation adds an overload to a function
+ * that has none): a call may then be typed by a signature the body does not answer for. */
+export function ownSignature(ctx: LowerContext, fn: Node): SignatureRef | undefined {
+  const type = certain(() => ctx.adapter.typeAt(fn))
+  const listed = type === undefined ? [] : certain(() => ctx.adapter.callSignatures(type))
+  const own = certain(() => ctx.adapter.signatureOfDeclaration(fn))
+  const besideOthers = listed.length > 1 && listed.some((signature) => signature === own)
+  return listed.length === 0 || besideOthers ? undefined : own
+}

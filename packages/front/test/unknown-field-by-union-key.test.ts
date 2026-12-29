@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
-import { NEVER } from "../src/adapters/effect.ts"
+import { NEVER } from "../src/adapters/effect-types.ts"
 import { extractCached, memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-224: `t[k]` with `k: "a" | "b"` on a `const` object literal is a match on the key whose arms each read one field. A

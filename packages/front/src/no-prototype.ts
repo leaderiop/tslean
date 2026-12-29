@@ -20,7 +20,7 @@
 import { exprParts, metAgain, pushAll, programTypeTable, stmtParts, type Assumption, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, walkStmts } from "@ts-lean/tsir"
 import { builtinCallOf, canonicalModelId, isDateValueType } from "@ts-lean/tsir/builtins"
 import type { ReachedByName } from "./foreign-writes.ts"
-import type { LateRefusal } from "./lower/module.ts"
+import type { LateRefusal } from "./diagnostics.ts"
 import { effectOnlyCalls } from "./registry/effect.ts"
 import { partsDeclared, partsWithin } from "./unknown-holders.ts"
 import { writeCallOf } from "./value-sources.ts"

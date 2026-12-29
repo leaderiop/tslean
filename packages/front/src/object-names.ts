@@ -1,6 +1,6 @@
 /** The places an object can be in, and the ways between them (T-P6-302; `foreign-reach.ts`). */
 import { pushAll } from "@ts-lean/tsir"
-import type { Body } from "./external-reads.ts"
+import type { Body } from "./function-sources.ts"
 
 export interface Edge {
   readonly to: Node | Names

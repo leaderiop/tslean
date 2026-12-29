@@ -11,7 +11,7 @@
  * other way gives, so the search is run until nothing is added. */
 import { exprParts, placeExprs, type Place, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import { calledOperands, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
+import { calledOperands, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./function-sources.ts"
 import { Names, Node, endsOf, type End } from "./object-names.ts"
 import { valueShape, writeCallOf } from "./value-sources.ts"
 

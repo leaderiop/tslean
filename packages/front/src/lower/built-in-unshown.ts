@@ -2,9 +2,9 @@ import { CheckerPanicError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { HANDLERS, NAMESPACES, fileOf, isAccess, isClass, isWritten, view } from "./built-in-source.ts"
 import type { Source } from "./built-in-source.ts"
-import { staticPropertyKey } from "./literal-text.ts"
 import type { LibraryFunction, Shown, ShownValues } from "./shown-value.ts"
 import { CALLERS, children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, runsIt, same, strip, textOf } from "./syntax-shape.ts"
+import { staticPropertyKey } from "../literal-text.ts"
 
 /** The second half of T-P6-490 (EL-COMP-007 §10). `built-in-writes.ts` finds the built-in objects that the project is seen to write to. Here is
  * every other write of its source, and **the default is that it reaches one**: a write is left out only where {@link ShownValues} says of each

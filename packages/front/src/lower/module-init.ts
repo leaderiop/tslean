@@ -22,6 +22,7 @@ import { projectCode } from "./project-code.ts"
 import { TextMakers } from "./text-makers.ts"
 import type { TextPlaces } from "./text-makers.ts"
 import { VisibleCalls } from "./visible-calls.ts"
+import type { UnverifiedWriter, UnverifiedWriters, BelievedPlaces, GivenExports } from "../foreign-writes.ts"
 
 /**
  * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.1).
@@ -354,8 +355,6 @@ export function moduleInitRefusals(inputs: ModuleInitInputs, present: ReadonlySe
   return moduleInitJudgement(inputs, present)
 }
 
-/** Where a function, or an object, can stand although the type does not show it. */
-export type BelievedPlaces = readonly SourceSpan[]
 
 interface UnmodelledCode {
   readonly unit: Unit
@@ -372,14 +371,6 @@ export interface ModuleInitJudgement extends ModuleInitVerdict {
   /** The places that run a text as code, or load a file by a name that the source does not show (T-P6-521). */
   readonly builds: readonly Node[]
 }
-/** What such a declaration rests on: the exports that it reads, itself or through others, where their objects go to code that is not followed, and
- * where the program may build code out of a text. */
-export interface GivenExports {
-  readonly members: readonly string[]
-  readonly places: BelievedPlaces
-  readonly builds: BelievedPlaces
-}
-
 export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitJudgement {
   const judgement = judgeState(inputs, present)
   const never = neverLoaded(inputs, present)
@@ -427,21 +418,6 @@ function judgeState(inputs: ModuleInitInputs, present: ReadonlySet<string>): Mod
 }
 /** What a second run does not believe: the type of a value, or that nothing writes the exports of a file whose object is given away. */
 type Without = "types" | "gifts"
-
-/** Code of the program that the model does not carry and that can write an object it gets (T-P6-441). */
-export interface UnverifiedWriter {
-  /** The names the report refuses it by; none for a statement of the module. */
-  readonly names: readonly string[]
-  readonly file: string
-  readonly line: number
-}
-
-export interface UnverifiedWriters {
-  readonly writers: readonly UnverifiedWriter[]
-  readonly whole: boolean
-  /** The functions of packages each constant or class is handed to where such code names it, by `file:name`, in words. */
-  readonly handedTo?: ReadonlyMap<string, readonly string[]>
-}
 
 /** Every piece of code of the program that the model does not carry, that writes something (the `writes` of the rule above), and that
  * can run after the load: it holds a function or a class. One that names the module state it writes has tainted it, so what is

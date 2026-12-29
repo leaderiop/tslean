@@ -6,12 +6,12 @@ import { builtinAt } from "../builtin-at.ts"
 import { isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, TypeRef } from "../tsapi.ts"
-import { staticPropertyKey } from "./literal-text.ts"
 import { isAmbientStatement } from "./module-init.ts"
 import { NODE_GLOBALS } from "./node-globals.ts"
 import { projectCode } from "./project-code.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, isAssignmentTarget, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
+import { staticPropertyKey } from "../literal-text.ts"
 
 /** What the two halves of T-P6-490 ask of a name, a key and a type: `built-in-writes.ts` (who writes to a built-in) and
  * `changed-built-in.ts` (who uses it). */

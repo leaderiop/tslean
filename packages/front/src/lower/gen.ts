@@ -1,13 +1,15 @@
 import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
-import { mapType } from "../types.ts"
+import { mapType } from "../types/map-type.ts"
 import { spanOf } from "../span.ts"
-import { effectChannels, enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
+import { effectChannels } from "../adapters/effect-types.ts"
+import { enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
 import { refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
-import { lowerFunctionBody, type LoweredStatements } from "./stmt.ts"
+import { lowerFunctionBody } from "./stmt.ts"
+import type { LoweredStatements } from "./lowered-statements.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
-import type { Lowered } from "./expr.ts"
+import type { Lowered } from "./expr/lowered.ts"
 
 /** Lower a call of a registered block-owner library entry (`Effect.gen`,
  * T-P0-09; EL-COMP-011 §3/§10) whose argument is an inline `function*`.

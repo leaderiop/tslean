@@ -13,13 +13,11 @@
  * A module constant that holds an object is state for every module that can reach it, from the end of the module's load. It has one
  * entry, at the constant, when its module exports it or the program gives it away; every reader's claim lists that entry, as it
  * reaches the constant. */
-import type { BelievedPlaces, GivenExports } from "./lower/module-init.ts"
 import { deeper, exprParts, idName, placeExprs, pushAll, settleFacts, typeTable, walked, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
+import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./function-sources.ts"
 import { baseOfPlace, Reach, type Given } from "./foreign-reach.ts"
 import type { ClassesOf } from "./ownership/callers.ts"
-import type { UnverifiedWriters } from "./lower/module-init.ts"
 import { valueShape, writeCallOf } from "./value-sources.ts"
 
 /** The id prefix of the entry of a value that other code must not write. */
@@ -1120,3 +1118,29 @@ class Reader {
 
 /** A pattern has a name that no program can write. */
 const parameter = (p: TsirParam): string => (p.name.endsWith("'") ? "the parameter that a pattern takes apart" : `the parameter \`${p.name}\``)
+
+/** Where a function, or an object, can stand although the type does not show it. */
+export type BelievedPlaces = readonly SourceSpan[]
+
+/** What such a declaration rests on: the exports that it reads, itself or through others, where their objects go to code that is not followed, and
+ * where the program may build code out of a text. */
+export interface GivenExports {
+  readonly members: readonly string[]
+  readonly places: BelievedPlaces
+  readonly builds: BelievedPlaces
+}
+
+/** Code of the program that the model does not carry and that can write an object it gets (T-P6-441). */
+export interface UnverifiedWriter {
+  /** The names the report refuses it by; none for a statement of the module. */
+  readonly names: readonly string[]
+  readonly file: string
+  readonly line: number
+}
+
+export interface UnverifiedWriters {
+  readonly writers: readonly UnverifiedWriter[]
+  readonly whole: boolean
+  /** The functions of packages each constant or class is handed to where such code names it, by `file:name`, in words. */
+  readonly handedTo?: ReadonlyMap<string, readonly string[]>
+}

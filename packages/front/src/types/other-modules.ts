@@ -8,7 +8,7 @@ import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
 import { caches } from "./context.ts"
 import type { CheckerType, ClassMember, RefusedType, TypeMapContext } from "./context.ts"
-import { membersKey, unionsByMembers } from "./map-type.ts"
+import { membersKey, unionsByMembers } from "./union-aliases.ts"
 
 /* The types that stay in the module that declares them (T-P6-413, EL-COMP-018).
  *
