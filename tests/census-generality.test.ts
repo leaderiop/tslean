@@ -738,7 +738,9 @@ describe("the type-input line", () => {
   it("does not count a JavaScript file that has itself checked, by the rule of the front end", () => {
     const root = mkdtempSync(join(tmpdir(), "tsl-census-pragma-"))
     try {
-      mkdirSync(join(root, "src"))
+      // The paths of an extraction begin at the folder of the tsconfig, not at the repository.
+      const library = "fixtures/generality/p@1"
+      mkdirSync(join(root, library, "src"), { recursive: true })
       const text = {
         "src/checked.js": "// @ts-check\nexport const a = 1\n",
         "src/late.js": "/* about */\n// @ts-nocheck\n// @ts-check\nexport const b = 1\n",
@@ -747,9 +749,9 @@ describe("the type-input line", () => {
         "src/below.js": "export const e = 1\n// @ts-check\n",
         "src/off.js": "// @ts-check\n// @ts-nocheck\nexport const f = 1\n",
       }
-      for (const [file, content] of Object.entries(text)) writeFileSync(join(root, file), content)
+      for (const [file, content] of Object.entries(text)) writeFileSync(join(root, library, file), content)
       const outcomes = Object.keys(text).map((file) => extracted(`v:${file}#x`, file, 0))
-      const checkedFiles = checkedFilesOf(root, [...outcomes, { decl: "v:gone", status: "refused", codes: [] }])
+      const checkedFiles = checkedFilesOf(root, `${library}/tsconfig.ts-lean.json`, [...outcomes, { decl: "v:gone", status: "refused", codes: [] }])
       expect(checkedFiles).toEqual(["src/checked.js", "src/late.js"])
       const counted = (o: typeof outcomes, options: object, tscErrors = 0) =>
         typeInputOf({ ...lib("p@1", { outcomes: o, diagnostics: [] }), typeInput: { compilerOptions: { strict: true, allowJs: true, ...options }, tscErrors, checkedFiles } }, "controls").uncheckedExtracted

@@ -102,10 +102,10 @@ function typeInputOf(repoRoot, project) {
 }
 
 /** The files of `outcomes` that a `// @ts-check` of their own has checked, whatever `checkJs` says, by the rule of the front end (I/O). Their
- * paths begin at `projectDir`, the folder of the tsconfig, as `extract` prints them. */
-export function checkedFilesOf(projectDir, outcomes) {
+ * paths begin at the folder of the tsconfig `project`, as `extract` prints them. */
+export function checkedFilesOf(repoRoot, project, outcomes) {
   const files = [...new Set(outcomes.flatMap((o) => (typeof o.span?.file === "string" ? [o.span.file] : [])))].sort()
-  return files.filter((file) => hasCheckPragma(fs.readFileSync(path.join(projectDir, file), "utf8")))
+  return files.filter((file) => hasCheckPragma(fs.readFileSync(path.join(repoRoot, path.dirname(project), file), "utf8")))
 }
 
 /** What the translator makes of each declaration of the TSIR in `dir`; nothing where it refuses the project (TSL-E510/E511). Any other error,
@@ -170,7 +170,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     translation,
     realmReliances: realmReliances.map((r) => ({ decl: r.decl, assumption: r.assumption })),
     verify,
-    typeInput: { ...typeInput, checkedFiles: checkedFilesOf(path.join(repoRoot, path.dirname(project)), outcomes) },
+    typeInput: { ...typeInput, checkedFiles: checkedFilesOf(repoRoot, project, outcomes) },
     projectErrors: [],
   }
 }
