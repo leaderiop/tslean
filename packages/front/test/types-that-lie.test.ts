@@ -387,13 +387,21 @@ describe("a type that lies (T-P6-560)", () => {
     expect(read).toBe("extracted")
     expect(assumptions.map(({ id }) => id)).toEqual(expect.arrayContaining(["a:keyed-reads.K.1", "a:keyed-reads.read.1"]))
   })
+  // The program calls what it read. It is refused where the program makes the name of Function itself, else the condition names the call (T-P6-585).
   it.each([
-    ["called, a cast of the key", `(o: { readonly a: (s: string) => () => void }, k: string): void => { o[k as "a"]("0")() }`],
-    ["called, a key that a caller gives", `(o: { readonly a: (s: string) => () => void }, k: "a"): void => { o[k]("0")() }`],
-    ["called, a number", `(o: readonly ((s: string) => () => void)[], k: number): void => { o[k]!("0")() }`],
-    ["taken by a pattern", `(o: { readonly a: object }, k: string): object => { const { [k as "a"]: v } = o; return v }`],
-  ])("the type of a key is not believed, and K is refused: %s", async (_, go) => {
-    expect((await extracted(OF_KEY + go)).read).toBe("refused")
+    ["a cast of the key", `(o: { readonly a: (s: string) => () => void }, k: string): void => { o[k as "a"]("0")() }`],
+    ["a key that a caller gives", `(o: { readonly a: (s: string) => () => void }, k: "a"): void => { o[k]("0")() }`],
+    ["a number", `(o: readonly ((s: string) => () => void)[], k: number): void => { o[k]!("0")() }`],
+  ])("the type of a key is not believed where the read is called: %s", async (_, go) => {
+    const { read, assumptions } = await extracted(OF_KEY + go)
+    expect(read).toBe("extracted")
+    const notes = assumptions.filter(({ id }) => id === "a:keyed-reads.K.1" || id === "a:keyed-reads.read.1").map(({ note }) => note)
+    expect(notes).toHaveLength(2)
+    for (const note of notes) expect(note).toMatch(/calls? [^.]*a\.ts:3\b/)
+    expect((await extracted(`${OF_KEY}${go}\nexport const name = (): string => ["constr", "uctor"].join("")`)).read).toBe("refused")
+  })
+  it("the type of a key is not believed in a pattern, and K is refused", async () => {
+    expect((await extracted(`${OF_KEY}(o: { readonly a: object }, k: string): object => { const { [k as "a"]: v } = o; return v }`)).read).toBe("refused")
   })
   it("a key that the source writes needs no condition", async () => {
     const { read, assumptions } = await extracted(`${OF_KEY}(o: { readonly a: object }): object => { const k = "a"; return o[k] }`)
@@ -445,13 +453,17 @@ describe("a type that lies (T-P6-560)", () => {
   })
   it("a member that is stored in what a hidden name reads builds no code", async () => {
     const read = `export const K = { v: 1 }\nexport const read = (): number => 1\nclass C { static make(): number { return 1 } }\nexport const make = (): number => C.make()\n`
-    const status = async (use: string): Promise<unknown> => {
-      const { outcomes } = await extracted(`${read}export const evil = (h: object, k: string): void => { ${use} }`)
-      return outcomes.find(({ decl }) => decl === "v:a.ts#make")?.status
+    const status = async (use: string, more = ""): Promise<unknown> => {
+      const { outcomes, assumptions } = await extracted(`${read}export const evil = (h: object, k: string): void => { ${use} }${more}`)
+      const found = outcomes.find(({ decl }) => decl === "v:a.ts#make")?.status
+      return found === "extracted" && assumptions.some(({ id }) => id === "a:keyed-reads.make.1") ? "conditional" : found
     }
-    expect(await status("(h as any)[k].use = 1")).toBe("extracted")
-    expect(await status("(h as any)[k]('C.make = () => 2')()")).toBe("refused")
-    expect(await status("(h as any)[k].call(null, 'C.make = () => 2')()")).toBe("refused")
+    const name = `\nexport const name = (): string => ["constr", "uctor"].join("")`
+    expect(await status("(h as any)[k].use = 1", name)).toBe("extracted")
+    for (const use of ["(h as any)[k]('C.make = () => 2')()", "(h as any)[k].call(null, 'C.make = () => 2')()"]) {
+      expect(await status(use)).toBe("conditional")
+      expect(await status(use, name)).toBe("refused")
+    }
   })
   describe("code that nobody read", () => {
     // The program itself holds a function that writes what it is given.

@@ -1,6 +1,30 @@
 {
   "assumptions": [
     {
+      "id": "a:predicate.1",
+      "k": "cast",
+      "note": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`",
+      "span": {
+        "column": 48,
+        "end": 2355,
+        "file": "apps/json-predicates.ts",
+        "line": 38,
+        "start": 2323
+      }
+    },
+    {
+      "id": "a:predicate.2",
+      "k": "cast",
+      "note": "the type predicate `v is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`",
+      "span": {
+        "column": 39,
+        "end": 2497,
+        "file": "apps/json-predicates.ts",
+        "line": 41,
+        "start": 2469
+      }
+    },
+    {
       "id": "a:realm.1",
       "k": "realm",
       "note": "builtins unmodified",
