@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/ts-canary-known.txt"
   - "tests/ts-canary-modules-guard.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
