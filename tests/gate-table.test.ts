@@ -65,7 +65,7 @@ describe("the table (T-P6-385)", () => {
       const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
       // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs, and for one of the front end or the translator; the census also for one of the TSIR, the command line or the Lean library.
       if (step.startsWith("88") || step.startsWith("89")) {
-        expect(left.filter((file) => !(step.startsWith("88") ? /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean\/(?:Lib\/|[^/]+\.lean$)))\// : /^(?:packages\/(?!front|translate)\w+\/src|lean)\//).test(file)), step).toEqual([])
+        expect(left.filter((file) => !(step.startsWith("88") ? /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean(?:\.lean$|\/(?:Lib\/|[^/]+\.lean$))))\// : /^(?:packages\/(?!front|translate)\w+\/src|lean)\//).test(file)), step).toEqual([])
         expect(rows[0]!.why, step).toContain("sentinel")
         continue
       }
@@ -128,7 +128,7 @@ describe("the table (T-P6-385)", () => {
   })
 
   it("the census of the foreign projects is asked for by each package that it runs and by the Lean library, not by a document (T-P6-613)", () => {
-    for (const file of ["packages/front/src/extract.ts", "packages/tsir/src/schema.ts", "packages/translate/src/convert.ts", "packages/cli/src/tsl-c3.ts", "lean/TsLean/Result.lean"]) expect(names(file), file).toContain("generality-census")
+    for (const file of ["packages/front/src/extract.ts", "packages/tsir/src/schema.ts", "packages/translate/src/convert.ts", "packages/cli/src/tsl-c3.ts", "lean/TsLean.lean", "lean/TsLean/Result.lean"]) expect(names(file), file).toContain("generality-census")
     for (const file of ["docs/cli.md", "packages/front/test/a.test.ts", "lean/TsLean/Tests/Value.lean"]) expect(names(file), file).not.toContain("generality-census")
   })
 
