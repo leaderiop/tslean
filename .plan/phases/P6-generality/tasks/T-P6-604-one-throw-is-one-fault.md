@@ -3,9 +3,9 @@ id: T-P6-604
 title: "A throw that a module leaves behind in a worker is one fault on every Node we allow, also on a build without the start-up snapshot, which reports it twice"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-29T05:17Z
 size: S
 priority: normal
 depends_on: [T-P6-598]
