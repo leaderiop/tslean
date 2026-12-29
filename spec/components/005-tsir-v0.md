@@ -322,6 +322,27 @@ assumption, `a:keyed-reads.<name>.1`: "None of the keyed reads listed here gives
 none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook`." It lists
 every such read by file and line. A declaration that such a text could not change has no such entry.
 
+*Who gives the key (T-P6-585).* A read under a key gives Function only where the key is the text "constructor". So a call in sight refuses the state
+only where the program can make that text itself, or hands on the global object, which has `eval` and `Function` under names of their own. Where no
+code of the project can, a caller, a package or the host gives the key, and the entry above states it, together with the places that call a value the
+source does not show. No value is followed and no type is asked (`packages/front/src/lower/text-makers.ts`): the question goes to all code of the
+project at once, and rests on one fact that each step keeps, that no text of the program has the word in it. A part of such a text has it neither. So
+only these break it, and each is a place that makes the word:
+
+- a text, an expression or a name in the source that has the word, in small or capital letters, or an escape that `JSON.parse` reads as one of its
+  letters. A type, `x.constructor` and the constructor of a class are none;
+- a template, a `+` or a `+=` where the word can stand across a seam: `` `${a}${b}` ``, `a + "s" + b`, not `` `${a}, ${b}` ``. What stands there is any
+  text, but for a text in the source, a conditional, a sum and a template of such, a `const` that holds one and what a `const` arrow function returns;
+- a function of the library that can give the word where nothing it is given has it, wherever its name stands: `join`, `concat`, `padStart`, `padEnd`,
+  `repeat`, `replace`, `replaceAll`, `raw`, `toString`, `normalize`, `fromCharCode`, `fromCodePoint`, `getOwnPropertyNames`, `getOwnPropertyDescriptors`,
+  `ownKeys`, `decodeURI`, `decodeURIComponent`, `unescape`, `atob`, `btoa`, `TextDecoder`, `Buffer`. Not a call of `join` with a text that the word cannot
+  stand across, of `toString` without an argument, and of `repeat` in a project with neither half of the word in a text;
+- an import of a module of Node, and the global object under a name that §2.1 does not refuse already: `global`, `frames`, `top`, `parent`, `opener`,
+  `defaultView`, `contentWindow`.
+
+*Not seen*: two texts that the engine writes and a program can cut the word out of, the source of a function (`String(C)`) and the message of an error.
+Such a program is accepted under the entry, and the entry names both. What a package puts together out of texts that the project gives it is the package's.
+
 *All code of the project (T-P6-498).* These reads, the calls in sight and the code that builds code are looked for in every source file that the
 configuration opens or that one of them imports, whoever imports it, in every function and method, whether some code of the project names it or
 not, and whichever module is extracted (`packages/front/src/lower/project-code.ts`, one definition for every such search). So for a

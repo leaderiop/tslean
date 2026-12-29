@@ -7,7 +7,7 @@ import { extractTypeValid } from "../src/extract.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
 
-/** T-P6-585: a keyed read whose key a caller decides is a condition of the claims; one whose key the program makes, out of sight, refuses them. */
+/** T-P6-585: where the program cannot make the name "constructor", a caller decides the key of a read, and the read is a condition of the claims. */
 
 const root = mkdtempSync(join(tmpdir(), "tsl-caller-key-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -23,6 +23,7 @@ const verdict = async (files: Readonly<Record<string, string>>) => {
     at,
     extracted: outcomes.filter(({ status }) => status === "extracted").map(({ decl }) => decl.split("#")[1]!),
     conditions: modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id.startsWith("a:keyed-reads.")).map(({ id }) => id.slice("a:keyed-reads.".length, -".1".length)),
+    notes: modules.flatMap(({ assumptions }) => assumptions).flatMap(({ id, note }) => (id.startsWith("a:keyed-reads.") ? [note ?? ""] : [])),
     messages: diagnostics.filter(({ code }) => code === "TSL-E244").map(({ message }) => message),
   }
 }
@@ -62,26 +63,46 @@ const STATE = ["ERROR_CODES", "errorCode", "ENFORCEMENT_ERROR_CLASSES", "classif
 const START = `export const S: { readonly v: number } = { v: 1 }
 export const read = (): number => S.v
 class C { readonly v = 1 }
-const h = new C() as unknown as { [k: string]: { [k: string]: any } }
-const c: string = ["con", "structor"].join("")
+const h = new C() as unknown as { [k: string]: { [k: string]: (code: string) => () => void } }
+`
+const MADE = `const c: string = ["con", "structor"].join("")
 `
 /** Reads a member of a member under the key it is given, and calls it with the text. */
 const RUN = `export const run = (k: string, code: string): void => { h[k]![k](code)() }
 `
-/** What the program itself gives `run`, and what comes of `read`. */
-const GIVEN: Readonly<Record<string, readonly [text: string, verdict: "conditional" | "refused"]>> = {
+/** What else the program has, and what comes of `read`. */
+const BESIDE: Readonly<Record<string, readonly [text: string, verdict: "conditional" | "refused"]>> = {
   "nothing": ["", "conditional"],
   "a key in sight": [`export const go = (code: string): void => run("v", code)
 `, "conditional"],
   "a key that its own caller gives": [`export const go = (k: string, code: string): void => run(k, code)
 `, "conditional"],
-  "a key that it makes": [`export const go = (code: string): void => run(c, code)
+  "texts put together, with something between": ["export const label = (a: string, b: string): string => `${a}: ${b}, ` + [a, b].join(\" and \")\n", "conditional"],
+  "a key that it makes": [`${MADE}export const go = (code: string): void => run(c, code)
 `, "refused"],
-  "a key that it makes, by another function": [`const more = (k: string, code: string): void => run(k, code)
-export const go = (code: string): void => more(c, code)
+  "a key that it makes, in a list that another function gives": [`${MADE}const keys: string[] = []
+const more = (): string => keys[0]!
+export const go = (code: string): void => { keys.push(c); run(more(), code) }
 `, "refused"],
-  "a key that it makes, or one of a caller": [`export const go = (k: string, code: string): void => run(k || c, code)
+  "a key that it makes, or one of a caller": [`${MADE}export const go = (k: string, code: string): void => run(k || c, code)
 `, "refused"],
+  "a key that its caller gives in two parts": [`export const go = (a: string, b: string, code: string): void => run(a + b, code)
+`, "refused"],
+}
+/** What the engine writes is not seen, and the entry says so: with these a program makes the name, and no place is found. */
+const ENGINE: Readonly<Record<string, string>> = {
+  "the message of an error": `export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { run((e as Error).message.slice(6, 17), code) } }
+`,
+  "the source of a function": `class D { readonly v; constructor() { this.v = 1 } }
+export const go = (code: string): void => { const s = String(D); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
+`,
+}
+
+const evaluate = (at: string, call: (code: string) => string): string => {
+  const file = pathToFileURL(join(at, "a.ts")).href
+  const code = `import(${JSON.stringify(file)}).then((m) => { m.S.v = 2 })`
+  const caller = `const a = await import(${JSON.stringify(file)}); ${call(JSON.stringify(code))}; await new Promise((done) => setTimeout(done, 200)); console.log(a.read())`
+  return runCommand(process.execPath, ["--input-type=module", "--eval", caller]).stdout.trim()
 }
 
 describe("a key that a caller decides", () => {
@@ -90,14 +111,19 @@ describe("a key that a caller decides", () => {
     expect(STATE.filter((name) => !extracted.includes(name))).toEqual([])
   })
 
-  it.each(Object.entries(GIVEN))("a program that gives %s", async (_, [text, expected]) => {
-    const { at, extracted, conditions } = await verdict({ "a.ts": START + RUN + text })
+  it.each(Object.entries(BESIDE))("a program that has %s", async (_, [text, expected]) => {
+    const { at, extracted, conditions, notes } = await verdict({ "a.ts": START + RUN + text })
     expect({ extracted: extracted.includes("read"), condition: conditions.includes("read") }).toEqual({ extracted: expected === "conditional", condition: expected === "conditional" })
+    for (const note of notes) expect(note).toContain("call a value the source does not show: a.ts:5")
     // The condition is false where the caller gives "constructor": the claim holds under it only.
-    const file = pathToFileURL(join(at, "a.ts")).href
-    const code = `import(${JSON.stringify(file)}).then((m) => { m.S.v = 2 })`
-    const caller = `const a = await import(${JSON.stringify(file)}); a.run("constructor", ${JSON.stringify(code)}); await new Promise((done) => setTimeout(done, 200)); console.log(a.read())`
-    expect(runCommand(process.execPath, ["--input-type=module", "--eval", caller]).stdout.trim()).toBe("2")
+    expect(evaluate(at, (code) => `a.run("constructor", ${code})`)).toBe("2")
+  })
+
+  it.each(Object.entries(ENGINE))("%s is not seen, and the entry says it", async (_, text) => {
+    const { at, extracted, notes } = await verdict({ "a.ts": START + RUN + text })
+    expect(extracted).toContain("read")
+    expect(notes[0]).toContain("or the engine writes it (the source of a function, the message of an error)")
+    expect(evaluate(at, (code) => `a.go(${code})`)).toBe("2")
   })
 })
 
@@ -110,9 +136,15 @@ describe("the refusal says how many reads and calls there are", () => {
     ["the calls", HANDED + CALLED("one") + CALLED("two"), "These are the first of 1 such read and 2 such calls. "],
     ["the reads", HANDED + HANDED.replace("kept", "more") + CALLED("one"), "These are the first of 2 such reads and 1 such call. "],
   ])("%s", async (_, text, counted) => {
-    const message = (await verdict({ "a.ts": START + text })).messages.find((each) => each.includes(": S holds"))
+    const message = (await verdict({ "a.ts": START + MADE + text })).messages.find((each) => each.includes(": S holds"))
     expect(message).toContain("The program calls a value that the source does not show, at a.ts:")
     if (counted === undefined) expect(message).not.toContain("These are the first of")
     else expect(message).toContain(counted)
+    expect(message).toContain("The program can make that name itself or hand on the global object, at a.ts:5:39; where no place can, the reads are a condition of the claims and refuse nothing. ")
+  })
+
+  it("and how many places make the name", async () => {
+    const message = (await verdict({ "a.ts": START + MADE + HANDED + CALLED("one") + "export const pair = (a: string, b: string): string => a + b\n" })).messages.find((each) => each.includes(": S holds"))
+    expect(message).toContain("the first of 2 such places")
   })
 })

@@ -14,6 +14,7 @@ import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { PackageTypes } from "./package-types.ts"
 import { projectCode } from "./project-code.ts"
+import { TextMakers } from "./text-makers.ts"
 import { VisibleCalls } from "./visible-calls.ts"
 import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
@@ -297,6 +298,8 @@ function relPath(repoRoot: string, fileName: string): string {
 export interface KeyedReads {
   /** Every one of them. */
   readonly places: readonly SourceSpan[]
+  /** The places that call a value the source does not show, where the program does not make a key itself. */
+  readonly calls: readonly SourceSpan[]
   /** The packages that the program imports a value from: what is assumed of them is EL-COMP-007 §9. */
   readonly packages: readonly string[]
   /** The declarations that only these reads would refuse: a claim about one holds where none of them gives Function to a call. */
@@ -312,7 +315,7 @@ interface KeyedRead {
 }
 /** Code that builds code: of `eval` or Function, or a read under a key and the place that calls a value out of data. */
 interface Builder extends KeyedRead {
-  readonly visible?: { readonly calls: readonly Node[]; readonly reads: number }
+  readonly visible?: { readonly calls: readonly Node[]; readonly reads: number; readonly makers: readonly Node[] }
 }
 
 export interface ModuleInitInputs {
@@ -2651,6 +2654,14 @@ class ModuleInitAnalysis {
     })
   }
 
+  /** The places where the program itself can make the name under which a read gives Function. */
+  private textMakers(): readonly Node[] {
+    return new TextMakers([...this.files.values()], {
+      constantAt: (name) => this.constValues(name),
+      isOfHost: (name) => this.isGlobal(name) || this.declarationsAt(name).some(isAmbient),
+    }).find()
+  }
+
   /** Every declaration of the member `name` of the value `owner` is one that `counts`, and there is one. */
   private declaresMember(owner: Node, name: string, counts: (declaration: Node) => boolean): boolean {
     const type = certain(() => this.adapter.typeAt(owner))
@@ -2952,12 +2963,14 @@ class ModuleInitAnalysis {
     if (first === undefined) return { refusals: this.refused(present, tainted, handed, scopes, undefined), reads: undefined }
     const calls = this.visibleCalls()
     const visible = calls.find()
-    const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, visible: { calls: visible, reads: reads.length } })
-    if (visible.length > 0) return { refusals: withReads, reads: undefined }
+    // Where the program cannot make the name, whoever gives it decides what is read (T-P6-585). What calls the value is then named, not judged.
+    const makers = visible.length === 0 ? [] : this.textMakers()
+    const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, visible: { calls: visible, reads: reads.length, makers } })
+    if (makers.length > 0) return { refusals: withReads, reads: undefined }
     // What only the reads refuse is accepted under the condition that none of them gives Function to a call (T-P6-498).
     const refusals = this.refused(present, tainted, handed, scopes, undefined)
     const anyway = new Set(refusals.map(({ decl }) => decl))
-    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
+    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
   }
 
   private placeOf(at: Node): SourceSpan {
@@ -3051,15 +3064,18 @@ class ModuleInitAnalysis {
   }
 
   /** Why a read under a key nobody knows refuses the state, and what ends it (T-P6-461): each way out is a row of `function-keys.ts`. */
-  private readUnderAKey(read: Node, where: string, { calls, reads }: NonNullable<Builder["visible"]>): string {
+  private readUnderAKey(read: Node, where: string, { calls, reads, makers }: NonNullable<Builder["visible"]>): string {
     const text = (read.getSourceFile() as SourceFile).text.slice(read.pos, read.end).trim().replace(/\s+/g, " ")
     const shown = text.length > 80 ? `${text.slice(0, 79)}…` : text
     // Accepted reads are looked at too, for what they would refuse: then there is no call.
     const [first] = calls
-    if (first === undefined) return ""
+    const [maker] = makers
+    if (first === undefined || maker === undefined) return ""
     const called = this.placeOf(first)
     const counted = reads === 1 && calls.length === 1 ? "" : `These are the first of ${reads} such ${reads === 1 ? "read" : "reads"} and ${calls.length} such ${calls.length === 1 ? "call" : "calls"}. `
-    const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. The program calls a value that the source does not show, at ${called.file}:${called.line}:${called.column}. ${counted}`
+    const made = this.placeOf(maker)
+    const makes = `The program can make that name itself or hand on the global object, at ${made.file}:${made.line}:${made.column}${makers.length === 1 ? "" : `, the first of ${makers.length} such places`}; where no place can, the reads are a condition of the claims and refuse nothing. `
+    const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. The program calls a value that the source does not show, at ${called.file}:${called.line}:${called.column}. ${counted}${makes}`
     // (Where nothing visibly calls one, the reads are a stated condition: `ModuleInitVerdict.reads`.)
     if (read.kind === SyntaxKind.CallExpression && this.readByCall(read) === "description") {
       return why + "Two changes end this. Read the value itself under the key with `Reflect.get`, keep it in a `const v`, and use `v` only where `typeof v === \"string\"` holds (or another kind that is no function and no object). Or take the members from `Object.entries(o)`: it gives those that `o` has itself and that are enumerable, and Function is never one. A comparison with `undefined` needs no change"
