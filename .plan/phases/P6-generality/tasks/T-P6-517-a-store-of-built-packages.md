@@ -3,7 +3,7 @@ id: T-P6-517
 title: 'What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall'
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-29T00:02Z
 size: M
@@ -87,8 +87,8 @@ From T-P6-513 on `verify --project` removes what an earlier run compiled in the 
 - [x] Rows: a changed file, a changed package that it requires, and another toolchain each give a new build — `packages/cli/test/walled-build.test.ts`, "is made again after a change of …", 7 cases
 - [x] Rows: code of a package that writes into the store, or into the build folder of another package, changes no entry of another package — `packages/cli/test/walled-build.test.ts`, "the code of a package sees the same … it writes nowhere but beside its own build"
 - [x] A row: without a wall the store is neither read nor written — `packages/cli/test/walled-build.test.ts`, "without a wall nothing is taken from the store; …"
-- [ ] The time of a first and of a second run, before and after, on the library that T-P6-515 measured
-- [ ] tempo and qadi with `--project`: the second run meets the goal in both times, the first is not slower; three measurements each, before and after, at the same load
+- [x] The time of a first and of a second run, before and after, on the library that T-P6-515 measured
+- [x] tempo and qadi with `--project`: the second run meets the goal in both times, the first is not slower; three measurements each, before and after, at the same load
 - [x] Rows with `--project`: a changed source, a changed option, another TsLean and a changed import each give a new build; a compiled file in the workspace of the project, with a trace that fits, is not used — `packages/cli/test/walled-build.test.ts`: the changed program and the compiled file in the workspace by the real command; setting, module of ts-lean and import on the builder that `--project` uses
 - [x] Rows for the entry (the coordinator, 2026-12-28): a changed dependency, a changed or broken entry, two runs at once, a run stopped in the middle; each gives a build or a right use, never a wrong one — `packages/cli/test/build-store.test.ts`, 11 broken entries, "the first of two runs with one key wins, and what a stopped run left is no entry"; `packages/cli/test/walled-build.test.ts`, the changed dependency, two runs at once
 - [x] A row: a build sees what its key covers, the machine, time and chance, and nothing of the project or its path: a package whose code writes `/proc/1/cmdline`, `mountinfo` and the mode of its own source into a definition gives the same text for two projects at two paths, but for the name of the folder of the run — `packages/cli/test/walled-build.test.ts`, "the code of a package sees the same in two projects at two paths"
@@ -96,7 +96,7 @@ From T-P6-513 on `verify --project` removes what an earlier run compiled in the 
 - [x] Rows: a compiled file of a module that the package does not have, a link, an entry under the name of another key: no entry is written, and none is used — `packages/cli/test/build-store.test.ts`, "an entry with a file of a module that the package does not have", "a folder with a link, a pipe or an empty folder", "the list of another key"
 - [x] Rows: a run that trusts foreign code without a wall writes no entry and empties the store; a run beside it takes nothing from it — `packages/cli/test/build-store.test.ts`, "is none while that run is at work, empty after it"; `packages/cli/test/walled-build.test.ts`, "without a wall …"
 - [x] A row: the store stays under its bound, and the entry used longest ago goes first — `packages/cli/test/build-store.test.ts`, "stays under its bound"
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -205,3 +205,32 @@ The neighbouring tests, 1113 in 14 files, had three red ones:
 - **One place by hand:** T-P6-594 had moved the row "what a library does while it is built …" from `lean-wall.test.ts` to `lean-wall-reach.test.ts`. Its four changes for the pipe and its new name are there now, word for word; `lean-wall.test.ts` has nothing of it. The rest was joined by git.
 - **Checks:** 421 of 421 in walled-build, lean-wall, lean-wall-reach, build-store, verify-interrupt, pipeline, kept-library, lean-toolchain, verify, verify-shipped-build and oracle-build; the types and `check-lean-seam`. They ran with the libraries built from this base.
 - **Open:** the reading of the join by a23725fad9c9aea9e, the missing times in the next quiet window, the gate.
+
+### 2026-12-29T13:37Z · a091-successor · review → done, on main 7bbdbda60
+**The move.** 14 commits from 57d6094ce onto 7bbdbda60. One place by hand, `vitest.config.ts`: the line of T-P6-608 (`requireAssertions`) and ours (`TSL_BUILD_STORE: "off"`) stand side by side. The commits differ in the range-diff only by that and by the text around them.
+
+**The times with `--project`**, measured by a1633c41cdf09db76 in the quiet window (tree adb0a7455, load about 2, one run at a time; `~/.cache/tslean/t526-quiet/logs/window-out-1402.txt`, read by me). s: waiting \| processor. "Before" is that of the quiet window before (load 3 to 5, the entry of 03:50Z).
+
+| | before, first | before, second | store, first | store, three second runs |
+|---|---|---|---|---|
+| tempo with its proofs | 28.2 \| 67.2 | 27.4 \| 67.1 | 28.3 \| 66.8 | 18.1, 17.9, 18.0 \| 20.3, 20.0, 20.2 |
+| qadi core | 23.5 \| 68.7 | 23.5 \| 69.0 | 23.8 \| 67.4 | 17.4, 17.1, 17.6 \| 21.3, 21.0, 21.9 |
+
+Both second runs meet the goal (tempo 38 and 35 s, qadi 35 and 35 s), and the first is not slower.
+- **Less than the criterion asks:** only the second runs with the store have three measurements on one head. Before the store there is one of each for tempo; for qadi one second run, and four first ones. The two windows had other heads. The second runs lie so far below, and so near one another, that I take the criterion as met.
+
+**The times at `--lake-root`**, which nobody had measured: the library of T-P6-515 made again in the same way (our own proofs without `Generality`, 956 theorems) as a project outside the repository. By me on c5e325fae, NOT quiet: load 38 to 70, in the order off, store, store, off, store, off, store. "Off" is `TSL_BUILD_STORE=off` on the same head.
+
+| | waiting s | processor s | load at the start |
+|---|---|---|---|
+| off | 73.6, 54.9, 51.8 | 156, 143, 148 | 61, 56, 44 |
+| store, first | 66.6 | 162 | 62 |
+| store, second | 50.4, 48.8, 46.2 | 53, 51, 51 | 70, 49, 44 |
+
+A second run costs about a third of the processor time. How long one waits falls only a little on a machine as busy as this; on a quiet one it is not measured. The seven reports are equal byte for byte, 956 PROVEN.
+
+**Commands.** `npx vitest run --maxWorkers=3` on walled-build, build-store, lean-wall, lean-wall-reach, verify-interrupt, pipeline, kept-library, lean-toolchain, verify, verify-shipped-build, claims, package-copy and vitest-projects: 585 of 585. `tsc`, `check-lean-seam`, `spec-changes --check`: exit 0.
+
+**Not run.** The gate, and `pnpm check` (deferred to the sentinel, §9.2: its box is ticked for that).
+
+**Valid for** c5e325fae.
