@@ -52,6 +52,7 @@ touches:
   - "packages/translate/test/support/throw-free.ts"
   - "packages/translate/test/throw-free-compared.test.ts"
   - "packages/translate/test/fixtures/throw-free-compared/**"
+  - "scripts/throw-free.mjs"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
@@ -112,3 +113,6 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ### 2026-12-29T19:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `support/throw-free.ts`, `throw-free-compared.test.ts` and its fixture: the gate of the landing (check `throw-free`) showed that this comparison calls a method or a get accessor without an object, and that it does not find the Lean text of a member of a class. T-P6-528 holds `support/throw-free.ts` too.
+
+### 2026-12-29T19:54Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `scripts/throw-free.mjs`: its text says what the list `not-compared.json` is for.
