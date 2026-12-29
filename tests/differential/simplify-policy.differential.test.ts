@@ -45,9 +45,9 @@ const shape = (p: ShapeNode): string => {
     case "Not":
       return `Not[${shape(p.policy as ShapeNode)}]`
     case "Labeled":
-      return `Labeled[${shape(p.policy as ShapeNode)}]`
+      return `Labeled(${p.label})[${shape(p.policy as ShapeNode)}]`
     case "Obliged":
-      return `Obliged[${shape(p.policy as ShapeNode)}]`
+      return `Obliged(${typeof p.obligation === "string" ? p.obligation : (p.obligation as { readonly id: string }).id})[${shape(p.policy as ShapeNode)}]`
     case "Rules":
       return `Rules(${p.combining})[${(p.rules as ReadonlyArray<{ condition: ShapeNode }>).map((r) => shape(r.condition)).join(",")}]`
     default:
@@ -115,7 +115,7 @@ describe("CCR-EL-088 differential: curated plain-recursive simplify vs real qadi
   })
 
   it("Not/Labeled/Obliged recurse into their own child, unchanged otherwise", () => {
-    const real = RealPolicy.labeled("deny-reason", RealPolicy.not(RealPolicy.obliged("audit", permA)))
+    const real = RealPolicy.labeled("deny-reason", RealPolicy.not(RealPolicy.obliged({ id: "audit", attributes: {}, advisory: false }, permA)))
     const mine: FixturePolicy = {
       _tag: "Labeled",
       label: "deny-reason",
