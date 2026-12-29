@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 203 |
-| `claimed` | 27 |
+| `todo` | 202 |
+| `claimed` | 28 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1027,7 +1027,7 @@ Sizes: S = 532, M = 464, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `done` | obj-O2 |
 | [T-P6-552](phases/P6-generality/tasks/T-P6-552-census-reads-the-pragma-of-a-javascript-file.md) | The library census counts a JavaScript file as unchecked although its pragma has it checked | process | S |  | T-P6-538 |  | `done` | obj-O9 |
 | [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552, T-P6-545 |  | `done` | obj-O9 |
-| [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `todo` | — |
+| [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `claimed` | obj-O9 |
 | [T-P6-555](phases/P6-generality/tasks/T-P6-555-random-cases-that-are-all-different.md) | A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat | process | S |  | T-P6-536 |  | `done` | obj-O7 |
 | [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `todo` | — |
 | [T-P6-557](phases/P6-generality/tasks/T-P6-557-scripts-that-no-test-names.md) | Each script that no test names has a test, a guard, or a reason why it needs none | process | S |  | T-P6-551 |  | `done` | obj-O2 |

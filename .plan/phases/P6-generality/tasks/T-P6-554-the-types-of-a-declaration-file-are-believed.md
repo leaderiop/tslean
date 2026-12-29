@@ -3,9 +3,9 @@ id: T-P6-554
 title: "A type that a declaration file states falsely is believed, and no entry of the report says so"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-29T15:10Z
 size: M
 priority: normal
 depends_on: [T-P6-545]
