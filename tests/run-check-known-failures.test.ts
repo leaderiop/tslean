@@ -4,6 +4,7 @@ import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { evaluateRatchet, formatRatchet, ratchetVitestArgs, testId, validateList } from "../scripts/lib/known-failures.mjs"
 import { acquireSlot } from "../scripts/lib/check-slots.mjs"
+import { NOT_LOOKED } from "../scripts/lib/leftovers.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -164,6 +165,10 @@ describe("run-check.mjs --ratchet-report (the real entry point)", () => {
   it("exit 1 and the reason when the run left processes alive (T-P6-452)", () => {
     const left = cli(report([...healthy(), ...stillFailing()]), { TSL_RATCHET_VITEST_STATUS: "1", TSL_RATCHET_VITEST_TEXT: "error during close Error: LEFT ALIVE 2 processes, ended now." })
     expect(left).toMatchObject({ status: 1, out: expect.stringContaining("LEFT ALIVE 2 processes at the end of the vitest run") })
+  })
+  it("exit 1 and the reason when vitest ended before that look, also beside known failures (T-P6-452)", () => {
+    const early = cli(report([...healthy(), ...stillFailing()]), { TSL_RATCHET_VITEST_STATUS: String(NOT_LOOKED) })
+    expect(early).toMatchObject({ status: 1, out: expect.stringContaining("vitest ended before the look for processes") })
   })
 })
 

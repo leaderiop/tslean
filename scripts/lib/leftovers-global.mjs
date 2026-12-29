@@ -1,8 +1,5 @@
 /** The global setup of vitest (T-P6-452): a run that leaves a process alive ends it, is red, and names the test file that started it. */
-import { describeLeft, endMarked, LIMIT_OF_MARKS, MARK, newMark } from "./leftovers.mjs"
-
-/** The exit code of a run that ended before this look did. */
-const NOT_LOOKED = 3
+import { describeLeft, endMarked, LIMIT_OF_MARKS, MARK, newMark, NOT_LOOKED } from "./leftovers.mjs"
 
 export default function setup(project) {
   const mark = newMark()
@@ -10,9 +7,9 @@ export default function setup(project) {
   project.provide(MARK, mark)
   return async () => {
     // `teardownTimeout` after the tests vitest ends the process with the code that is set then, and says an error of a teardown only after its workers have ended.
-    // So the run is red until the look has found nothing, and what it finds is said here. Vitest never sets the code back.
+    // So the run has a code of its own, also when a test has failed, which can be a known failure, until the look has found nothing. What it finds is said here. Vitest never sets the code back.
     const before = process.exitCode
-    if (!before) process.exitCode = NOT_LOOKED
+    process.exitCode = NOT_LOOKED
     const left = await endMarked(mark)
     if (left.length > 0) {
       process.exitCode = 1

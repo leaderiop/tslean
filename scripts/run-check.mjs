@@ -87,6 +87,7 @@ import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacit
 import { belowGate, describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
+import { NOT_LOOKED } from "./lib/leftovers.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { endRunning, greenFiles, judgeByTests, runApart, STEP_LANES, tracked } from "./lib/step-lanes.mjs"
 import { takenResults } from "./lib/marks.mjs"
@@ -658,6 +659,9 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = 
   const left = /LEFT ALIVE \d+ process(?:es)?/.exec(text)?.[0]
   if (vitestStatus !== 0 && left !== undefined) {
     console.error(`ratchet: ${left} at the end of the vitest run: that fails the run even when every test passed`)
+    sound = false
+  } else if (vitestStatus === NOT_LOOKED) {
+    console.error("ratchet: vitest ended before the look for processes that a test left alive: that fails the run whatever the tests did")
     sound = false
   } else if (vitestStatus !== 0 && failedTests === 0 && verdict.fileFailures.length === 0) {
     console.error(`ratchet: vitest exited ${vitestStatus} with no failing test in its report (crash, timeout or unhandled error)`)

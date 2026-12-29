@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { describeLeft, endMarked, MARK, marked, newMark, readLeft } from "../scripts/lib/leftovers.mjs"
+import { describeLeft, endMarked, MARK, marked, newMark, NOT_LOOKED, readLeft } from "../scripts/lib/leftovers.mjs"
 
 /** What a test file leaves alive makes its run red (T-P6-452). The traced run has its rows in tests/test-record.test.ts. */
 const REPO = path.resolve(import.meta.dirname, "..")
@@ -76,7 +76,7 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     const early = run()
     expect(early.out).toContain("Tests  2 passed")
     expect(early.out).toContain("close timed out after 1ms")
-    expect(early.status).toBe(3)
+    expect(early.status).toBe(NOT_LOOKED)
   })
 })
 
