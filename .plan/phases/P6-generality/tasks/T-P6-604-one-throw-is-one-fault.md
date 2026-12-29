@@ -24,6 +24,8 @@ touches:
   - "spec/changes/CCR-EL-604.md"
   - "spec/components/009-drt-encoding.md"
   - "vitest.config.ts"
+  - "packages/drt/test/not-begun.test.ts"
+  - "packages/drt/test/stopped-worker.test.ts"
 kpis: []
 adrs: []
 evidence: []
