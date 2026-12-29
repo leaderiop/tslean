@@ -117,3 +117,7 @@ Every end-to-end value of the three libraries is run in Node and in Lean. **No v
 - **The census was run again and no committed file moved:** 41 of 112, 0 differ.
 - Gate parts `static-steps`, `guards`, `source-readers`, `test-lists` and `spec-readers` green on c3672b4f3, `source-rows` on 4c2816e5a; `check-test-types` green.
 - **Whole suites:** on the head of T-P6-632, which stands on this one (coordinator, 2026-12-29); the counts are in its entry.
+
+### 2026-12-29T23:13Z · obj-O7-rev-421 · on the reviewed head of T-P6-657 (791a5a5e7, not yet on `main`)
+- No conflict. `throw-free-compared.test.ts`: the second group that starts Lean has the limit of 180 s that T-P6-657 gave the first (coordinator's order). Four rows of the first had been red at 30 s under load.
+- **In place of the last line above:** the whole suites are not run by the author. T-P6-632 stands on this task and both land together; the gate of that landing is the whole run (coordinator, 2026-12-29). What did run is in the entry of T-P6-632.
