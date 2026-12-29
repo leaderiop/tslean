@@ -3,7 +3,7 @@ id: T-P6-583
 title: "A file that is red only when its tests share no work is no wrong record: the check is red and names it, and the reuse stays on"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T00:10Z
 size: S
@@ -33,9 +33,9 @@ The daily check of 9c71f40be said `A RECORD WAS WRONG` for `packages/front/test/
 4. In every other case nothing changes: `A RECORD WAS WRONG`, and the reuse is off.
 
 ## Acceptance criteria
-- [ ] A row: red with the variable and green without it: the check is red, names the file and the reason, and the reuse is not off; the next check of main compares again
-- [ ] Rows: red without it too, other counts without it, green only at a later try, an edit during the check: the reuse is off as before
-- [ ] The repetition has the kept answers of Lean switched off
+- [x] A row: red with the variable and green without it: the check is red, names the file and the reason, and the reuse is not off; the next check of main compares again
+- [x] Rows: red without it too, other counts without it, green only at a later try, an edit during the check: the reuse is off as before
+- [x] The repetition has the kept answers of Lean switched off
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -43,3 +43,9 @@ The daily check of 9c71f40be said `A RECORD WAS WRONG` for `packages/front/test/
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:08Z · obj-O3-375 · review, approved
+- Read: 48bf484c0. The case holds only where the first repetition was red too, the second is green at the first try with the counts of the record, and nothing was edited; everything else goes the old way. The check is red in the new case and `daily.json` is not written, so the next check of main compares again.
+- The question that decides it: can a kept answer make the second repetition green although an input changed? What `TSL_TEST_FRESH` switches off (`extractCached`, the kept checker) lives in the memory of one process, and the repetition is a new one, so no: it starts with nothing. The answers of Lean, which are on disk, stay off there. If one day something under `reuse()` is kept on disk, this case has to be looked at again.
+- Run on 48bf484c0: `tests/test-reuse.test.ts`, 60 of 60. Not run: the full check.
+- For the landing: T-P6-479 changes the same file; whoever lands second runs `tests/test-reuse*.test.ts` again.
