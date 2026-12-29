@@ -19,6 +19,8 @@ touches:
   - "fixtures/README.md"
   - "spec/changes/CCR-EL-649.md"
   - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/test/model-stops.test.ts"
+  - "packages/front/test/function-parameter-determinism.test.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/theorem-words.ts"
   - "packages/front/src/trust.ts"

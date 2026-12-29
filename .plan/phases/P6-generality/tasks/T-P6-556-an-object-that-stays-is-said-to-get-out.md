@@ -3,9 +3,9 @@ id: T-P6-556
 title: "The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-29T23:45Z
 size: S
 priority: normal
 depends_on: [T-P6-555]
@@ -40,3 +40,6 @@ Twelve programs of such shapes were tried by hand. Every one is refused before t
 - [ ] `object-names.test.ts` states 0 cases with a way too many, or the reason why they cannot come from a program.
 
 ## Handoff notes
+
+### 2026-12-29T23:45Z · obj-O9 · todo → in-progress
+- Branch `tsl/T-P6-556` stands on `tsl/T-P6-311`. First a search by machine: generated programs, and `endsOf` compared with the definition on the graph of each that is accepted.
