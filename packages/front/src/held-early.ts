@@ -374,7 +374,7 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
     // A class that became a type and none of whose members became a function or was refused has nothing that runs of its own. What makes one names
     // it, and what it inherits is a function of the class above.
     const became = outcomes.filter((outcome) => outcome.span !== undefined && holds(span, outcome.span))
-    const isTypeAlone = became.some(({ decl, status }) => decl.startsWith("t:") && status === "extracted") && !became.some(({ decl }) => decl.startsWith("v:"))
+    const isTypeAlone = became.some(({ decl }) => decl.startsWith("t:")) && !became.some(({ decl }) => decl.startsWith("v:"))
     if (declarations.length === 0 && isTypeAlone) continue
     // An outcome has the span of its statement, and that of a function and a namespace of one name the span of both.
     if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && outcome.span !== undefined && holds(outcome.span, span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {

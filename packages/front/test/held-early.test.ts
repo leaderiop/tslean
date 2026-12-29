@@ -395,9 +395,11 @@ it("a class whose member nobody accounts for is an error too, and no type alone"
   const dir = at("es", { "a.ts": `const call = (f: () => number): void => { f() }\nexport class K { m(): number { return limit } }\ncall(() => new K().m())\n${LIMIT}` })
   const tsconfig = join(dir, "tsconfig.json")
   const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
-  const entries = (given: typeof program): number => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(given, outcomes, project, dir).values()].flat().length)
+  const entries = (given: typeof program, judgedAs = outcomes): number => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(given, judgedAs, project, dir).values()].flat().length)
   expect(entries(program)).toBeGreaterThan(0)
-  expect(() => entries({ ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => !name.startsWith("K")) })) })).toThrow(/nothing says what became of it/)
+  const without = { ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => !name.startsWith("K")) })) }
+  expect(() => entries(without)).toThrow(/nothing says what became of it/)
+  expect(() => entries(without, outcomes.filter(({ decl }) => !decl.includes("#K")))).toThrow(/nothing says what became of it/)
 })
 
 it.each([
