@@ -14,6 +14,7 @@ const { parseAst } = (await import("vitest/node" as string)) as { readonly parse
 const KEYS = "it makes the keys of a repository whose files it changes, and judges no source"
 /** The tests that read a source and that no first check runs, by a part of the name, each with its reason: never a whole file, which would also excuse what is written there later. */
 const LATER: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+  "packages/cli/test/every-name-has-an-owner.test.ts": [["the same of what Lean made of the corpus", "it builds the corpus and asks Lean for the names in it"], ["and of a program for which the translator makes types of its own", "it runs the whole pipeline twice"]],
   "packages/cli/test/lean-compiled-files.test.ts": [["the hash is the one that Lake writes", "it reads what Lake built"]],
   "packages/cli/test/lean-judge-build.test.ts": [["is its text, and the committed hash", "it starts Lean"]],
   "packages/cli/test/verify.test.ts": [["--check on the committed corpus exits 0", "it runs the whole pipeline"]],

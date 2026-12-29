@@ -151,3 +151,4 @@ What can fail, each with a row:
 
 ### 2026-12-29T21:55Z · obj-O7 · review
 - **Rebased** onto bbf75c7fd. The one conflict was the digest of the corpus report: made again with its generator (`ts-lean verify --gate`, verdict pass, `pr.json` of main). The report was joined by git and is the same bytes as the one made. Against main: `exists` of `matcher-union.ts` is named by three theorems (254 declarations with one, before 253), and two sentences of `claimLevels`.
+- `tests/source-rows-guard.test.ts` (T-P6-645) names the two rows of `every-name-has-an-owner.test.ts` that start Lean, with the reason.
