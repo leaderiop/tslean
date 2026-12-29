@@ -56,11 +56,11 @@ The obvious rule, to count `p[k]` for every changed namespace object that can be
 4. Before the rule is chosen, measure its price over all programs and libraries, for refusal and for an entry, and give the numbers to the coordinator.
 
 ## Acceptance criteria
-- [ ] The two programs above are rows with Node's answer, without a word on the change before, and refused after it; the one with `Object.prototype` stays refused.
-- [ ] The three tests named above stay green; tempo keeps its functions.
-- [ ] Rows for a known name and for `k in p`, with Node's answer.
-- [ ] The measured price of the rule that was chosen, and of the one that was not, is in the handoff.
-- [ ] Hand-applied mutants, one for each condition, are killed.
+- [x] The two programs above are rows with Node's answer, without a word on the change before, and refused after it; the one with `Object.prototype` stays refused.
+- [x] The three tests named above stay green; tempo keeps its functions.
+- [x] Rows for a known name and for `k in p`, with Node's answer.
+- [x] The measured price of the rule that was chosen, and of the one that was not, is in the handoff.
+- [x] Hand-applied mutants, one for each condition, are killed. (Two in `#canBeHeir` survive without effect; T-P6-664 takes them out.)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -77,3 +77,9 @@ The obvious rule, to count `p[k]` for every changed namespace object that can be
 - Regenerated artifacts: none moved by this task.
 - Deviations: three programs stay silent, on main too: the global object, or a `constructor` in a pattern, under a type of the program. They are named in §10 as a limit.
 - Open: T-P6-664 repairs these three.
+
+### 2026-12-30 · obj-O5 · review: two repairs on the joint branch
+- `lower-panic.test.ts` and `lower-panic-fixtures.test.ts` were red on the stack. 4967f321e: a fixture reaches the four queries of `#canBeHeir`, and `SWEEP` lists the pairs that are reached now; no row in `UNREACHED`. 49e52256d: two queries in `#inheritsByType` stand in `certain`, and no built-in is looked for under a name that is no well-formed text. Before that, a program with `o["\uD800"]` was refused whole, which main accepts.
+- `tests/builtin-facts-guard.test.ts` was red for five lists of T-P6-574 and T-P6-653 (4424c4e51): two doubled lists are gone, the others have a row with a reason.
+- On 49e52256d: the four panic files, changed-built-in, changed-built-in-table and changed-built-in-cost 1801 of 1801; the 23 guard files 514 of 514; the other touched test files of the stack 922 of 922; what `affected-tests.mjs` names beyond them 186 of 186; static steps exit 0.
+- Mutants by the reviewer: `#isHandedOn` and `#inheritsByType` five of five killed. Two in `#canBeHeir` survive: its comparison of types decides nothing beyond `heirs`. T-P6-664 takes it out.

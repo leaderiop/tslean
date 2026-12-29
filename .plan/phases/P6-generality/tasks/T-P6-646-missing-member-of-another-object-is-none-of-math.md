@@ -43,9 +43,9 @@ Counted on T-P6-574: in the samples of T-P6-329, 13 of 17 refusals have only thi
 4. Not part of this: whether `Math[k](…)` is a change. It stays one.
 
 ## Acceptance criteria
-- [ ] `p?.a` and `xs[0]` beside `Math[k]!(a)` are extracted, `Math.abs(x)` stays refused.
-- [ ] The rows of instruction 1; no declaration whose answer changes in Node is silent.
-- [ ] The rows of T-P6-490, T-P6-533 and T-P6-574 stay green. Hand-applied mutants of the new branch are killed.
+- [x] `p?.a` and `xs[0]` beside `Math[k]!(a)` are extracted, `Math.abs(x)` stays refused.
+- [x] The rows of instruction 1; no declaration whose answer changes in Node is silent.
+- [x] The rows of T-P6-490, T-P6-533 and T-P6-574 stay green. Hand-applied mutants of the new branch are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
