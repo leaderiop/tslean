@@ -14,10 +14,17 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/shown-value.ts"
   - "packages/front/src/lower/built-in-unshown.ts"
+  - "packages/front/src/lower/built-in-source.ts"
+  - "packages/front/src/lower/built-in-writes.ts"
+  - "packages/front/src/lower/changed-built-in.ts"
   - "packages/front/test/shown-value.test.ts"
   - "packages/front/test/shown-target.test.ts"
+  - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/test/changed-built-in-table.test.ts"
+  - "packages/front/test/support/changed-built-in-programs.ts"
   - "packages/front/test/types-that-lie.test.ts"
   - "spec/components/005-tsir-v0.md"
+  - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -29,6 +36,8 @@ evidence: []
 
 > **Amended 2026-12-29** by the coordinator: critical-path, starts right after T-P6-490, by obj-O5. T-P6-490 says of nearly every declaration of tempo that a built-in it uses could be changed (63 of 67). That is true and tells a reader little.
 
+> **Amended 2026-12-29** by the coordinator, from the comparison of T-P6-490: the two refusals below that go too far. T-P6-490 lands with them.
+
 ## Target
 Entries `a:realm.1.<name>.unshown` in tempo: from 63 to **fewer than 10**. The handoff names each place that stays and why.
 
@@ -37,6 +46,10 @@ First, before the three lines below, since these places cause most entries (each
 - **A table that the program made and left as it was, with no inherited member in reach**: asked by `Object.hasOwn` before the read, or made with a null prototype.
 
 The places of tempo that reach every built-in today: `ap.ts:10`, `ap.ts:25`, `common.ts:184`, `:214`, `:282`, `:324`, `:445`, `formatDuration.ts:74`, `:91`, `:94`, `:127`, `parse.ts:236`, `parts.ts:64`, `:144`, `:252`, `:269`, `:274`, `:283`, `relative.ts:121`. Three of them write under or from an unknown key and are likely to stay: `ap.ts:25`, `common.ts:282` and `parts.ts:252` (`Object.assign`).
+
+## Two refusals that go too far (T-P6-490)
+1. **A function of the library is touched by any change of a built-in.** zod with its own `tsconfig.json` goes from 29 extracted declarations to 14. `ZodError.ts:210` and `:212` change a prototype (reached from `object-in-es5-env.test.ts:28` and `pipeline.test.ts:7`), and 12 of the 15 that fall are regular expressions of `src/benchmarks` (`datetime.ts`, `ipv4.ts`): `re.test(x)` is taken to hand `re` to the changed code. But `test` runs `RegExp.prototype.exec` and ToString of `x`, nothing else. So write, per function of the library, which prototypes its algorithm reads, as facts of the catalogue. A function that is not in the table reads all of them.
+2. **A write through a prototype that nobody knows** (`Object.getPrototypeOf(x)`, `x.constructor`) refuses every reader of any built-in, also where the source shows that `x` is of a class of the program. Refuse only the declarations that can stand on that prototype; where it is shown to be that of a class of the program, only that class. Not urgent: seen in a fixture only (`unsound-programs/outside/callers.ts:30`, 117 declarations), in no real project.
 
 ## Goal
 Three more lines in the closed list of what the source itself shows, so that the entry of T-P6-560 on `iso8601Match` goes, or this task says which place still keeps it.
@@ -54,6 +67,8 @@ T-P6-560 lets no type decide what a value is. What the source does not show cost
 ## Acceptance criteria
 - [ ] tempo has fewer than 10 entries `.unshown`, and each place that stays is named with its reason. The same numbers, before and after, for luxon, zod, std-semver, compare-versions and qadi.
 - [ ] No program of the reviews of T-P6-490 that changes a built-in in Node becomes silent.
+- [ ] zod with its own `tsconfig.json` has 26 of 29 declarations back, or more. Each line of the table has a row that runs in Node: the function with a change of what it reads, refused, and with a change of something else, kept. A program that changes what is reached is never silent.
+- [ ] A write through `Object.getPrototypeOf(x)` or `x.constructor`, with `x` shown to be of a class of the program, refuses that class and its users only; with `x` not shown, whatever can stand on it. (Not urgent: seen in a fixture only.)
 - [ ] Each of the three lines has rows that run in Node, with the form next to it that keeps its entry (`x` written between, one source of `o` that is a function, a second step).
 - [ ] The entry on `iso8601Match` is gone, or the handoff names each place that still keeps it and why.
 - [ ] Entries and proven theorems that rest on one, before and after: tempo, std-semver, luxon, zod, qadi and the programs of `compare-outputs`.
