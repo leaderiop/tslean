@@ -3,7 +3,7 @@ id: T-P6-512
 title: "the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T23:02Z
 size: S
@@ -38,8 +38,8 @@ First figures, not of one state and not to be published: `.reports/tsl/census/qa
 3. Write both counts and the difference into the handoff. If the first group is not empty, propose what the published figure should be. ../qadi is only read.
 
 ## Acceptance criteria
-- [ ] A test holds that the output of the qadi census says what a project is there
-- [ ] The handoff has both counts from result files, and the declarations that differ
+- [x] A test holds that the output of the qadi census says what a project is there
+- [x] The handoff has both counts from result files, and the declarations that differ
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -88,3 +88,9 @@ First figures, not of one state and not to be published: `.reports/tsl/census/qa
 - The census of qadi made again is byte for byte the committed file with the line `project`: 112 of 986. So only context changed since the approved 5e21fcd5f.
 - Acceptance at the head: check step 71 fresh; `tests/tsl-census-*.test.ts` 9 of 9; `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `touches`, `affected-tests` exit 0. The core as one project was not measured here again, T-P6-584 does that.
 - Next: landing; then `done`.
+
+### 2026-12-29T12:35Z · obj-O7-rev-421 · review → done
+- Verdict: done at a486d671e. T-P6-498 is done on main. The two commits are the approved ones on a newer main: `git range-diff` finds no difference in either, so no new review was needed.
+- By the author's word, not run by me: the census made again after the rebase gives the same file, 112 of 986, and check step 71 is fresh.
+- The count of the core as a whole, 115 of 995, is from the main before T-P6-498. T-P6-584 measures it again.
+- Not run: the gate.
