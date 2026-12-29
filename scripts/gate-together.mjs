@@ -41,6 +41,7 @@ import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recor
 import { goneLandings, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { affecting, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
+import { withoutTools } from "./lib/required-tools.mjs"
 import { touchesDiff } from "./check-plan.mjs"
 
 const say = (message) => console.log(`together: ${message}`)
@@ -618,6 +619,7 @@ async function together(values) {
 const values = options()
 try {
   if (values.help) console.log(readFileSync(import.meta.filename, "utf8").split("*/")[0].replace(/^\/\*\*\n|^ \* ?/gm, "").trimEnd())
+  else if (withoutTools() !== null) refuse(withoutTools())
   else await together(values)
 } catch (error) {
   if (!(error instanceof Refused)) throw error

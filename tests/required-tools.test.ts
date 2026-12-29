@@ -45,6 +45,8 @@ describe("the tools that the records count", () => {
     ["test-record.mjs keys", ["scripts/test-record.mjs", "keys"], 2],
     ["the check", ["scripts/run-check.mjs", "--step", "11-dod-table"], 2],
     ["the gate", ["scripts/gate.mjs", "--list", "--task", "T-P6-520"], 3],
+    // Without this it stacked the branches and made the generated files first, for 7 minutes (T-P6-633).
+    ["the gate for several branches", ["scripts/gate-together.mjs", "tsl/T-P6-520"], 3],
   ] as const)("%s ends red before it does anything, and names the tool", (_, args, code) => {
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:TSL_\w+|GITHUB_ACTIONS)$/.test(name)))
     const { code: status, stdout, stderr } = runCommand(process.execPath, args, { env: { ...env, PATH: `${z3}:/usr/bin:/bin` } })
