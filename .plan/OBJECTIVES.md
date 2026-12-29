@@ -327,6 +327,7 @@ Cases:
 - T-P6-511 — A list that a constant hands to a library function (`hydrationDropReasons` of qadi) comes back, by a change of the program or by a statement about the function (after T-P6-467)
 - T-P6-537 — A declaration for all files (`declare global { var x }`, a `global.d.ts` with a type of its own, the `routes.d.ts` that Next generates) makes every method of a package unknown, also where it fills in nothing (after T-P6-498)
 - T-P6-642 — `xs.flat()` on a list whose elements are no lists (`number[]`) is emitted, and Lean rejects the module (after T-P6-394)
+- T-P6-643 — `analyze` can run another function than the one it judges: `export { g as f }` beside an own `f` (critical-path, after T-P6-628)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - (T-P6-353 takes the named function, `five as F`; the function written under the cast stays open.) `const c = ((n: number) => n + 1) as F` (and `as F | undefined`, or `five as F | undefined`): the constant is refused, `TSL-E502`, and all that reads it; the same cast in a function is accepted, and so is `5 as number | undefined` in a constant. A cast that only widens should be accepted (seen in T-P6-353).
