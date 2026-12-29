@@ -33,6 +33,7 @@ touches:
   - "spec/components/013-tsl-report.md"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
+  - "tests/builtin-facts-guard.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
