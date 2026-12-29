@@ -871,9 +871,12 @@ declares under the generated namespace (a proof library's
 Types of the program that are equal share one Lean declaration in
 `<Root>.Shapes`, and a statement can name that one alone. The introspection
 says of each type which shared declaration it is a name of. Lean sees no
-difference between such types, so of several those count that the module of the
-definition declares, else those of the modules that the other names say, else
-all of them. The same holds for `deps`.
+difference between such types. In `deps`, those count that the source of the
+definition refers to, itself or through what it refers to. A statement has no
+source, so in *about* those count that a module declares which the other names
+say. When this leaves none, all of them count: one too many costs an entry, one
+too few hides an assumption. An alias that Lean writes as a plain text or number
+is not named by a statement, so it has no theorem of its own.
 
 **Hypotheses.** Every Prop binder of the statement (instance binders
 included) is classified by what it reaches, never by its name. It is

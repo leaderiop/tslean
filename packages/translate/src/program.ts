@@ -4,7 +4,7 @@ import type { TranslatorCode } from "./refusal.ts"
 import type { FixedDetails } from "./externals.ts"
 import { fixedDetails, libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { addReaching, findNode, forEachNode, idModule, idName, initialisersIn, metAgain, settle, stronglyConnected, typeTable, valueCodec, walkExpr } from "@ts-lean/tsir"
+import { addReaching, findNode, forEachNode, idModule, idName, initialisersIn, mentionedFirst, metAgain, settle, stronglyConnected, typeTable, valueCodec, walkExpr } from "@ts-lean/tsir"
 import { externalOperands, formOfValue } from "@ts-lean/tsir/builtins"
 import type { CallForm } from "@ts-lean/tsir/builtins"
 
@@ -330,26 +330,17 @@ const meetsFunctionField = (decl: Declaration, types: TypeDecls): boolean =>
     })),
   ) !== undefined
 
-/** Index `modules` as ONE program. */
-export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
-  const sorted = [...modules].sort((a, b) => byId(a.path, b.path))
+/** The declarations of the modules by id, and what each refers to, its own id included (a self edge is recursion); memoised. */
+function graphOf(modules: readonly TsirModule[]): { readonly declarations: ReadonlyMap<string, IndexedDeclaration>; readonly raw: (id: string) => readonly Reference[] } {
   const declarations = new Map<string, IndexedDeclaration>()
-  for (const m of sorted) {
+  for (const m of modules) {
     for (const node of m.types) declarations.set(node.id, { kind: "type", id: node.id, module: m.path, node })
     for (const node of m.constants) declarations.set(node.id, { kind: "constant", id: node.id, module: m.path, node })
     for (const node of m.functions) declarations.set(node.id, { kind: "function", id: node.id, module: m.path, node })
   }
-  const moduleOf = new Map(sorted.map((m) => [m.path as string, m] as const))
-  // A local builder's update is emitted as a rebinding, never as the external it names (T-P2-31, `builders.ts`): it is no
-  // external use (no Lean `opaque` is declared for it). It stays an external edge: the error type of a function is what
-  // the front end says it throws, and an update of an owned local throws nothing (T-P6-322), so the edge fixes no error type.
-  const rebound = new Set<object>()
-  for (const m of sorted) for (const fn of m.functions) for (const call of localBuilderRebindings(fn).keys()) rebound.add(call)
-
-  // Raw references, own id included (a self edge is recursion); memoised.
-  const rawMemo = new Map<string, readonly Reference[]>()
+  const memo = new Map<string, readonly Reference[]>()
   const raw = (id: string): readonly Reference[] => {
-    const cached = rawMemo.get(id)
+    const cached = memo.get(id)
     if (cached !== undefined) return cached
     const decl = declarations.get(id)
     const seen = new Set<string>()
@@ -363,9 +354,30 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
         out.push({ target, edge })
       })
     }
-    rawMemo.set(id, out)
+    memo.set(id, out)
     return out
   }
+  return { declarations, raw }
+}
+
+/** Every declaration that one of the program refers to, itself or through others, with itself: what the source says, where Lean
+ * has one name for several types (T-P6-458). */
+export function reachedDeclarations(modules: readonly TsirModule[]): (id: string) => ReadonlySet<string> {
+  const { raw } = graphOf(modules)
+  return (id) => new Set(mentionedFirst([id], (node) => raw(node).map((r) => r.target)))
+}
+
+/** Index `modules` as ONE program. */
+export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
+  const sorted = [...modules].sort((a, b) => byId(a.path, b.path))
+  const { declarations, raw } = graphOf(sorted)
+  const moduleOf = new Map(sorted.map((m) => [m.path as string, m] as const))
+  // A local builder's update is emitted as a rebinding, never as the external it names (T-P2-31, `builders.ts`): it is no
+  // external use (no Lean `opaque` is declared for it). It stays an external edge: the error type of a function is what
+  // the front end says it throws, and an update of an owned local throws nothing (T-P6-322), so the edge fixes no error type.
+  const rebound = new Set<object>()
+  for (const m of sorted) for (const fn of m.functions) for (const call of localBuilderRebindings(fn).keys()) rebound.add(call)
+
   const references = (id: string): readonly Reference[] => raw(id).filter((r) => r.target !== id)
   const callsAndReads = (id: string): readonly string[] => raw(id).filter((r) => r.edge === "call" || r.edge === "value").map((r) => r.target)
 

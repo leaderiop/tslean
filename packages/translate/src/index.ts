@@ -13,6 +13,7 @@ export type { DeclarationOutcome, ModuleOutcome, OracleEntry, ProjectRefusal, Tr
 export { DEFAULT_LEAN_ROOT, leanRootProblem } from "./lean-names.ts"
 // The words that Lean keeps for itself; as the name of a declaration they are written between marks.
 export { LEAN_IDENT_TOKENS } from "./lean-tokens.ts"
+export { reachedDeclarations } from "./program.ts"
 export { servicesOf } from "./types.ts"
 export type { SourceOperation } from "./operations.ts"
 export { buildSourceMap, leanToTs, renderSourceMap, summarize, tsToLean, verifySourceMap } from "./sourcemap.ts"

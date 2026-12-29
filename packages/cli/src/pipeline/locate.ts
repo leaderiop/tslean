@@ -129,15 +129,16 @@ export function typesByShape(index: SourceIndex, decls: readonly IntrospectedDec
 }
 
 /** The declarations of the program that stand behind the constants `names` of a statement or of a definition. Lean sees no difference between
- * the types that share a declaration of `Shapes.lean`. So of several those count that are declared in `home`, else those of the modules that
- * the other names say, else all of them. */
-export function declarationsBehind(index: SourceIndex, types: ReadonlyMap<string, readonly SourceMapEntry[]>, names: readonly string[], home?: string): readonly SourceMapEntry[] {
+ * the types that share a declaration of `Shapes.lean`. So of several those count that `reached` holds, what the source of a definition
+ * refers to. A statement has no source: there those count of the modules that the other names say. When none is left, all of them count,
+ * for one too many costs a note and one too few hides an assumption. */
+export function declarationsBehind(index: SourceIndex, types: ReadonlyMap<string, readonly SourceMapEntry[]>, names: readonly string[], reached?: () => ReadonlySet<string>): readonly SourceMapEntry[] {
   const found = new Set(names.flatMap((name) => entryOf(index, name) ?? []))
   const said = new Set([...found].map((e) => idModule(e.tsirId)))
   for (const name of names) {
     const equal = under(types, name) ?? []
-    const near = [equal.filter((e) => idModule(e.tsirId) === home), equal.filter((e) => said.has(idModule(e.tsirId))), equal].find((some) => some.length > 0) ?? []
-    for (const entry of near) found.add(entry)
+    const meant = equal.length < 2 ? equal : equal.filter((e) => (reached === undefined ? said.has(idModule(e.tsirId)) : reached().has(e.tsirId)))
+    for (const entry of meant.length > 0 ? meant : equal) found.add(entry)
   }
   return [...found]
 }

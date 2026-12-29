@@ -1309,12 +1309,14 @@ describe("the declarations behind the constants of a statement, where equal type
     ["the type is named itself", ["R.A.Record_Node"], undefined, ["t:a.ts#Node"]],
     ["another name says the module", [shape, "R.A.size"], undefined, ["t:a.ts#Node", "v:a.ts#size"]],
     ["two of the module are equal", [shape, "R.B.Record_Other"], undefined, ["t:b.ts#Other", "t:b.ts#Same", "t:b.ts#Tree"]],
-    ["the module of the definition comes first", [shape, "R.A.size"], "b.ts", ["t:b.ts#Same", "t:b.ts#Tree", "v:a.ts#size"]],
-    ["the definition's module has none", [shape, "R.A.size"], "c.ts", ["t:a.ts#Node", "v:a.ts#size"]],
+    ["the source of the definition refers to one, whatever the other names say", [shape, "R.A.size"], ["t:b.ts#Tree"], ["t:b.ts#Tree", "v:a.ts#size"]],
+    ["the source refers to two of two modules", [shape], ["t:a.ts#Node", "t:b.ts#Tree", "v:c.ts#use"], ["t:a.ts#Node", "t:b.ts#Tree"]],
+    ["the source refers to none", [shape, "R.A.size"], ["v:c.ts#use"], ["t:a.ts#Node", "t:b.ts#Same", "t:b.ts#Tree", "v:a.ts#size"]],
+    ["Lean names it itself, and the source refers to another", [shape, "R.A.Record_Node"], ["t:b.ts#Same"], ["t:a.ts#Node", "t:b.ts#Same"]],
     ["no name says a module that has one", [shape, "R.C.use"], undefined, ["t:a.ts#Node", "t:b.ts#Same", "t:b.ts#Tree", "v:c.ts#use"]],
     ["a member of the type", [`${shape}.mk`, "R.A.size.eq_1"], undefined, ["t:a.ts#Node", "v:a.ts#size"]],
     ["a type of the library that no declaration is a name of", ["R.Shapes.Shape_x", "R.Shapes"], undefined, []],
-  ])("%s", (_, names, home, ids) => {
-    expect(declarationsBehind(index, types, names, home).map((e) => e.tsirId).sort()).toEqual(ids)
+  ])("%s", (_, names, reached, ids) => {
+    expect(declarationsBehind(index, types, names, reached === undefined ? undefined : () => new Set(reached)).map((e) => e.tsirId).sort()).toEqual(ids)
   })
 })

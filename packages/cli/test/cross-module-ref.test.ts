@@ -53,7 +53,7 @@ function tsProject(files: Readonly<Record<string, string>>): string {
 
 type Report = {
   verdict: string
-  declarations: { id: string; extraction: { status: string }; translation: { status: string; codes: string[]; lean: string | null }; build: string }[]
+  declarations: { id: string; extraction: { status: string }; translation: { status: string; codes: string[]; lean: string | null }; build: string; deps: string[] }[]
 }
 
 function verify(project: string): { readonly r: ReturnType<typeof runCli>; readonly ws: string; readonly report: Report } {
@@ -272,6 +272,23 @@ export function isOne(u: U): boolean { return u.k === "one" }
     const size = map.entries.find((e) => e.tsirId === "v:m.ts#size")!
     expect(located("TsLeanProject/M.lean", size.leanLine)).toEqual(["v:m.ts#size"])
     expect(located("TsLeanProject/M.lean", 1)).toEqual([])
+  }, 900000)
+
+  it("of equal types of two modules, a definition depends on the one that its source refers to, itself or through a call (T-P6-458)", async () => {
+    const tree = (name: string): string => `{ readonly k: "leaf"; readonly v: number } | { readonly k: "node"; readonly l: ${name}; readonly r: ${name} }`
+    const project = tsProject({
+      "b.ts": `export type Tree = ${tree("Tree")}\n`,
+      "a.ts": `import type { Tree } from "./b.ts"\nexport type Node = ${tree("Node")}\nexport interface XY { readonly x: number; readonly y: number }\nexport interface Holder { readonly t: Tree; readonly n: XY }\nexport const inA = (n: Node): number => n.k === "leaf" ? n.v : 0\n`,
+      "c.ts": 'import type { Holder } from "./a.ts"\nexport const inC = (h: Holder): number => h.t.k === "leaf" ? h.t.v : h.n.x\nexport const called = (n: number): number => inC({ t: { k: "leaf", v: n }, n: { x: 0, y: 0 } })\nexport const only = (n: number): number => called(n)\n',
+    })
+    const { r, report } = verify(project)
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
+    const types = (id: string): readonly string[] => report.declarations.find((d) => d.id === id)!.deps.filter((dep) => dep.startsWith("t:")).map((dep) => dep.replace(/-[0-9a-f]{12}$/, ""))
+    // `RecordXY`: the type of `h.n` as `c.ts` reads it, without a name.
+    expect(types("v:c.ts#inC")).toEqual(["t:a.ts#Holder", "t:a.ts#XY", "t:b.ts#Tree", "t:b.ts#TreeLeaf", "t:b.ts#TreeNode", "t:c.ts#RecordXY"])
+    // It names no type: the calls lead there. (The literal in `called` has the first type of its shape, `NodeLeaf`.)
+    expect(types("v:c.ts#only").filter((dep) => /#(?:Tree|TreeNode|Node|NodeNode)$/.test(dep))).toEqual(["t:b.ts#Tree", "t:b.ts#TreeNode"])
+    expect(types("v:a.ts#inA")).toEqual(["t:a.ts#Node", "t:a.ts#NodeLeaf", "t:a.ts#NodeNode"])
   }, 900000)
 
   it("refuses a module whose Lean module name has a component spelled like the root namespace or TsLean (TSL-E510)", () => {

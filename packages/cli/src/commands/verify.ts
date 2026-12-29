@@ -8,7 +8,7 @@ import type { ModelFault, ModelStop } from "../model-stops.ts"
 import type { ModuleSourceMap, SourceMapEntry, SourceOperation } from "@ts-lean/translate"
 import type { DeclId, SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
-import { leanRootProblem } from "@ts-lean/translate"
+import { leanRootProblem, reachedDeclarations } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
 import { CLAIM_LEVEL_DEFINITIONS, FIDELITY_REFUTED_BOUNDARY, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, claimInvariants, namesOf, notPassed, judgeAssumption, judgeFidelity, judgeInputDomain, comparedThrough, judgeTheorem, readDrt, testedDeclarations } from "../claims.ts"
 import type { InputDomainEvidence, Judgement, TheoremBoundary } from "../claims.ts"
@@ -501,8 +501,11 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     return present ? "built" : "missing"
   }
   const types = typesByShape(index, ctx.intro?.decls ?? [])
-  const behind = (names: readonly string[], home?: string): readonly string[] =>
-    [...new Set(declarationsBehind(index, types, names, home).map((e) => e.tsirId))].sort(byString)
+  const reached = reachedDeclarations(ctx.modules)
+  const behind = (names: readonly string[], of?: string): readonly string[] => {
+    let known: ReadonlySet<string> | undefined
+    return [...new Set(declarationsBehind(index, types, names, of === undefined ? undefined : () => (known ??= reached(of))).map((e) => e.tsirId))].sort(byString)
+  }
   const declInfo = new Map((ctx.intro?.decls ?? []).map((d) => [d.lean, d]))
   const register = new Map<string, RegisterEntry>()
   const addRegister = (e: Omit<RegisterEntry, "modules" | "decls">, module: string | null, decls: readonly string[]): string => {
@@ -543,7 +546,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         stops: null,
         node: null,
         opaques: info?.opaques ?? [],
-        deps: behind(info?.deps ?? [], mod.path).filter((id) => id !== d.id),
+        deps: behind(info?.deps ?? [], d.id).filter((id) => id !== d.id),
         assumptions: [],
         theorems: [],
       })
