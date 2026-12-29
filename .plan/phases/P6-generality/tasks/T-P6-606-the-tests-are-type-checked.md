@@ -73,7 +73,7 @@ The rows that tested nothing are T-P6-608, which lands first.
 
 ### 2026-12-29T13:17Z · obj-O7-rev-421 · claimed → review
 - **Branch:** `tsl/T-P6-606`, on main 7bbdbda60 (gate E, with T-P6-608). Worktree /home/yopu/Project/Perso/tsl-T-P6-606. Reviewer: a16a6959638695214.
-- **Check-step 61** (`scripts/check-test-types.mjs`, `tsconfig.tests.json`) reads `tests/`, `features/` and `vitest.config.ts` with the options of the packages, none loosened. It stands beside step 60: in `static-steps` of the gate, in the main check and on GitHub, and it is row 57 of the definition of done.
+- **Check-step 61** (`scripts/check-test-types.mjs`, `tsconfig.tests.json`) reads `tests/`, `features/` and `vitest.config.ts` with the options of the packages, none loosened. It stands beside step 60: in `static-steps` of the gate, in the main check and on GitHub, and it is row 58 of the definition of done (57 is taken by T-P6-584).
 - **Cost:** 4.4 s on an idle machine, 16 s of processor, 2.1 GB at the peak; 7 to 8 s at load 60. Its result is not kept by content, and neither is that of step 60.
 - **The list** `tests/type-errors-open.json`: 61 files, 719 errors. It can only shrink: one more is red, and one less is red until `--write` has lowered the number.
 
