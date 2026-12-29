@@ -35,11 +35,13 @@ import { findRecord, listedFiles, offReason } from "./lib/test-reuse.mjs"
 /** Sources, tests and the plan: their rules are of folders, and what they leave to the sentinel is said by `leftToTheSentinel`. */
 const NO_DATA = /^(?:packages\/[^/]+\/(?:src|test)|scripts|lean|proof|tests|features|\.plan|\.tasks)\//
 
-/** These see the names of the files, or ask git whether one changed, and nothing in their answer depends on what is in it. */
+/** These see the names of the files, or ask git whether one changed, and nothing in their answer depends on what is in it; but for the one that says so. */
 export const NAMES_ONLY = new Map([
   ["tests/check-plan.test.ts", "git compares the whole worktree for it"],
   ["tests/load-flakes.test.ts", "git compares the whole worktree for it"],
   ["tests/gate-table.test.ts", "it asks whether the paths of the table are there"],
+  // The one that reads them: a file with an import of a form that no made-up text of it has would be new, and the full check finds it.
+  ["tests/import-reader.test.ts", "its made-up texts have each form of an import, whatever the files of the repository say"],
   ["tests/step-record.test.ts", "it makes a hash of what the check-steps declare, and compares it with itself"],
 ])
 
@@ -77,6 +79,7 @@ export const planLeftOut = (records, { readers = PLAN_READERS, ignore = NAMES_ON
 export const LISTS_ELSEWHERE = new Map([
   ["packages/front/test/front-hygiene.test.ts", "step 70-front-hygiene, which every gate runs, holds the same files against the same rules"],
   ["packages/front/test/ownership-integration.test.ts", "`source-rows`, which every gate runs, has its one row that reads them"],
+  ["tests/import-reader.test.ts", "its rows of made-up texts hold the reader of imports, and a change of that reader starts them; its row on the files here is for the full check"],
   ...[1, 2, 3, 4].map((share) => [`tests/recorded-tsir-fresh-${share}.test.ts`, "tests/recorded-tsir-shares.test.ts says which recordings the tests ask for; what is in one depends on the front end"]),
 ])
 

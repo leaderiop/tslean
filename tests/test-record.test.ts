@@ -576,9 +576,9 @@ describe("the second net and the sources of Lean", () => {
   })
 
   it("static imports: below an exported type without a semicolon, and by each ending that Vite tries (T-P6-590)", () => {
-    put("t/a.test.ts", 'export type A = number\nimport { x } from "./x.ts"\nexport type { A }\nexport { y } from "./y"\nexport type B = { b: 1 }\nexport * from "./z"\nimport "./w.mjs"\n')
-    for (const file of ["t/x.ts", "t/y.js", "t/z/index.mjs", "t/w.mts", "t/w.ts"]) put(file, "")
-    expect([...staticImports(worktree(root), "t/a.test.ts")].sort()).toEqual(["t/a.test.ts", "t/w.mts", "t/x.ts", "t/y.js", "t/z/index.mjs"])
+    put("t/a.test.ts", 'export type A = number\nimport { x } from "./x.ts"\nexport type { A }\nexport { y } from "./y"\nexport type B = { b: 1 }\nexport * from "./z"\nimport "./w.mjs"\nimport "./v"\n')
+    for (const file of ["t/x.ts", "t/y.js", "t/y.ts", "t/z/index.mjs", "t/z/index.ts", "t/w.mts", "t/w.ts", "t/v.mts"]) put(file, "")
+    expect([...staticImports(worktree(root), "t/a.test.ts")].sort()).toEqual(["t/a.test.ts", "t/v.mts", "t/w.mts", "t/x.ts", "t/y.js", "t/z/index.mjs"])
   })
 
   it("an `import()` is followed only to a target that the run opened, an `import from` always; without a run each is followed (T-P6-519)", () => {
@@ -590,6 +590,10 @@ describe("the second net and the sources of Lean", () => {
     expect(reached(null)).toEqual(["a.test", "behind", "both", "door", "farther", "lazy"])
     expect(reached(new Set())).toEqual(["a.test", "both", "door"])
     expect(reached(new Set(["t/lazy.ts"]))).toEqual(["a.test", "behind", "both", "door", "lazy"])
+    // What is imported in both ways, in either order, is loaded always.
+    put("t/a.test.ts", 'import "./both.ts"\nawait import("./both.ts")\nawait import("./door.ts")\nimport "./door.ts"\n')
+    expect(reached(new Set())).toEqual(["a.test", "both", "door"])
+    put("t/a.test.ts", 'import "./door.ts"\nimport "./both.ts"\n')
     // One cache for the lists of many runs: what one of them opened says nothing about another.
     const known = new Map()
     const tree = worktree(root)
