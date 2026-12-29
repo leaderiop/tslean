@@ -3,7 +3,7 @@ id: T-P6-567
 title: "A proven name that looks like a refused one is named too, and each such pair is said once"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T22:13Z
 size: S
@@ -56,9 +56,9 @@ In the first row each finding is printed twice, once for each audited library, a
 4. One pair, one finding, also when both libraries hold it.
 
 ## Acceptance criteria
-- [ ] The rows of instruction 1 name the pair, and the verdict is the one that a pair of translated names gets
-- [ ] A finding about one pair is printed once
-- [ ] No project of `fixtures/generality` gets a new finding, or each new one is named in the handoff
+- [x] The rows of instruction 1 name the pair, and the verdict is the one that a pair of translated names gets
+- [x] A finding about one pair is printed once
+- [x] No project of `fixtures/generality` gets a new finding, or each new one is named in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -86,3 +86,16 @@ In the first row each finding is printed twice, once for each audited library, a
 - Deviation 1 of the entry before (one line for a pair whose names both have an unusual character): accepted by the reviewer and the coordinator.
 - Open: a declaration named `some` is `some\'` in Lean, so a refused look-alike of it beside a proven `some` is not said. The statement prints the prime, the rows of the report do not.
 - Next: the reviewer reads the difference; then the gate of ae1bee9ebdd48c5d7.
+
+### 2026-12-29T00:07Z · obj-O1-rev-430 · review → done (head 468977f1b)
+- Did: read the whole difference of fb5e17337 and then of 468977f1b (6c8d5643a below it is fb5e17337, range-diff "=").
+- Acceptance: 1, the rows name the pair and the audit fails, `packages/cli/test/{verdict,pipeline,axiom-audit,lean-audit}.test.ts` 211 of 211, exit 0. 2, one line for a pair, also where both names have an unusual character (deviation 1, accepted). 3, by the author's reading of the 442 files under `fixtures`: none has such a name, and the rule needs one; I did not verify the projects again. 4, `pnpm check` deferred to the sentinel (§9.2).
+- Tree: 2f6e40324f6affccf5617fd292f2d97d912e035a before this entry; base b3f2fbf4e.
+- Probes: whole `verify` with real Lean. On fb5e17337: refused by Lean, by the front end (also a name with a mark) and a pair together all fail with the right findings; the hole found there: proofs that define the refused name itself gave `pass`. On 468977f1b: that program, one with a function of the refused name and one with a theorem of it fail with one finding each. `C` beside a refused `C.run`, a refused type beside a translated value or function of its name, and two refused ones pass, as they should.
+- Mutants: of my four in the Lean text (roots, `taken`, pairs, namespaces) all lived on fb5e17337. The author added rows and reports his six killed on this head; I did not run mine again before this entry.
+- Commands: `lake build` 0, `npx tsc -p packages/tsconfig.json` 0, `check-plan --touches-diff T-P6-567` 0, `check-plan` 0.
+- Limits, seen by me too: a look-alike in another namespace, or under another root, passes; `some` is `some'` in Lean and its look-alike is not said.
+- Not run: `pnpm check`, whole suites.
+- Valid for: this head, and one move of it if range-diff shows only "=".
+- Baseline-only: no. Regenerated artifacts: none by me. Flakes: none.
+- Next: the gate.
