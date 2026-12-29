@@ -3,7 +3,7 @@ id: T-P6-622
 title: "Three test files are green when they run alone, and ten ask only for the scripts that they load"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-29T11:47Z
 size: S
@@ -51,3 +51,19 @@ No test file runs twice in a check because it is red alone, and none runs becaus
 
 ### 2026-12-29T11:47Z · obj-O3-375 · filed and claimed
 - Branch `tsl/T-P6-622`.
+
+### 2026-12-29T12:38Z · obj-O3-375 · claimed → review
+**Why the three were red alone**
+- **`check-order`, `step-record`: a fault of our own code.** A file that runs alone has a date 1,000 days ahead (`test-record-clock.mjs`), and the times of files stay real. `writeRecord` of `scripts/lib/step-record.mjs` measured the age of the files beside it with the clock of the process, so each new record dropped all others. It now takes the time of the file that it has just written, as `suite-record.mjs` does. No result was wrong by it: records were lost. Row: "a new record drops no other one because the clock of the process is not that of the files", red with the old code. The row "records out of date are dropped …" sets its ages by the time of files too.
+- **`memory-scope`: the tracer.** It stops every process at each start and each file. `killTree` reads `/proc` for 3,000 processes there and passes its limit of 5 s; it says so. Without the tracer the two rows are green under the other date. The file is now declared with a list (`reads`), runs without the tracer in the views, and has a key for the first time: before, it ran in every check.
+
+**The lists**
+- `TOOLS` names three commands and what is loaded by its path; `declaredList` follows the imports of each. 30 scripts of 179 in place of all. In the last 72 hours 64 moves of main changed something on the old list, 32 something on the new one.
+- `there` names files that only have to exist, for `declared-inputs.test.ts`.
+- `drt-mutation-key` copies the four scripts that run a mutant, found by `codeClosure`, which throws when one is missing, in place of all of `scripts/lib`.
+
+**How the lists were proved:** `node scripts/test-record.mjs run <file>` with an empty record folder. Each of the eleven files ran in both views: all else spoiled, and all else gone. All green, with a key. Then each once more with one needed thing left out (`scripts/run-check.mjs` for load-flakes, `scripts/heavy.mjs` for memory-scope, `lean-toolchain` for the other nine): 11 of 11 red. **Not seen by the views:** a file whose reading changes no answer, as the head of `declared-inputs.mjs` says. `kept-results` and `test-reuse-commands` copy all of `scripts/` into their small repository; what they copy and never load is not on the list.
+
+**Found on the way:** `test-reuse.test.ts` was red once in its view at a load of 69, "collected, not only told to end". The row asked that of the worker, a child of the run, which systemd collects when it can. It now asks it of the run, our own child, and of the worker that it ends. No mistake was planted there, since this is code that ends processes.
+
+**Run after the last change:** check-order, step-record, memory-scope, declared-inputs, load-flakes, test-reuse; a second start reused five of them (check-order has no key: it asks for processes, load, disk and git). The other seven lists ran before the change of `there`, which does not touch them. Types clean. The gate was not run.
