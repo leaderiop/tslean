@@ -37,7 +37,7 @@ T-P6-560 keeps a constant such as `K` in `s.replace(K, "")` and says in `a:unwri
 4. Measure tempo, std-semver and qadi first: how many such places each has, by file and line. Only if tempo has some does following the calls to them pay; then bring the number to the coordinator.
 
 ## Amendment, 2026-12-29 (obj-O7-rev-421)
-The goal cannot be reached this way, and step 3 is not built. "The second is a place that can be looked for" is not so: 18 programs make an object a text by its type without any way of step 1, the front end records nothing of them, and each changes the constant in Node. An entry that is dropped where no such place is found would be a condition taken away wrongly. What is delivered in its place: those programs and the ones of step 1 as rows, the reason in EL-COMP-005 §2.1, and the measurement of step 4. No rule and no output changes, so nothing is recorded again.
+The goal cannot be reached this way, and step 3 is not built. "The second is a place that can be looked for" is not so: 17 programs make an object a text by its type without any way of step 1, the front end records no assumption of them, and each changes the constant in Node. An entry that is dropped where no such place is found would be a condition taken away wrongly. What is delivered in its place: those programs and the ones of step 1 as rows, the reason in EL-COMP-005 §2.1, and the measurement of step 4. No rule and no output changes, so nothing is recorded again.
 
 **Decided by the coordinator, 2026-12-29: the condition stays, and step 4 is closed. Do not file either again.** The calls to such places in tempo are not followed. Two reasons: no list of the ways by which an object is called a text is complete, and no declaration would become free of conditions, since `iso8601Match`, `ANY` and `ALL` stay under their entry `.1`.
 
@@ -51,8 +51,8 @@ The goal cannot be reached this way, and step 3 is not built. "The second is a p
 ## Handoff log
 
 ### 2026-12-29T15:20Z · obj-O7-rev-421 · claimed → review
-- **Did**: 31 programs in `types-that-lie.test.ts`, each with Node's answer. 18 make an object a text without a word that says so, 10 by a type that the source makes up, and in 3 the value is `undefined`: there the call throws and nothing is written, so `!`, a variable without a value and an element past the end are no such way. EL-COMP-005 §2.1 says why no look for such places can take the entry away. No source of a package changes.
-- **Why step 3 is not built**: its list has to be complete. With it put in by hand (an entry only where the text of a file has a cast, an `any`, a predicate, an assertion, an overload, a `declare` or an `@ts-` comment) 19 rows are red: the 18, and `Object.setPrototypeOf`.
+- **Did**: 31 programs in `types-that-lie.test.ts`, each with Node's answer. 17 make an object a text without a word that says so, 9 by a type that the source makes up, 2 by a prototype (which `a:realm.1` and `a:realm.6` exclude too), and in 3 the value is `undefined`: there the call throws and nothing is written, so `!`, a variable without a value and an element past the end are no such way. EL-COMP-005 §2.1 says why no look for such places can take the entry away. No source of a package changes.
+- **Why step 3 is not built**: its list has to be complete. With it put in by hand (an entry only where the text of a file has a cast, an `any`, a predicate, an assertion, an overload, a `declare` or an `@ts-` comment) 19 rows are red: the 17, and the 2 by a prototype.
 - **Not a row**: `<T>x`, which Node does not run; the front end sees the same as for `as`. A declaration without a body and code of a package have the row "is a text only by its type" of T-P6-560. A caller outside is `c:callers`, as before.
 - **Step 4, by hand with a text search and not with the compiler** (places that say an object could be a text):
 

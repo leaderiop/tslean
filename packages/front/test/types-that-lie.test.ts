@@ -209,7 +209,6 @@ const CALLED_A_TEXT: Readonly<Record<string, string>> = {
   "defineProperty of a member": `${TEXT_MEMBER}export const go = (): void => { Object.defineProperty(x, "h", { value: obj }); f(x.h) }`,
   "Reflect.set of a member": `${TEXT_MEMBER}export const go = (): void => { Reflect.set(x, "h", obj); f(x.h) }`,
   "a method on another `this`": `class C { h = ""; m(): void { f(this.h) } }\nconst x = { h: obj, m: new C().m }\nexport const go = (): void => { x.m() }`,
-  "the prototype of a dictionary": `const d: Record<string, string> = {}\nexport const go = (): void => { Object.assign(Object.prototype, { zz: obj }); f(d["zz"] ?? "") }`,
 }
 /** The same by a type that the source makes up. */
 const CLAIMED_A_TEXT: Readonly<Record<string, string>> = {
@@ -222,6 +221,11 @@ const CLAIMED_A_TEXT: Readonly<Record<string, string>> = {
   "what is caught": `export const go = (): void => { try { throw obj } catch (e: any) { f(e) } }`,
   "a type parameter that only the result has": `const id = <A,>(): A => obj as A\nexport const go = (): void => { f(id<string>()) }`,
   "a comment that turns the compiler off": `export const go = (): void => {\n// @ts-expect-error\nf(obj)\n}`,
+}
+/** The same by a prototype. What every module assumes of the realm excludes these two: `a:realm.1`, the builtins are unmodified, and
+ * `a:realm.6`, a declared property is the object's own. */
+const BY_A_PROTOTYPE: Readonly<Record<string, string>> = {
+  "the prototype of a dictionary": `const d: Record<string, string> = {}\nexport const go = (): void => { Object.assign(Object.prototype, { zz: obj }); f(d["zz"] ?? "") }`,
   "a prototype that is set": `const x: { h?: string } = {}\nexport const go = (): void => { Object.setPrototypeOf(x, { h: obj }); if (x.h !== undefined) f(x.h) }`,
 }
 /** `undefined` under the type of a text has no member at all: the call throws, and nothing is written. */
@@ -326,7 +330,7 @@ describe("a type that lies (T-P6-560)", () => {
     expect(read).toBe(OUT_OF_SIGHT.includes(by) ? "refused" : "extracted")
     expect(believed.map(({ note }) => WHERE.exec(note)?.[1])).toEqual(OUT_OF_SIGHT.includes(by) ? [] : ["a.ts:3"])
   })
-  it.each(Object.entries(CALLED_A_TEXT))("an object is a text without a word that says so, by %s: the assumption names the call, and nothing else tells of it", async (_, text) => {
+  it.each(Object.entries(CALLED_A_TEXT))("an object is a text without a word that says so, by %s: the assumption names the call, and no other assumption tells of it", async (_, text) => {
     const { node: [before, after], read, believed, assumptions } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)
     expect(after).not.toBe(before)
     expect(read).toBe("extracted")
@@ -338,6 +342,13 @@ describe("a type that lies (T-P6-560)", () => {
     expect(after).not.toBe(before)
     expect(read).toBe("extracted")
     expect(believed.map(({ note }) => note.includes("a.ts:3:"))).toEqual([true])
+  })
+  it.each(Object.entries(BY_A_PROTOTYPE))("an object is a text by %s: the assumption names the call, beside those of the realm", async (_, text) => {
+    const { node: [before, after], read, believed, assumptions } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)
+    expect(after).not.toBe(before)
+    expect(read).toBe("extracted")
+    expect(believed.map(({ note }) => note.includes("a.ts:3:"))).toEqual([true])
+    expect(assumptions.map(({ id }) => id)).toEqual(expect.arrayContaining(["a:realm.1", "a:realm.6"]))
   })
   it.each(Object.entries(NO_VALUE))("%s gives no object, so nothing is written", async (_, text) => {
     const { node: [before, after], read } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)

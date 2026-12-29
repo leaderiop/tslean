@@ -459,7 +459,7 @@ which such a function writes the state gives another answer in Node than in the 
 where a type is made up can take the entry away (T-P6-571). An object is called a text without a cast, an `any`, a type predicate, an overload or
 a declaration as well: where a type leaves a member out and another one names it, where a list or a member of texts is also one of more, where a
 method that takes a text is used as one that takes more, where a member is written after it was asked, by `Object.assign`, and in other ways.
-Each such type is one that TypeScript accepts, and the front end records nothing of it. So the entry falls away only where the source shows what the value is. What a caller outside the program passes is `c:callers`
+Each such type is one that TypeScript accepts, and the front end records no assumption of it. So the entry falls away only where the source shows what the value is. What a caller outside the program passes is `c:callers`
 (EL-COMP-013 §4). It covers the state too: a theorem about what reads a constant that holds an object rests on the callers of every declaration through which a wrong value comes in.
 
 A declaration that is refused because it reads refused state was modelled in the belief that this state holds what its type says. So its code
