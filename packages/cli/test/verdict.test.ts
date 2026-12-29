@@ -258,6 +258,9 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     expect(evidence.steps[4]!.detail).toBe("1 theorems in PrfClean, 1 PROVEN, 0 UNPROVEN; kernel replay of 2 declarations ok")
     expect(evidence.audits.map((a) => a.summary?.moduleNames)).toEqual([["GenClean"], ["GenClean", "PrfClean"]])
     expect(evidence.audits.map((a) => a.summary?.declarations)).toEqual([1, 2])
+    // The program was loaded as the repository compiled it, and the record of each library says so (T-P6-614).
+    expect(evidence.auditProgram).toBe("compiled")
+    expect(evidence.audits.map((a) => a.loaded)).toEqual([true, true])
     const timeless = (audits: readonly LeanAudit[]) => audits.map((a) => ({ ...a, summary: { ...a.summary, replayMs: 0 } }))
     expect(timeless(evidence.audits)).toEqual(timeless(["GenClean", "PrfClean"].map((lib) => auditLibrary(lean, dir, lib))))
     expect(evidence.introspection).toEqual(introspect(lean, dir, { proofs: "PrfClean", corpusNames: [], root: "GenClean" }))

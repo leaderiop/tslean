@@ -160,8 +160,8 @@ function scanLibrary(workspace: string, libraryFiles: readonly string[], summary
 }
 
 /** What {@link auditLibrary} says of each of `libraries` when it finds nothing, from the summaries of one kernel audit of them all
- * (`verdict.ts`); `null` when there is a finding in what the Lean program does not read, the lakefiles and the sources. */
-export function cleanAudits(workspace: string, libraries: readonly string[], summaries: readonly AuditSummary[]): readonly LeanAudit[] | null {
+ * (`verdict.ts`), whose program was `loaded` or read as text; `null` when there is a finding in what the Lean program does not read, the lakefiles and the sources. */
+export function cleanAudits(workspace: string, libraries: readonly string[], summaries: readonly AuditSummary[], loaded: boolean): readonly LeanAudit[] | null {
   const packages = auditPackages(workspace)
   if (packages.findings.length > 0 || summaries.length !== libraries.length) return null
   const audits: LeanAudit[] = []
@@ -170,7 +170,7 @@ export function cleanAudits(workspace: string, libraries: readonly string[], sum
     if (own.length === 0) return null
     const scanned = scanLibrary(workspace, own, summaries[i]!, packages.packages)
     if (scanned.findings.length > 0) return null
-    audits.push({ library, clean: true, findings: [], summary: summaries[i]!, sourceFiles: scanned.files })
+    audits.push({ library, clean: true, findings: [], summary: summaries[i]!, sourceFiles: scanned.files, ...(loaded ? { loaded: true as const } : {}) })
   }
   return audits
 }

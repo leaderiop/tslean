@@ -47,6 +47,6 @@ export function auditAndIntrospect(tc: LeanToolchain, workspace: string, request
   if (findings.length > 0) return null
   const introspection = parseIntrospection(run.report.filter((line) => !ofAudit(line)))
   if (!introspection.kernel.ok) return null
-  const audits = cleanAudits(workspace, auditedLibraries(request), summaries)
+  const audits = cleanAudits(workspace, auditedLibraries(request), summaries, run.loaded === true)
   return audits === null ? null : { audits, introspection }
 }
