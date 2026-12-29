@@ -3,7 +3,7 @@ id: T-P6-579
 title: "The gate runs the tests of the reuse once more without it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-29T00:14Z
 size: S
@@ -33,9 +33,9 @@ Red in the check of 9c71f40be (T-P6-577): only the daily check sets the variable
 2. The records of a run with the variable never stand for one without it, nor the other way round.
 
 ## Acceptance criteria
-- [ ] The change of T-P6-577 taken back is red in this check
-- [ ] A new file that sets the variable is run without an edit of the table
-- [ ] Its cost, in processor seconds
+- [x] The change of T-P6-577 taken back is red in this check
+- [x] A new file that sets the variable is run without an edit of the table
+- [x] Its cost, in processor seconds
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -54,3 +54,10 @@ Red in the check of 9c71f40be (T-P6-577): only the daily check sets the variable
 - A changed fixture of a package is found by the name of its folder, in `aboutTheReuse` alone. A change of `packages/translate/test/support/no-defects.ts`, which every test loads, asks for all; the row is red when vitest gets another `setupFiles`.
 - The reviewer's comparison with the records of the three files: nothing missed any more but the two scripts of the recorder, which the tests do not read themselves.
 - The row in `tests/gate-table.test.ts` has a fixture of two files, one of the third, one that nobody names, and the set-up file; red without each of the two parts. 38 of 38.
+
+### 2026-12-29T00:28Z · obj-O3-rev-409 · review, approved
+- Read: c8c6689bc and 3f4b3c89a, here moved onto main without a change (range-diff "=").
+- The question that decides it: can a change below `packages/*/test/` reach one of the three files without being found? I held `aboutTheReuse` against what their records say they read, one changed file at a time. At c8c6689bc it missed the fixtures of all three and the set-up file of vitest; at 3f4b3c89a nothing below `packages/*/test/`.
+- The command of the check on the three files: green, 55 of 55. With `sweep-program-reuse.test.ts` as before T-P6-577: red, 1 of 25, and the same file is green without the variable. `tests/gate-table.test.ts` at 3f4b3c89a: 38 of 38. A new test file in another package that sets the variable was asked for without an edit of the table.
+- A limit that stays: a fixture is found when the test itself names its folder, not when only a helper does. Today none of the three is in that case; the daily check would see it.
+- The cost is the author's number; I did not measure it again. Not run: a whole gate, the full check.
