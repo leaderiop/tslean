@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/foreign-writes.ts"
   - "packages/front/test/exports-object.test.ts"
+  - "packages/front/test/same-node.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-609.md"
