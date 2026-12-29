@@ -3,7 +3,7 @@ id: T-P6-387
 title: "The content hash of a program with `paths` depends on where the checkout is"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-29T00:20Z
 size: S
@@ -52,3 +52,14 @@ A tsconfig with `paths` makes TypeScript give the option `pathsBasePath`, an abs
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:29Z · obj-O2 · ready for review
+- Branch `tsl/T-P6-387-paths-in-the-options`, head 2b736d13b, on main 0360758ac.
+- The rule: a text option whose value is an absolute path is written from the root, `.` for the root and `../out` for a place outside it. No list of names, but for the two that TypeScript does not resolve: `mapRoot` and `sourceRoot` stay as written, since `/src` in them is a place of whoever reads the source map. `configFilePath` stays left out: `project.tsconfig` says it, and to write it would change every content hash.
+- **What stays:** a tsconfig that itself says an absolute path outside the root (`/opt/out`) gives another text in a copy at another depth. TypeScript hands over the resolved path only, so it looks like `../out`.
+- The recordings no longer turn the options into a neutral text; they turn back only the messages. No committed recording is of a program with `paths`, so none is made again. A path of the machine in an option now makes the writer refuse, with a row.
+- Rows: 14, over two copies at different depths, the whole document compared. 12 of the first 13 were red before the change; the `mapRoot` and `sourceRoot` row is a control.
+- Mistakes tried by hand in `serializableOptions` and its two calls: 6 of 8 caught by the new file. Not caught there: writing `configFilePath` (I expect the goldens to show it, not tried), and the backslash replacement, which does nothing on Linux.
+- Run: the new file and the four nearest, 732 rows; `compiler-options.test.ts` before the last edits; `gen-tsir-goldens --check`, 54 the same; `tsc` 0. Not run: whole suites, `compare-outputs` (it should show the options and the hash of zod, tempo and compare-versions, which have `paths`, and nothing else), `check-gate-readers` (ended by me while it waited for a slot; the new test reads only files that it writes).
+- **Sharing between worktrees: no gain.** No store has the content hash or an option in its key: the test, suite, step and output records go by the content of files, the Lean answers by the text of the program and its modules. 4,000 of the kept Lean answers were read: none names a checkout.
+- No spec change: EL-COMP-005 says only that `project` holds a snapshot of the options.
