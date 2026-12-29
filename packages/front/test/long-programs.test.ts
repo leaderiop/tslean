@@ -70,6 +70,7 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "locals that take the function the next one holds, first to last": { of: (n) => `${FN}export function all(g: F, n: number): number { if (n <= 0) return g(n)\n${againstOrder(n, "F", "f", "g")}return all(a0, n - 1) }`, emits: () => 2, from: 200 },
   "members read of one list": { of: (n) => `export function all(k: number): number { const xs: number[] = [1]; let s = k\n${lines(n, () => "s = s + xs.slice().length")}return s }`, emits: () => 0, from: 240 },
   "a member put on what one name holds": { of: (n) => `export function all(k: number): number { const o: Record<string, number> = {}\n${lines(n, (i) => `o["a${i}"] = k`)}return k }`, emits: () => 0, from: 240 },
+  "names that each hold one of the two before": { of: (n) => `export function all(k: number): number { const c0 = { v: k }; const c1 = { v: 1 }\n${lines(n, (i) => `const c${i + 2} = k > ${i} ? c${i} : c${i + 1}; c${i + 2}.v = 1`)}return k }`, emits: () => 1 },
   "sums of the sum before, each a key": { of: (n) => `export function all(xs: number[], c0: number): number {\n${lines(n, (i) => `const c${i + 1} = c${i} + 1; xs[c${i + 1}] = 1`)}return c0 }`, emits: () => 0, from: 240 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
