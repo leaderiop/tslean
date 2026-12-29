@@ -109,3 +109,35 @@ T-P6-560 lets no type decide what a value is. What the source does not show cost
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T15:40Z · obj-O5 · the programs that go from refused to assumed, by name
+- Method: all 863 programs of `changed-built-in-programs.ts`, `shown-target-programs.ts` and the two tables of writes, extracted by the code of T-P6-490/533 (3702bb159) and by this one, beside the same readers. 49 give no answer in either, as they are not well typed without the rest of their test. Not in it: the rows for code on a prototype and for readers alone.
+- **Refused before, assumed now: 21 programs.** (The "11 rows" named before were the changed rows of `shown-target.test.ts` only.) Behind each, the readers:
+  - `changed-built-in-programs.ts`, NOT_SHOWN: "a constructor that goes out of sight, under a key that nobody knows": f
+  - `changed-built-in-programs.ts`, NOT_SHOWN: "the same, by a list": f
+  - `changed-built-in-programs.ts`, NOT_SHOWN: "the same, by its type": f
+  - `changed-built-in-programs.ts`, NOT_SHOWN: "the constructor of a class that lost its own": f
+  - `changed-built-in-programs.ts`, NOT_SHOWN: "the same by Reflect": f
+  - `shown-target-programs.ts`: "table lists": rAbs, rInt
+  - `shown-target-programs.ts`: "namespace let index": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX
+  - `shown-target-programs.ts`: "ctl namespace let index": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX
+  - `shown-target-programs.ts`: "let index loop of": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX
+  - `shown-target-programs.ts`: "let index or": rInt, rKeys, rInc, rArr
+  - `shown-target-programs.ts`: "param number lie": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX
+  - `shown-target-programs.ts`: "generic put": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX
+  - `shown-target-programs.ts`: "generic put typed": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX
+  - `shown-target-programs.ts`: "Symbol key": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX
+  - `shown-target-programs.ts`: "concat species": rAbs, rInt
+  - `changed-built-in-table.test.ts`: `class C { }; Object.getPrototypeOf(new C()).x = 1`: rX, S, rState
+  - `changed-built-in-table.test.ts`: `class C { }; const c: any = new C(); c.__proto__.x = 1`: rX, S, rState
+  - `changed-built-in-table.test.ts`: `class C { }; const c = new C(); c.constructor.prototype.x = 1`: rX
+  - `changed-built-in-table.test.ts`: `class C { }; const { constructor: D }: any = new C(); D.isInteger = 1`: rInt
+  - `changed-built-in-table.test.ts`: `class C { }; Reflect.get(new C(), "constructor").isInteger = 1`: rInt
+  - `changed-built-in-table.test.ts`: `(globalThis as any).go(); (globalThis as any)[k] = any`: rInc, rArr, rIdx, rLen, rX, rGet, rRe
+- **Silent now for some reader: 6 programs.** Those of `shown-target-programs.ts` run in Node in their test, which asks that no reader is silent whose answer changes there. In the three rows of the table the object is one the program made, or `any`, a name of the module that nothing ever gives a value.
+  - `shown-target-programs.ts`: "let index or": rAbs, rIdx, rLen, rX (before: refused)
+  - `shown-target-programs.ts`: "own object given a prototype": rInt, rKeys, rInc, rArr, rIdx (before: refused)
+  - `shown-target-programs.ts`: "update": rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen (before: assumed)
+  - `changed-built-in-table.test.ts`: `const l = [Number]; any.isInteger = 1; any.now = 1; any.prototype.x = 1; any[k] = 1`: rKeys, rInc, rArr, rLen, rGet, rRe (before: refused)
+  - `changed-built-in-table.test.ts`: `const l = [Number]; let o: any = { a: 1 }; o[k] = 1`: rInt, rKeys, rInc, rArr, rLen, rX, rGet, rRe (before: refused)
+  - `changed-built-in-table.test.ts`: `const l = [k.constructor]; any[k] = 1`: rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX, rGet, rRe (before: refused)
