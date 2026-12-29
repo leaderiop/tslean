@@ -136,7 +136,7 @@ describe("where the model may stop (T-P6-429)", () => {
 
   it("says which numbers the model holds", () => {
     const note = report.assumptions.find((a) => a.id.startsWith("a:trust-1"))!.statement
-    expect(note).toMatch(/: numeric inputs range over all JS numbers; the model holds /)
+    expect(note).toMatch(/^no assumption, a limit: .*: numeric inputs range over all JS numbers; the model holds /)
     expect(note).toContain("whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value")
   })
 })
