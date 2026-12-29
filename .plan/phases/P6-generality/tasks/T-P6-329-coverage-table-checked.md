@@ -15,6 +15,8 @@ touches:
   - "docs/README.md"
   - "docs/unsupported-features.md"
   - "packages/front/test/construct-coverage.test.ts"
+  - "packages/front/test/fixtures/construct-coverage/changes/math.ts"
+  - "packages/front/test/fixtures/construct-coverage/changes/tsconfig.json"
   - "packages/front/test/fixtures/construct-coverage/classes/generic.ts"
   - "packages/front/test/fixtures/construct-coverage/classes/input.ts"
   - "packages/front/test/fixtures/construct-coverage/classes/tsconfig.json"
