@@ -402,15 +402,28 @@ describe("a record is used only as it was written", () => {
     green()
     const old = path.join(path.dirname(file()), "old.json")
     const recent = path.join(path.dirname(file()), "recent.json")
-    // The record just made is new by the clock that is asked: the file system has its own.
-    utimesSync(file(), new Date(), new Date())
+    // Ages by the times of files: this process may have another date.
+    const now = statSync(file()).mtimeMs
     for (const [name, age] of [[old, MAX_AGE_MS + 60_000], [recent, MAX_AGE_MS - 60_000]] as const) {
       writeFileSync(name, "{}")
-      utimesSync(name, new Date(Date.now() - age), new Date(Date.now() - age))
+      utimesSync(name, new Date(now - age), new Date(now - age))
     }
     put("src/a.ts", "next")
     open().settle(true)
     expect([existsSync(old), existsSync(recent), recordsOf().length]).toEqual([false, true, 3])
+  })
+
+  it("a new record drops no other one because the clock of the process is not that of the files (T-P6-622)", () => {
+    for (const ahead of [2 * MAX_AGE_MS, -2 * MAX_AGE_MS]) {
+      const now = () => Date.now() + ahead
+      put("src/a.ts", `first ${ahead}`)
+      open({ now }).settle(true)
+      put("src/a.ts", `second ${ahead}`)
+      open({ now }).settle(true)
+      expect(open({ now }).reused).not.toBeNull()
+      put("src/a.ts", `first ${ahead}`)
+      expect(open({ now }).reused).not.toBeNull()
+    }
   })
 })
 

@@ -287,10 +287,14 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const run = runAlone({ root, file: LEAF, settings: (await testFiles(root)).get(LEAF), env: environment(), signal: interrupt.signal })
     const [pid, started] = [await written(path.join(dir, "pid")), await written(child)]
     try {
-      expect([pid, started].map(runs)).toEqual([true, true])
+      // The run is a child of this process, and its worker, which the test is in, is a child of the run: whoever inherits that one collects it later (T-P6-622).
+      const alone = Number(/^\d+ \(.*\) \S (\d+)/s.exec(readFileSync(`/proc/${pid}/stat`, "utf8"))![1])
+      expect(readFileSync(`/proc/${alone}/stat`, "utf8")).toMatch(new RegExp(`^${alone} \\(.*\\) \\S ${process.pid} `, "s"))
+      expect([alone, pid, started].map(runs)).toEqual([true, true, true])
       interrupt.abort()
       expect(await run).toMatchObject({ green: false, ended: 128 })
-      // Not whether it is collected: its parent is gone, so that is done by systemd, at its time (T-P6-600).
+      expect(existsSync(`/proc/${alone}`), "collected, not only told to end").toBe(false)
+      // Not whether the worker is collected: its parent is gone, so that is done by systemd, at its time (T-P6-600).
       expect(runs(pid), "ended, not only told to end").toBe(false)
       await ends(started)
     } finally {

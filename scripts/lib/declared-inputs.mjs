@@ -7,7 +7,8 @@
  *   reason for it: the tool under test reads the load, a full disk or the processes, and the rows give it their own answers or accept each.
  *   Any other reason, also a new one, leaves the file without a key.
  * - `reads`: the file starts the tracer itself, so it cannot be traced, or it looks at the whole worktree without an answer that depends on it.
- *   Its list is written by hand: files, and folders that end in `/` with all that is in them.
+ *   Its list is written by hand: files, each with what it imports, and folders that end in `/` with all that is in them.
+ *   `there` names files that it does not load, without their imports.
  *
  * A LIST WRITTEN BY HAND CAN BE WRONG, so no run gives a key that does not prove it: the file runs in a view of the worktree in which
  * every tracked file outside its list is spoiled, every folder outside it has one name more, git is another, empty repository, and `.lake`
@@ -41,10 +42,16 @@ const SCRATCH = ".reports/tmp"
 /** Waived, it hides no other path that changed. */
 const SCRATCH_CHANGED = `${SCRATCH} changed while it ran`
 
-/** The scripts, what they import of the packages, and what a package says of itself. */
-const TOOLS = ["scripts/", "tests/support/", "packages/cli/src/lean/", "tests/known-failures.json", ".gitignore", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json", "lean-toolchain", "lakefile.toml", "lake-manifest.json"]
+/** What says how the packages, Lean and the worktree are set up. */
+const SETUP = ["tests/known-failures.json", ".gitignore", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json", "lean-toolchain", "lakefile.toml", "lake-manifest.json"]
+/** The commands that these tests start, and what they or their libraries load by its path (T-P6-622). What each imports is on the list with it: `declaredList` follows that. */
+const TOOLS = [
+  "scripts/run-check.mjs", "scripts/heavy.mjs", "scripts/test-record.mjs",
+  ...["live-reporter.mjs", "vitest-error-reporter.mjs", "load-flakes.mjs", "test-record-run.mjs", "test-record-clock.mjs", "test-record-trace.c", "shared-modules-run.mjs", "shared-modules-plugin.mjs"].map((name) => `scripts/lib/${name}`),
+  ...SETUP,
+]
 
-/** @type {Record<string, { waives: string[], clock?: true } | { reads: string[], clock?: true }>} */
+/** @type {Record<string, { waives: string[], clock?: true } | { reads: string[], there?: string[], clock?: true }>} */
 export const DECLARED = {
   "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
@@ -57,6 +64,8 @@ export const DECLARED = {
   "tests/heavy-guards.test.ts": { waives: QUEUE },
   "tests/suite-record.test.ts": { waives: QUEUE, clock: true },
   "tests/load-flakes.test.ts": { reads: TOOLS },
+  // The tracer stops each of its processes at each start and each file, so that `killTree`, which reads /proc and has 5 s, is not fast enough to be judged (T-P6-622).
+  "tests/memory-scope.test.ts": { reads: TOOLS },
   "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", ...QUEUE] },
   "tests/test-record.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse.test.ts": { reads: TOOLS, clock: true },
@@ -67,8 +76,9 @@ export const DECLARED = {
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
 }
-// It asks whether each of these is there.
-DECLARED["tests/declared-inputs.test.ts"] = { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean", ...Object.keys(DECLARED)], clock: true }
+// It makes the list of each file that has one, and asks of the others whether they are there.
+const LISTED = Object.keys(DECLARED).filter((file) => DECLARED[file].reads !== undefined)
+DECLARED["tests/declared-inputs.test.ts"] = { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean", ...LISTED], there: Object.keys(DECLARED).filter((file) => !LISTED.includes(file)), clock: true }
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
 const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
@@ -103,11 +113,14 @@ export const declaredMark = (file, declared = DECLARED) => (Object.hasOwn(declar
 const setupOf = (root, { setupFiles = [] } = {}) => [setupFiles].flat().map((name) => path.relative(root, path.resolve(root, name))).filter((name) => !name.startsWith("..") && existsSync(path.join(root, name)))
 
 /**
- * The list of a file that is declared with `reads`: every path that is there now, and every folder; and what vitest loads for it by its `settings`, which no declaration
- * has to name (T-P6-519). Throws when a declared path is not there.
+ * The list of a file that is declared with `reads`: every path that is there now, with what it imports, and every folder; and what vitest loads for it by its `settings`, which
+ * no declaration has to name (T-P6-519). Throws when a declared path is not there.
  */
-export function declaredList(root, tree, file, { reads }, env = process.env, settings = {}) {
-  const looks = new Set([file, ...setupOf(root, settings)].flatMap((loaded) => [...staticImports(tree, loaded)]))
+export function declaredList(root, tree, file, { reads, there = [] }, env = process.env, settings = {}) {
+  const imports = new Map()
+  const looks = new Set()
+  const load = (name) => staticImports(tree, name, imports).forEach((each) => looks.add(each))
+  for (const name of [file, ...setupOf(root, settings)]) load(name)
   for (const name of [...outside(), ...programs(root, env)]) looks.add(name)
   const lists = new Set([""])
   const whole = (dir) => {
@@ -118,12 +131,13 @@ export function declaredList(root, tree, file, { reads }, env = process.env, set
       else looks.add(`${dir}/${entry.name}`)
     }
   }
+  for (const name of there) looks.add(name)
   for (const name of reads) {
     if (name.endsWith("/")) whole(name.slice(0, -1))
     else if (name.includes("*")) {
       const [dir, rest] = name.split("/*/")
       for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) if (entry.isDirectory()) looks.add(`${dir}/${entry.name}/${rest}`)
-    } else if (existsSync(path.join(root, name))) looks.add(name)
+    } else if (existsSync(path.join(root, name))) load(name)
     else throw new Error(`${name} is declared for ${file} and is not there`)
   }
   return { looks: [...looks].sort(compare), lists: [...lists].sort(compare) }

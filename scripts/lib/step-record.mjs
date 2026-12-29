@@ -197,14 +197,16 @@ function readRecord(dir, hash, step, now) {
 /** Written beside its place and renamed, so a reader sees a whole record or none. Records out of date are dropped. */
 function writeRecord(dir, hash, step, startedAt, now) {
   mkdirSync(dir, { recursive: true })
-  for (const name of readdirSync(dir)) {
-    const stat = statSync(path.join(dir, name), { throwIfNoEntry: false })
-    if (stat !== undefined && now - stat.mtimeMs > MAX_AGE_MS) rmSync(path.join(dir, name), { force: true })
-  }
   const recordedAt = new Date(now).toISOString()
   const temporary = path.join(dir, `${hash}.${process.pid}.tmp`)
   writeFileSync(temporary, `${JSON.stringify({ step, startedAt, recordedAt, sum: checksum(hash, step, startedAt, recordedAt) })}\n`)
+  // Times of files are compared with that of the file just written, not with the clock of this process: under another date each record would drop all others.
+  const written = statSync(temporary).mtimeMs
   renameSync(temporary, path.join(dir, `${hash}.json`))
+  for (const name of readdirSync(dir)) {
+    const stat = statSync(path.join(dir, name), { throwIfNoEntry: false })
+    if (stat !== undefined && written - stat.mtimeMs > MAX_AGE_MS) rmSync(path.join(dir, name), { force: true })
+  }
 }
 
 /**

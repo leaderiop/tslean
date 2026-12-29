@@ -32,6 +32,18 @@ describe("the declarations", () => {
     for (const program of ["git", "systemd-run", "systemctl", "busctl"]) expect(looks.some((name) => name.endsWith(`/${program}`)), program).toBe(true)
     expect(() => declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/gone.mjs"] })).toThrow("scripts/gone.mjs is declared for tests/heavy-queue.test.ts and is not there")
   })
+
+  it("name a script with all that it imports, and no script that these tests never load (T-P6-622)", () => {
+    const tree = worktree(REPO)
+    const { looks } = declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/run-check.mjs"] })
+    expect(looks).toEqual(expect.arrayContaining(["scripts/run-check.mjs", "scripts/lib/test-reuse.mjs", "scripts/lib/marks.mjs", "packages/cli/src/lean/toolchain.ts"]))
+    for (const [file, how] of Object.entries(DECLARED)) {
+      if (!("reads" in how)) continue
+      const list = declaredList(REPO, tree, file, how)
+      for (const other of ["scripts/lib/gate-rules.mjs", "scripts/tsl-census-generality.mjs", "scripts/check-steps/10-plan-lint.mjs"]) expect(list.looks, file).not.toContain(other)
+      expect(list.lists, file).not.toContain("scripts")
+    }
+  })
 })
 
 describe.runIf(linux)("a reason that is waived", () => {

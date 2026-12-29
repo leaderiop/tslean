@@ -22,6 +22,8 @@ import { run as step86 } from "../scripts/check-steps/86-drt-mutation-fresh.mjs"
  * stale ones and writes the bytes a complete run writes. Nothing is built. */
 
 const REPO = resolve(import.meta.dirname, "..")
+/** The scripts among the code that runs a mutant. All of scripts/lib made this file run after a change of any script (T-P6-622). */
+const LIBRARIES = codeClosure({ text: (rel: string) => (existsSync(join(REPO, rel)) ? readFileSync(join(REPO, rel), "utf8") : null) }, HARNESS_ENTRIES).files.filter((file: string) => file.startsWith("scripts/"))
 const scratch: string[] = []
 // Each case computes the keys of 600 mutants or runs `main()`; a busy machine takes long for it.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
@@ -54,7 +56,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
   let unchanged: ReturnType<typeof scopeOf> = () => ({ modules: [], declarations: null })
   beforeAll(() => {
     root = tempDir("tsl-drt-key-")
-    for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", "scripts/lib", "packages/translate/src/index.ts",
+    for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", ...LIBRARIES, "packages/translate/src/index.ts",
       ...["cli", "drt", "tsir"].flatMap((p) => [`packages/${p}/src`, `packages/${p}/package.json`]), "packages/cli/test/support", ...PROGRAM_SOURCES]) cpSync(join(REPO, path), join(root, path), { recursive: true })
     ;({ mutants, keys: before } = keysNow())
     unchanged = scopeOf(leanCorpus(corpusFiles(root)))
