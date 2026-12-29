@@ -11,8 +11,8 @@
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 20 |
-| `done` | 810 |
+| `review` | 19 |
+| `done` | 811 |
 | `dropped` | 27 |
 | **total** | **1111** |
 
@@ -860,7 +860,7 @@ Sizes: S = 508, M = 448, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-384](phases/P6-generality/tasks/T-P6-384-false-non-null-reached-by-a-literal.md) | The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws | front | S | ★ | T-P6-360, T-P6-361 |  | `done` | obj-O1 |
 | [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The gate before a merge is one command | process | M | ★ | T-P6-363, T-P6-376 |  | `done` | obj-O3 |
 | [T-P6-386](phases/P6-generality/tasks/T-P6-386-empty-list-as-an-argument.md) | A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305 | front | S |  | T-P6-263 |  | `done` | obj-O5 |
-| [T-P6-387](phases/P6-generality/tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S |  | T-P6-326 |  | `review` | obj-O2 |
+| [T-P6-387](phases/P6-generality/tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S |  | T-P6-326 |  | `done` | obj-O2 |
 | [T-P6-388](phases/P6-generality/tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S | ★ | T-P6-360 |  | `done` | obj-O7 |
 | [T-P6-389](phases/P6-generality/tasks/T-P6-389-checker-memory-setting.md) | Start the TypeScript checker with a setting that spends less processor time on memory cleaning | front | S | ★ | T-P6-326 |  | `done` | wf201-impl-T-P6-389 |
 | [T-P6-390](phases/P6-generality/tasks/T-P6-390-compare-outputs-tool.md) | One shared tool that compares the output of every program before and after a change | process | M | ★ | — |  | `done` | wf199-impl-T-P6-390 |

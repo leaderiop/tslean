@@ -3,7 +3,7 @@ id: T-P6-387
 title: "The content hash of a program with `paths` depends on where the checkout is"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T00:20Z
 size: S
@@ -42,10 +42,10 @@ A tsconfig with `paths` makes TypeScript give the option `pathsBasePath`, an abs
 3. The recordings of T-P6-363 whose text changes are made again with `node scripts/record-tsir.mjs --all`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/paths-base-in-the-content-hash.test.ts` → exit 0, red before the fix
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/front/test/paths-base-in-the-content-hash.test.ts` → exit 0, red before the fix
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Absolute paths in the messages of a refused project.
@@ -71,3 +71,10 @@ A tsconfig with `paths` makes TypeScript give the option `pathsBasePath`, an abs
 - **Correction: what changes.** `compare-outputs --package front` over tempo, zod and compare-versions: each changes in `outDir` alone (and so in its hash), not in the base of `paths` as the first entry expected.
 - **Not in the document, before and after:** options that are lists or objects (`paths`, `rootDirs`, `typeRoots`, `lib`). Two projects that differ only there have one snapshot of the options. The document is about the files the checker took with them, and those are in it; so this stays.
 - Run: the new file 15 of 15; it and the five nearest 766 rows (before `locale`, which TypeScript does not hand on, left the list; the new file again after it); `record-tsir --check` 483 the same; 54 goldens the same; `tsc` 0; the reviewer's probe: all pairs of two copies the same but `/opt/out`.
+
+### 2026-12-29T00:44Z · obj-O6 · review, approved
+- Read: both commits of `tsl/T-P6-387-paths-in-the-options`, head 75b807619. The three points of the first reading are repaired, each with a row: names that are no place stay as written, a root reached through a link gives the same text, and `/opt/out` is called a loss.
+- Run by the reviewer: the new file, `recorded-tsir`, `record-tsir` and `compiler-options`, 103 of 103 rows; `tsc` 0; a probe of its own over pairs of copies at two depths: all the same but `/opt/out`, and pairs of projects that differ in a place are told apart.
+- Taken from the author, not run again: `record-tsir --check` (483 the same), the goldens (54 the same), `compare-outputs` for zod, tempo and compare-versions.
+- Agreed: `paths`, `rootDirs` and `typeRoots` were never in the snapshot, and the files that they lead to are in the document.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Next: the gate, with `--task T-P6-387` if the branch is landed with others.
