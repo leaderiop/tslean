@@ -111,7 +111,9 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     const [first, second] = [run(), run()]
     vi.unstubAllEnvs()
     expect(first.code, first.stdout + first.stderr).toBe(0)
-    expect(second.stdout + second.stderr).toBe(first.stdout + first.stderr)
+    expect(second.code, second.stdout + second.stderr).toBe(0)
+    // Not `stderr`: the server of TypeScript writes `context canceled` there at the end of some good runs (T-P6-446).
+    expect(second.stdout).toBe(first.stdout)
     expect(contents(dir)).toEqual(before)
     const text = readFileSync(file, "utf8")
     const report = JSON.parse(text) as Report

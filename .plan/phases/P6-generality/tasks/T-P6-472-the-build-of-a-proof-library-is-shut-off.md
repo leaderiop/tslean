@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -265,3 +265,10 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - **Acceptance**, on 83c196271, which has the same code as this branch before the rebase: `node scripts/check-gate-readers.mjs --any <the changed tests>`: exit 0. `lean-wall` and module-isolation whole: 53 of 53. Ten test files about the gate: 861 of 861 before the last two commits, gate-readers and gate-table 66 of 66 after them. Mutants: eleven, all killed; one of them only after a row was added. `tsc`: exit 0, also after the rebase.
 - **Seen once and not explained:** `statement-assumptions` was red alone in one run at a load of 40 to 50, and green in vitest in the same run. The log kept no name of a row. It was green alone in four other runs of the same text.
 - Next: a23725fad9c9aea9e, who read 4ba55e807, reads the last two commits and this entry.
+
+### 2026-12-29T02:22Z · a091-successor (review) · approved, review → done
+- **Read:** 4ba55e807 before, now 4b3a2fe01, 3f8c5e542 and the entry. `recordFor` takes the newest record of the same test text that speaks for this tree, else the newest as before, so no test is judged that was not judged before by code of this tree. The range-diff over the rebase differs only in the task files of T-P6-588 and T-P6-491.
+- **Run by me on 2ce499804,** two workers, beside a gate: `gate-readers`, `gate-table`, `lean-wall`, `oracle-build`, `statement-assumptions`, `verify-shipped-build`: 216 of 217.
+- **The one red is not of the wall.** A row of T-P6-515 compared the standard error of two runs, and the server of TypeScript wrote `context canceled` in the second (known from T-P6-446). The row now asks for exit code 0 and the same standard output. That row alone: green.
+- `statement-assumptions` was green here. Its one red run stays unexplained; the check names the test as not judged until it has a new record.
+- **Not run by me:** a whole suite, step 89, `check-gate-readers --any` after the rebase. They belong to the gate that carries the branch.
