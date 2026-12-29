@@ -15,6 +15,11 @@ import { planLeftOut } from "../scripts/check-gate-readers.mjs"
 const ROOT = path.resolve(import.meta.dirname, "..")
 const GOLDEN = "fixtures/golden/tsir/apps__ledger-service.tsir.json"
 const names = (...paths: string[]): string[] => pick(paths).map(({ check }) => check.name)
+/** The commands of the check of this name for these paths. */
+const commandsOf = (name: string, paths: readonly string[]): readonly (readonly string[])[] => {
+  const { run } = CHECKS.find((check) => check.name === name)!
+  return typeof run === "function" ? run({ paths, tasks: [], everything: false }) : run
+}
 const read = (reads: Record<string, string[]>) => new Map(Object.entries(reads).map(([test, looks]) => [test, { looks }]))
 
 describe("data files in the table of the gate (T-P6-480)", () => {
@@ -121,7 +126,7 @@ describe("the guard over the records (T-P6-480)", () => {
 
   it("is red when a row is taken out of the table", () => {
     const without = CHECKS.filter(({ name }) => name !== "data-readers")
-    const table = { choose: (paths: string[]) => pick(paths, without), unknown: (paths: string[]) => unknownPaths(paths, without) }
+    const table = { choose: (paths: readonly string[]) => pick(paths, without), unknown: (paths: readonly string[]) => unknownPaths(paths, without) }
     const records = read({ "packages/translate/test/oracle.test.ts": [GOLDEN] })
     expect(leftOut([GOLDEN], records)).toEqual([])
     expect(leftOut([GOLDEN], records, table)).toEqual([{ file: GOLDEN, tests: ["packages/translate/test/oracle.test.ts"] }])
@@ -205,10 +210,9 @@ describe("the guard over the records (T-P6-480)", () => {
   })
 
   it("the gate hands it the changed test files that are there, and nothing for a change that brings none", () => {
-    const { run } = CHECKS.find(({ name }) => name === "gate-readers")! as { run: (asked: { paths: string[] }) => string[][] }
     const command = ["node", "scripts/check-gate-readers.mjs", "--any"]
-    expect(run({ paths: ["tests/gate.test.ts", "tests/gone.test.ts", "tests/support/gate-world.ts"] })).toEqual([[...command, "tests/gate.test.ts"]])
-    expect(run({ paths: ["scripts/lib/gate-rules.mjs"] })).toEqual([command])
+    expect(commandsOf("gate-readers", ["tests/gate.test.ts", "tests/gone.test.ts", "tests/support/gate-world.ts"])).toEqual([[...command, "tests/gate.test.ts"]])
+    expect(commandsOf("gate-readers", ["scripts/lib/gate-rules.mjs"])).toEqual([command])
   })
 
   it("says which row to change", () => {
@@ -228,7 +232,7 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(left(smt, "packages/smt/test/a.test.ts"), "its own suite runs it, but no first check").toEqual([{ test: "packages/smt/test/a.test.ts", folders: ["packages/smt/test"] }])
     expect(left(files, "tests/run-check.test.ts"), "it has a row").toEqual([])
     const without = CHECKS.filter(({ name }) => name !== "test-lists")
-    expect(listers(files, read({ "tests/run-check.test.ts": tests }), { choose: (paths: string[]) => pick(paths, without) })).toEqual([{ test: "tests/run-check.test.ts", folders: ["tests"] }])
+    expect(listers(files, read({ "tests/run-check.test.ts": tests }), { choose: (paths: readonly string[]) => pick(paths, without) })).toEqual([{ test: "tests/run-check.test.ts", folders: ["tests"] }])
     for (const [file, why] of LISTS_ELSEWHERE) {
       expect(left(files, file), file).toEqual([])
       expect([existsSync(path.join(ROOT, file)), why.length > 10], file).toEqual([true, true])
@@ -259,7 +263,7 @@ describe("the guard over the records (T-P6-480)", () => {
   it("the question after each suite is about the records written since a time, and names no changed test: one without a record is for the end (T-P6-595)", async () => {
     const changed = "tests/gate-readers.test.ts"
     const { check, paths } = pick([changed]).find((each) => each.check.name === "gate-readers")!
-    expect((check.run as (asked: object) => string[][])({ paths, tasks: [], everything: false }).flat()).toContain(changed)
+    expect(commandsOf("gate-readers", paths).flat()).toContain(changed)
     expect(check.early!(5)).toEqual(["node", "scripts/check-gate-readers.mjs", "--any", "--since", "5"])
     const directory = mkdtempSync(path.join(tmpdir(), "gate-readers-"))
     try {

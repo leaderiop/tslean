@@ -298,6 +298,15 @@ export function aboutTheReuse(paths) {
 
 export const FRONT_SUITE = { whole: [suite("front")], first: [suite("front", "--part", "first")], stress: [suite("front", "--part", "stress")] }
 
+/**
+ * A row of the table: its fields stand at the head of this file.
+ * @typedef {{ paths: readonly string[], tasks: readonly string[], everything?: boolean }} Asked
+ * @typedef {readonly string[]} Command
+ * @typedef {{ name: string, seconds: number, why: string, when: typeof ALWAYS | readonly string[], run: readonly Command[] | ((asked: Asked) => readonly Command[]),
+ *   first?: boolean, last?: boolean, within?: string, builds?: boolean, compiles?: boolean, reads?: typeof CODE | readonly string[], early?: (since: number) => Command }} Check
+ */
+
+/** @type {readonly Check[]} */
 export const CHECKS = [
   // --- every change, seconds each ---
   {
@@ -592,13 +601,19 @@ function matches(pattern, file) {
 }
 export const matchesAny = (patterns, file) => patterns.some((pattern) => matches(pattern, file))
 
-/** The changed paths no row knows. One of them asks for every check. */
+/**
+ * The changed paths no row knows. One of them asks for every check.
+ * @param {readonly string[]} paths
+ * @returns {string[]}
+ */
 export const unknownPaths = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) =>
   paths.filter((file) => !matchesAny(enough, file) && !checks.some(({ when }) => when !== ALWAYS && matchesAny(when, file)))
 
 /**
  * The checks a change asks for: `[{ check, paths, everything }]` in the order of the table, `paths` being those that ask for it (none: it always runs, or a
- * path no row knows asked for `everything`). */
+ * path no row knows asked for `everything`).
+ * @param {readonly string[]} paths
+ * @returns {{ check: Check, paths: string[], everything: boolean }[]} */
 export function pick(paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
   const everything = unknownPaths(paths, checks, enough).length > 0
   const asked = checks.map((check) => ({ check, paths: check.when === ALWAYS ? [] : paths.filter((file) => matchesAny(check.when, file)) }))
@@ -608,7 +623,12 @@ export function pick(paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
   return asked.filter(({ check }) => names.has(check.name) && !names.has(check.within)).map((entry) => ({ ...entry, everything }))
 }
 
-/** The changed paths that can change the result of `check`. */
+/**
+ * The changed paths that can change the result of `check`.
+ * @param {Check} check
+ * @param {readonly string[]} paths
+ * @returns {string[]}
+ */
 export function affecting(check, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
   const unknown = new Set(unknownPaths(paths, checks, enough))
   return paths.filter((file) => {

@@ -70,3 +70,8 @@ Without the names of test files the command starts no test and judges the record
 - **Rows:** both kinds of red that is none, with no red record left; a record written late; an answer missing, then a later question from the same time; the question after an answer is about what came since.
 - **Mistakes planted, 11, all found**, two of them only after a row was added (the time after a missing answer) or by `temporary-room.test.ts`, which my first selection left out.
 - **Commands:** `gate`, `gate-readers`, `temporary-room` and `gate-table.test.ts` 115 of 115. `gate-together.test.ts` was green on this code of the gate, before the last edits of the tests. The static steps are run on the commit.
+
+### 2026-12-29T22:00Z · obj-O7 · rebased, and the type errors of two test files
+- **Rebased** onto main with T-P6-645 (only the two commits of this task). The conflicts were the status and one line of `touches`.
+- **Types:** the 12 errors of `tests/gate-table.test.ts` and the 7 of `tests/gate-readers.test.ts` are gone from `tests/type-errors-open.json`, and so is the eighth that came with this task. `gate-rules.mjs` says what a row of the table is (`Check`), and what `pick`, `affecting` and `unknownPaths` take; `speaksForTree` says that `fits` can be missing. In the tests one helper gives the commands of a check, in the place of two casts. Comments and tests only, no code of the gate.
+- **Commands:** `node scripts/check-test-types.mjs` ok, 10 files open with 136 errors; `gate.test.ts` 25 of 25; `gate-readers`, `gate-table`, `source-rows-guard` and `check-plan.test.ts` green.

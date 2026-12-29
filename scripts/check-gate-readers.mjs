@@ -149,6 +149,10 @@ const DECIDES = /^(?:packages\/[^/]+\/(?:src|test)|scripts|spec\/scripts|src|tes
 /**
  * Whether what a record says was read is what this tree reads: the record fits this tree, or it was made at a commit whose code is the same.
  * One of another branch can name a file that only the code there reads. `commitTree(commit)` gives the files of a commit, or null.
+ * @typedef {{ state: (file: string) => string }} Files
+ * @param {{ fits?: boolean, commit: string | null, looks: readonly string[] }} record
+ * @param {Files} tree
+ * @param {(commit: string) => Files | null} commitTree
  */
 export function speaksForTree({ fits, commit, looks }, tree, commitTree) {
   if (fits) return true

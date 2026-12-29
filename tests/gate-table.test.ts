@@ -183,7 +183,7 @@ describe("the table (T-P6-385)", () => {
     expect(CHECKS.filter((check) => "compiles" in check).map(({ name }) => name)).toEqual([...compiling, "changed-steps"])
   })
 
-  const commandsOf = (name: string, ...files: string[]): string[][] => {
+  const commandsOf = (name: string, ...files: string[]): readonly (readonly string[])[] => {
     const { check, paths, everything } = pick(files).find(({ check: { name: own } }) => own === name)!
     return typeof check.run === "function" ? check.run({ paths, tasks: ["T-X-1"], everything }) : check.run
   }

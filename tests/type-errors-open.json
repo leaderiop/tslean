@@ -1,7 +1,5 @@
 {
   "tests/compare-outputs.test.ts": 52,
-  "tests/gate-readers.test.ts": 7,
-  "tests/gate-table.test.ts": 12,
   "tests/heavy-guards.test.ts": 1,
   "tests/heavy-queue.test.ts": 4,
   "tests/memory-scope.test.ts": 5,
