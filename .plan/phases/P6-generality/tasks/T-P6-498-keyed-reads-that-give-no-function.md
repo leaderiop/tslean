@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-461, T-P6-497]
 human_gate: null
 touches:
+  - ".reports/tsl/census/qadi.json"
   - "packages/front/test/port-operation-contract.test.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/function-through-a-key.ts"
