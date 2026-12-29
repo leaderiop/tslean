@@ -5,6 +5,7 @@ import { conversion } from "./convert.ts"
 import { channel, channelsOf, embedTerm, EMPTY, isEffectScope, LIB, sameLean } from "./effect-types.ts"
 import { rebindStatements } from "./builders.ts"
 import { ident, paren, raw } from "./leandoc.ts"
+import { listItem, listTerm } from "./literal-size.ts"
 import { print } from "./print.ts"
 import { mangleIdent, projName } from "./names.ts"
 import { inSource, refuse, TranslatorRefusal } from "./refusal.ts"
@@ -223,7 +224,7 @@ function operationArguments(args: readonly TsirExpr[], type: TsirType, ctx: Decl
   const given = args.map((a) => ctx.emit.expr(a, ctx))
   const omitted = fixed.slice(args.length).map((to, k) => absentArgument(to, ctx) ?? refuse("TSL-E500", `a port operation called without its parameter ${args.length + k + 1} of ${fixed.length}, which is not optional, has no emission (a non-optional parameter has no absent value to pass)`))
   const passed = given.slice(0, fixed.length).map((e) => print(paren(e.doc)))
-  const list = elem === undefined ? [] : [`[${given.slice(fixed.length).map((e) => print(e.doc)).join(", ")}]`]
+  const list = elem === undefined ? [] : [listTerm(given.slice(fixed.length).map((e, i) => listItem(args[fixed.length + i]!, print(e.doc))), ctx.cutsLists, (elements) => `[${elements}]`)]
   const terms = [...passed, ...omitted, ...list]
   return { bindings: given.flatMap((e) => e.bindings), terms: terms.length === 0 ? ["()"] : terms }
 }

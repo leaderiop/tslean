@@ -12,7 +12,12 @@ depends_on: [T-P6-227, T-P6-360]
 human_gate: null
 touches:
   - "lean/TsLean/List.lean"
+  - "packages/translate/src/builders.ts"
+  - "packages/translate/src/effect.ts"
   - "packages/translate/src/expr/array.ts"
+  - "packages/translate/src/expr/lib-call.ts"
+  - "packages/translate/src/expr/rebinding.ts"
+  - "packages/translate/src/facade.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/literal-size.ts"
   - "packages/translate/src/model-run/questions.ts"
@@ -22,6 +27,7 @@ touches:
   - "packages/translate/test/fixtures/literal-of-many-elements/**"
   - "packages/translate/test/literal-of-many-elements.test.ts"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/splice-rebinding.test.ts"
   - "fixtures/README.md"
   - "spec/changes/CCR-EL-643.md"
   - "spec/components/008-tsl-diagnostics.md"
@@ -85,6 +91,12 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 ### 2026-12-29T18:14Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` follow the change: the size of the literals has a module of its own (`literal-size.ts`), the scope says whether a declaration's lists are cut, the library has `TsLean.List.ofPieces`. `expr/flat-chains.ts` is not needed. `CCR-EL-643` is reserved: EL-COMP-008 names the old limit.
 
+### 2026-12-29T19:07Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `tests/import-layers-translate.test.ts`: the new module `literal-size.ts` needs a layer (`text`: it imports nothing of the translator).
+
+### 2026-12-29T19:28Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `builders.ts`, `effect.ts`, `facade.ts`, `expr/lib-call.ts`, `expr/rebinding.ts` and `splice-rebinding.test.ts`: the review found that the arguments of `push`, `unshift` and `splice` are a list too, and by the same look those of `Math.max`, `Math.min` and of a port operation with a rest parameter.
+
 ### 2026-12-29T19:05Z · obj-O6 · claimed → review
 - Did: a declaration whose list literals weigh more than 1200 together has them written in pieces: `TsLean.List.ofPieces [fun _ => [..], fun _ => [..]]`, each piece 256 at most. Weight: 4 for a list or an object, 1 for any other value. Lighter declarations are written as before, so the corpus is byte-identical.
 - Why functions: Lean 4.34.0 recurses twice. The elaborator recurses along the literal; `[..] ++ [..]` cures that. The code generator recurses along the values that one definition allocates, also over the appended pieces; a function of its own for each piece cures that.
@@ -101,8 +113,17 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 - Open: none. A concatenation is T-P6-234, a large type T-P6-273.
 - Next: review.
 
-### 2026-12-29T19:07Z · obj-O6 · plan amendment (PROTOCOL §6.3)
-- `touches` += `tests/import-layers-translate.test.ts`: the new module `literal-size.ts` needs a layer (`text`: it imports nothing of the translator).
-
 ### 2026-12-29T19:07Z · obj-O6 · note
 - The gate group `guards` was red on the first head of this branch: `literal-size.ts` had no layer. It is in `text` now. `static-steps`, `source-readers` and `source-rows` were green on that head.
+
+### 2026-12-29T20:30Z · obj-O6 · claimed → review (second time)
+- The review by a16a6959638695214 of f8514f51e found three gaps, all closed:
+  1. The lists in a block inside a list (`[() => { return [ … ] }]`) did not count. `literalWeight` goes through statements now.
+  2. `push`, `unshift` and `splice` write their arguments as a list of their own, whole. They, `Math.max`, `Math.min` and the rest list of a port operation go through the same `listTerm`. The arguments of a library call count as a list when they are more than 4.
+  3. Many spreads in one literal were appended one after the other, whole. A spread is an item of a piece now and counts 4 beside its list.
+- Red before: with the change undone at one place at a time (mutants `push`, `from`, `lib-pieces`, `port`, `max`, `min`, `arr`, `block`, `spread-own`) `literal-of-many-elements.test.ts` is red each time.
+- The fixture is two programs now: `input.ts`, and `calls.ts` with `refused.ts`. In one program the front end took more than 7 minutes: `trustedKeys` in `packages/front/src/ownership/exact.ts` compares the arguments of each call two by two when a record of the program has an optional field, and a call here has up to 10000. That is not of this task; it is reported to the coordinator.
+- Acceptance: 66 test files of `packages/translate/test` (facade, builders, effects, ports, constants, literals, arrays, corpus): exit 0, 775 passed. After the last test row: `splice-rebinding`, `facade*`, `literal-of*`, `import-layers*`, `check-test-types`: exit 0. `gen-corpus-lean --check`: exit 0, 161 files byte-identical. `record-tsir --check`: exit 0, 506. `tsc`, `check-test-types`: exit 0.
+- Mutants by hand: 14 of the changed lines, all killed, `item-spread` only with a new assertion.
+- Open: the whole suites of translate, cli and drt and the whole `throw-free` on the last head, as the new rule of the coordinator asks. They run once, when the content has its yes and the branch is rebased.
+- Next: review of the content.

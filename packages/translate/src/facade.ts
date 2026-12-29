@@ -30,6 +30,8 @@ export interface FacadeCall {
   readonly args: readonly string[]
   /** The same arguments, unparenthesised (a list literal separates them with commas). */
   readonly bareArgs: readonly string[]
+  /** The arguments as one list, where a declaration's lists are written in pieces (`literal-size.ts`, T-P6-256). */
+  readonly pieces?: string
   readonly receiverType: TsirType | null
   readonly argTypes: readonly TsirType[]
   readonly resultType: TsirType
@@ -302,8 +304,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
     },
   },
   // `max`/`min` take the argument LIST (variadic in JS).
-  "Math.max": { names: ["TsLean.Math.max"], emit: (call) => ({ fn: "TsLean.Math.max", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },
-  "Math.min": { names: ["TsLean.Math.min"], emit: (call) => ({ fn: "TsLean.Math.min", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },
+  "Math.max": { names: ["TsLean.Math.max"], emit: (call) => ({ fn: "TsLean.Math.max", monadic: true, args: [call.pieces ?? `[${call.bareArgs.join(", ")}]`] }) },
+  "Math.min": { names: ["TsLean.Math.min"], emit: (call) => ({ fn: "TsLean.Math.min", monadic: true, args: [call.pieces ?? `[${call.bareArgs.join(", ")}]`] }) },
   "Math.floor": math("floor"),
   "Math.ceil": math("ceil"),
   "Math.trunc": math("trunc"),

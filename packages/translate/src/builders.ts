@@ -28,8 +28,8 @@ export interface RebindingCall {
   readonly receiver: string
   /** The arguments, as application arguments (parenthesised), in source order. */
   readonly args: readonly string[]
-  /** The same arguments, unparenthesised (a list literal separates them with commas). */
-  readonly bareArgs: readonly string[]
+  /** The arguments from the one at `from` on, as a list. */
+  readonly list: (from: number) => string
   /** The local's type, aliases followed. */
   readonly type: TsirType
   /** The Lean spelling of the local's type. */
@@ -37,8 +37,6 @@ export interface RebindingCall {
 }
 
 export type RebindingRow = (call: RebindingCall) => FacadeEmission
-
-const listOf = (bare: readonly string[]): string => `(TsLean.List.ofArray [${bare.join(", ")}])`
 
 /** A map's or a set's keyed update: the key wrapped in the `JsKey` its key type names, the fallible `…M` variant over
  * number keys (two erased `frac` keys cannot be told apart, T-P1-21), as `Set.has` and `Map.new:entries` do. */
@@ -90,14 +88,14 @@ type TakenRows = { readonly [O in keyof BuilderMembers as Taking<BuilderMembers[
  *   `local-builder-rebinding.test.ts` compares with the catalogue's (a computed table has no keys for `tsc` to check). */
 export const REBINDINGS: RebindingRows = {
   Array: {
-    push: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.receiver, listOf(call.bareArgs)] }),
-    unshift: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [listOf(call.bareArgs), call.receiver] }),
+    push: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.receiver, call.list(0)] }),
+    unshift: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.list(0), call.receiver] }),
     pop: (call) => ({ fn: "_root_.List.dropLast", monadic: false, args: [call.receiver] }),
     shift: (call) => ({ fn: "_root_.List.tail", monadic: false, args: [call.receiver] }),
     splice: (call) => ({
       fn: "TsLean.Array.splice",
       monadic: true,
-      args: [call.receiver, call.args[0] ?? "(TsLean.JsNum.int 0)", call.args[1] ?? (call.args.length === 0 ? "(TsLean.JsNum.int 0)" : "TsLean.JsNum.posInf"), listOf(call.bareArgs.slice(2))],
+      args: [call.receiver, call.args[0] ?? "(TsLean.JsNum.int 0)", call.args[1] ?? (call.args.length === 0 ? "(TsLean.JsNum.int 0)" : "TsLean.JsNum.posInf"), call.list(2)],
     }),
   },
   Map: {

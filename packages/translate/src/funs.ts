@@ -20,7 +20,7 @@ import { isNilType, isOptionType } from "./types.ts"
 import { checkConstant } from "./model-run.ts"
 import { rebindStatements } from "./builders.ts"
 import { elaboration, elaborationDepth } from "./elaboration.ts"
-import { COMPUTED_WEIGHT, LITERAL_WEIGHT, listsWeight, literalWeight, overweight } from "./literal-size.ts"
+import { COMPUTED_WEIGHT, LITERAL_WEIGHT, computedWeight, listsWeight, overweight } from "./literal-size.ts"
 import { EMITTERS } from "./emitters.ts"
 import { tyOf } from "./emission.ts"
 import { completesNormally, unreachableEnd } from "./block-end.ts"
@@ -465,7 +465,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const block = [...emitted.bindings, `pure ${print(paren(emitted.doc))}`].flatMap((b) => b.split("\n"))
   const deep = tooDeep(block)
   if (deep !== null) refuse("TSL-E502", `has an initialiser too deep for Lean to elaborate: ${deep}; split it into functions or constants`)
-  refuseOverweight("TSL-E502", "an initialiser with literals", literalWeight(value), COMPUTED_WEIGHT)
+  refuseOverweight("TSL-E502", "an initialiser with literals", computedWeight(value), COMPUTED_WEIGHT)
   const inner = block.map((l) => `      ${l}`)
   const unproven: UnprovenRead | undefined = verdict.k !== "blocked" ? undefined : {
     reads: verdict.reads,

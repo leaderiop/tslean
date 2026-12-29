@@ -7,6 +7,7 @@ import type { Emission } from "../emission.ts"
 import { FACADE } from "../facade.ts"
 import type { FacadeEmission } from "../facade.ts"
 import { app, ident, raw } from "../leandoc.ts"
+import { listItem, listTerm } from "../literal-size.ts"
 import { projName } from "../names.ts"
 import { opensErrorType } from "../open-functions.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
@@ -66,6 +67,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
       receiver: receiverTerm,
       args: argDocs.map(arg),
       bareArgs: argDocs.map((d) => render(d)),
+      ...(ctx.cutsLists ? { pieces: listTerm(expr.args.map((a, i) => listItem(a, render(argDocs[i]!))), true) } : {}),
       // The key of a Set or Map the form builds or reads is the key of the type it names, aliases followed (the form
       // accepted the call by that resolved type).
       receiverType,

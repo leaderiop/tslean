@@ -108,7 +108,7 @@ describe("Array#splice on an owned local builder is a rebinding (T-P2-139)", () 
 
   it("the row: the omitted count deletes to the end, the items are a list, a missing start is +0 with nothing deleted", () => {
     const row = REBINDINGS.Array!.splice!
-    const call = (args: readonly string[]) => row({ receiver: "out", args, bareArgs: args, type: { k: "array", elem: { k: "num" } } as never, leanType: "(List TsLean.JsNum)" })
+    const call = (args: readonly string[]) => row({ receiver: "out", args, list: (from) => `(TsLean.List.ofArray [${args.slice(from).join(", ")}])`, type: { k: "array", elem: { k: "num" } } as never, leanType: "(List TsLean.JsNum)" })
     expect(call(["s", "d", "a", "b"])).toEqual({ fn: "TsLean.Array.splice", monadic: true, args: ["out", "s", "d", "(TsLean.List.ofArray [a, b])"] })
     expect(call(["s", "d"])).toEqual({ fn: "TsLean.Array.splice", monadic: true, args: ["out", "s", "d", "(TsLean.List.ofArray [])"] })
     expect(call(["s"])).toEqual({ fn: "TsLean.Array.splice", monadic: true, args: ["out", "s", "TsLean.JsNum.posInf", "(TsLean.List.ofArray [])"] })
