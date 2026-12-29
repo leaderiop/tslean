@@ -145,3 +145,10 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 **Beside it.** `tsl/T-P6-629-types-beside` has one commit, 1149a2734, with the same for T-P6-520 and T-P6-584 (front-doors, noted-extractions, qadi-e2e-fresh, qadi-figure-guard). It is picked once both are on main. In a trial tree with all of them the check is green with the same list.
 **No test** was found that did not test what it said.
 **Ran, green.** check-lost-lines, drt-mutation-survivors, check-test-types: 97 rows. In the trial tree front-doors, noted-extractions, qadi-e2e-fresh, qadi-figure-guard: 125. The gate did not run on this commit.
+
+### 2026-12-29T14:53Z · obj-O1-rev-262 · the types that came later, read
+- **Approved:** 65c3f3baf, and 1149a2734 of `tsl/T-P6-629-types-beside` for when T-P6-520 and T-P6-584 are on main. The commits below are those of ad5409a53, unchanged by the move.
+- **The scripts:** the five have the same tokens as before without their comments. With `checkJs` the new types say nothing against the bodies; one new line, that `log` may be null at a call of `readLog`, is about the result of `runAlone`, which has no type yet.
+- **Ran on 65c3f3baf:** `check-test-types`: 12 files, 155 errors; check-lost-lines, drt-mutation-survivors and check-test-types, 97 of 97.
+- **Ran with both together** in the author's trial tree: `check-test-types` with the same list; front-doors, noted-extractions, qadi-e2e-fresh and qadi-figure-guard, 125 of 125. 1149a2734 needs 65c3f3baf: without it the check is red.
+- **One conflict** between the two, in the comment above `readLog`: both sentences stay. **Not run by me:** the gate.
