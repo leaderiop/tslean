@@ -27,6 +27,11 @@ describe("the table (T-P6-385)", () => {
     }
   })
 
+  it("the text of the compiled audit program alone asks for the test that builds it and compares the hash (T-P6-614)", () => {
+    expect(names("lean/TsLeanJudge.lean")).toContain("compiled-judge")
+    expect(names("packages/cli/src/lean/judge-built.ts")).toContain("cli-suite")
+  })
+
   it("a name in the table is a name of the repository, no name is used twice, and `within` names a check", () => {
     const all = CHECKS.map(({ name }) => name)
     expect(new Set(all).size).toBe(all.length)

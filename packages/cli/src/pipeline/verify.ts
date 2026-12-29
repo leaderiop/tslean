@@ -363,7 +363,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const merged = (all: readonly FileMarks[]): FileMarks => new Map(all.flatMap((each) => [...each]))
       const { files: changed, unmarked } = marks.size === 0 ? { files: [], unmarked: [] } : changedFiles(merged([...marks.values()]), merged([...marks.keys()].map(workspaceMarks)), { modules: generated, proofs: target.proofs })
       for (const name of unmarked) failures.push({ message: `the compiled file of the module ${name} was not found in the build folder of its package (a folder there that is a link is not entered), so nobody can say whether it changed while the proof library was built`, lean: null, theorem: null, ts: [] })
-      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated. If nothing of yours changes it, starting it again is safe`, lean: null, theorem: null, ts: [] })
+      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated`, lean: null, theorem: null, ts: [] })
       return step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures)
     },
     // 5. theorems.

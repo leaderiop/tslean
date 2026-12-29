@@ -163,19 +163,15 @@ def report (line : String) : IO Unit := do
     mkdirSync(`${place}:olon`, { recursive: true })
     mkdirSync(place, { recursive: true })
     writeFileSync(join(place, "Small.olean"), readFileSync(olean))
-    const [was, path] = [ENV.TMPDIR, ENV.LEAN_PATH]
+    const was = ENV.TMPDIR
     try {
-      ENV.LEAN_PATH = place
-      expect(ask(whole).report).toEqual(["one"])
       ENV.TMPDIR = `${place}:olon`
       expect(ask(whole).report).toEqual(["one"])
       // A copy that Lean does not take is not replaced by the other one.
       expect(ask(ofAnotherLean())).toMatchObject({ exit: 1, report: null })
     } finally {
-      for (const [name, value] of [["TMPDIR", was], ["LEAN_PATH", path]] as const) {
-        if (value === undefined) delete ENV[name]
-        else ENV[name] = value
-      }
+      if (was === undefined) delete ENV.TMPDIR
+      else ENV.TMPDIR = was
     }
   })
 

@@ -60,7 +60,7 @@ try {
     const s = audit.summary
     console.log(
       `check-lean-axioms: ${library}: ${audit.sourceFiles} source files; ${s.declarations} declarations in ${s.modules} modules outside the toolchain, ` +
-        `${s.replayed} kernel-replayed (${s.skipped} partial/unsafe, outside the logic) in ${s.replayMs} ms; clean`,
+        `${s.replayed} kernel-replayed (${s.skipped} partial/unsafe, outside the logic) in ${s.replayMs} ms, our own program ${audit.loaded ? "compiled" : "read as text"}; clean`,
     )
   }
 } catch (error) {

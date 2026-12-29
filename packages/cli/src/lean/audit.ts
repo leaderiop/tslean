@@ -40,6 +40,8 @@ export interface LeanAudit {
   readonly summary: AuditSummary | null
   /** The number of source files the scan read. */
   readonly sourceFiles: number
+  /** Our own program was loaded as the repository compiled it; without this its text was read. */
+  readonly loaded?: true
 }
 
 const named = (finding: AuditFinding): string => `${finding.decl}${finding.module === null ? "" : ` (module ${finding.module})`}`
@@ -146,7 +148,7 @@ export function auditLibrary(tc: LeanToolchain, workspace: string, library: stri
   }
   const scanned = scanLibrary(workspace, libraryFiles, summary, packages.packages)
   for (const item of scanned.findings) findings.push(item)
-  return result(findings, summary, scanned.files)
+  return { ...result(findings, summary, scanned.files), ...(run.loaded === true ? { loaded: true as const } : {}) }
 }
 
 /** The scan of the library's own files and of every module outside the toolchain it

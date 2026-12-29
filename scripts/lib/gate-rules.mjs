@@ -401,6 +401,11 @@ export const CHECKS = [
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library, and 260 of its test files start Lean through packages/cli/src/lean. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
+    name: "compiled-judge", seconds: 45, builds: true, when: ["lean/TsLeanJudge.lean"], reads: ["packages/cli/src/lean/", "lakefile.toml", "lean-toolchain"],
+    run: [queued(vitest("packages/cli/test/lean-judge-build.test.ts"))], within: "cli-suite",
+    why: "The committed hash is that of our own audit program built from the committed text. With another one verify reads the text, so nothing else is red (T-P6-614).",
+  },
+  {
     name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "fixtures/analyze-claims/"], reads: CODE,
     run: [suite("cli")], why: "The suite of a package the change touches.",
   },
@@ -483,6 +488,8 @@ export const GENERATED = [
   ["lean/TsLeanCorpus.lean", "static-steps"],
   ["lean/TsLean/Examples/EmittedLoops.lean", "emission"],
   ["lean/TsLean/Tests/Grid*.lean", "library"],
+  ["lean/TsLeanJudge.lean", "compiled-judge"],
+  ["packages/cli/src/lean/judge-built.ts", "compiled-judge"],
   ["packages/translate/test/recorded/", "recorded-tsir"],
   ["packages/translate/src/lean-tokens.ts", "translate-suite"],
   ["packages/tsir/test/fixtures/mutation-catalogue/", "tsir-suite"],
@@ -497,6 +504,8 @@ const strip = (script) => ["node", "--experimental-strip-types", script]
 const CORPUS_CODE = [TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/"]
 /** What in the digest of the corpus report claims nothing (PROTOCOL §8 R3): the size and the sum of the report move with every line of it. */
 const NO_CLAIM = /^\s*"(?:bytes|sha256)":/
+/** The hashes of `judge-built.ts`: they follow from the text beside them, and `compiled-judge` holds them against a build of it. */
+const NO_CLAIM_OF_A_HASH = /^\s*(?:text|olean): "[0-9a-f]{64}",$/
 /**
  * The commands that write such files, in the order in which one reads what another wrote (T-P6-443): scripts/gate-together.mjs runs them on the tree of several
  * branches before it is judged. `check` is the one that compares the files, `reads` the generator map of PROTOCOL §7. `writes`: each pattern with the lines that
@@ -507,6 +516,7 @@ export const MAKERS = [
   { check: "static-steps", reads: ["fixtures/golden/tsir/", TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLeanCorpus/", null], ["lean/TsLeanCorpus.lean", null]], run: strip("scripts/gen-corpus-lean.mjs") },
   { check: "emission", reads: ["packages/translate/test/fixtures/loops/", FRONT, TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLean/Examples/EmittedLoops.lean", null]], run: strip("scripts/gen-loop-examples.mjs") },
   { check: "library", reads: ["scripts/grids/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/"], writes: [["lean/TsLean/Tests/Grid*.lean", null]], run: strip("scripts/gen-lean-grids.mjs") },
+  { check: "compiled-judge", reads: ["packages/cli/src/lean/", "lean-toolchain", "lakefile.toml"], writes: [["lean/TsLeanJudge.lean", null], ["packages/cli/src/lean/judge-built.ts", NO_CLAIM_OF_A_HASH]], run: strip("scripts/gen-judge.mjs") },
   { check: "translate-suite", reads: ["lean-toolchain", "lakefile.toml", "lean/TsLean.lean", "lean/TsLean/", "lean/TsLeanCorpus/External.lean", "lean/TsLeanCorpus/Shapes.lean", LEAN_RUNNER, "scripts/lib/lean-run.mjs"], writes: [["packages/translate/src/lean-tokens.ts", null]], run: strip("scripts/gen-lean-tokens.mjs") },
   { check: "recorded-tsir", reads: ["packages/translate/test/", FRONT, TSIR], writes: [["packages/translate/test/recorded/", null]], run: queued(["node", "scripts/record-tsir.mjs", "--all"]) },
   { check: "generality-census", reads: ["fixtures/generality/"], writes: [[".reports/tsl/census/generality/", null]], run: queued(["node", "scripts/tsl-census.mjs", "--corpus", "generality"]) },
