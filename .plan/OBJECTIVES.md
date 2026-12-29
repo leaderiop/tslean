@@ -174,6 +174,7 @@ Cases:
 - T-P6-525 — Two DRT rows about waiting processes are right on a loaded machine too
 - T-P6-520 — after a change of the front end only the extractions run again, and a test whose results are the same keeps its record (after the first step of T-P6-519)
 - T-P6-619 — the order of a union's variants does not depend on the order in which the checker is asked (after T-P6-605)
+- T-P6-634 — each check writes down what its test files took, so the evidence for T-P6-580 has a denominator
 - T-P6-580 — the skipping of such a test, after 50 changes without a miss, 20 planted mistakes and a saving of at least 5 %
 - T-P6-583 — a file that is red only when its tests share no work is no wrong record; the check is red, the reuse stays on
 - T-P6-587 — A test file starts only when its known memory fits beside those that run, so the large ones never meet
