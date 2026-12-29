@@ -57,6 +57,7 @@ describe("the extractions stand for a test that takes nothing else of the front 
     ["its folder in pieces", 'readdirSync(join(REPO, "packages", "front"))'],
     ["its folder in pieces of a list", '["packages", "front"].join("/")'],
     ["a module by a path of its own", "import(`${REPO}/packages/front/src/lower/call.ts`)"],
+    ["modules by a pattern", 'import.meta.glob("../packages/*/src/*.ts")'],
     ["a module by `require`", 'createRequire(import.meta.url)("@ts-lean/front")'],
   ])("nor for one that names %s", (_, text) => {
     expect(why({ [TEST]: text })).toMatch(/names the front end in another way than an import/)
@@ -75,6 +76,17 @@ describe("the extractions stand for a test that takes nothing else of the front 
   it.each([
     ["times", "const at = performance.now()"],
     ["times", "const at = Date.now()"],
+    ["times", "const at = new Date().getTime()"],
+    ["times", "const at = +new Date"],
+    ["times", 'console.time("front")'],
+    ["times", "const at = process.uptime()"],
+    ["measures the memory of", "const { used_heap_size } = v8.getHeapStatistics()"],
+    ["measures the memory of", "globalThis.gc()"],
+    ["replaces a part of", "globalThis.fetch = count"],
+    ["replaces a part of", 'globalThis["fetch"] = count'],
+    ["replaces a part of", "fs.readFileSync = count"],
+    ["replaces a part of", 'process.env.HOME = "/"'],
+    ["replaces a part of", 'Object.defineProperty(globalThis, "fetch", { value: count })'],
     ["measures the memory of", "expect(process.memoryUsage().rss).toBeLessThan(1e9)"],
     ["measures the memory of", 'spawn(node, ["--max-old-space-size=64"])'],
     ["may interrupt", "child.kill()"],
@@ -96,7 +108,16 @@ describe("the extractions stand for a test that takes nothing else of the front 
     expect(why({ [[...BLIND.keys()][0]!]: text })).toBeNull()
   })
 
-  it.each(['vi.spyOn(console, "log")', 'vi.spyOn(process, "exit")', "it('t', { timeout: 5 }, run)", "const own = Object.prototype.hasOwnProperty.call(a, b)", "if (a.prototype === b) stop()"])("but for one that says %s", (text) => {
+  it.each([
+    ["before", "const at = performance.now()\n", "", ""],
+    ["between", "", "const at = performance.now()\n", ""],
+    ["after", "", "", "const at = performance.now()\n"],
+  ])("wherever it says so: %s its imports of the front end", (_, before, between, after) => {
+    const text = `${before}import { extractTypeValid } from "@ts-lean/front"\n${between}import type { Lower } from "../../front/src/lower/call.ts"\n${after}`
+    expect(why({ [TEST]: text })).toContain("times what runs: performance")
+  })
+
+  it.each(['vi.spyOn(console, "log")', 'vi.spyOn(process, "exit")', "it('t', { timeout: 5 }, run)", "const own = Object.prototype.hasOwnProperty.call(a, b)", "if (a.prototype === b) stop()", "const day = new Date(2026, 1, 2)", 'if (process.platform === "linux") run()', "const own = { path: fs.sep }"])("but for one that says %s", (text) => {
     expect(why({ [TEST]: text })).toBeNull()
   })
 

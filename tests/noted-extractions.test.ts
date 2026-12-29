@@ -218,6 +218,7 @@ describe("the notes of the front end", () => {
     ["a callback", `await extractTypeValid("tsconfig.json", { repoRoot: root, onLoaded() {} })`, "the option onLoaded"],
     ["options that are an object", `await extractProgram("tsconfig.json", { repoRoot: root, numberInputs: { mode: "off" } })`, "the option numberInputs"],
     ["a program that changes while it is read", `await extractProgram("tsconfig.json", { repoRoot: root, get onlyModule() { writeFileSync(root + "/a.ts", "export const other = " + Math.random()); return undefined } })`, "changed while it ran"],
+    ["a program that reads a file its name does not hold", `let reads = 0; await extractProgram("tsconfig.json", { repoRoot: root, get onlyModule() { if (++reads < 2) return undefined; writeFileSync(root + "/late.ts", "export const y = 1"); writeFileSync(root + "/a.ts", 'export { y } from "./late.ts"'); return undefined } })`, "late.ts, which its name does not hold"],
     ["a project that does not open", `await extractProgram("no-such.json", { repoRoot: root }).catch(() => {})`, ""],
   ])("say that %s cannot be asked again", (_, body, reason) => {
     const [answer] = answers(noted(body))

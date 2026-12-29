@@ -31,10 +31,12 @@ export const BESIDE = new Set([`${FRONT}write.ts`])
  * the test has replaced, a module, the clock and the environment too. Looked for in the modules of the tests alone; the command line measures its own time, and no test holds a record of that.
  */
 const WATCHES = [
-  ["times", /\b(?:performance|hrtime|cpuUsage)\b|\bDate\.now\b/],
-  ["measures the memory of", /\b(?:memoryUsage|resourceUsage|heapUsed)\b|max-old-space/],
+  ["times", /\b(?:performance|hrtime|cpuUsage|uptime)\b|\bDate\.now\b|\bnew\s+Date\b(?!\s*\(\s*[^\s)])|\bconsole\s*\.\s*time/],
+  ["measures the memory of", /\b(?:memoryUsage|resourceUsage|heapUsed|getHeap\w+|gc)\b|max-old-space/],
   ["may interrupt", /\.kill\(|\bAbort(?:Controller|Signal)\b|["'`]SIG(?:INT|TERM|KILL|STOP)/],
   ["replaces a function under", /\.prototype\b[^\n]*[^=!<>]=[^=>]|\bspyOn\(\s*(?!console\b|process\b)\w/],
+  // By the names that such an object has everywhere here: one that got another name first is not seen.
+  ["replaces a part of", /\b(?:globalThis|global|process|fs|os|path)\s*(?:\.\s*\w+\s*|\[[^\]\n]*\]\s*)+=[^=>]|\bObject\s*\.\s*(?:assign|definePropert(?:y|ies))\(\s*(?:globalThis|global|process|fs|os|path)\b/],
   ["changes", /\bvi(?:test)?\s*\.\s*(?:mock|doMock|stubGlobal|stubEnv|useFakeTimers|setSystemTime)\b/],
 ]
 /** The modules that hold such a word and see nothing by it, each with the reason. */
@@ -54,8 +56,8 @@ const NOTES = "scripts/lib/noted-extractions.mjs"
 /** An installed package takes nothing of the front end: vitest and what it loads are on every list, with threads of their own. */
 const isOurs = (file) => !path.isAbsolute(file) && !file.split("/").includes("node_modules")
 
-/** A path of the front end, or the place of its folder, written in any other way: `join(root, "packages", "front")` too. */
-const NAMED = /front\/src|@ts-lean\/front|packages\/front\/?["'`]|,\s*["'`]front["'`]\s*[,)\]]/
+/** A path of the front end, or the place of its folder, written in any other way: `join(root, "packages", "front")` too, and a pattern, whatever it finds. */
+const NAMED = /import\s*\.\s*meta\s*\.\s*glob|front\/src|@ts-lean\/front|packages\/front\/?["'`]|,\s*["'`]front["'`]\s*[,)\]]/
 
 /** What the module `file` takes: `{ none }`, a reason why nobody can say it, or `{ beside }`, the modules of the front end that it takes beside the noted extractions. */
 export function takenBy(tree, file) {
