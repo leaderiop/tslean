@@ -184,3 +184,11 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 
 ### 2026-12-29T09:16Z — correction of the entry before [obj-O7]
 - The number of mistakes made by hand was wrong there (it said 34 and 31). All were run again on 7427ab625: 32, and the rows find 28. Not found, 4: `rerere.enabled=false` left out (`git merge-tree` does not read it); the prefixes `a/` and `b/` left out (the setting `diff.noprefix=false` does the same); every amend judged, also on a branch that never moved (same result, slower); versions of one second without an order by depth.
+
+### 2026-12-29T09:44Z — after the review of a23725fad9c9aea9e [obj-O7]
+- **Head:** 0906c32a3 on `tsl/T-P6-599-by-hand`. The reviewer approved the code; `done` waits for his reading of these numbers and for the coordinator's word on whether the check stops a gate.
+- **Repaired after 13 and 11 more planted losses:** a squash or `--reset-author` (what came since the older base of the task counts as new, where a commit of the task there shares a file); a merge of `main` below a commit; what a commit takes out beside its red hunks; an amend after a rebase that brings back what the new base took out; a file that one side deleted (git's tree holds no mark there); `.plan/PROTOCOL.md` is judged. Of my own: a file that became a folder stopped the check with an error.
+- **The list** names every commit that takes out a line which was held against nothing, on any base and also after a clean rebase, with the number of lines. It is not red.
+- **The last 30 landings, on this head:** 19 red; 3,291 hunks (1,214 HAND, 2,077 NOT JUDGED) in 778 commits; the middle landing 35, the longest 516. Slowest 61 s, on a busy machine. Of the 12 landings with at most 9 commits 11 are green. The list: 433 commits in all, 9 in the middle landing, 71 (1,202 lines) in the longest.
+- **Mistakes made by hand, run on this head:** 51, the rows find 45. Not found: `rerere.enabled=false`, the prefixes of the diff, every amend judged (none of these three changes a result); versions of one second without an order by depth; an unknown answer of git taken as an empty file; the listing of a folder taken as text.
+- **Rows:** 54. The gate of this task has not run.
