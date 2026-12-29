@@ -173,3 +173,6 @@ export function constPresentE(): number { return sureT.length }
 const recordS: readonly { readonly at?: number }[] = [{}]
 const recordK = recordS as readonly { readonly at: number }[]
 export function constRecordD(): number { return recordK.length }
+type Levels = { readonly type: "add"; readonly level: "info" } | { readonly type: "add"; readonly level: "warn" }
+const levels = (e: E2): string => { const f = e as Levels; return f.level }
+export function levelsE(): string { return levels({ type: "add", level: "warn" }) }
