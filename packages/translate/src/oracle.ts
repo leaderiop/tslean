@@ -1,4 +1,4 @@
-import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { EFFECT_MODEL, isNeverType, mentionsEffect } from "./types.ts"
 import { codecView, CodecRefused, leanCodec, noCodecReason } from "./codec.ts"
 import type { CodecView } from "./codec.ts"
@@ -61,8 +61,12 @@ export interface OracleEntry {
    * those of the constructor, the others those of the member after `self`; `rest`: the last of the constructor's is a rest
    * list. `member`: the declaration it calls, which has an entry of its own under that key. */
   readonly made?: { readonly member: string; readonly args: number; readonly rest?: true }
-  /** Parameter types (empty for a constant). */
+  /** The types of the arguments that a request holds (empty for a constant): the parameter types, but for a function the type of
+   * its table ({@link callbacks}). */
   readonly params: readonly TsirType[]
+  /** The parameters that are functions (T-P6-610). A function has no form, so a request holds a finite table, and both sides call
+   * the function that the table describes. */
+  readonly callbacks?: readonly OracleCallback[]
   readonly result: TsirType
   /** The thrown type the oracle encodes a `{"throw"}` with: the declared
    * record, `null` for a function that cannot throw (run at `ε := Empty`),
@@ -90,6 +94,24 @@ export interface OracleEntry {
    * runs it with one fixed clock (`TsLean.JsDate.Clock.epoch`), whose reads are not Node's, so the DRT compares only the
    * cases whose run in Node reads no clock and excludes the others (EL-COMP-009 §8.1). Absent: no clock is read. */
   readonly readsClock?: true
+}
+
+/** A parameter that is a function, and how its table is read (T-P6-610). */
+export interface OracleCallback {
+  readonly param: number
+  /** How many arguments its type shows; `null` for a rest list. */
+  readonly arity: number | null
+  /** The part of the arguments that decides the answer: an argument that is a number, a string or a boolean, or such a field of one that is
+   * a record. The argument of the request is then `[rows, other]`, a row being `[part, answer]`; the first row whose part is `===` answers.
+   * `null`: no argument has such a part, and the argument of the request is the one answer. */
+  readonly key: { readonly arg: number; readonly field?: string } | null
+  /** The type gives no value (`void`): the number that the request holds is what the function gives in Node all the same. */
+  readonly drops: boolean
+  /** The parameter may be `undefined`. */
+  readonly optional: boolean
+  /** What the function can write of the objects it is given: a list that is not `readonly`, or a field of a record that is a number (the
+   * TSIR does not say that a field is `readonly`). */
+  readonly writes: readonly { readonly arg: number; readonly field?: string }[]
 }
 
 /** The oracle refusal of an Effect function that reads the clock before its Effect exists (T-P6-60). */
@@ -354,20 +376,74 @@ function encPost(encs: readonly string[]): string {
   return `(fun (${names.join(", ")}) => [${encs.map((e, i) => `${e} ${names[i]}`).join(", ")}])`
 }
 
+/** An argument of a request: its type, the term that the generated declaration is given for the decoded value `x`, and what it is if a function. */
+interface Input {
+  readonly type: TsirType
+  readonly term: (x: string) => string
+  readonly callback?: Omit<OracleCallback, "param">
+}
+
+/** The `===` of a type that a row of a table can hold. */
+const PART_EQUALS: Readonly<Record<string, string>> = {
+  num: "TsLean.JsNum.strictEq",
+  str: "(fun a b => pure (TsLean.JsString.strictEq a b))",
+  bool: "(fun a b => pure (a == b))",
+}
+
+/** What a request holds for a parameter of type `type`. */
+function inputOf(type: TsirType, ctx: OracleCtx): Input {
+  const table = typeTable(ctx.view.decls)
+  const resolved = (t: TsirType): TsirType | TsirTypeDecl => {
+    const r = table.resolve(t)
+    return r.k === "type" ? r.ty : r.k === "decl" ? r.decl : t
+  }
+  const own = resolved(type)
+  const optional = own.k === "option" && own.none === "undef"
+  const fn = optional ? resolved(own.some) : own
+  if (fn.k !== "fn") return { type, term: (x) => x }
+  const params = fn.params.map((p) => resolved(p))
+  const fixed = fn.rest === true ? params.slice(0, -1) : params
+  const parts = fixed.flatMap((p, arg): { readonly arg: number; readonly field?: string; readonly type: TsirType }[] => p.k in PART_EQUALS ? [{ arg, type: p as TsirType }] : p.k !== "record" ? []
+    : p.fields.flatMap((f) => !f.optional && f.type.k in PART_EQUALS ? [{ arg, field: f.name, type: f.type }] : []))
+  const drops = resolved(fn.result).k === "void"
+  const part = drops ? undefined : parts[0]
+  const answer: TsirType = drops ? { k: "num" } : fn.result
+  const held: TsirType = part === undefined ? answer
+    : { k: "tuple", elems: [{ k: "array", elem: { k: "tuple", elems: [part.type, answer], readonly: true }, readonly: true }, answer], readonly: true }
+  const ys = params.length === 0 ? ["(_ : Unit)"] : params.map((_, i) => `y${i}`)
+  const answered = (x: string): string => drops ? `pure (TsLean.JsVoid.of ${x})` : part === undefined ? `pure ${x}`
+    : `${O}.callback ${PART_EQUALS[part.type.k]} ${x} y${part.arg}${part.field === undefined ? "" : `.${projName(part.field)}`}`
+  return {
+    type: optional ? { k: "option", some: held, none: "undef" } : held,
+    term: (x) => (optional ? `(${x}.map (fun table ${ys.join(" ")} => ${answered("table")}))` : `(fun ${ys.join(" ")} => ${answered(x)})`),
+    callback: {
+      arity: fn.rest === true ? null : params.length, drops, optional,
+      key: part === undefined ? null : { arg: part.arg, ...(part.field === undefined ? {} : { field: part.field }) },
+      writes: params.flatMap((p, arg) => p.k === "array" ? (p.readonly ? [] : [{ arg }]) : p.k !== "record" ? []
+        : p.fields.filter((f) => f.type.k === "num" && !f.optional).slice(0, 1).map((f) => ({ arg, field: f.name }))),
+    },
+  }
+}
+
+const callbacksOf = (inputs: readonly Input[]): Pick<OracleEntry, "callbacks"> => {
+  const callbacks = inputs.flatMap(({ callback }, param) => (callback === undefined ? [] : [{ param, ...callback }]))
+  return callbacks.length === 0 ? {} : { callbacks }
+}
+
 /** The entry that calls the member `fn` on an object that the constructor of its class makes (T-P6-610). A caller of TypeScript has no
  * other object of the class, so a record drawn field by field would be an input that no program passes. What the constructor throws
  * is what the call throws. */
 function renderMade(fn: TsirFunction, key: string, mod: TsirModule, ctx: OracleCtx, view: OracleView, translatorRefused: (id: string) => void): { readonly entry: OracleEntry; readonly body: readonly string[] } {
   const maker = mod.functions.find((f) => f.name === `${classOf(fn)}.constructor`)
   const functions = [...(maker === undefined ? [] : [maker]), fn]
-  const params = [...(maker?.params ?? []), ...fn.params.slice(1)]
+  const params = [...(maker?.params ?? []), ...fn.params.slice(1)].map((p) => inputOf(p.type, ctx))
   const first = maker?.params.length ?? 0
   const readsClock = functions.some((f) => view.index.clockReaders.has(f.id as string))
   const throwers = functions.map((f) => thrownOf(f, view)).filter((t) => t !== null)
   const base: OracleEntry = {
     key, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported,
     made: { member: fn.id as string, args: first, ...(maker?.params.at(-1)?.rest === true ? { rest: true as const } : {}) },
-    params: params.map((p) => p.type), result: fn.result, throws: throwers[0] ?? null, post: [], reachesExternal: functions.some((f) => view.index.reachesExternal(f.id as string)), refused: null,
+    params: params.map((p) => p.type), ...callbacksOf(params), result: fn.result, throws: throwers[0] ?? null, post: [], reachesExternal: functions.some((f) => view.index.reachesExternal(f.id as string)), refused: null,
     ...(readsClock ? { readsClock: true as const } : {}),
   }
   try {
@@ -384,7 +460,7 @@ function renderMade(fn: TsirFunction, key: string, mod: TsirModule, ctx: OracleC
     }
     const call = (f: TsirFunction, args: readonly string[]): string =>
       `${ctx.view.names.ref(f.id as string)}${thrownOf(f, view) === null ? " (ε := Empty)" : ""}${view.index.clockReaders.has(f.id as string) ? " TsLean.JsDate.Clock.epoch" : ""}${args.map((a) => ` ${a}`).join("")}`
-    const xs = params.map((_, i) => `x${i}`)
+    const xs = params.map((p, i) => p.term(`x${i}`))
     const external = (f: TsirFunction): string => (view.index.reachesExternal(f.id as string) ? "true" : "false")
     const args = params.map((_, i) => `a${i}`)
     return {
@@ -461,19 +537,21 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     }
     const fn = item.fn
     const thrown = thrownOf(fn, view)
+    // An Effect entry takes its arguments as they are declared: a function there has no table.
+    const channels = effectChannelsOf(fn.result, ctx)
+    const inputs = fn.params.map((p): Input => (channels === undefined ? inputOf(p.type, ctx) : { type: p.type, term: (x) => x }))
     const base: OracleEntry = {
       key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported && !takesObject(fn, mod.path),
-      params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
+      params: inputs.map((p) => p.type), ...callbacksOf(inputs), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
       ...(view.index.clockReaders.has(fn.id as string) ? { readsClock: true as const } : {}),
     }
     try {
       translatorRefused(item.id)
-      const params = fn.params.map((p) => codecOf(p.type, ctx))
+      const params = inputs.map((p) => codecOf(p.type, ctx))
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codecOf(thrown, ctx).enc
-      const call = `${ctx.view.names.ref(fn.id as string)}${thrown === null ? " (ε := Empty)" : ""}${base.readsClock === true ? " TsLean.JsDate.Clock.epoch" : ""}${params.map((_, i) => ` x${i}`).join("")}`
+      const call = `${ctx.view.names.ref(fn.id as string)}${thrown === null ? " (ε := Empty)" : ""}${base.readsClock === true ? " TsLean.JsDate.Clock.epoch" : ""}${inputs.map((p, i) => ` ${p.term(`x${i}`)}`).join("")}`
       const external = view.index.reachesExternal(fn.id as string) ? "true" : "false"
       // An Effect function (T-P5-14): the entry answers the RUN of the Effect it returns, under the services script.
-      const channels = effectChannelsOf(fn.result, ctx)
       if (channels !== undefined) {
         if (base.readsClock === true) throw new Refused(EFFECT_CLOCK)
         if (backwardModeOf(fn).k === "backward") throw new Refused("a backward-mode Effect function: the answer has no post-state form for an Effect run")

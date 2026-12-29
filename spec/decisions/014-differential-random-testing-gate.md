@@ -13,7 +13,7 @@ The front-end, ownership analysis, translator, and builtin models are project-ow
 
 Differential random testing is the translation-validation gate. The harness derives seeded inputs, runs the real TypeScript function and the generated Lean oracle, and compares their results and observable post-state through the canonical tagged `tsl-value/0` encoding.
 
-The encoding preserves `−0`, `NaN`, both infinities, `undefined` versus a missing property, object identity identifiers, thrown values, and post-state of mutated arguments. Inputs are drawn as trees. In every second case Node is called with the equal objects of the arguments made one object: under Tier-1 ownership (ADR-EL-012) a runnable declaration cannot observe that, so a difference shows what the ownership refusals miss. A function value has no `tsl-value/0` form, so a declaration with a function-typed parameter is not run and is listed as not run with that reason. This, and which objects of a call are never shared, are stated as blind spots in every report. Lean `fail` and divergence are classified as out of model rather than conflated. Reports state case count, seed, generator coverage, and known blind spots.
+The encoding preserves `−0`, `NaN`, both infinities, `undefined` versus a missing property, object identity identifiers, thrown values, and post-state of mutated arguments. Inputs are drawn as trees. In every second case Node is called with the equal objects of the arguments made one object: under Tier-1 ownership (ADR-EL-012) a runnable declaration cannot observe that, so a difference shows what the ownership refusals miss. A parameter that is a function is given one that a finite table in the request describes. A function anywhere else has no `tsl-value/0` form, and such a declaration is listed as not run with that reason. What the given functions never do, and which objects of a call are never shared, are stated as blind spots in every report. Lean `fail` and divergence are classified as out of model rather than conflated. Reports state case count, seed, generator coverage, and known blind spots.
 
 ## Alternatives considered
 
@@ -43,3 +43,9 @@ The Decision read, until this amendment: "Heap-graph generators include shared r
 > Change: CCR-EL-613 (T-P6-313). The status does not change.
 
 The amendment of CCR-EL-284 withdrew shared references, since no runnable declaration can observe them within its contract. That is what the refusals are meant to ensure, and nothing tested it: a program that writes or compares an object and is accepted all the same gives a wrong model, and with inputs whose objects are all apart no case can differ. So the withdrawal of shared references is taken back, in another form. The request stays a tree, since the model has no identity to be told of, and the Node call makes the equal objects of the arguments one object in every second case (EL-COMP-009 §8.7). An argument that a declaration writes stays unshared, as its precondition says. Function-typed inputs stay withdrawn.
+
+## Amendment (2026-12-29, CCR-EL-610): a parameter that is a function gets a tabulated finite function
+
+> Change: CCR-EL-610 (T-P6-610). The status does not change.
+
+The amendment of CCR-EL-284 left a form for function values to "the first declaration that needs one". The programs of the generality set have such declarations, and the differential run compared none of them. The form is not a new one: the request holds the table as an ordinary value, so the generators, the codec and the shrinker are unchanged, and only the entry and the Node call make a function of it (EL-COMP-009 §8.7). A call outside the table has the table's last answer. A function in a record, a list or an answer stays without a form.

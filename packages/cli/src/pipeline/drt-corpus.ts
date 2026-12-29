@@ -4,8 +4,8 @@
  * and not in `@ts-lean/drt`. */
 
 import { resolve } from "node:path"
-import { programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { GoldenSchemaDomain, TsirModule, ValueCodec } from "@ts-lean/tsir"
+import { FORM_REFUSALS, programTypeTable, valueCodec } from "@ts-lean/tsir"
+import type { GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, loadSchema } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
@@ -32,9 +32,10 @@ export const EFFECT_NOT_WIRED = "an Effect function is run only by the DRT gate 
  * consumer's, which lists it as not run with {@link EFFECT_NOT_WIRED}. */
 export interface CorpusView {
   readonly effects?: "run" | "refuse"
-  /** What a method or a get accessor is called on (T-P6-610). `made` (the default): an object that the constructor of its class makes, with
-   * arguments that are drawn. `given`: the caller has the record of one, as a counterexample of `analyze` does. */
-  readonly objects?: "made" | "given"
+  /** Where the arguments come from (T-P6-610). `drawn` (the default): a method or a get accessor is called on an object that the constructor of its
+   * class makes, and a parameter that is a function gets one that a table describes. `given`: the caller has values of the declared types, as a
+   * counterexample of `analyze` does: a record for the object, and none for a function. */
+  readonly inputs?: "drawn" | "given"
 }
 
 /** The corpus as the DRT run sees it: every function/constant with its
@@ -43,9 +44,14 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   const runEffects = view.effects === "run"
   const codec = valueCodec(programTypeTable(modules))
   const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
+  const assumed = new Map<string, string>()
+  for (const m of modules) for (const a of m.assumptions) {
+    const at = /^a:function-input\.(.*)\.\d+$/.exec(a.id)
+    if (at !== null) assumed.set(`v:${m.path}#${at[1]}`, `${assumed.get(`v:${m.path}#${at[1]}`) ?? ""}${a.note}`)
+  }
   // The table is the same under every root: the oracle this command runs is the corpus's.
   const { oracle } = translating(modules, { root: DEFAULT_LEAN_ROOT })
-  const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [view.objects === "given" ? e.key : e.made.member])))
+  const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [view.inputs === "given" ? e.key : e.made.member])))
   const functions = oracle.filter((e) => !others.has(e.key)).map((e): DrtFunction => {
     const key = e.made?.member ?? e.key
     const fn = byId.get(key)
@@ -65,7 +71,8 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       ...(fn?.params.at(-1)?.rest === true ? { rest: true } : {}),
       result: e.result,
       throws: e.throws,
-      refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
+      ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions(key, byId, assumed) }),
+      refused: e.refused ?? (view.inputs === "given" && e.callbacks !== undefined ? FORM_REFUSALS.fn : null) ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
       mutatesParams: params.flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
       mutatesCaptures: fn?.effects.mutatesCaptures === true || maker?.effects.mutatesCaptures === true,
@@ -79,6 +86,14 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   })
   const literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
   return { functions, codec, literals }
+}
+
+/** What the entries of `key`, and of every declaration that it can reach, assume of a function that a caller hands in. */
+function assumedOfFunctions(key: string, byId: ReadonlyMap<string, TsirFunction>, notes: ReadonlyMap<string, string>): { readonly writes: boolean; readonly reads: boolean } {
+  const reached = new Set([key])
+  for (const id of reached) for (const [, other] of JSON.stringify(byId.get(id)?.body ?? []).matchAll(/"(v:[^"]+)"/g)) if (byId.has(other!)) reached.add(other!)
+  const said = [...reached].map((id) => notes.get(id) ?? "").join()
+  return { writes: said.includes("to write nothing it is handed"), reads: said.includes("to read none of the arguments past") }
 }
 
 /** The functions with their schema input domains (T-P5-12, EL-COMP-011 §6): each domain the manifest records

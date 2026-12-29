@@ -385,7 +385,7 @@ call, on the return and on the throw path alike) at the same type.
 
 A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint` or a `Date` member,
 function values, an option whose `none` is `null` (an option whose `none` is `both` has the form `nilable`), an alias-only cycle, a
-refused declaration, `unknown` where no codec reaches it) has no oracle: its entry answers `{"error": "no oracle
+refused declaration, `unknown` where no codec reaches it) has no oracle (a parameter that is itself a function has a table, §8.7): its entry answers `{"error": "no oracle
 for <id>: <reason>"}`, and the generated dispatch table reports the reason. `unknown` has a
 codec alone, in a list, a tuple, an option, a record and a union, and as the
 value of a map. It has none as an element of a `Set` or a key of a `Map`, where
@@ -1122,15 +1122,15 @@ nothing compared) and the blind spots (among them: "post-state is compared only
 for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
 compared and nothing else of an argument is; "a compiled answer where the model has none", §7.2,
-T-P6-315; "argument aliasing": which objects of a call are never shared, §8.7; "function-typed parameters", since such a declaration is
-not run, §8.7; "class members", those that no case can call, §8; and "an instance
+T-P6-315; "argument aliasing": which objects of a call are never shared, §8.7; "functions that a caller hands in": what
+none of them does, §8.7; "class members", those that no case can call, §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
 properties … the prototype is checked by the class name, not by identity", §8.3; and "an extra own property of a plain
 object at a declared plain record type … in the result or the thrown value is not compared", §8.3; and "Effect functions run under sampled port
 stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the
 arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node
 made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11; and "a function or a port
-operation that answers two equal calls differently", since a declaration with a function-typed parameter is not run and a
+operation that answers two equal calls differently", since a function that is handed in answers by a table and a
 port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91; and "a value at a place of type void", §8.3, T-P6-262); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
@@ -1412,12 +1412,30 @@ failure, §8.1):
   whose arguments hold a fraction, `-0`, a subnormal number, an integer that is
   not safe, or a key that holds `undefined`. Most fractions are outside the
   model; the counts show it.
-- **No function values.** A function value has no form (§7.3), so a declaration with a
-  function-typed parameter is not run and is listed under `notRun` with the
-  form's refusal; a form for function values (for instance a tabulated
-  finite function) is added with the first declaration that needs one.
-  This and what is not shared are blind spots of every report (§8.6; ADR-EL-014,
-  amended by CCR-EL-284 and CCR-EL-613).
+- **Functions that a caller hands in (T-P6-610).** A function value has no form (§7.3). For
+  a parameter that is a function, or a function or `undefined`, the request holds a table,
+  which is an ordinary value: `[rows, other]`, a row being `[part, answer]`. The part is the
+  first argument of the function that is a number, a string or a boolean, or the first such
+  required field of an argument that is a record. Both sides call the declaration with the
+  function that the table describes: the first row whose part is `===` to that of the call
+  answers, or else `other`. Lean compares with the model's own `===`
+  (`TsLean.Oracle.callback`), so two fractions are outside the model there too. A function
+  with no such argument has one answer. The table is drawn, shrunk and replayed as every other
+  argument, and a divergence shows it.
+  In Node the function also does what its type allows and the model does not have. Each has its
+  line in `situations`:
+  - it gives a number where its type says `void` (`callback-value-for-void`);
+  - in one of three cases it answers by the first row when it gets more arguments than its type
+    shows (`callback-reads-more`);
+  - in one of three cases it writes the objects that it is given, a list that is not `readonly` or a
+    number field of a record (`callback-writes`).
+
+  The last two are left out where an entry `a:function-input.<name>.<n>` (EL-COMP-013 §3) of
+  the declaration, or of one that it reaches, assumes that the function does not do it. A function
+  that throws is not drawn. A function inside a record, a list or another value, one that an Effect
+  function takes, and one in an answer have no table: such a declaration is listed under `notRun` with the form's
+  refusal. This and what is not shared are blind spots of every report (§8.6; ADR-EL-014,
+  amended by CCR-EL-284, CCR-EL-613 and CCR-EL-610).
 
 `node scripts/drt-mutation.mjs` measures whether the gate catches the
 defects it exists to catch (TSL-S3, the P4 harness mutation score). It

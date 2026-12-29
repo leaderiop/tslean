@@ -948,7 +948,7 @@ async function analyzeRun(
   const readFromTsir = new Set<string>()
   const tableFor = (scope: readonly TsirModule[]): ReadonlyMap<string, DrtFunction> => {
     try {
-      return new Map(corpusFunctions(scope, repoRoot, { objects: "given" }).functions.map((f) => [f.key, f] as const))
+      return new Map(corpusFunctions(scope, repoRoot, { inputs: "given" }).functions.map((f) => [f.key, f] as const))
     } catch (error) {
       // No table: every function is derived from its TSIR.
       translatorStopped = failureOf(error)

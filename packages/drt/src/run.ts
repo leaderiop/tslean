@@ -11,7 +11,7 @@ import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
-import type { Erased, MadeObject, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
+import type { Erased, MadeObject, TsCall, TsCallback, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
 import { CONFIRMED_ENDLESS, CaseBudget, judgeCase, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
@@ -66,6 +66,11 @@ export interface DrtFunction {
   /** A member of a class that needs an object (T-P6-610): the first `args` of {@link params} are the arguments of the constructor, which makes
    * the object in Node as in the oracle; `rest`: the last of them is a rest list. */
   readonly made?: MadeObject
+  /** The parameters that are functions (T-P6-610). Their type in {@link params} is that of the table that a request holds. */
+  readonly callbacks?: readonly TsCallback[]
+  /** What an entry of the report assumes of the functions that are handed in: that they write nothing they are given (`writes`), or read no
+   * argument that their type does not show (`reads`). No case hands in one that does. */
+  readonly assumes?: { readonly writes: boolean; readonly reads: boolean }
   /** The module export Node calls (the oracle entry's `exportName`): a monomorphized instance `f__<key>` is run through its
    * generic's export (`f`, or `default`; `tsir/0.11`, T-P4-17): the module exports no `f__<key>`, and type arguments are
    * erased, so the generic called with the instance's arguments is the instance. Absent: `name`. */
@@ -747,6 +752,7 @@ const isVoid = (ty: TsirType, codec: ValueCodec): boolean => {
  * because the canonical encoding gives the string "NaN" and the number NaN
  * distinct spellings (EL-COMP-009 §3). */
 export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall {
+  const { args, situations } = calledWith(fn, c, codec)
   return {
     exportName: fn.exportName ?? fn.name,
     kind: fn.kind,
@@ -754,7 +760,9 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     ...(fn.rest === true ? { rest: true } : {}),
     ...(fn.made === undefined ? {} : { made: fn.made }),
     ...(isVoid(fn.result, codec) ? { drops: true } : {}),
-    args: calledWith(fn, c, codec).args,
+    ...(fn.callbacks === undefined ? {} : { callbacks: fn.callbacks }),
+    ...(situations.includes("callback-writes") ? { callbacksAlso: "write" } : situations.includes("callback-reads-more") ? { callbacksAlso: "read-more" } : {}),
+    args,
   }
 }
 
@@ -1126,8 +1134,8 @@ export const BLIND_SPOTS: readonly string[] = [
   "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
   "what the copy from the worker leaves out of a result: a missing prototype (the copy has Object.prototype), a named property of an array and a property that is not enumerable (EL-COMP-009 §4, T-P6-421)",
   "argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object, and the report counts those cases (aliases). Not shared: an argument the declaration writes, which its caller owes unshared (R-UniqueParam), and what a port stub answers (EL-COMP-009 §8.7, ADR-EL-014)",
-  "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
-  "a function or a port operation that answers two equal calls differently: no case holds one (a declaration with a function-typed parameter is not run, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
+  "functions that a caller hands in: a parameter that is a function gets one that answers by a finite table, never throws, and writes an object that it is given or reads further arguments only where no entry a:function-input assumes that it does not; a function inside a record, a list or another value is not drawn, and the declaration is listed under notRun (EL-COMP-009 §8.7)",
+  "a function or a port operation that answers two equal calls differently: no case holds one (a function that is handed in answers by a table, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
   "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
 ]
 

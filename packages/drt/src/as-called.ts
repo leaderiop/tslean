@@ -8,11 +8,15 @@ import type { DrtCase, DrtFunction } from "./run.ts"
  * confirmation, a replay and the shrinker keep. If Node's answer then differs, the model lost something that matters. */
 
 /** A way to make the arguments of a request, under the name it has in a report. */
-export type CallSituation = "aliases" | "class-member" | "key-order"
+export type CallSituation = "aliases" | "callback" | "callback-reads-more" | "callback-value-for-void" | "callback-writes" | "class-member" | "key-order"
 
 /** What a report says of a case whose arguments were made so: its input does not show it. */
 export const CALL_SITUATIONS: Readonly<Record<CallSituation, string>> = {
   aliases: "equal objects of the input were one object in Node",
+  callback: "a function was handed in, which answers by the table in the input",
+  "callback-reads-more": "the function that was handed in answered by the first row of its table when it got more arguments than its type shows",
+  "callback-value-for-void": "the function that was handed in gave a number where its type says void",
+  "callback-writes": "the function that was handed in wrote the objects that it was given",
   "class-member": "a member of a class was called on its own, a method and a get accessor on an object that the constructor had just made",
   "key-order": "every second object of a record type had its own keys in the opposite order in Node",
 }
@@ -75,14 +79,26 @@ export interface CalledWith {
 /** The arguments of `c`, read back from its request. In every second case the equal objects among them are one object. In two of every four
  * cases every second record has its keys in the opposite order: the first, third and so on in one of them, the others in the other. So a record
  * alone is in both orders, and two that are equal but for the order stand side by side. */
-export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "name">, c: DrtCase, codec: ValueCodec): CalledWith {
+export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "name" | "callbacks" | "assumes">, c: DrtCase, codec: ValueCodec): CalledWith {
   // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
   if (c.illTyped) return { args: c.args.map(() => undefined), situations: [] }
   const records: object[] = []
   const args = c.args.map((a, i) => codec.decode(a, fn.params[i]!, records))
   const turned = c.index % 4 < 2 ? [] : records.filter((_, i) => i % 2 === (c.index >> 2) % 2).filter(turnKeys)
   const shared = c.index % 2 === 1 && shareEqual(args, fn.mutatesParams)
-  return { args, situations: [...(shared ? ["aliases" as const] : []), ...(fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : [])] }
+  return { args, situations: [...(shared ? ["aliases" as const] : []), ...callbackSituations(fn, args, c.index), ...(fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : [])] }
+}
+
+/** What the functions that are handed in do in case `index`: in one of three cases they write, in one they read further arguments. */
+function callbackSituations({ callbacks = [], assumes }: Pick<DrtFunction, "callbacks" | "assumes">, args: readonly unknown[], index: number): CallSituation[] {
+  const handed = callbacks.filter((f) => !f.optional || args[f.param] !== undefined)
+  const turn = index % 3
+  return [
+    ...(handed.length > 0 ? ["callback" as const] : []),
+    ...(turn === 1 && assumes?.reads !== true && handed.some((f) => f.key !== null && f.arity !== null) ? ["callback-reads-more" as const] : []),
+    ...(handed.some((f) => f.drops) ? ["callback-value-for-void" as const] : []),
+    ...(turn === 2 && assumes?.writes !== true && handed.some((f) => f.writes.length > 0) ? ["callback-writes" as const] : []),
+  ]
 }
 
 /** Puts the own keys of `record` in the opposite order, and says whether that is another one: a type says nothing of the order, and Node shows it

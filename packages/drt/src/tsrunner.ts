@@ -73,6 +73,17 @@ export interface MadeObject {
   readonly rest?: true
 }
 
+/** A parameter that is a function (T-P6-610): the argument is the table that the oracle reads too (`OracleCallback` of `@ts-lean/translate`), and
+ * the worker calls the export with the function that it describes. The reply has the table. */
+export interface TsCallback {
+  readonly param: number
+  readonly arity: number | null
+  readonly key: { readonly arg: number; readonly field?: string } | null
+  readonly drops: boolean
+  readonly optional: boolean
+  readonly writes: readonly { readonly arg: number; readonly field?: string }[]
+}
+
 /** One call: `kind: "constant"` reads the export instead of calling it. `C.constructor` is `new C`, and `C.m` of an exported class (by its
  * name, or as the default export) is a static method, or, with `made`, a method or a get accessor of that object. */
 export interface TsCall {
@@ -85,6 +96,10 @@ export interface TsCall {
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
   readonly rest?: boolean
   readonly made?: MadeObject
+  readonly callbacks?: readonly TsCallback[]
+  /** What a function that is handed in does besides its answer: it writes an object that it is given, or its answer depends on arguments that
+   * its type does not show. */
+  readonly callbacksAlso?: "write" | "read-more"
   /** The result is a `void` (T-P6-262): a value there, which may be one that cannot be copied out of the worker (a function,
    * a promise), stays in the worker, and the outcome says that there was one (`dropped`). */
   readonly drops?: boolean
@@ -515,6 +530,22 @@ const protoOf = Object.getPrototypeOf
 const hasOwn = Object.hasOwn
 const describeOwn = Object.getOwnPropertyDescriptor
 const noObject = Object.prototype
+// The function that a table describes. What it writes, it writes after it has read its arguments.
+const functionOf = ({ arity, key, drops, optional, writes }, table, also) => optional && table === undefined ? undefined : (...given) => {
+  const part = key === null ? undefined : key.field === undefined ? given[key.arg] : given[key.arg][key.field]
+  const row = key === null ? undefined : also === "read-more" && arity !== null && given.length > arity ? table[0][0] : table[0].find((r) => r[0] === part)
+  if (also === "write") for (const { arg, field } of writes) {
+    if (field === undefined) given[arg].length = 0
+    else given[arg][field] += 1
+  }
+  return key === null ? table : row === undefined ? table[1] : row[1]
+}
+const argumentsOf = (call) => {
+  if (call.callbacks === undefined) return call.args
+  const args = [...call.args]
+  for (const plan of call.callbacks) args[plan.param] = functionOf(plan, args[plan.param], call.callbacksAlso)
+  return args
+}
 const spreadLast = (args) => { const last = args[args.length - 1]; return Array.isArray(last) ? [...args.slice(0, -1), ...last] : args }
 // What a call calls: an export, or a member of an exported class (T-P6-610). Undefined for a member that is not there, or that needs an object and has none.
 function exportOf(mod, call) {
@@ -586,7 +617,8 @@ async function drain() {
           else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
           else {
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
-            const r = during(call.id, () => target(...(call.rest === true ? spreadLast(call.args) : call.args)))
+            const args = argumentsOf(call)
+            const r = during(call.id, () => target(...(call.rest === true ? spreadLast(args) : args)))
             outcome = { ok: true, value: call.async ? await r : r }
           }
         } catch (thrown) {

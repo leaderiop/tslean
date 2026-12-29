@@ -469,6 +469,13 @@ def onMade {ε α : Type} (encErr : ε → TslValue) (reachesExternal : Bool)
   | some (.error (.model m)) => .fail (modelErrorName m)
   | none => .bottom (if reachesExternal then "external" else "divergence")
 
+/-- What a drawn function answers (T-P6-610): a request holds a finite table from one part `x` of the arguments to answers, and
+one answer for every other. `eq` is the `===` of the type of that part, as Node compares them. -/
+def callback {ε κ ρ : Type} (eq : κ → κ → JsResult ε Bool) (table : List (κ × ρ) × ρ) (x : κ) : JsResult ε ρ := do
+  for (key, answer) in table.1 do
+    if ← eq x key then return answer
+  return table.2
+
 /-- A decode failure as an outcome: malformed input is a request error;
 input outside the model is a model failure tagged `input:`. -/
 def ofDecodeError : DecodeError → Outcome

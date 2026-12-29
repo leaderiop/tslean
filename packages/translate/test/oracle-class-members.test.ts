@@ -64,3 +64,35 @@ describe("oracle entries of class members (T-P6-49)", () => {
     ])
   })
 })
+
+describe("a parameter that is a function (T-P6-610)", () => {
+  const STR = { k: "str" }
+  const RECT = selfOf("Rect").type
+  const list = (elem: object, readonly: boolean) => ({ k: "array", elem, readonly })
+  const f = (params: readonly object[], result: object = STR, more: object = {}) => ({ k: "fn", params, result, throws: null, ...more })
+  const table = (part: object, answer: object) => ({ k: "tuple", elems: [list({ k: "tuple", elems: [part, answer], readonly: true }, true), answer], readonly: true })
+  const entryOf = (type: object) => translate([module([fn("run", true, [X, { id: "l:f", name: "f", type }])])], { root: DEFAULT_LEAN_ROOT }).oracle[0]!
+  const plan = { param: 1, arity: 1, key: null, drops: false, optional: false, writes: [] }
+
+  it.each([
+    ["the first argument that is a number, a string or a boolean", f([list(NUM, true), STR, NUM]), table(STR, STR), { arity: 3, key: { arg: 1 } }],
+    ["a field of a record, which the function can write", f([RECT], NUM), table(NUM, NUM), { key: { arg: 0, field: "w" }, writes: [{ arg: 0, field: "w" }] }],
+    ["a list that it can write", f([NUM, list(NUM, false)]), table(NUM, STR), { arity: 2, key: { arg: 0 }, writes: [{ arg: 1 }] }],
+    ["no argument that tells calls apart", f([list(NUM, true)]), STR, {}],
+    ["no argument", f([]), STR, { arity: 0 }],
+    ["a function that gives nothing", f([NUM], { k: "void" }), NUM, { drops: true }],
+    ["a rest list decides nothing, and it gets any number of arguments", f([list(NUM, true)], STR, { rest: true }), STR, { arity: null }],
+    ["a function or undefined", { k: "option", some: f([NUM]), none: "undef" }, { k: "option", some: table(NUM, STR), none: "undef" }, { key: { arg: 0 }, optional: true }],
+  ] as const)("%s", (_, type, held, more) => {
+    const entry = entryOf(type)
+    expect([entry.refused, entry.params, entry.callbacks]).toEqual([null, [NUM, held], [{ ...plan, ...more }]])
+  })
+
+  it.each([
+    ["a list of functions", list(f([NUM]), true)],
+    ["a function that gives a function", f([NUM], f([NUM]))],
+    ["a function or null", { k: "option", some: f([NUM]), none: "null" }],
+  ] as const)("no table: %s", (_, type) => {
+    expect(entryOf(type).refused).not.toBeNull()
+  })
+})

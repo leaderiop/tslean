@@ -19,19 +19,22 @@ const DIR = "packages/cli/test/fixtures/drt-blind-spots"
 /** The situations that cases of the program can be in. */
 const NUMBERS = ["fraction", "negative-zero", "subnormal", "unsafe-integer"]
 const DRAWN: Readonly<Record<string, readonly string[]>> = {
-  aliases: ["aliases", "key-order", ...NUMBERS], orders: ["aliases", "key-order", ...NUMBERS], numbers: NUMBERS, members: ["aliases", "class-member", ...NUMBERS], keys: ["key-order", "undefined-key", ...NUMBERS],
+  aliases: ["aliases", "key-order", ...NUMBERS], orders: ["aliases", "key-order", ...NUMBERS], numbers: NUMBERS, members: ["aliases", "class-member", ...NUMBERS],
+  callbacks: ["aliases", "callback", "callback-reads-more", "callback-value-for-void", "class-member", "key-order", ...NUMBERS], keys: ["key-order", "undefined-key", ...NUMBERS],
 }
 
 /** The members that no case can call (T-P6-610). */
-const NOT_RUN = [
+const NOT_RUN: Readonly<Record<string, readonly unknown[]>> = { callbacks: [
+  { key: `v:${DIR}/callbacks.ts#Scale.constructor`, exported: true, reason: "no oracle: type Scale has no codec: field by: a function value cannot cross the oracle boundary" },
+], members: [
   { key: `v:${DIR}/members.ts#Hidden.constructor`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
   { key: `v:${DIR}/members.ts#Hidden.off`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
   ...["has", "isBelow", "isEmpty", "isOrdered", "twice"].map((member) => ({
     key: `v:${DIR}/members.ts#Longer.${member}`, exported: true, reason: "no oracle: the model has no constructor of Longer, so no object to call the member on",
   })),
-]
+] }
 
-async function found(name: string): Promise<Record<string, { readonly divergences: number; readonly status: readonly string[]; readonly called: readonly string[]; readonly first: readonly string[] }>> {
+async function found(name: string, assumed = true): Promise<Record<string, { readonly divergences: number; readonly status: readonly string[]; readonly called: readonly string[]; readonly first: readonly string[] }>> {
   const { program } = await recorded(`${REPO}/${DIR}/tsconfig.json`)
   const module = program.modules.find((m) => m.path === `${DIR}/${name}.ts`)!
   const dir = mkdtempSync(join(tmpdir(), "tsl-drt-blind-spots-"))
@@ -40,17 +43,17 @@ async function found(name: string): Promise<Record<string, { readonly divergence
     if ("unavailable" in oracle) throw new Error(oracle.unavailable)
     const corpus = corpusFunctions([module], REPO)
     const report = await runDrt({
-      functions: corpus.functions.map((f) => ({ ...f, modulePath: `${REPO}/${DIR}/${name}.node.ts` })),
+      functions: corpus.functions.map((f) => ({ ...f, modulePath: `${REPO}/${DIR}/${name}.node.ts`, ...(assumed || f.assumes === undefined ? {} : { assumes: { writes: false, reads: false } }) })),
       codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: module.path, tsirHash: "0".repeat(64) }],
       seed: 7, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 30,
     })
-    expect(report.notRun).toEqual(name === "members" ? NOT_RUN : [])
+    expect(report.notRun).toEqual(NOT_RUN[name] ?? [])
     // Every situation has its line in the totals, also one that no case was in, and the sums are those of the functions.
     expect(Object.keys(report.totals.situations)).toEqual([...Object.keys(CALL_SITUATIONS), ...INPUT_SITUATIONS].sort())
     for (const [situation, { cases, outside }] of Object.entries(report.totals.situations)) {
       const counts = report.functions.map((f) => f.situations?.[situation])
       expect([situation, cases, outside]).toEqual([situation, counts.reduce((n, c) => n + (c?.cases ?? 0), 0), counts.reduce((n, c) => n + (c?.outside ?? 0), 0)])
-      expect(cases > 0, `${name}: ${situation}`).toBe(DRAWN[name]!.includes(situation))
+      expect(cases > 0, `${name}: ${situation}`).toBe(DRAWN[name]!.includes(situation) || (!assumed && situation === "callback-writes"))
     }
     // A case of `numbers.ts` has one number.
     const { fraction, subnormal } = report.totals.situations
@@ -100,6 +103,27 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
       expect(seen[name]!.called, name).toContain(CALL_SITUATIONS["class-member"])
     }
     for (const name of ["Span.constructor", "Span.isOrdered", "Span.has", "Span.between", "Span.lowOf", "Sizes.constructor", "Sizes.isAsLong", "Positive.constructor", "Positive.isOne", "Positive.fail", "hidden"]) expect(seen[name], name).toEqual(none)
+  })
+
+  it("a function that a caller hands in", { timeout: 900000 }, async () => {
+    const DEFECTS = { joined: "callback", mapped: "callback-reads-more", given: "callback-value-for-void" } as const
+    const seen = await found("callbacks")
+    for (const [name, situation] of Object.entries(DEFECTS)) {
+      expect(seen[name]!.divergences, name).toBeGreaterThan(0)
+      expect(seen[name]!.status, name).toEqual(["confirmed"])
+      expect(seen[name]!.called, name).toContain(CALL_SITUATIONS[situation])
+      expect(seen[name]!.first, name).toContain(CALL_SITUATIONS[situation])
+    }
+    for (const name of Object.keys(seen).filter((n) => !(n in DEFECTS))) expect(seen[name], name).toEqual(none)
+    // `named`, `after` and `through` rest on the entries `a:function-input.named.1` and `a:function-input.after.1`: without them the function
+    // that writes is a difference. `ofList` hands on a `readonly` list, which no function of that type writes.
+    const open = await found("callbacks", false)
+    for (const name of ["after", "named", "through"]) {
+      expect(open[name]!.divergences, name).toBeGreaterThan(0)
+      expect(open[name]!.status, name).toEqual(["confirmed"])
+      expect(open[name]!.called, name).toContain(CALL_SITUATIONS["callback-writes"])
+    }
+    for (const name of Object.keys(open).filter((n) => !(n in DEFECTS) && !["after", "named", "through"].includes(n))) expect(open[name], name).toEqual(none)
   })
 
   it("a number between two small integers", { timeout: 900000 }, async () => {
