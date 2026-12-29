@@ -4,8 +4,9 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
 import { readLog, testFiles } from "../scripts/lib/test-record.mjs"
-import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, planLeftOut, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
+import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { planLeftOut } from "../scripts/check-gate-readers.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
 
