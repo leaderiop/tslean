@@ -3,7 +3,7 @@ id: T-P6-313
 title: "The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T05:06Z
 size: L
@@ -15,17 +15,29 @@ touches:
   - "packages/drt/src/run.ts"
   - "packages/drt/src/probe.ts"
   - "packages/drt/src/effect-gate.ts"
-  - "packages/drt/src/compare.ts"
   - "packages/cli/test/drt-blind-spots.test.ts"
   - "packages/drt/test/blind-spots.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
   - "spec/components/009-drt-encoding.md"
-  - "fixtures/README.md"
-  - "spec/README.md"
+  - "packages/drt/src/as-called.ts"
+  - "packages/drt/src/index.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/drt/test/mutation.test.ts"
+  - "packages/drt/test/schema-gate.test.ts"
+  - "packages/cli/test/drt-nothing-compared.test.ts"
+  - "packages/cli/test/drt-derived-field-names.test.ts"
+  - "packages/translate/test/recorded/**"
+  - ".reports/tsl/drt/pr.json"
+  - "spec/behaviors/006-p4-drt.md"
+  - "spec/decisions/014-differential-random-testing-gate.md"
+  - "spec/changes/**"
+  - "vitest.config.ts"
 kpis: [TSL-S3]
-adrs: []
+adrs: [ADR-EL-014]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-613
 ---
 
 # T-P6-313 — The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write
@@ -88,3 +100,28 @@ The generator creates each of the seven situations, and the gate finds the S fam
 - obj-O1-rev-401 has other work; T-P6-484, T-P6-448 and T-P6-501, which this waited for, are done. `touches` get back the files of the generator and of the run.
 - Branch `tsl/T-P6-313` on 36fae70a7, the top of gate B's stack (T-P6-496, T-P6-565). T-P6-598 changes other lines of `run.ts` and `compare.ts`; its author knows.
 - Order: aliases, key orders, fractions and -0, an own key that holds `undefined`, class members, callbacks that write. One commit each.
+
+### 2026-12-29T07:09Z · obj-O6 · claimed → review
+- Did: head c683003ec of `tsl/T-P6-313`, on dbfce486d (gate B with T-P6-598). New `packages/drt/src/as-called.ts`: how a case calls Node, by its number, kept by confirmation, replay and shrinker. The request stays as it was.
+  - *Aliases*: in every second case the equal objects of the arguments are one object. An argument that the declaration writes stays apart.
+  - *Key orders*: in two of four cases every second object of a declared record has its keys the other way round.
+  - *Numbers*: a tenth of the drawn numbers are fractions between -5 and 5. Of 40,000 drawn before, 5 in 10,000 had a fraction and a size from 1 to 16. `-0`, 0.5, ±2^53 and subnormal numbers were drawn before.
+  - *A key that holds `undefined`*: was drawn since T-P6-277; it has a seeded defect and a count now.
+  - The report counts the cases in each situation and how many of them are outside the model, and says of a divergence how Node was called.
+- **Not done here:** class members and callbacks that write. They need a new form of input and are T-P6-610. So the first acceptance criterion holds for five of the seven situations, not for all.
+- Instruction 5 (an open record drawn as a value of no member): not touched.
+- Acceptance:
+  - `packages/cli/test/drt-blind-spots.test.ts`: seeded defects per situation. The one for numbers (`roundsUp`) is not found with the old weights. Those for aliases and key orders cannot be, since no case shared an object or turned the keys. The old generator drew `undefined` keys, so it would find that one too (not run).
+  - Corpus, PR profile: 44,007 cases of 227 functions, 0 divergences. Aliases 2,914 cases, key orders 5,702, fractions 5,494 (2,192 outside the model), subnormal 694 (393), `-0` 606, `undefined` keys 2,103, integers that are not safe 4,145. Outside the model in all 3,424, before 3,198. 23.8 s under load, 9.5 s in an earlier run on the queue; not measured side by side.
+  - A hunt for false results: 52 small functions that show key order, identity, `-0` or fractions. 29 are refused by the front end and 2 by the translator. 21 ran with 600 cases each for two seeds: 0 divergences; for 4 of them the model answers nothing, so 17 were compared.
+  - 81 test files that draw values: 1,868 passed, 2 failed. Repaired: `blind-spots.test.ts` belongs in SPAWNING_TESTS; `drt-derived-field-names` runs 80 cases in place of 40, since more numbers have a fraction there and the least number of answers stays. Both pass.
+  - `tsc` 0; spec registries, links, ccr 0.
+- Tree: 15aec28a7913fbf62b528f6ac6e53bc6355050a8; base dbfce486d
+- Baseline-only: no; no full `pnpm check`
+- Probes: 45 mistakes by hand in the four situations and the counts. All are found now; those that lived first got a row, or the code went. No Stryker.
+- Regenerated artifacts: `.reports/tsl/drt/pr.json`; one new recording
+- Flakes: none
+- Evidence: commits dbfce486d..c683003ec
+- Deviations: `BLIND_SPOTS` texts changed (aliasing, key order); ADR-EL-014 has an amendment (CCR-EL-613).
+- Open: the order of the keys in an answer is still not compared.
+- Next: the reviewer reads `as-called.ts` first. It lands after gate B and gate E.

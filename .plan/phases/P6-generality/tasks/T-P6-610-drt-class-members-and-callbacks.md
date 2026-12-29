@@ -1,0 +1,61 @@
+---
+id: T-P6-610
+title: "The differential test never runs a class member on its own, nor a function that takes a callback"
+phase: P6
+lane: drt
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: critical-path
+depends_on: [T-P6-313]
+human_gate: null
+touches:
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/as-called.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/pipeline/oracle-build.ts"
+  - "packages/cli/test/drt-blind-spots.test.ts"
+  - "packages/cli/test/fixtures/drt-blind-spots/**"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/changes/**"
+kpis: [TSL-S3]
+adrs: [ADR-EL-014]
+evidence: []
+---
+
+# T-P6-610 — The differential test never runs a class member on its own, nor a function that takes a callback
+
+> **Split off T-P6-313 on 2026-12-29 by obj-O6.** That task has aliases, key orders, numbers and keys that hold `undefined`. These two situations need a new form of input, not another draw.
+
+## Goal
+A method, a getter and a constructor of a class are run and compared by themselves, and a function with a callback parameter is run with callbacks that write, that return a value for `void`, and that read further arguments.
+
+## Why
+Every declaration of the two kinds stands under `notRun`, so no case can find a false statement about it. S10 and S13 of the [coverage study](../../../reports/coverage-study-2026-12-26.md) are false statements about callbacks; T-P6-302 and T-P6-303 closed those that were known, by reading.
+
+## Read first
+- EL-COMP-009 §7.3 (forms), §8 (what is not run), §8.7
+- [ADR-EL-014](../../../../spec/decisions/014-differential-random-testing-gate.md): "A form for function values is added with the first declaration that needs one"
+- `packages/drt/src/as-called.ts`: the ways a case calls Node, kept by confirmation, replay and shrinker
+
+## Instructions
+1. Class members: an instance is drawn as its constructor makes it, with drawn arguments, never as a bag of fields. The request names the constructor's arguments and the member's.
+2. Callbacks: a finite table from arguments to answers, the same in Node and in Lean, with one answer for everything else. In Node the same table also writes an object that it can reach, returns a value where the type says `void`, or reads one argument more, by the number of the case.
+3. One commit for each, with a seeded defect that only the new cases find. Land class members first.
+4. Count both in `situations`.
+
+## Acceptance criteria
+- [ ] for each situation, a seeded defect is found with the new generator and not with the old one
+- [ ] the number of declarations under `notRun` for these two reasons, before and after, on the corpus, qadi and tempo
+- [ ] the corpus gate still ends within its time budget
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Pitfalls
+- A callback that writes makes a statement false that rests on `a:function-input`. Such a case is no defect where the entry names it: the report has to tell the two apart.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
