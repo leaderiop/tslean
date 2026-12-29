@@ -243,7 +243,7 @@ describe("a type that a package states gives one entry, which names its files", 
   it("a refused variable of a script, by `typeof globalThis`", async () => {
     const dir = write({ ...TWO, "s.ts": 'var hid: { readonly q: import("pkg").Two; readonly w: WeakMap<object, number> }\n', "a.ts": '/// <reference path="./s.ts" />\nexport const f = (n: (typeof globalThis)["hid"]["q"]): number => n\n' })
     const tsconfig = JSON.parse(readFileSync(join(dir, "tsconfig.json"), "utf8")) as { compilerOptions: object }
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, moduleDetection: "legacy" } }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, moduleDetection: "legacy" } }))
     expect(await judged(dir)).toMatchObject({ outcomes: { f: "extracted" }, declaredTypes: PKG })
   })
 
