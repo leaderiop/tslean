@@ -60,6 +60,7 @@ Cases:
 - T-P6-548 — One file reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node, so a write through the other path is missed (after T-P6-545)
 - T-P6-563 — What a script file (no import, no export) declares is global for the checker and local for Node, so another file reads a value that is not there (after T-P6-546)
 - T-P6-546 — An import that TypeScript and Node resolve to different files gives a result about a file that does not run: `types` in `imports`, `customConditions`, `moduleSuffixes`, `paths` (after T-P6-545)
+- T-P6-592 — A type predicate that is wrong is named by no assumption of the report (critical path)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export const T: readonly [number, number] = [1, 1]` has an entry `a:unwritten.T.1` it does not need (T-P6-302): the TSIR records `readonly: false` for every tuple (EL-COMP-005), so each counts as one that can be written. Not false, one assumption too many.
@@ -421,6 +422,7 @@ Cases:
 - T-P6-566 — The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go (after T-P6-557)
 - T-P6-558 — A gate that ran nothing says so, with an exit code that is not green
 - T-P6-567 — A proven name that looks like a refused one is named too, and each such pair is said once (after T-P6-473)
+- T-P6-593 — The screen of `verify` leaves out that the model may have stopped where Node goes on (critical path)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `tests/qadi-snapshot.test.ts` (b, c, e, h) failed once in two runs with ENOENT for `.git/objects/maintenance.lock`: it lists every file of its stand-in repository while the maintenance that git starts by itself after a commit still runs there. The stand-in should have `maintenance.auto false` and `gc.auto 0`, as should any other test that makes a repository and lists its `.git` (T-P6-512).
