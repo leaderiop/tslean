@@ -63,7 +63,9 @@ As ES modules the exports of a module cannot be written. T-P6-543 refuses what a
 1. Find every way in which code gets the object of a file: `exports`, `module`, `this` at the top of a file, `require`, `import * as`, `import x = require`, `import()`, `module.children`, `require.cache`. Say for each whether it can write, and whether an existing rule covers it (T-P6-461, T-P6-490, T-P6-498, T-P6-560).
 2. Reuse the rule that covers a constant object that is given away: the object of a module is one. Only under CommonJS; `writesExports` and `kindsOf` in `lower/load-order.ts` say which files that concerns.
 3. Whoever only reads names of an `import * as` keeps his values.
-4. Count what it costs in the fixtures, the libraries and our own packages before you decide between a refusal and an entry.
+4. Decided by the coordinator, 2026-12-29: a write that the source shows refuses every reader (its own file too); an exports object that reaches code which the source does not show gives an entry in the claim; ES modules stay silent.
+5. Whether a file is a CommonJS module comes from the options and the kind of the file: `.cts` and `.cjs`, and the `type` of the nearest `package.json`. `kindsOf` does not read the `type` yet and takes `Node16` to `NodeNext` for both kinds at once.
+6. Count what it costs in the fixtures, the libraries and our own packages.
 
 ## Acceptance criteria
 - [ ] A row for each line of the table and each way of instruction 1, compiled by `tsc` and run in Node: refused, or the entry is in the claim; each red without its rule
