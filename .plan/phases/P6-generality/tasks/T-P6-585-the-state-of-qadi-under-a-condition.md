@@ -3,7 +3,7 @@ id: T-P6-585
 title: "qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T01:05Z
 size: M
@@ -30,6 +30,14 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/**"
+  - "packages/front/src/lower/text-harmless.ts"
+  - "packages/front/src/compiler-options.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/test/fixtures/panic-function-key/**"
+  - "packages/translate/test/literal-at-a-record.test.ts"
+  - "packages/translate/test/fixtures/literal-at-a-record/**"
+  - "tests/builtin-facts-guard.test.ts"
 kpis: [TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []
@@ -134,3 +142,27 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
   - 3 `JSON.parse` of a text from outside (`Policy.ts:1029`, `SinkCodec.ts:538,621`), 1 `repeat` of a text of the caller (`Decision.ts:575`), and 2 reads under a key by the library (`Reflect.get`, `JsonHazard.ts:147`; a descriptor, `SinkCodec.ts:454`).
 - Runs on b0dde982f, out of date with the repair: 12,000 generated programs without a miss; of 42 hand mutants of the first round 38 are caught (2 of them by an error of the whole file). Left: the cache of states, the first statement of a file, a name without a symbol, the sort of the lines.
 - Next: the coordinator decides what the places above become.
+
+### 2026-12-29T05:04Z · obj-O6 · claimed → review
+- Did: head 02d22cfac of `tsl/T-P6-585`, on tsl/O6-joint-2 (14cce209a). **The rule, with three answers for each place of the program's code:** the source shows that the place makes the text "constructor": the reads refuse the state. It shows that the place cannot: silent. Everything else is open: the claims rest on `a:keyed-reads.<name>.1`, which names the open places. Open is the default, at run time, for each form of code, member and global in no list. No answer "it cannot" rests on a type. New `lower/text-makers.ts` (rewritten) and `lower/text-harmless.ts` (the lists); `module-init.ts`, `keyed-reads.ts`; `classFieldsDefined` moved to `compiler-options.ts`. EL-COMP-005 §2.1 "Who gives the key", with the reason why a stop in the model cannot do it; CCR-EL-588.
+- Acceptance:
+  - qadi (core, `packages/core/tsconfig.src.json`): 103 → 115 of 995 extracted, TSL-E244 20 → 11, reads that refuse 36 → 0 (at most 15 asked). No line of qadi has to change. All twelve are back, under the entry: `ERROR_CODES`, `errorCode`, `ENFORCEMENT_ERROR_CLASSES`, `classifyEnforcementError`, `enforcementErrorTags`, `ENFORCEMENT_ERROR_TAGS`, `enforcementDenialTags`, `ENFORCEMENT_DENIAL_TAGS`, `MEANINGS`, `hydrationDropMeaning`, `sharedQuestionKeys`, `SIGNATURE_MEANINGS`. 0 places make the name, 57 are open.
+  - The review's programs: 36 in its two scripts, not 35. 13 refused, 23 accepted, and in each of the 23 the entry names the line that makes the text. Each is a row of `text-makers.test.ts`.
+  - The example of the order (`run` refused, `read` a claim about `S`): a row in `keys-that-a-caller-decides.test.ts`.
+  - tempo 67 extracted with 51 entries and zod 18 with none, as before. `tsl-census.mjs --corpus generality --check` 0. `compare-outputs.mjs --base c4a0f738a --head 98c3f0190`: 3 of 727 programs changed: tempo with its whole tsconfig (51 declarations more under the entry), `literal-at-a-record/tsconfig.any-code.json` (`OPS`, `op`: accepted under the entry; its test says so now), `panic-function-key` (the fixture itself was changed).
+  - On 02d22cfac: `tsc` 0; 42 test files, 3921 passed, 0 failed; `gen-tsir-goldens --check` 0, so no golden moves; `record-tsir --check` 0 (500).
+  - `run-check.mjs --step 89-generality-proofs` on 98c3f0190: A 27 and B 82 theorems PROVEN (exit 3, a partial run).
+  - spec registries, links, ccr, front hygiene, gate readers, lean seam: 0.
+- Tree: 21a91d4fd51c46a62bc8a4aba2a819be735069d5; base 14cce209a
+- Baseline-only: no; no full `pnpm check`, and the whole front suite did not run on this branch
+- Probes: 60 mistakes by hand in the finder and its callers, on the two test files of the task. 24 lived at first: 16 got a row, 7 stood in code that nothing needs, which is gone, and one gives the same program. No Stryker.
+- Generated programs against Node: 400 in the test; 6000 each for seeds 3 and 4 on 02d22cfac, 3000 each for seeds 1 and 2 on b87a3616d. Half of them use forms that do not name the function which makes the text. No program made the word without a place found.
+- Regenerated artifacts: one recording, of `literal-at-a-record/tsconfig.any-code.json`; the corpus digest was not made again, since no golden moves
+- Flakes: none
+- Evidence: commits 14cce209a..02d22cfac
+- Deviations:
+  1. Instructions 2 and 3 as in the first entry: `shown-value.ts` is not used, and a read out of a table in the source stays in the list. It refuses nothing.
+  2. Against b0dde982f these refusals became conditions: two parts that a caller gives (`run(a + b, code)`), a message that is cut, globals and modules of the host such as `URLSearchParams`, a class typed `string | object` that is turned into a text, and "a text with a brand" in a program that does not make the name.
+  3. The entry names where the text begins (the class, the `catch`), not where it is cut.
+- Open: `Object.prototype.toString.call(x)` is known by its spelling, so a program with an `Object` of its own is not told apart there; the source of its functions has a place all the same.
+- Next: a868d9042a7000864 reads `text-harmless.ts` first: each name in it is an answer "it cannot". Then the constant evaluator in `text-makers.ts` (`#compute`, `isSure`).
