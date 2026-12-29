@@ -10,6 +10,7 @@ size: S
 priority: normal
 depends_on: [T-P6-574, T-P6-568]
 human_gate: null
+ccr: CCR-EL-645
 touches:
   - "packages/front/src/lower/changed-built-in.ts"
   - "packages/front/src/lower/built-in-writes.ts"
@@ -17,6 +18,8 @@ touches:
   - "packages/front/test/changed-built-in.test.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
   - "packages/front/test/support/changed-built-in-programs.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/changes/CCR-EL-645.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
