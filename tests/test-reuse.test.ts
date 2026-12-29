@@ -151,7 +151,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const why = `red alone, green in vitest, its output is in ${place}`
     const record = readRecords(store, LEAF)[0]!
     // It names what the run alone read (T-P6-638).
-    expect(record).toMatchObject({ none: why, looks: expect.arrayContaining([LEAF, "packages/p/src/leaf.ts"]) })
+    expect(record).toMatchObject({ none: why, looks: expect.arrayContaining([LEAF, "packages/p/package.json"]) })
     // A green run and a red one leave it as it is.
     test(LEAF, "  expect(1).toBe(1)")
     await start(only)
@@ -232,7 +232,7 @@ export const deep = 7
     const one = await running
     expect(one.vitest).toEqual([LEAF])
     await one.settle(green())
-    if (remembered) expect(readRecord(store, LEAF)).toMatchObject({ none: "red alone, green in vitest", lists: expect.arrayContaining(["packages/p/test/fixtures"]) })
+    if (remembered) expect(readRecord(store, LEAF)).toMatchObject({ none: expect.stringMatching(/^red alone, green in vitest, its output is in /), lists: expect.arrayContaining(["packages/p/test/fixtures"]) })
     else expect(readRecord(store, LEAF)).toBeNull()
   })
 

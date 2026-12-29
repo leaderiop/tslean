@@ -215,7 +215,7 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     commit("2")
     expect(shape(await start(at(DATA, list("packages/p/src/"))))).toEqual({ vitest: [], reused: [], alone: [] })
     const log = out.join("\n")
-    expect(log).toMatch(new RegExp(` × \\|unit\\| ${DATA} RED after \\d+ms alone: ${DATA} LEFT ALIVE 1 process`))
+    expect(log).toMatch(new RegExp(` × \\|unit\\| ${DATA} RED after \\d+ms alone, its output is in [^:]+: ${DATA} LEFT ALIVE 1 process`))
     expect(log).toContain("sleep 61")
     expect(log).not.toContain("red without the files outside its declared list")
   })

@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { acquireSlot, capTestWorkers, heldAdmission, LOW_YIELD_MS, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, mustGiveWay, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
 
@@ -121,8 +122,8 @@ describe("heavy.mjs: limits and order", () => {
       writeFileSync(path.join(proc, "20/status"), "PPid:\t1\n")
       // The shell writes its own number, and heavy.mjs then has it.
       const script = 'mkdir -p "$1/$$" && printf "PPid:\\t20\\n" > "$1/$$/status" && shift && exec "$@"'
-      const result = spawnSync("sh", ["-c", script, "sh", proc, process.execPath, HEAVY, "--kind", "suite", "--train", "--", "echo", "it ran"], { encoding: "utf8", env: environment({ TSL_HEAVY_PROC: proc }), timeout: 25_000 })
-      return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+      const result = runCommand("sh", ["-c", script, "sh", proc, process.execPath, HEAVY, "--kind", "suite", "--train", "--", "echo", "it ran"], { env: environment({ TSL_HEAVY_PROC: proc }), limitMs: 25_000 })
+      return { status: result.code, stdout: result.stdout, stderr: result.stderr }
     }
     expect(below("node", "scripts/gate.mjs", "--task", "T-P6-447")).toMatchObject({ status: 0, stdout: "it ran\n" })
     const refused = below("node", "scripts/hand-mutants.mjs", "list.json")
