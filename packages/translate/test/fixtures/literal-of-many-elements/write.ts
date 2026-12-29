@@ -75,6 +75,8 @@ export const REFUSED = `${[
   `export const spreads = (xs: readonly number[]): readonly number[] => [${many(1700, (i) => `...xs, ${i}`)}]`,
   `export const pushed = (k: number): readonly number[] => { const out: number[] = []; out.push(k, ${many(9998, String)}); return out }`,
   `export const highest = (k: number): number => Math.max(k, ${many(9999, String)})`,
+  `export const joined = (xs: readonly number[]): readonly number[] => xs.concat(${many(1501, String)})`,
+  `export const joinedList = (xs: readonly number[]): readonly number[] => xs.concat([${many(3000, String)}], [${many(3000, String)}], 1, 2, 3)`,
 ].join("\n")}\n`
 
 if ((import.meta as { readonly main?: boolean }).main === true) {

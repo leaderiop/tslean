@@ -11,6 +11,7 @@ import { ident } from "../leandoc.ts"
 import { fixedDetails, libraryArgTypes } from "../library-args.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { overweightArguments } from "../literal-size.ts"
 import { isUnitType } from "../types.ts"
 import { emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
 import { chainPayload, initialiserOf, receiverTuple } from "./declared-types.ts"
@@ -40,6 +41,8 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
   const table = typeTable(declsOf(ctx))
   const operands = externalOperands(expr, table, (use) => initialiserOf(String(use.ref), ctx))
   const sig = externalSignature(expr.ext, libraryArgTypes(expr, table), expr.type, expr.receiver?.type, fixedDetails(operands))
+  const tooMany = overweightArguments(expr.args)
+  if (tooMany !== null) return refuse("TSL-E500", `the library call \`${expr.ext}\` has arguments too large for Lean to compile: ${tooMany}`)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
   const external = `${ctx.lean.external}.${sig.name}`
   if (chain !== undefined) {

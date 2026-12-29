@@ -109,7 +109,24 @@ describe("a list literal of many elements (T-P6-256)", () => {
       spreads: `${body}${weighs(10204, 10000)}`,
       pushed: `${body}${weighs(10005, 10000)}`,
       highest: `${body}${weighs(10001, 10000)}`,
+      joined: "TSL-E500: the library call `x:es/ReadonlyArray#prototype.concat` has arguments too large for Lean to compile: they weigh 1501 (4 for a list or an object, 1 for any other value), over the limit of 1500",
     })
+  })
+
+  it("Lean takes a library call of as many arguments as the limit, and lists of any size among them", { timeout: 600000 }, async () => {
+    const mod = await extracted("refused")
+    const named = (name: string): TsirFunction => mod.functions.find((f) => f.name === name)!
+    const shorter = JSON.parse(JSON.stringify(named("joined")), (_, value: unknown) => {
+      const call = value as { readonly k?: string; readonly args?: readonly unknown[] } | null
+      return call?.k === "extCall" ? { ...call, args: call.args!.slice(1) } : value
+    }) as TsirFunction
+    const small = { ...mod, constants: [], functions: [shorter, named("joinedList")] }
+    expect(refusals(small)).toEqual({})
+    const { files } = translate([small])
+    const external = files[`${DEFAULT_LEAN_ROOT}/External.lean`]!
+    const outcome = await lean([HEADER([small]), external.slice(external.indexOf("namespace ")), moduleText(small).join("\n")].join("\n"), { name: "ManyArguments", runTimeoutMs: 500000 })
+    expect(outcome.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
+    expect(outcome.status).toBe(0)
   })
 
   it("control: Lean gives up on what is far past the limit, emitted unchecked", { timeout: 900000 }, async () => {

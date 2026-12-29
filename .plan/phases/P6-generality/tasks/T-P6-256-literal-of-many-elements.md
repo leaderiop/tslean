@@ -127,3 +127,7 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 - Mutants by hand: 14 of the changed lines, all killed, `item-spread` only with a new assertion.
 - Open: the whole suites of translate, cli and drt and the whole `throw-free` on the last head, as the new rule of the coordinator asks. They run once, when the content has its yes and the branch is rebased.
 - Next: review of the content.
+
+### 2026-12-29T20:54Z · obj-O6 · note
+- a16a6959638695214 says yes to the content of fc6cc785d and asked for one limit more, which is in: the arguments of a library call that takes each as a parameter of its own (`xs.concat(0, 1, …)`) are not cut, and may weigh 1500 (`ARGUMENTS_WEIGHT`). A list of more than one piece among them counts 4, a function 1. Before, Lean refused the module.
+- Measured, Lean 4.34.0: 2000 numbers pass and 2500 do not; 2500 texts pass; 1000 lists of two numbers pass and 1400 do not. A call of between 1500 and some 2000 numbers was taken before and is refused now.

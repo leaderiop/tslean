@@ -21,6 +21,9 @@ export const LITERAL_WEIGHT = 10_000
 /** The most that the literals of a computed constant may weigh: 61600 thousand heartbeats at 14. The kernel may take 130000 for the value
  * (`model-run.ts#WORK_BUDGET`). */
 export const COMPUTED_WEIGHT = 4400
+/** The most that the arguments of a library call may weigh that takes each as a parameter of its own (`xs.concat(a, b)`): they are not cut. Of numbers
+ * Lean takes 2000 and not 2500, of lists of two numbers 1000 (weight 6000) and not 1400. */
+export const ARGUMENTS_WEIGHT = 1500
 
 const isExpr = (part: TsirPart): part is TsirExpr => !Array.isArray(part)
 const sum = (parts: readonly TsirPart[], weigh: (part: TsirPart) => number): number => parts.reduce((all, part) => all + weigh(part), 0)
@@ -48,6 +51,15 @@ export function listsWeight(part: TsirPart): number {
 export function computedWeight(part: TsirPart): number {
   return !isExpr(part) || writesList(part) ? listsWeight(part) : own(part) + sum(exprParts(part), computedWeight)
 }
+
+/** What of `part` is written at its place in a declaration that cuts its lists: a list of more than one piece and a function are taken out of it. */
+function weightInPlace(part: TsirPart): number {
+  if (!isExpr(part) || part.k === "lambda") return 1
+  return part.k === "array" && literalWeight(part) > PIECE_WEIGHT ? CONTAINER_WEIGHT : own(part) + sum(exprParts(part), weightInPlace)
+}
+
+/** Why Lean does not take `args`, each a parameter of a library call, or `null`. */
+export const overweightArguments = (args: readonly TsirExpr[]): string | null => overweight(sum(args, weightInPlace), ARGUMENTS_WEIGHT)
 
 /** Why Lean does not take list literals of the weight `weight`, or `null`. */
 export const overweight = (weight: number, most: number): string | null =>
