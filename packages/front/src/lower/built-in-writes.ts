@@ -621,11 +621,11 @@ export class Changes {
     for (const part of objects) this.#inheritsPart(part, heir)
     if (objects.some((part) => part.owner === GLOBAL_OWNER || NAMESPACES.has(part.owner))) return
     const own = this.#source.typeAt(base)
-    const made = own === undefined ? undefined : certain(() => adapter.constructSignatures(own)).map((signature) => adapter.signatureShape(signature).returnType)[0]
+    const made = own === undefined ? undefined : certain(() => adapter.constructSignatures(own)).map((signature) => certain(() => adapter.signatureShape(signature).returnType))[0]
     const queue = [made ?? own]
     for (const type of queue) {
       const symbol = type === undefined ? undefined : certain(() => adapter.typeSymbol(type))
-      const name = type === undefined || symbol === undefined || !adapter.declarationsOf(symbol).every((declaration) => givesNoCode(declaration)) ? undefined : certain(() => adapter.symbolName(symbol))
+      const name = type === undefined || symbol === undefined || !certain(() => adapter.declarationsOf(symbol)).every(givesNoCode) ? undefined : certain(() => adapter.symbolName(symbol))
       const owner = name === undefined ? undefined : ownerOf(name)
       if (owner === undefined) this.#hasUnknownBase = true
       else this.#inheritsPart({ owner, side: made === undefined ? "instance" : "static" }, heir)

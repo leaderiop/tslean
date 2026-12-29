@@ -654,6 +654,7 @@ describe("a program whose other files do not change what is used", () => {
     ["a name of its own that hides a built-in", "const f = (Number: any): void => { Number.isInteger = 1 }\nexport const a = f"],
     // (With a constructor in a list of the project, it could be the object.)
     ["an object that nobody knows, where no constructor went out of sight", "export const a = (o: any, k: string, v: unknown): void => { o[k] = v; o.prototype[k] = v }"],
+    ["an object with a name that the checker cannot be asked about", 'export const a = (o: { readonly "\\uD800": number }): number => o["\\uD800"]'],
   ])("%s is another object", async (_, b) => {
     const root = project({ "a.ts": USERS, "b.ts": `${b}\n` })
     expect((await extractTypeValid("tsconfig.json", { repoRoot: root })).outcomes.filter((o) => o.decl.startsWith("v:a.ts")).map((o) => o.status)).toEqual(Array(5).fill("extracted"))

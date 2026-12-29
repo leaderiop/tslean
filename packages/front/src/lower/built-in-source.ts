@@ -313,6 +313,8 @@ export class Source {
     return once(this.#builtIns, node, () => this.#readBuiltIn(node))
   }
   #readBuiltIn(node: Node): BuiltinRef | undefined {
+    // (No built-in has such a name, and the checker fails when it is asked about one.)
+    if (isAccess(node) && this.memberOf(node)?.isWellFormed() === false) return undefined
     const { adapter, inputs: { program } } = this
     const known = builtinAt(adapter, program, node)
     const origin = known !== undefined || !isAccess(node) ? undefined : resolveOrigin(adapter, program, node)
