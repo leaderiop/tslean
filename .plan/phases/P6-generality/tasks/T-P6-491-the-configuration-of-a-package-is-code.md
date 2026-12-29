@@ -3,22 +3,22 @@ id: T-P6-491
 title: 'The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off'
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O1
+claimed_at: 2026-12-29T00:32Z
 size: M
 priority: critical-path
-depends_on: [T-P6-472]
+depends_on: [T-P6-472, T-P6-515]
 human_gate: null
 touches:
-  - "packages/cli/src/lean/**"
-  - "packages/cli/src/pipeline/verify.ts"
-  - "packages/cli/src/pipeline/target.ts"
-  - "packages/cli/src/commands/verify.ts"
-  - "packages/cli/test/**"
   - "docs/cli.md"
-  - "docs/getting-started.md"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/pipeline/oracle-build.ts"
+  - "packages/cli/test/oracle-build.test.ts"
   - "spec/changes/CCR-EL-505.md"
+  - "spec/components/010-smt-analyzer.md"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
 adrs: []
@@ -53,6 +53,7 @@ Study first, and send the result before anything is built.
 - [ ] A row: a package that is missing and cannot be fetched fails the step with its name
 - [ ] The rows of T-P6-472 for such packages say what holds now
 - [ ] The time of a first run and of a second one, before and after
+- [ ] A row, red before: each of `analyze`, `verify` and `drt`, started inside a folder of others without `--root`, runs neither the `lakefile.lean` nor the `lean-toolchain` there; the lakefile would leave a mark
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -92,3 +93,6 @@ Lake 4.34.0, its source (`Lake/Load/{Workspace,Resolve,Materialize,Package}.lean
 4. **T-P6-474 with the same wall, in a slice of its own.** The wall already allows a second call that sees what the first one wrote. So the reader of the compiled files can run in the same layer after the build, and only its answer comes out, as data that a program of ours checks. Then no compiled file has to leave the wall. 1 to 3 do not wait for it, and it has its own open question: the form of that data and its cost on a large library.
 
 **Not tried:** the kept `lakefile.olean`, B in any form, a real mathlib workspace, the times. The rows and the times of the criteria come with the build.
+
+### 2026-12-29T00:32Z · obj-O1 · what is left after T-P6-515
+T-P6-515 did most of it: `verify` writes every lakefile and manifest itself, fetches nothing, names a missing package and refuses a `lakefile.lean`. Left was the repository without `--root`. `analyze` took the nearest folder with a lakefile above the working directory, `verify` and `drt` took `.`; Lake then ran the `lakefile.lean` of others with the rights of the user (tried with a harmless mark). The new rule: without `--root` it is the repository that the program belongs to. The coordinator: this lands without waiting for T-P6-517.

@@ -8,7 +8,7 @@ owner: obj-O1
 claimed_at: 2026-12-29T00:02Z
 size: M
 priority: critical-path
-depends_on: [T-P6-472, T-P6-515]
+depends_on: [T-P6-472, T-P6-515, T-P6-588]
 human_gate: null
 touches:
   - "docs/cli.md"
