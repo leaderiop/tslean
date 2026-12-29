@@ -8,7 +8,7 @@ import type { INPUT_DOMAIN_KIND, TheoremBoundary } from "./claims.ts"
 /** The kinds of an entry of the assumption register (EL-COMP-013 §4). */
 export type AssumptionKind =
   | Assumption["k"]
-  | "realm-reliance" | "exact-boundary" | "fixture-deviation" | "external-hypothesis" | "model-boundary"
+  | "realm-reliance" | "exact-boundary" | "fixture-deviation" | "external-hypothesis" | "model-boundary" | "proof-build"
   | typeof INPUT_DOMAIN_KIND | typeof CALLERS_KIND
 
 export const BOUNDARY_WORDS: Readonly<Record<TheoremBoundary, string>> = {
@@ -35,6 +35,7 @@ export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
   "fixture-deviation": "the file was changed from its origin, and the theorem is about the changed one",
   "external-hypothesis": "the theorem assumes something of code that the model does not define",
   "model-boundary": "the model, or the build of the proofs, has a limit that is described",
+  "proof-build": "the build code of the packages is honest: it ran with your rights and without a wall",
 }
 
 /** `ids` of the register, each kind once with its words, in the order of its first entry. */
