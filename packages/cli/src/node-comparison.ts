@@ -2,7 +2,7 @@
  * how it answers and that it does not stop; only a comparison says that the TypeScript answers so. */
 
 import { idName, idModule } from "@ts-lean/tsir"
-import type { Judgement } from "./claims.ts"
+import type { Judgement, Refuted } from "./claims.ts"
 
 export interface NodeComparison {
   /** `itself`: Node ran it on cases and agreed. `through`: only `by` was, which leads to it. `never`: neither, or it ran and nothing can be said. `refuted`: Node
@@ -46,7 +46,7 @@ export function comparisonsOf(
 }
 
 /** A divergence as one line: which outcomes, on what, and the command that shows it again. */
-function refutation(j: Extract<Judgement, { level: "REFUTED" }>): string {
+function refutation(j: Refuted): string {
   const w = j.witness
   return w.source !== "drt" ? w.source : `${w.kind} on ${shortened(JSON.stringify(w.input))} (${w.replay})`
 }

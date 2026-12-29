@@ -36,6 +36,8 @@ export type NoClaim =
   | { readonly level: "stale"; readonly reason: string }
 
 export type Judgement = Claim | NoClaim
+/** A judgement that has a witness against the program. */
+export type Refuted = Extract<Judgement, { level: "REFUTED" }>
 
 /** Replay-confirmed witnesses: tsl-value/0 JSON (D-04 codec). */
 export type Witness =
