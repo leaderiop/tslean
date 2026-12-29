@@ -16,14 +16,13 @@ touches:
   - "packages/front/test/export-names.test.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/src/replay-target.ts"
-  - "packages/smt/test/reify.test.ts"
+  - "packages/smt/test/precision.test.ts"
   - "packages/cli/src/class-objects.ts"
   - "packages/cli/src/plain-objects.ts"
   - "packages/front/src/types/plain-types.ts"
   - "packages/front/test/plain-types.test.ts"
   - "packages/drt/test/tsrunner.test.ts"
-  - "packages/drt/test/probe.test.ts"
-  - "packages/cli/test/class-objects.test.ts"
+  - "packages/drt/test/tsrunner.fixtures.ts"
   - "packages/cli/src/pipeline/extract.ts"
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/replay-target.ts"
@@ -32,6 +31,8 @@ touches:
   - "packages/cli/test/fixtures/analyze-class-objects/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/changes/CCR-EL-650.md"
+  - "docs/cli.md"
   - "vitest.config.ts"
   - "packages/drt/src/tsrunner.ts"
   - "packages/drt/src/run.ts"
@@ -39,7 +40,7 @@ touches:
 kpis: [TSL-S8]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-650
 ---
 
 # T-P6-648 — REFUTED with an object that Node's constructor made, and the call is printed
