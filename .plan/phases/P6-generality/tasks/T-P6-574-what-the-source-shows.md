@@ -50,6 +50,7 @@ touches:
   - "packages/translate/test/recorded/**"
   - ".reports/tsl/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "tests/builtin-facts-guard.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

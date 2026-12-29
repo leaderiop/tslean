@@ -21,6 +21,7 @@ touches:
   - "packages/front/test/support/changed-built-in-programs.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-646.md"
+  - "tests/builtin-facts-guard.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
