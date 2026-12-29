@@ -120,7 +120,7 @@ describe("what TypeScript does when it is ended", () => {
     let own: CheckerProcess | undefined
     startCheckersWith((_cwd, start) => {
       const process = (own = start())
-      return { client: process.client, updateSnapshot: (opening) => process.updateSnapshot(opening), clearSourceFileCache: () => {}, close: () => {} }
+      return { client: process.client, updateSnapshot: (opening) => process.updateSnapshot(opening), parseConfigFile: (file) => process.parseConfigFile(file), clearSourceFileCache: () => {}, close: () => {} }
     })
     try {
       withApi(dir, (session) => session.openProject(config))
