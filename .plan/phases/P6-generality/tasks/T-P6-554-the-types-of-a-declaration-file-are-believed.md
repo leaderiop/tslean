@@ -12,6 +12,8 @@ depends_on: [T-P6-545]
 human_gate: null
 touches:
   - "packages/front/src/declared-types.ts"
+  - ".plan/mutation-scope.json"
+  - "vitest.config.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
