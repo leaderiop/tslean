@@ -28,6 +28,14 @@ touches:
   - "tests/suite-record.test.ts"
   - "tests/test-reuse*.test.ts"
   - "tests/compare-outputs.test.ts"
+  - "scripts/lib/marks.mjs"
+  - "scripts/lib/run-marks.mjs"
+  - "scripts/lib/live-reporter.mjs"
+  - "scripts/lib/declared-inputs.mjs"
+  - "tests/kept-results.test.ts"
+  - "tests/check-order.test.ts"
+  - "tests/test-record.test.ts"
+  - "tests/support/reuse-repository.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -64,6 +72,15 @@ Not known: whether a check on this machine has ever been green because of this.
 4. A forced run asks Lean again and compares: another answer than the kept one is said and takes its place. `off` for other reasons stays what it is.
 5. The record of Lean's part in `scripts/tsl-census.mjs` (T-P6-584) gets this from `openRecord`; its own repair does not wait for this task.
 6. The price is part of the work: a check that is ended loses the records it had taken away. State how much a daily check of main that is ended costs the next one, in processor seconds. If that is too much, take the record of a file away when the run of that file starts, not all at once.
+
+### Amended 2026-12-29 by the coordinator, after obj-O6-rev (ab8aa09ce4c03d8c2)
+This replaces "hold in memory" (1, 2) and "takes its place" (4). A mark on disk ends what is kept, at the smallest unit and just before it starts.
+1. The mark goes only after the unit was green and compared with its record, file by file.
+2. It is on disk before the first line of the file runs.
+3. It names its run. A green run that began before the mark does not clear it.
+4. Older branches know no marks, so the keys of every store change.
+5. An answer of Lean that is not given again is a wrong record: red, named, reuse off.
+6. A forced check took records of the steps beside the tests (6c712532b: 81, 88-census-generality-fresh, 89-generality-proofs, 90), because `runTests` deleted `TSL_CHECK_FRESH`. Whether a check is forced is decided once and handed on; its end says how many steps, suites and files came from records, counted where they are taken.
 
 ## Acceptance criteria
 - [ ] For each store and each of the four ends a row, red before for each "stays" of the table: the next ordinary run does not answer from the record
