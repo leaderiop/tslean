@@ -1,13 +1,27 @@
 import type { TsirType, TypeTable } from "@ts-lean/tsir"
 
-/** The type of the first object in `value` that is not known to be plain, `value` being of the type `type` and given by a counterexample, or undefined
- * when each object in it is (T-P6-647). A counterexample has only the fields of an object. An object literal makes each object of a plain type; whether a
- * class makes one with these fields is for its constructor to say, so nothing that runs on a record of them shows a fault of the program.
- * `plain`: the ids of the plain types (`plainTypes` of the front end). A type that is not there is not known.
+const NO_OBJECT: ReadonlySet<TsirType["k"]> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
+
+export type Path = readonly (string | number)[]
+
+/** An object that is not known to be plain. */
+export interface HeldObject {
+  readonly path: Path
+  /** The id of its type, a record. */
+  readonly decl: string
+  readonly value: unknown
+  /** A variant of a union of open types (`openTypes` of the front end). */
+  readonly isOpen: boolean
+}
+
+/** The outermost objects in `value` that are not known to be plain, `value` being of the type `type` and given by a counterexample (T-P6-647, T-P6-648).
+ * A counterexample has only the fields of an object. An object literal makes each object of a plain type; whether a class makes one with these fields is
+ * for its constructor to say. `unknown`: the name of the type of the first of which not even the place is known.
+ * `plain`: the ids of the plain types (`plainTypes` of the front end). A type that is not there is not known. `start`: the path of `value` itself.
  *
- * What the value holds is asked, not what its type can hold: an empty list of a class and the `null` of `C | null` have no object. In a union, and in a
- * map or a set that is not empty, the type decides. */
-export function unplainObjectIn(value: unknown, type: TsirType, types: TypeTable, plain: ReadonlySet<string>): string | undefined {
+ * What the value holds is asked, not what its type can hold: an empty list of a class and the `null` of `C | null` have no object. In a map or a set that
+ * is not empty, and in a union by `typeof` with more than one kind of object, the type decides. */
+export function objectsIn(value: unknown, type: TsirType, types: TypeTable, plain: ReadonlySet<string>, start: Path = [], open: ReadonlySet<string> = new Set()): { readonly objects: readonly HeldObject[]; readonly unknown?: string } {
   // An alias is what it names, and an enum has no object.
   const isPlain = (id: string): boolean => {
     const kind = types.decl(id)?.k
@@ -55,28 +69,46 @@ export function unplainObjectIn(value: unknown, type: TsirType, types: TypeTable
         return undefined
     }
   }
-  const within = (value: unknown, type: TsirType): string | undefined => {
+  const objects: HeldObject[] = []
+  /** The name of the type of an object that has no path. */
+  const within = (value: unknown, type: TsirType, path: Path): string | undefined => {
     if (value === null || typeof value !== "object" || ((value instanceof Map || value instanceof Set) && value.size === 0)) return undefined
-    if (type.k === "option") return within(value, type.some)
-    if ((type.k === "array" || type.k === "tuple") && Array.isArray(value)) {
-      for (const [i, item] of value.entries()) {
-        const found = within(item, type.k === "array" ? type.elem : type.elems[i]!)
-        if (found !== undefined) return found
-      }
+    if (type.k === "option") return within(value, type.some, path)
+    if ((type.k === "array" || type.k === "tuple") && Array.isArray(value)) return firstOf(value.entries(), ([i, item]) => within(item, type.k === "array" ? type.elem : type.elems[i]!, [...path, i]))
+    const decl = type.k === "ref" ? types.decl(type.decl) : undefined
+    if (type.k !== "ref" || decl === undefined) return heldBy(type, new Set())
+    const inFields = (id: string): string | undefined => {
+      const record = types.decl(id)
+      return record?.k === "record" ? firstOf(record.fields, (field) => within((value as Readonly<Record<string, unknown>>)[field.name], field.type, [...path, field.name])) : id
+    }
+    if (decl.k === "alias") return within(value, decl.target, path)
+    if (decl.k === "record") {
+      if (isPlain(type.decl)) return inFields(type.decl)
+      objects.push({ path, decl: type.decl, value, isOpen: false })
       return undefined
     }
-    if (type.k === "ref" && isPlain(type.decl)) {
-      const decl = types.decl(type.decl)
-      if (decl?.k === "alias") return within(value, decl.target)
-      if (decl?.k === "record") {
-        for (const field of decl.fields) {
-          const found = within((value as Readonly<Record<string, unknown>>)[field.name], field.type)
-          if (found !== undefined) return found
-        }
-        return undefined
-      }
+    if (decl.k === "union") {
+      const variant = decl.variants.find(({ tag }) => tag === (value as Readonly<Record<string, unknown>>)[decl.tagField])
+      if (variant === undefined) return decl.name
+      // Each variant is a member of the union: a plain union has plain variants, an open one open ones.
+      if (isPlain(type.decl) || isPlain(variant.record)) return inFields(variant.record)
+      objects.push({ path, decl: variant.record, value, isOpen: open.has(type.decl) })
+      return undefined
+    }
+    if (decl.k === "typeofUnion") {
+      const held = decl.members.filter((member) => !NO_OBJECT.has(member.k) && !(member.k === "ref" && types.decl(member.decl)?.k === "enum"))
+      if (held.length === 1) return within(value, held[0]!, path)
     }
     return heldBy(type, new Set())
   }
-  return within(value, type)
+  const unknown = within(value, type, start)
+  return { objects, ...(unknown === undefined ? {} : { unknown }) }
+}
+
+function firstOf<T>(items: Iterable<T>, ask: (item: T) => string | undefined): string | undefined {
+  for (const item of items) {
+    const found = ask(item)
+    if (found !== undefined) return found
+  }
+  return undefined
 }

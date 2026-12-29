@@ -5,27 +5,32 @@ import { describe, expect, it } from "vitest"
 import type { TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/index.ts"
 import { CheckerPanicError, type CheckerAdapter, type SymbolFact, type TypeFact } from "../src/tsapi.ts"
-import { noteMapped, plainTypes } from "../src/types/plain-types.ts"
+import { noteMapped, typesByLiteral } from "../src/types/plain-types.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /* T-P6-647: the declarations of the TSIR whose objects any caller can write. What TypeScript derives from a class keeps its private and protected
  * members, and the TSIR has a record like any other for it. */
 
-/** Per function of the program: whether the type of its first parameter is one, `null` when the TSIR has no declaration for it. */
-async function plainness(source: string, more: Readonly<Record<string, string>> = {}): Promise<Readonly<Record<string, boolean | null>>> {
+/** The types of the program by what makes their objects, and per function the id of the type of its first parameter, undefined when the TSIR has no
+ * declaration for it. */
+async function typesOf(source: string, more: Readonly<Record<string, string>> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "tslean-plain-types-"))
   try {
     writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true }, include: ["./**/*.ts"] }))
     for (const [name, text] of Object.entries({ ...more, "a.ts": source })) writeFileSync(join(dir, name), text)
-    const { program, plainTypes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir, schemaDomains: true })
-    const idOf = (type: TsirType): string | undefined => (type.k === "ref" ? type.decl : type.k === "option" ? idOf(type.some) : type.k === "array" ? idOf(type.elem) : undefined)
-    return Object.fromEntries(program.modules.flatMap((m) => m.functions).filter((f) => !f.name.includes(".")).map((f) => {
-      const id = idOf(f.params[0]!.type)
-      return [f.name, id === undefined ? null : plainTypes.has(id)]
-    }))
+    const { program, plainTypes, openTypes, classTypes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir, schemaDomains: true })
+    const declOf = (type: TsirType): string | undefined => (type.k === "ref" ? type.decl : type.k === "option" ? declOf(type.some) : type.k === "array" ? declOf(type.elem) : undefined)
+    const ids = new Map(program.modules.flatMap((m) => m.functions).filter((f) => !f.name.includes(".")).map((f) => [f.name, declOf(f.params[0]!.type)]))
+    return { plainTypes, openTypes, classTypes, names: [...ids.keys()], idOf: (name: string) => ids.get(name) }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** Per function of the program: whether the type of its first parameter is plain, `null` when the TSIR has no declaration for it. */
+async function plainness(source: string, more: Readonly<Record<string, string>> = {}): Promise<Readonly<Record<string, boolean | null>>> {
+  const { plainTypes, names, idOf } = await typesOf(source, more)
+  return Object.fromEntries(names.map((name) => [name, idOf(name) === undefined ? null : plainTypes.has(idOf(name)!)]))
 }
 
 /** `takes("f", T)`: a function whose first parameter has the type `T`. */
@@ -79,6 +84,34 @@ ${takes(plain)}`, { "b.ts": "export interface Other { readonly o: number }\n" })
   })
 })
 
+describe("the types of a class that takes an object literal too (T-P6-648)", { timeout: 120_000 }, () => {
+  it("a class with public properties only is one, and so is what is made of it; a hidden member, a method or an accessor makes it none", async () => {
+    const classes = {
+      open: "{ readonly n: number = 1; readonly m: string = \"\"; private constructor() {} static of(n: number): number { return n } }",
+      hidden: "{ readonly n: number = 1; private readonly m: number = 2 }", guarded: "{ readonly n: number = 1; protected readonly m: number = 2 }",
+      method: "{ readonly n: number = 1; f(): number { return 1 } }", accessor: "{ readonly n: number = 1; get f(): number { return 1 } }",
+    }
+    const source = Object.entries(classes).map(([name, body]) => `export class C_${name} ${body}\n`).join("")
+    const more = "export class Base { readonly n: number = 1 }\nexport class Below extends C_hidden { readonly own: number = 3 }\nexport class Under extends Base { readonly own: number = 3 }\nexport interface Of extends Base { readonly j: number }\n"
+    const types = { ...Object.fromEntries(Object.keys(classes).map((name) => [name, `C_${name}`])), below: "Below", under: "Under", of: "Of", crossing: "Base & { readonly j: number }", mixed: "C_hidden & { readonly j: number }", plain: "{ readonly n: number }" }
+    const { openTypes, plainTypes, idOf } = await typesOf(source + more + takes(types))
+    const names = Object.keys(types).filter((name) => idOf(name) !== undefined)
+    expect(names).toEqual(Object.keys(types))
+    expect(names.filter((name) => openTypes.has(idOf(name)!)).sort()).toEqual(["crossing", "of", "open", "under"])
+    expect(names.filter((name) => plainTypes.has(idOf(name)!))).toEqual(["plain"])
+  })
+
+  it("an id stands for a class when every type that has it takes an object of the class", async () => {
+    const types = { own: "C", nil: "C | null", list: "readonly C[]", alias: "Named", same: "Same", more: "More", twice: "InstanceType<typeof E>", again: "InstanceType<typeof F>", single: "InstanceType<typeof G>", plain: "{ readonly n: number }" }
+    const body = (fields: string) => `class { readonly n: number = 1; protected readonly ${fields} = 1 }`
+    const { classTypes, idOf } = await typesOf(`export class C ${CLASS}\nexport type Named = C\nexport interface Same extends C {}\nexport interface More extends C { readonly j: number }
+export const E = ${body("y")}\nexport const F = ${body("y")}\nexport const G = ${body("x")}\n${takes(types)}`)
+    expect(idOf("twice"), "one id for two classes").toBe(idOf("again"))
+    expect(Object.keys(types).filter((name) => classTypes.has(idOf(name)!))).toEqual(expect.arrayContaining(["own", "nil", "list", "alias", "single"]))
+    for (const name of ["more", "twice", "again", "plain"]) expect(classTypes.has(idOf(name)!), name).toBe(false)
+  })
+})
+
 /** The rule by itself, on types that a program that passes the type checker hardly has. */
 describe("what makes an id plain (T-P6-647)", () => {
   interface Fake { readonly facts: readonly TypeFact[]; readonly symbol?: readonly SymbolFact[]; readonly bases?: readonly Fake[]; readonly parts?: readonly Fake[]; readonly extending?: true; readonly panics?: string }
@@ -105,7 +138,7 @@ describe("what makes an id plain (T-P6-647)", () => {
       Object.assign(adapter, { [query]: (type: unknown) => { if (fake(type).panics === query) throw new CheckerPanicError(query, true); return answer(type) } })
     }
     for (const type of types) noteMapped(adapter, type as never, mapped)
-    return plainTypes(adapter).has("t:a.ts#X")
+    return typesByLiteral(adapter).plainTypes.has("t:a.ts#X")
   }
 
   it("a type that only stands for another says nothing, and by itself makes no id plain", () => {

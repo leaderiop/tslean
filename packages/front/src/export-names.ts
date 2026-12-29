@@ -1,4 +1,5 @@
-import { SyntaxKind, type Node, type SourceFile } from "./tsapi.ts"
+import { modifiersOf } from "./lower/syntax-shape.ts"
+import { certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile } from "./tsapi.ts"
 
 /** Of each module (its path), the declarations that a statement of its own exports (`export { f }`, `export { f as g }`, `export default f`), each
  * with a name under which the module has it (T-P6-643). A declaration that says `export` itself is not here (`exportNameOf`). */
@@ -33,6 +34,61 @@ export function listedExports(files: readonly SourceFile[], pathOf: (file: Sourc
         if (isTypeOnly !== true) add(propertyName ?? name!, textOf(name!))
       }
     })
+    if (names.size > 0) found.set(pathOf(file), names)
+  }
+  return found
+}
+
+/** Of each module (its path), the constructors and the static methods of its classes that code outside the class can call (T-P6-648), as `C.constructor`
+ * and `C.of`: no private and no protected one, and not the constructor of an abstract class. A class without a constructor of its own has that of its
+ * base; when nobody can say which one that is, it is not here. The TSIR has all of them alike. */
+export type CallableMembers = ReadonlyMap<string, ReadonlySet<string>>
+
+const HIDING: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PrivateKeyword, SyntaxKind.ProtectedKeyword])
+const hides = (member: Node): boolean => modifiersOf(member).some(({ kind }) => HIDING.has(kind))
+const isClass = (node: Node | undefined): node is Node => node !== undefined && (node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression)
+
+interface ClassView {
+  readonly name?: Node
+  readonly members: readonly Node[]
+  readonly heritageClauses?: readonly { readonly token: SyntaxKind; readonly types: readonly { readonly expression: Node }[] }[]
+}
+
+function isConstructible(adapter: CheckerAdapter, node: Node, seen: ReadonlySet<Node> = new Set()): boolean {
+  const { members, heritageClauses = [] } = node as unknown as ClassView
+  const own = members.filter(({ kind }) => kind === SyntaxKind.Constructor)
+  if (own.length > 0) return !own.some(hides)
+  const base = heritageClauses.find(({ token }) => token === SyntaxKind.ExtendsKeyword)?.types[0]?.expression
+  if (base === undefined) return true
+  const symbol = certain(() => adapter.symbolAt(base))
+  const declared = symbol === undefined ? undefined : certain(() => adapter.primaryDeclaration(adapter.canonicalSymbol(symbol)))
+  return isClass(declared) && !seen.has(declared) && isConstructible(adapter, declared, new Set([...seen, declared]))
+}
+
+/** The classes that a statement of a module declares, with their names: `class C {}` and `const C = class {}`. */
+function classesOf(statement: Node): readonly (readonly [Node, Node])[] {
+  const { name } = statement as unknown as ClassView
+  if (isClass(statement)) return name === undefined ? [] : [[name, statement]]
+  const { declarationList } = statement as unknown as { readonly declarationList?: { readonly declarations: readonly (Node & { readonly name: Node; readonly initializer?: Node })[] } }
+  return (declarationList?.declarations ?? []).flatMap(({ name, initializer }) => (name.kind === SyntaxKind.Identifier && isClass(initializer) ? [[name, initializer] as const] : []))
+}
+
+export function callableMembers(adapter: CheckerAdapter, files: readonly SourceFile[], pathOf: (file: SourceFile) => string): CallableMembers {
+  const found = new Map<string, ReadonlySet<string>>()
+  for (const file of files) {
+    const names = new Set<string>()
+    const add = (name: Node, node: Node): void => {
+      try {
+        if (!modifiersOf(node).some(({ kind }) => kind === SyntaxKind.AbstractKeyword) && isConstructible(adapter, node)) names.add(`${textOf(name)}.constructor`)
+      } catch {
+        // The checker does not say which class the base is.
+      }
+      for (const member of (node as unknown as ClassView).members) {
+        const key = viewOf(member).name
+        if (key?.kind === SyntaxKind.Identifier && modifiersOf(member).some(({ kind }) => kind === SyntaxKind.StaticKeyword) && !hides(member)) names.add(`${textOf(name)}.${textOf(key)}`)
+      }
+    }
+    ;(file as unknown as Node).forEachChild((statement) => { for (const [name, node] of classesOf(statement)) add(name, node) })
     if (names.size > 0) found.set(pathOf(file), names)
   }
   return found

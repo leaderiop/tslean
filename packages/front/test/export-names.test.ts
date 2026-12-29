@@ -44,3 +44,27 @@ describe("the names that a module gives to its declarations (T-P6-643)", () => {
     expect(names).toEqual({ ...of("C", true, "default"), ...of("D", null, "D"), ...of("E", null, "E") })
   })
 })
+
+describe("the members of a class that other code can call (T-P6-648)", () => {
+  it("neither private nor protected ones, nor the constructor of an abstract class or one that a class has from a base that hides it", async () => {
+    const { callableMembers } = await extracted({
+      "base.ts": "export class Far { protected constructor() {} }\nexport class Near { readonly n: number = 1 }\n",
+      "a.ts": `import { Far, Near } from "./base.ts"
+export class Open { constructor(n: number) { void n } static of(): Open { return new Open(1) } kept(): number { return 1 } }
+export class Shut { private constructor() {} static of(): Shut { return new Shut() } private static no(): Shut { return new Shut() } protected static nor(): Shut { return new Shut() } }
+export abstract class Bare { readonly n: number = 1; static of(): number { return 1 } }
+export class FromFar extends Far {}
+export class OwnFar extends Far { constructor() { super() } }
+export class FromNear extends Near {}
+export class FromFrom extends FromFar {}
+export class FromAny extends (Near as typeof Near) {}
+export const Named = class { static of(): number { return 1 } }, Hidden = class { private constructor() {} }, other = 1
+`,
+      "none.ts": "export const n = 1\n",
+    })
+    expect(Object.fromEntries([...callableMembers].map(([module, names]) => [module, [...names].sort()]))).toEqual({
+      "a.ts": ["Bare.of", "FromNear.constructor", "Named.constructor", "Named.of", "Open.constructor", "Open.of", "OwnFar.constructor", "Shut.of"],
+      "base.ts": ["Near.constructor"],
+    })
+  })
+})

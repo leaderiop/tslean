@@ -428,23 +428,42 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   none of its methods, and it may be one that no constructor makes. A static
   method whose first parameter is named `self` and has the type of its class
   looks the same in the TSIR and is treated the same. Then nothing runs.
-- **An input that holds an object that is not plain (T-P6-647).** The model
-  gives the fields of an object, for a parameter and inside a record, a list or
-  a union. A caller can write such an object only if its type is plain: declared
-  by an interface or an object type, with no class in it or among its bases.
-  Whether a class makes an object with these fields is not known
-  (`if (n < 1) throw …`). So the input is run only if each object in it, at
-  every depth, is of a type that the front end has seen to be plain. A class,
-  a class expression, `InstanceType<typeof C>`, `C & { … }`, an interface that
-  extends one of them and any type of which nothing is known are not. Then
-  nothing runs and nothing is confirmed: the row is `unconfirmed`, with the name
-  of the parameter and of the type. What counts is the value: `[]` for a list of
-  a class and `null` for `C | null` are run, and further models are asked for,
-  after an exact one too. In a union by a tag or by `typeof`, and in a map or a
-  set that is not empty, the type decides. A type of the TSIR that stands for a
-  class and for an object type with the same fields is not plain. Limit: a real
-  fault is not confirmed either, also where the function does not read the
-  object. T-P6-648 looks for the call of the constructor.
+- **An input that holds an object that is not plain (T-P6-647, T-P6-648).** The
+  model gives the fields of an object, for a parameter and inside a record, a
+  list or a union. An object literal makes it if its type is plain: declared by
+  an interface or an object type, with no class in it or among its bases. For
+  any other object, the outermost first, a caller must be shown who has it:
+  1. A call that makes it: the constructor of its class, else a static method
+     whose result is the class, when code outside the class can call it (not
+     private, not protected, not of an abstract class, exported) and its objects
+     can be wherever the TSIR has the type: two class expressions with the same
+     fields have one id there. The arguments
+     that are tried are the fields of the model, the field with the name of the
+     parameter first, then `0`, `1`, `""`, `false`, `true`, `[]` and, for an
+     optional parameter, nothing; at most 256 calls per member. An argument that
+     is such an object itself is made by the same rule, up to four deep. The
+     calls run in Node, and the object must have the fields of the model.
+     The function then runs, in a new process state, on what the same call makes.
+  2. An object literal, if the class has public properties and nothing else: no
+     private, protected or `#` member, no method and no accessor. TypeScript
+     takes one for the class.
+  3. The nearest object that a call of 1 makes, the one with the most fields of
+     the model. The model says nothing about a field that it does not need, and
+     the constructor sets it. The input that runs, is judged and is shown is
+     then the one with that object. It counts only if it confirms and the
+     `requires` take it.
+
+  The row of such an input has `made`: per object its place (`at`, as `r.v`),
+  the `call` as JavaScript with the module of each class in it (`from`), or
+  `literal` with the name of the class. The line on stdout says the same.
+  When none of the three gives the object, nothing is confirmed: the row is
+  `unconfirmed` with the name of the parameter and of the type, and further
+  models are asked for, after an exact one too. What counts is the value: `[]`
+  for a list of a class and `null` for `C | null` hold no object. Limits, where
+  a real fault stays unconfirmed: a constructor that computes its fields; an
+  object in a map or a set; a member of a union by a tag that is itself a class
+  with a hidden member; what TypeScript derives from such a class
+  (`C & { … }`, an interface that extends it).
 - **Node runs the declaration that is judged (T-P6-643).** Its name is not
   enough: with `export { g as f }` or `export * from` another module, the
   export `f` is another function than the `f` of the module. A declaration

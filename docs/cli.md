@@ -288,6 +288,13 @@ written gives exit 1 and a line on stderr; the findings are printed all the same
 The report is `smt-analyze/4` (no timestamps; byte-identical across runs):
 
 - `modules`: `[{path, tsirHash}]`, one per analyzed module, sorted by path.
+- On a row whose input holds an object of a class, after `input` and
+  `defaulted`: `made`, `[{at, call, from}]` or `[{at, literal}]`. `at` is the
+  place of the object (`y`, `r.v`), `call` the JavaScript that makes it (`new
+  V(3)`, `V.of(3)`) and `from` the module of each class in it. `literal` names
+  a class with public properties only: no call was found, and the input holds
+  an object literal, which TypeScript takes for that class. An object that no
+  call gives is not run, and the row is unconfirmed.
 - On every REFUTED or unconfirmed row, after the existing `result`:
   - `lean`: `{k: "agree"}`, `{k: "diverge", kind, ts, lean}`,
     `{k: "outside", reason}`, `{k: "harness", detail}` or

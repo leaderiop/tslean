@@ -15,7 +15,7 @@ import { resolve } from "node:path"
 import { bindInputs, withResult, withoutResult } from "./bindings.ts"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
 import { canonicalSymbol, recordCtorSymbol, sameSymbol } from "./names.ts"
-import type { LeanReplay, ReplayFault, ReplayFinding, ReplayRun, ReplayTarget, TsReplay } from "./replay-target.ts"
+import type { LeanReplay, MadeInput, ReplayFault, ReplayFinding, ReplayRun, ReplayTarget, TsReplay } from "./replay-target.ts"
 import { solveBlocked } from "./solve.ts"
 
 /** A Z3 model could not be turned into real TypeScript inputs. This is an
@@ -682,6 +682,8 @@ export interface ReplayEvidence {
   readonly absent?: true
   /** The input holds a value that the program may not be able to make (`TsReplay` `unmade`): nothing ran, and another input may. */
   readonly unmade?: true
+  /** How a caller gets the objects of classes in `args` (`ReplayRun.made`). */
+  readonly made?: readonly MadeInput[]
   /** Why a counterexample is unconfirmed, or what confirmed it. */
   readonly reason?: string
   /** Block-and-re-solve rounds run after the first model did not confirm
@@ -867,7 +869,7 @@ const capFaults = (faults: readonly ReplayFault[]): readonly ReplayFault[] => (f
  * of the Decision 7 table (the Lean side never changes `confirmed`, it only adds a finding) and the runner
  * faults, one per message (an attempt that leaks the same rejection twice names it once). What the target could not decide about the faults (`ReplayRun.undecided`) is a harness finding: it says
  * nothing about the module. */
-function attemptExtras(args: readonly unknown[], result: ReplayRun): Pick<ReplayEvidence, "lean" | "request" | "findings" | "faults"> {
+function attemptExtras(args: readonly unknown[], result: ReplayRun): Pick<ReplayEvidence, "lean" | "request" | "findings" | "faults" | "made"> {
   const { lean } = result
   const findings: ReplayFinding[] = []
   // One rule (T-RUN-03 review F3): the Lean side of an attempt is `diverge` exactly when the attempt carries a
@@ -887,7 +889,7 @@ function attemptExtras(args: readonly unknown[], result: ReplayRun): Pick<Replay
     faults.push({ message: fault.message, afterCall: fault.afterCall })
     findings.push({ k: "fault", args, message: fault.message, afterCall: fault.afterCall })
   }
-  return { lean, request: result.request, findings, faults }
+  return { lean, request: result.request, findings, faults, ...(result.made === undefined ? {} : { made: result.made }) }
 }
 
 /** The class of models that decode to the same replay inputs as `model`,
@@ -954,21 +956,35 @@ async function replayOnce(
   }
   const { args } = inputs
   const recorded = { defaulted: inputs.defaulted, fractions: inputs.fractions }
-  const bindings = bindInputs(fn, args)
   // A counterexample is evidence only for inputs the requires admit.
-  try {
-    for (const requires of fn.specs?.requires ?? []) {
-      if (!evalEnsures(requires, bindings)) {
-        return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, "the decoded inputs violate the requires under real JavaScript"), args, ...recorded } }
-      }
-    }
-  } catch (error) {
-    return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, error instanceof Error ? error.message : String(error)), args, ...recorded } }
-  }
+  const refused = refusedBy(fn, args)
+  if (refused !== undefined) return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, refused), args, ...recorded } }
 
   // One attempt, one call, both sides (D-06 Decision 6). Whether the module's
   // state carries over between attempts is the target's business (production: it never does).
   const ran = await target.replay({ module: tsir, fn, modulePath: resolve(modulePath), args })
+  if (ran.near === undefined) return judged(cex, fn, query, args, recorded, ran)
+  // The input that ran is another one than the model's. It is a counterexample of its own, or says nothing (T-P6-648).
+  const near = refusedBy(fn, ran.near.args) === undefined ? judged(cex, fn, query, ran.near.args, recorded, ran) : undefined
+  if (near?.kind === "confirmed") return near
+  const { findings, faults } = attemptExtras(ran.near.args, ran)
+  const { reason } = ran.near
+  return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, reason), args, ...recorded, lean: ran.lean.k === "skipped" ? ran.lean : { k: "skipped", reason: `not replayed: ${reason}` }, findings, faults, reason: `not replayed: ${reason}`, unmade: true } }
+}
+
+/** Why the inputs are none that the requires of `fn` admit, under real JavaScript; undefined when they are. */
+function refusedBy(fn: TsirFunction, args: readonly unknown[]): string | undefined {
+  const bindings = bindInputs(fn, args)
+  try {
+    return (fn.specs?.requires ?? []).every((requires) => evalEnsures(requires, bindings)) ? undefined : "the decoded inputs violate the requires under real JavaScript"
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
+/** What the run on `args` says about the query. */
+function judged(cex: ReplayCounterexample, fn: TsirFunction, query: "spec" | "no-fail", args: readonly unknown[], recorded: Pick<ReplayEvidence, "defaulted" | "fractions">, ran: ReplayRun): Attempt {
+  const bindings = bindInputs(fn, args)
   const run: TsReplay = ran.ts
   const extras = attemptExtras(args, ran)
   if (run.k === "unmade") return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "failed", detail: run.reason }, confirmed: false, reason: `not replayed: ${run.reason}`, unmade: true } }

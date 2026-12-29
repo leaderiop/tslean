@@ -76,6 +76,31 @@ export interface MadeObject {
   readonly filled?: readonly string[]
 }
 
+/** A call that makes an object (T-P6-648): `C.constructor` (`new C`) or a static method `C.of`, of the module at `moduleUrl`. */
+export interface ObjectCall {
+  readonly moduleUrl: string
+  readonly exportName: string
+  readonly args: readonly unknown[]
+  /** As in `TsCall`. */
+  readonly rest?: boolean
+  /** The arguments that are such objects themselves, or hold some. */
+  readonly objects?: readonly ObjectAt[]
+}
+
+/** What `TsRunner.find` found: the number of the call, the fields of its object, and whether they are the ones that were asked for. */
+export interface FoundCall {
+  readonly at: number
+  readonly value: unknown
+  readonly exact: boolean
+}
+
+/** The object in the place `path` of a list of arguments (first the number of the argument) is the one that `call` makes. The record that stands
+ * there says which fields it must have; with others nothing is called (`unmade`). */
+export interface ObjectAt {
+  readonly path: readonly (string | number)[]
+  readonly call: ObjectCall
+}
+
 /** A parameter that is a function (T-P6-610): the argument is the answers that the oracle reads too (`OracleCallback` of `@ts-lean/translate`), and
  * the worker calls the export with a function that gives them. The reply has the answers. */
 export interface TsCallback {
@@ -100,6 +125,7 @@ export interface TsCall {
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
   readonly rest?: boolean
   readonly made?: MadeObject
+  readonly objects?: readonly ObjectAt[]
   readonly callbacks?: readonly TsCallback[]
   /** What a function that is handed in does besides its answer: it writes an object that it is given, or its answer depends on arguments that
    * its type does not show. */
@@ -141,7 +167,7 @@ export type TsOutcome =
   /** The engine's own call-stack limit: not ECMAScript semantics. */
   | ({ readonly k: "stack" } & ClockFact)
   | { readonly k: "timeout"; readonly ms: number }
-  | { readonly k: "runner"; readonly cause: "load" | "load-timeout" | "not-callable" | "uncloneable" | "died" | "starved" | "unstoppable"; readonly message: string }
+  | { readonly k: "runner"; readonly cause: "load" | "load-timeout" | "not-callable" | "uncloneable" | "unmade" | "died" | "starved" | "unstoppable"; readonly message: string }
 
 export interface TsRunnerOptions {
   /** Per-call budget: the time the call is given once it is at the head of the queue (time the machine withholds from the worker is not counted). */
@@ -188,6 +214,9 @@ export interface TsFault {
 export interface TsRunner {
   /** One outcome per call, in order. Never rejects, never throws; resolves within loadTimeoutMs + n·(timeoutMs + patienceMs), settles aside. */
   run(calls: readonly TsCall[]): Promise<TsOutcome[]>
+  /** The first of `calls` that makes an object with the fields of the record `want`, else the first of those that give the most of these fields. Undefined
+   * when none makes an object, or when they take longer than the budget of a call. They run one after the other in one worker. Never rejects. */
+  find(calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | undefined>
   /** Workers replaced after a fault (a timeout, a death). */
   readonly restarts: number
   /** Run Effect exports (`effect.ts`): one outcome per call, in order, in the same queue as `run`. Total like `run`. */
@@ -656,6 +685,56 @@ const filledOf = (C, keys, record) => {
   for (const key of keys) if (hasOwn(record, key)) Object.defineProperty(object, key, { value: record[key], writable: true, enumerable: true, configurable: true })
   return object
 }
+// Whether \`value\` has the content of \`want\`, a value that was copied into this worker: the same keys with the same values, to the end of \`want\`. A key
+// with \`undefined\` counts as one that is not there. The prototype is not looked at: a class made one of them.
+const isLike = (value, want) => {
+  if (Object.is(value, want)) return true
+  if (value === null || want === null || typeof value !== "object" || typeof want !== "object") return false
+  if (Array.isArray(value) !== Array.isArray(want) || (Array.isArray(want) && value.length !== want.length)) return false
+  for (const Kind of [Map, Set]) {
+    if (value instanceof Kind !== want instanceof Kind) return false
+    if (want instanceof Kind) return value.size === want.size && isLike([...value], [...want])
+  }
+  return [...new Set([...Object.keys(value), ...Object.keys(want)])].every((key) => isLike(value[key], want[key]))
+}
+class Unmade extends Error {}
+// The instances of classes in an object that a call made: what the clone drops of them is known.
+const noteInstances = (value, ours) => {
+  if (value === null || typeof value !== "object" || ours.has(value)) return
+  ours.add(value)
+  for (const part of value instanceof Map ? [...value].flat() : value instanceof Set ? value : Object.values(value)) noteInstances(part, ours)
+}
+const objectOf = async (call, ours) => {
+  const args = [...call.args]
+  await makeObjects(args, call.objects ?? [], ours)
+  const target = exportOf(await import(call.moduleUrl), { exportName: call.exportName })
+  if (typeof target !== "function") throw new Unmade(call.exportName + " is not a function")
+  const object = target(...(call.rest === true ? spreadLast(args) : args))
+  noteInstances(object, ours)
+  return object
+}
+const makeObjects = async (args, objects, ours) => {
+  for (const { path, call } of objects) {
+    const holder = path.slice(0, -1).reduce((at, key) => at[key], args)
+    const key = path[path.length - 1]
+    const object = await objectOf(call, ours)
+    if (!isLike(object, holder[key])) throw new Unmade(call.exportName + " gave another object")
+    holder[key] = object
+  }
+}
+const findCall = async ({ calls, want }) => {
+  let best
+  for (const [at, call] of calls.entries()) {
+    try {
+      const value = structuredClone(await objectOf(call, new Set()))
+      if (value === null || typeof value !== "object") continue
+      if (isLike(value, want)) return { at, value, exact: true }
+      const same = Object.keys(want).filter((key) => isLike(value[key], want[key])).length
+      if (best === undefined || same > best.same) best = { at, value, exact: false, same }
+    } catch {}
+  }
+  return best
+}
 // What a call calls: an export, or a member of an exported class (T-P6-610). Undefined for a member that is not there, or that needs an object and has none.
 // \`watch\` is given the object of a member before the member runs.
 function exportOf(mod, call, watch) {
@@ -704,13 +783,15 @@ async function drain() {
   while (queue.length > 0) {
     const call = queue.shift()
     // Before the phase: the host reads it for a call that has begun. Only an async call can be interrupted by a timer that was left behind.
-    if (call.async || call.services !== undefined) store(workerData.ledger, ${LEDGER.before}, toBig(max(pending(), heldSince === null ? 0 : 1)))
+    if (call.async || call.services !== undefined || call.objects !== undefined || call.kind === "find") store(workerData.ledger, ${LEDGER.before}, toBig(max(pending(), heldSince === null ? 0 : 1)))
     beginPhase(call.phase)
     let reply
     if (loadError !== null) {
       reply = { id: call.id, runner: "load", message: loadError }
     } else if (call.kind === "settle") {
       reply = { id: call.id, ok: true, value: undefined, args: [], erased: [] }
+    } else if (call.kind === "find") {
+      reply = { id: call.id, ok: true, value: await during(call.id, () => findCall(call)), args: [], erased: [] }
     } else if (call.services !== undefined) {
       try {
         reply = { id: call.id, ...(await during(call.id, () => effectCall(mod, call))) }
@@ -723,7 +804,11 @@ async function drain() {
       const got = []
       const erased = []
       let object, before
+      const ours = new Set()
+      let isMade = call.objects === undefined
       try {
+        if (!isMade) await during(call.id, () => makeObjects(call.args, call.objects, ours))
+        isMade = true
         try {
           const target = exportOf(mod, call, (made) => { before = pictureOf(made); return object = made })
           if (call.kind === "constant") outcome = { ok: true, value: target }
@@ -743,12 +828,12 @@ async function drain() {
         if (call.drops === true && outcome.ok === true && outcome.value !== undefined) outcome = { ...outcome, value: undefined, dropped: true }
         const written = before === undefined ? undefined : changedAt(before, pictureOf(object))
         if (written !== undefined) erased.push({ path: "$self", what: "written", detail: written })
-        if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased)
-        call.args.forEach((a, i) => walk(a, "$arg" + i, erased))
+        if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased, (v) => ours.has(v))
+        call.args.forEach((a, i) => walk(a, "$arg" + i, erased, (v) => ours.has(v)))
         reply = { id: call.id, ...outcome, args: call.args, erased, ...(got.length === 0 ? {} : { got }) }
       } catch (hostile) {
         // A value whose traps or getters throw (a Proxy, an Error with a throwing name): it cannot be described, so it cannot be carried. The worker, and its module state, survive.
-        reply = isStackOverflow(hostile) ? { id: call.id, stack: true } : { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
+        reply = !isMade ? { id: call.id, runner: "unmade", message: describe(hostile) } : isStackOverflow(hostile) ? { id: call.id, stack: true } : { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
       }
     }
     // One macrotask before the end of the call: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before it, so the position of the fault among the replies does not depend on thread scheduling.
@@ -822,7 +907,7 @@ interface WorkerReply {
   readonly maybeEs?: readonly string[]
   /** The call that was sent could not be read: its arguments are too deep. */
   readonly unread?: boolean
-  readonly runner?: "load" | "not-callable" | "uncloneable" | "not-effect" | "async-effect" | "effect-runtime"
+  readonly runner?: "load" | "not-callable" | "uncloneable" | "unmade" | "not-effect" | "async-effect" | "effect-runtime"
   readonly message?: string
   readonly stack?: boolean
   readonly error?: JsErrorInfo
@@ -853,12 +938,20 @@ interface SettleCall {
   readonly timeoutMs: number
 }
 
+/** `TsRunner.find`. */
+interface FindCall {
+  readonly kind: "find"
+  readonly calls: readonly ObjectCall[]
+  readonly want: unknown
+  readonly timeoutMs?: undefined
+}
+
 /** What a queued call settles to: a `run` call never yields an `EffectOutcome`'s `exit` or Effect causes, and a `runEffect` call never a `returned`. */
 type AnyOutcome = TsOutcome | EffectOutcome
 
 interface QueuedCall {
   readonly id: number
-  readonly call: TsCall | EffectCall | SettleCall
+  readonly call: TsCall | EffectCall | FindCall | SettleCall
   readonly done: (r: AnyOutcome) => void
 }
 
@@ -880,7 +973,7 @@ interface CpuReading {
 const budgetOf = (budget: number | (() => number)): number => (typeof budget === "function" ? budget() : budget)
 
 /** Whether other code of the module can run between the start of the call and its end. */
-const canBeInterrupted = (call: QueuedCall["call"]): boolean => "services" in call || ("async" in call && call.async)
+const canBeInterrupted = (call: QueuedCall["call"]): boolean => "services" in call || ("async" in call && call.async) || "objects" in call || ("kind" in call && call.kind === "find")
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
@@ -1358,7 +1451,12 @@ class Runner implements TsRunner {
     return this.enqueue(calls) as Promise<EffectOutcome[]>
   }
 
-  private enqueue(calls: readonly (TsCall | EffectCall)[]): Promise<AnyOutcome[]> {
+  async find(calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | undefined> {
+    const [found] = await this.enqueue([{ kind: "find", calls, want }])
+    return found?.k === "returned" ? (found.value as FoundCall | undefined) : undefined
+  }
+
+  private enqueue(calls: readonly (TsCall | EffectCall | FindCall)[]): Promise<AnyOutcome[]> {
     try {
       if (calls.length === 0) return Promise.resolve([])
       if (this.closed) return Promise.resolve(calls.map((): AnyOutcome => ({ k: "runner", cause: "died", message: "the runner was closed" })))

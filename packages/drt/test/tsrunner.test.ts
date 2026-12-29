@@ -2,11 +2,12 @@ import * as nodeFs from "node:fs"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { Worker } from "node:worker_threads"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { DEFAULT_LOAD_TIMEOUT_MS, DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "../src/tsrunner.ts"
-import type { TsCall, TsOutcome, TsRunnerOptions } from "../src/tsrunner.ts"
+import type { ObjectAt, ObjectCall, TsCall, TsOutcome, TsRunnerOptions } from "../src/tsrunner.ts"
 import { FIXTURES } from "./tsrunner.fixtures.ts"
 import { measuredStretch, stretchOf } from "./support/stretch.ts"
 
@@ -1349,5 +1350,56 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
       expect(values(await settling.run([call("parkedT", 3000)]))).toEqual([7])
       expect(settling.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 40 ms while the runner waited for it after a call returned", afterCall: -1, call: 0 }])
     })
+  })
+})
+
+describe("objects that a call makes (T-P6-648)", () => {
+  const CLASSES = fixturePath("classes.ts")
+  const make = (exportName: string, ...args: readonly unknown[]): ObjectCall => ({ moduleUrl: pathToFileURL(CLASSES).href, exportName, args })
+  const run = async (exportName: string, args: readonly unknown[], objects: readonly ObjectAt[]): Promise<TsOutcome> => (await runOnce(CLASSES, [{ ...call(exportName, ...args), objects }]))[0]!
+  const find = async (calls: readonly ObjectCall[], want: unknown, options: Partial<TsRunnerOptions> = {}) => {
+    const runner = openTsRunner(CLASSES, { timeoutMs: HANG_BOUND_MS, isolation: "per-call", ...options })
+    opened.push(runner)
+    return runner.find(calls, want)
+  }
+
+  it("the export gets the object itself, at every place, and what the clone drops of it is no fact", async () => {
+    const at = (path: ObjectAt["path"], ...args: readonly unknown[]): ObjectAt => ({ path, call: make("Kept.constructor", ...args) })
+    expect(await run("sort", [{ n: 2, kept: 7 }], [at([0], 2)])).toMatchObject({ k: "returned", value: "Kept 9", argsAfter: [{ n: 2, kept: 7 }], erased: [] })
+    expect(await run("sortIn", [0, { list: [null, { n: 3, kept: 7 }] }], [at([1, "list", 1], 3)])).toMatchObject({ k: "returned", value: "Kept 10", erased: [] })
+    expect(await run("same", [{ n: 2, kept: 7 }], [at([0], 2)])).toMatchObject({ k: "returned", value: { n: 2, kept: 7 }, erased: [] })
+    // An object that the function makes stays one.
+    expect(await run("other", [{ n: 2, kept: 7 }], [at([0], 2)])).toMatchObject({ k: "returned", erased: [{ path: "$", what: "instance" }] })
+  })
+
+  it("a static method, a list of rest arguments, and an object in the arguments of the call", async () => {
+    const inner: ObjectAt = { path: [0], call: make("Kept.of", 4) }
+    const outer = { ...make("Holder.constructor", { n: 4, kept: 7 }, [1, 2]), rest: true, objects: [inner] }
+    expect(await run("held", [{ inner: { n: 4, kept: 7 }, more: [1, 2] }], [{ path: [0], call: outer }])).toMatchObject({ k: "returned", value: "Kept 11 2", erased: [] })
+  })
+
+  it("nothing runs when the call throws, is not there or gives another object", async () => {
+    const said = [[make("Kept.constructor", -1), "low"], [make("Kept.constructor", 3), "Kept.constructor gave another object"], [make("Kept.nothing"), "Kept.nothing is not a function"]] as const
+    for (const [made, message] of said) expect(await run("marks", [{ n: 2, kept: 7 }], [{ path: [0], call: made }])).toEqual({ k: "runner", cause: "unmade", message })
+    expect(await run("sort", [{ n: 2, kept: 8 }], [{ path: [0], call: make("Kept.constructor", 2) }])).toMatchObject({ cause: "unmade" })
+  })
+
+  it("`find` gives the first call with all the fields, else the first with the most of them, else nothing", async () => {
+    const calls = [make("Kept.constructor", -1), make("Kept.constructor", 1), make("Kept.constructor", 2), make("Kept.of", 2)]
+    expect(await find(calls, { n: 2, kept: 7 })).toMatchObject({ at: 2, exact: true, value: { n: 2, kept: 7 } })
+    expect(await find(calls, { n: 2, kept: 0 })).toMatchObject({ at: 2, exact: false, value: { n: 2, kept: 7 } })
+    expect(await find(calls, { n: 9, kept: 0 })).toMatchObject({ at: 1, exact: false })
+    expect(await find([make("Kept.constructor", -1), make("sort", { n: 1, kept: 1 })], { n: 2, kept: 7 })).toBeUndefined()
+    expect(await find([], {})).toBeUndefined()
+    expect(await find([make("forever")], {}, { timeoutMs: scaled(100) })).toBeUndefined()
+  })
+
+  it("fields are compared to their end, and an absent one is one that is `undefined`", async () => {
+    const same: readonly (readonly [unknown, unknown, boolean])[] = [
+      [{ a: undefined }, {}, true], [{}, { a: undefined }, true], [{ a: 1 }, {}, false], [{}, { a: 1 }, false], [{ a: null }, {}, false], [{ a: -0 }, { a: 0 }, false], [{ a: Number.NaN }, { a: Number.NaN }, true],
+      [{ a: [1, [2]] }, { a: [1, [2]] }, true], [{ a: [1, undefined] }, { a: [1] }, false], [{ a: [1] }, { a: { 0: 1 } }, false], [{ a: { b: { c: 1 } } }, { a: { b: { c: 2 } } }, false],
+      [{ a: new Map([["k", { v: 1 }]]) }, { a: new Map([["k", { v: 1 }]]) }, true], [{ a: new Map([["k", 1]]) }, { a: new Map([["k", 2]]) }, false], [{ a: new Map() }, { a: new Set() }, false], [{ a: new Set([1]) }, { a: new Set([1, 2]) }, false], [{ a: new Set() }, { a: {} }, false],
+    ]
+    for (const [value, want, exact] of same) expect((await find([make("Any.constructor", value)], want))?.exact, `${JSON.stringify(value)} ${JSON.stringify(want)}`).toBe(exact)
   })
 })

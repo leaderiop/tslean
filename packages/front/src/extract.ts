@@ -32,8 +32,8 @@ import { callbackArguments } from "./callback-arguments.ts"
 import { externalReadRefusals, functionInputAssumptions, functionSources } from "./external-reads.ts"
 import { fileKinds } from "./lower/file-kind.ts"
 import { projectCode } from "./lower/project-code.ts"
-import { listedExports, type ListedExports } from "./export-names.ts"
-import { plainTypes } from "./types/plain-types.ts"
+import { callableMembers, listedExports, type CallableMembers, type ListedExports } from "./export-names.ts"
+import { typesByLiteral, type TypesByLiteral } from "./types/plain-types.ts"
 import { foreignWriteAssumptions } from "./foreign-writes.ts"
 import { keyedReadAssumptions } from "./keyed-reads.ts"
 import type { KeyedReads } from "./lower/module-init.ts"
@@ -452,9 +452,9 @@ export async function extractTypeValid(tsconfigPath: string, options: FrontExtra
   return noted("extractTypeValid", tsconfigPath, options, (observe) => extractValid(tsconfigPath, options, observe))
 }
 
-interface WithSchemaDomains {
+interface WithSchemaDomains extends TypesByLiteral {
   readonly listedExports: ListedExports
-  readonly plainTypes: ReadonlySet<string>
+  readonly callableMembers: CallableMembers
   readonly schemaDomains: readonly SchemaInputDomain[]
   /** The files of the program that TypeScript does not take for ES modules, or not surely (EL-COMP-005 §2.1), sorted (T-P6-626). Absent: none. */
   readonly notEs?: readonly string[]
@@ -463,28 +463,31 @@ interface WithSchemaDomains {
 async function extractValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }, observe: (project: LoadedProject) => void): Promise<ExtractResult & Partial<WithSchemaDomains>> {
   let schemaDomains: readonly SchemaInputDomain[] = []
   let listed: ListedExports = new Map()
-  let plain: ReadonlySet<string> = new Set()
+  let callable: CallableMembers = new Map()
+  let byLiteral: TypesByLiteral = { plainTypes: new Set(), openTypes: new Set(), classTypes: new Set() }
   let notEs: readonly string[] = []
   const result = await extract(tsconfigPath, {
     ...options,
     onLoaded: (project) => {
       observe(project)
       assertTypeValid(project)
-      // The recognizer reads syntax only.
+      // The recognizer and the list of the exports read syntax only.
       if (options.schemaDomains === true) {
         schemaDomains = schemaInputDomains(project.sourceFiles, options.repoRoot)
+        const pathOf = (file: LoadedProject["sourceFiles"][number]): string => relPathOf(options.repoRoot, file.fileName)
         const kindOf = fileKinds(project.program.getCompilerOptions().module)
-        notEs = projectCode(project.sourceFiles).filter((file) => kindOf(file) !== "es").map((file) => relPathOf(options.repoRoot, file.fileName)).sort()
-        listed = listedExports(project.sourceFiles, (file) => relPathOf(options.repoRoot, file.fileName))
+        notEs = projectCode(project.sourceFiles).filter((file) => kindOf(file) !== "es").map((file) => pathOf(file)).sort()
+        listed = listedExports(project.sourceFiles, pathOf)
+        callable = callableMembers(project.adapter, project.sourceFiles, pathOf)
       }
       options.onLoaded?.(project)
     },
-  }, options.schemaDomains === true ? (project) => { plain = plainTypes(project.adapter) } : undefined)
+  }, options.schemaDomains === true ? (project) => { byLiteral = typesByLiteral(project.adapter) } : undefined)
   // A project the loader could not open (a source file or the tsconfig outside the root, TSL-E005; an unopened
   // project, TSL-E003) comes back as a program with no modules and the located refusal.
   const refusals = loaderRefusals(result)
   if (refusals.length > 0) throw new ProjectErrors(refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
-  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, plainTypes: plain, ...(notEs.length === 0 ? {} : { notEs }) } : result
+  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, callableMembers: callable, ...byLiteral, ...(notEs.length === 0 ? {} : { notEs }) } : result
 }
 
 /** The `any` walk of every module of the program (by module path). */

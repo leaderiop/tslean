@@ -36,7 +36,7 @@ export interface ReplayRequest {
  *  - `absent` never confirms: the program has no function to call under this name, so nothing ran and nothing went
  *    wrong (T-P6-628). No other input is tried;
  *  - `unmade` never confirms: the input holds a value that the program may not be able to make, so nothing ran
- *    (T-P6-647). Other inputs are tried, after an exact model too;
+ *    (T-P6-647); a value that a call makes, or a literal, runs (T-P6-648, `ReplayRun.made`). Other inputs are tried, after an exact model too;
  *  - `timeout` never confirms either: the call did not finish within its budget (reported apart from `failed`
  *    so a consumer can tell them without parsing prose, spec 010 §7 `replayStatus`).
  */
@@ -64,11 +64,26 @@ export interface ReplayFault {
   readonly afterCall: number
 }
 
+/** An object of a class in the input of a replay, at `at` (`y`, `r.v`), and how a caller gets it (T-P6-648). */
+export interface MadeInput {
+  readonly at: string
+  /** The call that made it, as JavaScript, and the module of each class that the call names. */
+  readonly call?: string
+  readonly from?: Readonly<Record<string, string>>
+  /** No call was found: it was written as an object literal, which TypeScript takes for this type. */
+  readonly literal?: string
+}
+
 /** One input on both sides. `request` is the oracle line when it was encodable. */
 export interface ReplayRun {
   readonly ts: TsReplay
   readonly lean: LeanReplay
   readonly request: string | null
+  /** Present when the input holds such objects and was run. */
+  readonly made?: readonly MadeInput[]
+  /** The program does not make an object of the model with all of its fields, and the input that ran has the nearest one (T-P6-648). That input counts when
+   * it confirms; else nothing is known of the one that was asked for, and `reason` says why. */
+  readonly near?: { readonly args: readonly unknown[]; readonly reason: string }
   /** The runner faults that surfaced during this attempt. Never part of the verdict. */
   readonly faults: readonly ReplayFault[]
   /** Present when the target cannot say whether the module left a fault (its worker was given no time to show one, EL-COMP-009

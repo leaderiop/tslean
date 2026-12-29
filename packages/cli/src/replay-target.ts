@@ -16,8 +16,8 @@ import { describeLean, describeNode, describeUndecided, openDifferentialProbe, o
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirFunction, ValueCodec } from "@ts-lean/tsir"
-import { unplainObjectIn } from "./plain-objects.ts"
+import type { TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
+import { callsFor, type ClassProgram, type Input, type InputOfCalls } from "./class-objects.ts"
 
 const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = {
   instance: (fact) => `an instance of ${fact.detail ?? "a class"}`,
@@ -51,6 +51,7 @@ export function tsReplayOf(outcome: TsOutcome): TsReplay {
     case "timeout":
       return { k: "timeout", reason: `timed out after ${outcome.ms} ms` }
     case "runner":
+      if (outcome.cause === "unmade") return { k: "unmade", reason: `the call that makes an object of the input did not give it again: ${outcome.message}` }
       return { k: "failed", reason: outcome.message }
     default: {
       const unreachable: never = outcome
@@ -149,11 +150,22 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
   return name === undefined ? undefined : [name, ...member].join(".")
 }
 
+const notMade = ({ param, unknown, tried }: { readonly param: string; readonly unknown: string; readonly tried: number }): string =>
+  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}`
+
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
   readonly listedExports?: ReadonlyMap<string, ReadonlyMap<string, string>>
   /** The ids of the types whose objects are plain (`plainTypes` of the front end). An input that holds an object of another type is not run (T-P6-647). Default: nothing is asked. */
   readonly plainTypes?: ReadonlySet<string>
+  /** `openTypes` of the front end: TypeScript takes an object literal with their fields for them, though classes declare them (T-P6-648). Default: none. */
+  readonly openTypes?: ReadonlySet<string>
+  /** `classTypes` of the front end: the ids that stand for a class whose objects can be wherever the id is. Default: none. */
+  readonly classTypes?: ReadonlySet<string>
+  /** `callableMembers` of the front end: per module, the constructors and static methods that code outside their class can call. Default: none. */
+  readonly callableMembers?: ReadonlyMap<string, ReadonlySet<string>>
+  /** The modules whose classes make objects, all under one directory. Default: the module of the request. */
+  readonly modules?: readonly TsirModule[]
   /** Per-call budget on each side (ms). */
   readonly timeoutMs: number
   /** The one encoder of the run (the program's type table). Default: each request's own module's table, which is
@@ -195,6 +207,25 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
     }
     return probe
   }
+  const known: ClassProgram["known"] = new Map()
+  /** How a caller gets the input of the request, when some type of the program is known not to be plain. */
+  const inputOf = async (request: ReplayRequest, plain: ReadonlySet<string>): Promise<Input> => {
+    const { module, fn, args } = request
+    const isOfProgram = options.modules?.includes(module) === true
+    const file = resolve(request.modulePath)
+    const root = file.endsWith(module.path) ? file.slice(0, -module.path.length) : undefined
+    return callsFor({
+      types: (options.codec ?? valueCodec(programTypeTable([module]))).types,
+      modules: isOfProgram && root !== undefined ? options.modules : [module],
+      plain,
+      open: options.openTypes ?? new Set(),
+      classes: options.classTypes ?? new Set(),
+      nameOf: (of, maker) => (noValue({ module: of, fn: maker }) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),
+      fileOf: (of) => (of === module ? file : `${root}${of.path}`),
+      find: (calls, want) => probeOf(request).find(drtFunctionOf(request), calls, want),
+      known,
+    }, fn, args)
+  }
   let closed = false
   return {
     unable: noValue,
@@ -204,12 +235,11 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       const notRun = (k: "absent" | "unmade", reason: string): ReplayRun => ({ ts: { k, reason }, lean: { k: "skipped", reason: off ? "disabled" : `not replayed: ${reason}` }, request: null, faults: [] })
       const exportName = nodeNameOf(request, options.listedExports)
       if (exportName === undefined) return notRun("absent", `the module does not export \`${request.fn.name}\``)
+      let input: InputOfCalls = { args: request.args, calls: [], shown: [] }
       if (options.plainTypes !== undefined) {
-        const { types } = options.codec ?? valueCodec(programTypeTable([request.module]))
-        for (const [i, param] of request.fn.params.entries()) {
-          const name = unplainObjectIn(request.args[i], param.type, types, options.plainTypes)
-          if (name !== undefined) return notRun("unmade", `the parameter \`${param.name}\` holds an object of the type \`${name}\` by its fields, and whether the program can make one is not known`)
-        }
+        const found = await inputOf(request, options.plainTypes)
+        if ("unknown" in found) return notRun("unmade", notMade(found))
+        input = found
       }
       const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
       const fn = "skipLean" in found ? drtFunctionOf(request) : found
@@ -218,8 +248,8 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       // to an attempt whose arguments all encode, verbatim, as `skipLean` does.
       const refusal = fn.refused === null ? undefined : `no oracle entry: ${fn.refused}`
       const skipLean = "skipLean" in found ? found.skipLean : refusal
-      const probed = await probeOf(request).run({ ...fn, exportName, refused: null, modulePath: resolve(request.modulePath) }, request.args, skipLean)
-      const run = replayRunOf(probed)
+      const probed = await probeOf(request).run({ ...fn, exportName, refused: null, modulePath: resolve(request.modulePath) }, input.args, skipLean, input.calls.length === 0 ? undefined : input.calls)
+      const run: ReplayRun = { ...replayRunOf(probed), ...(input.shown.length === 0 ? {} : { made: input.shown }), ...(input.near === undefined ? {} : { near: { args: input.args, reason: notMade(input.near) } }) }
       // `--lean-replay off` is the reason whatever else would have skipped the Lean side.
       return off ? { ...run, lean: { k: "skipped", reason: "disabled" } } : run
     },

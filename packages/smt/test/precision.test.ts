@@ -301,6 +301,22 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     }
   }, 120_000)
 
+  it("an input that stands in for the model's counts when it confirms and the requires take it, with its own arguments; else nothing is known (T-P6-648)", async () => {
+    const path = moduleFile(source)
+    const at = (args: readonly unknown[]): ReplayTarget => ({
+      replay: async (request) => ({ ...(await target.replay({ ...request, args })), made: [{ at: "a", call: "made()" }], near: { args, reason: "nobody makes that one" } }),
+    })
+    const cex = { model: "(define-fun |v:l:a| () JsNum (jsInt 9))", depth: 3, query: "spec", exact: true } as const
+    const replayed = (args: readonly unknown[], module = band) => replayCounterexample(path, module, "band", cex, { target: at(args), refine: 0 })
+    expect(await replayed([1.5, 6])).toMatchObject({ confirmed: true, args: [1.5, 6], made: [{ at: "a", call: "made()" }], replay: { status: "ok", detail: -1 } })
+    const none = await replayed([3, 3])
+    expect(none).toMatchObject({ confirmed: false, unmade: true, replay: { status: "failed", detail: "nobody makes that one" }, reason: "not replayed: nobody makes that one", args: [9, expect.anything()] })
+    expect(none.made).toBeUndefined()
+    // The same input, where the requires do not take it.
+    const strict = { ...band, functions: band.functions.map((fn) => ({ ...fn, specs: { ...fn.specs!, requires: [op("gt", a, lit(5))] } })) }
+    expect(await replayed([1.5, 6], strict)).toMatchObject({ confirmed: false, unmade: true, args: [9, expect.anything()] })
+  }, 120_000)
+
   it("an exact counterexample is never re-solved: its non-confirmation stays an encoder bug", async () => {
     const path = moduleFile(source)
     const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: true }, { target })

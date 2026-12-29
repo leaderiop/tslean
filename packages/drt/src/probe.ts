@@ -1,7 +1,7 @@
 import type { ValueCodec } from "@ts-lean/tsir"
 import { calledWith } from "./as-called.ts"
 import { openTsRunner } from "./tsrunner.ts"
-import type { TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
+import type { FoundCall, ObjectAt, ObjectCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import type { LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 import { OracleProcess, captureNode, classifyCase, handedIn, makeCase, nodeCall, signatureOf } from "./run.ts"
 import type { DrtCase, DrtFunction, OracleCommand } from "./run.ts"
@@ -66,8 +66,11 @@ export interface DifferentialProbe {
   /** One input given as the JS arguments the real call receives (bigint allowed); the oracle line is
    * encoded from them per `fn.params`. The Lean side is skipped, in this order, when `fn` has no oracle entry (`refused`),
    * when an argument has no tsl-value/0 form, when the caller says so (`skipLean`: the reason, verbatim) and when the oracle
-   * is unavailable; the TypeScript side runs in every case. Never rejects. */
-  run(fn: DrtFunction, args: readonly unknown[], skipLean?: string): Promise<ProbeRun>
+   * is unavailable; the TypeScript side runs in every case. `objects`: the objects of `args` that Node gets from a call (T-P6-648); the oracle gets
+   * their fields. Never rejects. */
+  run(fn: DrtFunction, args: readonly unknown[], skipLean?: string, objects?: readonly ObjectAt[]): Promise<ProbeRun>
+  /** `TsRunner.find`, in a worker with the module of `fn`. */
+  find(fn: DrtFunction, calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | undefined>
   /** One generated DRT case: Node receives the arguments decoded from the case's own encoding, the oracle
    * its request line (an ill-typed sample is still sent, so the comparator reports it as a harness defect). Never rejects. */
   runCase(fn: DrtFunction, c: DrtCase): Promise<ProbeRun>
@@ -120,7 +123,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     return oracle
   }
 
-  const execute = async (fn: DrtFunction, c: DrtCase, tsArgs: readonly unknown[], skip: string | null, request: string | null): Promise<ProbeRun> => {
+  const execute = async (fn: DrtFunction, c: DrtCase, tsArgs: readonly unknown[], skip: string | null, request: string | null, objects?: readonly ObjectAt[]): Promise<ProbeRun> => {
     const runner = runnerOf(fn)
     const faultsBefore = runner.faults().length
     let lean: Promise<LeanSide>
@@ -135,7 +138,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
         }),
       )
     }
-    const call = { ...nodeCall(fn, c, env.codec), args: [...tsArgs] }
+    const call = { ...nodeCall(fn, c, env.codec), args: [...tsArgs], ...(objects === undefined ? {} : { objects }) }
     const [leanSide, outcomes] = await Promise.all([lean, runner.run([call])])
     await runner.settle() // per-module: the faults of what the call left pending (per-call settled before its reply)
     const ts = outcomes[0]!
@@ -171,19 +174,22 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
   })
 
   return {
-    async run(fn, args, skipLean): Promise<ProbeRun> {
+    async find(fn, calls, want): Promise<FoundCall | undefined> {
+      return closed ? undefined : await runnerOf(fn).find(calls, want)
+    },
+    async run(fn, args, skipLean, objects): Promise<ProbeRun> {
       if (closed) return closedRun()
       try {
         for (let i = 0; i < fn.params.length; i += 1) {
           const encoded = env.codec.encodeAt(args[i], fn.params[i]!)
           if (!encoded.ok) {
             const c = makeCase(fn, [], 0, env.codec)
-            return await execute(fn, { ...c, illTyped: true }, args, `${argumentReason(fn, i, encoded.path)}: ${encoded.reason}`, null)
+            return await execute(fn, { ...c, illTyped: true }, args, `${argumentReason(fn, i, encoded.path)}: ${encoded.reason}`, null, objects)
           }
         }
         const c = makeCase(fn, args, 0, env.codec)
-        if (c.illTyped) return await execute(fn, c, args, `argument of ${fn.name}: ${c.illTypedReason ?? "ill-typed"}`, null)
-        return await execute(fn, c, args, skipLean ?? null, c.request)
+        if (c.illTyped) return await execute(fn, c, args, `argument of ${fn.name}: ${c.illTypedReason ?? "ill-typed"}`, null, objects)
+        return await execute(fn, c, args, skipLean ?? null, c.request, objects)
       } catch (failure) {
         return failed(failure)
       }

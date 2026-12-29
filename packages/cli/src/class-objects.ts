@@ -1,0 +1,219 @@
+import { pathToFileURL } from "node:url"
+import type { FoundCall, ObjectAt, ObjectCall } from "@ts-lean/drt"
+import type { MadeInput } from "@ts-lean/smt"
+import type { TsirFunction, TsirModule, TsirType, TypeTable } from "@ts-lean/tsir"
+import { objectsIn, type HeldObject, type Path } from "./plain-objects.ts"
+
+/* T-P6-648: a counterexample gives an object of a class by its fields. The program has such an object only if a call gives it, so a call is looked for,
+ * and Node runs the function on what that call makes. The model says nothing about a field that it does not need: the object that the constructor makes can
+ * have another value there, so where no call gives all the fields, the nearest object stands in for the one of the model. */
+
+export interface ClassProgram {
+  readonly types: TypeTable
+  readonly modules: readonly TsirModule[]
+  /** `plainTypes`, `openTypes` and `classTypes` of the front end. */
+  readonly plain: ReadonlySet<string>
+  readonly open: ReadonlySet<string>
+  readonly classes: ReadonlySet<string>
+  /** The name by which code outside the class calls the member in Node, undefined when it cannot. */
+  readonly nameOf: (module: TsirModule, fn: TsirFunction) => string | undefined
+  readonly fileOf: (module: TsirModule) => string
+  /** The call that makes an object with these fields or the nearest one, `DifferentialProbe.find`. */
+  readonly find: (calls: readonly ObjectCall[], want: unknown) => Promise<FoundCall | undefined>
+  /** What was found for an object, so that the same one is looked for once. */
+  readonly known: Map<string, Promise<Made | number>>
+}
+
+export interface InputOfCalls {
+  /** The input that runs. */
+  readonly args: readonly unknown[]
+  readonly calls: readonly ObjectAt[]
+  readonly shown: readonly MadeInput[]
+  /** The first object of the model for which another one stands in: its parameter, its type, and how many calls were tried. */
+  readonly near?: { readonly param: string; readonly unknown: string; readonly tried: number }
+}
+
+/** An input whose objects a caller can have, or the type of the first of which nothing says so, and how many calls were tried for it. */
+export type Input = InputOfCalls | { readonly param: string; readonly unknown: string; readonly tried: number }
+
+/** The most calls that are tried for one object. */
+export const MOST_CALLS = 256
+/** How deep objects are looked for in the arguments of a call. */
+const MOST_DEPTH = 4
+
+export interface Tried {
+  readonly call: ObjectCall
+  readonly text: string
+  readonly from: Readonly<Record<string, string>>
+}
+
+export interface Made extends Tried {
+  readonly value: unknown
+  /** Its fields are not all as asked; how many calls were tried. */
+  readonly nearOf?: number
+}
+
+const isIdentifier = (key: string): boolean => /^[A-Za-z_$][\w$]*$/.test(key)
+
+/** A value as JavaScript that makes it. `calls`: the texts of the calls that make the objects in it, by their paths. */
+export function sourceOf(value: unknown, calls: ReadonlyMap<string, string> = new Map(), path: Path = []): string {
+  const call = calls.get(JSON.stringify(path))
+  if (call !== undefined) return call
+  const part = (key: string | number, item: unknown): string => sourceOf(item, calls, [...path, key])
+  if (typeof value === "string") return JSON.stringify(value)
+  if (typeof value === "bigint") return `${value}n`
+  if (Object.is(value, -0)) return "-0"
+  if (value === null || typeof value !== "object") return String(value)
+  if (Array.isArray(value)) return `[${value.map((item, i) => part(i, item)).join(", ")}]`
+  if (value instanceof Map || value instanceof Set) return `new ${value instanceof Map ? "Map" : "Set"}(${sourceOf([...value])})`
+  return `{ ${Object.entries(value).map(([key, item]) => `${key === "__proto__" ? '["__proto__"]' : isIdentifier(key) ? key : JSON.stringify(key)}: ${part(key, item)}`).join(", ")} }`.replace("{  }", "{}")
+}
+
+/** `r.v[0]`, for the name of a parameter and a path in it. */
+const placeOf = (name: string, path: Path): string => name + path.map((key) => (typeof key === "number" ? `[${key}]` : isIdentifier(key) ? `.${key}` : `[${JSON.stringify(key)}]`)).join("")
+
+const heldType = (type: TsirType): TsirType => (type.k === "option" ? heldType(type.some) : type)
+
+/** The values to try for a parameter: the field of its name, the other fields of its type, and the usual ones. A constructor mostly stores what it is
+ * given. */
+function valuesFor(name: string, type: TsirType, want: Readonly<Record<string, unknown>>, fields: readonly { readonly name: string; readonly type: TsirType }[], types: TypeTable): readonly unknown[] {
+  const held = heldType(type)
+  const same = JSON.stringify(held)
+  const ofFields = fields.filter((field) => JSON.stringify(heldType(field.type)) === same)
+  const values = [...ofFields.filter((field) => field.name === name), ...ofFields.filter((field) => field.name !== name)].map((field) => want[field.name])
+  if (type.k === "option") values.push(undefined)
+  if (held.k === "num") values.push(0, 1)
+  if (held.k === "bool") values.push(false, true)
+  if (held.k === "str") values.push("")
+  if (held.k === "array") values.push([])
+  const decl = held.k === "ref" ? types.decl(held.decl) : undefined
+  // An object of options: each of its fields by the same rule.
+  if (decl?.k === "record") {
+    const parts = decl.fields.map((field) => [field.name, valuesFor(field.name, field.type, want, fields, types)] as const)
+    if (parts.every(([, found]) => found.length > 0)) values.push({ ...Object.fromEntries((decl.constants ?? []).map((constant) => [constant.name, constant.value])), ...Object.fromEntries(parts.map(([key, found]) => [key, found[0]])) })
+  }
+  return values.filter((value, i) => values.findIndex((other) => Object.is(other, value)) === i)
+}
+
+/** Each choice of one value per list, the first values first; no more than {@link MOST_CALLS} in all. */
+export function choicesOf(lists: readonly (readonly unknown[])[]): readonly (readonly unknown[])[] {
+  const each = Math.max(1, Math.floor(MOST_CALLS ** (1 / Math.max(1, lists.length)) + 1e-9))
+  let choices: readonly { readonly values: readonly unknown[]; readonly rank: number }[] = [{ values: [], rank: 0 }]
+  for (const list of lists) choices = choices.flatMap(({ values, rank }) => list.slice(0, each).map((value, i) => ({ values: [...values, value], rank: rank + i })))
+  return [...choices].sort((a, b) => a.rank - b.rank).map(({ values }) => values)
+}
+
+/** The calls that code outside the class can make to get an object of the declaration `id`: its constructor, then its static methods. */
+function makersOf(program: ClassProgram, id: string): readonly { readonly module: TsirModule; readonly fn: TsirFunction; readonly exportName: string }[] {
+  if (!program.classes.has(id)) return []
+  return program.modules.flatMap((module) => module.functions.flatMap((fn) => {
+    const isMaker = fn.result.k === "ref" && fn.result.decl === id && fn.name.includes(".") && `t:${module.path}#${fn.name.slice(0, fn.name.indexOf("."))}` === id && fn.params[0]?.id !== "l:self" && !fn.effects.async
+    const exportName = isMaker ? program.nameOf(module, fn) : undefined
+    return exportName === undefined ? [] : [{ module, fn, exportName }]
+  })).sort((a, b) => Number(b.fn.name.endsWith(".constructor")) - Number(a.fn.name.endsWith(".constructor")))
+}
+
+function madeBy(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | number> {
+  if (depth > MOST_DEPTH) return Promise.resolve(0)
+  const key = `${depth} ${object.decl} ${sourceOf(object.value)}`
+  const found = program.known.get(key) ?? lookFor(program, object, depth)
+  program.known.set(key, found)
+  return found
+}
+
+/** The call that makes `object`, or how many were tried. */
+async function lookFor(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | number> {
+  const decl = program.types.decl(object.decl)
+  if (decl?.k !== "record") return 0
+  const want = object.value as Readonly<Record<string, unknown>>
+  let tried = 0
+  let near: { readonly tried: Tried; readonly found: FoundCall; readonly same: number } | undefined
+  for (const { module, fn, exportName } of makersOf(program, object.decl)) {
+    const calls: Tried[] = []
+    for (const args of choicesOf(fn.params.map((param) => valuesFor(param.name, param.type, want, decl.fields, program.types)))) {
+      const found = await inputOf(program, fn.params.map(({ type }) => type), args, depth + 1)
+      if ("unknown" in found) continue
+      const rest = fn.params.at(-1)?.rest === true
+      const texts = found.args.map((arg, i) => sourceOf(arg, new Map(found.made.filter(({ path }) => path[0] === i).map(({ path, text }) => [JSON.stringify(path.slice(1)), text]))))
+      if (rest) texts.push(texts.pop()!.slice(1, -1))
+      // The name in Node of its class; that of a default export is the one that the class has.
+      const name = exportName.startsWith("default.") ? fn.name : exportName
+      const className = name.slice(0, name.indexOf("."))
+      const of = name.endsWith(".constructor") ? `new ${className}` : name
+      calls.push({
+        // A copy: Node puts the objects into the arguments, and two calls may have a part in common.
+        call: { moduleUrl: pathToFileURL(program.fileOf(module)).href, exportName, args: structuredClone(found.args) as readonly unknown[], ...(rest ? { rest } : {}), objects: found.calls },
+        text: `${of}(${texts.filter((text) => text !== "").join(", ")})`,
+        from: Object.assign({}, ...found.made.map(({ from }) => from), { [className]: module.path }) as Readonly<Record<string, string>>,
+      })
+    }
+    tried += calls.length
+    const found = calls.length === 0 ? undefined : await program.find(calls.map(({ call }) => call), want)
+    if (found?.exact === true) return { ...calls[found.at]!, value: found.value }
+    const same = found === undefined ? 0 : decl.fields.filter(({ name }) => sourceOf((found.value as Readonly<Record<string, unknown>>)[name]) === sourceOf(want[name])).length
+    if (found !== undefined && (near === undefined || same > near.same)) near = { tried: calls[found.at]!, found, same }
+  }
+  return near === undefined ? tried : { ...near.tried, value: near.found.value, nearOf: tried }
+}
+
+interface Found {
+  readonly args: readonly unknown[]
+  readonly calls: readonly ObjectAt[]
+  readonly made: readonly (Made & { readonly path: Path })[]
+  readonly literals: readonly { readonly path: Path; readonly type: string }[]
+  readonly near?: { readonly unknown: string; readonly tried: number }
+}
+
+/** `value` with `part` at `path`. */
+function withPart(value: unknown, path: Path, part: unknown): unknown {
+  const [key, ...more] = path
+  if (key === undefined) return part
+  if (Array.isArray(value)) return value.map((item, i) => (i === key ? withPart(item, more, part) : item))
+  const record = value as Readonly<Record<string, unknown>>
+  return { ...record, [key]: withPart(record[key], more, part) }
+}
+
+
+async function inputOf(program: ClassProgram, paramTypes: readonly TsirType[], args: readonly unknown[], depth: number): Promise<Found | { readonly unknown: string; readonly tried: number }> {
+  let input = args
+  let near: Found["near"]
+  const made: (Made & { readonly path: Path })[] = []
+  const literals: { path: Path; type: string }[] = []
+  const left = args.map((arg, i) => objectsIn(arg, paramTypes[i]!, program.types, program.plain, [i], program.open))
+  for (let next = left.shift(); next !== undefined; next = left.shift()) {
+    if (next.unknown !== undefined) return { unknown: next.unknown, tried: 0 }
+    for (const object of next.objects) {
+      const type = program.types.decl(object.decl)?.name ?? object.decl
+      const call = await madeBy(program, object, depth)
+      const isLiteral = object.isOpen || program.open.has(object.decl)
+      if (typeof call !== "number" && (call.nearOf === undefined || !isLiteral)) {
+        made.push({ ...call, path: object.path })
+        input = withPart(input, object.path, call.value) as readonly unknown[]
+        if (call.nearOf !== undefined) near ??= { unknown: type, tried: call.nearOf }
+      } else if (isLiteral) {
+        literals.push({ path: object.path, type })
+        left.push(objectsIn(object.value, { k: "ref", decl: object.decl as never }, program.types, new Set([...program.plain, object.decl]), object.path, program.open))
+      } else return { unknown: type, tried: call as number }
+    }
+  }
+  return { args: input, calls: made.map(({ path, call }) => ({ path, call })), made, literals, ...(near === undefined ? {} : { near }) }
+}
+
+/** How a caller gets the input `args` of `fn`: each object of a class by a call that makes it, or, where the class has public properties and nothing
+ * else, by an object literal. */
+export async function callsFor(program: ClassProgram, fn: Pick<TsirFunction, "params">, args: readonly unknown[]): Promise<Input> {
+  const calls: ObjectAt[] = []
+  const shown: MadeInput[] = []
+  const input: unknown[] = []
+  let near: InputOfCalls["near"]
+  for (const [i, param] of fn.params.entries()) {
+    const found = await inputOf(program, [param.type], [args[i]], 0)
+    if ("unknown" in found) return { ...found, param: param.name }
+    input.push(found.args[0])
+    if (found.near !== undefined) near ??= { ...found.near, param: param.name }
+    const place = (path: Path): string => placeOf(param.name, path.slice(1))
+    calls.push(...found.calls.map(({ path, call }) => ({ path: [i, ...path.slice(1)], call })))
+    shown.push(...found.made.map(({ path, text, from }) => ({ at: place(path), call: text, from })), ...found.literals.map(({ path, type }) => ({ at: place(path), literal: type })))
+  }
+  return { args: input, calls, shown, ...(near === undefined ? {} : { near }) }
+}

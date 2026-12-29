@@ -3,7 +3,7 @@ import type { CutValue, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, 
 import { REPORTED_CHARS, RESULT_LOCAL, cutText, cutTo, idModule, idName, moduleHash, programTypeTable, reportedRequest, reportedText, reportedValue, toJson, valueCodec, valueText } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
-import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
+import type { LeanReplay, MadeInput, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
 import { ORACLE_START_FAILURE, leftEnded } from "@ts-lean/drt"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
@@ -316,6 +316,8 @@ export type ShownValue = { readonly tsl: TslValue } | { readonly unencodable: st
 export interface Counterexample {
   readonly input?: ReadonlyArray<readonly [string, ShownValue]>
   readonly defaulted?: readonly string[]
+  /** How a caller gets the objects of classes in the input (T-P6-648). */
+  readonly made?: readonly MadeInput[]
   readonly result?:
     | { readonly kind: "returned"; readonly actual: ShownValue; readonly expected?: ShownValue }
     | { readonly kind: "threw"; readonly message: string }
@@ -360,6 +362,7 @@ interface FunctionRow {
   readonly reason?: string
   readonly input?: Readonly<Record<string, unknown>>
   readonly defaulted?: readonly string[]
+  readonly made?: readonly MadeInput[]
   readonly result?: Readonly<Record<string, unknown>>
   /** After `result`, on every REFUTED / unconfirmed row (T-RUN-03): */
   readonly lean?: LeanReplay
@@ -395,11 +398,12 @@ const shownJson = (v: ShownValue): unknown => ("tsl" in v ? toJson(v.tsl) : v)
 
 /** The report form of a counterexample: `input` keyed by parameter name (in
  * parameter order), values and results as tsl-value/0 JSON. */
-export function counterexampleJson(cex: Counterexample): Pick<FunctionRow, "input" | "defaulted" | "result"> {
+export function counterexampleJson(cex: Counterexample): Pick<FunctionRow, "input" | "defaulted" | "made" | "result"> {
   const result = cex.result
   return {
     ...(cex.input === undefined ? {} : { input: Object.fromEntries(cex.input.map(([name, v]) => [name, shownJson(v)])) }),
     ...(cex.defaulted === undefined || cex.defaulted.length === 0 ? {} : { defaulted: cex.defaulted }),
+    ...(cex.made === undefined ? {} : { made: cex.made }),
     ...(result === undefined
       ? {}
       : result.kind === "threw"
@@ -423,6 +427,7 @@ export function counterexampleLine(row: { readonly module: string; readonly fn: 
     const defaulted = new Set(cex.defaulted ?? [])
     parts.push(`input {${cex.input.map(([name, v]) => `${name}: ${formatShown(v)}${defaulted.has(name) ? " (unconstrained)" : ""}`).join(", ")}}`)
   }
+  for (const { at, call, literal } of cex?.made ?? []) parts.push(call === undefined ? `${at} is an object literal, no object that the constructor of ${literal} made` : `${at} = ${call}`)
   const result = cex?.result
   if (result?.kind === "threw") parts.push(`threw ${result.message}`)
   else if (result !== undefined) {
@@ -464,6 +469,7 @@ export function replayedRow(evidence: ReplayEvidence, fn: TsirFunction, mod: Tsi
   const counterexample: Counterexample = {
     ...(decoded ? { input: fn.params.map((p, i) => [p.name, showValue(evidence.args[i], p.type, codec, chars)] as const) } : {}),
     ...(evidence.defaulted === undefined || evidence.defaulted.length === 0 ? {} : { defaulted: evidence.defaulted }),
+    ...(evidence.made === undefined ? {} : { made: evidence.made.map((one) => ({ ...one, ...(one.call === undefined ? {} : { call: reportedText(one.call, chars) }) })) }),
     ...(result === undefined ? {} : { result }),
   }
   return {
@@ -646,7 +652,7 @@ export function summarizeQueries(rows: readonly Pick<AnsweredQuery, "judgement" 
 type QueryRow = { readonly module: string; readonly fn: string } & AnsweredQuery
 
 /** The report form of one row, in the smt-analyze/4 key order: module, fn,
- * verdict, depth, query, reason, input, defaulted, result, then (replayed rows) lean, findings, replayStatus, faults. No time: timings
+ * verdict, depth, query, reason, input, defaulted, made, result, then (replayed rows) lean, findings, replayStatus, faults. No time: timings
  * live in the timings file, so the report is byte-identical across runs. */
 export function rowJson(row: QueryRow): FunctionRow {
   return {
@@ -709,6 +715,7 @@ function withoutValues(row: QueryRow): QueryRow {
     ...(cex === undefined ? {} : { counterexample: {
       ...cex,
       ...(cex.input === undefined ? {} : { input: cex.input.map(([name, v]) => [name, none(v)] as const) }),
+      ...(cex.made === undefined ? {} : { made: cex.made.map((one) => ({ ...one, ...(one.call === undefined ? {} : { call: short(one.call) }) })) }),
       ...(result === undefined ? {} : { result: result.kind === "threw" ? { kind: "threw", message: short(result.message) } : { kind: "returned", actual: none(result.actual), ...(result.expected === undefined ? {} : { expected: none(result.expected) }) } }),
     } }),
     ...(replay === undefined ? {} : { replay: {
@@ -885,7 +892,7 @@ export async function runAnalyze(
 }
 
 /** What the run asks of an extraction: the program, and what of it the front end refused. */
-type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "plainTypes">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
+type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "callableMembers" | "plainTypes" | "openTypes" | "classTypes">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
 
 interface AnalyzeRun {
   readonly report: Record<string, unknown>
@@ -915,7 +922,7 @@ async function analyzeRun(
   // (TSL-E001) or a missing `strict` (TSL-E002) before anything is lowered
   // (ADR-EL-006): a `ProjectRefused` escapes unchanged (B2), everything else
   // is still wrapped as a generic "project refused" error.
-  const { program, outcomes = [], listedExports, plainTypes } = await (async () => {
+  const { program, outcomes = [], listedExports, callableMembers, plainTypes, openTypes, classTypes } = await (async () => {
     try {
       return await extract(tsconfig, repoRoot)
     } catch (error) {
@@ -1013,7 +1020,11 @@ async function analyzeRun(
     codec: valueCodec(programTypeTable(program.modules)),
     leanReplay: args.leanReplay,
     ...(listedExports === undefined ? {} : { listedExports }),
+    ...(callableMembers === undefined ? {} : { callableMembers }),
     ...(plainTypes === undefined ? {} : { plainTypes }),
+    ...(openTypes === undefined ? {} : { openTypes }),
+    ...(classTypes === undefined ? {} : { classTypes }),
+    modules: program.modules,
     scope: (request) => (inProgram.has(request.module) ? "program" : "bench"),
     functions: (fnId, request) => {
       const found = (inProgram.has(request.module) ? tableOf() : benchTableOf()).get(fnId)

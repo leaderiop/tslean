@@ -20,6 +20,27 @@ export interface FixtureFile {
 
 export const FIXTURES: readonly FixtureFile[] = [
   {
+    name: "classes.ts",
+    source: `
+export class Kept {
+  readonly n: number
+  private readonly kept: number = 7
+  constructor(n: number) { if (n < 0) throw new RangeError("low"); this.n = n }
+  static of(n: number): Kept { return new Kept(n) }
+  sum(): number { return this.n + this.kept }
+}
+export class Holder { readonly inner: Kept; readonly more: number[]; constructor(inner: Kept, ...more: number[]) { this.inner = inner; this.more = more } }
+export class Any { constructor(value: object) { Object.assign(this, value) } }
+export function sort(y: Kept): string { return y.constructor.name + " " + y.sum() }
+export function sortIn(x: number, r: { list: (Kept | null)[] }): string { return sort(r.list[1]!) }
+export function held(y: Holder): string { return sort(y.inner) + " " + y.more.length }
+export function same(y: Kept): Kept { return y }
+export function other(y: Kept): Kept { return new Kept(y.n) }
+export function marks(y: Kept): string { throw new Error("it ran") }
+export function forever(): never { for (;;) {} }
+`,
+  },
+  {
     name: "behaviours.ts",
     source: `
 import { parentPort } from "node:worker_threads"
