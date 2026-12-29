@@ -55,6 +55,7 @@ touches:
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/fixtures/unsound-programs-any-code/**"
   - ".reports/tsl/census/generality/**"
+  - "fixtures/golden/tsir/**"
 kpis: [TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []
