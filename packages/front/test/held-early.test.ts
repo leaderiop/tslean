@@ -356,6 +356,25 @@ it("a CommonJS file that asks the loader gets no ES module of the program half l
   expect(Object.keys((await judged(commonjs)).entries)).toEqual(["c.cts#g"])
 })
 
+it("a module that is given half loaded: a function below the value has an entry, and one that needs functions alone has none", async () => {
+  const poke = 'import { createRequire } from "node:module"\nexport function poke(): string { try { return String((createRequire(process.argv[1]!)("./a.js") as { readonly g: () => number }).g()) } catch { return "refused" } }\n'
+  const early = 'import { poke } from "./b.ts"\nexport const early: string = poke()\n'
+  const below = at("commonjs", { "host.d.ts": HOST, "a.ts": `${early}${LIMIT}export function g(): number { return limit }\n`, "b.ts": poke })
+  expect(node(below, ASKED)).not.toBe("2")
+  expect(Object.keys((await judged(below)).entries)).toContain("a.ts#g")
+  const functions = at("commonjs", { "host.d.ts": HOST, "a.ts": `${early}export function g(): number { return two() }\nfunction two(): number { return 2 }\n`, "b.ts": poke })
+  expect(node(functions, ASKED)).toBe("2")
+  const { entries, extracted } = await judged(functions)
+  expect(extracted).toContain("a.ts#g")
+  expect(Object.keys(entries)).not.toContain("a.ts#g")
+})
+
+it("a program that asks the loader somewhere: the way to a function that is in sight is still found, in an ES module too", async () => {
+  const dir = at("es", { "host.d.ts": HOST, "c.ts": 'import { createRequire } from "node:module"\nexport const asks = (path: string): unknown => createRequire(path)("./x.cjs")\n', "holder.ts": HOLDER, "a.ts": `${IMPORT}${G}call(g)\n${LIMIT}` })
+  expect(node(dir, SEEN)).not.toBe("2")
+  expect((await judged(dir)).entries["a.ts#g"]).toContain("can run before that and has a way to `g`")
+})
+
 it("a function asks for the names of an import that it uses, and not for the others", async () => {
   const dir = at("commonjs", {
     "holder.ts": HOLDER, "x.ts": `import { limit } from "./a.ts"\nexport function one(): number { return 1 }\nexport function two(): number { return limit }\n`,
