@@ -71,9 +71,9 @@ let dir = ""
 let ctx: Context
 let report: Report
 
-/** `cast` reads under a key that only its type says to be a number, so each user of a built-in has an entry for that too (T-P6-490). */
-const UNSHOWN = /^a:realm\.1\..+\.unshown(@|$)/
-const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^(a:(realm\.|trust-)\d+|c:callers)$/.test(a) && !UNSHOWN.test(a))
+/** `cast` reads under a key that only its type says to be a number, so each user of a built-in rests on the entry of the program for that too (T-P6-574). */
+const UNSHOWN = "a:realm.1.unshown"
+const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^(a:(realm\.|trust-)\d+|c:callers)$/.test(a) && a !== UNSHOWN)
 const entry = (r: Report, id: string): Entry | undefined => r.assumptions.find((a) => a.id === id)
 
 beforeAll(async () => {
@@ -141,15 +141,15 @@ describe("located reliances of same-named declarations of two modules (T-P6-78, 
     expect(entry(report, id)).toBeUndefined()
   })
 
-  it("the entry for a write that is not shown is its own module's too (T-P6-490)", () => {
-    for (const module of ["src/a.ts", "src/b.ts"]) {
+  it("the entry for writes that are not shown is one of the program, and says of each module's declaration what that one uses (T-P6-574)", () => {
+    const shared = entry(report, UNSHOWN)! as Entry & { readonly uses: readonly { readonly decl: string; readonly what: string }[] }
+    expect(shared).toMatchObject({ kind: "realm", level: "ASSUMED", modules: ["src/a.ts", "src/b.ts"] })
+    expect(report.assumptions.filter((a) => a.id.includes("unshown"))).toEqual([shared])
+    for (const [module, line] of [["src/a.ts", 4], ["src/b.ts", 6]] as const) {
       const decl = `v:${module}#at`
-      const own = `a:realm.1.at.unshown@${module}`
-      expect(report.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => UNSHOWN.test(a))).toEqual([own])
-      expect(entry(report, own)).toMatchObject({ kind: "realm", level: "ASSUMED", scope: "declaration", modules: [module], decls: [decl] })
-      expect(entry(report, own)!.statement).toContain(`${decl} uses a built-in`)
+      expect(report.declarations.find((d) => d.id === decl)!.assumptions).toContain(UNSHOWN)
+      expect(shared.uses.filter((use) => use.decl === decl).map(({ what }) => what)).toEqual([expect.stringContaining(`${decl} uses a built-in in line ${line}, `)])
     }
-    expect(entry(report, "a:realm.1.at.unshown")).toBeUndefined()
   })
 
   it("the statement of an entry is its own declaration's", () => {
