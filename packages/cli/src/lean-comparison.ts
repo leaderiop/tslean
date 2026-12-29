@@ -50,6 +50,7 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
       if (why === "disabled") return { why: "it was switched off", todo: `${REPLACES}run again without \`--lean-replay off\`` }
       if (why.startsWith("oracle unavailable: ts-lean internal error")) return { why, todo: "This is a fault of ts-lean, not of the program" }
       if (why.startsWith("oracle unavailable")) return { why, todo: `${REPLACES}repair this and run again${oracleAdvice(why)}` }
+      if (why.startsWith("not replayed: ")) return { why, todo: `${REPLACES}${unreplayable(why)}` }
       if (why.startsWith("no oracle entry")) return { why, todo: "The function has no Lean: rewrite what the refusal names" }
       if (why.startsWith("argument")) return { why, todo: "Values of this type cannot be sent to Lean, so a function that takes one is never compared" }
       return { why, todo: "See the row in the report" }
@@ -58,6 +59,11 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
 }
 
 /** The way out of an oracle that is missing, where its reason tells it. */
+function unreplayable(why: string): string {
+  if (why.includes("is not exported")) return "export it"
+  return why.includes("is a function") ? "write an exported function that calls it with a function of its own" : "write it as an exported function that takes the fields as a record"
+}
+
 function oracleAdvice(why: string): string {
   if (why.includes("could not start")) return ": `--oracle` has to name a program that runs"
   if (why.includes("timed out")) return ": `--oracle-build-timeout <seconds>` gives the build more time"

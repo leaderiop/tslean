@@ -16,7 +16,7 @@ import { describeLean, describeNode, describeUndecided, openDifferentialProbe, o
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirFunction, ValueCodec } from "@ts-lean/tsir"
+import type { TsirFunction, TsirType, ValueCodec } from "@ts-lean/tsir"
 
 const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = {
   instance: (fact) => `an instance of ${fact.detail ?? "a class"}`,
@@ -126,6 +126,21 @@ export function drtFunctionOf(request: Pick<ReplayRequest, "module" | "fn" | "mo
   }
 }
 
+const isFunction = (type: TsirType): boolean => type.k === "fn" || (type.k === "option" && isFunction(type.some))
+
+/** Why Node cannot call `fn` with the values of a counterexample (T-P6-628). A method or a get accessor is called on an object of its class, and that is
+ * one that the constructor made: a record with the same fields has none of its methods, and what a method does with it is no behaviour of the program.
+ * The front end names a member `Class.member` and its object `l:self`; a static method whose first parameter is named `self` and has the type of its
+ * class looks the same, and is not replayed either. A model has no value for a function. */
+export function notCallable({ module, fn }: Pick<ReplayRequest, "module" | "fn">): string | undefined {
+  const name = fn.name.includes(".") ? fn.name.slice(0, fn.name.indexOf(".")) : fn.name
+  if (!fn.exported) return `\`${name}\` is not exported, so Node cannot call ${name === fn.name ? "it" : `\`${fn.name}\``}`
+  const [self] = fn.params
+  const handed = fn.params.find((p) => isFunction(p.type))
+  if (handed !== undefined) return `the parameter \`${handed.name}\` is a function, and a counterexample has no value for it`
+  return self?.id === "l:self" && self.type.k === "ref" && self.type.decl === `t:${module.path}#${name}` ? `the input is an object of the class \`${name}\` by its fields, and only its constructor makes one` : undefined
+}
+
 export interface ReplayTargetOptions {
   /** Per-call budget on each side (ms). */
   readonly timeoutMs: number
@@ -170,11 +185,12 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
   }
   let closed = false
   return {
+    unable: notCallable,
     async replay(request: ReplayRequest): Promise<ReplayRun> {
       // A replay after close() starts no worker (the port never rejects).
       if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }
       const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
-      const fn = "refused" in found ? { ...drtFunctionOf(request), refused: found.refused } : "skipLean" in found ? drtFunctionOf(request) : found
+      const fn = "key" in found ? found : { ...drtFunctionOf(request), ...("refused" in found ? { refused: found.refused } : {}) }
       // The translator's refusal is `no oracle entry: <reason>`; an argument with no tsl-value form is the more specific
       // reason for THIS attempt (it names the argument), so it is checked first: the refusal is the skip the probe applies
       // to an attempt whose arguments all encode, verbatim, as `skipLean` does.

@@ -754,7 +754,7 @@ export function skipClass(reason: string): string {
   if (reason.startsWith("oracle unavailable")) return "oracle unavailable"
   if (reason.startsWith("no oracle entry")) return "no oracle entry"
   if (reason.startsWith("argument")) return "argument has no tsl-value form"
-  if (reason === "the replay did not run") return "replay did not run"
+  if (reason === "the replay did not run" || reason.startsWith("not replayed: ")) return "replay did not run"
   return "other"
 }
 
@@ -948,7 +948,7 @@ async function analyzeRun(
   const readFromTsir = new Set<string>()
   const tableFor = (scope: readonly TsirModule[]): ReadonlyMap<string, DrtFunction> => {
     try {
-      return new Map(corpusFunctions(scope, repoRoot, { inputs: "given" }).functions.map((f) => [f.key, f] as const))
+      return new Map(corpusFunctions(scope, repoRoot).functions.map((f) => [f.key, f] as const))
     } catch (error) {
       // No table: every function is derived from its TSIR.
       translatorStopped = failureOf(error)

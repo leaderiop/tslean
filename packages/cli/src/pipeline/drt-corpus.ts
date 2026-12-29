@@ -4,7 +4,7 @@
  * and not in `@ts-lean/drt`. */
 
 import { resolve } from "node:path"
-import { FORM_REFUSALS, idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
+import { idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, loadSchema } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
@@ -32,10 +32,6 @@ export const EFFECT_NOT_WIRED = "an Effect function is run only by the DRT gate 
  * consumer's, which lists it as not run with {@link EFFECT_NOT_WIRED}. */
 export interface CorpusView {
   readonly effects?: "run" | "refuse"
-  /** Where the arguments come from (T-P6-610). `drawn` (the default): a method or a get accessor is called on an object that the constructor of its
-   * class makes, and a parameter that is a function gets one that answers from the request. `given`: the caller has values of the declared types, as a
-   * counterexample of `analyze` does: a record for the object, and none for a function. */
-  readonly inputs?: "drawn" | "given"
 }
 
 /** The corpus as the DRT run sees it: every function/constant with its
@@ -51,7 +47,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   }
   // The table is the same under every root: the oracle this command runs is the corpus's.
   const { oracle } = translating(modules, { root: DEFAULT_LEAN_ROOT })
-  const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [view.inputs === "given" ? e.key : e.made.member])))
+  const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [e.made.member])))
   const functions = oracle.filter((e) => !others.has(e.key)).map((e): DrtFunction => {
     const key = e.made?.member ?? e.key
     const fn = byId.get(key)
@@ -72,7 +68,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       result: e.result,
       throws: e.throws,
       ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions([key, ...(maker === undefined ? [] : [maker.id])], byId, assumed) }),
-      refused: e.refused ?? (view.inputs === "given" && e.callbacks !== undefined ? FORM_REFUSALS.fn : null) ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
+      refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
       mutatesParams: params.flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
       mutatesCaptures: fn?.effects.mutatesCaptures === true || maker?.effects.mutatesCaptures === true,

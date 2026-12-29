@@ -4,7 +4,6 @@ import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { CALL_SITUATIONS, INPUT_SITUATIONS, runDrt } from "@ts-lean/drt"
 import type { CallSituation } from "@ts-lean/drt"
-import { FORM_REFUSALS } from "@ts-lean/tsir"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
@@ -145,17 +144,15 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
     for (const name of Object.keys(open).filter((n) => !(n in DEFECTS) && !written.includes(n) && n !== "passed")) expect(open[name], name).toEqual(none)
   })
 
-  it("the functions of the corpus for a caller with values of its own, and for the run", async () => {
+  it("the functions of the corpus for the run", async () => {
     const { program } = await recorded(`${REPO}/${DIR}/tsconfig.json`)
     const modules = program.modules.filter((m) => /\/(?:members|callbacks)\.ts$/.test(m.path))
       .map((m) => ({ ...m, functions: m.functions.map((f) => (f.name === "Pair.constructor" || f.name === "Span.constructor" ? { ...f, effects: { ...f.effects, mutatesCaptures: true } } : f)) }))
-    const of = (inputs: "drawn" | "given", name: string) => corpusFunctions(modules, REPO, { inputs }).functions.filter((f) => f.name === name)
+    const of = (name: string) => corpusFunctions(modules, REPO).functions.filter((f) => f.name === name)
       .map((f) => [f.made?.args ?? null, f.exported, f.paramNames, f.mutatesCaptures, f.refused])
     // What the constructor writes outside its object, a call of the member writes too.
-    expect(of("drawn", "Span.isBelow")).toEqual([[3, true, ["a", "b", "labels", "x"], true, null]])
-    expect(of("given", "Span.isBelow")).toEqual([[null, false, ["self", "x"], false, null]])
-    expect(of("drawn", "twice")).toEqual([[null, true, ["f", "x"], false, null]])
-    expect(of("given", "twice")).toEqual([[null, true, ["f", "x"], false, FORM_REFUSALS.fn]])
+    expect(of("Span.isBelow")).toEqual([[3, true, ["a", "b", "labels", "x"], true, null]])
+    expect(of("twice")).toEqual([[null, true, ["f", "x"], false, null]])
   })
 
   it("a number between two small integers", { timeout: 900000 }, async () => {

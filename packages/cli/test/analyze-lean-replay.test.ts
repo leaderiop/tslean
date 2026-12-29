@@ -8,7 +8,7 @@ import { runAnalyze, skipClass, type AnalyzeArgs } from "../src/commands/analyze
 import { corpusOracle } from "../src/pipeline/drt-corpus.ts"
 import { buildOracle, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
-import { openReplayTarget } from "../src/replay-target.ts"
+import { drtFunctionOf, openReplayTarget } from "../src/replay-target.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
@@ -36,6 +36,7 @@ const existsSync = (path: string): boolean => {
 const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
 const LEAN_REPLAY = join(import.meta.dirname, "fixtures/analyze-lean-replay")
+const MEMBERS = join(import.meta.dirname, "fixtures/analyze-members")
 const FAULTS = join(import.meta.dirname, "fixtures/analyze-faults")
 const FAKE = join(LEAN_REPLAY, "fake-oracle.mjs")
 
@@ -488,6 +489,46 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(typeof r.timings["oracleBuildMs"]).toBe("number")
   })
 
+  it("a declaration that Node cannot call is not replayed: the row says why, without a finding, and Lean is asked about the others (T-P6-628)", () => {
+    const r = analyze(["--project", join(MEMBERS, "tsconfig.json")], {}, BUILDS_MS)
+    expect(r.code).toBe(0)
+    const object = "not replayed: the input is an object of the class `Low` by its fields, and only its constructor makes one"
+    const skipped = (reason: string) => ({ verdict: "unconfirmed", reason, replayStatus: "failed", lean: { k: "skipped", reason }, findings: [] })
+    expect(rowOf(r.report, "Low.add", "no-fail")).toMatchObject({ ...skipped(object), input: { self: { rec: [["n", expect.anything()]] } } })
+    expect(rowOf(r.report, "Low.twice", "no-fail")).toMatchObject(skipped(object))
+    expect(rowOf(r.report, "inner", "no-fail")).toMatchObject({ ...skipped("not replayed: `inner` is not exported, so Node cannot call it"), input: { x: expect.anything() } })
+    expect(rowOf(r.report, "Hidden.less", "no-fail")).toMatchObject(skipped("not replayed: `Hidden` is not exported, so Node cannot call `Hidden.less`"))
+    // A static method that looks like a method, and functions handed in: as a parameter, as one that can be left out, and in a record.
+    expect(rowOf(r.report, "Low.own", "no-fail")).toMatchObject(skipped(object))
+    const handed = "not replayed: the parameter `f` is a function, and a counterexample has no value for it"
+    for (const fn of ["ignored", "perhaps"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject(skipped(handed))
+    expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
+    // Static methods, and a function that takes an object of a class whose fields are all it has.
+    for (const fn of ["Low.less", "Low.plain", "field"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 8 }, leanOutcomes: { agree: 3, harness: 0, skipped: 8 } })
+    expect(r.stdout).toContain(`analyze:   3 (src/members.ts Low.add, src/members.ts Low.own, src/members.ts Low.twice): ${object}. To compare them, write it as an exported function that takes the fields as a record.\n`)
+    expect(r.stdout).toContain("analyze:   1 (src/members.ts Hidden.less): not replayed: `Hidden` is not exported, so Node cannot call `Hidden.less`. To compare them, export it.\n")
+    expect(r.stdout).toContain(`analyze:   2 (src/members.ts ignored, src/members.ts perhaps): ${handed}. To compare them, write an exported function that calls it with a function of its own.\n`)
+    for (const blame of ["fault of ts-lean", "is not a function", "harness finding", "encoder bug", "drt --only"]) expect(r.stdout, blame).not.toContain(blame)
+  })
+
+  it("an entry of the table is used as it is: a call that reads the clock is outside, not a difference (T-P6-628)", async () => {
+    const modulePath = join(tmp(), "index.ts")
+    writeFileSync(modulePath, "export const wrong = (x: number): number => (x > Date.now() ? x : 0)\n")
+    const module = (await extract(join(LEAN_REPLAY, "tsconfig.json"), LEAN_REPLAY)).program.modules[0]!
+    const request = { module, fn: module.functions.find((f) => f.name === "wrong")!, modulePath, args: [3] }
+    const leanOf = async (clock: { readonly readsClock?: true }) => {
+      const target = openReplayTarget({ timeoutMs: 5000, functions: () => ({ ...drtFunctionOf(request), ...clock }), oracle: () => ({ command: NODE, args: [FAKE], cwd: REPO }) })
+      try {
+        return (await target.replay(request)).lean
+      } finally {
+        target.close()
+      }
+    }
+    expect(await leanOf({ readsClock: true })).toMatchObject({ k: "outside", reason: expect.stringContaining("clock") })
+    expect(await leanOf({})).toMatchObject({ k: "diverge" })
+  })
+
   it("(f) --bench: every REFUTED bench entry has a Lean side that is no skip (the seeded functions' oracle), `oracleBuildMs` is timed apart, and two runs give byte-identical reports", () => {
     // Two reports of the whole corpus are compared once a day, with the real oracle: `check-report-claims.mjs --twice` (step 90).
     const a = building(...project, "--bench")
@@ -575,6 +616,7 @@ describe("flags", () => {
     expect(skipClass("no oracle entry: TSL-E500")).toBe("no oracle entry")
     expect(skipClass("argument u ($): bigint")).toBe("argument has no tsl-value form")
     expect(skipClass("the replay did not run")).toBe("replay did not run")
+    expect(skipClass("not replayed: `f` is not exported, so Node cannot call it")).toBe("replay did not run")
     expect(skipClass("something else")).toBe("other")
   })
 })

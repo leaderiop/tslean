@@ -80,6 +80,9 @@ export type ReplayFinding =
   | { readonly k: "fault"; readonly args: readonly unknown[]; readonly message: string; readonly afterCall: number }
 
 export interface ReplayTarget {
+  /** Why no input of this declaration can be replayed (T-P6-628): the program has no way to call it with values, so there is nothing to run and nothing
+   * went wrong. Asked once for each counterexample, before the first attempt. Undefined, or absent: `replay` is asked. */
+  unable?(request: Omit<ReplayRequest, "args">): string | undefined
   /** Never rejects: every failure is a `TsReplay` / `LeanReplay`. */
   replay(request: ReplayRequest): Promise<ReplayRun>
 }

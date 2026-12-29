@@ -320,7 +320,9 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   `--oracle` path that does not exist is reported the same way up front. An
   oracle that started and died mid-run is `outside: crash`, not a skip), when
   replay was disabled (`disabled`), or when the attempt never reached the
-  target (`the replay did not run`). The oracle is built lazily, once per
+  target (`the replay did not run`), or when Node cannot call the
+  declaration with the values of a counterexample (`not replayed: <why>`,
+  below). The oracle is built lazily, once per
   run (and once for the bench's own functions), at the first attempt that can
   reach the Lean side, through the toolchain port, from exactly the program
   replayed: in corpus mode the repository's `tsl-oracle`; for `--project`
@@ -404,6 +406,21 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   timer later than the bound, an `unref()`ed timer and anything raised after
   the attempt ends are not observable, so a replay whose module leaves only
   such a fault carries none and is reported as it would be without it.
+- **What Node cannot call (T-P6-628).** The target is asked once for each
+  counterexample, before the first attempt, whether the declaration can be
+  called with a model's values. It cannot when the declaration, or the class
+  it is a member of, is not exported; when a parameter is a function, or a
+  function that can be left out, since a model has no value for it; and when
+  it is a method or a get accessor. Such a member is called on an object that
+  the constructor made. The model gives only the fields, and a record with
+  those fields is no object of the class: it has none of its methods, and it
+  may be one that no constructor makes. A static method whose first parameter
+  is named `self` and has the type of its class looks the same in the TSIR
+  and is treated the same. Then nothing runs, no other model is asked for,
+  and there is no finding: the row is unconfirmed with the reason `not
+  replayed: <why>` and `replayStatus` `failed`, and it shows the model's
+  input when that decodes. Nothing went wrong, so nothing is called a fault
+  of ts-lean. Any other static method is replayed like a function.
 - **Confirmation.** The module export is called once per attempt.
   - `threw` confirms (the bounded encoding has no throwing path).
   - `returned` is judged: for `spec` the real result must violate an

@@ -502,3 +502,29 @@ describe("runner faults (D-06 A1) are recorded and never change a verdict (spec 
     expect(rounds.refinements).toBe(3)
   }, 120_000)
 })
+
+describe("a declaration that the target cannot call (T-P6-628)", () => {
+  const unable = { ...scriptedTarget([]), unable: () => "nobody can call it" }
+
+  it("is not run and no other model is asked for, whatever the exact flag says; the model's input is shown", async () => {
+    for (const exact of [true, false, undefined]) {
+      const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1, ...exactOf(exact) }, { target: unable, timeoutMs: SOLVER_TIMEOUT_MS })
+      expect(evidence).toMatchObject({
+        confirmed: false, args: [0], reason: "not replayed: nobody can call it", replay: { status: "failed", detail: "nobody can call it" },
+        lean: { k: "skipped", reason: "not replayed: nobody can call it" }, findings: [], faults: [], request: null,
+      })
+      expect(evidence.refinements).toBeUndefined()
+    }
+    expect(unable.requests).toEqual([])
+  })
+
+  it("says the same of a model that does not decode, without an input", async () => {
+    const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: "(define-fun |v:l:x| () Int\n  oops)", depth: 1 }, { target: unable, timeoutMs: SOLVER_TIMEOUT_MS })
+    expect(evidence).toMatchObject({ confirmed: false, args: [], reason: "not replayed: nobody can call it" })
+  })
+
+  it("a target that can call it is asked", async () => {
+    const target = { ...scriptedTarget([row({ k: "threw", message: "boom" })]), unable: () => undefined }
+    expect((await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })).confirmed).toBe(true)
+  })
+})

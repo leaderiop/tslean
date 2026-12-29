@@ -459,6 +459,7 @@ function defaultOf(type: TsirType, what: string, types: ModuleDecls, made = { va
     default: {
       const record = recordOf(type, types)
       if (record !== undefined) return recordValue(record, types, (field) => defaultOf(field.type, `${what}.${field.name}`, types, made))
+      if (type.k === "fn") throw new NotReplayed(`${what}: a function, and replay makes none`)
       throw new EncoderBug(`${what}: no default for an unbound ${type.k} input`)
     }
   }
@@ -724,6 +725,8 @@ export async function replayCounterexample(
     return unconfirmed(cex, "no ensures to violate — the counterexample cannot be confirmed against a spec")
   }
   const { target } = options
+  const unable = target.unable?.({ module: tsir, fn, modulePath: resolve(modulePath) })
+  if (unable !== undefined) return notReplayed(cex, tsir, fn, unable)
   const first = await replayModel(target, modulePath, tsir, fn, cex, query)
   // An exact counterexample must confirm as it is: re-solving would hide an
   // encoder bug behind another model.
@@ -970,6 +973,19 @@ function base(cex: { readonly model: string; readonly depth: number }, args: rea
 
 /** The Lean side of an attempt that never reached the target (the inputs did not decode, or violate the requires). */
 const NOT_REPLAYED: LeanReplay = { k: "skipped", reason: "the replay did not run" }
+
+/** A counterexample of a declaration that the target cannot call: the model's input is shown where it decodes, nothing ran, and no other model is
+ * asked for, since none could be replayed either. */
+function notReplayed(cex: ReplayCounterexample, tsir: TsirModule, fn: TsirFunction, why: string): ReplayEvidence {
+  const reason = `not replayed: ${why}`
+  const evidence: ReplayEvidence = { ...unconfirmed(cex, why), lean: { k: "skipped", reason }, reason }
+  try {
+    const { args, defaulted, fractions } = reifyInputs(cex.model, fn, "model", tsir)
+    return { ...evidence, args, defaulted, fractions }
+  } catch {
+    return evidence
+  }
+}
 
 function unconfirmed(cex: ReplayCounterexample, reason: string): ReplayEvidence {
   return {
