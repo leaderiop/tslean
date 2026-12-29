@@ -48,6 +48,7 @@ const boxes = BOTHS.flatMap((v) => UNIONS.map((w) => ({ v: v ?? null, w: v === u
 
 const CASES = new Map<string, Case>([
   ...cases("test testIf testNot testNotNot testWhile testFor testClosure isNil isNilFlipped isNotNil kind isText switched", text(), nullText),
+  ...cases("castTest", text(), (v) => v !== null),
   ...cases("testOr testAnd", text(BOOLS), nullText),
   ...cases("testAndNum testOrFallible", text([0, 3]), nullText),
   ...cases("same sameFlipped differs", text(TEXTS), nullText),
@@ -92,8 +93,8 @@ const CASES = new Map<string, Case>([
   ...cases("unknownElement", product([[], [null], [undefined], [7]]), (xs) => (xs as Args)[0] === undefined),
 ])
 
-/** The value of the form has no emission: the claimed nil has no carrier with the other operand, or the cast no conversion. */
-const REFUSED = ["orValue", "andValue", "castTest"]
+/** The value of the form has no emission: the claimed nil has no carrier with the other operand. */
+const REFUSED = ["orValue", "andValue"]
 
 async function fixture(): Promise<TsirModule> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
@@ -142,9 +143,9 @@ describe("a value claimed a nil and only tested (T-P6-191)", () => {
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
   })
 
-  it("the value of a `||` or `&&` with a claimed nil on its left, and a cast to a nil, are refused", async () => {
+  it("the value of a `||` or `&&` with a claimed nil on its left is refused", async () => {
     const { declarations } = translate([await fixture()])
     const refused = [...declarations].filter(([, d]) => d.status !== "emitted").map(([id, d]) => [id.split("#")[1], (d as { readonly code?: string }).code])
-    expect(refused.sort()).toEqual([["andValue", "TSL-E500"], ["castTest", "TSL-E512"], ["orValue", "TSL-E500"]])
+    expect(refused.sort()).toEqual([["andValue", "TSL-E500"], ["orValue", "TSL-E500"]])
   })
 })

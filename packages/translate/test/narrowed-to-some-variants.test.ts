@@ -137,6 +137,6 @@ describe("a union narrowed to some of its variants (T-P6-164)", () => {
     const outcomeOf = (fn: string): unknown => translation.declarations.get(`v:${DIR}/refused.ts#${fn}`)
     const narrowing = expect.stringContaining("a value of the union `Loose` narrowed to the union")
     for (const fn of ["other", "otherField", "otherElement", "otherOption"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: narrowing })
-    for (const fn of ["recursiveWhole", "missingVariant", "insideMap"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E512", detail: expect.stringContaining("has no conversion") })
+    for (const fn of ["recursiveWhole", "insideMap"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E512", detail: expect.stringContaining("has no conversion") })
   })
 })

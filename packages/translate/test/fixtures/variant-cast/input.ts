@@ -46,7 +46,5 @@ export const left = (p: Side): number => (p as { readonly _tag: "L"; readonly v:
 /** An optional union cast to an arm: the option unwrap, then the projection (two failures in sequence). */
 export const optCast = (u: Shape | undefined): number => (u as Circle).r
 
-// --- the refusal that stays (TSL-E512) ------------------------------------------------------------------------
-
-/** A union cast to another union: no conversion. */
+/** A union cast to another union: a value of a variant that the target lacks is a model failure (T-P6-576). */
 export const toUnion = (s: Shape): string => (s as Curvy)._tag

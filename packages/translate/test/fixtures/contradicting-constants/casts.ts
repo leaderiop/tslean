@@ -99,3 +99,23 @@ const KF = (L as Shape) as Flat
 export function constFalseD(): number { return area(KF) }
 const KW = ({ type: "add", level: "warn" } as E2) as E1
 export function constWiderD(): string { return KW.level }
+
+// The parts that a cast or a predicate claims of other values than a union (each was refused before).
+const texts = (xs: readonly (string | number)[]): number => { let n = 0; for (const x of xs as readonly number[]) n = n + x; return n }
+export function kindsE(): number { return texts([1, 2]) }
+export function kindsD(): number { return texts(["s"]) }
+type InA = { readonly g: "a"; readonly z: number }
+type In = InA | { readonly g: "b"; readonly z: number }
+type OutS = { readonly o: "x"; readonly b: In } | { readonly o: "y"; readonly n: number }
+type OutA = { readonly o: "x"; readonly b: InA } | { readonly o: "y"; readonly n: number }
+const armOf = (u: OutS): string => (u as { readonly o: "x"; readonly b: InA }).b.g
+export function armE(): string { return armOf({ o: "x", b: { g: "a", z: 1 } }) }
+export function armD(): string { return armOf({ o: "x", b: { g: "b", z: 1 } }) }
+const variantOf = (b: In): string => { const x: { readonly o: "x"; readonly b: In } = { o: "x", b }; const c = x as OutA; return c.o === "x" ? c.b.g : "" }
+export function variantE(): string { return variantOf({ g: "a", z: 1 }) }
+export function variantD(): string { return variantOf({ g: "b", z: 1 }) }
+type Wide = { readonly k: "a"; readonly n: number | string } | { readonly k: "b"; readonly n: number } | { readonly k: "c"; readonly s: string }
+type Numbers = { readonly k: "a"; readonly n: number } | { readonly k: "b"; readonly n: number }
+const filtered = (us: readonly Wide[]): number => us.filter((u): u is Numbers => u.k !== "c").length
+export function filteredE(): number { return filtered([{ k: "a", n: 1 }, { k: "b", n: 2 }, { k: "c", s: "s" }]) }
+export function filteredD(): number { return filtered([{ k: "a", n: "1" }]) }

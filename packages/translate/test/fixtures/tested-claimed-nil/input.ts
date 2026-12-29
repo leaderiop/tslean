@@ -93,7 +93,7 @@ export function unitTest(s: string): number { return isUndef(s[0]) ? (s[0] ? 1 :
 export function plainTest(x: null): number { return x ? 1 : 2 }
 export function plainIs(x: null): boolean { return x === null }
 
-// A `switch`, and a cast to the nil (refused).
+// A `switch`, and a cast to the nil.
 export function switched(x: string | null): number { if (isNull(x)) { switch (x) { case null: return 1; default: return 2 } } return 0 }
 export function castTest(x: string | null): number { return (x as null) ? 1 : 2 }
 

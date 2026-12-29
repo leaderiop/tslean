@@ -16,11 +16,6 @@ export function otherOption(u: Loose | undefined): Strict | null { return u !== 
 type Chain = { readonly k: "node"; readonly l: Chain } | { readonly k: "nil" }
 export function recursiveWhole(t: Chain): Tree { return t }
 
-// A union that lacks a variant of the value's: only a cast says so.
-type Narrow = { readonly k: "a"; readonly n: number } | { readonly k: "c"; readonly n: number }
-type More = Narrow | { readonly k: "b" }
-export function missingVariant(u: More): Narrow { return u as Narrow }
-
 // A map: nothing checks its values for the key that only the wider variant has.
 type Few = { readonly k: "a"; readonly n: number } | { readonly k: "b" }
 type Many = { readonly k: "a"; readonly n: number; readonly m?: string } | { readonly k: "b" } | { readonly k: "c" }

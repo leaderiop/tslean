@@ -156,8 +156,6 @@ export function fnRestFixed(s: S): string { const h = (a: A, ...ns: readonly num
 // The variants of a tagged union, and the value of a computation, cast to ones that say another tag inside.
 type VS = { readonly _tag: "X"; readonly b: S } | { readonly _tag: "Y"; readonly n: number }
 type WA = { readonly _tag: "X"; readonly b: A } | { readonly _tag: "Y"; readonly n: number }
-export function armCast(u: VS): string { const c = u as { readonly _tag: "X"; readonly b: A }; return c.b._tag }
-export function variantCast(s: S): string { const x: { readonly _tag: "X"; readonly b: S } = { _tag: "X", b: s }; const c = x as WA; return c._tag === "X" ? c.b._tag : "" }
 const computed = (s: S): Effect.Effect<S> => Effect.succeed(s)
 export function effectCast(s: S): Effect.Effect<string> { return Effect.map(computed(s) as Effect.Effect<A>, (a) => a._tag) }
 export function effectClaimed(s: S): Effect.Effect<string> { const e = computed(s); const q = (x: Effect.Effect<S>): x is Effect.Effect<A> => true; return q(e) ? Effect.map(e, (a) => a._tag) : Effect.succeed("") }

@@ -36,7 +36,7 @@ interface Row {
   readonly lean?: "error"
   /** Node's outcome where the cast is violated: a throw, `undefined`, `NaN`, the wrong variant's value itself, or the
    * number the wrong variant's field of the same name holds. */
-  readonly node?: "throws" | "undefined" | "NaN" | "wrong" | number
+  readonly node?: "throws" | "tag" | "undefined" | "NaN" | "wrong" | number
 }
 
 const C = { _tag: "Circle", r: 2 }
@@ -71,6 +71,9 @@ const ROWS: readonly Row[] = [
   { fn: "optCast", arg: C },
   { fn: "optCast", arg: S, lean: "error", node: "undefined" },
   { fn: "optCast", arg: undefined, lean: "error", node: "throws" },
+  // toUnion: `Shape` cast to `Curvy`, which has no `Square`
+  { fn: "toUnion", arg: C },
+  { fn: "toUnion", arg: S, lean: "error", node: "tag" },
 ]
 
 function run(f: Fn, arg: unknown): { readonly threw: true } | { readonly value: unknown } {
@@ -91,6 +94,7 @@ function guardFor(row: Row, f: Fn, mod: TsirModule): string {
     if (row.node === "throws") expect(outcome, `${row.fn}(${shown})`).toEqual({ threw: true })
     else if (row.node === "undefined") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: undefined })
     else if (row.node === "wrong") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.arg })
+    else if (row.node === "tag") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: (row.arg as { readonly _tag: string })._tag })
     else if (typeof row.node === "number") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.node })
     else expect(Number.isNaN((outcome as { value: number }).value), `${row.fn}(${shown})`).toBe(true)
     return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
@@ -109,7 +113,7 @@ const program = (mod: TsirModule, guards: readonly string[]): string => [HEADER(
 const id = (name: string): string => `v:${REL}#${name}`
 
 /** The functions whose union-arm cast converts (each was refused TSL-E512 on `main`; the control is in the handoff). */
-const CONVERTING = ["radius", "area", "inline", "tri", "round", "asCircle", "left", "optCast"]
+const CONVERTING = ["radius", "area", "inline", "tri", "round", "asCircle", "left", "optCast", "toUnion"]
 
 const body = (emitted: string, name: string): string => {
   const start = emitted.indexOf(`def ${name} `)
@@ -120,18 +124,15 @@ const body = (emitted: string, name: string): string => {
 const GETDM = String.raw`\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)`
 
 describe("`s as Circle` projects a union arm with the total unwrap of `x!` (T-FLOW-24)", () => {
-  it("every union-arm cast is extracted and emitted; a union cast to another union is still refused TSL-E512", async () => {
+  it("every union-arm cast, and a union cast to another union, is extracted and emitted", async () => {
     const { mod, outcomes } = await extracted()
     const translation = translate([mod])
-    for (const name of [...CONVERTING, "toUnion"]) {
+    for (const name of CONVERTING) {
       expect({ name, extraction: outcomes.find((o) => o.decl === id(name))?.status }).toEqual({ name, extraction: "extracted" })
     }
     for (const name of CONVERTING) {
       expect({ name, translation: translation.declarations.get(id(name))?.status }).toEqual({ name, translation: "emitted" })
     }
-    const toUnion = translation.declarations.get(id("toUnion"))
-    expect(toUnion).toMatchObject({ status: "refused", code: "TSL-E512" })
-    expect((toUnion as { detail: string }).detail).toBe("self at body[0].value.obj.arg: Shape → Curvy has no conversion")
   })
 
   it("every projection agrees with Node in the real Lean compiler, and fails as a model failure on another variant", { timeout: 900000 }, async () => {

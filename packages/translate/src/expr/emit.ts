@@ -117,12 +117,13 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     if (site === undefined || converts === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
     const to = landing ?? site.to
     if (heldNilLands(expr, to, ctx)) return read
-    if (taken !== undefined) {
-      const bound = bindMonadic("claimed", taken(arg(typed.doc)), ctx)
+    const converted = converts(from)
+    if (converted instanceof TranslatorRefusal) {
+      const step = taken(from)
+      if (step === undefined) throw converted
+      const bound = bindMonadic("claimed", step(arg(typed.doc)), ctx)
       return ascribed({ bindings: [...typed.bindings, bound.binding], doc: ident(bound.name) }, to, ctx)
     }
-    const converted = converts(from)
-    if (converted instanceof TranslatorRefusal) throw converted
     // `d!` of a constant that is there by its definition assumes nothing (T-P6-353).
     const present = converted.k === "unwrap" && expr.k === "var" ? presentFunction(String(expr.ref), ctx) : undefined
     const [source, step] = present !== undefined && converted.k === "unwrap" ? [present, converted.then] : [typed, converted]

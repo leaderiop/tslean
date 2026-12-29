@@ -7,6 +7,3 @@ export function intersection(us: readonly Shape[]): number { return us.filter((u
 // A union of two of the variants, told apart by another field: no value of it holds the variants' records.
 type Pair = { readonly k: "a"; readonly n: number } | { readonly k: "b"; readonly n: number } | { readonly k: "c"; readonly s: string }
 export function otherField(us: readonly Pair[]): number { return us.filter((u): u is { readonly k: "a"; readonly n: number } | { readonly k: "b"; readonly n: number; readonly extra?: string } => u.k !== "c").length }
-// The narrowed member's record is another one, although a different variant holds its fields.
-type Wide = { readonly k: "a"; readonly n: number | string } | { readonly k: "b"; readonly n: number } | { readonly k: "c"; readonly s: string }
-export function otherRecord(us: readonly Wide[]): number { return us.filter((u): u is { readonly k: "a"; readonly n: number } | { readonly k: "b"; readonly n: number } => u.k !== "c").length }
