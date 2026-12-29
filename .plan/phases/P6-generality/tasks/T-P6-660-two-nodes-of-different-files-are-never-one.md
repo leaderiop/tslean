@@ -26,7 +26,7 @@ touches:
   - "packages/front/src/ownership/captures.ts"
   - "packages/front/test/same-node.test.ts"
   - "packages/front/test/same-node-guard.test.ts"
-  - "vitest.config.ts"
+  - "packages/front/test/support/moved-files.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
