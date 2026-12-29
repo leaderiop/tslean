@@ -16,9 +16,10 @@ const LIB = {
   againstNode: {
     seed: 1,
     casesPerFunction: 4,
+    tests: { files: 3, unread: ["b_test.ts"] },
     trouble: [] as string[],
     declarations: [
-      compared("v:a.ts#f", "function", "equal", { returned: 1, threw: 2, outside: { "none:external": 1 } }),
+      compared("v:a.ts#f", "function", "equal", { returned: 1, threw: 2, own: { cases: 2, returned: 1 }, outside: { "none:external": 1 } }),
       compared("v:a.ts#g", "function", "different", { returned: 3, differing: 1, reason: "smallest input found: [0]" }),
       compared("v:a.ts#thrower", "function", "threw", { threw: 4 }),
       compared("v:a.ts#out", "function", "outside", { outside: { "clock-read": 4 } }),
@@ -42,11 +43,14 @@ describe("the end-to-end values compared with Node", () => {
 
   it("the line and the page give the counts, the cases of each function, and each reason", () => {
     const census = censusOf(LIB)
-    expect(againstNodeLine(census)).toBe("compared with Node: 2 of the 7 values end to end (1 of 6 functions, 1 of 1 constants); 1 differ, 1 only threw, 1 ran with every case outside the model, 2 were not run")
+    expect(againstNodeLine(census)).toBe("compared with Node: 2 of the 7 values end to end (1 of 6 functions, 1 of 1 constants); the functions among them gave an equal value in 1 of 4 cases; 1 differ, 1 only threw, 1 ran with every case outside the model, 2 were not run")
     const page = renderAgainstNode(census)
     expect(page).toContain("| l@1 | 6 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 0 | 0 | 0 | 0 |")
-    expect(page).toContain("| `a.ts#f` | equal | 4 | 1 | 2 | 0 | none:external: 1 |")
-    expect(page).toContain("| `a.ts#g` | different | 4 | 3 | 0 | 1 | 0 |")
+    expect(page).toContain("| `a.ts#f` | equal | 4 | 1 | 1 of 2 | 2 | 0 | none:external: 1 |")
+    expect(page).toContain("| `a.ts#g` | different | 4 | 3 | none | 0 | 1 | 0 |")
+    expect(page).toContain("the calls of 3 test files of the library.")
+    expect(page).toContain("Test files that could not be loaded to their end: `b_test.ts`.")
+    expect(page).toContain("Compared on the fewest values: `a.ts#f` (1 of 4).")
     expect(page).toContain("Constants, one case each: `a.ts#K`.")
     expect(page).toContain("- **1**, no oracle: a `Date`: `a.ts#none`")
   })

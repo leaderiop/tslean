@@ -7,7 +7,7 @@
  */
 import { Buffer } from "node:buffer"
 import { execFile } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { deserialize } from "node:v8"
 import type { DrtFunction } from "@ts-lean/drt"
@@ -111,6 +111,15 @@ const exec = (file: string, args: readonly string[], options: { readonly cwd: st
     execFile(file, args, { ...options, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => { done({ error, text: `${stdout}${stderr}`.trim() }) })
   })
 
+/** What the file holds; `undefined`: there is none. */
+const textOf = (path: string): string | undefined => {
+  try {
+    return readFileSync(path, "utf8")
+  } catch {
+    return undefined
+  }
+}
+
 /** The test files under `dir`, relative to it. */
 const testsIn = (dir: string, at = ""): string[] =>
   readdirSync(join(dir, at), { withFileTypes: true }).flatMap((e) => {
@@ -133,24 +142,27 @@ export async function ownCalls({ tsconfig, sources, repository, work, functions 
   // Unchecked: the packages that the tests import are not there. A file that was not written shows below as one that cannot be read.
   const emitted = await exec(join(repository, "node_modules/.bin/tsc"), ["-p", config, "--pretty", "false"], { cwd: repository })
   const inCopy = (path: string): string => path.replace(/\.ts$/, ".js")
-  if (!tests.some((file) => existsSync(join(root, inCopy(file))))) throw new Error(`the tests of ${tsconfig} were not emitted: ${emitted.text.split("\n")[0] ?? ""}`)
+  if (tests.every((file) => textOf(join(root, inCopy(file))) === undefined)) throw new Error(`the tests of ${tsconfig} were not emitted: ${emitted.text.split("\n")[0] ?? ""}`)
   writeFileSync(join(root, "package.json"), '{"type":"commonjs"}\n')
 
   const byKey = new Map(functions.filter((f) => f.kind === "function" && !f.name.includes(".")).map((f) => [f.key, f]))
   for (const f of byKey.values()) {
     const file = join(root, inCopy(f.module))
-    if (!existsSync(file)) continue
+    const text = textOf(file)
+    // No test reaches the module.
+    if (text === undefined) continue
     const key = JSON.stringify(f.key)
     const exported = JSON.stringify(f.exportName ?? f.name)
     const local = f.name !== "default" && IDENTIFIER.test(f.name) ? `try { ${f.name} = __tslOwn(${key}, ${f.name}) } catch {}\n` : ""
-    writeFileSync(file, `${readFileSync(file, "utf8")}\n${local}${f.exported ? `if (Object.getOwnPropertyDescriptor(exports, ${exported})?.writable) exports[${exported}] = __tslOwn(${key}, exports[${exported}])\n` : ""}`)
+    writeFileSync(file, `${text}\n${local}${f.exported ? `if (Object.getOwnPropertyDescriptor(exports, ${exported})?.writable) exports[${exported}] = __tslOwn(${key}, exports[${exported}])\n` : ""}`)
   }
   const [recorder, listed, out] = [join(work, "record.cjs"), join(work, "files.json"), join(work, "calls.json")]
   writeFileSync(recorder, RECORDER)
   writeFileSync(listed, JSON.stringify({ files: tests.map(inCopy), most: MOST, now: NOW }))
   const { error, text } = await exec(process.execPath, [recorder, root, listed, out], { cwd: root, env: { TZ: "UTC" }, timeout: LIMIT_MS })
-  if (error !== null || !existsSync(out)) throw new Error(`the calls of the tests of ${tsconfig} were not recorded: ${text.split("\n")[0] || error?.message || "no result"}`)
-  const got = JSON.parse(readFileSync(out, "utf8")) as { readonly unread: readonly string[]; readonly calls: readonly (readonly [string, readonly string[]])[] }
+  const written = textOf(out)
+  if (error !== null || written === undefined) throw new Error(`the calls of the tests of ${tsconfig} were not recorded: ${text.split("\n")[0] || error?.message || "no result"}`)
+  const got = JSON.parse(written) as { readonly unread: readonly string[]; readonly calls: readonly (readonly [string, readonly string[]])[] }
   const calls = new Map(got.calls.map(([key, texts]) => [key, texts.map((t) => atParameters(byKey.get(key)!, deserialize(Buffer.from(t, "base64")) as unknown[]))] as const))
   return { calls, files: tests.length, unread: got.unread.map((file) => file.replace(/\.js$/, ".ts")) }
 }

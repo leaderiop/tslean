@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import { compareProjectWithNode, exportInner, innerName, troubleOf, verdictsOf } from "../src/pipeline/against-node.ts"
 import type { AgainstNodeOptions, ProjectAgainstNode } from "../src/pipeline/against-node.ts"
+import { ownCalls } from "../src/pipeline/own-calls.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
@@ -65,7 +66,11 @@ describe("a scored library against Node", () => {
     expect(r.declarations.filter((d) => d.verdict === "different")).toEqual([])
     expect(r.declarations).toHaveLength(29)
     for (const d of r.declarations) expect(d.returned + d.threw + d.differing + Object.values(d.outside).reduce((n, x) => n + x, 0), d.id).toBe(d.cases)
-    expect(of(r, "compareNumber")).toMatchObject({ kind: "function", verdict: "equal", cases: 100 })
+    expect(of(r, "compareNumber")).toMatchObject({ kind: "function", verdict: "equal" })
+    // A hundred drawn cases, and the calls of the library's own tests: hardly any drawn string is a number, and those they pass are.
+    const own = of(r, "parseNumber")!.own!
+    expect(own.returned).toBeGreaterThan(100)
+    expect(of(r, "parseNumber")!.cases).toBe(100 + own.cases)
     expect(of(r, "isWildcard")).toMatchObject({ kind: "function", verdict: "equal" })
     // `isWildcard` is not exported, so only the private copy lets Node call it.
     expect(readFileSync(join(REPO, "fixtures/generality/std-semver@f834d02/semver/parse_range.ts"), "utf8")).not.toMatch(/export (function|const) isWildcard\b/)
@@ -112,9 +117,72 @@ describe("a scored library against Node", () => {
   })
 })
 
+const NUM = { k: "num" } as const
 const fn = (over: Partial<DrtFunction>): DrtFunction => ({
   key: "v:a.ts#f", module: "a.ts", name: "f", kind: "function", exported: false, params: [], result: { k: "prim", name: "boolean" } as unknown as DrtFunction["result"], throws: null, refused: null,
   modulePath: "/nowhere/a.ts", mutatesParams: [], mutatesCaptures: false, async: false, ...over,
+})
+
+describe("the calls that a project's own tests make", () => {
+  const LIBRARY = `const only = /^[+-]\\d{2}:\\d{2}$/
+export function minutes(offset: string): number {
+  if (offset.length !== 6) throw new Error("no offset")
+  return inner(offset, 1)
+}
+function inner(offset: string, by: number): number { return offset.length * by }
+export const last = (first: number, ...more: readonly number[]): number => more.length + first
+export const at = (d: Date, n?: number): number => d.getTime() + (n ?? 0)
+export const maybe = (s: string | null): boolean => s === null
+export const never = (n: number): number => n
+void only
+`
+  const TEST = `import { describe, expect, it, vi } from "vitest"
+import { minutes, last, at, maybe } from "./lib"
+import other from "@some/package"
+describe("lib", () => {
+  it("x", async () => {
+    expect(minutes("+01:00")).toBe(5)
+    expect(() => minutes("no")).toThrow()
+    await other(1)
+    expect(minutes("-12:30")).toBe(5)
+  })
+  it.each([["+02:00", 1], ["+03:00", 2]])("%s", (offset, n) => { minutes(offset); at(new Date(n), n) })
+  it("fails", () => { last(1, 2, 3); throw new Error("a test that fails") })
+  it("the clock", () => { vi.setSystemTime(new Date(5)); at(new Date()); vi.useRealTimers(); at(new Date(Number.NaN)) })
+  it("wrong", () => { maybe(null); maybe(undefined as unknown as null); minutes(5 as unknown as string) })
+})
+`
+  const record = async () => {
+    const [sources, work] = [fresh(), fresh()]
+    const tsconfig = projectIn(sources, { "lib.ts": LIBRARY, "lib.test.ts": TEST, "broken_test.ts": 'import "./nowhere"\n' })
+    const of = (name: string, over: Partial<DrtFunction> = {}) => fn({ key: `v:src/lib.ts#${name}`, module: "src/lib.ts", name, exported: name !== "inner", params: [NUM], ...over })
+    return ownCalls({ tsconfig, sources, repository: REPO, work, functions: [of("minutes"), of("inner", { params: [NUM, NUM] }), of("last", { params: [NUM, NUM], rest: true }), of("at", { params: [NUM, NUM] }), of("maybe"), of("never")] })
+  }
+
+  it("are taken as they were made, by the tests and by another function, each once and in their order", { timeout: 120000 }, async () => {
+    const { calls, files, unread } = await record()
+    expect([files, unread]).toEqual([2, ["src/broken_test.ts"]])
+    const of = (name: string) => calls.get(`v:src/lib.ts#${name}`)
+    expect(of("minutes")).toEqual([["+01:00"], ["no"], ["+02:00"], ["+03:00"], [5], ["-12:30"]])
+    expect(of("inner")).toEqual([["+01:00", 1], ["+02:00", 1], ["+03:00", 1], ["-12:30", 1]])
+    expect(of("last")).toEqual([[1, [2, 3]]])
+    expect(of("at")).toEqual([[new Date(1), 1], [new Date(2), 2], [new Date(5), undefined], [new Date(Number.NaN), undefined]])
+    expect(of("maybe")).toEqual([[null], [undefined]])
+    expect(of("never") ?? []).toEqual([])
+  })
+
+  it("are cases of the comparison, but for one that the type does not hold, and a mistake that only they meet is found", { timeout: 600000 }, async () => {
+    const text = "x".repeat(41)
+    const tsconfig = projectIn(fresh(), {
+      "lib.ts": "export const seconds = (offset: string): number => (offset.length === 41 ? 9 : 0)\n",
+      "lib.test.ts": `import { it } from "vitest"\nimport { seconds } from "./lib"\nit("x", () => { seconds("${text}"); seconds("${text}"); seconds(1 as never) })\n`,
+    })
+    const r = await compare(tsconfig)
+    expect([r.trouble, r.tests]).toEqual([[], { files: 1, unread: [] }])
+    expect(of(r, "seconds")).toMatchObject({ verdict: "equal", cases: 101, returned: 101, own: { cases: 1, returned: 1 } })
+    const wrong = of(await compare(tsconfig, withMistake("TsLeanProject/Src/Lib.lean", "(TsLean.JsNum.int 9)", "(TsLean.JsNum.int 8)")), "seconds")
+    expect(wrong).toMatchObject({ verdict: "different", differing: 1, own: { cases: 1, returned: 0 }, reason: `smallest input found: ["${text}"]` })
+  })
 })
 
 describe("the private copy", () => {

@@ -33,8 +33,8 @@ export const nothing = (): null => null
 export const timeOf = (x: string | Date): number => (typeof x === "string" ? x.length : x.getTime())
 `
 
-/** The project of {@link SOURCE} against Node; with `mistake`, the Lean oracle is built after that text was replaced in the emitted module. */
-async function compare(mistake?: { readonly after: string; readonly from: string; readonly to: string }): Promise<ProjectAgainstNode> {
+/** The project of {@link SOURCE} against Node; with `mistake`, the Lean oracle is built after that text was replaced in an emitted file. */
+async function compare(mistake?: { readonly file?: string; readonly after: string; readonly from: string; readonly to: string }): Promise<ProjectAgainstNode> {
   const dir = fresh()
   mkdirSync(join(dir, "src"))
   writeFileSync(join(dir, "src/dates.ts"), SOURCE)
@@ -49,7 +49,7 @@ async function compare(mistake?: { readonly after: string; readonly from: string
       inspect: (workspace, p, options) => real.inspect(workspace, p, options),
       version: (workspace) => real.version(workspace),
       build: (workspace, targets) => {
-        const file = join(workspace, "TsLeanProject/Src/Dates.lean")
+        const file = join(workspace, mistake?.file ?? "TsLeanProject/Src/Dates.lean")
         const text = readFileSync(file, "utf8")
         if (mistake !== undefined) {
           const start = text.indexOf(mistake.from, text.indexOf(mistake.after))
@@ -70,6 +70,13 @@ describe("`Date` and `null` against Node", () => {
     expect(verdicts(r)).toEqual(Object.fromEntries(["closed", "endOf", "firstOf", "isBefore", "isValid", "later", "monthOf", "nothing", "orNull", "orUndefined", "timeOf"].map((name) => [name, "equal"])))
     const counts = Object.fromEntries(r.declarations.map((d) => [d.id.replace(/.*#/, ""), d.returned]))
     for (const [name, returned] of Object.entries(counts)) if (name !== "nothing" && name !== "later") expect(returned, name).toBeGreaterThan(150)
+  })
+
+  it("an answer `undefined` for `null`, and `null` for `undefined`, and a model that takes the invalid date for a valid one, are found", { timeout: 600000 }, async () => {
+    const oracle = "TsLeanProject/Src/Dates/Oracle.lean"
+    expect(verdicts(await compare({ file: oracle, after: "dates.ts#orNull", from: "encNullable", to: "encOption" }))).toMatchObject({ orNull: "different", orUndefined: "equal" })
+    expect(verdicts(await compare({ file: oracle, after: "dates.ts#orUndefined", from: "encOption", to: "encNullable" }))).toMatchObject({ orNull: "equal", orUndefined: "different" })
+    expect(verdicts(await compare({ after: "def later ", from: "TsLean.JsDate.ofTime", to: "(fun t => TsLean.JsDate.ofTime (if t == .nan then .int 0 else t))" }))).toMatchObject({ later: "different" })
   })
 
   it("a model that gives `null` where Node gives a value, and one that is a millisecond off, are found", { timeout: 600000 }, async () => {
