@@ -591,6 +591,38 @@ int main(int count, char **v) {
       }
     })
 
+    it("a path with `..` while another program renames a file: the kernel says that it has to be asked again", () => {
+      symlinkSync("../b", path.join(root, "a/link"))
+      writeFileSync(path.join(dir, "busy.c"), `#include <stdio.h>
+#include <time.h>
+int main(int count, char **v) {
+  time_t end = time(0) + 20;
+  fclose(fopen(v[1], "w"));
+  puts("ready");
+  fflush(stdout);
+  while (time(0) < end && rename(v[1], v[2]) == 0 && rename(v[2], v[1]) == 0) {}
+}
+`)
+      writeFileSync(path.join(dir, "often.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <sched.h>
+#include <sys/mount.h>
+#include <unistd.h>
+int main(void) {
+  if (unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0 || mount("none", "/mnt", "tmpfs", 0, 0) != 0) return 2;
+  for (int i = 0; i < 2000; i++) if (access("a/link/three.txt", F_OK) != 0) return 1;
+  return 0;
+}
+`)
+      for (const name of ["busy", "often"]) expect(runCommand("cc", ["-o", path.join(dir, name), path.join(dir, `${name}.c`)]).code).toBe(0)
+      // It is outside the traced run, and ends by itself.
+      const ran = runCommand("bash", ["-c", `${dir}/busy ${dir}/x ${dir}/y > ${dir}/ready & busy=$!; until grep -q ready ${dir}/ready; do sleep 0.01; done; ${tracer} ${dir}/log ${dir}/often; answer=$?; kill $busy; exit $answer`], { cwd: root })
+      expect(ran.code, ran.stderr).toBe(0)
+      const { looks, none } = readLog(readFileSync(path.join(dir, "log")), { root, own: [], gitFolders: [], tools: [] })
+      expect(none).toBeNull()
+      expect(looks).toEqual(expect.arrayContaining(["a/link", "b/three.txt"]))
+    }, 60_000)
+
     it("no key: a call that mounts on a place that nobody can name, since it tells whether something is there", () => {
       put("a/deep/one.txt", "")
       writeFileSync(path.join(dir, "only.c"), `#include <stdio.h>

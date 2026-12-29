@@ -625,7 +625,10 @@ static int agrees(const struct view *view, const char *top, const char *path, in
   snprintf(name, sizeof name, "%s%s", view->root, top);
   int root = open(name, O_PATH | O_CLOEXEC);
   if (root < 0) return 0;
-  int file = (int)syscall(SYS_openat2, root, path, &how, sizeof how);
+  int file, tries = 0;
+  /* EAGAIN: something was renamed or mounted somewhere on the machine at that moment, so the kernel cannot tell where a `..` leads. */
+  do file = (int)syscall(SYS_openat2, root, path, &how, sizeof how);
+  while (file < 0 && errno == EAGAIN && ++tries < 1000);
   int error = errno;
   close(root);
   if (file < 0) return !there && (error == ENOENT || error == ENOTDIR);
