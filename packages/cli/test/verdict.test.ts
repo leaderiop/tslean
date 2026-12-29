@@ -34,14 +34,16 @@ function lakePackage(sources: Readonly<Record<string, string>>): string {
 function targetOf(dir: string, gen: string, proofs: string | null, refused: readonly string[] = [], translated: readonly string[] = []): VerifyTarget {
   const base = corpusTarget(dir, { lakeRoot: dir, proofs: proofs ?? "none" })
   const libs = proofs === null ? [gen] : [gen, proofs]
+  // Each generated library here has the function `f`, and a proof counts only where its names have an owner (T-P6-635).
+  const owned = refused.length === 0 ? ["f"] : translated
   return {
     ...base,
     layout: { ...base.layout, leanRoot: gen },
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
     translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [],
-      maps: refused.length === 0 ? [] : [{ version: "tsl-map/1", module: "m.ts", entries: translated.map((name) => ({ tsirId: `v:m.ts#${name}`, lean: `${gen}.${name}` }) as SourceMapEntry), refused: refused.map((name) => ({ tsirId: `v:m.ts#${name}`, reporter: "front", codes: ["TSL-E001"], ts: null })) }],
-      leanModules: new Map(refused.length === 0 ? [] : [["m.ts", gen]]), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
+      maps: [{ version: "tsl-map/1", module: "m.ts", entries: owned.map((name): SourceMapEntry => ({ tsirId: `v:m.ts#${name}`, lean: `${gen}.${name}`, kind: "function", leanLine: 1, ts: null, spanSource: null })), refused: refused.map((name) => ({ tsirId: `v:m.ts#${name}`, reporter: "front", codes: ["TSL-E001"], ts: null })) }],
+      leanModules: new Map([["m.ts", gen]]), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
     builds: [{ cwd: dir, targets: libs }],
     audits: libs.map((lib) => ({ cwd: dir, lib })),
     proofs,
@@ -279,7 +281,7 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     expect(evidence.audits.map((a) => a.loaded)).toEqual([true, true])
     const timeless = (audits: readonly LeanAudit[]) => audits.map((a) => ({ ...a, summary: { ...a.summary, replayMs: 0 } }))
     expect(timeless(evidence.audits)).toEqual(timeless(["GenClean", "PrfClean"].map((lib) => auditLibrary(lean, dir, lib))))
-    expect(evidence.introspection).toEqual(introspect(lean, dir, { proofs: "PrfClean", corpusNames: [], root: "GenClean" }))
+    expect(evidence.introspection).toEqual(introspect(lean, dir, { proofs: "PrfClean", corpusNames: ["GenClean.f"], root: "GenClean" }))
   })
 
   it.each(Object.entries(PLANTED).flatMap(([what, [, , kind]]) => [
