@@ -83,3 +83,7 @@ One more compared too little: "Not/Labeled/Obliged recurse into their own child,
 - **Cost:** none worth a number for the option. `vitest.config.ts` changes, so every test file runs once more after the landing. `panic-survivors` has 34 rows of the sweep and its table where it had 22 and takes about 105 s at a load near 60.
 - **Run on this head:** the 27 test files that changed since the whole run, 1,106 of 1,106. In the whole run ten rows were red: five are repaired here, three are the known failures of `evaluate-decision`, two were gate B's and are repaired there. Not run: the scenarios with this configuration except `authorization`, the gate, `pnpm check`.
 - **T-P6-605** rebases on this (agreed with a506a7f575ffdb1ad). The check of the types is T-P6-606.
+
+### 2026-12-29T07:32Z · obj-O7-rev-421 · one row more, at e12a8cda9
+- The row "a program that is killed while it looks" (`tests/test-record.test.ts`) was red once in the whole run, on the older head of gate B, and its message was cut before the names. It asks now for each name by itself, so a red run says which one is missing. What was missing then is not known; the row was green in each run since.
+- Run: this row, green. Its whole file did not run again after the change.
