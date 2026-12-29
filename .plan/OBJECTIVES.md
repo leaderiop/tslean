@@ -61,6 +61,7 @@ Cases:
 - T-P6-563 — What a script file (no import, no export) declares is global for the checker and local for Node, so another file reads a value that is not there (after T-P6-546)
 - T-P6-546 — An import that TypeScript and Node resolve to different files gives a result about a file that does not run: `types` in `imports`, `customConditions`, `moduleSuffixes`, `paths` (after T-P6-545)
 - T-P6-592 — A type predicate that is wrong is named by no assumption of the report (critical path)
+- T-P6-609 — A value read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object (critical path)
 - T-P6-605 — An answer that the checker does not give is never read as harmless, and the order of the questions changes no result (critical path)
 - T-P6-596 — A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption (after T-P6-592)
 

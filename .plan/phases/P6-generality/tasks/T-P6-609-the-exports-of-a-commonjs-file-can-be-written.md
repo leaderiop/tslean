@@ -1,0 +1,77 @@
+---
+id: T-P6-609
+title: "A value that is read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-543]
+human_gate: null
+touches:
+  - "packages/front/src/lower/load-order.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/foreign-writes.ts"
+  - "packages/front/test/exports-object.test.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-609.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: CCR-EL-609
+---
+
+# T-P6-609 — The exports of a CommonJS file can be written
+
+> **Filed 2026-12-29 under PROTOCOL §16** (O1) by obj-O1, found while T-P6-543 was repaired. A false result.
+
+## Goal
+Under CommonJS an `export const` is a member of an ordinary object. Where code of the program can write that object, no value is claimed that the write changes, or the claim names it.
+
+## Why
+On main a8b74b8dd, `module: commonjs`, `strict`. Every program type-checks. Each time `read` is `extracted` as 6, Node gives 8, and no entry of the claim speaks about it; only the line that writes is refused (TSL-E242).
+
+```ts
+// r.ts
+export const x: number = 5
+// w.ts
+import * as r from "./r.ts"
+Object.assign(r, { x: 7 })
+// b.ts
+import "./w.ts"
+import { x } from "./r.ts"
+export const b: number = x + 1
+```
+
+`read` returns `b`. The same with, in place of the second line of `w.ts` or in `r.ts` itself:
+
+| The write | Lean | Node |
+|---|---|---|
+| `(r as { x: number }).x = 7`, with `import * as r`, `import r = require` or `require(...)` | 6 | 8 |
+| in `r.ts`: `exports.x = 7`, `module.exports.x = 7`, `Object.assign(exports, { x: 7 })` | 6 | 8 |
+| in `r.ts`: `module.exports = { x: 7 }`, also in a function that somebody calls, or through a function that gets `module` | 6 | 8 |
+| in `r.ts`: `exports.f = () => 7` after `export function f` | 6 | 8 |
+| in `r.ts`: `exports.x = 7`, and `export const y = () => x` in the same file (TypeScript writes `exports.x` there too) | 6 | 8 |
+| `r.js` with `checkJs`: `exports.x = c.x` and below it `exports.x = 7`; `module.exports = require("./c.ts")` and below it `module.exports = { x: 7 }` | 6 | 8 |
+
+As ES modules the exports of a module cannot be written. T-P6-543 refuses what a file with hand-written exports hands on while it stands on an import cycle, and nothing else.
+
+## Instructions
+1. Find every way in which code gets the object of a file: `exports`, `module`, `this` at the top of a file, `require`, `import * as`, `import x = require`, `import()`, `module.children`, `require.cache`. Say for each whether it can write, and whether an existing rule covers it (T-P6-461, T-P6-490, T-P6-498, T-P6-560).
+2. Reuse the rule that covers a constant object that is given away: the object of a module is one. Only under CommonJS; `writesExports` and `kindsOf` in `lower/load-order.ts` say which files that concerns.
+3. Whoever only reads names of an `import * as` keeps his values.
+4. Count what it costs in the fixtures, the libraries and our own packages before you decide between a refusal and an entry.
+
+## Acceptance criteria
+- [ ] A row for each line of the table and each way of instruction 1, compiled by `tsc` and run in Node: refused, or the entry is in the claim; each red without its rule
+- [ ] Rows for harmless programs that stay extracted: names read through `import * as`, `module.exports = require(...)` without a write
+- [ ] The price is counted and stands in the handoff
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+Foreign code that writes the exports of a file: `a:unwritten` (T-P6-490).
+
+## Handoff log
