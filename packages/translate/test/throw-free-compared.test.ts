@@ -98,7 +98,8 @@ describe("T-P6-573: each rule by which a function throws nothing", () => {
   it("is right for that function: Node throws nothing, or the model fails", async () => {
     const rows = named(await compareThrowFree(await sample(), OPTIONS))
     expect([...rows.values()].flatMap((row) => judge(row, undefined).wrong)).toEqual([])
-    for (const { by } of Object.values(RULES)) expect(groupOf(rows.get(by)!), by).toMatch(/^(?:value|throw alone)$/)
+    const seen = Object.values(RULES).map(({ by }) => [by, rows.has(by) ? groupOf(rows.get(by)!) : "no row"] as const)
+    expect(seen.filter(([, group]) => group !== "value" && group !== "throw alone")).toEqual([])
   })
 
   it("is asked for when a call throws nothing by none of them", async () => {

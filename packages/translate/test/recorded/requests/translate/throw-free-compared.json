@@ -1,3 +1,4 @@
 [
-  {"tsconfig":"packages/translate/test/fixtures/throw-free-compared/tsconfig.json"}
+  {"tsconfig":"packages/translate/test/fixtures/throw-free-compared/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/throw-free-rules/tsconfig.json"}
 ]

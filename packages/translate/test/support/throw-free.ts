@@ -358,7 +358,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         const row = rows.get(fn.id)!
         const entry = translation.declarations.get(fn.id)
         if (o.k !== "returned" && o.k !== "threw") {
-          const why = o.k === "stack" || o.k === "timeout" ? WITHOUT_END : `Node: ${o.k === "runner" ? o.cause : o.k}`
+          const why = o.k === "stack" || o.k === "timeout" ? WITHOUT_END : `Node: ${o.cause}`
           row.unanswered.set(why, (row.unanswered.get(why) ?? 0) + 1)
           return
         }
