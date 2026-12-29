@@ -19,6 +19,7 @@ touches:
   - "tests/differential/predicate-agreement.differential.test.ts"
   - "packages/front/test/panic-survivors.test.ts"
   - "packages/front/test/fixtures/panic-trust-analysis/**"
+  - "packages/front/test/fixtures/panic-trust-loader/**"
   - "packages/cli/test/drt.test.ts"
   - "packages/translate/test/eq-audit.test.ts"
   - "packages/tsir/test/builtins-catalogue.test.ts"
