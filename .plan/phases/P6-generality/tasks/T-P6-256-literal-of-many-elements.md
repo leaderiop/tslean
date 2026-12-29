@@ -3,7 +3,7 @@ id: T-P6-256
 title: "A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T17:36Z
 size: S
@@ -141,3 +141,9 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 - Whole suites: in the gate (PROTOCOL §9.2; the coordinator puts the task into the small landing with T-P6-595, 603, 651 and 657). Which of them judge the change: translate, cli, drt and `throw-free`. front does not: no file of it changes.
 - The run of packages/translate on a7e154312 was ended for a landing before its end. It counts as no run.
 - Mutants by hand of the last limit: 3 of 3 killed (`no-limit`, `list-whole`, `below`), after the 14 before them.
+
+### 2026-12-29T22:45Z · obj-O1-rev-262 · review → done
+- **Read:** the whole change up to c7727827e, before the rebase. By `git range-diff` the rebase to 25cabc915 changed no code of the task; one import of main stands beside its lines in `effect.ts`.
+- **The review before the rebase:** own programs in Lean around each limit, and five planted mistakes, all found. One finding, repaired: a library call with some 2500 arguments passed the limit, and Lean refused the module (`ARGUMENTS_WEIGHT`).
+- **Ran on 25cabc915:** `static-steps`, `guards` (489), `source-readers` (316) and `source-rows`, green. By the author on it: the four touched test files, 232 passed; `gen-corpus-lean --check` and `record-tsir --check`, 0.
+- **Whole suites: in the gate** (PROTOCOL §9.2): translate, cli, drt and `throw-free`. None of them has run on this head. front is left out: no file of it changes.
