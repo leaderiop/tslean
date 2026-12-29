@@ -434,8 +434,17 @@ function queue(dir) {
 /** Every run waits some 20 s, also on a free machine, while it measures the processor. A run of a landing that waits longer than this is held back. */
 const HELD_BACK_MS = 60_000
 
-/** Is a run of a landing held back in the queue? For work that can stop by itself and go on later (scripts/hand-mutants.mjs). */
-export const landingWaits = (dir = defaultSlotDir()) => queue(dir).some((run) => run.train === true && Date.now() - run.startedAt > HELD_BACK_MS && !ownerProvablyDead(run))
+/** Is a run of a landing held back in the queue? For work that can stop by itself and go on later (scripts/hand-mutants.mjs, a suite of a task in scripts/heavy.mjs). */
+export const landingWaits = (dir = defaultSlotDir(), counts = (run) => run.train === true) => queue(dir).some((run) => counts(run) && Date.now() - run.startedAt > HELD_BACK_MS && !ownerProvablyDead(run))
+
+/** A landing waits for this run: one of its gate, or a generator that its place runs before the gate (T-P6-662, PROTOCOL §9.2). */
+const forLanding = (run) => run.train === true || run.generator === true
+
+/**
+ * Must a live suite of a task, in the queue since `since`, end for a landing (T-P6-662)? Not when it has been there for `LOW_YIELD_MS`: such a run starts beside
+ * landings that follow one another for hours, and would be ended again and again.
+ */
+export const mustGiveWay = (since, dir = defaultSlotDir(), now = Date.now()) => now - since < LOW_YIELD_MS && landingWaits(dir, forLanding)
 
 /**
  * The waiting run that may start next, or null. `live` holds the kind of every live run, `waiting` is the ordered queue.
@@ -457,33 +466,41 @@ export function nextInQueue(live, waiting, limits = RUN_LIMITS) {
 /** A run that stands back has room beside less than `limit` live runs, and always when it is the only one of its sort. */
 const lowFits = (live, limit) => live.length < limit || !live.some((run) => run.low)
 
+/** Beside a landing or its generator, live or waiting, one run that stands back is enough (T-P6-662): another would take processor and memory from it. */
+const oneIsEnough = (live, waiting) => live.some((run) => run.low) && [...live, ...waiting].some(forLanding)
+
 /**
- * Whether `run` is next (T-P6-447). `live` holds `{ kind, low }` of every live run, `waiting` is the ordered queue with `run` in it.
+ * Whether `run` is next (T-P6-447). `live` holds `{ kind, low, train, generator }` of every live run, `waiting` is the ordered queue with `run` in it.
  *
  * A run that stands back holds no place that another run waits for: the others count neither the live runs that stand back nor the waiting ones. It
- * takes a place that they leave free, lets every run before it in the queue go first until it has waited for `LOW_YIELD_MS`, and one of them may always be live.
+ * takes a place that they leave free, lets every run before it in the queue go first until it has waited for `LOW_YIELD_MS`, and one of them may always be live, but
+ * no second one beside a landing. A generator stands back too, but waits for no suite of a task and no landing: only for the generators before it.
  */
 export function mayStart(run, live, waiting, now = Date.now(), limits = RUN_LIMITS) {
   const others = waiting.filter((other) => other.low !== true)
   const kinds = live.filter(({ low }) => !low).map(({ kind }) => kind)
   if (run.low !== true) return nextInQueue(kinds, others, limits)?.token === run.token
-  if (!lowFits(live, limits.together) || waiting.find((other) => other.low === true)?.token !== run.token) return false
+  if (run.generator === true) return !live.some((other) => other.generator) && waiting.find((other) => other.generator === true)?.token === run.token
+  if (!lowFits(live, limits.together) || oneIsEnough(live, waiting) || waiting.find((other) => other.low === true)?.token !== run.token) return false
   if (now - run.startedAt >= LOW_YIELD_MS) return true
   // As for the other suites: a full check that waits for a live full check holds nothing back.
   const before = waiting.slice(0, waiting.findIndex((other) => other.token === run.token))
   return before.every((other) => other.kind === "full" && other.train !== true && kinds.includes("full"))
 }
 
-/** The live queued runs of `dir`: `{ name, kind, low, owner }`. Kind and sort come from the name, so an unreadable owner still counts. */
+/** The live queued runs of `dir`: `{ name, kind, low, train, generator, owner }`. Kind and sort come from the name, so an unreadable owner still counts. */
 function liveRuns(dir) {
   return occupants(dir).flatMap((name) => {
     const [, low, kind] = SLOT_NAME.exec(name) ?? []
-    return kind === undefined ? [] : [{ name, kind, low: low !== undefined, owner: readOwner(path.join(dir, name)) }]
+    const owner = kind === undefined ? null : readOwner(path.join(dir, name))
+    return kind === undefined ? [] : [{ name, kind, low: low !== undefined, train: owner?.train === true, generator: owner?.generator === true, owner }]
   })
 }
 
 /** Why the head of the queue has no place, or null when the limits leave it one. */
-function noPlace(live, head) {
+function noPlace(live, head, waiting) {
+  if (head.generator === true) return live.some((run) => run.generator) ? "another generator runs" : null
+  if (head.low === true && oneIsEnough(live, waiting)) return "a landing or its generator runs or waits, and beside it one run that stands back is enough: that one is live"
   if (head.low === true ? lowFits(live, RUN_LIMITS.together) : nextInQueue(live.filter(({ low }) => !low).map(({ kind }) => kind), [head]) !== null) return null
   const count = (kind) => live.filter((run) => run.kind === kind && (head.low === true || !run.low)).length
   return `no place beside the live runs (full: ${count("full")}, suite: ${count("suite")})`
@@ -499,11 +516,11 @@ export function describeQueue(dir) {
   const waiting = queue(dir)
   const live = liveRuns(dir)
   // The first run of each sort: a run that stands back is no head for the others.
-  const heads = [waiting.find((run) => run.low !== true), waiting[0]]
-  const why = (owner) => (heads.includes(owner) ? noPlace(live, owner) : null) ?? owner.waitsFor
+  const heads = [waiting.find((run) => run.low !== true), waiting.find((run) => run.generator === true), waiting[0]]
+  const why = (owner) => (heads.includes(owner) ? noPlace(live, owner, waiting) : null) ?? owner.waitsFor
   return [
     ...occupants(dir).map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`),
-    ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : owner.low === true ? " (stands back)" : ""} ${describeOwner(owner)}${why(owner) ? `; ${why(owner)}` : ""}`),
+    ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : owner.generator === true ? " (generator)" : owner.low === true ? " (stands back)" : ""} ${describeOwner(owner)}${why(owner) ? `; ${why(owner)}` : ""}`),
   ]
 }
 
@@ -535,6 +552,8 @@ export class SlotTimeoutError extends Error {}
  * nothing else held it back; a reading that cannot be taken holds nothing back. `slot.measure` is what the guard read; the owner
  * record keeps it as `measure`.
  * With `low: true` the run stands back (T-P6-447, `mayStart`): it holds none of the places that the others wait for, with a kind or without.
+ * With `generator: true` too it waits for no suite of a task and no landing, only for another generator, and a suite of a task gives way to it (T-P6-662).
+ * `since` is when the run came to the queue first, if it was there before (a suite that gave way): its place and its waiting time count from then.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command).
  */
 export async function acquireSlot(opts = {}) {
@@ -553,11 +572,11 @@ export async function acquireSlot(opts = {}) {
   const token = randomBytes(8).toString("hex")
   let owner = {
     ...(opts.owner ?? {}),
-    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ...(opts.low === undefined ? {} : { low: opts.low }), ages: true }),
+    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ...(opts.low === undefined ? {} : { low: opts.low }), ...(opts.generator === true ? { generator: true } : {}), ages: true }),
     token,
     pid: process.pid,
     host: os.hostname(),
-    startedAt: Date.now(),
+    startedAt: opts.since ?? Date.now(),
     procStart: processStart(process.pid),
     cwd: process.cwd(),
   }
@@ -616,7 +635,7 @@ export async function acquireSlot(opts = {}) {
     const live = liveRuns(dir)
     const waiting = queue(dir)
     const seen = opts.low === true ? waiting : waiting.filter((run) => run.low !== true)
-    if (!mayStart(owner, live, waiting)) return `place ${seen.findIndex((run) => run.token === token) + 1} of ${seen.length} in the queue`
+    if (!mayStart(owner, live, waiting)) return `place ${seen.findIndex((run) => run.token === token) + 1} of ${seen.length} in the queue${opts.low === true && opts.generator !== true && oneIsEnough(live, waiting) ? `, ${noPlace(live, owner, waiting)}` : ""}`
     if (meter === null && opts.maxLoad === undefined) return null
     const minMemory = opts.minMemory + (kind === "suite" ? (opts.memoryPerLiveSuite ?? 0) * live.filter((run) => run.kind === "suite").length : 0)
     const memoryReadings = [
@@ -633,7 +652,8 @@ export async function acquireSlot(opts = {}) {
       if (cpu.share === null) return `${NEXT}measuring how much of the processor is idle`
       const yielded = cpu.yielded > 0 ? ` and ${percent(cpu.yielded)} was used by runs of low weight that give way,` : ""
       processor = `${percent(cpu.share)} of the processor was idle${yielded} over the last ${Math.round(cpu.ms / 1000)} s`
-      const alone = opts.low !== undefined && !live.some((run) => run.low === opts.low)
+      // A generator does not count the suites of tasks here either.
+      const alone = opts.low !== undefined && !live.some((run) => run.low === opts.low && (opts.generator !== true || run.generator))
       if (cpu.share + cpu.yielded < opts.minIdle && !alone) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
     }
     const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
@@ -665,7 +685,7 @@ export async function acquireSlot(opts = {}) {
       reason = heldBack()
       if (reason !== null) return explain(reason)
       writeOwner(mine, { admittedAt: Date.now(), measure, waitsFor: null })
-      const slot = take(`slot-${sort}${kind}-`, slots)
+      const slot = take(`slot-${sort}${kind}-`, slots + (opts.generator === true ? 1 : 0))
       return slot === null ? { reason: "its slot names are taken" } : { slot: { ...slot, measure } }
     } finally {
       gate.release()

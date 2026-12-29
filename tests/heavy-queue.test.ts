@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, heldAdmission, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, heldAdmission, LOW_YIELD_MS, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, mustGiveWay, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 
 useCompileCache()
@@ -213,6 +213,160 @@ describe("heavy.mjs: limits and order", () => {
     for (const line of log()) peak = Math.max(peak, (running += line === "in" ? 1 : -1))
     expect(log()).toHaveLength(16)
     expect(peak).toBe(4)
+  }, 60_000)
+})
+
+describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () => {
+  /** A run in the queue that never starts. Its owner is this process. */
+  const waits = (secondsAgo: number, extra: object = { train: true }) => {
+    const ticket = path.join(slots, "wait-made-up")
+    const next = path.join(dir, "next")
+    mkdirSync(next)
+    writeFileSync(path.join(next, "owner.json"), JSON.stringify({ host: os.hostname(), pid: process.pid, procStart: processStart(process.pid), kind: "suite", train: false, stress: false, low: false, ages: true, token: "made-up", startedAt: Date.now() - secondsAgo * 1000, ...extra }))
+    renameSync(next, ticket)
+    return () => rmSync(ticket, { recursive: true })
+  }
+  /** Ends with 0 after SIGTERM, as some programs do. */
+  const polite = (label: string) => ["sh", "-c", `trap 'echo "told ${label}" >> "${dir}/log"; exit 0' TERM; ${step(label)[2]}`]
+  const suite = (command: string[], extra: Record<string, string> = {}) => {
+    const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", ...command], { env: environment({ TSL_HEAVY_YIELD_LOOK_MS: "50", ...extra }), stdio: ["ignore", "ignore", "pipe"] })
+    children.push(child)
+    const said = { text: "" }
+    child.stderr.on("data", (chunk) => (said.text += chunk))
+    return { child, said }
+  }
+
+  it("its command ends, it waits, and then it starts again; an exit code 0 after the signal is no result", async () => {
+    const { child, said } = suite(polite("task"))
+    await until(() => expect(log()).toEqual(["in task"]))
+    const landed = waits(61)
+    await until(() => expect(log()).toEqual(["in task", "told task"]))
+    await until(() => expect(names("wait-")).toHaveLength(2))
+    expect(names("slot-")).toEqual([])
+    await settle()
+    expect(child.exitCode).toBeNull()
+    landed()
+    await until(() => expect(log()).toEqual(["in task", "told task", "in task"]))
+    go("task")
+    await exited(child)
+    expect(child.exitCode).toBe(0)
+    expect(log().at(-1)).toBe("out task")
+    expect(said.text).toContain("GIVES WAY: a run of a landing, or its generator, has waited longer than 60 s")
+    expect(said.text).toContain("gave way 1 time(s) so far")
+  }, 60_000)
+
+  it("a command that does not end after SIGTERM is killed", async () => {
+    suite(["sh", "-c", `trap "" TERM; ${step("deaf")[2]}`])
+    await until(() => expect(log()).toEqual(["in deaf"]))
+    waits(61)
+    await until(() => expect(names("slot-")).toEqual([]))
+    expect(log()).toEqual(["in deaf"])
+  }, 60_000)
+
+  it.each<[string, number, object, string[], Record<string, string>?]>([
+    ["a landing that has waited less than 60 s", 20, { train: true }, ["suite"]],
+    ["a run that no landing waits for", 600, {}, ["suite"]],
+    ["a landing, when it is a full check", 600, { train: true }, ["full"]],
+  ])("it goes on beside %s", async (_, seconds, ticket, [kind]) => {
+    const child = spawn(process.execPath, [HEAVY, "--kind", kind!, "--", ...step("stays")], { env: environment({ TSL_HEAVY_YIELD_LOOK_MS: "50" }), stdio: "ignore" })
+    children.push(child)
+    await until(() => expect(log()).toEqual(["in stays"]))
+    waits(seconds, ticket)
+    await settle()
+    go("stays")
+    await exited(child)
+    expect(child.exitCode).toBe(0)
+    expect(log()).toEqual(["in stays", "out stays"])
+  })
+
+  it("a generator of a landing place goes on", async () => {
+    mkdirSync(path.join(dir, "scripts"))
+    const file = (name: string) => JSON.stringify(path.join(dir, name))
+    writeFileSync(path.join(dir, "scripts/record-tsir.mjs"), `import { appendFileSync, existsSync } from "node:fs"\nappendFileSync(${file("log")}, "in maker\\n")\nsetInterval(() => existsSync(${file("go-maker")}) && process.exit(0), 20)\n`)
+    const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", "node", "scripts/record-tsir.mjs", "--all"], { cwd: dir, env: environment({ TSL_HEAVY_YIELD_LOOK_MS: "50" }), stdio: "ignore" })
+    children.push(child)
+    await until(() => expect(log()).toEqual(["in maker"]))
+    waits(61)
+    await settle()
+    go("maker")
+    await exited(child)
+    expect(child.exitCode).toBe(0)
+    expect(log()).toEqual(["in maker"])
+  })
+
+  it("a suite of a task gives way to a generator that waits, for memory for one", async () => {
+    const { child } = suite(step("task"))
+    await until(() => expect(log()).toEqual(["in task"]))
+    const made = waits(61, { low: true, generator: true })
+    await until(() => expect(names("wait-")).toHaveLength(2))
+    expect(names("slot-")).toEqual([])
+    made()
+    await until(() => expect(log()).toEqual(["in task", "in task"]))
+    go("task")
+    await exited(child)
+    expect(child.exitCode).toBe(0)
+  }, 60_000)
+
+  it("a generator starts beside a live suite of a task on a busy processor; a second generator waits for it", async () => {
+    const busy = { minIdle: 0.25, idleWindowMs: 100, readCpu: () => ({ idle: 0, total: performance.now() }), settleMs: 0, pollMs: 20 }
+    const held = await acquireSlot({ dir: slots, kind: "suite", low: true, ...busy })
+    await expect(acquireSlot({ dir: slots, kind: "suite", low: true, ...busy, timeoutMs: 600 })).rejects.toThrow("of the processor was idle")
+    const maker = await acquireSlot({ dir: slots, kind: "suite", low: true, generator: true, ...busy, timeoutMs: 10_000 })
+    await expect(acquireSlot({ dir: slots, kind: "suite", low: true, generator: true, ...busy, timeoutMs: 600 })).rejects.toThrow("in the queue")
+    for (const slot of [held, maker]) slot.release()
+  })
+
+  it.each([["--train"], []])("a suite below a gate goes on, with and without --train (%s)", async (...flags) => {
+    const proc = path.join(dir, "proc")
+    mkdirSync(path.join(proc, "20"), { recursive: true })
+    writeFileSync(path.join(proc, "20/cmdline"), "node\0scripts/gate.mjs\0")
+    writeFileSync(path.join(proc, "20/status"), "PPid:\t1\n")
+    const script = 'mkdir -p "$1/$$" && printf "PPid:\\t20\\n" > "$1/$$/status" && shift && exec "$@"'
+    const child = spawn("sh", ["-c", script, "sh", proc, process.execPath, HEAVY, "--kind", "suite", ...flags.filter(Boolean), "--", ...step("gate")], { env: environment({ TSL_HEAVY_PROC: proc, TSL_HEAVY_YIELD_LOOK_MS: "50" }), stdio: "ignore" })
+    children.push(child)
+    await until(() => expect(log()).toEqual(["in gate"]))
+    waits(61)
+    await settle()
+    go("gate")
+    await exited(child)
+    expect(child.exitCode).toBe(0)
+    expect(log()).toEqual(["in gate", "out gate"])
+  })
+
+  it("after 30 minutes in the queue it is not ended any more", () => {
+    mkdirSync(slots)
+    waits(61)
+    const now = Date.now()
+    expect(mustGiveWay(now - LOW_YIELD_MS + 1000, slots, now)).toBe(true)
+    expect(mustGiveWay(now - LOW_YIELD_MS, slots, now)).toBe(false)
+  })
+
+  it("a signal from outside ends it for good, also while it waits after it gave way", async () => {
+    const { child } = suite(step("task"))
+    await until(() => expect(log()).toEqual(["in task"]))
+    waits(61)
+    await until(() => expect(names("wait-")).toHaveLength(2))
+    child.kill("SIGTERM")
+    await exited(child)
+    expect(child.exitCode).toBe(143)
+    expect(names("wait-")).toEqual(["wait-made-up"])
+    expect(log()).toEqual(["in task"])
+  }, 60_000)
+
+  it("a second one waits while a landing runs, and says why", async () => {
+    start(["--kind", "suite", "--train", "--", ...step("landing")])
+    await until(() => expect(log()).toEqual(["in landing"]))
+    start(["--kind", "suite", "--", ...step("first")])
+    await until(() => expect(log()).toContain("in first"))
+    start(["--kind", "suite", "--", ...step("second")])
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    await settle()
+    expect(log()).not.toContain("in second")
+    expect(heavy(["--status"]).stdout).toMatch(/waiting 1: suite \(stands back\) .*; a landing or its generator runs or waits, and beside it one run that stands back is enough/)
+    go("landing")
+    await until(() => expect(log()).toContain("in second"))
+    for (const label of ["first", "second"]) go(label)
+    await Promise.all(children.map(exited))
   }, 60_000)
 })
 

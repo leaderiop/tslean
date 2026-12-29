@@ -390,6 +390,22 @@ export const deep = 7
     expect(readRecord(store, LEAF)).toBeNull()
   })
 
+  it("an interrupted check keeps the files that were green before (T-P6-662)", async () => {
+    const [quick, slow] = [DATA, LEAF]
+    test(quick, "  expect(1).toBe(1)")
+    test(slow, "  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000)")
+    const interrupt = new AbortController()
+    const lines: string[] = []
+    const run = start({ signal: interrupt.signal, jobs: 2, select: (file) => file === quick || file === slow, log: (text) => lines.push(text) })
+    const ended = expect(run).rejects.toThrow("aborted")
+    await vi.waitFor(() => expect(lines).toContainEqual(expect.stringMatching(new RegExp(`${quick} .*ms alone`))), 60_000)
+    expect(readRecord(store, quick), "not yet: they are written once a minute").toBeNull()
+    interrupt.abort()
+    expect(readRecord(store, quick), "at once, for the caller ends right after the signal").not.toBeNull()
+    await ended
+    expect(readRecord(store, slow)).toBeNull()
+  })
+
   it("a run that is interrupted has ended when the answer comes, and what it started ends too, also without the tracer", async () => {
     const child = path.join(dir, "child")
     test(LEAF, `  fs.writeFileSync(${JSON.stringify(child)}, String(spawn("sleep", ["150"], { detached: true, stdio: "ignore" }).pid))\n  fs.writeFileSync(${JSON.stringify(path.join(dir, "pid"))}, String(process.pid))\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150000)`, 'import { spawn } from "node:child_process"')

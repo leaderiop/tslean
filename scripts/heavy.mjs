@@ -14,7 +14,8 @@
  * or used by programs of a low weight (`CPUWeight` of at most 20) in the same slice, which give way to it: their part without what their weights leave them,
  * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. A suite without `--train` stands back (T-P6-447): its scope has a low weight, the time it uses is free for the others,
- * it holds no place that a landing or a full check waits for, and after 30 minutes it starts beside them. The first of these suites, and the first of all other runs, start also on a busy processor. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
+ * it holds no place that a landing or a full check waits for, and after 30 minutes it starts beside them. Within these 30 minutes it also gives way while it runs
+ * (T-P6-662): when a run of a landing has waited longer than 60 s, its command ends, and starts again when it is its turn; what was green stays. Beside a landing one such suite is live at most. The first of these suites, and the first of all other runs, start also on a busy processor. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
  * machine must not be waiting for its swap (T-P6-282, MAX_START_PRESSURE); a run waits 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
  * TSL_VITEST_WORKERS.
  *
@@ -45,7 +46,8 @@ import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
+import { MAKERS } from "./lib/gate-rules.mjs"
 import { describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
@@ -206,10 +208,10 @@ if (argv[0] === "--parts" && argv.length <= 2) process.exit(whichParts(argv[1] ?
 
 const { kind, train, fresh, command, stress } = parse(argv)
 
-/** A private queue holds nobody up, so there it is asked only with a made-up /proc. */
-function requireLanding() {
+/** Has a gate or the watcher of main started this run? A private queue holds nobody up, so there it is asked only with a made-up /proc, and is null without. */
+function askedByLanding() {
   const proc = process.env.TSL_SLOT_DIR ? process.env.TSL_HEAVY_PROC : "/proc"
-  if (!proc) return
+  if (!proc) return null
   const read = (file) => {
     try {
       return readFileSync(path.join(proc, path.relative("/proc", file)), "utf8")
@@ -217,7 +219,11 @@ function requireLanding() {
       return null
     }
   }
-  if (!mayGoFirst(process.pid, read)) fail(2, "--train is refused: it puts this run before every other one, and only what a landing waits for may do that. scripts/gate.mjs and scripts/gate-together.mjs give it by themselves. Give the same command without --train.")
+  return mayGoFirst(process.pid, read)
+}
+const belowLanding = () => askedByLanding() === true
+function requireLanding() {
+  if (askedByLanding() === false) fail(2, "--train is refused: it puts this run before every other one, and only what a landing waits for may do that. scripts/gate.mjs and scripts/gate-together.mjs give it by themselves. Give the same command without --train.")
 }
 if (train) requireLanding()
 const outer = heldAdmission()
@@ -313,89 +319,146 @@ const headNow = () => spawnSync("git", ["rev-parse", "--short=9", "HEAD"], { enc
 const headAtFirst = headNow()
 
 const queued = Date.now()
-const slot = await acquireSlot({
-  dir,
-  kind,
-  train,
-  stress,
-  low: !waits(kind, train),
-  signals: false,
-  ...startGuard(kind, train),
-  settleMs: knob("TSL_HEAVY_SETTLE_MS", undefined),
-  pollMs: knob("TSL_HEAVY_POLL_MS", 2000),
-  owner: { label: `${command.join(" ")} in ${process.cwd()}` },
-  log: (message) => console.error(`heavy: ${message}`),
-})
-// The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
-const startedAt = Date.now()
-const head = headNow()
-if (head !== headAtFirst) console.error(`heavy: THE WORKTREE HAS MOVED while this run waited, from ${headAtFirst} to ${head}: it judges ${head}`)
-const suite = lookUp()
-requireRoom()
-const plain = commandOfSuite()
-// The script sets the variables itself, after it has made the keys of the records.
-const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile && plain === command ? FRESH_TESTS : {}) }
-const workers = capTestWorkers(env, kind)
-console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
-
-const limit = Math.min(knob("TSL_HEAVY_MEMORY_LIMIT", MEMORY_LIMITS[kind]), machineMemory())
 // By this name the next run takes it away when this one was killed (`reapStaleSlots`).
 const live = path.join(dir, `.tmp-${process.pid}-live`)
 process.on("exit", () => rmSync(live, { recursive: true, force: true }))
-env[LIVE_DIR] = live
-delete env.INVOCATION_ID // of the unit this runs in: no part of a run
-// Whatever ends this run: until it is green, no record of the suite counts.
-if (suite?.key !== undefined) markSuite(records, suite.key, run)
-// A command that is missing starts in no scope: the error of `spawn` below names it.
-const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
-const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train) })
-console.error(`heavy: this run may take ${limit} GiB of memory (${scope === null ? "no scope of systemd here: its processes are added up twice a second" : scope.unit})`)
-const [program, ...programArguments] = [...(scope?.words ?? []), ...plain, ...reportsLive(plain)]
-const running = spawn(program, programArguments, { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })
-let output = ""
-running.stdout?.on("data", (chunk) => {
-  process.stdout.write(chunk)
-  output = (output + chunk).slice(-20_000) // the summary comes last
-})
-running.on("error", (error) => {
-  slot.release()
-  fail(127, `cannot start "${command[0]}": ${error.message}`)
-})
-if (running.pid !== undefined) {
-  child = running
-  const stopWatchdog = watchdog(running.pid)
-  let death = null // `{ peak }` of a run that died of its memory
-  const stopWatch = scope !== null ? () => {} : watchTree(running.pid, { limit, over: (seen) => {
-    death = { peak: seen }
-    killTree(running.pid)
-  } })
-  const stopUse = scope === null ? () => null : watchScope(running.pid, scope.unit)
-  slot.update({ group: running.pid, groupStart: processStart(running.pid) })
-  running.on("exit", async (status, signal) => {
-    stopWatchdog()
-    const seen = stopWatch()
-    const use = stopUse()
-    if (use !== null) console.error(`heavy: ${describeUse(use, limit)}`)
-    else if (seen !== undefined) console.error(`heavy: its processes held at most ${seen.toFixed(1)} GiB of memory, limit ${limit}`)
-    if (scope !== null && interrupted) endScope(scope.unit) // a child with a group of its own has not had the signal
-    if (scope !== null) death = await diedOfMemory(scope.unit, signal === "SIGKILL" || status === 128 + os.constants.signals.SIGKILL)
-    if (death !== null) {
-      // Whatever the command said before: a part of it was ended.
-      console.error(`heavy: ${describeDeath({ limit, peak: death.peak, live: liveFiles(live) })}`)
-      if (suite !== null) keep(suite, startedAt, OUT_OF_MEMORY, output)
-      slot.release()
-      process.exit(OUT_OF_MEMORY)
+
+/** The generators, which a landing place runs before its gate, beside the gate of the other place (PROTOCOL §9.2): a suite of a task gives way to them too. */
+const generates = MAKERS.some(({ run: maker }) => maker.slice(maker.indexOf("--") + 1).join("\0") === command.join("\0"))
+/** A suite of a task gives way (T-P6-662). One that a gate or the watcher of main has started does not, whatever its flags are. */
+const givesWay = !waits(kind, train) && !generates && !belowLanding()
+const YIELD_LOOK_MS = 5000
+const YIELD_END_MS = 10_000
+
+/** Ends the group of the command when it must give way. The function it returns stops this, and says whether the command was told to end. */
+function yieldToLandings(group) {
+  let told = false
+  let hard
+  const tell = (signal) => {
+    try {
+      process.kill(-group, signal)
+    } catch {
+      // the group is gone: its exit is on the way
     }
-    if (suite !== null) {
-      // What the suite left running may hold the pipe open: its last lines are already on the way.
-      if (!running.stdout.readableEnded) await Promise.race([once(running.stdout, "end"), setTimeout(2000)])
-      if (signal === null && !interrupted) keep(suite, startedAt, status, output)
-    }
-    slot.release()
-    if (signal === null) process.exit(status)
-    process.removeAllListeners(signal)
-    process.kill(process.pid, signal)
-    await setTimeout(1000) // a signal this process cannot die of
-    process.exit(128 + os.constants.signals[signal])
-  })
+  }
+  const looking = setInterval(() => {
+    if (told || interrupted || !mustGiveWay(queued, dir)) return
+    told = true
+    console.error("heavy: GIVES WAY: a run of a landing, or its generator, has waited longer than 60 s. This run ends, and starts again when it is its turn")
+    tell("SIGTERM")
+    hard = globalThis.setTimeout(() => tell("SIGKILL"), YIELD_END_MS)
+  }, knob("TSL_HEAVY_YIELD_LOOK_MS", YIELD_LOOK_MS))
+  return () => {
+    clearInterval(looking)
+    clearTimeout(hard)
+    return told
+  }
 }
+
+/** Waits for a place and runs the command. Ends this process with its result; a run that gave way has none, and resolves to true. */
+const runOnce = () => new Promise((resolve, reject) => void queueAndRun(() => resolve(true)).catch(reject))
+async function queueAndRun(again) {
+  const slot = await acquireSlot({
+    dir,
+    kind,
+    train,
+    stress,
+    low: !waits(kind, train),
+    generator: !waits(kind, train) && generates,
+    since: queued,
+    signals: false,
+    ...startGuard(kind, train),
+    settleMs: knob("TSL_HEAVY_SETTLE_MS", undefined),
+    pollMs: knob("TSL_HEAVY_POLL_MS", 2000),
+    owner: { label: `${command.join(" ")} in ${process.cwd()}` },
+    log: (message) => console.error(`heavy: ${message}`),
+  })
+  // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
+  const startedAt = Date.now()
+  const head = headNow()
+  if (head !== headAtFirst) console.error(`heavy: THE WORKTREE HAS MOVED while this run waited, from ${headAtFirst} to ${head}: it judges ${head}`)
+  const suite = lookUp()
+  requireRoom()
+  const plain = commandOfSuite()
+  // The script sets the variables itself, after it has made the keys of the records.
+  const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile && plain === command ? FRESH_TESTS : {}) }
+  const workers = capTestWorkers(env, kind)
+  console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
+
+  const limit = Math.min(knob("TSL_HEAVY_MEMORY_LIMIT", MEMORY_LIMITS[kind]), machineMemory())
+  env[LIVE_DIR] = live
+  delete env.INVOCATION_ID // of the unit this runs in: no part of a run
+  // Whatever ends this run: until it is green, no record of the suite counts.
+  if (suite?.key !== undefined) markSuite(records, suite.key, run)
+  // A command that is missing starts in no scope: the error of `spawn` below names it.
+  const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
+  const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train) })
+  console.error(`heavy: this run may take ${limit} GiB of memory (${scope === null ? "no scope of systemd here: its processes are added up twice a second" : scope.unit})`)
+  const [program, ...programArguments] = [...(scope?.words ?? []), ...plain, ...reportsLive(plain)]
+  const running = spawn(program, programArguments, { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })
+  let output = ""
+  running.stdout?.on("data", (chunk) => {
+    process.stdout.write(chunk)
+    output = (output + chunk).slice(-20_000) // the summary comes last
+  })
+  running.on("error", (error) => {
+    slot.release()
+    fail(127, `cannot start "${command[0]}": ${error.message}`)
+  })
+  if (running.pid !== undefined) {
+    child = running
+    const stopWatchdog = watchdog(running.pid)
+    let death = null // `{ peak }` of a run that died of its memory
+    const stopWatch = scope !== null ? () => {} : watchTree(running.pid, { limit, over: (seen) => {
+      death = { peak: seen }
+      killTree(running.pid)
+    } })
+    const stopUse = scope === null ? () => null : watchScope(running.pid, scope.unit)
+    slot.update({ group: running.pid, groupStart: processStart(running.pid) })
+    const stopYielding = givesWay ? yieldToLandings(running.pid) : () => false
+    running.on("exit", async (status, signal) => {
+      const gaveWay = stopYielding() && !interrupted // whatever its exit code says: some programs end with 0 after a signal
+      stopWatchdog()
+      const seen = stopWatch()
+      const use = stopUse()
+      if (use !== null) console.error(`heavy: ${describeUse(use, limit)}`)
+      else if (seen !== undefined) console.error(`heavy: its processes held at most ${seen.toFixed(1)} GiB of memory, limit ${limit}`)
+      if (scope !== null && (interrupted || gaveWay)) endScope(scope.unit) // a child with a group of its own has not had the signal
+      if (gaveWay) {
+        // No result, so nothing of it is kept here; the records of the test files that were green are there already.
+        if (scope === null) {
+          try {
+            process.kill(-running.pid, "SIGKILL")
+          } catch {
+            // nothing of it is left
+          }
+        }
+        child = undefined
+        rmSync(live, { recursive: true, force: true })
+        slot.release()
+        return again()
+      }
+      if (scope !== null) death = await diedOfMemory(scope.unit, signal === "SIGKILL" || status === 128 + os.constants.signals.SIGKILL)
+      if (death !== null) {
+        // Whatever the command said before: a part of it was ended.
+        console.error(`heavy: ${describeDeath({ limit, peak: death.peak, live: liveFiles(live) })}`)
+        if (suite !== null) keep(suite, startedAt, OUT_OF_MEMORY, output)
+        slot.release()
+        process.exit(OUT_OF_MEMORY)
+      }
+      if (suite !== null) {
+        // What the suite left running may hold the pipe open: its last lines are already on the way.
+        if (!running.stdout.readableEnded) await Promise.race([once(running.stdout, "end"), setTimeout(2000)])
+        if (signal === null && !interrupted) keep(suite, startedAt, status, output)
+      }
+      slot.release()
+      if (signal === null) process.exit(status)
+      process.removeAllListeners(signal)
+      process.kill(process.pid, signal)
+      await setTimeout(1000) // a signal this process cannot die of
+      process.exit(128 + os.constants.signals[signal])
+    })
+  }
+}
+
+for (let gaveWay = 1; await runOnce(); gaveWay++) console.error(`heavy: gave way ${gaveWay} time(s) so far; waiting for a place again`)

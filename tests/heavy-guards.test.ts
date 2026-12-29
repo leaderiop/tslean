@@ -94,13 +94,13 @@ describe("which run is next", () => {
 
 describe("a run that stands back holds no place that another run waits for (T-P6-447)", () => {
   const NOW = 10_000_000_000
-  type Ticket = { token: string; kind: string; low: boolean; startedAt: number; train?: boolean; stress?: boolean }
+  type Ticket = { token: string; kind: string; low: boolean; startedAt: number; train?: boolean; stress?: boolean; generator?: boolean }
   const ticket = (token: string, minutesAgo: number, extra: object = {}): Ticket => ({ token, kind: "suite", low: false, train: false, stress: false, startedAt: NOW - minutesAgo * 60_000, ...extra })
   const low = (token: string, minutesAgo: number, extra: object = {}) => ticket(token, minutesAgo, { low: true, ...extra })
   const lows = (count: number) => Array.from({ length: count }, () => ({ kind: "suite", low: true }))
   const others = (count: number, kind = "suite") => Array.from({ length: count }, () => ({ kind, low: false }))
   /** The tokens of all waiting runs that may start now. */
-  const next = (live: { kind: string; low: boolean }[], ...waiting: Ticket[]) => arrange(waiting, NOW).filter((run: Ticket) => mayStart(run, live, arrange(waiting, NOW), NOW)).map((run: Ticket) => run.token)
+  const next = (live: { kind: string; low: boolean; train?: boolean; generator?: boolean }[], ...waiting: Ticket[]) => arrange(waiting, NOW).filter((run: Ticket) => mayStart(run, live, arrange(waiting, NOW), NOW)).map((run: Ticket) => run.token)
 
   it("a landing starts beside four live runs that stand back, and so does a full check", () => {
     expect(next(lows(4), ticket("landing", 0, { train: true }))).toEqual(["landing"])
@@ -120,6 +120,26 @@ describe("a run that stands back holds no place that another run waits for (T-P6
     expect(next(others(4), low("low", 1), ticket("landing", 0, { train: true }))).toEqual([])
     expect(next(others(1), low("low", 1), ticket("landing", 0, { train: true }))).toEqual(["landing"])
     expect(next(others(1, "full"), low("low", 1), ticket("full", 2, { kind: "full" })), "a second full check waits for the first, not for this").toEqual(["low"])
+  })
+  it("beside a landing, live or waiting, one of them is enough; without one there may be more (T-P6-662)", () => {
+    const landing = { kind: "suite", low: false, train: true }
+    expect(next([landing], low("low", 1))).toEqual(["low"])
+    expect(next([landing, ...lows(1)], low("low", 1))).toEqual([])
+    expect(next([landing, ...lows(1)], low("low", LOW_YIELD_MS / 60_000)), "also when it has waited long").toEqual([])
+    expect(next([...others(1), ...lows(1)], low("low", 1)), "a run of nobody's landing").toEqual(["low"])
+    // It has waited so long that it need not look at the landing before it.
+    expect(next(lows(1), low("low", LOW_YIELD_MS / 60_000), ticket("landing", 0, { train: true }))).toEqual(["landing"])
+  })
+  it("a generator of a landing waits for no suite of a task and no landing, only for another generator (T-P6-662)", () => {
+    const maker = (token: string) => low(token, 0, { generator: true })
+    const live = { kind: "suite", low: true, generator: true }
+    const landing = ticket("landing", 5, { train: true })
+    expect(next(lows(4), maker("maker"))).toEqual(["maker"])
+    expect(next(others(4), low("task", 9), landing, maker("maker"))).toEqual(["maker"])
+    expect(next([live], maker("maker"))).toEqual([])
+    expect(next([], maker("maker"), maker("other"))).toEqual(["maker"])
+    expect(next([live, ...others(3)], landing), "it holds no place of the landing").toEqual(["landing"])
+    expect(next([live], low("task", 1)), "beside it no suite of a task starts").toEqual([])
   })
   it("after a time it starts beside landings that follow one another for hours", () => {
     const waited = LOW_YIELD_MS / 60_000

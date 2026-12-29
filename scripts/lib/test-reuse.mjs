@@ -373,6 +373,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (steady) for (const record of records) writeRecord(directory, withInputs(record, keyOf))
     else log(`test-reuse: ${moved.join(", ")} changed during the run: no record is kept`)
   }
+  // The caller ends this process right after the signal: what was green until then stays.
+  signal?.addEventListener("abort", keep, { once: true })
   const running = new Map()
   /** What the shadow mode of T-P6-520 says of the files that ran. It decides nothing, so no fault of it ends a check. */
   const shadow = []
