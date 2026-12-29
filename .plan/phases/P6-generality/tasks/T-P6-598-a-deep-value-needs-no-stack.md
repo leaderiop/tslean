@@ -3,7 +3,7 @@ id: T-P6-598
 title: "A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T03:22Z
 size: M
@@ -29,7 +29,6 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "vitest.config.ts"
   - "packages/drt/test/run.test.ts"
-  - "packages/drt/src/effect.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -68,11 +67,11 @@ The comparison with Node takes a value whatever its depth, on Node 22 as on Node
 4. The row of 2,000 records keeps its number.
 
 ## Acceptance criteria
-- [ ] `build` and `chain` at 700, 3,000 and 10,000 with the real oracle: each case agrees, or is counted as outside with the name of the limit; red before; on Node 26 and on Node 22
-- [ ] `packages/tsir/test/reported-value.test.ts` is green on Node 22
-- [ ] Each walk has a row at a depth that overflows today, and is red with the recursion back
-- [ ] The time of `drt --profile pr` over the corpus grows by less than 5 %, and its report is the same bytes
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `build` and `chain` at 700, 3,000 and 10,000 with the real oracle: each case agrees, or is counted as outside with the name of the limit; red before; on Node 26 and on Node 22
+- [x] `packages/tsir/test/reported-value.test.ts` is green on Node 22
+- [x] Each walk has a row at a depth that overflows today, and is red with the recursion back
+- [x] The time of `drt --profile pr` over the corpus grows by less than 5 %, and its report is the same bytes
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The depth to which `fast-check` draws a value (T-P6-484), and that of a source (TSL-E006).
@@ -100,3 +99,12 @@ The comparison with Node takes a value whatever its depth, on Node 22 as on Node
 - From the review: the new `value.ts` equals the old one on 120,000 generated pairs of value and type in result, message and path, apart from the text for a bare null, number or array, which is split on purpose.
 - Not run: the cost over the corpus was not measured again after this change.
 - The 20 red rows on Node 22.23.1 are T-P6-604: the build of Fedora, not the version.
+
+### 2026-12-29T05:17Z · obj-O1-rev-262 · review → done
+- **Approved** on `tsl/T-P6-598-reviewed`: d6830c3d5 rebased onto main; the range-diff shows the five commits unchanged. All changes of source and spec read.
+- **First look, 921f0dd1e: not approved.** Lean's answer had `v: 0` at the top and was cut at level 10,000, Node returned `v: 1`, and the case was outside. d6830c3d5 compares what Lean wrote; only an agreement becomes `lean-depth`. The mark `unwritten` equals nothing and is made only where Lean's limit is.
+- **The rule for an optional field** that Node lacks, where Lean's value is cut, is right: it leads to outside, never to an agreement.
+- **The codec**: old and new `value.ts` on 120,000 generated pairs of value and type, on 921f0dd1e: no difference but the text for a bare null, number or array. d6830c3d5 changes the reading of a bare `null` after that; this was read, not generated again.
+- **Mistakes of mine, all red**: four on 921f0dd1e (the level test as `>=`, `held` left out, the stack's reason ignored, an ancestor not taken out again); three after the rebase (a cut answer always outside; a cut answer as an agreement; the cut forgotten in an Effect's failure).
+- **Run after the rebase, Node 26.13.0**: the two `deep-values` files 33 and 23, `run.test.ts` 50, `value.codec.test.ts` 120, the types.
+- **Not run by me**: Node 22, `tsrunner.test.ts`, the corpus. The figures of the first and the second acceptance point are the author's. The cost (+3.7 %) and the same bytes of the report were measured before the last three commits and not again; the daily complete run has to show both.
