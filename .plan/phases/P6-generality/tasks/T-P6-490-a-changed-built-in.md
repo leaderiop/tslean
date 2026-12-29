@@ -137,3 +137,21 @@ A write that nobody can see stays with the reported assumption: in a package, in
 - **Time:** the search costs 0.3 s in zod (82 files) and 0.06 s in tempo (145 files). Users are only looked for where a write was found.
 - **Not run:** the gate, a whole package suite, Stryker.
 - **Known limit:** a class that extends one of the program has no extracted constructor (`TSL-E121`), so nothing is asked of its base. If that changes, the fields of the base count for it.
+
+### 2026-12-29T06:12Z · obj-O5 · review → review
+- Tree: 72a0e36a1 (77e5a9568); base 2786a7c4a (`tsl/O5-on-560`, T-P6-560), so it lands after T-P6-560.
+- Did: the rule is turned. A write whose target the source does not show to be made by the program costs an entry (`a:realm.1.<name>.unshown`), never silence; refused is only what uses a built-in whose change is seen, or that hangs on a prototype nobody knows. New: `packages/front/src/lower/built-in-unshown.ts`. It asks the one module of T-P6-560 (`shown-value.ts`) what is shown. `verify` prints one line per set of places, those that reach most first. This replaces the rule and the figures of the entry above.
+- Loss, stated plainly: zod with its own `tsconfig.json`, which includes tests and benchmarks, goes from 29 extracted declarations to 14. (The entry above says 3; that was another base and a narrower rule.) One cause, `ZodError.ts:210` and `:212`, reached by `object-in-es5-env.test.ts:28` and `pipeline.test.ts:7`. 3 use `Number.prototype` (`long`, `manual`, `INVALID`), 12 are regular expressions of `src/benchmarks` that `re.test(x)` hands on. Not narrowed here, by the order of the coordinator: T-P6-574 does it. With `tsconfig.ts-lean.json`: none lost. The generality census is unchanged. `docs/getting-started.md` says it to the user.
+- Outputs, against 2786a7c4a (`tsl/O5-on-560`), at the head of this branch: 145 of 705 programs changed. 142 only gain entries, checked difference by difference. `unsound-programs`: `t468.ts` moved to `apart/`. `unsound-programs/outside`: 117 declarations refused, `callers.ts:30` writes to a prototype from `Object.getPrototypeOf(x)` or `x.constructor`. zod: above.
+- Entries / extracted: tempo 65/69, zod 12/18, luxon 10/33, std-semver 0/29, compare-versions 2/5, qadi at a3ac039a, each package with `tsconfig.src.json` (each of them also holds core, so the numbers do not add up to a total): core 58/103, audit 61/116, devtools 82/158, http 50/98, predicate-prisma 60/105, predicate-sql 60/107, promise 58/103, react 59/108, testing 61/106.
+- Step 89: 27 and 82 PROVEN.
+- Tests: a row for each of the reviewer's 85 programs, those that were right too; `clash` (a write in the file of the use) and a write in a function that is itself refused. Every condition of `built-in-unshown.ts` has a line in the table.
+- Probes, by hand (`scripts/hand-mutants.mjs`), each stopped at the first red row:
+  - `built-in-unshown.ts`: 197, settled but for the second run of `m-access-handed`.
+  - The other files: 224 killed. 59 lived in a run on an older source or with one of the two tests. None of these is settled by that alone: 9 went with the code they changed (`c-const-pattern`, `n-proto-side`, `global-write-side`, `n-proto-any2`, `entries-accessor`, `free-super`, `calledon-fn`, `c-const-more`, `c-made-untyped`) and others got a row since; all that can still be made run again on this source with both tests.
+  - Open: that second run, and 75 more of the lists. The load rule holds them back while a gate runs. The survivors, with a reason each, follow in an entry below. One that shows a fault is repaired, and the reviewer is told.
+  - Reasons known: `escape-first` changes which place is named; `n-bytype-named` can only add an entry; `readout-root` and `n-readout-names`: no program is known that needs the line.
+- The four that survived the first round: the code that `l-known` and `l-recv` changed is gone with the old rule; `no-record` and `once` are in code of T-P6-533.
+- Related tests: 18 files, running once at low weight as this is written; the result follows in the entry below.
+- Not run: the gate, a whole package suite, Stryker, `record-tsir --all` (105 recordings are stale until the joined tree; the row of `function-input-register.test.ts` that reads one is red until then).
+- Next: T-P6-574.
