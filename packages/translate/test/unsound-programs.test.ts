@@ -114,7 +114,7 @@ describe("the programs whose type says something false", () => {
   })
 
   it("the answers of Lean are kept while neither the emitted text nor the library changes (T-P6-531)", () => {
-    expect(asked.length).toBe(2)
+    expect(asked.length).toBe(1 + apart.length)
     for (const each of asked) {
       const kept = probeKey({ ...each, workspace: REPO, name: "", buildTargets: ["TsLean"], buildTimeoutMs: 1, runTimeoutMs: 1, version: "Lean (version 0)" }, {})
       expect(kept, "a word in the emitted text gives up the key: Lean would read every program again in each check").toHaveProperty("key")
