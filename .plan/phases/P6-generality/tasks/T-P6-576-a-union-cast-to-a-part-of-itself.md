@@ -3,9 +3,9 @@ id: T-P6-576
 title: "A union cast to a part of itself is refused, although a type predicate that claims the same is checked and accepted"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7
+claimed_at: 2026-12-29
 size: M
 priority: normal
 depends_on: [T-P6-572]
@@ -25,6 +25,22 @@ touches:
   - "packages/translate/test/support/recorded-program.ts"
   - "packages/translate/test/support/recorded-tsir.ts"
   - "packages/translate/test/support/node-recorded.d.ts"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/model-run/claims.ts"
+  - "packages/translate/test/support/union-answers.ts"
+  - "packages/translate/test/variant-cast.test.ts"
+  - "packages/translate/test/fixtures/variant-cast/**"
+  - "packages/translate/test/narrowing-filters.test.ts"
+  - "packages/translate/test/fixtures/narrowing-filters/**"
+  - "packages/translate/test/narrowed-to-some-variants.test.ts"
+  - "packages/translate/test/fixtures/narrowed-to-some-variants/**"
+  - "packages/translate/test/tested-claimed-nil.test.ts"
+  - "packages/translate/test/fixtures/tested-claimed-nil/**"
+  - "packages/translate/test/field-added-by-predicate.test.ts"
+  - "packages/translate/test/fixtures/field-added-by-predicate/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-576.md"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -62,3 +78,6 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T02:09Z · obj-O7 · todo → in-progress
+- Branch `tsl/T-P6-576-union-casts`, worktree /home/yopu/Project/Perso/tsl-O7-576; it was begun on the branch of T-P6-572 and moves onto main now that this is there.
