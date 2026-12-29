@@ -31,7 +31,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
     files: ["backward-mode.ts", "block-end.ts", "chain-link.ts", "emission.ts", "loops.ts", "open-functions.ts", "operations.ts", "place-text.ts", "scope.ts", "unknown-match.ts", "void-values.ts"],
     below: ["text", "types"],
   },
-  conversions: { files: ["convert.ts", "effect-types.ts", "held-types.ts", "lean-key.ts"], below: ["text", "types", "scope"] },
+  conversions: { files: ["convert.ts", "effect-types.ts", "held-types.ts", "lean-key.ts", "same-calls.ts"], below: ["text", "types", "scope"] },
   expressions: { files: ["effect.ts", "expr.ts", "expr/", "external-operands.ts"], below: ["text", "types", "scope", "conversions"] },
   statements: { files: ["stmt.ts"], below: ["text", "types", "scope", "conversions", "expressions"] },
   // It evaluates a constant and asks the expressions what their emission checks; it emits nothing.
