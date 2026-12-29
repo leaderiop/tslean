@@ -38,6 +38,7 @@ const FRONT_CORE = front([
   "callback-arguments.ts",
   "comments.ts",
   "compiler-options.ts",
+  "declared-types.ts",
   "effects.ts",
   "export-names.ts",
   "external-reads.ts",
