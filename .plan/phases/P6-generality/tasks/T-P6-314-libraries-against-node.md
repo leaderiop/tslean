@@ -110,3 +110,10 @@ Every end-to-end value of the three libraries is run in Node and in Lean. **No v
 - `gate-rules.mjs`: one conflict with the new row `qadi-e2e`; both rows stand.
 - **The census was run again and no committed file of it changed:** 41 of 112, 0 differ. So T-P6-610 adds no compared value in the three libraries.
 - `libraries-against-node.test.ts` 14 of 14. Gate parts `static-steps`, `source-readers`, `source-rows`, `guards` and `test-lists` green on 79e2f2142.
+
+### 2026-12-29T22:40Z · obj-O7-rev-421 · rebased over T-P6-610 on `main` (bbf75c7fd)
+- No conflict and no change of a hunk (`git range-diff`).
+- **One row was red on the new base:** `pipeline.test.ts` lists the files that call `extractTypeValid`, and `against-node.ts` was not in it. It is now; the import is from `pipeline/extract.ts`, as the row wants.
+- **The census was run again and no committed file moved:** 41 of 112, 0 differ.
+- Gate parts `static-steps`, `guards`, `source-readers`, `test-lists` and `spec-readers` green on c3672b4f3, `source-rows` on 4c2816e5a; `check-test-types` green.
+- **Whole suites:** on the head of T-P6-632, which stands on this one (coordinator, 2026-12-29); the counts are in its entry.
