@@ -4,7 +4,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
 import { readLog, testFiles } from "../scripts/lib/test-record.mjs"
-import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
+import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, recordFor, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 import { planLeftOut } from "../scripts/check-gate-readers.mjs"
 
@@ -189,6 +189,17 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(judged()).toEqual(judged(() => false))
     // What it read needs its row like that of any other.
     expect(leftOut([GOLDEN], records)).toEqual([{ file: GOLDEN, tests: [mounts, other] }])
+  })
+
+  it("another worktree that measured the same test since does not hide the record that speaks for this one (T-P6-472)", () => {
+    const record = (commit: string, more: Record<string, unknown> = {}) => ({ commit, self: "s", none: "changes its view of the files (/)", ...more })
+    const speaks = ({ commit }: { commit: string }) => commit === "ours"
+    const [theirs, ours, older] = [record("theirs"), record("ours"), record("ours", { older: true })]
+    expect(recordFor([theirs, ours, older], "s", speaks)).toBe(ours)
+    expect(recordFor([theirs], "s", speaks), "it is judged by the code there").toBe(theirs)
+    expect(recordFor([record("ours", { self: "another text" })], "s", speaks)).toBeUndefined()
+    const green = record("ours", { none: null })
+    expect([recordFor([green], "s", speaks), recordFor([green], "s", speaks, true)]).toEqual([undefined, green])
   })
 
   it("the gate hands it the changed test files that are there, and nothing for a change that brings none", () => {

@@ -29,7 +29,7 @@ import { keysOf } from "./lib/declared-inputs.mjs"
 import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
-import { committed, git, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
+import { committed, git, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
 import { findRecord, listedFiles, offReason } from "./lib/test-reuse.mjs"
 
 /** Sources, tests and the plan: their rules are of folders, and what they leave to the sentinel is said by `leftToTheSentinel`. */
@@ -156,8 +156,17 @@ export function lastLine(owed, compared) {
   return `check-gate-readers: OWED: ${tests.length} test files are named above. Each needs its row, or a gate that runs them will be red, unless the code here reads something else. Ask now: node scripts/test-record.mjs run ${tests.join(" ")}, then this check again (${compared})`
 }
 
+/**
+ * Of the records of one test file, the newest first, where none fits this tree: the newest that `speaks` for it, else the newest. Another worktree can
+ * have measured the same test since, with other code. `self` is the test file as it is here; without `any` only a record that says why there is no key.
+ */
+export function recordFor(all, self, speaks, any = false) {
+  const usable = all.filter((record) => record.self === self && (any || record.none !== null))
+  return usable.find(speaks) ?? usable[0]
+}
+
 /** The records of the test files of `root` that say what they read in this tree. `fits`: made with every input as it is now. */
-export async function recordsHere(root, directory, any = false) {
+export async function recordsHere(root, directory, any = false, commitTree = () => null) {
   const tree = worktree(root)
   const keyOf = keysOf(tree, sharedPart(root), settingsOf(tree))
   // Those the profile leaves out run in no check, so the gate cannot choose them either.
@@ -166,8 +175,8 @@ export async function recordsHere(root, directory, any = false) {
   const records = new Map()
   for (const file of files) {
     const { record, none, known } = findRecord(directory, file, tree, keyOf)
-    if (record !== undefined || none !== undefined) records.set(file, { ...(record ?? known), fits: true })
-    else if (known?.self === tree.state(file) && (any || known.none !== null)) records.set(file, known)
+    const other = record !== undefined || none !== undefined ? { ...(record ?? known), fits: true } : recordFor(readRecords(directory, file), tree.state(file), (each) => speaksForTree(each, tree, commitTree), any)
+    if (other !== undefined) records.set(file, other)
   }
   return { files, tree, records }
 }
@@ -177,7 +186,7 @@ const measure = (root, tests) => spawnSync("node", ["scripts/heavy.mjs", "--kind
 
 /** The records of this tree after a look at the changed tests, or null when that look was red. */
 async function measured(root, directory, any, changed, commitTree) {
-  let here = await recordsHere(root, directory, any)
+  let here = await recordsHere(root, directory, any, commitTree)
   const list = path.join(root, "tests/known-failures.json")
   const never = new Map([...(existsSync(list) ? listedFiles(loadKnownFailures(list)) : [])].map((test) => [test, "it is in the list of known failures"]))
   const judge = () => unmeasured(changed, here.files, here.records, never, (record) => speaksForTree(record, here.tree, commitTree))
@@ -195,7 +204,7 @@ async function measured(root, directory, any, changed, commitTree) {
       process.exitCode = status // that of a full disk too, which the gate knows
       return null
     }
-    here = await recordsHere(root, directory, any)
+    here = await recordsHere(root, directory, any, commitTree)
     ;({ missing, excused, keyless } = judge())
   }
   for (const [test, why] of excused) console.log(`check-gate-readers: NOT JUDGED: nobody can say what ${test} reads: ${why}`)
