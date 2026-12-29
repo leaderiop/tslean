@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-628, T-P6-643]
 human_gate: null
 touches:
+  - "packages/cli/src/replay-target.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/test/reify.test.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
@@ -63,3 +64,6 @@ The model leaves such a parameter out, and `defaultOf` (`packages/smt/src/reify.
 
 ### 2026-12-29T16:56Z · obj-O6 · todo → claimed
 - Claimed. Branch `tsl/T-P6-639` on T-P6-643, which changes the same test and fixture; it lands after it. `CCR-EL-642` is reserved.
+
+### 2026-12-29T17:22Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/cli/src/replay-target.ts`: an optional function is a parameter that can be left out, and `noValue` there refused it.
