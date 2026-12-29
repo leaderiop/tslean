@@ -3,9 +3,9 @@ id: T-P6-657
 title: "No comparison runs a member of a class that writes no constructor"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T20:33Z
 size: M
 priority: normal
 depends_on: [T-P6-610]
@@ -66,3 +66,7 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 
 ### 2026-12-29T20:23Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - On the coordinator's order: the rows for the planted mistakes that live in the judge of `throw-free` come first. One was found by a16a6959638695214, the others by the hand mutants on 7d892c5d1. T-P6-610 lands without them.
+
+### 2026-12-29T20:33Z · obj-O6 · todo → claimed
+- Claimed before T-P6-610 is on `main`, on the coordinator's order (after T-P6-647 and T-P6-256, which are in review). Branch `tsl/T-P6-657` on the landing stack of T-P6-610; it lands after it.
+- The five hand mutants that live on 7d892c5d1, of 13: `name` (`fn.name` for `exportNameOf(fn)`; `drt-blind-spots` finds it in the whole mode), `refused-maker` (`makers` does not ask whether the constructor is emitted), `maker-clock` and `maker-opaque` (the constructor is not asked), `err-type` (always `TsLean.TslValue` as the error type of the constructor). By a16a6959638695214: the row for `refused-maker` needs a constructor that is in the TSIR and that the translator refuses, which `AssignsMethod` has not; the row for `maker-opaque` needs a call where Node throws, since there a failure of the model would count as agreement.
