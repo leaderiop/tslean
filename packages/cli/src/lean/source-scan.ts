@@ -39,8 +39,8 @@ function isLetterLike(c: number): boolean {
     (c >= 0x1d49c && c <= 0x1d59f) || (c >= 0xc0 && c <= 0xff && c !== 0xd7 && c !== 0xf7) || (c >= 0x100 && c <= 0x17f)
 }
 const isDigit = (c: number): boolean => c >= 0x30 && c <= 0x39
-const isIdFirst = (c: number): boolean => (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || c === 0x5f || isLetterLike(c)
-const isIdRest = (c: number): boolean => isIdFirst(c) || isDigit(c) || c === 0x27 || c === 0x21 || c === 0x3f ||
+export const isIdFirst = (c: number): boolean => (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || c === 0x5f || isLetterLike(c)
+export const isIdRest = (c: number): boolean => isIdFirst(c) || isDigit(c) || c === 0x27 || c === 0x21 || c === 0x3f ||
   (c >= 0x2080 && c <= 0x2089) || (c >= 0x2090 && c <= 0x209c) || (c >= 0x1d62 && c <= 0x1d6a) || c === 0x2c7c
 
 /** The code point that ends just before UTF-16 offset `at`, with its start. */
@@ -83,8 +83,8 @@ function continuesIdentifier(text: string, at: number, truncated: boolean): bool
   return false
 }
 
-const CHAR_LITERAL = /^'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\\'"ntr0])|[^\\'\n])'/u
-const blankText = (text: string): string => text.replace(/[^\n]/g, " ")
+export const CHAR_LITERAL = /^'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\\'"ntr0])|[^\\'\n])'/u
+export const blankText = (text: string): string => text.replace(/[^\n]/g, " ")
 /** An interpolation body cannot start with these (it is a term). */
 const NOT_A_TERM_START = /[\\})\],;:=|]/
 const SPACE = /\s*/y

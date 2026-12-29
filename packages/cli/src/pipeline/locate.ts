@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { idName } from "@ts-lean/tsir"
 import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/translate"
 import type { LeanRun } from "../lean/index.ts"
+import { leanNames } from "../lean/judge.ts"
 import type { Location, ReportFailure } from "./steps.ts"
 import { CORPUS } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
@@ -77,12 +78,15 @@ export function entryOf(index: SourceIndex, lean: string): SourceMapEntry | unde
   }
 }
 
-const DECL_START = /^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|partial|unsafe)\s+)*(theorem|lemma|def|abbrev|instance|example|structure|inductive|class|opaque|axiom)\b\s*([^\s:({[]*)/
+/** The start of a declaration, up to its name; matched on code without its comments and strings. */
+const DECL_START = /^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|partial|unsafe)\s+)*(theorem|lemma|def|abbrev|instance|example|structure|inductive|class|opaque|axiom)\b[^\S\n]*/
 
 /** The TS declarations a failure at `file:line` is about. In a corpus Lean
  * module: the declaration whose Lean text contains the line (source map). In
  * a proof file: the corpus declarations named in the enclosing Lean
- * declaration's text, resolved in the corpus modules the file imports. */
+ * declaration's text, resolved in the corpus modules the file imports. A
+ * short name that two of them have is the one whose namespace the file opens
+ * above; when that does not decide, both are given (T-P6-345). */
 export function locateLean(
   index: SourceIndex,
   lakeRoot: string,
@@ -107,28 +111,43 @@ export function locateLean(
   } catch {
     return { theorem: null, ts: [] }
   }
-  const lines = text.split("\n")
+  const { code, names } = leanNames(text)
+  const lines = code.split("\n")
   let start = Math.min(loc.line, lines.length) - 1
   while (start > 0 && !DECL_START.test(lines[start]!)) start -= 1
   let end = Math.max(start + 1, loc.line)
   while (end < lines.length && !DECL_START.test(lines[end]!)) end += 1
+  const offsetOf = (line: number): number => lines.slice(0, line).reduce((sum, l) => sum + l.length + 1, 0)
+  const [from, until] = [offsetOf(start), offsetOf(end)]
   const head = DECL_START.exec(lines[start] ?? "")
-  const theorem = head?.[2] !== undefined && head[2] !== "" ? head[2] : null
-  const imported = [...text.matchAll(new RegExp(`^import\\s+(${root}\\.\\S+)`, "gm"))].map((m) => m[1]!).filter((m) => index.byModule.has(m))
-  const shortNames = new Map<string, SourceMapEntry>()
-  for (const mod of imported) {
-    for (const e of index.byModule.get(mod)!.entries) {
-      shortNames.set(e.lean.slice(mod.length + 1), e)
-      shortNames.set(e.lean, e)
+  const theorem = head === null ? null : (names.find(({ at }) => at === from + head[0].length)?.name ?? null)
+  const imported = [...code.matchAll(new RegExp(`^import\\s+(${root}\\.\\S+)`, "gm"))].map((m) => m[1]!).filter((m) => index.byModule.has(m))
+  // Every way to write a declaration: its whole name, and what is left of it below an opened namespace.
+  const written = new Map<string, { readonly module: string; readonly entry: SourceMapEntry }[]>()
+  for (const module of imported) {
+    const above = module.split(".")
+    for (const entry of index.byModule.get(module)!.entries) {
+      if (entry.kind === "type") continue
+      const own = entry.lean.slice(module.length + 1)
+      for (let i = 0; i <= above.length; i += 1) {
+        const name = [...above.slice(i), own].join(".")
+        written.set(name, [...(written.get(name) ?? []), { module, entry }])
+      }
     }
   }
+  const opened = new Set([...code.slice(0, from).matchAll(/^\s*(?:open|namespace)\s+(.*)$/gm)].flatMap((m) => m[1]!.split(/\s+/)))
   const found = new Map<string, ReportFailure["ts"][number]>()
-  const body = lines.slice(start, end).join("\n").replace(/--.*$/gm, "")
-  for (const token of body.match(/[A-Za-z_][A-Za-z0-9_'.]*/g) ?? []) {
-    const e = shortNames.get(token)
-    if (e === undefined || e.kind === "type") continue
-    const ts = asTs(e)
-    if (ts !== null) found.set(e.tsirId, ts)
+  for (const { name, at } of names) {
+    if (at < from || at >= until) continue
+    // `f.eq_1` is about `f`.
+    let known = name.replace(/^_root_\./, "")
+    while (!written.has(known) && known.includes(".")) known = known.slice(0, known.lastIndexOf("."))
+    const candidates = written.get(known) ?? []
+    const open = candidates.filter(({ module }) => opened.has(module))
+    for (const { entry } of open.length > 0 ? open : candidates) {
+      const ts = asTs(entry)
+      if (ts !== null) found.set(entry.tsirId, ts)
+    }
   }
   return { theorem, ts: [...found.values()].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : 0)) }
 }
