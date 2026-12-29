@@ -17,7 +17,7 @@ touches:
   - "packages/cli/test/fixtures/assumption-texts/**"
   - "spec/components/013-tsl-report.md"
   - "fixtures/README.md"
-  - "spec/changes/CCR-EL-311.md"
+  - "spec/changes/CCR-EL-649.md"
   - "packages/cli/src/assumption-families.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/theorem-words.ts"
@@ -27,7 +27,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: CCR-EL-311
+ccr: CCR-EL-649
 ---
 
 # T-P6-311 — Each assumption text has a counterexample test: the text must be false of the program that breaks the claim
