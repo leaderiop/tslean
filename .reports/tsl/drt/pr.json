@@ -220,13 +220,13 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "exported": 227,
-    "compared": 227,
-    "functions": 227,
-    "cases": 44007,
-    "agree": 40583,
-    "ok": 39215,
-    "throw": 1368,
+    "exported": 229,
+    "compared": 229,
+    "functions": 229,
+    "cases": 44407,
+    "agree": 40983,
+    "ok": 39442,
+    "throw": 1541,
     "outOfModel": 3424,
     "outside": {
       "fail:nonIntegral": 2459,
@@ -238,12 +238,32 @@
         "cases": 2914,
         "outside": 209
       },
+      "callback": {
+        "cases": 0,
+        "outside": 0
+      },
+      "callback-reads-more": {
+        "cases": 0,
+        "outside": 0
+      },
+      "callback-value-for-void": {
+        "cases": 0,
+        "outside": 0
+      },
+      "callback-writes": {
+        "cases": 0,
+        "outside": 0
+      },
+      "class-member": {
+        "cases": 400,
+        "outside": 0
+      },
       "fraction": {
         "cases": 5494,
         "outside": 2192
       },
       "key-order": {
-        "cases": 5702,
+        "cases": 5752,
         "outside": 603
       },
       "negative-zero": {
@@ -255,12 +275,16 @@
         "outside": 393
       },
       "undefined-key": {
-        "cases": 2103,
+        "cases": 2161,
         "outside": 143
       },
       "unsafe-integer": {
         "cases": 4145,
         "outside": 823
+      },
+      "untagged-union": {
+        "cases": 0,
+        "outside": 0
       }
     },
     "divergences": 0,
@@ -287,6 +311,25 @@
         },
         "key-order": {
           "cases": 73,
+          "outside": 0
+        }
+      }
+    },
+    {
+      "key": "v:apps/class-service-port.ts#Directory.findUser",
+      "seed": 1075222421,
+      "cases": 200,
+      "distinctInputs": 200,
+      "ok": 117,
+      "throw": 83,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0,
+      "situations": {
+        "class-member": {
+          "cases": 200,
           "outside": 0
         }
       }
@@ -4207,6 +4250,33 @@
       "harness": 0
     },
     {
+      "key": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
+      "seed": 1164586559,
+      "cases": 200,
+      "distinctInputs": 195,
+      "ok": 110,
+      "throw": 90,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0,
+      "situations": {
+        "class-member": {
+          "cases": 200,
+          "outside": 0
+        },
+        "key-order": {
+          "cases": 50,
+          "outside": 0
+        },
+        "undefined-key": {
+          "cases": 58,
+          "outside": 0
+        }
+      }
+    },
+    {
       "key": "v:apps/signature-history.ts#signatureCount",
       "seed": 1447934944,
       "cases": 200,
@@ -7052,11 +7122,6 @@
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
     },
     {
-      "key": "v:apps/class-service-port.ts#Directory.findUser",
-      "exported": false,
-      "reason": "a class member (Directory.findUser): Node cannot call it as a module export; it is compared only where a compared function uses the class"
-    },
-    {
       "key": "v:apps/decisions-fail-closed.ts#attributeStoreOutage",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
@@ -7145,11 +7210,6 @@
       "key": "v:apps/service-port.ts#inactiveUser",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
-    },
-    {
-      "key": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
-      "exported": false,
-      "reason": "a class member (SignatureHistory.signaturesFor): Node cannot call it as a module export; it is compared only where a compared function uses the class"
     },
     {
       "key": "v:apps/simplify-policy.ts#flattenAllOf",
@@ -7268,13 +7328,13 @@
     "deep values: a generated value has at most 200 levels, and behind 3 references to a declaration only the smallest value of the declaration stands, so a type that holds itself has far fewer: a defect that needs a deeper value is not found; a declaration whose smallest input has more than 200 is not run, and a type that would have more is drawn less deep, with a warning; a parameter drawn from its Effect schema is as deep as Effect draws it (EL-COMP-009 §8.7)",
     "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
     "only exported declarations run: the rest are reached only through the exported ones",
-    "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
+    "class members: a method and a get accessor run on an object that the constructor of the class has just made (T-P6-610); none runs where the model has no constructor (a derived class), where the class is not exported, or where the member writes the object: a defect there shows only through a module function that uses the class",
     "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
     "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
     "what the copy from the worker leaves out of a result: a missing prototype (the copy has Object.prototype), a named property of an array and a property that is not enumerable (EL-COMP-009 §4, T-P6-421)",
     "argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object, and the report counts those cases (aliases). Not shared: an argument the declaration writes, which its caller owes unshared (R-UniqueParam), and what a port stub answers (EL-COMP-009 §8.7, ADR-EL-014)",
-    "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
-    "a function or a port operation that answers two equal calls differently: no case holds one (a declaration with a function-typed parameter is not run, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
+    "functions that a caller hands in: a parameter that is a function gets one that answers by a finite table, never throws, and writes an object that it is given or reads further arguments only where no entry a:function-input assumes that it does not; a function inside a record, a list or another value is not drawn, and the declaration is listed under notRun (EL-COMP-009 §8.7)",
+    "a function or a port operation that answers two equal calls differently: no case holds one (a function that is handed in answers by a table, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
     "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)"
   ],
   "divergences": [],
