@@ -3,7 +3,7 @@ import type { TsirExpr } from "@ts-lean/tsir"
 import { declResolver, externalOperands } from "@ts-lean/tsir/builtins"
 import { takenReadOf } from "../builders.ts"
 import { isEffectScope } from "../effect-types.ts"
-import { arg, bindMonadic, declsOf } from "../emission.ts"
+import { arg, bindMonadic, declsOf, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { checkedOperands } from "../external-operands.ts"
 import { externalSignature } from "../externals.ts"
@@ -45,6 +45,7 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
   if (tooMany !== null) return refuse("TSL-E500", `the library call \`${expr.ext}\` has arguments too large for Lean to compile: ${tooMany}`)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
   const external = `${ctx.lean.external}.${sig.name}`
+  const run = (applied: string): string => (sig.openResult === true ? `(${applied} : TsLean.JsResult _ ${tyOf(expr.type, ctx)})` : applied)
   if (chain !== undefined) {
     // The external's Lean result is the type TSIR records for the chain (`T | undefined`, or `undefined`): it is
     // the whole chain's value once the receiver is present, so it is not wrapped again.
@@ -55,10 +56,10 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
     refuseChainOfBothNils(resultType, `the external call \`${expr.ext}\``)
     const payload = ctx.names.fresh("v")
     const checked = checkedOperands(expr, operands, { receiver: payload, args: argDocs.map(arg) }, ctx)
-    return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), [...bindings, ...checked.bindings], { fn: external, monadic: true, args: [checked.receiver!, ...checked.args] }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
+    return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), [...bindings, ...checked.bindings], { fn: external, monadic: true, args: [checked.receiver!, ...checked.args], run }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
   }
   const checked = checkedOperands(expr, operands, { receiver: receiver === null ? null : arg(receiver.doc), args: argDocs.map(arg) }, ctx)
   const applied = [external, ...(checked.receiver === null ? [] : [checked.receiver]), ...checked.args].join(" ")
-  const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
+  const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), run(applied), ctx)
   return { bindings: [...(receiver?.bindings ?? []), ...bindings, ...checked.bindings, bound.binding], doc: ident(bound.name) }
 }

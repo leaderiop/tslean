@@ -58,6 +58,8 @@ export interface ExternalSignature {
   readonly decl: string
   /** The extern id (`x:es/ReadonlyArray#prototype.find`). */
   readonly id: string
+  /** The result has a type variable that no parameter names, so Lean does not read it off the arguments: the call says its type (T-P6-241). */
+  readonly openResult?: true
 }
 
 /** What a call site and its types fix of the details the encodings of its operands and of its result drop: a text for each,
@@ -137,13 +139,14 @@ export function externalSignature(
   const member = receiver !== undefined && receiver.k === "option" ? receiver.some : receiver
   const marks = member === undefined ? fixed.args : [fixed.receiver, ...fixed.args]
   const params = (member === undefined ? args : [member, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars)}${fixedMark(marks[i])})`)
+  const named = vars.size
   const resultText = `TsLean.JsResult ε ${generalisedType(result, vars)}${fixedMark(fixed.result)}`
   const signature = `${params.join(" ")} : ${resultText}`.trim()
   const hash = createHash("sha256").update(signature).digest("hex").slice(0, 8)
   const stem = id.replace(/^x:/, "").replaceAll(/[^a-zA-Z0-9_]/g, "_")
   const name = `ext_${stem}_${hash}`
   const binders = ["{ε : Type}", ...(vars.size === 0 ? [] : [`{${[...vars.values()].join(" ")} : Type}`])]
-  return { name, id, decl: `opaque ${name} ${binders.join(" ")} ${signature}`.replace(/\s+:\s+TsLean\.JsResult/, " : TsLean.JsResult") }
+  return { name, id, ...(vars.size > named ? { openResult: true as const } : {}), decl: `opaque ${name} ${binders.join(" ")} ${signature}`.replace(/\s+:\s+TsLean\.JsResult/, " : TsLean.JsResult") }
 }
 
 /** The distinct external signatures the given modules call, sorted by name
