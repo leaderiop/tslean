@@ -3,9 +3,9 @@ id: T-P6-625
 title: "the generality census stops when the TypeScript server of a library was ended, and writes no row for it"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-29T14:17Z
 size: S
 priority: normal
 depends_on: [T-P6-602]
