@@ -3,9 +3,9 @@ id: T-P6-387
 title: "The content hash of a program with `paths` depends on where the checkout is"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-29T00:20Z
 size: S
 priority: normal
 depends_on: [T-P6-326]
