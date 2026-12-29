@@ -3,7 +3,7 @@ id: T-P6-614
 title: "The longest test files do no work twice: they set the length of every gate and of the check of main"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T10:36Z
 size: M
@@ -86,8 +86,8 @@ Where another machine makes other bytes, it only loses the gain; look at GitHub'
 
 ## Acceptance criteria
 - [x] A table: each changed file, processor seconds and elapsed seconds before and after, measured in the same way.
-- [ ] Every row that was there is there; the mistakes that the changed rows find are planted before and after, with the same result.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Every row that was there is there; the mistakes that the changed rows find are planted before and after, with the same result.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -127,3 +127,26 @@ Where another machine makes other bytes, it only loses the gain; look at GitHub'
 - **Regenerated:** the ten recordings, by `node scripts/gen-judge.mjs` and then `node scripts/lean-scenarios.mjs --write`. T-P6-458 generates them anew after this.
 - **Flakes:** none seen.
 - **Next:** rebase over the landings on `main`, then the gate. A change of `introspect.ts`, `inspect.ts` or `kernel-audit.ts` needs both generators again.
+
+### 2026-12-29T16:25Z · a091-successor-2 · review → done
+**Verdict: approved** at the code head 0370a69fd; I changed no code and no test. It has to land with or after T-P6-517, on which it stands.
+
+**The five conditions**
+1. The hash is committed for the Lean version and compared on the bytes in memory; each run of Lean gets its own copy of these bytes, named by its path. My own build of the text in an empty folder gave 441640ce7cc9…, the committed hash.
+2. `gen-judge.mjs` takes the hash from a new build. `compiled-judge` is asked for when the module changes; a change of the TypeScript text asks for `cli-suite`, which holds the same row; a change of `lean-toolchain` or `lakefile.toml` asks for every check.
+3. Both forms gave equal reports, times aside: the combined run, the introspection and both audits of the real corpus and its proofs (1,437 lines for the combined run). At 980b705e4 no row held the form of the introspection when it runs alone; two mistakes of mine lived there, and the rows of 0370a69fd find both.
+4. Ten reports about three libraries of mine that take the names of our module, constants, class and structure are equal in both forms, and none calls such a name one of Lean's compiler.
+5. Without a wall the text is read. In the text of the judge only two things moved: what a run is asked is handed in (`Asked`), and our own module is not counted as one of Lean's (`ofLean`).
+
+**The author's question about `verify-shipped-build`:** its rows at `--lake-root` lose nothing in the test process. `main.ts` adds only the end of the process; the timeout, the folder of the copies and the exit code are those of `runVerify`. The store of builds was off before too, by `TSL_BUILD_STORE` in `vitest.config.ts`, which the command line inherited. Two mistakes planted before and after turn the same rows red. The rows of a new project still start the command line.
+
+**Run by me**
+- At 980b705e4: lean-judge-build, verdict, axiom-audit, gate-table: green. kept-library: red once, since TsLean was not built in my worktree, and 11 of 11 after the build. At 0370a69fd: verdict 47 of 47. On top of 0054a3e26, axiom-audit, verify-matcher-deps and verify-shipped-build: 40 of 40, with an empty folder named as the store in the last one, which has no effect since the store is off.
+- Eight mistakes in the new code, all found by now: the hash not compared; the text changed without a new hash; the compiled file believed without a wall; our module counted as Lean's, with the hash made again; the text read and "loaded" said; the combined run loses the form; the introspection alone reads the text; one text run hidden by the others. A ninth was badly made and shows nothing.
+- **Criterion 2**, seven mistakes on 5fd175016 and again on that tree, the same rows red each time: in verify-shipped-build the user's compiled files used, and an unread place not refused; in axiom-audit an unsafe constant, a used axiom, the refusal of the kernel, and `run_cmd` as a refused word; in verify-matcher-deps `sparseCasesOn` forgotten. With the six of the author in library-takes-no-part. For verdict, kept-library, verify-project, pipeline and lean-toolchain, where rows were added or follow a changed text, nothing was planted before and after.
+
+**Also run:** `pnpm typecheck:packages` and `check-lean-seam`: exit 0.
+
+**Not run:** the gate, whole suites, `pnpm check` (deferred to the sentinel, §9.2: its box is ticked for that). The author's seconds were not measured again. What GitHub's machine makes of the text is not known: with other bytes the text is read there, and only the gain is lost.
+
+**At the rebase:** T-P6-584 brings `scripts/check-test-types.mjs`; the new and changed tests here have not seen it. When `introspect.ts`, `inspect.ts`, `kernel-audit.ts` or what they put into the text has changed, `node scripts/gen-judge.mjs`, then `node scripts/lean-scenarios.mjs --write`, and the reviewer reads the difference.
