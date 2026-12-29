@@ -396,8 +396,8 @@ export const CHECKS = [
   {
     name: "throw-free", seconds: 400, builds: true, reads: CODE,
     when: [
-      // Who throws nothing: the two analyses, the storage that takes a write, and the catalogue.
-      ...["effects", "throws", "value-sources", "lower/receiver-mutation"].map((name) => `${FRONT}${name}.ts`), `${TSIR}builtins/`, `${TSIR}written-value.ts`,
+      // Who throws nothing: the two analyses, the storage that takes a write, what a package is known to do, and the catalogue.
+      ...["effects", "throws", "value-sources", "lower/receiver-mutation"].map((name) => `${FRONT}${name}.ts`), `${FRONT}registry/`, `${TSIR}builtins/`, `${TSIR}written-value.ts`,
       // Where the model fails: in the library, and where the translator writes a failure. tests/gate-table.test.ts looks for both.
       "lean/TsLean/*.lean", "lean/TsLean/Lib/",
       `${TRANSLATE}expr/`, `${TRANSLATE}model-run/`, ...["block-end", "convert", "dead-functions", "facade", "funs", "model-run", "typeof-unions", "types", "unknown-match"].map((name) => `${TRANSLATE}${name}.ts`),

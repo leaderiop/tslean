@@ -106,6 +106,7 @@
  "v:packages/translate/test/fixtures/false-theorems/src/controls.ts#tupleUndefined": "Node: load",
  "v:packages/translate/test/fixtures/false-theorems/src/controls.ts#undefinedOr": "Node: load",
  "v:packages/translate/test/fixtures/false-theorems/src/controls.ts#voidKnown": "Node: load",
+ "v:packages/translate/test/fixtures/local-builder-rebinding/input.ts#upTo": "Node: a call ends with \"Invalid array length\"",
  "v:packages/translate/test/fixtures/loops/input.ts#forever": "Node: does not end",
  "v:packages/translate/test/fixtures/nonnull-in-chain/chains/input.ts#byExternal": "throws in Node, and Lean cannot be asked",
  "v:packages/translate/test/fixtures/nonnull-in-chain/input.ts#bangFind": "throws in Node, and Lean cannot be asked",

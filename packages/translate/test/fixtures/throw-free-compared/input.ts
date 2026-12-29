@@ -34,5 +34,14 @@ export function slow(s: string): number {
   for (let i = 0; i < 300000000; i++) n = (n + i) % 7
   return n + s.localeCompare("a")
 }
-/** The one that throws, and says so. The test takes the word away. */
-export function checked(n: number): number { if (n > 0) throw new Error("large"); return n }
+/** A result without a copy: whether it throws is seen in a second run. */
+export function adder(n: number): (m: number) => number { return (m) => n + m }
+/** A text of 2 ** 30 letters is longer than Node allows. */
+export function grown(n: number): number {
+  let t = "a"
+  for (let i = 0; i < 30; i++) t = t + t
+  return t.length + n
+}
+/** The two that throw, and say so. The tests take the word away. */
+export function checked(n: number): number { if (n > 0) throw new RangeError("large"); return n }
+export function tooMany(n: number): number { if (n > 0) throw new RangeError("Invalid array length"); return n }

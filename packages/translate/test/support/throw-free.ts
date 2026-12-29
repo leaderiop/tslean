@@ -46,7 +46,7 @@ export interface Compared {
   readonly quiet: number
   /** Calls that throw nothing in Node, where Lean is not asked. */
   readonly ran: number
-  /** Calls that end at the greatest size of a list or a text in Node: every result assumes that none does (`a:realm`), and Lean goes on. */
+  /** Calls that end at the greatest size of a text in Node: every result assumes that none does (`a:realm`), and Lean goes on. */
   readonly tooLarge: number
   /** Calls that Node does not answer, by the reason. The other calls of the function are compared all the same. */
   readonly unanswered: Readonly<Record<string, number>>
@@ -66,9 +66,16 @@ export const UNASKED = "throws in Node, and Lean cannot be asked"
 /** A call that ends the stack on one machine can end by the clock on a slower one. */
 const WITHOUT_END = "Node: does not end"
 
-/** The one thing that `not-compared.json` can excuse in a function, or `undefined`. A type without a value that can be written down needs no excuse. */
-export const reasonOf = (row: Compared): string | undefined =>
-  row.unasked.length > 0 ? UNASKED : row.how.k === "not compared" && row.how.why.startsWith("Node: ") ? row.how.why : undefined
+/** `new Array(-1)` says the same as a list that grew too long, so only `not-compared.json` can say which it is, function by function. */
+export const LIST_LIMIT = "Node: a call ends with \"Invalid array length\""
+export const TEXT_LIMIT = "Node: each call ends at the greatest size of a text"
+
+/** What was not seen of a function and needs its place in `not-compared.json`. Beside calls that are compared only one that does not end needs none.
+ * A type without a value that can be written down needs none either. */
+export function reasonsOf(row: Compared): readonly string[] {
+  const reasons = [...(row.unasked.length > 0 ? [UNASKED] : []), ...Object.keys(row.unanswered).filter((why) => why !== WITHOUT_END)]
+  return reasons.length === 0 && row.how.k === "not compared" && row.how.why.startsWith("Node: ") ? [row.how.why] : reasons
+}
 
 export interface Judged {
   /** What is wrong, a line for each: every fault, and a reason that the list does not have for this function. */
@@ -79,16 +86,16 @@ export interface Judged {
 
 /** `listed` is what the list says of the function. It excuses that reason and nothing else. */
 export function judge(row: Compared, listed: string | undefined): Judged {
-  const reason = reasonOf(row)
+  const reasons = reasonsOf(row)
   const [first] = row.unasked
   return {
-    wrong: [...row.faults, ...(reason === undefined || reason === listed ? [] : [`${row.id}: ${reason}; the list ${listed === undefined ? "does not have it" : `says: ${listed}`}${first === undefined ? "" : `. The first call: ${first}`}`])],
-    gone: listed !== undefined && reason === undefined,
+    wrong: [...row.faults, ...reasons.filter((reason) => reason !== listed).map((reason) => `${row.id}: ${reason}; the list ${listed === undefined ? "does not have it" : `says: ${listed}`}${reason === UNASKED ? `. The first call: ${first}` : ""}`)],
+    gone: listed !== undefined && reasons.length === 0,
   }
 }
 
 /** Whether `why` can change with the load of the machine, so that a function which ended once can stay on the list. */
-export const dependsOnTheLoad = (why: string): boolean => why === WITHOUT_END
+export const dependsOnTheLoad = (why: string): boolean => [WITHOUT_END, LIST_LIMIT, TEXT_LIMIT].includes(why)
 
 export const NOT_COMPARED = "packages/translate/test/fixtures/throw-free-compared/not-compared.json"
 export const notCompared = (): Readonly<Record<string, string>> => JSON.parse(readFileSync(join(REPO, NOT_COMPARED), "utf8")) as Record<string, string>
@@ -260,7 +267,7 @@ async function runNode(path: string, calls: readonly Call[], patient: (id: strin
   }
 }
 
-const SIZE_LIMIT = /"native":"RangeError".*"message":"Invalid (?:array|string) length"/
+const SIZE_LIMIT = /"native":"RangeError".*"message":"Invalid (array|string) length"/
 
 const short = (value: unknown): string => {
   try {
@@ -293,7 +300,7 @@ function howOf(row: Row): How {
   const answered = row.same + row.stopped + row.quiet + row.ran + row.tooLarge + row.faults.length + row.unasked.length
   const [most] = [...row.unanswered].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
   if (answered === 0 && most !== undefined) return { k: "not compared", why: most[0] }
-  if (row.tooLarge > 0 && answered === row.tooLarge) return { k: "not compared", why: "each call ends at the greatest size of a list or a text" }
+  if (row.tooLarge > 0 && answered === row.tooLarge) return { k: "not compared", why: TEXT_LIMIT }
   return row.alone === undefined ? { k: "value" } : { k: "throw alone", why: row.alone }
 }
 
@@ -348,10 +355,9 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           return
         }
         if (entry?.status !== "emitted") return
-        if (o.k === "threw" && SIZE_LIMIT.test(short(o.thrown))) {
-          row.tooLarge++
-          return
-        }
+        const limit = o.k === "threw" ? SIZE_LIMIT.exec(short(o.thrown))?.[1] : undefined
+        if (limit === "string") return void row.tooLarge++
+        if (limit === "array") return void row.unanswered.set(LIST_LIMIT, (row.unanswered.get(LIST_LIMIT) ?? 0) + 1)
         const text = `${fn.id}(${args.map(short).join(", ")})`
         const alone = (why: string): void => {
           row.alone = why

@@ -235,7 +235,7 @@ describe("the table (T-P6-385)", () => {
 
   it("a change of what throws nothing, or of where the model fails, asks for the whole comparison with Node (T-P6-573)", () => {
     const shares = Array.from({ length: 6 }, (_, i) => `packages/translate/test/throw-free-programs-${i + 1}.test.ts`)
-    const rules = ["packages/front/src/effects.ts", "packages/front/src/throws.ts", "packages/tsir/src/builtins/throws.ts", "packages/tsir/src/builtins/catalogue.ts", "packages/translate/src/expr/assume-cast.ts"]
+    const rules = ["packages/front/src/effects.ts", "packages/front/src/throws.ts", "packages/front/src/registry/effect.ts", "packages/tsir/src/builtins/throws.ts", "packages/tsir/src/builtins/catalogue.ts", "packages/translate/src/expr/assume-cast.ts"]
     const failing = (...places: string[]) => outputOf("git", ["grep", "-lE", "failModel|NARROW_FAIL|getDM", "--", ...places], { cwd: ROOT }).split("\n").filter((file) => file !== "")
     const [library, translator] = [failing(":(glob)lean/TsLean/*.lean", "lean/TsLean/Lib/"), failing("packages/translate/src/")]
     expect([library.length > 10, translator.length > 10]).toEqual([true, true])

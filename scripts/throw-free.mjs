@@ -13,7 +13,8 @@
  * `not-compared.json` beside the fixture lists each function of which Node answers no call (it does not end, does not load, or gives what has no
  * copy), and each that throws in Node where Lean has a library function without a body, so that nothing says whether the model fails first. The list
  * excuses that one reason and nothing else: a call with another value counts for a listed function too. A function that the list does not have, or has
- * for another reason, is a fault. One that is compared by now is named, and `--write` takes it out. A function whose type has no value that can be
+ * for another reason, is a fault. One that is compared by now is named, and so is one that no program has any more (seen without `--only`); `--write`
+ * takes both out. A function whose type has no value that can be
  * written down is counted with the reason; it needs no list.
  *
  * Exit 0: every other call that throws in Node fails in the model, and no value differs. 1: what is wrong is listed. 2: usage.
@@ -66,8 +67,11 @@ const inGroup = (group) => count((row) => groupOf(row) === group)
 const sum = (of) => rows.reduce((n, row) => n + of(row), 0)
 const judged = rows.map((row) => ({ id: row.id, ...judge(row, listed[row.id]) }))
 const faults = judged.filter(({ wrong }) => wrong.length > 0).length
-const gone = judged.filter((row) => row.gone).map(({ id }) => id)
-for (const id of gone) console.log(`COMPARED BY NOW  ${id}`)
+const compared = judged.filter((row) => row.gone).map(({ id }) => id)
+const lost = values.only === "" ? Object.keys(listed).filter((id) => !done.has(id)) : []
+const gone = [...compared, ...lost]
+for (const id of compared) console.log(`COMPARED BY NOW  ${id}`)
+for (const id of lost) console.log(`NO FUNCTION ANY MORE  ${id}`)
 for (const row of rows) if (groupOf(row) === "never a value") console.log(`NEVER A VALUE  ${row.id}`)
 if (values.write && gone.length > 0) writeFileSync(new URL(`../${NOT_COMPARED}`, import.meta.url), `${JSON.stringify(Object.fromEntries(Object.entries(listed).filter(([id]) => !gone.includes(id))), null, 1)}\n`)
 console.log(`throw-free: seed ${seed}, ${cases} cases, ${rows.length} functions that say they throw nothing`)
@@ -75,6 +79,6 @@ console.log(`  ${inGroup("value")} compared by value`)
 console.log(`  ${inGroup("never a value")} compared, and the model fails at every call`)
 console.log([`  ${inGroup("throw alone")} compared for the throw alone`, ...reasons("throw alone")].join("\n"))
 console.log([`  ${inGroup("not compared")} not compared`, ...reasons("not compared")].join("\n"))
-console.log(`  calls: ${sum((r) => r.same)} as Node, ${sum((r) => r.quiet)} without a throw in either, ${sum((r) => r.stopped)} fail in the model, ${sum((r) => r.ran)} throw nothing in Node, where Lean is not asked, ${sum((r) => r.tooLarge)} end at the greatest size of a list or a text, ${sum((r) => Object.values(r.unanswered).reduce((n, m) => n + m, 0))} have no answer of Node`)
+console.log(`  calls: ${sum((r) => r.same)} as Node, ${sum((r) => r.quiet)} without a throw in either, ${sum((r) => r.stopped)} fail in the model, ${sum((r) => r.ran)} throw nothing in Node, where Lean is not asked, ${sum((r) => r.tooLarge)} end at the greatest size of a text, ${sum((r) => Object.values(r.unanswered).reduce((n, m) => n + m, 0))} have no answer of Node`)
 console.log(`  ${faults} functions with a fault`)
 process.exitCode = faults === 0 ? 0 : 1

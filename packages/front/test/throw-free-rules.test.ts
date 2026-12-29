@@ -23,6 +23,15 @@ describe("T-P6-573: each rule by which a function throws nothing", () => {
     // The call of a function that is none of the program.
     const program = (await sample()).map((m) => ({ ...m, functions: m.functions.map((fn) => (fn.name === "twiceTwice" ? (JSON.parse(JSON.stringify(fn).replaceAll("#twice\"", "#gone\"")) as TsirFunction) : fn)) }))
     expect(unexplained(program).join("\n")).toMatch(/#twiceTwice: gone/)
+    const forged = async (name: string, change: (text: string) => string): Promise<string> => {
+      const all = (await sample()).map((m) => ({ ...m, functions: m.functions.map((fn) => (fn.name === name ? (JSON.parse(change(JSON.stringify(fn))) as TsirFunction) : fn)) }))
+      expect(JSON.stringify(all)).not.toBe(JSON.stringify(await sample()))
+      return unexplained(all).join("\n")
+    }
+    // The same as a value, a row of the library of which no condition holds, and a statement that throws.
+    expect(await forged("eachTwice", (text) => text.replaceAll("#twice\"", "#gone\""))).toMatch(/#eachTwice: var$/)
+    expect(await forged("threeDigits", (text) => text.replaceAll("\"value\":3", "\"value\":300"))).toMatch(/#threeDigits: \S*toPrecision/)
+    expect(await forged("twiceTwice", (text) => text.replace("\"k\":\"return\"", "\"k\":\"throw\""))).toMatch(/#twiceTwice: a throw$/)
   })
 
   it("explains every call of the recorded programs that throws nothing", { timeout: 300_000 }, () => {

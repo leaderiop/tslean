@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { recordings } from "./support/recorded-tsir.ts"
-import { type Compared, UNASKED, compareThrowFree, groupOf, judge } from "./support/throw-free.ts"
+import { type Compared, LIST_LIMIT, TEXT_LIMIT, UNASKED, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
 
 /** T-P6-573: a function that says it throws nothing, called with values made from the types of its parameters, in Node and in Lean. `!`, a cast or a
  * type predicate that is wrong makes it throw in Node; then Lean has to fail in the model and give no value. All such functions of the recorded
@@ -16,8 +16,12 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/throw-free-compared"
 const SAMPLE = "packages/translate/test/fixtures/throw-free-rules/tsconfig.json"
 const OPTIONS = { seed: 573, cases: 8 }
+/** One with which the first list is empty, so that the model fails. */
+const EMPTY_FIRST = 2
 
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
+/** The function without its `if`, so that Lean gives a value where Node throws. */
+const unsaid = (fn: TsirFunction): TsirFunction => ({ ...fn, throws: null, effects: { ...fn.effects, throws: false }, body: fn.body.slice(1) })
 const named = (rows: readonly Compared[]): ReadonlyMap<string, Compared> => new Map(rows.map((row) => [row.id.split("#")[1]!, row]))
 
 /** The program with one function changed. */
@@ -43,6 +47,8 @@ describe("T-P6-573: a function that says it throws nothing", () => {
       claimedTexts: "value",
       point: "throw alone: it reaches a library function without a body",
       slow: "throw alone: it reaches a library function without a body",
+      adder: "throw alone: its result has no copy",
+      grown: `not compared: ${TEXT_LIMIT}`,
       applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
     })
     expect([...rows.values()].flatMap((row) => [...row.faults, ...row.unasked])).toEqual([])
@@ -51,7 +57,8 @@ describe("T-P6-573: a function that says it throws nothing", () => {
       expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
     }
     for (const name of ["longer", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0, quiet: 0 })
-    expect(rows.get("boxed")).toMatchObject({ same: 0, stopped: 0, quiet: OPTIONS.cases })
+    for (const name of ["boxed", "adder"]) expect(rows.get(name), name).toMatchObject({ same: 0, stopped: 0, quiet: OPTIONS.cases, unanswered: {} })
+    expect(rows.get("grown")).toMatchObject({ same: 0, stopped: 0, tooLarge: OPTIONS.cases })
   })
 
   it("gets a longer limit once when it runs out of time at every call, if that is asked for", async () => {
@@ -63,7 +70,24 @@ describe("T-P6-573: a function that says it throws nothing", () => {
   it("is found when it throws", async () => {
     const program = changed(await modules(), "checked", (fn) => ({ ...fn, throws: null, effects: { ...fn.effects, throws: false } }))
     const { faults } = named(await compareThrowFree(program, OPTIONS)).get("checked")!
-    expect(faults.join("\n")).toMatch(/#checked\(.*Node throws .*large/)
+    expect(faults.join("\n")).toMatch(/#checked\(.*Node throws .*large.*Lean gives no answer/)
+    const row = named(await compareThrowFree(changed(await modules(), "checked", unsaid), OPTIONS)).get("checked")!
+    expect(row).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), tooLarge: 0, unanswered: {} })
+    expect(row.faults).toHaveLength(OPTIONS.cases - row.same)
+    for (const fault of row.faults) expect(fault).toMatch(/#checked\(.*Node throws .*large.*Lean another value/)
+  })
+
+  it("is found when it throws what a list that grew too long throws: only the list of the functions excuses that", async () => {
+    const row = named(await compareThrowFree(changed(await modules(), "tooMany", unsaid), OPTIONS)).get("tooMany")!
+    expect(row).toMatchObject({ how: { k: "value" }, same: expect.toSatisfy((n: number) => n > 0), unanswered: { [LIST_LIMIT]: expect.any(Number) } })
+    expect(judge(row, undefined).wrong).toEqual([`${row.id}: ${LIST_LIMIT}; the list does not have it`])
+    expect(judge(row, LIST_LIMIT)).toEqual({ wrong: [], gone: false })
+  })
+
+  it("is called with more values when the model fails at each of the first", async () => {
+    const row = named(await compareThrowFree(await modules(), { seed: EMPTY_FIRST, cases: 1 })).get("first")!
+    expect(row).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
+    expect(row.same + row.stopped).toBe(41)
   })
 
   it("is found when Lean cannot be asked and Node throws", async () => {
@@ -106,6 +130,7 @@ describe("T-P6-573: the list of the functions that are not compared", () => {
     expect(judge(unanswered(ENDLESS), ENDLESS)).toEqual({ wrong: [], gone: false })
     expect(judge(unanswered(ENDLESS), undefined).wrong).toEqual([`v:a.ts#f: ${ENDLESS}; the list does not have it`])
     expect(judge(unanswered(ENDLESS), NO_COPY).wrong).toEqual([`v:a.ts#f: ${ENDLESS}; the list says: ${NO_COPY}`])
+    expect(judge(row({ how: { k: "not compared", why: TEXT_LIMIT }, same: 0, tooLarge: 5 }), undefined).wrong).toEqual([`v:a.ts#f: ${TEXT_LIMIT}; the list does not have it`])
     expect(judge(row({ how: { k: "throw alone", why: "w" }, unasked: ["f(1)"] }), NO_COPY).wrong).toEqual([`v:a.ts#f: ${UNASKED}; the list says: ${NO_COPY}. The first call: f(1)`])
   })
 
@@ -120,6 +145,17 @@ describe("T-P6-573: the list of the functions that are not compared", () => {
     expect(judge(row({ how: { k: "not compared", why: "no value of its parameters: a function" }, same: 0 }), undefined)).toEqual({ wrong: [], gone: false })
   })
 
+  it("is needed for each call without an answer, also beside compared ones, but for one that does not end", () => {
+    for (const why of [NO_COPY, "Node: died", "Node: starved", LIST_LIMIT]) {
+      const beside = row({ unanswered: { [ENDLESS]: 1, [why]: 1 } })
+      expect(judge(beside, undefined).wrong, why).toEqual([`v:a.ts#f: ${why}; the list does not have it`])
+      expect(judge(beside, why), why).toEqual({ wrong: [], gone: false })
+      expect(judge(beside, ENDLESS).wrong, why).toHaveLength(1)
+    }
+    expect(judge(row({ unanswered: { [NO_COPY]: 1, "Node: died": 1 } }), NO_COPY).wrong).toEqual(["v:a.ts#f: Node: died; the list says: Node: uncloneable"])
+    expect([ENDLESS, LIST_LIMIT, TEXT_LIMIT, NO_COPY, "Node: load", UNASKED].filter(dependsOnTheLoad)).toEqual([ENDLESS, LIST_LIMIT, TEXT_LIMIT])
+  })
+
   it("is not needed for a function of which one call is compared, and a function without a value is a group of its own", () => {
     expect(judge(row({ unanswered: { [ENDLESS]: 4 } }), undefined)).toEqual({ wrong: [], gone: false })
     expect(groupOf(row({}))).toBe("value")
@@ -128,7 +164,7 @@ describe("T-P6-573: the list of the functions that are not compared", () => {
     expect(groupOf(row({ ...alone, ran: 5 }))).toBe("throw alone")
     expect(groupOf(row({ ...alone, quiet: 1, stopped: 4 }))).toBe("throw alone")
     expect(groupOf(row({ ...alone, stopped: 5 }))).toBe("never a value")
-    expect(groupOf(row({ how: { k: "not compared", why: "each call ends at the greatest size of a list or a text" }, same: 0, tooLarge: 5 }))).toBe("not compared")
+    expect(groupOf(row({ how: { k: "not compared", why: TEXT_LIMIT }, same: 0, tooLarge: 5 }))).toBe("not compared")
     expect(groupOf(row({ ...alone, unasked: ["f(1)"] }))).toBe("throw alone")
   })
 })
