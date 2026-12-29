@@ -193,6 +193,14 @@ describe("the wall", () => {
     expect(refusal([folder()])).toBe(`${at} was seen behind it`)
   })
 
+  it("is none where the trial cannot say what is mounted", () => {
+    const silent = (each: Walled): ReturnType<typeof run> => {
+      const { exit, output } = run(each)
+      return { exit, output: output.split("\n").filter((line) => !line.startsWith("mount ")).join("\n") }
+    }
+    expect(openWall({ reads: [folder()], run: silent })).toEqual({ reason: "it cannot be told what is mounted behind it" })
+  })
+
   it("the trial names no folder but those of the wall: what lies beside them is no input of a test that starts one", () => {
     const reads = folder()
     const words: string[] = []

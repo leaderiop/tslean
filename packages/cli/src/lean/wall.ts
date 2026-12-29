@@ -1,6 +1,6 @@
 import { lstatSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { findProgram, onLinux } from "./adapter.ts"
 
 /** A wall around code that is not ours (T-P6-472). To build a proof library runs its code, and to read its compiled files
