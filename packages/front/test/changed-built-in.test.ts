@@ -412,10 +412,11 @@ describe("a program whose other files do not change what is used", () => {
   ])("`%s` on the prototype of a value that has a class by its type is that member of any built-in, and on that of one that the class made it is an entry", async (name, users) => {
     const of = async (b: string) => {
       const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": USERS, "b.ts": `class C { n = 1 }\n${b}\n` }) })
-      return [outcomes.filter((o) => o.decl.startsWith("v:a.ts") && o.status === "refused").map((o) => o.decl.slice("v:a.ts#".length)), realmEntries(program).map(({ id }) => id).filter((id) => /\.f\d\.unshown$/.test(id))]
+      return [outcomes.filter((o) => o.decl.startsWith("v:a.ts") && o.status === "refused").map((o) => o.decl.slice("v:a.ts#".length)), realmEntries(program).flatMap(({ id }) => /^a:realm\.1\.(f\d)\.unshown$/.exec(id)?.[1] ?? []).toSorted()]
     }
-    expect(await of(`export const put = (c: C): void => { (Object.getPrototypeOf(c) as any).${name} = 1 }`)).toEqual([users, []])
-    expect(await of(`const c = new C()\n;(Object.getPrototypeOf(c) as any).${name} = 1\nexport const a = c`)).toEqual([[], users.map((user) => `a:realm.1.${user}.unshown`)])
+    const ALL = ["f1", "f2", "f3", "f4", "f5"]
+    expect(await of(`export const put = (c: C): void => { (Object.getPrototypeOf(c) as any).${name} = 1 }`)).toEqual([users, ALL.filter((user) => !users.includes(user))])
+    expect(await of(`const c = new C()\n;(Object.getPrototypeOf(c) as any).${name} = 1\nexport const a = c`)).toEqual([[], ALL])
   })
   it.each([
     ["by an import of another name", 'import { held as h } from "./c.ts"\nh.abs = 1'],

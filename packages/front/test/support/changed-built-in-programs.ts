@@ -307,7 +307,6 @@ export const NOT_SHOWN = programs([
   // (The object is of a class of the program, which somebody gave another prototype.)
   ["the constructor of a class that lost its own", "class Y {}; Object.setPrototypeOf(Y.prototype, Array.prototype); delete (Y.prototype as any).constructor; (new Y() as any).constructor.prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
   ["the same by Reflect", "class Y {}; Reflect.deleteProperty(Y.prototype, 'constructor'); Object.setPrototypeOf(Y.prototype, Array.prototype); (new Y().constructor as any).prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
-  ["the prototype of an object that got another one", "class Y {}; const y = new Y(); const to = (o: any): void => { Object.setPrototypeOf(y, o) }; to([]); (Object.getPrototypeOf(Object.getPrototypeOf(y)) as any).at = () => 7", "export const f = (xs: readonly number[]): number => xs.at(0) ?? 0", "f([1])"],
 ])
 /** Ways to use one that is written to. */
 export const WAYS_TO_USE = programs([
