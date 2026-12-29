@@ -25,8 +25,9 @@ const OPTIONS = { strict: true, target: "es2022", lib: ["es2022"], types: [], mo
 function project(files: Files, options: object = {}, extended?: string): string {
   const root = mkdtempSync(join(tmpdir(), "tslean-same-node-"))
   folders.push(root)
-  const config = extended === undefined ? { compilerOptions: { ...OPTIONS, ...options } } : { extends: extended, compilerOptions: {} }
-  const written = { "package.json": `{"type":"module"}`, "tsconfig.json": programConfig({ ...config, files: Object.keys(files) }), ...files }
+  const names = Object.keys(files)
+  const config = extended === undefined ? programConfig({ compilerOptions: { ...OPTIONS, ...options }, files: names }) : programConfig({ extends: extended, compilerOptions: options, files: names })
+  const written = { "package.json": `{"type":"module"}`, "tsconfig.json": config, ...files }
   if (extended !== undefined) symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"))
   for (const [name, text] of Object.entries(written)) {
     mkdirSync(dirname(join(root, name)), { recursive: true })

@@ -101,7 +101,7 @@ A third place, in `lower/changed-built-in.ts`, loses an entry (`a:realm.1.<name>
 
 So the recorded programs alone do not find this kind. In the committed test they are 12 programs with 3 meetings each, and all of them stay green with the old comparison. What is red with it are the rows, and every meeting in the programs of the rows: 17 tests.
 
-**Limits of the guard.** It reads line by line. A place that was put into a variable of another name first, or a comparison over two lines, is not found.
+**Limits of the guard.** It reads line by line. A place that was put into a variable of another name first, or a comparison over two lines, is not found. It finds comparisons, not keys that are made of positions: those of `foreign-writes.ts` (one declaration), `trust.ts` and `type-predicates.ts` (one file) have no file in them and need none, by reading (a868d9042a7000864).
 
 **The repair against the same search:** the 2,121 runs again with this change, no difference.
 
