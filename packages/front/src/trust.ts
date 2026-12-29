@@ -36,10 +36,13 @@ export function scanTsIgnoreComments(sourceFile: SourceFile, adapter: CheckerAda
   const { suppressions } = commentsOf(sourceFile)
   const lines = sourceFile.text.split("\n")
   let offset = 0
+  // The ends rise from one to the next, as the lines do: each is passed once, however many there are.
+  let next = 0
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]
     if (line === undefined) continue
-    if (!suppressions.some((end) => offset < end && end <= offset + line.length)) {
+    while (next < suppressions.length && suppressions[next]! <= offset) next++
+    if (next === suppressions.length || suppressions[next]! > offset + line.length) {
       offset += line.length + 1
       continue
     }
