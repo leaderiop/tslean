@@ -2,18 +2,19 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-P6-287: an object literal that spreads one of two literals is the record, or the member of a tagged union, its place demands.
  * Every row runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, in
  * the real compiler. The TSIR, and what stays refused, is in `packages/front/test/conditional-spread-of-literals.test.ts`. */
 
+const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/conditional-spread-of-literals"
 const REL = `${DIR}/input.ts`
 
@@ -45,7 +46,7 @@ interface Emitted {
 }
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])

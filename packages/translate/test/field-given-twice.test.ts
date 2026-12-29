@@ -2,18 +2,19 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-P6-283: a field that nested object literals give twice has the last value, and the value it replaces is evaluated when it
  * may fail. Every row runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the
  * emitted Lean, in the real compiler. The TSIR of each form is in `packages/front/test/field-given-twice.test.ts`. */
 
+const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/field-given-twice"
 const REL = `${DIR}/input.ts`
 
@@ -52,7 +53,7 @@ interface Emitted {
 }
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
@@ -109,7 +110,7 @@ describe("a field that nested object literals give twice (T-P6-283)", () => {
   })
 
   it("a value that is replaced, may fail and does not fit the field is refused, located at the field", { timeout: 120000 }, async () => {
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
     const { declarations } = translate(program.modules)
     const refused = [...declarations.values()].filter((d) => String(d.id).includes("/refused.ts#") && d.status === "refused").map((d) => [String(d.id).split("#")[1], (d as { readonly code?: string }).code])
     expect(refused).toEqual([["otherType", "TSL-E512"], ["otherTypePlain", "TSL-E512"]])
