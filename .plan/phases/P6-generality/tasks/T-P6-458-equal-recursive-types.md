@@ -11,6 +11,16 @@ priority: normal
 depends_on: [T-P6-413]
 human_gate: null
 touches:
+  - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/pipeline/locate.ts"
+  - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/verify-matcher-deps.test.ts"
+  - "packages/cli/test/fixtures/lean/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - "spec/components/013-tsl-report.md"
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/components.ts"
   - "packages/translate/src/program.ts"

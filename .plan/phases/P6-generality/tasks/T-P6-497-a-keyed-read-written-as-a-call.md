@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-461]
 human_gate: null
 touches:
+  - "packages/front/src/tsapi.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/function-through-a-key.ts"
   - "packages/front/test/support/function-keys.ts"
