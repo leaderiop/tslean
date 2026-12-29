@@ -54,18 +54,22 @@ export function workerResult(child, relFile, limitMs) {
 }
 
 /** Watches the children that this process starts from now on, for a census worker: its extraction runs in one, the TypeScript server.
- * The function it returns waits until they have ended and then ends this process as they ended, 128 + the number, if a signal ended one:
- * a killed server makes any extraction fail, and what is left of the answers is no statement about the module. SIGTERM is left out:
- * the front end itself ends the server with it. */
+ * The function it returns waits until they have ended and then ends this process as they ended, 128 + the number, if a signal from outside
+ * ended one: a killed server makes any extraction fail, and what is left of the answers is no statement about the module.
+ *
+ * The front end itself closes the server with a signal, which `killed` tells. It is also set when the server was dead by then and nobody had
+ * read its end. The front end asks the server once more before it closes it, and throws `CheckerEndedError` when that is not answered: so
+ * the function is handed what the extraction threw. */
 export function watchServers() {
   const ends = []
   subscribe("child_process", ({ process: child }) => {
-    ends.push(new Promise((resolve) => child.once("exit", (_code, signal) => resolve(signal)).once("error", () => resolve(null))))
+    ends.push(new Promise((resolve) => child.once("exit", (_code, signal) => resolve({ signal, ours: child.killed })).once("error", () => resolve({ signal: null, ours: false }))))
   })
-  return async function endWithServer() {
+  return async function endWithServer(thrown) {
     // The server does not keep this process alive, and the wait for it has to.
     const alive = setInterval(() => {}, 1000)
-    const signal = (await Promise.all(ends)).find((end) => end !== null && end !== "SIGTERM")
+    const early = thrown?.name === "CheckerEndedError"
+    const signal = (await Promise.all(ends)).find((end) => end.signal !== null && (early || !end.ours))?.signal
     clearInterval(alive)
     if (signal === undefined) return
     console.error(`the TypeScript server was ended by ${signal}`)

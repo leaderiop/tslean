@@ -95,8 +95,10 @@ export async function extractProgram(_tsconfig: string, { onlyModule }: { onlyMo
   if (kind === "line") console.error("context canceled")
   if (kind === "killed") process.kill(process.pid, "SIGKILL")
   if (kind === "empty") process.exit(0)
-  if (kind.startsWith("server")) server.kill("SIGKILL")
-  else server.kill()
+  if (kind.startsWith("server")) process.kill(server.pid!, "SIGKILL")
+  // As the front end closes it (T-P6-602), and also a server that is dead by then: nobody has read its end yet.
+  if (!kind.startsWith("server") || kind === "serverEnds") server.kill("SIGKILL")
+  if (kind === "serverEnds") throw Object.assign(new Error("the server ended"), { name: "CheckerEndedError" })
   if (kind === "fails" || kind === "serverThrows") throw new Error("the extraction of " + kind)
   return { program: { typescriptVersion: "7", modules: [{ path: onlyModule }] }, outcomes: [{ decl: "v:x", status: "extracted", codes: [] }] }
 }
@@ -144,6 +146,7 @@ describe("tsl-census.mjs", () => {
     ["killed", "ended by SIGKILL"],
     ["serverThrows", "ended by SIGKILL"],
     ["serverMisses", "ended by SIGKILL"],
+    ["serverEnds", "ended by SIGKILL"],
     ["empty", "exit code 0 without a whole result"],
   ])("a worker that gives no answer (%s) stops the census: the module, the cause, and no file", (name, cause) => {
     const run = census("good", name)

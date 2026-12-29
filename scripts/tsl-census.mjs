@@ -200,6 +200,7 @@ if (args[0] === "--worker") {
   const started = performance.now()
   let ms
   let extracted
+  let thrown
   try {
     extracted = await extractProgram(tsconfig, {
       repoRoot,
@@ -208,9 +209,12 @@ if (args[0] === "--worker") {
         advisoryCount = project.advisory.filter((a) => a.span.file === relFile).length
       },
     })
+  } catch (error) {
+    thrown = error
+    throw error
   } finally {
     ms = Math.round(performance.now() - started)
-    await endWithServer()
+    await endWithServer(thrown)
   }
   const { program, outcomes } = extracted
   const moduleOut = program.modules.find((m) => m.path === relFile)
