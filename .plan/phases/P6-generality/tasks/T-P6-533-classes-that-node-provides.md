@@ -3,7 +3,7 @@ id: T-P6-533
 title: "A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-28T20:42Z
 size: M
@@ -100,3 +100,21 @@ Tests often replace `globalThis.fetch` or a timer. Count in the 702 programs, qa
 
 ### 2026-12-28T20:42Z · obj-O5 · todo → claimed
 - Branch `tsl/O5-node-globals`, on T-P6-490. The change of the spec is CCR-EL-548. Reviewer: a868d9042a7000864.
+
+### 2026-12-29T09:10Z · obj-O5 · claimed → review
+- **Tree:** branch `tsl/O5-node-globals-2`, code and spec dddc0ec70, rows 9b5a10c42, on 95b3a39e3 (the approved code of T-P6-490). It lands behind T-P6-490, or with it. The old branch `tsl/O5-node-globals` stays as it is.
+- **Rule:** the objects of Node's global object (`packages/front/src/lower/node-globals.ts`: 22.22.0 and 26.13.0, with those that a flag adds) are found and followed by the code of T-P6-490. There is no second way beside it. A write to one is refused `TSL-E244` for all module state, as a module of Node that loads a file is. A write whose target the source does not show can be one to them, so each declaration that holds or reads module state gets the entry `a:realm.1.<name>.unshown`.
+- **Acceptance**
+  - [x] The three programs and the ways of instruction 3: `npx vitest run packages/front/test/changed-node-globals.test.ts`, 95 passed. Each program that Node can run is run there; the message names the place.
+  - [x] A global that nobody decided makes a test fail: the test lists the globals of the running Node 26.13.0. **Node 22.22.0 was not run**: it is not on this machine. Its names were written down without running it, so that half of the list is not measured. All of them that 26.13.0 has are.
+  - [x] Reading, calling, a class of the program with such a name, a subclass: all stay extracted. Where the source does not show that the object is one of the program, what holds state has the entry.
+  - [x] Outputs, 95b3a39e3 against 92976f2d7: 27 of 705 programs changed. 26 only gain entries or notes on what holds state; the other is the fixture `panic-changed-built-in`, which I edited (one line, `keep(TextDecoder)`). No recording, golden or census number was touched here: they are made on the joined tree.
+  - [x] The known limit of T-P6-522 is gone from EL-COMP-005 §2.1.
+  - [x] Mutants, by hand: 32, 26 killed at first. `foreign` and `has-any-member` lived for want of a row, and have one now that kills them. `own-kept`, `own-not-dropped` and `has-any` showed needless conditions, and those are gone. `plain` stays: `Object.getPrototypeOf` and `__proto__` always count for an unknown prototype too, so the wrong extra prototype changes no answer.
+  - [x] Step 89 on 92976f2d7 and the row of d9692a291: 27 and 82 PROVEN.
+  - [ ] `pnpm check`: left to the sentinel (PROTOCOL §9.2).
+- **Measured first, as the task asks** (extracted / with an entry, 95b3a39e3 → this branch): no declaration is lost in any of them. tempo 69/65 → 69/66 and, with `tsconfig.ts-lean.json`, 67/63 → 67/64; luxon 33/10, std-semver 29/0, compare-versions 5/2, zod 14/0 and 18/12 do not change. qadi at the same commit as before, by package (`tsconfig.src.json`): core 103/58 and audit 116/61 do not change; the count of the other seven runs as this is written, and a loss there would follow in an entry below.
+- **Checks on 9b5a10c42:** `changed-node-globals`, `changed-built-in`, `changed-built-in-table`, `lower-panic-fixtures`, `mutation-scope`: 1374 passed. `tsc` 0, front hygiene, `check-ccr` and `spec-changes --check` clean.
+- **Not run:** the gate, a whole package suite, Stryker, `record-tsir --all`.
+- **Touches to add on main:** `packages/front/test/changed-built-in.test.ts`, `packages/front/test/fixtures/panic-changed-built-in/given/input.ts`.
+- **Next:** review by a868d9042a7000864; T-P6-574 stands on this branch.
