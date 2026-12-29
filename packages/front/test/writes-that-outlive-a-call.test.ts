@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirFunction } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 
 /* T-P6-565: the DRT gate runs the cases of a module one after the other in one thread, unless a function of it says that it
  * writes what outlives a call (`mutatesCaptures`). So each such write is refused, or the function says so: a silent one would
@@ -79,9 +80,7 @@ const nameOf = (text: string): string => /function\*? (\w+)/.exec(text)![1]!
 
 describe("a write that outlives a call is refused or said (T-P6-565)", () => {
   let dir = ""
-  let functions: ReadonlyMap<string, TsirFunction>
-  let status: ReadonlyMap<string, readonly [string, ...string[]]>
-  beforeAll(async () => {
+  beforeAll(() => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), "tsl-outlives-")))
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, target: "es2022", module: "nodenext", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["*.ts"] }))
     writeFileSync(join(dir, "package.json"), '{ "type": "module" }')
@@ -89,17 +88,23 @@ describe("a write that outlives a call is refused or said (T-P6-565)", () => {
     writeFileSync(join(dir, "input.ts"), HEAD + Object.entries(LEAKS).map(([name, body]) => `export function ${name}(x: number): number { ${body} }\n`).join("") +
       "export const aClosure = ((): ((x: number) => number) => { let hidden = 0; return (x: number): number => { hidden = hidden + x; return hidden } })()\n")
     writeFileSync(join(dir, "forms.ts"), `const shared: { n: number } = { n: 0 }\ninterface Box { readonly n: number }\ninterface Cell { n: number }\n${FORMS.map(([text]) => text).join("\n")}\n`)
-    const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: dir })
-    functions = new Map(program.modules.flatMap((m) => m.functions).map((f) => [f.name, f]))
-    status = new Map(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), [o.status, ...o.codes] as const]))
-  }, 60_000)
+  })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  const extracted = memoInTests(async () => {
+    const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: dir })
+    return {
+      functions: new Map<string, TsirFunction>(program.modules.flatMap((m) => m.functions).map((f) => [f.name, f])),
+      status: new Map(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), [o.status, ...o.codes] as const])),
+    }
+  })
 
-  it.each([...Object.keys(LEAKS), "aClosure"])("%s", (name) => {
+  it.each([...Object.keys(LEAKS), "aClosure"])("%s", { timeout: 60_000 }, async (name) => {
+    const { functions, status } = await extracted()
     expect(status.get(name)).toBeDefined()
     expect(functions.get(name)?.effects.mutatesCaptures ?? "refused").not.toBe(false)
   })
-  it.each(FORMS)("%s: %s", (text, expected) => {
+  it.each(FORMS)("%s: %s", { timeout: 60_000 }, async (text, expected) => {
+    const { functions, status } = await extracted()
     const effects = functions.get(nameOf(text))?.effects
     if (expected === "ends" || expected === "counts") expect([status.get(nameOf(text))![0], effects?.mutatesCaptures]).toEqual(["extracted", expected === "counts"])
     else expect(status.get(nameOf(text))).toEqual(["refused", expected])
