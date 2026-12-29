@@ -43,6 +43,7 @@ By PROTOCOL §9.2 each author now runs whole suites before `done`. On 2026-12-29
 4. A run that was made to give way has no result: its exit code comes from the run that went to its end. A run that never gets to its end says how often it gave way.
 5. PROTOCOL §9.2 names the queue in place of the wrapper, and the wrapper goes.
 6. A suite that has been in the queue for 30 minutes, counted from its first ticket, is not ended any more (yes of the coordinator, 2026-12-29). Reason: by T-P6-447 such a run starts beside landings that follow one another for hours; without this rule it would be ended again and again and never finish. Price: a landing can run beside one suite of weight 5, which holds no place of it.
+7. A generator of a landing place (`MAKERS` in `scripts/lib/gate-rules.mjs`), which runs without `--train`, is not ended. It waits for no suite of a task and no landing, only for the generator before it, and a suite of a task gives way to it as to a run of a landing (coordinator, 2026-12-29): a landing depends on it, and nothing of a generator that is ended stays.
 
 ## Acceptance criteria
 - [ ] A row for each side of 1: longer than 60 s and not; a landing and another run; a suite of a task, one with `--train`, one below a gate, a full check
@@ -50,5 +51,6 @@ By PROTOCOL §9.2 each author now runs whole suites before `done`. On 2026-12-29
 - [ ] While a gate runs a second suite of a task waits; without a gate both run
 - [ ] A signal from outside still ends the run for good
 - [ ] A row for each side of the 30 minutes
+- [ ] Rows for 7: a generator beside a suite of a task and beside a landing, a second generator, a suite that gives way to a generator
 
 ## Handoff log
