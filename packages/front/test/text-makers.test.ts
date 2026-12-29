@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { movedToAConstructor, type MovedToAConstructor } from "../src/compiler-options.ts"
 import { isEsLibraryPath } from "../src/origin.ts"
-import { GLOBALS, HARMLESS_MEMBERS, hasNoNewText, membersOfTheRealm } from "../src/lower/text-harmless.ts"
+import { GLOBALS, HARMLESS_MEMBERS, hasNoNewText, MEMBERS_OF_THE_REALM } from "../src/lower/text-harmless.ts"
 import { TextMakers } from "../src/lower/text-makers.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError, SyntaxKind, bindingKind, type Node, type SourceFile } from "../src/tsapi.ts"
@@ -531,10 +531,10 @@ describe("the functions of the library", () => {
     expect(result.found.length).toBeGreaterThan(15)
   })
   it("that count as harmless have all been run with parts of the word", () => {
-    expect([...HARMLESS_MEMBERS].filter((name) => membersOfTheRealm().has(name) && !result.tried.includes(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
+    expect([...HARMLESS_MEMBERS].filter((name) => MEMBERS_OF_THE_REALM.has(name) && !result.tried.includes(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
   })
   it("are known by name where the engine has them", () => {
-    expect(["join", "catch", "stack", "getOwnPropertyNames", "$1", "lastMatch", "fromCharCode", "raw", "next"].filter((name) => !membersOfTheRealm().has(name))).toEqual([])
-    expect(["_tag", "constructor", "someName"].filter((name) => membersOfTheRealm().has(name))).toEqual([])
+    expect(["join", "catch", "stack", "getOwnPropertyNames", "$1", "lastMatch", "fromCharCode", "raw", "next"].filter((name) => !MEMBERS_OF_THE_REALM.has(name))).toEqual([])
+    expect(["_tag", "constructor", "someName"].filter((name) => MEMBERS_OF_THE_REALM.has(name))).toEqual([])
   })
 })

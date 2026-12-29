@@ -88,11 +88,11 @@ export const GLOBALS: ReadonlyMap<string, "all" | ReadonlySet<string>> = new Map
   ["performance", members("now")],
 ])
 
-let known: ReadonlySet<string> | undefined
 /** The names of all members that the objects of the language have in the engine that runs this, those of its iterators too. A name that is not
  * among them reads what a program, a package or the host has put there. */
-export function membersOfTheRealm(): ReadonlySet<string> {
-  if (known !== undefined) return known
+export const MEMBERS_OF_THE_REALM: ReadonlySet<string> = membersOfTheRealm()
+
+function membersOfTheRealm(): ReadonlySet<string> {
   const found = new Set<string>()
   const seen = new Set<unknown>()
   const queue: unknown[] = [
@@ -115,5 +115,5 @@ export function membersOfTheRealm(): ReadonlySet<string> {
     }
   }
   found.delete("constructor")
-  return (known = found)
+  return found
 }

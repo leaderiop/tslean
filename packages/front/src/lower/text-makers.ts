@@ -1,7 +1,7 @@
 import { pushAll } from "@ts-lean/tsir"
 import { CheckerPanicError, SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
-import { hasNoNewText, membersOfTheRealm, HARMLESS_MEMBERS, GLOBALS } from "./text-harmless.ts"
+import { hasNoNewText, MEMBERS_OF_THE_REALM, HARMLESS_MEMBERS, GLOBALS } from "./text-harmless.ts"
 import type { MovedToAConstructor } from "../compiler-options.ts"
 import { isOfNode } from "./node-modules.ts"
 import { children, isAssignmentTarget, isFunctionLike, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
@@ -285,7 +285,7 @@ export class TextMakers {
       default:
     }
     if (PUTS_TOGETHER.has(name)) return isDone(this.#listed((state) => state)) ? "made" : "open"
-    return membersOfTheRealm().has(name) || (access !== undefined && view(access).name !== undefined && this.#facts.isOfLibrary(view(access).name!)) ? "open" : "harmless"
+    return MEMBERS_OF_THE_REALM.has(name) || (access !== undefined && view(access).name !== undefined && this.#facts.isOfLibrary(view(access).name!)) ? "open" : "harmless"
   }
 
   /** The call is one of the places itself, and is named once. */
