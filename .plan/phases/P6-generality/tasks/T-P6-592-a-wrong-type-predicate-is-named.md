@@ -131,3 +131,8 @@ A reader sees the proof in the body for none of the entries on qadi and std-semv
 - **A type whose members may all be left out can be a text.** A type is no primitive only where each kind of primitive lacks one of its required members.
 - Six rows. Nine mistakes made by hand in the changed lines are killed; asking for a primitive that the checker does not know lives (it is an error either way). The counts are the same: qadi 6, std-semver 2, the others 0. The random test proves 304 of 1521 predicates, as before the repair.
 - The reviewer's 80 programs: every accepted one without an entry gives in Node what an honest predicate gives.
+
+### 2026-12-29 obj-O1: moved onto T-P6-461/497/498 and T-P6-560
+
+- The code is that of 076471d8f; the only conflict was the list of the panic sweep, whose test is green.
+- The row "a value of the library with a member that is `any`" asks `PropertyDescriptor` now. T-P6-504 reads fields by name, so `AggregateError` is refused for its `cause: unknown` first (TSL-E101 where it was TSL-E100).
