@@ -59,6 +59,8 @@ const Q = Schema.Struct({ _tag: Schema.Literal("q"), v: Schema.Number })
 const B = Schema.Struct({ _tag: Schema.Literal("b"), w: Schema.Number })
 const FromSchema = Schema.Union([Q, B])
 export type FromSchema = typeof FromSchema.Type
+export type Left = Exclude<{ readonly k: "x" } | { readonly k: "b"; readonly v: number } | { readonly k: "B"; readonly w: string }, { readonly k: "x" }>
+export const left = (x: Left): string => x.k
 export const nothing = (flag: number) => (flag > 1 ? { t: "y" as const, v: 1 } : flag > 0 ? { t: "c" as const, w: 2 } : { t: "n" as const, u: 3 })
 export const written = (x: Written): string => x.k
 export const schema = (x: FromSchema): string => x._tag
@@ -68,6 +70,8 @@ export const schema = (x: FromSchema): string => x._tag
       expect(reversed).toEqual(plain)
       const modules = plain[0] as TsirProgram["modules"]
       expect([variantsOf(modules, "Written"), variantsOf(modules, "FromSchema"), variantsOf(modules, /^UnionCNY/)]).toEqual([["z a m"], ["b q"], ["c n y"]])
+      // Two tags spell one name here, and the first by name keeps it: no node of the alias writes the one before the other.
+      expect(modules.flatMap(({ types }) => types.flatMap((type) => (type.k === "union" && type.name === "Left" ? type.variants.map(({ tag, record }) => [tag, record]) : [])))).toEqual([["b", "t:a.ts#LeftB"], ["B", expect.stringMatching(/^t:a\.ts#LeftB-[0-9a-f]{12}$/)]])
     } finally {
       rmSync(dir, { recursive: true })
     }
