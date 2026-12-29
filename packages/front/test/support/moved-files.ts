@@ -13,8 +13,12 @@ export function moved(text: string, by: number): string {
 interface Word {
   readonly text: string
   readonly at: number
+  /** The word is declared here. */
+  readonly isDeclared: boolean
 }
-const wordsOf = (text: string): readonly Word[] => [...text.matchAll(/\s*[A-Za-z_$][\w$]*/g)].map((found) => ({ text: found[0], at: found.index }))
+const DECLARES = /(?<![\w$.])(?:const|let|var|function|class|interface|type|enum)$/
+const wordsOf = (text: string): readonly Word[] =>
+  [...text.matchAll(/\s*[A-Za-z_$][\w$]*/g)].map((found) => ({ text: found[0], at: found.index, isDeclared: DECLARES.test(text.slice(Math.max(0, found.index - 12), found.index)) }))
 
 /** A sequence of numbers from 0 to 1 that a seed gives (mulberry32). */
 export function numbersOf(seed: number): () => number {
@@ -28,8 +32,8 @@ export function numbersOf(seed: number): () => number {
 }
 
 /** The files where no position of one is a position of another. */
-export function apart(files: Files): Files {
-  let end = 5
+export function apart(files: Files, start = 5): Files {
+  let end = start
   return Object.fromEntries(Object.entries(files).map(([name, text]) => {
     const from = moved(text, end)
     end = from.length + 5
@@ -37,23 +41,30 @@ export function apart(files: Files): Files {
   }))
 }
 
-/** The files where a word of each stands where the same word of a file before it stands; `undefined`: no two have one. */
-export function meeting(files: Files, next: () => number): { readonly files: Files; readonly words: readonly string[] } | undefined {
-  const placed: { readonly name: string; readonly text: string; readonly by: number }[] = []
-  const words: string[] = []
-  for (const [name, text] of Object.entries(files)) {
-    const own = wordsOf(text)
-    const pairs = placed.flatMap((other) => {
-      const theirs = Map.groupBy(wordsOf(other.text), (word) => word.text)
-      return own.flatMap((word) => (theirs.get(word.text) ?? []).map((their) => ({ word: word.text.trim(), by: other.by + their.at - word.at })))
-    })
-    const pair = pairs[Math.floor(next() * pairs.length)]
-    if (pair !== undefined) words.push(pair.word)
-    placed.push({ name, text, by: pair?.by ?? 0 })
-  }
-  if (words.length === 0) return undefined
-  const least = Math.min(...placed.map(({ by }) => by))
-  return { files: Object.fromEntries(placed.map(({ name, text, by }) => [name, moved(text, by - least + 5)])), words }
+/** The files at positions where a word that one of them declares, and a use of that word in another, stand at one place. */
+export interface Meeting {
+  readonly word: string
+  readonly at: string
+  readonly files: () => Files
+}
+
+/** Every meeting of a declaration and a use in two of the files. The other files stand where no position is one of these two. */
+export function meetings(files: Files): readonly Meeting[] {
+  const words = Object.entries(files).map(([name, text]) => ({ name, text, words: wordsOf(text) }))
+  return words.flatMap((one) => words.filter((other) => other !== one).flatMap((other) => {
+    const uses = Map.groupBy(other.words.filter((word) => !word.isDeclared), (word) => word.text)
+    return one.words.filter((word) => word.isDeclared).flatMap((declared) => (uses.get(declared.text) ?? []).map((use): Meeting => ({
+      word: declared.text.trim(),
+      at: `${one.name}:${declared.at} and ${other.name}:${use.at}`,
+      files: () => {
+        const from = Math.max(declared.at, use.at) + 5
+        const [here, there] = [moved(one.text, from - declared.at), moved(other.text, from - use.at)]
+        const end = Math.max(here.length, there.length) + 5
+        const others = Object.fromEntries(Object.entries(files).filter(([name]) => name !== one.name && name !== other.name))
+        return { ...apart(others, end), [one.name]: here, [other.name]: there }
+      },
+    })))
+  }))
 }
 
 /** `use` moved so that its last `mark` ends where the first `mark` of `declared` ends, and once more by one character. */

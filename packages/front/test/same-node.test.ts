@@ -1,15 +1,18 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/index.ts"
-import { met } from "./support/moved-files.ts"
+import { children, placeOf, same, sameFile, within } from "../src/lower/syntax-shape.ts"
+import { withProject } from "../src/project.ts"
+import { apart, meetings, met, numbersOf } from "./support/moved-files.ts"
 import type { Files } from "./support/moved-files.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-660: what the front end answers does not depend on where in its file a word stands. Two nodes of different files are two nodes, though
  * they have one kind and stand at one place. */
 
+const REPO = join(import.meta.dirname, "../../..")
 const folders: string[] = []
 afterAll(() => {
   for (const folder of folders) rmSync(folder, { recursive: true, force: true })
@@ -17,15 +20,23 @@ afterAll(() => {
 
 const OPTIONS = { strict: true, target: "es2022", lib: ["es2022"], types: [], module: "esnext", moduleResolution: "bundler", allowImportingTsExtensions: true, noEmit: true }
 
-/** What becomes of each declaration, and the entries of each module. */
-async function answers(files: Files, options: object = {}): Promise<{ readonly outcomes: Readonly<Record<string, string>>; readonly entries: readonly string[] }> {
+/** A project of these files. */
+function project(files: Files, options: object = {}, extended?: string): string {
   const root = mkdtempSync(join(tmpdir(), "tslean-same-node-"))
   folders.push(root)
-  const written = { "package.json": `{"type":"module"}`, "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, ...options }, include: ["*.ts"] }), ...files }
+  const config = extended === undefined ? { compilerOptions: { ...OPTIONS, ...options } } : { extends: extended, compilerOptions: {} }
+  const written = { "package.json": `{"type":"module"}`, "tsconfig.json": programConfig({ ...config, files: Object.keys(files) }), ...files }
+  if (extended !== undefined) symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"))
   for (const [name, text] of Object.entries(written)) {
     mkdirSync(dirname(join(root, name)), { recursive: true })
     writeFileSync(join(root, name), text)
   }
+  return root
+}
+
+/** What becomes of each declaration, and the entries of each module. */
+async function answers(files: Files, options: object = {}, extended?: string): Promise<{ readonly outcomes: Readonly<Record<string, string>>; readonly entries: readonly string[] }> {
+  const root = project(files, options, extended)
   const { outcomes, program } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
   return {
     outcomes: Object.fromEntries(outcomes.map((o) => [o.decl, [o.status, ...("codes" in o ? (o.codes as readonly string[]) : [])].join(" ")])),
@@ -71,11 +82,59 @@ const ROWS: readonly Row[] = [
   { name: "a method that is given it", declared: [`export class R { run${RUNS} }\n`, "{"], use: [`import { R } from "./d.ts"\n${HIDDEN}${evil(`new R(). run(${FUNCTION}, code)`)}`, "R()."] },
 ]
 
+it("the helpers tell two files with one text apart", () => {
+  const text = "export const one = 1\nexport const two = 2\n"
+  withProject({ repoRoot: project({ "a.ts": text, "b.ts": text }), tsconfig: "tsconfig.json" }, ({ sourceFiles }) => {
+    const [a, b] = [sourceFiles[0]!, sourceFiles[1]!]
+    const [[one, two], [other]] = [children(a), children(b)]
+    expect([same(one, one), same(one, two), same(one, other), same(a, b), same(one, undefined)]).toEqual([true, false, false, false, false])
+    expect([sameFile(one!, two!), sameFile(one!, a), sameFile(one!, other!), sameFile(a, b)]).toEqual([true, true, false, false])
+    expect([within(one!, a), within(one!, one!), within(two!, one!), within(a, one!), within(other!, one!), within(other!, a)]).toEqual([true, true, false, false, false, false])
+    expect(new Set([one!, two!, other!].map(placeOf)).size).toBe(3)
+  })
+})
+
 describe("a name is not its declaration in another file, though both stand at one place", () => {
   it.each(ROWS)("$name", async ({ declared, use, options }) => {
     const [d, meets, beside] = met(...declared, ...use)
     const [here, there] = [await answers({ "a.ts": STATE, "d.ts": d, "u.ts": meets }, options), await answers({ "a.ts": STATE, "d.ts": d, "u.ts": beside }, options)]
     expect(there.outcomes).toMatchObject({ "v:a.ts#S": "refused TSL-E244", "v:a.ts#read": "refused TSL-E217" })
     expect(here).toEqual(there)
+  })
+})
+
+const FIXTURES = join(REPO, "packages/translate/test/fixtures")
+/** The programs of a few small files among those whose TSIR is recorded. */
+const recorded = (): readonly { readonly name: string; readonly files: Files }[] =>
+  readdirSync(FIXTURES).sort().flatMap((name) => {
+    const inside = readdirSync(join(FIXTURES, name))
+    if (!inside.includes("tsconfig.json")) return []
+    const files = Object.fromEntries(inside.filter((file) => file.endsWith(".ts")).sort().map((file) => [file, readFileSync(join(FIXTURES, name, file), "utf8")]))
+    const length = Object.values(files).join("").length
+    return Object.keys(files).length > 1 && length < 12_000 && meetings(files).length > 0 ? [{ name, files }] : []
+  })
+/** `count` of `all`, chosen by `next`. */
+const some = <A>(all: readonly A[], count: number, next: () => number): readonly A[] => {
+  const left = [...all]
+  return Array.from({ length: Math.min(count, left.length) }, () => left.splice(Math.floor(next() * left.length), 1)[0]!)
+}
+
+describe("the answers do not depend on the positions, where a declaration and a use in another file meet", () => {
+  it.each(ROWS)("each meeting in the program of: $name", async ({ declared, use, options }) => {
+    const files = { "a.ts": STATE, "d.ts": declared[0], "u.ts": use[0] }
+    const found = meetings(files)
+    expect(found.length).toBeGreaterThan(0)
+    const expected = await answers(apart(files), options)
+    for (const { word, at, files: met } of found) expect(await answers(met(), options), `${word}: ${at}`).toEqual(expected)
+  })
+
+  const next = numbersOf(660)
+  const programs = some(recorded(), 12, next).map(({ name, files }) => ({ name, files, found: some(meetings(files), 3, next) }))
+  it("finds the recorded programs", () => void expect(programs).toHaveLength(12))
+  it.each(programs)("three meetings in $name", async ({ name, files, found }) => {
+    const config = join(FIXTURES, name, "tsconfig.json")
+    const expected = await answers(apart(files), {}, config)
+    expect(Object.values(expected.outcomes)).toContain("extracted")
+    for (const { word, at, files: met } of found) expect(await answers(met(), {}, config), `${word}: ${at}`).toEqual(expected)
   })
 })
