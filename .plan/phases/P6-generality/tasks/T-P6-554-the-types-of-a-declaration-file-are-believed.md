@@ -11,14 +11,29 @@ priority: normal
 depends_on: [T-P6-545]
 human_gate: null
 touches:
-  - "packages/front/src/trust.ts"
-  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/declared-types.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/declared-types.test.ts"
+  - "packages/tsir/src/goldens.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/declared-types-report.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
+  - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/subset/002-supported-subset-v1.md"
+  - "spec/changes/CCR-EL-554.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-554
 ---
 
 # T-P6-554 — The types of a declaration file are believed
