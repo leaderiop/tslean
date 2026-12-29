@@ -23,6 +23,7 @@ touches:
   - "scripts/check-steps/88-census-generality-fresh.mjs"
   - "scripts/check-steps/88-qadi-e2e-fresh.mjs"
   - "scripts/check-steps/89-generality-proofs.mjs"
+  - "scripts/check-lost-lines.mjs"
   - "scripts/drt-mutation.d.mts"
   - "scripts/lib/census-generality.mjs"
   - "scripts/lib/drt-mutation-key.d.mts"
