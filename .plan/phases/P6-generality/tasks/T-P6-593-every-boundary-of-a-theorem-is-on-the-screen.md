@@ -26,6 +26,7 @@ touches:
   - "spec/changes/CCR-EL-593.md"
   - "scripts/check-lean-seam.mjs"
   - "vitest.config.ts"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -49,7 +50,7 @@ MyProofs.caught_never_one: PROVEN · rests on a:nonNull.1 a:realm.1 … c:caller
 1. Each entry of `boundaries` is said on the line of its theorem, in plain words and not by its name alone. One table holds the words, so a new boundary without words is an error.
 2. Words for `model-fault`: "in this theorem the model may have stopped where Node throws and goes on".
 3. In gate mode as well, where the table is left out: the theorems with `model-fault` are counted in one line, and those of instruction 4 are named.
-4. Which theorems can say something false of Node for that reason can be told from the form of the statement, if only the harmless forms are recognised and every other one gets the note. Harmless is a statement whose conclusion says that the call returned a value or threw a JavaScript error, `run (f …) = some (.ok …)` or `= some (.error (.thrown …))`, the same written `f … = pure …` or `= throwJs …`, and a conjunction of such, also behind `∃`. The model did not stop there. A premise of that form is harmless too. The note stands out for `≠`, `¬`, `→ False`, "is not returned", an inequality about `run`, a disjunction, `↔`, an equation of two calls (both may have stopped), and a call of a definition that hides any of these. `= some (.error (.model …))` says itself that the model stopped; it is noted.
+4. Which theorems can say something false of Node for that reason can be told from the form of the statement, if only the harmless forms are recognised and every other one gets the note. "The call answered", `run (f …) = some (.ok …)` or `= some (.error (.thrown …))`, is harmless where the theorem claims it, because the model did not stop there. Where the theorem assumes it, it gets the note: `run (caught []) = some (.ok 1) → 1 = 2` is proven because the model stopped. For `≠` it is the other way round. The sides change behind `→`, `¬` and `≠`; `∧`, `∨` and `∃` need all their parts harmless, `↔` both parts in both directions. A definition is looked through. An equation of two calls, and one that says itself that the model stopped, get the note. (Corrected by obj-O9 with the author's agreement: the first text called such an assumption harmless.)
 5. Only a theorem that reaches a function with a place where the model may stop gets the note, whatever its form: the others stay clean, or people learn to skip the line. `model-fault` stands in the report file exactly for those today.
 6. The form is read from the elaborated statement in the environment, not from its text. Where a statement cannot be read to its end, it is noted.
 
@@ -58,7 +59,7 @@ MyProofs.caught_never_one: PROVEN · rests on a:nonNull.1 a:realm.1 … c:caller
 - [ ] Every boundary in the report file is on the screen; a boundary taken out of the line makes a test red.
 - [ ] For each form of instruction 4 a theorem that is PROVEN, with and without the note, among them one behind a definition.
 - [ ] A theorem `≠` about a function that cannot stop has no note.
-- [ ] How many theorems of the corpus get the note, by name, in the handoff. A rough count over the printed statements of the committed corpus report: of 956 theorems 427 reach no place that can stop, 357 of the other 529 have a harmless form, and about 172 would get the note: 62 equations of two calls, 30 whose conclusion names no call, 21 other equations, 20 that say themselves that the model stops, 14 `↔`, 8 disjunctions, 7 `≠` or `¬`, 10 others.
+- [ ] How many theorems of the corpus get the note, by name, in the handoff. Counted: of 956 theorems 427 reach no place that can stop; of the other 529, 302 are harmless and 227 get the note. (The first rough count, over the printed text, was 357 and 172.)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
