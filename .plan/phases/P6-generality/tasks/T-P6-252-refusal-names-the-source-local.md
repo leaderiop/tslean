@@ -3,7 +3,7 @@ id: T-P6-252
 title: "A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T14:26Z
 size: S
@@ -59,9 +59,9 @@ Read in the code, not measured: two refusals of `expr.ts` print `ctx.lean.local(
 2. One helper spells a local in a message; every refusal that prints a local uses it. Find them all by their use of `lean.local` and of a raw id in a message.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/refusal-names-the-source-local.test.ts` → exit 0, red before the fix
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/refusal-names-the-source-local.test.ts` → exit 0, red before the fix
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -75,3 +75,12 @@ Read in the code, not measured: two refusals of `expr.ts` print `ctx.lean.local(
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/call.ts`, `expr/rebinding.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-29T14:38Z · obj-O7-rev-421 · claimed → review
+**One helper:** `inSource` in `refusal.ts` spells ids in a message through `idName`; two bindings of one spelling are named once. A parameter is still named by its declared `name`; the id in brackets after it (`(l:some#0)`) is gone.
+**Where an id or a Lean name was printed:** the `try` that assigns a local (`stmt.ts`, two refusals); the written, escaping and stray parameters (`backward-mode.ts`); a parameter passed on (`funs.ts`); a call that omits an argument, one whose arguments have no place, one of an `unknown` value (`expr/call.ts`); an update in place (`expr/arguments.ts`); a write-back from a lambda (`expr/lambda.ts`; not in the task text, found by the row that reads every refusal of the backward-mode module); a function value called in an Effect computation (`effect.ts`); three reasons of the model run (`model-run/expr/call.ts`, `var.ts`). `expr/rebinding.ts` prints no local and is not changed.
+**Red first:** with the old messages 10 of the 11 rows of the new test are red; the eleventh is the helper's own.
+**Ran:** all of `packages/translate`, 405 files: one test red, which quoted the old text; repaired, and its file is green (15). `gen-corpus-lean --check`: 161 files identical. Both test files that were written or reshaped have no type error under the check of T-P6-606.
+**Mutants by hand, killed:** each spelling once (2 rows red); the number not removed (10); the prefix not given back in `stmt.ts` (3) and in `expr/lambda.ts` (1).
+**Tests that quote a message** were changed to the new text; `respelled` moved from `ownership-under-emission-names.test.ts` to `support/backward-module.ts`, as both tests use it.
+**Left as it is:** two refusals of `effect.ts` and `expr/call.ts` print the full id of a DECLARATION (`v:<file>#<name>`), which says the file. Messages of the front end can print a raw local id too ("widening of l:h to …", `predicate-over-a-present-undefined.test.ts`); that is another package and not in this task.
