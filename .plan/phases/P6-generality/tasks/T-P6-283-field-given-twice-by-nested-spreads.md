@@ -104,3 +104,9 @@ Both are extracted and emitted as `{ o with b := x, b := (!x) }`. Lean answers `
 - **Limits:** a value that is replaced, may fail and does not fit the field stays refused (`TSL-E512`).
 - **Recordings, regenerated artifacts, flakes, baseline-only:** six recordings changed, named above; I looked at the size of each change, not at each line. No flakes.
 - **Valid for:** this head, and one move in which range-diff shows only "=".
+
+### 2026-12-29T17:24Z · obj-O1-rev-430 · review of one more commit → done (head 06b24584f)
+- **Did:** read the commit whole. The source gets a comment only; a fixture function, its rows and the recording of that fixture are new. `once-lands` no longer lives, which corrects "Acceptance" of my entry above.
+- **Mutant:** `once-lands` by hand: the new row of the front test is red, 1 of 36.
+- **Commands, all on this head:** both `field-given-twice` tests and `name-capture` 71 of 71; the static steps passed (exit 3 for a partial run).
+- **Valid for:** this head with T-P6-287, and one move in which range-diff shows only "=".
