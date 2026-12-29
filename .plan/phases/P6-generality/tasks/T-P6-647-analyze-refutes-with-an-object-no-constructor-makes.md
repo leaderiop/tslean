@@ -117,3 +117,7 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 - The message says "an object of the type" now, since it can be an interface.
 - Not ticked: `pnpm check`, deferred to the sentinel.
 - Next: review by a868d9042a7000864.
+
+### 2026-12-29T20:32Z · obj-O6 · note
+- a868d9042a7000864 says yes to the code of e214eedd3. His wish is in: a plain id whose declaration the type table does not have is not run (`plain-objects.ts`, one row).
+- What the rule rests on without a proof: a type parameter or a conditional type has what it stands for mapped by itself. He looked for one that has not and found none.

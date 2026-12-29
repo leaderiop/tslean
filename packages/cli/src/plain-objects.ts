@@ -41,8 +41,9 @@ export function unplainObjectIn(value: unknown, type: TsirType, types: TypeTable
         return first([...type.params, type.result])
       case "ref": {
         const decl = types.decl(type.decl)
-        if (!isPlain(type.decl)) return decl?.name ?? type.decl
-        if (decl === undefined || seen.has(type.decl)) return undefined
+        // Without its declaration nobody knows what a plain object holds.
+        if (decl === undefined || !isPlain(type.decl)) return decl?.name ?? type.decl
+        if (seen.has(type.decl)) return undefined
         seen.add(type.decl)
         if (decl.k === "record") return first(fieldTypes(type.decl))
         // Each variant is a member of the union, so a plain union has plain variants.

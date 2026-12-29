@@ -129,6 +129,8 @@ describe("whether a value holds an object of a class", () => {
     ]
     for (const [where, value, type] of at) expect(held(value, type), where).toBe("C")
     expect(held(n, ref("Unknown"))).toBe("t:a.ts#Unknown")
+    // Said to be plain, and no declaration says what it holds.
+    expect(unplainObjectIn(n, ref("Lost"), types, new Set([id("Lost")]))).toBe("t:a.ts#Lost")
   })
 
   it("is not found where the value has none, whatever its type can hold", () => {
