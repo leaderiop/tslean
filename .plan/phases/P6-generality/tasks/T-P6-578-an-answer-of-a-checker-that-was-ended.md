@@ -3,7 +3,7 @@ id: T-P6-578
 title: "An answer of a TypeScript process that was ended from outside is no answer"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T23:50Z
 size: M
@@ -65,16 +65,16 @@ When we close the process ourselves, no question is open: the client waits for e
 8. An error that is not about the annotation goes through as an error.
 
 ## Acceptance criteria
-- [ ] The table of instruction 1 is in the handoff, with the version of TypeScript
-- [ ] A row that ends the process at the last question that can matter: red before, the plain sentence after
-- [ ] A row for each store: nothing of such a run is in it
-- [ ] `verify` says that the TypeScript process was ended from outside, with an exit code that is no verdict on the project, and writes no report
-- [ ] A row that turns red when a later TypeScript drops `release`, or answers after its end mark in another way
-- [ ] The kept process of the tests is asked too, before a result can become a record
-- [ ] The list of instruction 4
-- [ ] The cost
-- [ ] A row for each kind of annotation that is not read: named in the output and in the report of `verify`, the verdict not `pass`, also beside proofs that are all PROVEN
-- [ ] A row for an error that is not about the annotation: it goes through and is told of neither the annotation nor the project
+- [x] The table of instruction 1 is in the handoff, with the version of TypeScript
+- [x] A row that ends the process at the last question that can matter: red before, the plain sentence after
+- [x] A row for each store: nothing of such a run is in it
+- [x] `verify` says that the TypeScript process was ended from outside, with an exit code that is no verdict on the project, and writes no report
+- [x] A row that turns red when a later TypeScript drops `release`, or answers after its end mark in another way
+- [x] The kept process of the tests is asked too, before a result can become a record
+- [x] The list of instruction 4
+- [x] The cost
+- [x] A row for each kind of annotation that is not read: named in the output and in the report of `verify`, the verdict not `pass`, also beside proofs that are all PROVEN
+- [x] A row for an error that is not about the annotation: it goes through and is told of neither the annotation nor the project
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -119,3 +119,23 @@ When we close the process ourselves, no question is open: the client waits for e
 - **Silent on purpose:** a comment that does not begin its line (`f() //@ ensures …`), and the tags of other tools (T-P6-326). The first is in docs/cli.md now. A line above a refused function, a type or nothing is TSL-E261, so it fails `verify`.
 - **Rows.** 12 in `packages/cli/test/unread-annotations.test.ts` (nine kinds, `--gate`, a good one, a defect), 3 in `mutation-specs-effects-specs.test.ts`, and in `verify-project.test.ts` one more run of the real Lean: two theorems PROVEN beside such a line, verdict "fail". Without the change 14 of the 15 are red; the 15th is the good annotation. The run with the real Lean was not tried without it.
 - **Run:** 22 files (nine of the cli, twelve of the front, vitest-projects): 1694 of 1695. The one red row wanted the new file in SPAWNING_TESTS; repaired, vitest-projects 11 of 11. Types. Not run: the full check, the gate, the whole front and cli suites, the feature files.
+
+### 2026-12-29T01:12Z · obj-O1-rev-430 · review → done (head e6a014f53)
+- Did: read the whole difference 12ce84df6..e6a014f53, each head as it came. The findings on 907e745b5 and 4791d9326 (the annotations' own process; default and pattern parameters, line ends, project settings that kept annotations from being read) are repaired.
+- Acceptance: 1, 7 and 8, the table, the places and the cost are in the entry of 00:08Z (with the correction of 00:21Z), read and not measured again. 2 to 6, the rows of the two ended-checker files. 9 and 10, unread-annotations, mutation-specs-effects-specs and verify-project (real Lean, two theorems PROVEN beside an unread line: fail). 11 is deferred to the sentinel (§9.2).
+- Tree: 1649417999e950cf2e5620cbfc194710eaa93c7b before this entry.
+- Probes, on this head: each of the two TypeScript processes ended at its last question that matters and at question 2, in `extract` and in `verify`: 8 of 8 exit 5, nothing written; undisturbed, exit 0. Programs with annotations of every form I could think of: each is read or named, except an annotation in a `.d.ts`, silent and said in docs/cli.md. Nine ways to name a `types` entry in tsconfig: no annotation is lost silently. Whole `verify` with real Lean of a function with a default parameter: TSL-E262 with its line, verdict fail, exit 1, the other steps still run.
+- Mutants: none by me; those of the author are in his entries.
+- Commands: `npx tsc -p packages/tsconfig.json` 0; nine files (three of the cli, five of the front, vitest-projects) 753 of 753; tests/compare-outputs 95 of 95.
+- Limits: a package found only through `typeRoots` is not seen by an annotation (nor by the program, which refuses it too); an annotation nested past 256 levels takes all annotations of its program with it, each named.
+- Not run: `pnpm check`, whole suites.
+- Valid for: this head, and one move of it if range-diff shows only "=".
+- Baseline-only: no. Regenerated artifacts: none. Flakes: none.
+
+### 2026-12-29T02:15Z · obj-O1-rev-430 · done holds for the moved head 8f193d972
+- Did: read `git range-diff 12ce84df6..tsl/T-P6-578-before-main 54852dab4..8f193d972` and the difference of packages/cli/src against 54852dab4. Commits 2 and 4 are "=". Commits 1 and 3 differ only in lines around the changes, the imports of verify.ts and target.ts: T-P6-472 is not on main. The lines of the task itself are the reviewed ones.
+- Tree: 3c8c85f87edcb5d34f3c1b09f3e14d20cd46dd60 before this entry.
+- Commands, on this head: `npx tsc -p packages/tsconfig.json` 0; the two ended-checker files, unread-annotations and mutation-specs-effects-specs 66 of 66. Each of the two TypeScript processes ended at two places, in `extract` and in `verify`: 8 of 8 exit 5, nothing written.
+- By the author on this head: nine files 206 of 206, verify-project with real Lean and compare-outputs among them.
+- Not run: `pnpm check`, whole suites.
+- Valid for: this head, and one move of it if range-diff shows only "=".
