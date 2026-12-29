@@ -3,9 +3,9 @@ id: T-P6-574
 title: "What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-29T17:12Z
 size: M
 priority: critical-path
 depends_on: [T-P6-560, T-P6-490, T-P6-533]
@@ -40,6 +40,15 @@ touches:
   - "packages/front/test/types-that-lie.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
+  - "packages/cli/test/reliance-id-collision.test.ts"
+  - "packages/front/test/long-programs.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
+  - "fixtures/golden/tsir/**"
+  - "packages/translate/test/recorded/**"
+  - ".reports/tsl/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

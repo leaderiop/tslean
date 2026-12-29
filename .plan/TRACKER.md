@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 199 |
-| `claimed` | 42 |
+| `todo` | 198 |
+| `claimed` | 43 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1047,7 +1047,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-571](phases/P6-generality/tasks/T-P6-571-an-object-claimed-as-a-text.md) | Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption | front | M | ★ | T-P6-560 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-572](phases/P6-generality/tasks/T-P6-572-a-member-is-chosen-by-all-it-says.md) | A member of a union goes to the member that every one of its constants fits, not to the one that a single property names | translate | M | ★ | T-P6-398 |  | `done` | obj-O7 |
 | [T-P6-573](phases/P6-generality/tasks/T-P6-573-functions-that-throw-nothing-compared.md) | The functions that claim to throw nothing are compared with Node where a value can be compared | drt | M |  | T-P6-322 |  | `done` | obj-O7 |
-| [T-P6-574](phases/P6-generality/tasks/T-P6-574-what-the-source-shows.md) | What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library | front | M | ★ | T-P6-560, T-P6-490, T-P6-533 |  | `todo` | — |
+| [T-P6-574](phases/P6-generality/tasks/T-P6-574-what-the-source-shows.md) | What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library | front | M | ★ | T-P6-560, T-P6-490, T-P6-533 |  | `claimed` | obj-O5 |
 | [T-P6-575](phases/P6-generality/tasks/T-P6-575-the-wall-is-asked-for-its-effect.md) | The probe of the wall tries the calls that the filter forbids, instead of counting filters | process | S |  | T-P6-472, T-P6-517 |  | `todo` | — |
 | [T-P6-576](phases/P6-generality/tasks/T-P6-576-a-union-cast-to-a-part-of-itself.md) | A union cast to a part of itself is refused, although a type predicate that claims the same is checked and accepted | translate | M |  | T-P6-572 |  | `done` | obj-O7 |
 | [T-P6-577](phases/P6-generality/tasks/T-P6-577-a-row-about-the-reuse-has-the-reuse-in-the-daily-check.md) | A row about the reuse has the reuse in the daily check too | process | S |  | — |  | `done` | obj-O3-375 |
