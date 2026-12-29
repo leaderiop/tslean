@@ -375,6 +375,21 @@ it.each([["a variable, beside a refused one of its statement", "export const r =
     expect(ids(outcomes.map((each) => (each.decl === "v:a.ts#g" ? { ...each, status: "refused" as const } : each)))).toEqual([])
   })
 
+it("a class whose member nobody accounts for is an error too, and no type alone", async () => {
+  const dir = at("es", { "a.ts": `const call = (f: () => number): void => { f() }\nexport class K { m(): number { return limit } }\ncall(() => new K().m())\n${LIMIT}` })
+  const tsconfig = join(dir, "tsconfig.json")
+  const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
+  const entries = (given: typeof program): number => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(given, outcomes, project, dir).values()].flat().length)
+  expect(entries(program)).toBeGreaterThan(0)
+  expect(() => entries({ ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => !name.startsWith("K")) })) })).toThrow(/nothing says what became of it/)
+})
+
+it("a pattern that is refused is no error", async () => {
+  const { entries, refused } = await judged(at("es", one(`export const { g } = { g: (): number => limit }\ncall(g)\n${LIMIT}`)))
+  expect(entries).toEqual({})
+  expect(refused.filter((name) => name.startsWith("a.ts#"))).not.toEqual([])
+})
+
 it("a function that is refused together with a namespace of its name, or with others of its statement, is no error", async () => {
   const { entries, refused } = await judged(at("es", one(`export function g(): number { return limit }\nexport namespace g { export const k = 1 }\nexport const a = (): number => new WeakMap().has({}) ? 1 : limit, b = (): number => limit\ncall(g)\ncall(a)\ncall(b)\n${LIMIT}`)))
   expect(refused).toEqual(expect.arrayContaining(["a.ts#g", "a.ts#a"]))
