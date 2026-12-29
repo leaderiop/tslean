@@ -388,8 +388,8 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
     const funsAt = typesAt + typeLines.length
     const fileLines = [...head, ...typeLines, ...funBlock, "", ...externalBlock]
     files[identity.file] = text(fileLines)
-    // A type only the translator names is no declaration of the program.
-    const made = module.types.filter((decl) => held.added.has(decl.id)).map((decl) => lean.ref(decl.id, decl.k))
+    // A type only the translator names is no declaration of the program. A refused one stands in the text as `opaque`: nothing was made of it.
+    const made = module.types.filter((decl) => held.added.has(decl.id) && !types.refused.has(decl.id)).map((decl) => lean.ref(decl.id, decl.k))
     outcomes.set(module.path, { path: module.path, lean: prefix, file: identity.file, imports, ...(made.length === 0 ? {} : { made }) })
 
     // Inside a namespace block: `namespace` and the header comment come first.
