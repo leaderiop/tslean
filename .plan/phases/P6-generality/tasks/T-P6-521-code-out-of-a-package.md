@@ -44,12 +44,21 @@ export const evil = (code: string): void => { pkg.get(C, "constructor")(code)() 
 
 T-P6-467 names a package only where a constant or a class with state is handed to it, and says that it does not write it. Nothing says that a package does not run a text as code and does not hand back something that builds code.
 
-## What is built, decided by the coordinator, 2026-12-30
-This is smaller than the design below, and goes before it wherever the two differ.
-- `S` is exported, so it has the entry `a:unwritten.S.1` already: no code outside the program is assumed to write it. That entry does not name the package.
-- An entry beside the general one names the package and the place.
-- Where the source shows that the program asks a value of a package for `constructor`, it is refused, by the rule of T-P6-653 and T-P6-609 and with no second list. What the source cannot show is named and not refused.
-- Before a recording changes, it is counted how many programs get a new entry and how many a refusal. A refusal of a real program goes to the coordinator by name.
+## The first row: a wrong PROVEN, 2026-12-30
+Found by a868d9042a7000864, taken to the end by obj-O1 on 69dab77e8 (the prepared stack, with T-P6-609 and T-P6-660):
+
+```ts
+import * as pkg from "pkg"
+export const L: readonly number[] = [1, 2]
+export const read = (): number => L.length
+export const evil = (code: string): unknown => pkg.run(code)
+```
+
+`ts-lean verify` exits 0, verdict pass, and `read = pure 2` is PROVEN. In Node 26.13.0 `read()` is 2, and 3 after `evil` was given a text that imports the module and calls `m.L.push(3)`. The theorem lists `a:realm.1` to `a:realm.9` and `c:callers`, and none of them speaks of it. EL-COMP-007 §9 makes no entry for a constant "that no type-valid code can write", but a text that a package runs is not type-checked. The same holds when `L` is not exported and a function hands it out, and when `evil` stands in another file. With `new Function(code)()` in place of the package all of these are refused.
+
+An object that can be written, as `S` above, has the entry `a:unwritten.S.1` already: no code outside the program is assumed to write it. There the package and the place are missing.
+
+**Decided by the coordinator, 2026-12-30:** all points of this task are built, before T-P6-627. The reviewer has said yes to the design, with these additions: the list of `node-modules.ts` is used for native code and the debugger, with no second one; and the name of a debugger in a text that is run counts as a module specifier in quotes, not as a bare word.
 
 ## Decided by the coordinator, 2026-12-28
 1. **The base is a statement.** Every program that calls a function of a package has a named condition: the packages it names do not run a text as code, and do not hand back `Function` or a function that builds code. Count first in how many recordings, corpus results and outcomes of qadi, tempo and zod it appears; the coordinator is told before any of them changes.
