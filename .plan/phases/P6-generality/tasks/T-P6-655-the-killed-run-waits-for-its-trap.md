@@ -3,7 +3,7 @@ id: T-P6-655
 title: "The test of the killed run waits until its command ignores TERM, and says its first error"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-29T19:55Z
 size: S
@@ -50,3 +50,16 @@ The test knows the command's group as soon as heavy.mjs has written it down. The
   - "a slot whose owner is dead" and "a command group whose leader has ended": the group cannot be gone before the `finally`, but the line could hide an error. Now `endGroup`.
 - **A limit that stays:** the watchdog sends KILL 10 s after TERM. If `--status` took longer than that, the row would be red; it did not in any run here.
 - **Ran:** the whole file 43 of 43, `check-test-types` ok. **Not run:** the gate, `pnpm check`.
+
+### 2026-12-29T19:59Z · obj-O1-rev-430 · review → done (head 326bf7620)
+- **Did:** read the change and every row of the file that sends a signal or ends a group.
+- **Acceptance:** boxes 1 to 3 by the runs below and the list in the handoff; `pnpm check` is not run.
+- **Does `ESRCH` in `endGroup` hide something? No.** In all three rows the `try` itself asserts that the group lives (`alive(group)`, `alive(-group)`, `ownerProvablyDead(owner)` is false), so a group that ended too early is still red, and now with that error. Every other error code is thrown.
+- **Another row with the race? None found.** The rows with a trap or a handler wait for a file that is written after it; the rest trap nothing, or stop a run that only waits.
+- **Tree:** no tracked file changed by me but this one.
+- **Mutants, 2, found:** `sleep 1` before the trap without the new wait, and no trap at all: both red at `expected false to be true`, not at `kill ESRCH`. The same sleep with the wait: green.
+- **Commands:** the whole file 43 of 43; `check-test-types` ok; static steps passed (partial run) on this head.
+- **Not run by me:** the old row with the sleep on main's file (the author's run), the gate, `pnpm check`, macOS and Windows.
+- **Limits:** the 10 s between TERM and KILL of the watchdog, as the author says: a machine that needs longer for `--status` makes the row red, never falsely green.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move onto main if range-diff shows only "=".
