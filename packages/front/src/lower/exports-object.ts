@@ -602,7 +602,7 @@ class Exports<U extends LoadedUnit> {
         if ((parent?.kind === SyntaxKind.ImportSpecifier || parent?.kind === SyntaxKind.ExportSpecifier) && same(propertyName, use)) texts.push(textOf(given)!)
         const isMember = parent?.kind === SyntaxKind.PropertyAccessExpression && same(given, use)
         if (!isMember && !isUse(use)) continue
-        if (this.variablesAt(use).some((other) => same(other, declaration) && other.getSourceFile() === declaration.getSourceFile())) this.hold(isMember ? parent! : use, held)
+        if (this.variablesAt(use).some((other) => same(other, declaration))) this.hold(isMember ? parent! : use, held)
       }
     }
   }
