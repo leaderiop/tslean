@@ -8,6 +8,7 @@
  *
  * Exit code 0: every test that ran passed, and at least one ran (else vitest calls the file skipped, or failed). The last line of the output is the counts, as JSON.
  */
+import { subscribe } from "node:diagnostics_channel"
 import path from "node:path"
 import { createVitest } from "vitest/node"
 import { sharing } from "./shared-modules-plugin.mjs"
@@ -20,6 +21,9 @@ if (tags !== undefined) {
 }
 const shared = sharing(process.env.TSL_TEST_MODULES)
 delete process.env.TSL_TEST_MODULES // no test can see it
+// Vitest ends a worker and then waits for the end of its output. A program that a test left alive can hold that open for as long as it lives, and those that look for
+// such programs (scripts/lib/test-record.mjs) begin when this process has ended: a worker that has ended gets a moment for its last lines.
+subscribe("child_process", ({ process: worker }) => worker.once("exit", () => setTimeout(() => [worker.stdout, worker.stderr].forEach((stream) => stream?.destroy()), 1000).unref()))
 const vitest = await createVitest("test", { ...test, config: false, watch: false, run: true, cache: false, reporters: ["default"], include: [], maxWorkers: 1, fileParallelism: false, ...shared.test }, shared.vite)
 await vitest.standalone()
 const { testModules, unhandledErrors } = await vitest.runTestSpecifications([vitest.getRootProject().createSpecification(path.resolve(file))], false)

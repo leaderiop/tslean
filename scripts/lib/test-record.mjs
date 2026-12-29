@@ -801,7 +801,7 @@ export const limitOf = (longest) => Math.max(HARD_LIMIT_MS, 10 * (longest ?? 0))
  * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
  * Vitest's workers are processes (T-P6-564): one whose test hangs would go on without the program that started it, so both end the whole tree, inside `abort()`, since an
  * interrupted check exits right after it. The answer is never green then, and comes when what was told to end has ended too. `limitMs` and `kill`: other ones, for the tests.
- * `late`: the limit ended it. With `mark` it ends what the command leaves alive, and gives it as `left`: a process that holds the output would keep this waiting for ever.
+ * `stopped`: the limit or `signal` ended it; `late`: the limit did. With `mark` it ends what the command leaves alive, and gives it as `left`: a process that holds the output would keep this waiting for ever.
  * @param {string} command
  * @param {readonly string[]} args
  * @param {Omit<import("node:child_process").ExecFileOptions, "signal"> & { signal?: AbortSignal | undefined, limitMs?: number, kill?: (pid: number) => ReadonlyMap<number, string | null | undefined>, mark?: string | null }} options
@@ -818,7 +818,7 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
       clearTimeout(limit)
       clearTimeout(givenUp)
       signal?.removeEventListener("abort", end)
-      const answer = { status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, late, output: `${stdout}${stderr}`, memory: stop() }
+      const answer = { status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, stopped: ended, late, output: `${stdout}${stderr}`, memory: stop() }
       // Node waits for the command only, and what is below it can take longer to die.
       Promise.all([left, endOf(told, PATIENCE_MS)]).then(([left]) => resolve({ ...answer, left }))
     })
@@ -881,9 +881,10 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     const command = [...wrap, ...(tracer === null ? [] : [tracer, "-g", String(LEFT_GRACE_MS), log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
     const ended = noteLive(file, env[LIVE_DIR])
     const mark = tracer === null ? newMark() : null
-    const { left: found, status, late, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, limitMs, mark, env: { ...runEnvironment(env), ...(mark === null ? {} : { [RUN_MARK]: mark }), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
+    const { left: found, status, stopped, late, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, limitMs, mark, env: { ...runEnvironment(env), ...(mark === null ? {} : { [RUN_MARK]: mark }), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
     ended()
-    const { left, settledMs } = tracer === null || late ? { left: found } : readLeft(`${log}.left`)
+    // The tracer of a run that was stopped has ended with it, and has no list.
+    const { left, settledMs } = tracer === null || stopped ? { left: found } : readLeft(`${log}.left`)
     const spent = late ? `${file} was ended after ${Math.round(limitMs / 60_000)} min: no good run of it takes that long` : left.length > 0 ? `${file} ${describeLeft(left)}` : null
     let counts = null
     let retried = 0

@@ -1371,8 +1371,8 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   it.each([["has ended", ""], ["hangs", "  for (;;) {}"]])("a program that left the run and holds its output open keeps nobody waiting past the limit, and the run is red: the run %s", async (_, body) => {
     const left = path.join(root, "../left.pid")
     test("one", `  fs.writeFileSync("../began", "")\n${body}`)
-    // As a program does that a test starts beside vitest: in a session of its own, with the output of the run.
-    const wrap = ["sh", "-c", 'setsid sh -c "echo \\$\\$ >> ../left.pid; exec sleep 91" & exec "$@"', "sh"]
+    // As a program does that a test starts beside vitest: in a session of its own, with the output of the run. Without the mark nobody finds it.
+    const wrap = ["sh", "-c", 'env -u TSL_RUN_MARK setsid sh -c "echo \\$\\$ >> ../left.pid; exec sleep 91" & exec "$@"', "sh"]
     try {
       for (const limitMs of [6000, 20_000, 60_000]) {
         const from = performance.now()
@@ -1390,6 +1390,13 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
       }
     }
   }, 180_000)
+
+  it("such a program with the mark of the run is ended long before the limit, and named", async () => {
+    test("one", "")
+    const wrap = ["sh", "-c", 'setsid sh -c "exec sleep 92" & exec "$@"', "sh"]
+    const run = await runAlone({ root, file: "tests/one.test.ts", settings, limitMs: 600_000, wrap })
+    expect(run).toMatchObject({ green: false, counts: { passed: 1 }, spent: expect.stringMatching(/^tests\/one\.test\.ts LEFT ALIVE 1 process, ended now[^]* s old: sleep 92$/) })
+  }, 80_000)
 
   it("the test, what it imports and what its child process reads are on the list, and nothing else of the repository's code", async () => {
     const temporary = path.join(dir, "temporary")
