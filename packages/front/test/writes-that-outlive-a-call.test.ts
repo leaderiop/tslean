@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirFunction } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /* T-P6-565: the DRT gate runs the cases of a module one after the other in one thread, unless a function of it says that it
  * writes what outlives a call (`mutatesCaptures`). So each such write is refused, or the function says so: a silent one would
@@ -82,7 +83,7 @@ describe("a write that outlives a call is refused or said (T-P6-565)", () => {
   let dir = ""
   beforeAll(() => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), "tsl-outlives-")))
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, target: "es2022", module: "nodenext", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["*.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, target: "es2022", module: "nodenext", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["*.ts"] }))
     writeFileSync(join(dir, "package.json"), '{ "type": "module" }')
     writeFileSync(join(dir, "other.ts"), OTHER)
     writeFileSync(join(dir, "input.ts"), HEAD + Object.entries(LEAKS).map(([name, body]) => `export function ${name}(x: number): number { ${body} }\n`).join("") +
