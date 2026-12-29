@@ -3,7 +3,7 @@ id: T-P6-620
 title: "A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-29T11:28Z
 size: M
@@ -38,7 +38,7 @@ The processor time that the gates spend on checks run again for the same landing
 4. If the reason is mostly the branch's own edits, the time is honest work: end the task with its numbers.
 
 ## Acceptance criteria
-- [ ] The table of instruction 1, and the share of each reason in processor seconds
+- [x] The table of instruction 1, and the share of each reason — in elapsed seconds, since the records hold no processor time; see the entry of 29 December
 - [ ] No tree lands that its gate has not judged; a row holds it
 - [ ] The same two days' measure after the repair, beside the numbers above
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -51,3 +51,25 @@ The processor time that the gates spend on checks run again for the same landing
 - **The test set:** the 64 repeats that were red after a green run, with a rebase and an edit between the two. Each of them must still run under the new rule.
 - **Added:** PROTOCOL says that an agent claims a task when it starts to work on it, not in advance.
 - First instruction 1, the reasons; no code before them. Branch `tsl/T-P6-620`.
+
+### 2026-12-29T11:30Z · obj-O3-375 · the reasons: the repeats are honest work; no code (instruction 4)
+**The rule that was asked for is there already.** A suite of a gate runs a test file only when something that the file reads has changed (T-P6-375). So I asked why the files ran again all the same.
+
+From the records of single test files, 29 December 01:23 to about 12:30, 16 worktrees without that of the check of main: 11,059 green runs, 159,114 s of elapsed time. Again in the same worktree within six hours: 67,683 s. The inputs of each file were compared between its two runs.
+
+| What had changed of what the file reads | Share | Runs |
+|---|---|---|
+| Only files that the branch itself changed (for a gate of several branches: one of them) | 56.2 % | 2,039 |
+| Only files that main had gained | 20.8 % | 934 |
+| Both | 14.8 % | 718 |
+| No committed file | 7.8 % | 404 |
+| The scripts of the recorder, or not known | 0.4 % | 22 |
+
+- **92 % had to run by that rule.** The 7.8 % are 5,288 s, 3 % of all these runs. Somewhat more than half of them were tests that could have no key, first of all those behind the wall; T-P6-594 gave them keys, and it is on main. The others, about 2,400 s, had a key. Why each of them ran again was not looked at; the forced runs, and the work on the recorder itself, are in there.
+- **The red repeats:** 64 after a green run with a rebase and an edit, and 17 more after a red one. Nothing changes in the rule, so each of them runs as before.
+- **Not taken: end a gate at its first red check.** Of the gates' processor time since 27 December 17:30, 13 % at most went into checks that ended green after a red one in the same round and ran again later. How much of that had not begun when the red one ended is not known; 0.6 % is sure. Those 104 rounds showed 31 further red checks, which would be seen a round later. That costs an author more time than it saves.
+- **Correction of the reason for this task:** "57 % repeats a check" is right as a count of checks. It is not waste, and it was no reason to expect half of it back. What makes the repeats cheaper is fewer and shorter files behind each change: T-P6-614, 517 and 580.
+- **What this does not show:** the time before 29 December 01:23, whose records are gone, and the checks of the gate that are no test files. Those run by the paths in the table of `gate-rules.mjs`.
+- **PROTOCOL §5:** a task is claimed when the work on it starts, not in advance.
+- The scripts are drafts in `~/.local/state/tslean-drafts/T-P6-620/`.
+- Criteria 2 and 3 fall away with the repair: nothing of the gate has changed.
