@@ -1,5 +1,5 @@
-import { fromJson, memberKindOf, resolveShared, tagsLeftOut, variantName } from "@ts-lean/tsir"
-import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
+import { BARE_NULL, TslValueError, deeper, fromJson, jsonText, memberKindOf, resolveShared, tagsLeftOut, variantName, walked } from "@ts-lean/tsir"
+import type { Walk, TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 
 /* T-P4-05 — the DRT comparator and classification (ADR-EL-014,
@@ -64,6 +64,8 @@ export type LeanAnswer =
   /** The oracle was started and did not answer its first request, which is no case, in the time it has for its start. */
   | { readonly k: "unstarted"; readonly detail: string }
   | { readonly k: "crash"; readonly detail: string }
+  /** Lean has a value and wrote only its first {@link LEAN_LEVELS} levels (T-P6-598). */
+  | { readonly k: "deep" }
   | { readonly k: "garbled"; readonly line: string; readonly problem: string }
 
 /** The report's wording of a `stuck` oracle. */
@@ -100,7 +102,7 @@ export type NodeCapture =
    * to the Node-side observations the model has no counterpart for (T-P6-43). */
   | { readonly k: "error"; readonly error: JsErrorInfo; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[] }
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
-   * exceeded`): not ECMAScript semantics (EL-COMP-009 §7.4). */
+   * exceeded`), in the program or where Node passes a deep value between two threads (T-P6-598): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }
   /** The run of a declaration whose model reads the clock read the host's (`new Date()`, `Date.now()`; H-18, T-P6-60). */
   | { readonly k: "clock" }
@@ -121,17 +123,22 @@ const onlyKey = (o: Record<string, unknown>): string | undefined => {
 }
 
 /** Parse a `[value, [post…]]` payload (`okPost`, `throwPost`): a value and an array of values, each a well-formed
- * `tsl-value/0`. */
+ * `tsl-value/0`. A text: what is wrong with its form. Throws for a payload that is no value. */
 function parsePostPayload(payload: unknown): { readonly value: TslValue; readonly post: readonly TslValue[] } | string {
   if (!Array.isArray(payload) || payload.length !== 2) return "a post answer is [value, [post-state…]]"
   const [first, rest] = payload as [unknown, unknown]
   if (!Array.isArray(rest)) return "the post-state of a post answer is an array"
-  try {
-    return { value: resolveShared(fromJson(first)), post: rest.map((p) => resolveShared(fromJson(p))) }
-  } catch (failure) {
-    return `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}`
-  }
+  return { value: resolveShared(fromJson(first)), post: rest.map((p) => resolveShared(fromJson(p))) }
 }
+
+/** How many levels of a value Lean writes (`TslValue.toJson`, lean/TsLean/Value.lean): what lies at the next one is `null`, which is no value. */
+export const LEAN_LEVELS = 10_000
+
+/** The answer for a payload that is no value. The path of a part has one index for each level above it. */
+const notAValue = (failure: unknown, line: string): LeanAnswer =>
+  failure instanceof TslValueError && failure.reason === BARE_NULL && failure.path.split("[").length - 1 === LEAN_LEVELS
+    ? { k: "deep" }
+    : { k: "garbled", line, problem: `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}` }
 
 /** Parse one oracle answer line strictly: exactly one of the §7.2
  * shapes, with a well-formed `tsl-value/0` payload. Anything else is
@@ -155,13 +162,18 @@ export function parseLeanLine(line: string): LeanAnswer {
       try {
         value = resolveShared(fromJson(payload))
       } catch (failure) {
-        return { k: "garbled", line, problem: `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}` }
+        return notAValue(failure, line)
       }
       return key === "ok" ? { k: "ok", value } : { k: "throw", value }
     }
     case "okPost":
     case "throwPost": {
-      const parsed = parsePostPayload(payload)
+      let parsed: ReturnType<typeof parsePostPayload>
+      try {
+        parsed = parsePostPayload(payload)
+      } catch (failure) {
+        return notAValue(failure, line)
+      }
       if (typeof parsed === "string") return { k: "garbled", line, problem: parsed }
       return key === "okPost" ? { k: "ok", value: parsed.value, post: parsed.post } : { k: "throw", value: parsed.value, post: parsed.post }
     }
@@ -173,7 +185,7 @@ export function parseLeanLine(line: string): LeanAnswer {
       try {
         value = resolveShared(fromJson(payload))
       } catch (failure) {
-        return { k: "garbled", line, problem: `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}` }
+        return notAValue(failure, line)
       }
       return key === "unscripted" ? { k: "unscripted", call: value } : key === "success" ? { k: "success", value } : key === "failure" ? { k: "failure", value } : { k: "defect", value }
     }
@@ -198,7 +210,7 @@ const isNumber = (v: TslValue): boolean =>
   v.k === "int" || v.k === "negZero" || v.k === "frac" || v.k === "nan" || v.k === "posInf" || v.k === "negInf"
 
 const show = (v: TslValue): string => {
-  const text = JSON.stringify(v)
+  const text = jsonText(v)
   return text.length > 120 ? `${text.slice(0, 117)}...` : text
 }
 
@@ -261,14 +273,14 @@ function recordFields(fields: readonly (readonly [string, TslValue])[]): Map<str
 /** Compare the Node value with the Lean value at the declared type `ty`
  * (`null`: structurally, no optional-field equivalence). */
 export function compareValues(node: TslValue, lean: TslValue, ty: TsirType | null, types: TypeTable): ValueMismatch {
-  return cmp(resolveShared(node), resolveShared(lean), ty, { types }, "$")
+  return walked(cmp(resolveShared(node), resolveShared(lean), ty, { types }, "$"))
 }
 
-function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide, path: string): ValueMismatch {
+function* cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide, path: string): Walk<ValueMismatch> {
   const { ty, decl } = resolveGuide(declared, g)
   // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below). `T | null | undefined`
   // (T-P6-56): two `null`s are equal below (`case "null"`), and `null` against `undefined` is a kind mismatch.
-  if (ty !== null && ty.k === "option") return cmp(node, lean, node.k === "undef" && lean.k === "undef" ? null : ty.some, g, path)
+  if (ty !== null && ty.k === "option") return yield* deeper(cmp(node, lean, node.k === "undef" && lean.k === "undef" ? null : ty.some, g, path))
   const guided = !structural(ty)
   if (isNumber(node) || isNumber(lean)) {
     if (!isNumber(node) || !isNumber(lean)) return `${path}: ${show(node)} vs ${show(lean)} (number on one side only)`
@@ -297,7 +309,7 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
       if (node.items.length !== other.items.length) return `${path}: array length ${node.items.length} vs ${other.items.length}`
       for (let i = 0; i < node.items.length; i += 1) {
         const elemTy = guided && ty!.k === "array" ? ty!.elem : guided && ty!.k === "tuple" ? (ty!.elems[i] ?? null) : null
-        const m = cmp(node.items[i]!, other.items[i]!, elemTy, g, `${path}[${i}]`)
+        const m = yield* deeper(cmp(node.items[i]!, other.items[i]!, elemTy, g, `${path}[${i}]`))
         if (m !== null) return m
       }
       return null
@@ -307,7 +319,7 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
       if (node.values.length !== other.values.length) return `${path}: set size ${node.values.length} vs ${other.values.length}`
       const elemTy = guided && ty!.k === "set" ? ty!.elem : null
       for (let i = 0; i < node.values.length; i += 1) {
-        const m = cmp(node.values[i]!, other.values[i]!, elemTy, g, `${path}{#${i}}`)
+        const m = yield* deeper(cmp(node.values[i]!, other.values[i]!, elemTy, g, `${path}{#${i}}`))
         if (m !== null) return m
       }
       return null
@@ -320,9 +332,9 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
       for (let i = 0; i < node.entries.length; i += 1) {
         const [nk, nv] = node.entries[i]!
         const [lk, lv] = other.entries[i]!
-        const mk = cmp(nk, lk, keyTy, g, `${path}<key #${i}>`)
+        const mk = yield* deeper(cmp(nk, lk, keyTy, g, `${path}<key #${i}>`))
         if (mk !== null) return mk
-        const mv = cmp(nv, lv, valueTy, g, `${path}<value #${i}>`)
+        const mv = yield* deeper(cmp(nv, lv, valueTy, g, `${path}<value #${i}>`))
         if (mv !== null) return mv
       }
       return null
@@ -332,7 +344,7 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
       if (node.tag !== other.tag) return `${path}: variant tag ${JSON.stringify(node.tag)} vs ${JSON.stringify(other.tag)}`
       const variant = decl?.k === "union" ? decl.variants.find((v) => variantName(v.tag) === node.tag) : undefined
       if (decl?.k === "union" && variant === undefined) return `${path}: variant tag ${JSON.stringify(node.tag)} is not declared by ${decl.name}`
-      return cmp(node.value, other.value, variant === undefined ? null : { k: "ref", decl: variant.record }, g, `${path}<${node.tag}>`)
+      return yield* deeper(cmp(node.value, other.value, variant === undefined ? null : { k: "ref", decl: variant.record }, g, `${path}<${node.tag}>`))
     }
     case "rec": {
       const other = lean as typeof node
@@ -361,7 +373,7 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
             if (field.optional && present.k === "undef") continue
             return `${at}: field present on the ${nv === undefined ? "Lean" : "Node"} side only (${show(present)})`
           }
-          const m = cmp(nv, lv, field.type, g, at)
+          const m = yield* deeper(cmp(nv, lv, field.type, g, at))
           if (m !== null) return m
         }
         return null
@@ -375,7 +387,7 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
       for (const [name, nv] of a) {
         const lv = b.get(name)
         if (lv === undefined) continue
-        const m = cmp(nv, lv, null, g, `${path}.${name}`)
+        const m = yield* deeper(cmp(nv, lv, null, g, `${path}.${name}`))
         if (m !== null) return m
       }
       return null
@@ -398,6 +410,7 @@ export type OutsideReason =
   | "div?"
   | "crash"
   | "node-stack"
+  | "lean-depth"
   | typeof CLOCK_READ
 
 /** The outside reason of a case whose run in Node read the host clock (H-18, T-P6-60): the path is PROVEN-only. */
@@ -545,6 +558,7 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (lean.k === "none") return { bucket: "outside", reason: `none:${lean.reason}` }
   if (lean.k === "timeout") return { bucket: "outside", reason: "div?" }
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
+  if (lean.k === "deep") return { bucket: "outside", reason: "lean-depth" }
   // 3. Lean answered a value or a thrown value.
   if (node.k === "stack") return { bucket: "outside", reason: "node-stack" }
   if (node.k === "timeout") return { bucket: "divergence", kind: lean.k === "ok" ? "timeout/ok" : "timeout/throw", detail: `Node did not finish within ${node.ms} ms; Lean answered ${lean.k} ${show(lean.value)}` }

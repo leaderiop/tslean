@@ -1,6 +1,7 @@
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+import { isStackLimit } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { JsErrorInfo } from "./compare.ts"
 import { holdCompileCache, releaseCompileCache } from "./compile-cache.ts"
@@ -416,7 +417,7 @@ async function drain() {
             outcome = { ok: true, value: call.async ? await r : r }
           }
         } catch (thrown) {
-          if (thrown instanceof RangeError && /Maximum call stack size exceeded/.test(String(thrown.message))) outcome = { stack: true }
+          if (isStackOverflow(thrown)) outcome = { stack: true }
           else if (thrown instanceof Error) outcome = { ok: false, error: errorInfo(thrown) }
           else outcome = { ok: false, value: thrown }
         }
@@ -443,7 +444,9 @@ async function drain() {
       try {
         post(message)
       } catch (failure) {
-        post({ id: call.id, runner: "uncloneable", message: describe(failure), held: message.held, given: message.given })
+        // A value that is too deep to be copied is a limit of the engine, as a stack that the program itself exhausts (T-P6-598).
+        const why = isStackOverflow(failure) ? { stack: true } : { runner: "uncloneable", message: describe(failure) }
+        post({ id: call.id, ...why, held: message.held, given: message.given })
       }
     }
     if (call.kind !== "settle") reply = { ...reply, given: endPhase() }
@@ -467,6 +470,8 @@ async function drain() {
   busy = false
 }
 parentPort.on("message", (call) => { queue.push(call); void drain() })
+// Arguments that Node copied and cannot read here: the runner has sent one call and waits for this one.
+parentPort.on("messageerror", () => { post({ unread: true }) })
 import(workerData.moduleUrl).then(
   (m) => { mod = m; ensureHandlers(); post({ ready: true }); try { keepCompiled() } catch {} },
   (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
@@ -477,6 +482,8 @@ interface WorkerReply {
   readonly id?: number
   readonly fault?: string
   readonly ready?: boolean
+  /** The call that was sent could not be read: its arguments are too deep. */
+  readonly unread?: boolean
   readonly runner?: "load" | "not-callable" | "uncloneable" | "not-effect" | "async-effect" | "effect-runtime"
   readonly message?: string
   readonly stack?: boolean
@@ -648,10 +655,11 @@ class Runner implements TsRunner {
         }
       })
     }, this.loadTimeoutMs)
-    worker.on("message", (payload: unknown) => {
+    const take = (payload: unknown): void =>
       this.guarded(gen, () => {
         if (gen !== this.generation) return
-        const reply = (payload ?? {}) as WorkerReply
+        const said = (payload ?? {}) as WorkerReply
+        const reply: WorkerReply = said.unread === true ? { ...(this.queue[0] === undefined ? {} : { id: this.queue[0].id }), stack: true, ...(said.held === true ? { held: true } : {}) } : said
         if (reply.ready === true) {
           this.ready = true
           this.sendHead()
@@ -692,6 +700,12 @@ class Runner implements TsRunner {
           this.armTimer()
         }
       })
+    worker.on("message", take)
+    // The reply of the call that runs is here and cannot be read: Node copies a deep value in one thread and has too little stack for it in the
+    // other (T-P6-598). Only a reply holds values. The worker settles after it when the module holds something, as after any reply.
+    worker.on("messageerror", () => {
+      const settles = this.perCall && this.settleMs > 0
+      take({ unread: true, ...(settles || Atomics.load(this.ledger, LEDGER.left) > 0n ? { held: true } : {}) })
     })
     worker.on("error", (payload: unknown) => {
       this.guarded(gen, () => {
@@ -728,7 +742,8 @@ class Runner implements TsRunner {
       // The arguments cannot be copied to the worker: this call alone is lost.
       const at = this.queue.indexOf(q)
       if (at >= 0) this.queue.splice(at, 1)
-      q.done({ k: "runner", cause: "uncloneable", message: `the arguments cannot be copied to the worker: ${messageOf(failure)}` })
+      if (isStackLimit(failure)) q.done({ k: "stack" })
+      else q.done({ k: "runner", cause: "uncloneable", message: `the arguments cannot be copied to the worker: ${messageOf(failure)}` })
     }
   }
 

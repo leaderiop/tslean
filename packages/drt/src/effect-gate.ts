@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, reportedText, toJson } from "@ts-lean/tsir"
+import { TslValueError, jsonText, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { arbitraryFor } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
@@ -200,7 +200,7 @@ export function makeEffectCase(fn: DrtFunction & { readonly effect: DrtEffect },
   const illTyped = illTypedReason !== null
   return {
     ...base,
-    request: JSON.stringify({ fn: fn.key, args: [...base.args.map(toJson), defaultScript(fn.effect, replies, data)] }),
+    request: jsonText({ fn: fn.key, args: [...base.args.map(toJson), defaultScript(fn.effect, replies, data)] }),
     illTyped,
     illTypedReason,
     outside: illTyped ? null : (base.outside ?? dataOutside),
@@ -370,7 +370,7 @@ export function argumentCheckedScript(effect: DrtEffect, c: EffectCase, calls: r
         const rows: unknown[] = []
         for (const call of calls) {
           if (call.port !== p || call.op !== o) continue
-          const key = JSON.stringify(call.args)
+          const key = jsonText(call.args)
           if (seen.has(key)) continue
           seen.add(key)
           call.args.forEach((a, j) => (outside ??= codec.outside(a, op.params[j]!)))
@@ -388,13 +388,13 @@ export function argumentCheckedScript(effect: DrtEffect, c: EffectCase, calls: r
 }
 
 /** The oracle request the gate compares: the arguments, then the argument-checked services script. */
-export const effectRequest = (fn: DrtFunction, c: DrtCase, script: unknown): string => JSON.stringify({ fn: fn.key, args: [...c.args.map(toJson), script] })
+export const effectRequest = (fn: DrtFunction, c: DrtCase, script: unknown): string => jsonText({ fn: fn.key, args: [...c.args.map(toJson), script] })
 
 /** What the oracle answers to an input the model cannot tell apart. */
 const ORACLE_OUTSIDE_INPUT = "input:nonIntegral"
 
 const show = (v: TslValue): string => {
-  const text = JSON.stringify(toJson(v))
+  const text = jsonText(toJson(v))
   return text.length > 120 ? `${text.slice(0, 117)}...` : text
 }
 
@@ -430,6 +430,7 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   if (lean.k === "none") return { bucket: "outside", reason: `none:${lean.reason}` }
   if (lean.k === "timeout") return { bucket: "outside", reason: "div?" }
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
+  if (lean.k === "deep") return { bucket: "outside", reason: "lean-depth" }
   if (node.k === "other" && node.node.k === "stack") return { bucket: "outside", reason: "node-stack" }
   // 3. The model called a port with an argument list Node did not use: every operation of the script is
   //    argument-checked, so this is a divergence of the port-call arguments (§7.6 Decision 2), whatever Node did.

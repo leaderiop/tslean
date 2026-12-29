@@ -2,7 +2,7 @@ import { idModule, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
-import { TslValueError, fromJson, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
+import { STACK_LIMIT, TslValueError, fromJson, isStackLimit, jsonText, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary, DEFAULT_MAX_DEPTH, DEPTH_LIMIT, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
@@ -10,7 +10,7 @@ import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
-import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
+import { CLOCK_READ, LEAN_LEVELS, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
 import { CONFIRMED_ENDLESS, CaseBudget, judgeCase, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
 import { helperEnded, helperStarted } from "./helper-watch.ts"
@@ -348,9 +348,6 @@ export function sampleArbitrary(fn: DrtFunction, codec: ValueCodec, literals: Li
   const args = caseArbitrary(fn, codec, literals)
   return isEffectFunction(fn) ? effectCaseArbitrary(fn.effect, args, codec, literals) : args
 }
-
-/** What an exhausted stack says. */
-const STACK_LIMIT = "Maximum call stack size exceeded"
 
 /** A case from a raw sample of {@link sampleArbitrary}. A sample too deep to encode is a `RangeError`, as one too deep to draw
  * is: the codec gives the engine's text as its reason, and that is no defect of the generator (T-P6-484). */
@@ -729,7 +726,7 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
     args.push(encoded.value)
   }
   if (illTypedReason !== null) args = fn.params.map(() => ({ k: "undef" }))
-  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(toJson) }), illTyped: illTypedReason !== null, illTypedReason, outside: illTypedReason === null ? outside : null }
+  return { index, args, request: jsonText({ fn: fn.key, args: args.map(toJson) }), illTyped: illTypedReason !== null, illTypedReason, outside: illTypedReason === null ? outside : null }
 }
 
 const isVoid = (ty: TsirType, codec: ValueCodec): boolean => {
@@ -761,7 +758,7 @@ export function argsFromJson(json: readonly unknown[]): TslValue[] {
 
 /** A kind-exact serialization (the internal form: the string "NaN" and the
  * number NaN differ, unlike their JSON spellings). */
-const canonical = (v: TslValue): string => JSON.stringify(v)
+const canonical = (v: TslValue): string => jsonText(v)
 
 /** The wording of one fact the structured clone erased (the violation text of the report). */
 export const erasedText = (e: Erased): string => {
@@ -846,12 +843,14 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   // The oracle's clock is not Node's (T-P6-60): nothing such a run gives (a value, a throw, a post-state) is comparable.
   // Read only for a declaration whose translation reads the clock: a read the model does not have is never excused.
   if (fn.readsClock === true && "clockRead" in outcome && outcome.clockRead === true) return { k: "clock" }
+  /** What does not encode has left its declared type, unless the stack was too short to look: that says nothing about the program (T-P6-598). */
+  const unencodable = (what: "result" | "thrown" | "post", message: string): NodeCapture => (message.endsWith(STACK_LIMIT) ? { k: "stack" } : { k: "unencodable", what, message })
   switch (outcome.k) {
     case "timeout": return { k: "timeout", ms: outcome.ms }
     case "stack": return { k: "stack" }
     case "runner":
       return outcome.cause === "uncloneable"
-        ? { k: "unencodable", what: "result", message: `the outcome cannot be copied out of the worker: ${outcome.message}` }
+        ? unencodable("result", `the outcome cannot be copied out of the worker: ${outcome.message}`)
         : { k: "harness", message: outcome.message }
   }
   // A thrown `Error` has no tsl-value/0 encoding of its own (the comparator reads its constructor, name and message), but
@@ -877,12 +876,12 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
       try {
         value = codec.encodeUntyped(r.value)
       } catch (failure) {
-        return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
+        return unencodable(thrown ? "thrown" : "result", failure instanceof Error ? failure.message : String(failure))
       }
     } else {
       const paths: string[] = []
       const encoded = encodeValue(r.value, ty, paths)
-      if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
+      if (!encoded.ok) return unencodable(thrown ? "thrown" : "result", `${encoded.path}: ${encoded.reason}`)
       value = encoded.value
       pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => (thrown ? "$<thrown>" : "$"))))
     }
@@ -916,7 +915,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     if (type === undefined) continue
     const paths: string[] = []
     const encoded = codec.encodeAt(r.args?.[i], type, paths)
-    if (!encoded.ok) return { k: "unencodable", what: "post", message: `$arg${i}${encoded.path.replace(/^\$/, "")}: ${encoded.reason}` }
+    if (!encoded.ok) return unencodable("post", `$arg${i}${encoded.path.replace(/^\$/, "")}: ${encoded.reason}`)
     post.push(encoded.value)
     pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => `$arg${i}`)))
   }
@@ -1331,7 +1330,7 @@ const WINDOW = 4
 /** What a failure to draw says when the engine had no stack left for a value; `null` for any other failure. No drawn value has more than
  * {@link DEPTH_LIMIT} levels, far from what the stack holds, so this is the last net: how much is free depends on the run (T-P6-484). */
 const tooDeep = (failure: unknown): string | null =>
-  failure instanceof RangeError && failure.message === STACK_LIMIT ? `no value could be drawn: the engine had no stack left for one of at most ${DEPTH_LIMIT} levels, so another run may differ (${failure.message})` : null
+  isStackLimit(failure) ? `no value could be drawn: the engine had no stack left for one of at most ${DEPTH_LIMIT} levels, so another run may differ (${failure.message})` : null
 
 /** Run one function's cases; a text is why the run leaves the function out: a value of its cases could not be drawn. Nothing
  * was asked of a worker or of the oracle by then. */
@@ -1492,6 +1491,7 @@ export const describeLean = (a: LeanAnswer): string => {
     case "stuck": return `(${stuckText(a)})`
     case "unstarted": return `(${a.detail})`
     case "crash": return `(crash: ${a.detail})`
+    case "deep": return `(a value of more than ${LEAN_LEVELS} levels, which Lean does not write out)`
     case "garbled": return `(garbled: ${a.problem})`
   }
 }

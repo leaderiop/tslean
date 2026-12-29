@@ -433,7 +433,7 @@ describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
     { name: "a circular return (with shared references)", call: call("retCircular"), expect: { k: "returned" }, state: "kept" },
     { name: "a cycle holding an accessor (one fact, not one per lap)", call: call("cycleWithAccessor"), expect: { k: "returned", erased: [{ path: "$.acc", what: "accessor" }] }, state: "kept" },
     { name: "a 60-level diamond (2^60 paths)", call: call("diamond"), expect: { k: "returned" }, state: "kept" },
-    { name: "a 100000-deep array", call: call("deepArray"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a 100000-deep array", call: call("deepArray"), expect: { k: "stack" }, state: "kept" },
     { name: "a 30 MB string", call: call("hugeString"), expect: { k: "returned" }, state: "kept" },
     { name: "a 2-million element array", call: call("hugeArray"), expect: { k: "returned" }, state: "kept" },
     { name: "a 3-million hole sparse array", call: call("sparseArray"), expect: { k: "returned", erased: expect.arrayContaining([{ path: "$[0]", what: "hole" }]) }, state: "kept" },

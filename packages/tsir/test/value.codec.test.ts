@@ -353,11 +353,11 @@ describe("encodeAt never throws", () => {
     expect(codec.encodeAt(1, num)).toEqual({ ok: true, value: i(1) })
   })
 
-  it("a deeply nested hostile value is a failure, not a throw", () => {
+  it("a deeply nested value encodes", () => {
     let deep: unknown = []
     for (let n = 0; n < 200_000; n += 1) deep = [deep]
     const ty: TsirType = { k: "opaque", origin: { k: "lib", name: "x" } }
-    expect(codec.encodeAt(deep, ty).ok).toBe(false)
+    expect(codec.encodeAt(deep, ty).ok).toBe(true)
   })
 })
 

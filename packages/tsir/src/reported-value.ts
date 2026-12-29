@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { fromJson, isCanonical, resolveShared, toJson, type TslValue } from "./value.ts"
+import { deeper, listed, textOf, walked, type Walk } from "./graph.ts"
+import { fromJson, isCanonical, jsonText, resolveShared, toJson, type TslValue } from "./value.ts"
 
 /** How a value stands in a report and on the terminal (T-P6-448): the one writer of `analyze` and `drt`. A small value is written as it is.
  * A large one has each part that occurs twice written once (`{shared}`, EL-COMP-009 §5), so it stays a value that both sides decode and
@@ -36,7 +37,7 @@ export function reportedJson(value: TslValue, chars: number = REPORTED_CHARS): u
 
 /** Data that is no tsl-value (the script of a service) as it is reported: whole, or its text cut. */
 export function reportedData(data: unknown, chars: number = REPORTED_CHARS): unknown {
-  const text = JSON.stringify(data)
+  const text = jsonText(data)
   return text.length <= chars ? data : cutTo(text, chars)
 }
 
@@ -44,7 +45,7 @@ export function reportedData(data: unknown, chars: number = REPORTED_CHARS): unk
 export function reportedRequest(line: string, chars: number = REPORTED_CHARS): string {
   if (line.length <= chars) return line
   const { args, ...rest } = JSON.parse(line) as { readonly args: readonly unknown[] }
-  return JSON.stringify({ ...rest, args: args.map((arg) => (isCanonical(arg) ? reportedJson(fromJson(arg), chars) : reportedData(arg, chars))) })
+  return jsonText({ ...rest, args: args.map((arg) => (isCanonical(arg) ? reportedJson(fromJson(arg), chars) : reportedData(arg, chars))) })
 }
 
 /** A text of the program or of a tool in a report. */
@@ -64,25 +65,31 @@ export function cutTo(text: string, chars: number, whole: string = text): CutVal
 
 /** A tsl-value as a reader types it in JavaScript. The shared parts of a large one come behind it, those that hold others first. */
 export function valueText(v: TslValue): string {
+  return textOf(v, spelled)
+}
+
+type Piece = string | TslValue
+function spelled(v: TslValue): readonly Piece[] {
+  const list = (open: string, parts: Iterable<readonly Piece[]>, close: string): Piece[] => [...listed(open, parts, close, ", ")]
   switch (v.k) {
-    case "int": return v.digits
-    case "negZero": return "-0"
-    case "frac": return v.decimal
-    case "nan": return "NaN"
-    case "posInf": return "Infinity"
-    case "negInf": return "-Infinity"
-    case "bool": return String(v.value)
-    case "undef": return "undefined"
-    case "null": return "null"
+    case "int": return [v.digits]
+    case "negZero": return ["-0"]
+    case "frac": return [v.decimal]
+    case "nan": return ["NaN"]
+    case "posInf": return ["Infinity"]
+    case "negInf": return ["-Infinity"]
+    case "bool": return [String(v.value)]
+    case "undef": return ["undefined"]
+    case "null": return ["null"]
     // JSON.stringify writes a lone surrogate as a well-formed `\udXXX` escape.
-    case "str": return JSON.stringify(v.value)
-    case "arr": return `[${v.items.map(valueText).join(", ")}]`
-    case "rec": return v.fields.length === 0 ? "{}" : `{${v.fields.map(([k, x]) => `${k}: ${valueText(x)}`).join(", ")}}`
-    case "map": return `Map {${v.entries.map(([k, x]) => `${valueText(k)} => ${valueText(x)}`).join(", ")}}`
-    case "set": return `Set {${v.values.map(valueText).join(", ")}}`
-    case "variant": return `${v.tag} ${valueText(v.value)}`
-    case "ref": return `part${v.slot}`
-    case "shared": return `${valueText(v.root)} where ${v.slots.map((slot, i) => `part${i} = ${valueText(slot)}`).reverse().join(", ")}`
+    case "str": return [JSON.stringify(v.value)]
+    case "arr": return list("[", v.items.map((x) => [x]), "]")
+    case "rec": return list("{", v.fields.map(([k, x]) => [`${k}: `, x]), "}")
+    case "map": return list("Map {", v.entries.map(([k, x]) => [k, " => ", x]), "}")
+    case "set": return list("Set {", v.values.map((x) => [x]), "}")
+    case "variant": return [`${v.tag} `, v.value]
+    case "ref": return [`part${v.slot}`]
+    case "shared": return [v.root, ...list(" where ", v.slots.map((slot, i) => [`part${i} = `, slot]).reverse(), "")]
   }
 }
 
@@ -127,10 +134,11 @@ function withEqualPartsOnce(value: TslValue): TslValue {
   const known: Known[] = []
   const numbers = new Map<string, number>()
   const seen = new Map<TslValue, number>()
-  const number = (v: TslValue): number => {
+  const number = function* (v: TslValue): Walk<number> {
     let at = seen.get(v)
     if (at !== undefined) return at
-    const parts = partsOf(v).map(number)
+    const parts: number[] = []
+    for (const part of partsOf(v)) parts.push(yield* deeper(number(part)))
     const shape = JSON.stringify(toJson(withParts(v, parts.map((slot) => ({ k: "ref", slot })))))
     at = numbers.get(shape)
     if (at === undefined) {
@@ -141,7 +149,7 @@ function withEqualPartsOnce(value: TslValue): TslValue {
     seen.set(v, at)
     return at
   }
-  const last = number(value)
+  const last = walked(number(value))
 
   const slots: TslValue[] = []
   const written: { readonly value: TslValue; readonly chars: number; readonly levels: number }[] = []

@@ -1,6 +1,7 @@
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable, VariantTag } from "./decls.ts"
-import { settle } from "./graph.ts"
+import { deeper, listed, settle, textOf, walked } from "./graph.ts"
+import type { Walk } from "./graph.ts"
 import type { MemberKind, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
 import { isDateMember, memberKindOf, typeofOfKind, variantName } from "./schema.ts"
 import { isUnknownType } from "./unknown.ts"
@@ -141,18 +142,22 @@ const isSlot = (n: unknown): n is number => typeof n === "number" && Number.isIn
  * checked (each must name an earlier slot) but NOT substituted — see
  * `resolveShared`. A `{ref}` outside an envelope decodes as a `ref` value. */
 export function fromJson(raw: unknown): TslValue {
-  return decode(raw, "$", undefined)
+  return walked(decode(raw, "$", undefined))
 }
 
+/** The reason for a `null` where a value should be. Lean writes it for what lies too deep. */
+export const BARE_NULL = "bare JSON null is not a tsl-value"
+
 /** `scope`: the number of slots a `{ref}` here may name; `undefined` outside any envelope. */
-function decode(raw: unknown, path: string, scope: number | undefined): TslValue {
+function* decode(raw: unknown, path: string, scope: number | undefined): Walk<TslValue> {
   if (raw === "NaN") return { k: "nan" }
   if (raw === "+Inf") return { k: "posInf" }
   if (raw === "-Inf") return { k: "negInf" }
   if (typeof raw === "string") return { k: "str", value: raw }
   if (typeof raw === "boolean") return { k: "bool", value: raw }
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    throw new TslValueError("bare JSON number/array/null is not a tsl-value", path)
+  if (raw === null) throw new TslValueError(BARE_NULL, path)
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new TslValueError("bare JSON number/array is not a tsl-value", path)
   }
   const obj = raw as Record<string, unknown>
   const keys = Object.keys(obj)
@@ -160,7 +165,7 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
   if (tag === undefined) throw new TslValueError("a tagged encoding must have exactly one key", path)
   const payload = obj[tag]
   const at = `${path}.${tag}`
-  const sub = (x: unknown, i: number | string, s: number | undefined = scope): TslValue => decode(x, `${at}[${i}]`, s)
+  const sub = (x: unknown, i: number): Walk<TslValue> => deeper(decode(x, `${at}[${i}]`, scope))
   switch (tag) {
     case "int": {
       if (typeof payload !== "string" || !CANONICAL_INT.test(payload) || payload === "-0") {
@@ -194,7 +199,8 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
     case "arr":
     case "set": {
       if (!Array.isArray(payload)) throw new TslValueError(`{${tag}} payload must be an array`, at)
-      const items = payload.map((x, i) => sub(x, i))
+      const items: TslValue[] = []
+      for (let i = 0; i < payload.length; i += 1) items.push(yield* sub(payload[i], i))
       return tag === "arr" ? { k: "arr", items } : { k: "set", values: items }
     }
     case "rec":
@@ -205,21 +211,28 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
         return [pair[0], pair[1]]
       })
       if (tag === "rec") {
-        return { k: "rec", fields: entries.map(([k, v], i) => {
-          if (typeof k === "string") return [k, sub(v, i)] as const
+        const fields: (readonly [string, TslValue])[] = []
+        for (const [i, [k, v]] of entries.entries()) {
+          let name = k
           // A name with a lone surrogate, which only a plain object that is no declared record has (T-P6-430).
-          const name = typeof k === "object" && k !== null && "utf16" in k ? sub(k, i) : undefined
-          if (name?.k !== "str") throw new TslValueError("{rec} keys must be strings", `${at}[${i}]`)
-          return [name.value, sub(v, i)] as const
-        }) }
+          if (typeof k === "object" && k !== null && "utf16" in k) {
+            const spelled = yield* sub(k, i)
+            name = spelled.k === "str" ? spelled.value : undefined
+          }
+          if (typeof name !== "string") throw new TslValueError("{rec} keys must be strings", `${at}[${i}]`)
+          fields.push([name, yield* sub(v, i)])
+        }
+        return { k: "rec", fields }
       }
-      return { k: "map", entries: entries.map(([k, v], i) => [sub(k, i), sub(v, i)] as const) }
+      const pairs: (readonly [TslValue, TslValue])[] = []
+      for (const [i, [k, v]] of entries.entries()) pairs.push([yield* sub(k, i), yield* sub(v, i)])
+      return { k: "map", entries: pairs }
     }
     case "variant": {
       if (!Array.isArray(payload) || payload.length !== 2 || typeof payload[0] !== "string") {
         throw new TslValueError("{variant} payload must be [tag, value]", at)
       }
-      return { k: "variant", tag: payload[0], value: sub(payload[1], 1) }
+      return { k: "variant", tag: payload[0], value: yield* sub(payload[1], 1) }
     }
     case "ref": {
       if (!isSlot(payload)) throw new TslValueError("{ref} must be a non-negative slot index", at)
@@ -238,8 +251,9 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
       }
       if (!Array.isArray(env.slots)) throw new TslValueError("{shared} slots must be an array", at)
       // Slot i may reference slots 0..i-1; the root may reference any slot.
-      const slots = env.slots.map((x, i) => decode(x, `${at}.slots[${i}]`, i))
-      const root = decode(env.root, `${at}.root`, slots.length)
+      const slots: TslValue[] = []
+      for (const x of env.slots as readonly unknown[]) slots.push(yield* deeper(decode(x, `${at}.slots[${slots.length}]`, slots.length)))
+      const root = yield* deeper(decode(env.root, `${at}.root`, slots.length))
       return { k: "shared", slots, root }
     }
     // What a report has for a value that was too long for it (`reported-value.ts`).
@@ -255,27 +269,55 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
  * substitution (the comparator and the Lean decoder both compare the resolved
  * root). A `{ref}` outside an envelope, or a forward one, throws. */
 export function resolveShared(v: TslValue): TslValue {
-  const walk = (x: TslValue, slots: readonly TslValue[] | null): TslValue => {
-    switch (x.k) {
-      case "ref": {
-        const hit = slots?.[x.slot]
-        if (hit === undefined) throw new TslValueError(`{ref ${x.slot}} is unresolved (outside an envelope or forward)`, "$")
-        return hit
-      }
-      case "shared": {
-        const resolved: TslValue[] = []
-        for (const slot of x.slots) resolved.push(walk(slot, resolved))
-        return walk(x.root, resolved)
-      }
-      case "arr": return { k: "arr", items: x.items.map((i) => walk(i, slots)) }
-      case "set": return { k: "set", values: x.values.map((i) => walk(i, slots)) }
-      case "rec": return { k: "rec", fields: x.fields.map(([n, f]) => [n, walk(f, slots)] as const) }
-      case "map": return { k: "map", entries: x.entries.map(([a, b]) => [walk(a, slots), walk(b, slots)] as const) }
-      case "variant": return { k: "variant", tag: x.tag, value: walk(x.value, slots) }
-      default: return x
-    }
+  return walked(resolved(v, null))
+}
+
+/** The types and the values that have no parts: they are answered without a walk of their own, since most parts of a value are such. */
+type LeafType = Extract<TsirType, { readonly k: "num" | "str" | "bool" | "void" | "undef" | "null" | "bigint" | "fn" | "lit" }>
+const isLeafType = (ty: TsirType): ty is LeafType => {
+  switch (ty.k) {
+    case "num": case "str": case "bool": case "void": case "undef": case "null": case "bigint": case "fn": case "lit": return true
+    default: return false
   }
-  return walk(v, null)
+}
+const isLeaf = (v: TslValue): boolean => {
+  switch (v.k) {
+    case "arr": case "set": case "rec": case "map": case "variant": case "ref": case "shared": return false
+    default: return true
+  }
+}
+
+function* resolved(x: TslValue, slots: readonly TslValue[] | null): Walk<TslValue> {
+  const all = function* (parts: readonly TslValue[]): Walk<TslValue[]> {
+    const out: TslValue[] = []
+    for (const part of parts) out.push(isLeaf(part) ? part : yield* deeper(resolved(part, slots)))
+    return out
+  }
+  if (leafParts(x)) return x
+  switch (x.k) {
+    case "ref": {
+      const hit = slots?.[x.slot]
+      if (hit === undefined) throw new TslValueError(`{ref ${x.slot}} is unresolved (outside an envelope or forward)`, "$")
+      return hit
+    }
+    case "shared": {
+      const known: TslValue[] = []
+      for (const slot of x.slots) known.push(yield* deeper(resolved(slot, known)))
+      return yield* deeper(resolved(x.root, known))
+    }
+    case "arr": return { k: "arr", items: yield* all(x.items) }
+    case "set": return { k: "set", values: yield* all(x.values) }
+    case "rec": {
+      const parts = yield* all(x.fields.map(([, f]) => f))
+      return { k: "rec", fields: x.fields.map(([n], i) => [n, parts[i]!] as const) }
+    }
+    case "map": {
+      const parts = yield* all(x.entries.flat())
+      return { k: "map", entries: x.entries.map((_, i) => [parts[2 * i]!, parts[2 * i + 1]!] as const) }
+    }
+    case "variant": return { k: "variant", tag: x.tag, value: yield* deeper(resolved(x.value, slots)) }
+    default: return x
+  }
 }
 
 /** A string whose units spell exactly one of the IEEE sentinels shares its
@@ -291,6 +333,22 @@ const NUMBER_SENTINEL_TEXTS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf
  * "-Inf"), serializes to the `{utf16}` unit-array form (§3); every other
  * string is the plain JSON string. */
 export function toJson(v: TslValue): unknown {
+  return walked(jsonOf(v))
+}
+
+/** Whether `v` has parts and all of them are leaves. */
+const leafParts = (v: TslValue): boolean => {
+  switch (v.k) {
+    case "arr": return v.items.every(isLeaf)
+    case "set": return v.values.every(isLeaf)
+    case "rec": return v.fields.every(([, x]) => isLeaf(x))
+    case "map": return v.entries.every(([k, x]) => isLeaf(k) && isLeaf(x))
+    case "variant": return isLeaf(v.value)
+    default: return false
+  }
+}
+
+function leafJson(v: TslValue): unknown {
   switch (v.k) {
     case "int": return { int: v.digits }
     case "negZero": return { negZero: true }
@@ -305,14 +363,56 @@ export function toJson(v: TslValue): unknown {
       return hasLoneSurrogate(v.value) || NUMBER_SENTINEL_TEXTS.has(v.value)
         ? { utf16: utf16Units(v.value) }
         : v.value
-    case "arr": return { arr: v.items.map(toJson) }
-    case "rec": return { rec: v.fields.map(([k, x]) => [hasLoneSurrogate(k) ? { utf16: utf16Units(k) } : k, toJson(x)]) }
-    case "map": return { map: v.entries.map(([k, x]) => [toJson(k), toJson(x)]) }
-    case "set": return { set: v.values.map(toJson) }
-    case "variant": return { variant: [v.tag, toJson(v.value)] }
-    case "ref": return { ref: v.slot }
-    case "shared": return { shared: { slots: v.slots.map(toJson), root: toJson(v.root) } }
+    default: throw new Error(`ts-lean/tsir: ${v.k} is no leaf`)
   }
+}
+
+function* allJson(parts: readonly TslValue[]): Walk<unknown[]> {
+  const out: unknown[] = []
+  for (const part of parts) out.push(isLeaf(part) ? leafJson(part) : yield* deeper(jsonOf(part)))
+  return out
+}
+
+function* jsonOf(v: TslValue): Walk<unknown> {
+  // One function less to enter for most parts of a value.
+  const flat = leafParts(v)
+  switch (v.k) {
+    case "arr": return { arr: flat ? v.items.map(leafJson) : yield* allJson(v.items) }
+    case "rec": {
+      const own = v.fields.map(([, x]) => x)
+      const parts = flat ? own.map(leafJson) : yield* allJson(own)
+      return { rec: v.fields.map(([k], i) => [hasLoneSurrogate(k) ? { utf16: utf16Units(k) } : k, parts[i]]) }
+    }
+    case "map": {
+      const parts = yield* allJson(v.entries.flat())
+      return { map: v.entries.map((_, i) => [parts[2 * i], parts[2 * i + 1]]) }
+    }
+    case "set": return { set: flat ? v.values.map(leafJson) : yield* allJson(v.values) }
+    case "variant": return { variant: [v.tag, yield* deeper(jsonOf(v.value))] }
+    case "ref": return { ref: v.slot }
+    case "shared": return { shared: { slots: yield* allJson(v.slots), root: yield* deeper(jsonOf(v.root)) } }
+    default: return leafJson(v)
+  }
+}
+
+/** What an exhausted stack says. */
+export const STACK_LIMIT = "Maximum call stack size exceeded"
+export const isStackLimit = (failure: unknown): failure is RangeError => failure instanceof RangeError && failure.message === STACK_LIMIT
+
+/** `JSON.stringify(data)` for plain data of any depth: that of Node 22 ends in a stack overflow at some 1,400 records, each in the one before
+ * (T-P6-598). `data` is no cycle, holds no `toJSON`, and is itself no `undefined`. */
+export function jsonText(data: unknown): string {
+  try {
+    return JSON.stringify(data)
+  } catch (failure) {
+    if (!isStackLimit(failure)) throw failure
+  }
+  const piece = (x: unknown): string | object => (typeof x === "object" && x !== null ? x : (JSON.stringify(x) ?? "null"))
+  return textOf(data as object, (part) => [
+    ...(Array.isArray(part)
+      ? listed("[", (part as readonly unknown[]).map((x) => [piece(x)]), "]", ",")
+      : listed("{", Object.entries(part).filter(([, x]) => x !== undefined).map(([k, x]) => [`${JSON.stringify(k)}:`, piece(x)]), "}", ",")),
+  ])
 }
 
 /** Whether `raw` is a canonical tsl-value: it decodes strictly and
@@ -320,7 +420,7 @@ export function toJson(v: TslValue): unknown {
  * not canonical, and neither is a plain string with a lone surrogate). */
 export function isCanonical(raw: unknown): boolean {
   try {
-    return JSON.stringify(toJson(fromJson(raw))) === JSON.stringify(raw)
+    return jsonText(toJson(fromJson(raw))) === jsonText(raw)
   } catch (e) {
     if (e instanceof TslValueError) return false
     throw e
@@ -521,9 +621,9 @@ const notPlain = (x: object): string => {
 }
 
 /** The first mismatch `f` finds in `xs`. */
-function firstMismatch<T>(xs: readonly T[], f: (x: T, i: number) => Mismatch | null): Mismatch | null {
+function* firstMismatch<T>(xs: readonly T[], f: (x: T, i: number) => Walk<Mismatch | null>): Walk<Mismatch | null> {
   for (let i = 0; i < xs.length; i += 1) {
-    const bad = f(xs[i]!, i)
+    const bad = yield* deeper(f(xs[i]!, i))
     if (bad !== null) return bad
   }
   return null
@@ -849,7 +949,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
     return key
   }
 
-  const encodeUntypedAt = (x: unknown, path: string, stack: ReadonlySet<object>): TslValue => {
+  /** `above`: the objects that `x` is in. */
+  const encodeUntypedAt = function* (x: unknown, path: string, above: Set<object>): Walk<TslValue> {
     if (x === undefined) return { k: "undef" }
     if (typeof x === "number") return encodeNumber(x)
     if (typeof x === "string") return { k: "str", value: x }
@@ -858,32 +959,56 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (typeof x === "bigint") return fail(FORM_REFUSALS.bigint, path)
     if (typeof x === "function") return fail(FORM_REFUSALS.fn, path)
     if (typeof x !== "object") return fail(`a ${typeof x} is outside the model`, path)
-    if (stack.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
-    const inner = new Set(stack).add(x)
-    if (Array.isArray(x)) return { k: "arr", items: x.map((e, i) => encodeUntypedAt(e, `${path}[${i}]`, inner)) }
-    if (x instanceof Map) {
-      return { k: "map", entries: [...x].map(([k, v], i) => [encodeUntypedAt(k, `${path}[${i}].key`, inner), encodeUntypedAt(v, `${path}[${i}].value`, inner)] as const) }
+    if (above.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
+    above.add(x)
+    const at = (part: unknown, where: string): Walk<TslValue> => deeper(encodeUntypedAt(part, `${path}${where}`, above))
+    let out: TslValue
+    if (Array.isArray(x)) {
+      const items: TslValue[] = []
+      for (let i = 0; i < x.length; i += 1) items.push(yield* at(x[i], `[${i}]`))
+      out = { k: "arr", items }
+    } else if (x instanceof Map) {
+      const entries: (readonly [TslValue, TslValue])[] = []
+      for (const [k, v] of x) entries.push([yield* at(k, `[${entries.length}].key`), yield* at(v, `[${entries.length}].value`)])
+      out = { k: "map", entries }
+    } else if (x instanceof Set) {
+      const values: TslValue[] = []
+      for (const e of x) values.push(yield* at(e, `[${values.length}]`))
+      out = { k: "set", values }
+    } else {
+      const fields: (readonly [string, TslValue])[] = []
+      for (const [k, v] of Object.entries(x)) fields.push([k, yield* at(v, `.${k}`)])
+      out = { k: "rec", fields }
     }
-    if (x instanceof Set) return { k: "set", values: [...x].map((e, i) => encodeUntypedAt(e, `${path}[${i}]`, inner)) }
-    return { k: "rec", fields: Object.entries(x).map(([k, v]) => [k, encodeUntypedAt(v, `${path}.${k}`, inner)] as const) }
+    above.delete(x)
+    return out
   }
 
   /** A value typed `unknown` (T-P6-412), as `TsLean.Unknown` holds it: a primitive, `null`, an array, or a plain object with its own
    * enumerable string keys in [[OwnPropertyKeys]] order. Anything else (a function, a symbol, a bigint, a `Date`, a `Map`, a class
    * instance, an object without a prototype, of which `"toString" in x` is false) is refused by name. An object that is there twice is written twice: the carrier has no identity. */
-  const encodeUnknownAt = (x: unknown, path: string, stack: ReadonlySet<object>): TslValue => {
+  const encodeUnknownAt = function* (x: unknown, path: string, above: Set<object>): Walk<TslValue> {
     if (x === undefined) return { k: "undef" }
     if (x === null) return { k: "null" }
     if (typeof x === "number") return encodeNumber(x)
     if (typeof x === "string") return { k: "str", value: x }
     if (typeof x === "boolean") return { k: "bool", value: x }
     if (typeof x !== "object") return fail(FORM_REFUSALS.other(`a ${typeof x}`), path)
-    if (stack.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
-    const inner = new Set(stack).add(x)
-    if (Array.isArray(x)) return { k: "arr", items: Array.from(x, (e, i) => encodeUnknownAt(e, `${path}[${i}]`, inner)) }
-    if (Object.getPrototypeOf(x) !== Object.prototype) return fail(FORM_REFUSALS.other(notPlain(x)), path)
-    const o = x as Record<string, unknown>
-    return { k: "map", entries: Object.keys(o).map((k, i) => [{ k: "str", value: k }, encodeUnknownAt(o[k], `${path}[${i}].value`, inner)] as const) }
+    if (above.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
+    above.add(x)
+    let out: TslValue
+    if (Array.isArray(x)) {
+      const items: TslValue[] = []
+      for (let i = 0; i < x.length; i += 1) items.push(yield* deeper(encodeUnknownAt(x[i], `${path}[${i}]`, above)))
+      out = { k: "arr", items }
+    } else {
+      if (Object.getPrototypeOf(x) !== Object.prototype) return fail(FORM_REFUSALS.other(notPlain(x)), path)
+      const entries: (readonly [TslValue, TslValue])[] = []
+      for (const k of Object.keys(x)) entries.push([{ k: "str", value: k }, yield* deeper(encodeUnknownAt((x as Record<string, unknown>)[k], `${path}[${entries.length}].value`, above))])
+      out = { k: "map", entries }
+    }
+    above.delete(x)
+    return out
   }
 
   /** `x` has each of `tags`. The encoding holds none of them, so nothing later can tell that the value had another, or none (T-P6-352). */
@@ -897,7 +1022,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
   /** What the record of a variant of `union` leaves out beside the tag that told the variant. */
   const tagsBeside = (record: Extract<TsirTypeDecl, { readonly k: "record" }>, union: { readonly tagField: string }): readonly VariantTag[] => tagsLeftOut(record, types).filter((tag) => tag.field !== union.tagField)
 
-  const encodeRecordAt = (x: unknown, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): TslValue => {
+  const encodeRecordAt = function* (x: unknown, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): Walk<TslValue> {
     const info = recordForm(decl.id)
     if ("refused" in info) return fail(FORM_REFUSALS.noCodec(decl.name, info.refused), path)
     if (x === null || typeof x !== "object" || Array.isArray(x)) return fail(`expected a ${decl.name} record, got ${describeJs(x)}`, path)
@@ -908,12 +1033,15 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (!f.optional) return fail(`record ${decl.name} is missing required field ${f.name}`, path)
         continue // an absent optional field stays absent — undefined ≠ missing (§2)
       }
-      pairs.push([f.name, encodeAtPath(o[f.name], fieldValueType(f), `${path}.${f.name}`, EMPTY_TYPES)])
+      const ty = fieldValueType(f)
+      const at = `${path}.${f.name}`
+      pairs.push([f.name, isLeafType(ty) ? encodeLeaf(o[f.name], ty, at) : yield* deeper(encodeAtPath(o[f.name], ty, at, EMPTY_TYPES))])
     }
     return { k: "rec", fields: pairs }
   }
 
-  const encodeAtPath = (x: unknown, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): TslValue => {
+  /** `x` at a type that holds no other. */
+  const encodeLeaf = (x: unknown, ty: LeafType, path: string): TslValue => {
     switch (ty.k) {
       case "num":
         if (typeof x !== "number") return fail(`expected a number, got ${describeJs(x)}`, path)
@@ -937,14 +1065,24 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "lit":
         if (x !== ty.value) return fail(`expected the literal ${JSON.stringify(ty.value)}, got ${describeJs(x)}`, path)
         return typeof ty.value === "string" ? { k: "str", value: ty.value } : typeof ty.value === "number" ? encodeNumber(x as number) : { k: "bool", value: ty.value }
+    }
+  }
+
+  const encodeAtPath = function* (x: unknown, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): Walk<TslValue> {
+    switch (ty.k) {
+      default: return encodeLeaf(x, ty, path)
       case "array": {
         if (!Array.isArray(x)) return fail(`expected an array, got ${describeJs(x)}`, path)
-        return { k: "arr", items: Array.from(x, (e, i) => encodeAtPath(e, ty.elem, `${path}[${i}]`, EMPTY_TYPES)) }
+        const items: TslValue[] = []
+        for (let i = 0; i < x.length; i += 1) items.push(isLeafType(ty.elem) ? encodeLeaf(x[i], ty.elem, `${path}[${i}]`) : yield* deeper(encodeAtPath(x[i], ty.elem, `${path}[${i}]`, EMPTY_TYPES)))
+        return { k: "arr", items }
       }
       case "tuple": {
         if (!Array.isArray(x)) return fail(`expected a tuple, got ${describeJs(x)}`, path)
         if (x.length !== ty.elems.length) return fail(`expected a tuple of ${ty.elems.length}, got ${x.length} elements`, path)
-        return { k: "arr", items: ty.elems.map((t, i) => encodeAtPath(x[i], t, `${path}[${i}]`, EMPTY_TYPES)) }
+        const items: TslValue[] = []
+        for (const t of ty.elems) items.push(isLeafType(t) ? encodeLeaf(x[items.length], t, `${path}[${items.length}]`) : yield* deeper(encodeAtPath(x[items.length], t, `${path}[${items.length}]`, EMPTY_TYPES)))
+        return { k: "arr", items }
       }
       case "option": {
         if (ty.none === "null") return fail(FORM_REFUSALS.option(ty.none), path)
@@ -952,7 +1090,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (x === null && ty.none === "both") return { k: "null" }
         // `option` consumes no component: meeting the same option again is an alias cycle.
         if (opts.has(ty)) return fail(FORM_REFUSALS.aliasRecursion("<option cycle>"), path)
-        return encodeAtPath(x, ty.some, path, new Set(opts).add(ty))
+        return yield* deeper(encodeAtPath(x, ty.some, path, new Set(opts).add(ty)))
       }
       case "map": {
         if (ty.plain === true) {
@@ -962,14 +1100,14 @@ export function valueCodec(types: TypeTable): ValueCodec {
           if (!isOrdinaryObjectValue(x)) return fail(`expected a plain object, got ${describeJs(x)}`, path)
           const kf = keyFormOf(ty.key)
           const o = x as Record<string, unknown>
-          return { k: "map", entries: Object.keys(o).map((k, i) => [keyAt(k, kf, `${path}[${i}].key`), encodeAtPath(o[k], ty.value, `${path}[${i}].value`, EMPTY_TYPES)] as const) }
+          const entries: (readonly [TslValue, TslValue])[] = []
+          for (const k of Object.keys(o)) entries.push([keyAt(k, kf, `${path}[${entries.length}].key`), isLeafType(ty.value) ? encodeLeaf(o[k], ty.value, `${path}[${entries.length}].value`) : yield* deeper(encodeAtPath(o[k], ty.value, `${path}[${entries.length}].value`, EMPTY_TYPES))])
+          return { k: "map", entries }
         }
         if (!(x instanceof Map)) return fail(`expected a Map, got ${describeJs(x)}`, path)
         const kf = keyFormOf(ty.key)
-        const entries = [...x].map(([k, v], i) => [
-          keyAt(k, kf, `${path}[${i}].key`),
-          encodeAtPath(v, ty.value, `${path}[${i}].value`, EMPTY_TYPES),
-        ] as const)
+        const entries: (readonly [TslValue, TslValue])[] = []
+        for (const [k, v] of x) entries.push([keyAt(k, kf, `${path}[${entries.length}].key`), isLeafType(ty.value) ? encodeLeaf(v, ty.value, `${path}[${entries.length}].value`) : yield* deeper(encodeAtPath(v, ty.value, `${path}[${entries.length}].value`, EMPTY_TYPES))])
         const dup = duplicateKey(entries.map(([k]) => k))
         if (dup !== undefined) return fail("duplicate map key (SameValueZero)", `${path}[${dup}].key`)
         return { k: "map", entries }
@@ -982,18 +1120,18 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (dup !== undefined) return fail("duplicate set key (SameValueZero)", `${path}[${dup}]`)
         return { k: "set", values }
       }
-      case "lib": case "opaque": return isUnknownType(ty) ? encodeUnknownAt(x, path, new Set()) : encodeUntypedAt(x, path, new Set())
+      case "lib": case "opaque": return yield* deeper(isUnknownType(ty) ? encodeUnknownAt(x, path, new Set()) : encodeUntypedAt(x, path, new Set()))
       case "ref": {
         const r = types.resolve(ty)
         if (r.k === "unresolved") return fail(unresolvedText(r), path)
-        if (r.k === "type") return encodeAtPath(x, r.ty, path, opts)
+        if (r.k === "type") return yield* deeper(encodeAtPath(x, r.ty, path, opts))
         const decl = r.decl
         switch (decl.k) {
           case "enum":
             if (typeof x !== "string" || !decl.members.includes(x)) return fail(`expected a member of ${decl.name}, got ${typeof x === "string" ? JSON.stringify(x) : describeJs(x)}`, path)
             return { k: "str", value: x }
           case "record": {
-            const value = encodeRecordAt(x, decl, path)
+            const value = yield* deeper(encodeRecordAt(x, decl, path))
             checkLeftOut(x as Record<string, unknown>, decl, tagsLeftOut(decl, types), path)
             return value
           }
@@ -1002,7 +1140,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
             if ("refused" in formed) return fail(formed.refused, path)
             const member = memberOf(decl, jsKind(x))
             if (member === undefined) return fail(`expected a ${decl.members.map(memberTag).join(" or ")} (${decl.name}), got ${describeJs(x)}`, path)
-            return encodeAtPath(x, member, path, EMPTY_TYPES)
+            return yield* deeper(encodeAtPath(x, member, path, EMPTY_TYPES))
           }
           case "union": {
             const info = unionForm(decl.id)
@@ -1015,7 +1153,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
             const variant = decl.variants.find((v) => v.tag === tag)
             const record = variant === undefined ? undefined : variantRecord(variant.record)
             if (variant === undefined || record === undefined) return fail(`unknown tag ${JSON.stringify(tag)} of union ${decl.name}`, `${path}.${decl.tagField}`)
-            const value = encodeRecordAt(x, record, path)
+            const value = yield* deeper(encodeRecordAt(x, record, path))
             checkLeftOut(x as Record<string, unknown>, record, tagsBeside(record, decl), path)
             return { k: "variant", tag: variantName(variant.tag), value }
           }
@@ -1029,7 +1167,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
   const mm = (path: string, reason: string): Mismatch => ({ path, reason })
   const show = (v: TslValue): string => v.k
 
-  const checkRecord = (v: TslValue, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): Mismatch | null => {
+  const checkRecord = function* (v: TslValue, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): Walk<Mismatch | null> {
     const info = recordForm(decl.id)
     if ("refused" in info) return mm(path, FORM_REFUSALS.noCodec(decl.name, info.refused))
     if (v.k !== "rec") return mm(path, `expected a ${decl.name} record, got ${show(v)}`)
@@ -1045,7 +1183,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         continue
       }
       if (f.optional && hit[1].k === "undef") continue
-      const bad = check(hit[1], f.type, `${path}.${f.name}`, EMPTY_TYPES)
+      const bad = isLeafType(f.type) ? checkLeaf(hit[1], f.type, `${path}.${f.name}`) : yield* deeper(check(hit[1], f.type, `${path}.${f.name}`, EMPTY_TYPES))
       if (bad !== null) return bad
     }
     return null
@@ -1084,13 +1222,14 @@ export function valueCodec(types: TypeTable): ValueCodec {
   }
 
   /** `decUnknown` (Oracle.lean), T-P6-412. */
-  const checkUnknown = (v: TslValue, path: string): Mismatch | null => {
-    if (v.k === "arr") return firstMismatch(v.items, (x, i) => checkUnknown(x, `${path}[${i}]`))
-    if (v.k === "map") return checkOwnKeys(v.entries, { k: "str" }, path) ?? firstMismatch(v.entries, ([, x], i) => checkUnknown(x, `${path}[${i}].value`))
+  const checkUnknown = function* (v: TslValue, path: string): Walk<Mismatch | null> {
+    if (v.k === "arr") return yield* firstMismatch(v.items, (x, i) => checkUnknown(x, `${path}[${i}]`))
+    if (v.k === "map") return checkOwnKeys(v.entries, { k: "str" }, path) ?? (yield* firstMismatch(v.entries, ([, x], i) => checkUnknown(x, `${path}[${i}].value`)))
     return v.k === "undef" || v.k === "null" || isPrimitiveKey(v) ? null : mm(path, `expected a value typed \`unknown\`, got ${show(v)}`)
   }
 
-  const check = (v: TslValue, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): Mismatch | null => {
+  /** {@link check} at a type that holds no other. */
+  const checkLeaf = (v: TslValue, ty: LeafType, path: string): Mismatch | null => {
     switch (ty.k) {
       case "num": return isNumberValue(v) ? null : mm(path, `expected a number encoding, got ${show(v)}`)
       case "str": return v.k === "str" ? null : mm(path, `expected a string, got ${show(v)}`)
@@ -1099,15 +1238,21 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "null": return mm(path, FORM_REFUSALS.null)
       case "bigint": return mm(path, FORM_REFUSALS.bigint)
       case "fn": return mm(path, FORM_REFUSALS.fn)
-      case "lib": case "opaque": return isUnknownType(ty) ? checkUnknown(v, path) : null // decRaw
       case "lit":
         if (typeof ty.value === "string") return v.k === "str" && v.value === ty.value ? null : mm(path, `expected the literal ${JSON.stringify(ty.value)}, got ${show(v)}`)
         if (typeof ty.value === "number") return numberMatches(v, ty.value) ? null : mm(path, `expected the number literal ${ty.value}, got ${show(v)}`)
         return v.k === "bool" && v.value === ty.value ? null : mm(path, `expected the literal ${ty.value}, got ${show(v)}`)
+    }
+  }
+
+  const check = function* (v: TslValue, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): Walk<Mismatch | null> {
+    switch (ty.k) {
+      case "lib": case "opaque": return isUnknownType(ty) ? yield* deeper(checkUnknown(v, path)) : null // decRaw
+      default: return checkLeaf(v, ty, path)
       case "array": {
         if (v.k !== "arr") return mm(path, `expected an array, got ${show(v)}`)
         for (let i = 0; i < v.items.length; i += 1) {
-          const bad = check(v.items[i]!, ty.elem, `${path}[${i}]`, EMPTY_TYPES)
+          const bad = isLeafType(ty.elem) ? checkLeaf(v.items[i]!, ty.elem, `${path}[${i}]`) : yield* deeper(check(v.items[i]!, ty.elem, `${path}[${i}]`, EMPTY_TYPES))
           if (bad !== null) return bad
         }
         return null
@@ -1116,7 +1261,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (v.k !== "arr") return mm(path, `expected a tuple of ${ty.elems.length}, got ${show(v)}`)
         if (v.items.length !== ty.elems.length) return mm(path, `expected a tuple of ${ty.elems.length}, got ${v.items.length} elements`)
         for (let i = 0; i < ty.elems.length; i += 1) {
-          const bad = check(v.items[i]!, ty.elems[i]!, `${path}[${i}]`, EMPTY_TYPES)
+          const elem = ty.elems[i]!
+          const bad = isLeafType(elem) ? checkLeaf(v.items[i]!, elem, `${path}[${i}]`) : yield* deeper(check(v.items[i]!, elem, `${path}[${i}]`, EMPTY_TYPES))
           if (bad !== null) return bad
         }
         return null
@@ -1126,13 +1272,13 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (v.k === "undef") return null
         if (v.k === "null" && ty.none === "both") return null
         if (opts.has(ty)) return mm(path, FORM_REFUSALS.aliasRecursion("<option cycle>"))
-        return check(v, ty.some, path, new Set(opts).add(ty))
+        return yield* deeper(check(v, ty.some, path, new Set(opts).add(ty)))
       case "map": {
         if (v.k !== "map") return mm(path, `expected a ${ty.plain === true ? "plain object" : "Map"}, got ${show(v)}`)
         const badKey = ty.plain === true ? checkOwnKeys(v.entries, keyFormOf(ty.key), path) : checkKeys(v.entries.map(([k]) => k), keyFormOf(ty.key), path)
         if (badKey !== null) return badKey
         for (let i = 0; i < v.entries.length; i += 1) {
-          const bad = check(v.entries[i]![1], ty.value, `${path}[${i}].value`, EMPTY_TYPES)
+          const bad = isLeafType(ty.value) ? checkLeaf(v.entries[i]![1], ty.value, `${path}[${i}].value`) : yield* deeper(check(v.entries[i]![1], ty.value, `${path}[${i}].value`, EMPTY_TYPES))
           if (bad !== null) return bad
         }
         return null
@@ -1142,16 +1288,16 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "ref": {
         const r = types.resolve(ty)
         if (r.k === "unresolved") return mm(path, unresolvedText(r))
-        if (r.k === "type") return check(v, r.ty, path, opts)
+        if (r.k === "type") return yield* deeper(check(v, r.ty, path, opts))
         const decl = r.decl
         switch (decl.k) {
           case "enum": return v.k === "str" && decl.members.includes(v.value) ? null : mm(path, `expected a member of ${decl.name}, got ${show(v)}`)
-          case "record": return checkRecord(v, decl, path)
+          case "record": return yield* deeper(checkRecord(v, decl, path))
           case "typeofUnion": {
             const formed = form(ty)
             if ("refused" in formed) return mm(path, formed.refused)
             const member = memberOf(decl, valueKind(v))
-            return member === undefined ? mm(path, `expected a ${decl.members.map(memberTag).join(" or ")} (${decl.name}), got ${show(v)}`) : check(v, member, path, EMPTY_TYPES)
+            return member === undefined ? mm(path, `expected a ${decl.members.map(memberTag).join(" or ")} (${decl.name}), got ${show(v)}`) : yield* deeper(check(v, member, path, EMPTY_TYPES))
           }
           case "union": {
             const info = unionForm(decl.id)
@@ -1160,7 +1306,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
             const variant = decl.variants.find((c) => variantName(c.tag) === v.tag)
             const record = variant === undefined ? undefined : variantRecord(variant.record)
             if (record === undefined) return mm(path, `unknown tag ${JSON.stringify(v.tag)} of union ${decl.name}`)
-            return checkRecord(v.value, record, path)
+            return yield* deeper(checkRecord(v.value, record, path))
           }
         }
       }
@@ -1178,77 +1324,105 @@ export function valueCodec(types: TypeTable): ValueCodec {
         throw e
       }
     }
-    return check(root, ty, "$", EMPTY_TYPES) ?? { root }
+    return walked(check(root, ty, "$", EMPTY_TYPES)) ?? { root }
   }
 
   /* ---------------- decode ---------------- */
 
-  const decodeUntypedValue = (v: TslValue): unknown => {
+  /** What `read` answers for each of `xs`. */
+  const each = function* <T>(xs: readonly T[], read: (x: T, i: number) => Walk<unknown>): Walk<unknown[]> {
+    const out: unknown[] = []
+    for (const x of xs) out.push(yield* deeper(read(x, out.length)))
+    return out
+  }
+
+  const decodeUntypedValue = function* (v: TslValue): Walk<unknown> {
     switch (v.k) {
       case "int": case "negZero": case "frac": case "nan": case "posInf": case "negInf": return decodeNumber(v)
       case "bool": case "str": return v.value
       case "undef": return undefined
       case "null": return null
-      case "arr": return v.items.map(decodeUntypedValue)
-      case "rec": return Object.fromEntries(v.fields.map(([k, x]) => [k, decodeUntypedValue(x)]))
-      case "map": return new Map(v.entries.map(([k, x]) => [decodeUntypedValue(k), decodeUntypedValue(x)]))
-      case "set": return new Set(v.values.map(decodeUntypedValue))
-      case "variant": return { tag: v.tag, value: decodeUntypedValue(v.value) }
+      case "arr": return yield* each(v.items, decodeUntypedValue)
+      case "rec": {
+        const parts = yield* each(v.fields, ([, x]) => decodeUntypedValue(x))
+        return Object.fromEntries(v.fields.map(([k], i) => [k, parts[i]]))
+      }
+      case "map": {
+        const parts = yield* each(v.entries.flat(), decodeUntypedValue)
+        return new Map(v.entries.map((_, i) => [parts[2 * i], parts[2 * i + 1]]))
+      }
+      case "set": return new Set(yield* each(v.values, decodeUntypedValue))
+      case "variant": return { tag: v.tag, value: yield* deeper(decodeUntypedValue(v.value)) }
       case "ref": throw new TslValueError("{ref} outside a {shared} envelope", "$")
-      case "shared": return decodeUntypedValue(resolveShared(v))
+      case "shared": return yield* deeper(decodeUntypedValue(resolveShared(v)))
     }
   }
 
   /** `v` is a value typed `unknown` (`checkUnknown` passed): every object and array is a fresh one, an own key is an own data property
    * (`__proto__` included, never the prototype). */
-  const decodeUnknown = (v: TslValue): unknown =>
-    v.k === "map" ? Object.fromEntries(v.entries.map(([k, x]) => [(k as { value: string }).value, decodeUnknown(x)])) : v.k === "arr" ? v.items.map(decodeUnknown) : decodeUntypedValue(v)
+  const decodeUnknown = function* (v: TslValue): Walk<unknown> {
+    if (v.k === "arr") return yield* each(v.items, decodeUnknown)
+    if (v.k !== "map") return yield* deeper(decodeUntypedValue(v))
+    const parts = yield* each(v.entries, ([, x]) => decodeUnknown(x))
+    return Object.fromEntries(v.entries.map(([k], i) => [(k as { value: string }).value, parts[i]]))
+  }
 
-  const decodeRecord = (v: TslValue, decl: Extract<TsirTypeDecl, { k: "record" }>): Record<string, unknown> => {
+  const decodeRecord = function* (v: TslValue, decl: Extract<TsirTypeDecl, { k: "record" }>): Walk<Record<string, unknown>> {
     const out: Record<string, unknown> = {}
     if (v.k !== "rec") return out
     for (const f of decl.fields) {
       const hit = v.fields.find(([n]) => n === f.name)
-      if (hit !== undefined) out[f.name] = decodeChecked(hit[1], fieldValueType(f))
+      if (hit === undefined) continue
+      const ty = fieldValueType(f)
+      out[f.name] = isLeafType(ty) ? decodeLeaf(hit[1], ty) : yield* deeper(decodeChecked(hit[1], ty))
     }
     return out
   }
 
-  /** `v` is known to inhabit `ty` (`check` passed). */
-  const decodeChecked = (v: TslValue, ty: TsirType): unknown => {
+  /** {@link decodeChecked} at a type that holds no other. */
+  const decodeLeaf = (v: TslValue, ty: LeafType): unknown => {
     switch (ty.k) {
       case "num": case "lit":
         return isNumberValue(v) ? decodeNumber(v) : (v as { value?: unknown }).value
       case "str": case "bool": return (v as { value: unknown }).value
       case "undef": case "void": return undefined
+      case "null": case "bigint": case "fn": throw new TslValueError("unreachable: a refused type cannot be inhabited", "$")
+    }
+  }
+
+  /** `v` is known to inhabit `ty` (`check` passed). */
+  const decodeChecked = function* (v: TslValue, ty: TsirType): Walk<unknown> {
+    switch (ty.k) {
       case "array": case "tuple": {
         const items = (v as Extract<TslValue, { k: "arr" }>).items
-        return items.map((x, i) => decodeChecked(x, ty.k === "array" ? ty.elem : ty.elems[i]!))
+        return yield* each(items, (x, i) => decodeChecked(x, ty.k === "array" ? ty.elem : ty.elems[i]!))
       }
-      case "option": return v.k === "undef" ? undefined : v.k === "null" ? null : decodeChecked(v, ty.some)
+      case "option": return v.k === "undef" ? undefined : v.k === "null" ? null : yield* deeper(decodeChecked(v, ty.some))
       // A `map` marked `plain` (`Record<string, V>`, T-P2-158) is decoded as a plain object built by `Object.fromEntries`
       // (each key an own data property, `__proto__` included, never the prototype); any other `map` as a JS `Map`.
       case "map": {
-        const entries = (v as Extract<TslValue, { k: "map" }>).entries.map(([k, x]) => [decodePrimitive(k), decodeChecked(x, ty.value)] as const)
+        const own = (v as Extract<TslValue, { k: "map" }>).entries
+        const parts = yield* each(own, ([, x]) => decodeChecked(x, ty.value))
+        const entries = own.map(([k], i) => [decodePrimitive(k), parts[i]] as const)
         return ty.plain === true ? Object.fromEntries(entries) : new Map(entries)
       }
       case "set": return new Set((v as Extract<TslValue, { k: "set" }>).values.map(decodePrimitive))
-      case "lib": case "opaque": return isUnknownType(ty) ? decodeUnknown(v) : decodeUntypedValue(v)
-      case "null": case "bigint": case "fn": throw new TslValueError("unreachable: a refused type cannot be inhabited", "$")
+      case "lib": case "opaque": return yield* deeper(isUnknownType(ty) ? decodeUnknown(v) : decodeUntypedValue(v))
+      default: return decodeLeaf(v, ty)
       case "ref": {
         const r = types.resolve(ty)
-        if (r.k === "type") return decodeChecked(v, r.ty)
+        if (r.k === "type") return yield* deeper(decodeChecked(v, r.ty))
         if (r.k === "unresolved") throw new TslValueError(unresolvedText(r), "$")
         const decl = r.decl
         switch (decl.k) {
           case "enum": return (v as { value: unknown }).value
-          case "record": return withTags(decodeRecord(v, decl), tagsLeftOut(decl, types))
-          case "typeofUnion": return decodeChecked(v, memberOf(decl, valueKind(v))!)
+          case "record": return withTags(yield* deeper(decodeRecord(v, decl)), tagsLeftOut(decl, types))
+          case "typeofUnion": return yield* deeper(decodeChecked(v, memberOf(decl, valueKind(v))!))
           case "union": {
             const variant = v as Extract<TslValue, { k: "variant" }>
             const own = decl.variants.find((c) => variantName(c.tag) === variant.tag)!
             const record = variantRecord(own.record)!
-            return withTags(decodeRecord(variant.value, record), [{ field: decl.tagField, tag: own.tag }, ...tagsBeside(record, decl)])
+            return withTags(yield* deeper(decodeRecord(variant.value, record)), [{ field: decl.tagField, tag: own.tag }, ...tagsBeside(record, decl)])
           }
         }
       }
@@ -1259,7 +1433,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
 
   /** Where `encodeAt` lists the `void` places that hold a value; `undefined`: such a value has no encoding. */
   let dropping: string[] | undefined
-  const encode = (x: unknown, ty: TsirType): TslValue => encodeAtPath(x, ty, "$", EMPTY_TYPES)
+  const encode = (x: unknown, ty: TsirType): TslValue => walked(encodeAtPath(x, ty, "$", EMPTY_TYPES))
 
   return {
     types,
@@ -1278,11 +1452,11 @@ export function valueCodec(types: TypeTable): ValueCodec {
         dropping = undefined
       }
     },
-    encodeUntyped: (x) => encodeUntypedAt(x, "$", new Set()),
+    encodeUntyped: (x) => walked(encodeUntypedAt(x, "$", new Set())),
     decode(v, ty) {
       const out = checked(v, ty)
       if ("path" in out) throw new TslValueError(out.reason, out.path)
-      return decodeChecked(out.root, ty)
+      return walked(decodeChecked(out.root, ty))
     },
     inhabits(v, ty) {
       const out = checked(v, ty)

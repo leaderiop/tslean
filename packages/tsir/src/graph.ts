@@ -187,3 +187,29 @@ export function walked<T>(walk: Walk<T>): T {
   if (failure !== undefined) throw failure.error
   return answer as T
 }
+
+/** The text of `root`, whatever its depth: `spell` answers what a part is written as, its own texts and the parts between them, in order. */
+export function textOf<P extends object>(root: P, spell: (part: P) => readonly (string | P)[]): string {
+  const out: string[] = []
+  const left: (string | P)[] = [root]
+  for (let next = left.pop(); next !== undefined; next = left.pop()) {
+    if (typeof next === "string") out.push(next)
+    else {
+      const pieces = spell(next)
+      for (let i = pieces.length - 1; i >= 0; i -= 1) left.push(pieces[i]!)
+    }
+  }
+  return out.join("")
+}
+
+/** `open`, the `parts` of a list with a comma between them, and `close`. */
+export function* listed<P>(open: string, parts: Iterable<readonly (string | P)[]>, close: string, comma: string): Iterable<string | P> {
+  yield open
+  let first = true
+  for (const part of parts) {
+    if (!first) yield comma
+    first = false
+    yield* part
+  }
+  yield close
+}

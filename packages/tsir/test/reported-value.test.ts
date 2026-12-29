@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
 import { REPORTED_CHARS, cutText, reportedData, reportedJson, reportedRequest, reportedText, reportedValue, valueText } from "../src/reported-value.ts"
-import { fromJson, isCanonical, resolveShared, toJson, type TslValue } from "../src/value.ts"
+import { fromJson, isCanonical, jsonText, resolveShared, toJson, type TslValue } from "../src/value.ts"
 import { below } from "../../../tests/support/random.ts"
 
 // T-P6-448: a counterexample of `analyze` had each part of its input written out, and nine functions with a parameter of 15 levels ended the
@@ -81,7 +81,7 @@ describe("reportedValue", () => {
     for (let i = 0; i < 2000; i += 1) v = rec(["next", v], ["i", int(i)])
     const json = reportedJson(v, 1e9)
     expect(depthOf(json)).toBeLessThan(60)
-    expect(JSON.stringify(toJson(resolveShared(fromJson(json))))).toBe(JSON.stringify(toJson(v)))
+    expect(jsonText(toJson(resolveShared(fromJson(json))))).toBe(jsonText(toJson(v)))
   })
 
   it("a chain of 100 records is small by its parts, and is not deep in the report either", () => {
