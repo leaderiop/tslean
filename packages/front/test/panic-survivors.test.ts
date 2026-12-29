@@ -346,7 +346,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     shorthandValueSymbol: { cases: [ONE], nothing: none, decides: ONE },
     callSignatures: { cases: [ALL, TWO, ONE], nothing: empty, decides: ONE },
     constructSignatures: { cases: [ALL, TWO, ONE], nothing: empty, decides: ONE },
-    unionParts: { cases: [ALL, LOADS], nothing: empty, decides: ALL },
+    unionParts: { cases: [ALL, LOADS], nothing: empty, decides: LOADS },
     // The adapter itself answers `undefined` after a panic, and that is wide: a list of what is not known. No arguments at all would be narrow.
     typeArguments: { cases: [ALL, ONE], nothing: empty, decides: ONE },
     properties: { cases: [ALL, TWO, ONE], nothing: empty, decides: ONE },
