@@ -91,3 +91,9 @@ Order of the coordinator (2026-12-29), critical-path:
 - **By the author on 49e52256d, not repeated by me:** the four lower-panic files with the three changed-built-in files 1801, 23 guard files 514, the other touched files 922, what `affected-tests.mjs` names beyond them 186, static steps exit 0. The two commits after it change task files and the report digest only; every generator ran, and no golden, corpus file or recording moved.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** the report digest: 254 declarations with proven theorems for 253, by T-P6-635; 956 theorems proven as before. No flakes. Baseline-only: no.
 - **Valid for:** this head with the other five tasks of the stack, and one move in which range-diff shows only "=".
+
+### 2026-12-29T23:35Z · obj-O7 · the open comparison and the open time
+- **Comparison with the commits of the review in it:** 0 of 741 programs changed (outcome, TSIR, Lean), `compare-outputs --package front`, bce65328e to 71ddd7b25, exit 0. After that only the comment on `isShareable` changed.
+- **All of `packages/translate` without the two test files that reach `node:inspector`** (`mutation-convert.test.ts`, `recursive-function-given-to-another.test.ts`) and, as above, without `expression-chain-depth`, once, on 4d5395764, beside other work: it ends in 1,072 s on the clock, 858 s of user time, 6.8 GB of memory at most. 1,445 modules, 33,553 declarations, 6,388 of them extracted, 23,936 refused.
+- **What this says:** the earlier 250 s were of a program with nearly everything refused, so they are no time of the package. Before this task the package had not ended after 4 h 45 min of processor time.
+- **Not known:** what takes the 858 s. No profile was made of this run. `trustedKeys` (T-P6-658) may be a part of it.
