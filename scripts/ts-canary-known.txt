@@ -7,5 +7,6 @@ candidate typescript@7.1.2
 ended tsc 2, goldens 1, tests not run
 missing typescript/unstable/ast
 missing typescript/unstable/ast/scanner
+missing typescript/unstable/fs
 missing typescript/unstable/sync
 goldens Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './unstable/sync' is not defined by "exports"
