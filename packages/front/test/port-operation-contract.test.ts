@@ -32,8 +32,8 @@ const lineOf = (anchor: string, text: string): number => {
   if (start < 0 || index < 0) throw new Error(`no line with ${text} after ${anchor}`)
   return index + 1
 }
-// The other `external` assumptions are the function inputs' (T-P6-91): each port operation call has one as well.
-const isPortContract = (a: Assumption): boolean => a.k === "external" && !/^a:(function-input|unwritten)\./.test(a.id)
+// By the id that a contract has. Other entries are `external` too, and which ones there are is not this test's to know.
+const isPortContract = (a: Assumption): boolean => a.k === "external" && /^a:external\.\d+$/.test(a.id)
 const portContracts = (program: TsirProgram): Assumption[] => program.modules.flatMap((m) => m.assumptions.filter(isPortContract))
 /** The program with its port-contract assumptions replaced by `edit` (dropped when it answers undefined). */
 const withAssumptions = (program: TsirProgram, edit: (a: Assumption) => Assumption | undefined): TsirProgram => ({
