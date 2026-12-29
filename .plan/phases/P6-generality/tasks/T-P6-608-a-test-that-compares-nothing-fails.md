@@ -23,6 +23,11 @@ touches:
   - "packages/translate/test/eq-audit.test.ts"
   - "packages/tsir/test/builtins-catalogue.test.ts"
   - "packages/tsir/test/value.test.ts"
+  - "packages/front/test/recurring-panic-reads.test.ts"
+  - "packages/drt/test/compare.test.ts"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "packages/translate/test/oracle-native.test.ts"
+  - "tests/heavy-guards.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -50,13 +55,13 @@ One more compared too little: "Not/Labeled/Obliged recurse into their own child,
 
 ## Instructions
 1. Each row above is repaired in a commit of its own, or goes where another row does its work.
-2. `expect.requireAssertions` is on in every project. Rows that asserted only on a mismatch state what they found. There is no list of exceptions.
+2. `expect.requireAssertions` is on in every project. Rows that asserted only on a mismatch state what they found. The scenarios are the one exception: their steps ask `node:assert`, which vitest does not count.
 3. The table of `panic-survivors` is held against the queries in `module-init.ts`. T-P6-605 lands after this task (agreed with a506a7f575ffdb1ad).
 
 ## Acceptance criteria
 - [ ] Each repaired row is red on wrong code or wrong data
 - [ ] A report of another form, and a case without an input, turn the rows of `value.test.ts` red
-- [ ] Each project of the resolved configuration requires assertions, and a row says so
+- [ ] Each project of the resolved configuration but `gherkin` requires assertions, and a row says so
 - [ ] Every test file ran once with the option, and the handoff says which did not
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
