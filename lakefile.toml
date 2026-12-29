@@ -1,4 +1,7 @@
 name = "effect-lean"
+# Its compiled files never go into Lake's artifact cache, whoever builds beside it: a cache holds hard links to them, a new link changes
+# the time of their last change, and `ts-lean verify` takes that for a change of the library (T-P6-612).
+enableArtifactCache = false
 
 [[lean_lib]]
 name = "EffectLean"
