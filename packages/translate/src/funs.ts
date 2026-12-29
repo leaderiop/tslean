@@ -20,6 +20,7 @@ import { isNilType, isOptionType } from "./types.ts"
 import { checkConstant } from "./model-run.ts"
 import { rebindStatements } from "./builders.ts"
 import { elaboration, elaborationDepth } from "./elaboration.ts"
+import { COMPUTED_WEIGHT, LITERAL_WEIGHT, listsWeight, literalWeight, overweight } from "./literal-size.ts"
 import { EMITTERS } from "./emitters.ts"
 import { tyOf } from "./emission.ts"
 import { completesNormally, unreachableEnd } from "./block-end.ts"
@@ -90,6 +91,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const own = lean.forDeclaration(source.id as string)
   const large = largeTypeIn(own.source as TsirFunction, program.facts.types)
   if (large !== undefined) refuse("TSL-E500", large)
+  refuseOverweight("TSL-E500", "list literals", listsWeight(source.body), LITERAL_WEIGHT)
   const used = withoutDeadFunctions(own.source as TsirFunction, program)
   // A local that is only asked for what its type decides (`typeof g === "function"`) is not in the text of the test, which a first
   // emission shows; its names are thrown away.
@@ -192,35 +194,10 @@ function tooDeep(block: readonly string[]): string | null {
   return elaboration.enabled && depth > elaboration.budget ? `its \`do\` block nests ${depth} elaboration steps deep, over the budget of ${elaboration.budget} (Lean's \`maxRecDepth\`)` : null
 }
 
-/** The most elements of list literals, one inside the other, a computed constant may hold: an element sits behind those before it in
- * its list, and in the lists around it, and Lean's elaborator recurses along them. 1500 pass and 1600 fail (Lean 4.34.0, T-P6-227). */
-export const LITERAL_DEPTH = 1350
-
-/** The most values the literals of a computed constant may hold, a list or an object counted as {@link CONTAINER_WEIGHT}: Lean's code
- * generator recurses over the values it allocates. Of lists of 1, 2, 4 and 10 numbers it takes 1100, 900, 800 and 500 and not 1200,
- * 1000, 890 and 600, so 5400 is within its reach in each shape measured; this is 0.8 of it. */
-export const LITERAL_WEIGHT = 4400
-export const CONTAINER_WEIGHT = 4
-
-const operands = (e: TsirExpr): readonly TsirExpr[] => exprParts(e).filter((part): part is TsirExpr => !Array.isArray(part))
-
-/** How deep the elements of the list literals of `e` nest ({@link LITERAL_DEPTH}). */
-export function literalDepth(e: TsirExpr): number {
-  return operands(e).reduce((deepest, part, i) => Math.max(deepest, (e.k === "array" ? i + 1 : 0) + literalDepth(part)), 0)
-}
-
-/** What the literals of `e` weigh ({@link LITERAL_WEIGHT}). */
-export function literalWeight(e: TsirExpr): number {
-  return operands(e).reduce((sum, part) => sum + literalWeight(part), e.k === "array" || e.k === "object" ? CONTAINER_WEIGHT : 1)
-}
-
-/** Why the literals of the constant's value `value` are more than Lean takes, or `null`. */
-function tooLarge(value: TsirExpr): string | null {
-  if (!elaboration.enabled) return null
-  const depth = literalDepth(value)
-  if (depth > LITERAL_DEPTH) return `its list literals nest ${depth} elements, over the limit of ${LITERAL_DEPTH}`
-  const weight = literalWeight(value)
-  return weight > LITERAL_WEIGHT ? `its literals weigh ${weight} (${CONTAINER_WEIGHT} for a list or an object, 1 for any other value), over the limit of ${LITERAL_WEIGHT}` : null
+/** Refuses the declaration whose literals weigh `weight`, where Lean does not take more than `most` of them. */
+function refuseOverweight(code: "TSL-E500" | "TSL-E502", holds: string, weight: number, most: number): void {
+  const why = elaboration.enabled ? overweight(weight, most) : null
+  if (why !== null) refuse(code, `has ${holds} too large for Lean to compile: ${why}; give a part of them a constant of its own`)
 }
 
 /** The pure-vs-monadic emission discipline from T-P2-04 carries: a
@@ -470,6 +447,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // Every constant, pure term or not, is read in source order by JavaScript (T-OUT-18): judged here, before the bindings branch.
   const deadZone = deadZoneBlocker(source, program)
   if (deadZone !== null) refuse("TSL-E502", `reads a constant declared after it (temporal dead zone): ${deadZone}`)
+  refuseOverweight("TSL-E502", "an initialiser with literals", listsWeight(value), LITERAL_WEIGHT)
   if (emitted.bindings.length === 0) return { lines: [`def ${name} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented], operations: scope.operations.operations(value) }
   const refusal = (why: string): never => refuse("TSL-E502", `has a fallible initialiser (not a pure term): ${why}`)
   const blocker = evaluationBlocker(source, program)
@@ -487,8 +465,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const block = [...emitted.bindings, `pure ${print(paren(emitted.doc))}`].flatMap((b) => b.split("\n"))
   const deep = tooDeep(block)
   if (deep !== null) refuse("TSL-E502", `has an initialiser too deep for Lean to elaborate: ${deep}; split it into functions or constants`)
-  const large = tooLarge(value)
-  if (large !== null) refuse("TSL-E502", `has an initialiser with literals too large for Lean to compile: ${large}; give a part of them a constant of its own`)
+  refuseOverweight("TSL-E502", "an initialiser with literals", literalWeight(value), COMPUTED_WEIGHT)
   const inner = block.map((l) => `      ${l}`)
   const unproven: UnprovenRead | undefined = verdict.k !== "blocked" ? undefined : {
     reads: verdict.reads,

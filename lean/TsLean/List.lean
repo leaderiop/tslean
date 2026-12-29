@@ -13,10 +13,21 @@ this is the identity on the element order — it exists so the lowered form
 names the JS construct and gives the array model one construction point. -/
 def ofArray (elements : _root_.List α) : _root_.List α := elements
 
+/-- An array literal of many elements, in pieces (T-P6-256). Lean's code generator recurses over the values that one definition
+allocates, and each piece is a function of its own. -/
+def ofPieces : _root_.List (Unit → _root_.List α) → _root_.List α
+  | [] => []
+  | piece :: rest => piece () ++ ofPieces rest
+
 /-- The `Array` form of a lowered array literal converts in order. -/
 def ofArrayData (elements : _root_.Array α) : _root_.List α := elements.toList
 
 @[simp] theorem ofArray_eq (elements : _root_.List α) : ofArray elements = elements := rfl
+
+@[simp] theorem ofPieces_nil : ofPieces ([] : _root_.List (Unit → _root_.List α)) = [] := rfl
+
+@[simp] theorem ofPieces_cons (piece : Unit → _root_.List α) (rest : _root_.List (Unit → _root_.List α)) :
+    ofPieces (piece :: rest) = piece () ++ ofPieces rest := rfl
 
 @[simp] theorem ofArrayData_eq (elements : _root_.Array α) :
     ofArrayData elements = elements.toList := rfl

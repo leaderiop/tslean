@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { CONTAINER_WEIGHT, LITERAL_DEPTH, LITERAL_WEIGHT, literalDepth, literalWeight } from "../src/funs.ts"
+import { COMPUTED_WEIGHT, CONTAINER_WEIGHT, literalWeight } from "../src/literal-size.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import {
   ARGUMENT_COST, ARGUMENT_DEPTH, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, BYTE_COST, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FIELD_DEPTH, FRAME_DEPTH,
@@ -243,16 +243,15 @@ const weighing = (weight: number): string => {
 const chain = (n: number): string => Array.from({ length: n }, (_, i) => i + 1).join(" + ")
 const INPUT = source("within", [
   // The largest literals, a long chain of operations, and a comparator that fails its check on a tie.
-  `export const literal: number = ${listOf(LITERAL_DEPTH)}.reduce((a, b) => a + b, 0)`,
-  `export const literalPairs: number = ${weighing(LITERAL_WEIGHT)}`,
+  `export const literal: number = ${listOf(1600)}.reduce((a, b) => a + b, 0)`,
+  `export const literalPairs: number = ${weighing(COMPUTED_WEIGHT)}`,
   `export const chained: number = ${chain(200)}`,
   "export const ranked: ReadonlyArray<number> = [12, 3, 22, 1, 2].toSorted((a, b) => (a % 10) - (b % 10))",
   'export const byUnits: ReadonlyArray<string> = ["～", "😀", "b", "", "ab", "a"].toSorted()',
   "export const byDigits: ReadonlyArray<number> = [10, 9, -1, 100, 9007199254740991, 0].toSorted()",
 ])
 const REFUSED: string = source("past", [
-  `export const literal: number = ${listOf(LITERAL_DEPTH + 1)}.reduce((a, b) => a + b, 0)`,
-  `export const literalPairs: number = ${weighing(LITERAL_WEIGHT + 1)}`,
+  `export const literalPairs: number = ${weighing(COMPUTED_WEIGHT + 1)}`,
   `export const chained: number = ${chain(210)}`,
   "export const unordered: ReadonlyArray<number> = [1, 2].toSorted((a, b) => a + b)",
   // Lean's own limits, for the control below.
@@ -264,7 +263,6 @@ const REFUSED: string = source("past", [
   // Two constants of half the depth Lean has.
   `export const constantFar: number = trims(${nums(300)}, DEEP_TEXT)`,
   `export const oneKeyFar: number = new Map(${nums(1500)}.map((x) => [text("a"), x] as const)).size + 1`,
-  `export const literalFar: number = ${listOf(1600)}.reduce((a, b) => a + b, 0)`,
 ])
 
 /** The line of `unordered` in the second fixture. */
@@ -311,20 +309,17 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
   it("each form past the budget is refused at the constant", async () => {
     const elaborates = (why: string): string => `TSL-E502: has an initialiser too deep for Lean to elaborate: ${why}`
     const literals = (why: string): string => `TSL-E502: has an initialiser with literals too large for Lean to compile: ${why}; give a part of them a constant of its own`
-    const nests = (n: number): string => literals(`its list literals nest ${n} elements, over the limit of ${LITERAL_DEPTH}`)
     expect(refusals(await extracted("refused"))).toEqual({
       ...Object.fromEntries(FORMS.map((f) => [f.name, `${MODEL}${OVER[f.budget]}`])),
-      literal: nests(LITERAL_DEPTH + 1),
-      literalPairs: literals(`its literals weigh ${LITERAL_WEIGHT + 1} (4 for a list or an object, 1 for any other value), over the limit of ${LITERAL_WEIGHT}`),
+      literalPairs: literals(`they weigh ${COMPUTED_WEIGHT + 1} (4 for a list or an object, 1 for any other value), over the limit of ${COMPUTED_WEIGHT}`),
       chained: elaborates("its `do` block nests 419 elaboration steps deep, over the budget of 400 (Lean's `maxRecDepth`); split it into functions or constants"),
       unordered: `${MODEL}\`toSorted(compare)\` at ${LINE}:49, whose comparator is no consistent order of the elements leaves the verified model: an operation the model does not support`,
       mappedFar: `${MODEL}${OVER.deep}`,
       ...Object.fromEntries(["flippedFar", "maxedFar", "trimmedFar", "slicedFar", "constantFar", "oneKeyFar"].map((name) => [name, `${MODEL}${OVER.deep}`])),
-      literalFar: nests(1600),
     })
   })
 
-  it("control: Lean rejects what is far past the depth and the literal limits when it is emitted unchecked", { timeout: 900000 }, async () => {
+  it("control: Lean rejects what is far past the depth when it is emitted unchecked", { timeout: 900000 }, async () => {
     const mod = await extracted("refused")
     const deep = ["mappedFar", "flippedFar", "maxedFar", "trimmedFar", "slicedFar", "constantFar", "oneKeyFar"]
     const far = [...deep, "unordered"]
@@ -805,13 +800,6 @@ describe("the depth a run counts", () => {
 })
 
 describe("the literals of a computed constant", () => {
-  it("an element nests behind those before it, in the lists around it", () => {
-    expect(literalDepth(lit(1))).toBe(0)
-    expect(literalDepth(L(1, 2, 3))).toBe(3)
-    expect(literalDepth(arrayOf(L(1, 2, 3), lit(1)))).toBe(4)
-    expect(literalDepth(arrayOf(lit(1), L(1, 2, 3)))).toBe(5)
-    expect(literalDepth(add(lit(1), field(L(1, 2), "length")))).toBe(2)
-  })
   it("a list and an object weigh more than another value", () => {
     expect(literalWeight(L(1, 2))).toBe(CONTAINER_WEIGHT + 2)
     expect(literalWeight(objectOf({ a: lit(1), b: L() }))).toBe(2 * CONTAINER_WEIGHT + 1)

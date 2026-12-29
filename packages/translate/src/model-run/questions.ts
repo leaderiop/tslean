@@ -59,6 +59,7 @@ export function questionScope(home: TsirFunction | TsirConst, program: ProgramIn
     matched: new Map(),
     unread: new Set(),
     chosenByStep: new Set(),
+    cutsLists: false,
     clock: null,
     operations: new OperationLog(),
   }

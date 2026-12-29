@@ -3,6 +3,7 @@ import type { TsirExpr } from "@ts-lean/tsir"
 import { arg, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { raw } from "../leandoc.ts"
+import { listTerm, literalWeight } from "../literal-size.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { tupleOf } from "./declared-types.ts"
 import { emitTupleLiteral } from "./tuple.ts"
@@ -12,9 +13,9 @@ export function emitArray(expr: Extract<TsirExpr, { readonly k: "array" }>, ctx:
   if (tupleOf(expr.type, ctx) !== undefined) return emitTupleLiteral(expr, ctx)
   const bindings: string[] = []
   const segments: string[] = []
-  let run: string[] = []
+  let run: { readonly text: string; readonly weight: number }[] = []
   const flush = (): void => {
-    segments.push(`(TsLean.List.ofArray [${run.join(", ")}])`)
+    segments.push(listTerm(run, ctx.cutsLists))
     run = []
   }
   for (const item of expr.items) {
@@ -24,7 +25,7 @@ export function emitArray(expr: Extract<TsirExpr, { readonly k: "array" }>, ctx:
       if (run.length > 0) flush()
       segments.push(arg(e.doc))
     } else {
-      run.push(render(e.doc))
+      run.push({ text: render(e.doc), weight: literalWeight(item.value) })
     }
   }
   // C03.44 (T-BLT-35): an empty literal `[]` names no element type, and a typed local (`const xs: T[] = []`) gives

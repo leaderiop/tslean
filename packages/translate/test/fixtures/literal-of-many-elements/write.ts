@@ -1,0 +1,57 @@
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
+
+/* The two programs of literal-of-many-elements.test.ts (T-P6-256). `node <this file>` writes them. */
+
+const many = (n: number, item: (i: number) => string): string => Array.from({ length: n }, (_, i) => item(i)).join(", ")
+const HEAD = "// Written by write.ts: list literals of many elements."
+const FIELDS = Array.from({ length: 8 }, (_, i) => `f${i}`)
+
+/** Every export is a list, or a function without parameters that gives one. */
+export const INPUT = `${[
+  HEAD,
+  "export interface Row { readonly id: number; readonly name: string; readonly note?: string }",
+  'export type Shape = { readonly kind: "dot"; readonly at: number } | { readonly kind: "none" }',
+  `export interface Columns { ${FIELDS.map((f) => `readonly ${f}: readonly number[]`).join("; ")} }`,
+  `export const numbers: readonly number[] = [${many(3000, (i) => String((i * 7919) % 10007))}]`,
+  // The largest that is emitted: the list and its elements weigh 10000. A number at an optional type costs Lean the most.
+  `export const largest: readonly (number | undefined)[] = [${many(9996, String)}]`,
+  `export const negatives: readonly number[] = [${many(1500, (i) => String(i % 20 === 1 ? -i : i))}]`,
+  `export const texts: readonly string[] = [${many(1500, (i) => `"t${i}"`)}]`,
+  `export const flags: readonly boolean[] = [${many(1300, (i) => String(i % 3 === 0))}]`,
+  `export const maybe: readonly (number | undefined)[] = [${many(1300, (i) => (i % 5 === 0 ? "undefined" : String(i)))}]`,
+  `export const pairs: readonly (readonly [string, number])[] = [${many(1200, (i) => `["k${i}", ${i}]`)}]`,
+  `export const records: readonly Row[] = [${many(1100, (i) => `{ id: ${i}, name: "n${i}"${i % 2 === 0 ? `, note: "even"` : ""} }`)}]`,
+  `export const shapes: readonly Shape[] = [${many(1200, (i) => (i % 4 === 0 ? '{ kind: "none" }' : `{ kind: "dot", at: ${i} }`))}]`,
+  `export const single: readonly (readonly number[])[] = [${many(1300, (i) => `[${i}]`)}]`,
+  `export const rows: readonly (readonly number[])[] = [${many(560, (i) => `[${many(10, (j) => String(i + j))}]`)}]`,
+  `const NESTED: readonly (readonly number[])[] = [[${many(1500, String)}], [], [${many(1500, (i) => String(i + 1))}]]`,
+  "export const nested = (): readonly number[] => NESTED.flat()",
+  // The lists are in a record, none of them long by itself.
+  `const COLUMNS: Columns = { ${FIELDS.map((f, i) => `${f}: [${many(300, (j) => String(1000 * i + j))}]`).join(", ")} }`,
+  `export const columns = (): readonly number[] => [${FIELDS.map((f) => `...COLUMNS.${f}`).join(", ")}]`,
+  `const MAP: ReadonlyMap<string, number> = new Map([${many(1000, (i) => `["m${i}", ${i}]`)}])`,
+  "export const entries = (): readonly (readonly [string, number])[] => [...MAP]",
+  // In a function, whose locals the first and the last element read.
+  `const around = (x: number, y: string): readonly (number | string)[] => [x, ${many(1500, String)}, y]`,
+  'export const inFunction = (): readonly (number | string)[] => around(-7, "end")',
+  `const afterSpread = (xs: readonly number[]): readonly number[] => [...xs, ${many(1500, String)}, ...xs]`,
+  "export const spread = (): readonly number[] => afterSpread([5, 6])",
+  `export const inLambda = (): readonly number[] => [1, 2].map((x) => [x, ${many(1300, String)}].length + x)`,
+  // Lean computes the constant.
+  `export const computed: readonly number[] = [${many(2000, String)}].map((x) => x + 1)`,
+  `const READ: readonly number[] = [${many(2700, String)}]`,
+  "export const reads: readonly number[] = [READ.reduce((a, b) => a + b, 0), READ.length + 1]",
+].join("\n")}\n`
+
+export const REFUSED = `${[
+  HEAD,
+  `export const largest: readonly (number | undefined)[] = [${many(9997, String)}]`,
+  `export const inFunction = (x: number): readonly number[] => [x, ${many(9996, String)}]`,
+  `export const computed: number = [${many(4394, String)}].length + 1`,
+].join("\n")}\n`
+
+if ((import.meta as { readonly main?: boolean }).main === true) {
+  writeFileSync(join(import.meta.dirname, "input.ts"), INPUT)
+  writeFileSync(join(import.meta.dirname, "refused.ts"), REFUSED)
+}
