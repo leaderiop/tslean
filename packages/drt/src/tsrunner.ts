@@ -164,7 +164,7 @@ export interface TsRunner {
    * exceeds `settleMs` is cut where the bound falls. A `per-call` worker settles after posting its reply; a `per-module`
    * worker settles when `settle()` is called, once, after the last call, and a fault raised after a call replied and
    * before the next one is placed after the first. NOT observable: a timer or request that completes later than
-   * `settleMs`, an `unref()`ed timer (the event loop does not hold it), and anything raised after `settle()`/`close()`.
+   * `settleMs`, an `unref()`ed timer (the event loop does not hold it), work that Node does not list as an active resource (`crypto.pbkdf2`), and anything raised after `settle()`/`close()`.
    *
    * A call's outcome NEVER depends on its settle (F6): the worker posts the finished reply first and the runner holds it
    * until the settle ends. If the module's own timer exits the worker or blocks it during the settle, the call still

@@ -876,13 +876,13 @@ of that module counts as agreeing**: one without a fault of its own is *not judg
 become `harness` failures, and one `harness` record with `caseIndex` -1 gives the reason. The same holds for a
 declaration whose settle the runner gave up (§8.5).
 
-A function counts as agreeing only when what its calls left behind was seen to end, or was waited for up to the settle bound (§8.5).
+A function counts as agreeing only when each timer and request that its calls left behind, and that Node lists as active, was seen to end, or was waited for up to the settle bound (§8.5).
 A shared worker that is stopped, for whatever reason, while it still holds a timer or request of a call that it
 answered takes with it a fault that this would have raised. The worker knows since which call it has held
 something without a break, and what it holds is of that call or of a later one. So each function called from there on up to
 the last answer, and without a fault of its own, is *not judged*, with this as the reason. A timer
 that ended after the last answer counts as held too.
-A timer that was `unref()`ed is not seen here, as in a settle.
+What Node does not list is not seen, here as in a settle (§8.5): a fault that comes of it later can be lost without a word.
 
 The worker sends at most 64 faults of one call, and at most 64 of no call; past 1,000 of one module, the runner
 keeps only the first of each call and of no call. So a limit never hides that a function has a fault.
@@ -926,8 +926,10 @@ depend on scheduling unless a timer's delay is within a few milliseconds of the
 bound. What is **not** observable, and therefore not a failure of the gate: a
 timer or request that completes later than the settle bound (for example
 `setTimeout(() => { throw … }, 600)`), a timer the module `unref()`s (the event
-loop does not hold it), and anything the module raises after its run ends (the
-runner is closed). A module that still holds a pending timer or I/O request
+loop does not hold it), work that the active resources of Node (`process.getActiveResourcesInfo()`) do not name, and anything the module raises after its run ends (the
+runner is closed). In a worker they do not name, for example, `crypto.pbkdf2`, `crypto.subtle`, `zlib.gzip`, `Atomics.waitAsync` and
+`AbortSignal.timeout`, and on Node 26 not always `fs.readFile` with a callback; a message of a `MessageChannel` or a `BroadcastChannel` and `WebAssembly.compile` are
+not always named when a worker is stopped. For these there is no warning either. A module that still holds a pending timer or I/O request
 when the settle gives up (an interval, an open server) is **reported**: the
 report's `warnings` carry one deterministic line for it, `<module>: still holds
 N pending timer(s)/request(s) after the 100 ms settle bound; a fault they raise

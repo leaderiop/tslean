@@ -277,7 +277,8 @@ The report is `smt-analyze/4` (no timestamps; byte-identical across runs):
     chain of timers whose total exceeds it is cut). The settle never changes
     the call's outcome: a timer that exits or blocks the worker leaves the TS
     side `returned` and is a fault. A later timer, an `unref()`ed
-    timer, and anything raised after the replay ends are NOT observable: a
+    timer, work that Node does not list as an active resource (for example
+    `crypto.pbkdf2`, `zlib.gzip`, `AbortSignal.timeout`), and anything raised after the replay ends are NOT observable: a
     module that leaves only such a fault carries none.
 - `summary` gains `translationDivergences`, `leanSkipped` (rows per skip
   class), `leanOutcomes` (rows per Lean side, every key present) and
@@ -324,7 +325,8 @@ while it loads, may be anybody's: the other functions of that module are then
 not judged, and none of their cases counts as agreeing. A module that still
 holds a pending timer or request at the bound gets a `drt: warning:` line
 (`<module>: still holds N pending timer(s)/request(s) after the 100 ms settle
-bound; a fault they raise later is not observable`) and the `drt:` summary line
+bound; a fault they raise later is not observable`; not for what Node does not
+list, as above) and the `drt:` summary line
 counts such modules; it changes no verdict. `totals.divergences`
 counts cases, so the `drt:` summary line adds `(+ N runner fault(s) ...)` when
 the gate failed through fault records.
