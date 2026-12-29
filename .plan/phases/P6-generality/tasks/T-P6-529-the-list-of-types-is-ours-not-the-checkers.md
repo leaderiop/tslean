@@ -31,6 +31,8 @@ touches:
   - "packages/translate/test/recorded/**"
   - "spec/components/009-discriminated-unions.md"
   - "spec/changes/CCR-EL-529.md"
+  - ".reports/tsl/census/generality/census.json"
+  - ".reports/tsl/census/qadi.json"
 kpis: []
 adrs: []
 evidence: []
