@@ -3,7 +3,7 @@ import path from "node:path"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { besidesFront, FRONT, LISTED } from "../scripts/lib/front-doors.mjs"
 import { beginning, countedSince, DECISION, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow, savingOf, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
-import { git } from "../scripts/lib/test-record.mjs"
+import { git, readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { commit, LEAF, linux, names, out, put, root, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** T-P6-520, the shadow mode: a file that ran after a change of the front end alone is compared with its record; nothing is skipped by it. */
@@ -14,11 +14,12 @@ useRepository()
 const made = vi.hoisted(() => {
   // Another file of this worker (`isolate: false`) may have loaded the module already, and then the one below would take no part.
   vi.resetModules()
-  return { reds: [] as readonly number[], runs: 0 }
+  return { reds: [] as readonly number[], runs: 0, limitMs: undefined as number | undefined }
 })
 vi.mock("../scripts/lib/declared-inputs.mjs", async (original) => {
   const real = await original<typeof import("../scripts/lib/declared-inputs.mjs")>()
   const measureFile: typeof real.measureFile = async (options) => {
+    made.limitMs = options.limitMs
     const record = await real.measureFile(options)
     if (options.file !== "packages/t/test/a.test.ts") return record
     made.runs += 1
@@ -361,5 +362,21 @@ it("t", async () => {
     expect((await start({ select })).alone.size).toBe(1)
     expect(out).toContainEqual(expect.stringContaining("the shadow of the extractions is not kept"))
     expect(root).toBeTruthy()
+  })
+})
+
+/** Here, because this file stands between the reuse and its runs already. */
+describe.runIf(linux)("the time limit of a run alone (T-P6-452)", () => {
+  it("is ten times the longest run on record that was not red", async () => {
+    const only = { select: (file: string) => file === LEAF }
+    await start(only)
+    const before = readRecord(store, LEAF)!
+    const add = (list: string, over: object) => writeRecord(store, { ...before, looks: [...before.looks, list], ...over })
+    add("a", { ms: 411_000 })
+    add("b", { ms: 300_000 })
+    add("c", { ms: 900_000, none: "red alone", key: null })
+    put("packages/p/src/deep.ts", "export const deep = 7 // seven\n")
+    await start(only)
+    expect(made.limitMs).toBe(4_110_000)
   })
 })

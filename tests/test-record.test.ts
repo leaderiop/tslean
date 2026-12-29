@@ -1232,7 +1232,7 @@ describe("records", () => {
 
   it("a run does not get the variables that are not in its key, and gets every other one", () => {
     const own = { HOME: "/h", LANG: "C", NEW_VARIABLE: "x", TSL_LEAN_PROBE: "skip", TSL_CHECK_JOBS: "3", NODE_OPTIONS: "--x", XDG_DATA_DIRS: "/d", TSL_VITEST_SERIAL: "0" }
-    const started = { TSL_CHECK_PROFILE: "ci", TSL_CHECK_TRACKERS: "1", TSL_CHECK_FRESH: "", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "t", TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "2", npm_config_user_agent: "pnpm", npm_lifecycle_event: "check", INIT_CWD: "/", NODE_PATH: "/n", NODE: "/node", PNPM_SCRIPT_SRC_DIR: "/r", COREPACK_ROOT: "/c", NO_COLOR: "1", PWD: "/r", TMPDIR: "/t", CLAUDE_CODE_SESSION_ID: "s", SHLVL: "3", XDG_RUNTIME_DIR: "/run", GONE: undefined }
+    const started = { TSL_CHECK_PROFILE: "ci", TSL_CHECK_TRACKERS: "1", TSL_CHECK_FRESH: "", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "t", TSL_RUN_MARK: "1-a:tests/a.test.ts", TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "2", npm_config_user_agent: "pnpm", npm_lifecycle_event: "check", INIT_CWD: "/", NODE_PATH: "/n", NODE: "/node", PNPM_SCRIPT_SRC_DIR: "/r", COREPACK_ROOT: "/c", NO_COLOR: "1", PWD: "/r", TMPDIR: "/t", CLAUDE_CODE_SESSION_ID: "s", SHLVL: "3", XDG_RUNTIME_DIR: "/run", GONE: undefined }
     expect(runEnvironment({ ...own, ...started, PATH: "/r/node_modules/.bin:./node_modules/.bin:/n/npm/node_modules/@npmcli/run-script/lib/node-gyp-bin:/usr/bin:/bin:/usr/bin" })).toEqual({ ...own, PATH: "/usr/bin:/bin" })
   })
 
