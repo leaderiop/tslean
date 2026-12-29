@@ -39,7 +39,12 @@ const compiler = (dir: string, line: string): string => {
 }
 
 // The roots of these tests are no repositories, wherever the folder of temporary files is: git does not look for one above them.
+const ceiling = process.env.GIT_CEILING_DIRECTORIES
 process.env.GIT_CEILING_DIRECTORIES = path.dirname(scratch)
+afterAll(() => {
+  if (ceiling === undefined) delete process.env.GIT_CEILING_DIRECTORIES
+  else process.env.GIT_CEILING_DIRECTORIES = ceiling
+})
 
 beforeEach(() => {
   root = path.join(scratch, `repo-${count++}`)

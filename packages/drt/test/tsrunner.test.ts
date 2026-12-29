@@ -1156,12 +1156,12 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
   /** Run `f` on a Node whose `Worker` has no `cpuUsage` (before 24.6). */
   const withoutReading = async (f: () => Promise<void>): Promise<void> => {
     const proto = Worker.prototype as unknown as CpuWorker
-    const real = proto.cpuUsage
+    const reading = Object.getOwnPropertyDescriptor(proto, "cpuUsage")
     delete proto.cpuUsage
     try {
       await f()
     } finally {
-      if (real !== undefined) proto.cpuUsage = real
+      if (reading !== undefined) Object.defineProperty(proto, "cpuUsage", reading)
     }
   }
   /** Block the host's own thread: whatever the worker sends meanwhile waits behind the host's timers. */
