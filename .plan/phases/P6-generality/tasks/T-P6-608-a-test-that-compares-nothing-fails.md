@@ -87,3 +87,14 @@ One more compared too little: "Not/Labeled/Obliged recurse into their own child,
 ### 2026-12-29T07:32Z · obj-O7-rev-421 · one row more, at e12a8cda9
 - The row "a program that is killed while it looks" (`tests/test-record.test.ts`) was red once in the whole run, on the older head of gate B, and its message was cut before the names. It asks now for each name by itself, so a red run says which one is missing. What was missing then is not known; the row was green in each run since.
 - Run: this row, green. Its whole file did not run again after the change.
+
+### 2026-12-29T07:42Z · obj-O7-rev-421 · the points of the review, at 3dae2bcb6
+- **`panic-survivors`, the main point:** for eight of the queries "never narrows the refusals" could not fail, as the reviewer showed. `ASKED` names now, for each of the 14 queries, the empty answer and the case in which that answer loses a refusal, and a row of its own proves it: so the row that sweeps the panics can fail there. The fixture `panic-trust-analysis` is written anew, a group of declarations for each question; `panic-trust-loader` is new, for `typeAt` and `propertyNamed` (`run` of `node:test`).
+- **One exception, `primaryDeclaration`:** a name without a declaration is taken for no local one, which is the wide reading at both places that ask. Its rows claim only that no analysis ends and that a defect is thrown, and a row holds that the empty answer loses nothing in any case.
+- **`typeArguments`:** the adapter's own answer after a panic is `undefined`, which is wide. The row is red for an empty list.
+- **Tried:** `certain` in `module-init.ts` swallows the panic of one query. 12 queries: red, each in the case that the table names. `primaryDeclaration`: green, as said. `canonicalSymbol` was not tried so, since its empty answer needs the argument; its own row shows the loss.
+- **The table against the source:** each line with `certain(` must name its query. A query on the next line is red.
+- **`value`:** `totals` is required of `pr` and `nightly`. A count of divergences needs a case, a case needs no count (`fault`); `flaky` and `harness` are the numbers of their cases, as `run.ts` makes them. Red: `totals` renamed, one count renamed, a count without a case, `input` renamed. Green: a report with a `fault`.
+- **Correction:** the row "Each repaired row is red on wrong code" of the criteria holds for `panic-survivors` only from here on.
+- **As before:** a sweep tries the first 400 reads of a query, and "all modules" has more than that of `symbolAt`, `canonicalSymbol`, `declarationsOf` and `sourceFileOf`.
+- **Run on this head:** `panic-survivors` and `value`, 81 of 81; `tsc -p packages/tsconfig.json` clean. Not run: the gate, the rest again.
