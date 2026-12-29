@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-461, T-P6-497]
 human_gate: null
 touches:
+  - "scripts/lib/gate-rules.mjs"
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/tsir/test/rest-migration.test.ts"
   - ".reports/tsl/census/qadi.json"
