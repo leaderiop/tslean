@@ -89,6 +89,8 @@
  "v:packages/translate/test/fixtures/nonnull-in-chain/input.ts#bangPlain": "throws in Node, and Lean cannot be asked",
  "v:packages/translate/test/fixtures/oracle/input.ts#forever": "Node: does not end",
  "v:packages/translate/test/fixtures/oracle/input.ts#spin": "Node: does not end",
+ "v:packages/translate/test/fixtures/throw-free-compared/input.ts#LateOrdered.isAfter": "throws in Node, and Lean cannot be asked",
+ "v:packages/translate/test/fixtures/throw-free-compared/input.ts#Tupled.hasIt": "no object: Lean has no constructor of its class",
  "v:packages/translate/test/fixtures/throw-free-compared/input.ts#Wider.above": "no object: Lean has no constructor of its class",
  "v:packages/translate/test/fixtures/throw-free-compared/input.ts#Wider.counts": "no object: Lean has no constructor of its class",
  "v:packages/translate/test/fixtures/throw-free-compared/input.ts#Wider.inOrder": "no object: Lean has no constructor of its class",

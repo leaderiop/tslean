@@ -71,3 +71,54 @@ export class Above {
 export class Wider extends Range {
   get above(): boolean { return this.low < this.high }
 }
+/** In each of these the constructor alone has what Lean cannot be asked about; the member reads a field (T-P6-657). */
+export class Ordered {
+  readonly after: boolean
+  constructor(s: string) { this.after = s.localeCompare("a") > 0 }
+  get isAfter(): boolean { return this.after }
+}
+/** Node throws here at some calls: a failure of the model would hide that. */
+export class LateOrdered {
+  readonly after: boolean
+  constructor(s: string, n: number) {
+    this.after = s.localeCompare("a") > 0
+    if (n < 1) throw new RangeError("low")
+  }
+  get isAfter(): boolean { return this.after }
+}
+export class Stamped {
+  readonly at: number
+  constructor(n: number) { this.at = Date.now() + n }
+  get isFinite(): boolean { return this.at < Infinity }
+}
+interface Fault { readonly code: number }
+/** What this constructor throws is a record, which has a type of its own in Lean. */
+export class Coded {
+  readonly n: number
+  constructor(n: number) {
+    if (n < 1) {
+      const fault: Fault = { code: n }
+      throw fault
+    }
+    this.n = n
+  }
+  get next(): number { return this.n + 1 }
+}
+/** The translator refuses the constructor, for `includes` on a tuple, and not the member. */
+export class Tupled {
+  readonly has: boolean
+  constructor(a: readonly [number, string], b: string) { this.has = a.includes(b) }
+  get hasIt(): boolean { return this.has }
+}
+/** For the other modules `Named` is the class below, and this one has no name. */
+export default class Named {
+  readonly n: number
+  constructor(n: number) { this.n = n }
+  get next(): number { return this.n + 1 }
+}
+class Other {
+  readonly n: number
+  constructor(n: number) { this.n = n }
+  get next(): number { return this.n + 2 }
+}
+export { Other as Named }

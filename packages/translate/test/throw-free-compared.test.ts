@@ -56,11 +56,23 @@ describe("T-P6-573: a function that says it throws nothing", () => {
       "Wider.inOrder": `not compared: ${NO_OBJECT}`,
       "Wider.counts": `not compared: ${NO_OBJECT}`,
       "Wider.above": `not compared: ${NO_OBJECT}`,
+      "Ordered.constructor": "throw alone: it reaches a library function without a body",
+      "Ordered.isAfter": "throw alone: it reaches a library function without a body",
+      "LateOrdered.isAfter": "throw alone: it reaches a library function without a body",
+      "Stamped.constructor": "throw alone: it reads the clock",
+      "Stamped.isFinite": "throw alone: it reads the clock",
+      "Coded.next": "value",
+      "Tupled.hasIt": `not compared: ${NO_OBJECT}`,
+      "Named.constructor": "throw alone: its result has no term that Lean compares",
+      "Named.next": "value",
       applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
     })
-    expect([...rows.values()].flatMap((row) => [...row.faults, ...row.unasked])).toEqual([])
+    // Its constructor throws at some calls, and Lean cannot be asked whether the model fails there first.
+    const late = rows.get("LateOrdered.isAfter")!
+    expect(late).toMatchObject({ stopped: 0, unasked: expect.toSatisfy((calls: readonly string[]) => calls.length > 0) })
+    expect([...rows.values()].flatMap((row) => [...row.faults, ...(row === late ? [] : row.unasked)])).toEqual([])
     // A wrong claim is met, and so is a right one: a comparison in which every call stops says nothing.
-    for (const name of ["first", "castTag", "claimedTag", "caught", "firstOf", "Range.inOrder", "Range.counts", "Above.next"]) {
+    for (const name of ["first", "castTag", "claimedTag", "caught", "firstOf", "Range.inOrder", "Range.counts", "Above.next", "Coded.next"]) {
       expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
     }
     for (const name of ["longer", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0, quiet: 0 })
