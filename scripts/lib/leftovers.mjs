@@ -67,10 +67,6 @@ export async function endMarked(mark, graceMs = LEFT_GRACE_MS) {
   return left
 }
 
-/** The exit code of a vitest run that ended before the look for what is left did (scripts/lib/leftovers-global.mjs). A number of its own: `run-check` gives 0 to 6 and
- * those above 128 a meaning (3 says that a partial run passed), and Node those to 13. */
-export const NOT_LOOKED = 20
-
 const MANY = 10
 /** For a run that knows its processes by the mark. The tracer sees each. */
 export const LIMIT_OF_MARKS = `    There can be more: a process that was started with an environment made by hand (\`env: { … }\` without \`...process.env\`) carries no mark and is not found.`

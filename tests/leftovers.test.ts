@@ -1,10 +1,11 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { describeLeft, endMarked, MARK, marked, newMark, NOT_LOOKED, readLeft } from "../scripts/lib/leftovers.mjs"
+import { describeLeft, endMarked, MARK, marked, newMark, readLeft } from "../scripts/lib/leftovers.mjs"
+import { runCommand } from "./support/run-command.mjs"
 
 /** What a test file leaves alive makes its run red (T-P6-452). The traced run has its rows in tests/test-record.test.ts. */
 const REPO = path.resolve(import.meta.dirname, "..")
@@ -45,12 +46,12 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     mkdirSync(path.join(dir, "tests"))
     writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }\n')
     const lib = (name: string) => JSON.stringify(path.join(REPO, "scripts/lib", name))
-    const settings = (teardownTimeout: number) => writeFileSync(path.join(dir, "vitest.config.ts"), `export default { test: { teardownTimeout: ${teardownTimeout}, isolate: false, pool: "forks", maxWorkers: 1, globalSetup: [${lib("leftovers-global.mjs")}], projects: [{ extends: true, test: { name: "unit", include: ["tests/*.test.ts"], setupFiles: [${lib("leftovers-setup.mjs")}] } }] } }\n`)
+    // After this time vitest ends itself, but `vitest run` starts the clock only when the look and its workers have ended.
+    writeFileSync(path.join(dir, "vitest.config.ts"), `export default { test: { teardownTimeout: 1, isolate: false, pool: "forks", maxWorkers: 1, globalSetup: [${lib("leftovers-global.mjs")}], projects: [{ extends: true, test: { name: "unit", include: ["tests/*.test.ts"], setupFiles: [${lib("leftovers-setup.mjs")}] } }] } }\n`)
     const test = (name: string, seconds: string, stdio = "ignore") =>
       writeFileSync(path.join(dir, `tests/${name}.test.ts`), `import { spawn } from "node:child_process"\nimport { readFileSync, writeFileSync } from "node:fs"\nimport { expect, it } from "vitest"\nit("t", () => {\n  const child = spawn("sleep", ["${seconds}"], { stdio: "${stdio}", detached: true })\n  child.unref()\n  writeFileSync("${name}.pid", String(child.pid))\n  expect(readFileSync("/proc/self/environ", "utf8"), "the worker is not what a test leaves").not.toContain(process.env.${MARK}.split(":")[0])\n})\n`)
-    settings(60_000)
     const run = () => {
-      const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run"], { cwd: dir, encoding: "utf8" })
+      const { code: status, stdout, stderr } = runCommand(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run"], { cwd: dir })
       return { status, out: stripVTControlCharacters(stdout + stderr) } // colours, when this file runs alone
     }
     test("one", "1")
@@ -69,14 +70,6 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
       await isGone(pid)
     }
     expect(status).toBe(1)
-    // Vitest ends itself before the look has ended: not green. These two end by themselves.
-    settings(1)
-    test("one", "3")
-    test("two", "3")
-    const early = run()
-    expect(early.out).toContain("Tests  2 passed")
-    expect(early.out).toContain("close timed out after 1ms")
-    expect(early.status).toBe(NOT_LOOKED)
   })
 })
 

@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -9,6 +9,7 @@ import {
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 import { readLeft } from "../scripts/lib/leftovers.mjs"
 
 /**
@@ -1516,9 +1517,9 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   it("a process that is left without its first thread is ended and named too", () => {
     const source = path.join(root, "first.c")
     writeFileSync(source, "#include <pthread.h>\n#include <unistd.h>\nstatic void *stay(void *x) { for (;;) sleep(1); return x; }\nint main(void) { pthread_t t; if (fork()) return 0; pthread_create(&t, 0, stay, 0); pthread_exit(0); }\n")
-    execFileSync("cc", ["-pthread", "-o", path.join(root, "first"), source])
+    outputOf("cc", ["-pthread", "-o", path.join(root, "first"), source])
     const log = path.join(root, "first.log")
-    expect(spawnSync(tracer, ["-g", "1000", log, path.join(root, "first")]).status).toBe(124)
+    expect(runCommand(tracer, ["-g", "1000", log, path.join(root, "first")]).code).toBe(124)
     expect(readLeft(`${log}.left`).left).toHaveLength(1)
   })
 

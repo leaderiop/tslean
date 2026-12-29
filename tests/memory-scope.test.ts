@@ -9,6 +9,7 @@ import setupStandBack from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 import { useUserSystemd } from "./support/user-systemd.ts"
 
 useCompileCache()
@@ -459,8 +460,8 @@ describe("the weight of a run", () => {
   const LIB = JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))
   const WHERE = `const { readFileSync } = require("node:fs"); const group = readFileSync("/proc/self/cgroup", "utf8").trim().slice(3); console.log("AT " + group.split("/").at(-1) + " " + readFileSync("/sys/fs/cgroup" + group + "/cpu.weight", "utf8").trim())`
   const heavy = (kind: string, ...flags: string[]) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [HEAVY, "--kind", kind, ...flags, "--", process.execPath, "-e", WHERE], { env: environment({}), encoding: "utf8" })
-    expect(status, stderr).toBe(0)
+    const { code, stdout, stderr } = runCommand(process.execPath, [HEAVY, "--kind", kind, ...flags, "--", process.execPath, "-e", WHERE], { env: environment({}) })
+    expect(code, stderr).toBe(0)
     return /AT (.*)/.exec(stdout)?.[1]
   }
   it.skipIf(!HAS_SYSTEMD)("a suite has a low one; one of a landing, and a full check, have the normal one", () => {
@@ -475,7 +476,7 @@ describe("the weight of a run", () => {
     mkdirSync(path.dirname(at), { recursive: true })
     writeFileSync(at, script)
     // A scope of its own first: these rows may themselves run in one of the queue.
-    return spawnSync("systemd-run", ["--user", "--scope", "--quiet", ...scope, process.execPath, at], { encoding: "utf8", env: environment({}) })
+    return runCommand("systemd-run", ["--user", "--scope", "--quiet", ...scope, process.execPath, at], { env: environment({}) })
   }
   const ASIDE = `import { createRequire } from "node:module"\nimport { stepAside } from ${LIB}\nconst require = createRequire(import.meta.url)\nconsole.log(stepAside(), stepAside())\n${WHERE}`
   it.skipIf(!HAS_SYSTEMD)("a run outside the queue takes a low one, once; not one that has a low one, one of the queue, or one below a gate", () => {
@@ -495,8 +496,7 @@ describe("the weight of a run", () => {
   })
   it("a gate is one of those that started the process, not a program that names it", () => {
     expect(belowGate(process.pid)).toBe(false)
-    const { stdout } = node(`import { belowGate } from ${LIB}\nconsole.log(belowGate())`, "scripts/gate-other.mjs")
-    if (HAS_SYSTEMD) expect(stdout).toBe("false\n")
+    if (HAS_SYSTEMD) expect(node(`import { belowGate } from ${LIB}\nconsole.log(belowGate())`, "scripts/gate-other.mjs").stdout).toBe("false\n")
   })
 
   /** The files of `/proc` and `/sys` that decide, with this process in `group`; a file that is not named is not there. */
@@ -567,7 +567,7 @@ describe("the weight of a run", () => {
     it("a run of the queue: the weight for a suite, not for a landing or a full check", () => {
       const words = (kind: string, ...flags: string[]) => {
         rmSync(path.join(dir, "asked"), { force: true })
-        const { status, stderr } = spawnSync(process.execPath, [HEAVY, "--kind", kind, ...flags, "--", "true"], { env: environment({}), encoding: "utf8" })
+        const { code: status, stderr } = runCommand(process.execPath, [HEAVY, "--kind", kind, ...flags, "--", "true"], { env: environment({}) })
         expect(status, stderr).toBe(0)
         const said = asked().join("\n")
         expect(said).toContain("MemoryMax=")
@@ -586,7 +586,7 @@ describe("the weight of a run", () => {
         const at = path.join(dir, starter)
         mkdirSync(path.dirname(at), { recursive: true })
         writeFileSync(at, 'import { spawnSync } from "node:child_process"\nprocess.exitCode = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-none"], { stdio: "inherit" }).status')
-        const { status, stdout, stderr } = spawnSync(process.execPath, [at], { env: { ...environment({ TSL_CHECK_STEPS_DIR: steps, TSL_CHECK_FRESH: "", TSL_PARTIAL_OK: "1" }), GITHUB_ACTIONS: undefined }, encoding: "utf8" })
+        const { code: status, stdout, stderr } = runCommand(process.execPath, [at], { env: { ...environment({ TSL_CHECK_STEPS_DIR: steps, TSL_CHECK_FRESH: "", TSL_PARTIAL_OK: "1" }), GITHUB_ACTIONS: undefined } })
         expect(status, stdout + stderr).toBe(0)
         const said = asked().join("\n")
         expect(said).toContain("MemoryMax t ")
@@ -650,7 +650,7 @@ describe("the weight of a run", () => {
   })
 
   it("a run whose worktree moved while it waited says so", async () => {
-    const git = (...args: string[]) => spawnSync("git", ["-C", dir, "-c", "user.name=x", "-c", "user.email=x", ...args], { encoding: "utf8" })
+    const git = (...args: string[]) => outputOf("git", ["-C", dir, "-c", "user.name=x", "-c", "user.email=x", ...args])
     git("init", "-q")
     git("commit", "-q", "--allow-empty", "-m", "1")
     mkdirSync(path.join(dir, "slots"))
