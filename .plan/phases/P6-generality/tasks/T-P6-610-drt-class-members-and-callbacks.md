@@ -11,16 +11,30 @@ priority: critical-path
 depends_on: [T-P6-313]
 human_gate: null
 touches:
-  - "packages/drt/src/arbitrary.ts"
+  - ".reports/tsl/drt/pr.json"
+  - "lean/TsLean/Oracle.lean"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/drt-blind-spots.test.ts"
+  - "packages/cli/test/drt-class-member-kinds.test.ts"
+  - "packages/cli/test/drt-nothing-compared.test.ts"
+  - "packages/cli/test/effect-gate-corpus.test.ts"
+  - "packages/cli/test/fixtures/drt-blind-spots/**"
   - "packages/drt/src/as-called.ts"
+  - "packages/drt/src/effect.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/src/tsrunner.ts"
-  - "packages/cli/src/pipeline/drt-corpus.ts"
-  - "packages/cli/src/pipeline/oracle-build.ts"
-  - "packages/cli/test/drt-blind-spots.test.ts"
-  - "packages/cli/test/fixtures/drt-blind-spots/**"
+  - "packages/drt/test/blind-spots.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/test/oracle-class-members.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "packages/tsir/src/value.ts"
+  - "spec/behaviors/006-p4-drt.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/changes/CCR-EL-610.md"
   - "spec/components/009-drt-encoding.md"
-  - "spec/changes/**"
+  - "spec/decisions/014-differential-random-testing-gate.md"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
