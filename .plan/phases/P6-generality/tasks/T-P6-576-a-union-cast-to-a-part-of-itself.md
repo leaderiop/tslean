@@ -21,6 +21,10 @@ touches:
   - "packages/translate/test/recorded/**"
   - "spec/components/009-discriminated-unions.md"
   - "packages/translate/test/unsound-programs.test.ts"
+  - "packages/translate/test/recorded-tsir.test.ts"
+  - "packages/translate/test/support/recorded-program.ts"
+  - "packages/translate/test/support/recorded-tsir.ts"
+  - "packages/translate/test/support/node-recorded.d.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -48,7 +52,7 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 2. The second form checks the property of the value against the constant claimed, as `tagCheck` does for a record.
 3. A cast of a function type stays refused: nothing checks it.
 4. `takenOut` in `claimsTagOf` (`expr/type-relations.ts`) takes a target that is no tagged union for one variant taken out, which the projection of `convert.ts` checks. A union of kinds with a tagged union in it would pass there with only one member that fits. The front end refuses every such type today (TSL-E103, TSL-E117; found at the review of T-P6-572). Write that into the comment of `takenOut`, and into the refusal that would have to go before such unions are admitted.
-5. `unsound-programs.test.ts` is green when its recording lacks one of the source files (seen when T-P6-572 moved: only `record-tsir.mjs --check` was red). The test compares the files of `src/` with the modules of the recording.
+5. A test is green when the recording it reads lacks one of the source files (seen when T-P6-572 moved: the old recording of `unsound-programs` stood under the name of the new one, and only `record-tsir.mjs --check` was red). `unsound-programs.test.ts` runs the front end itself and was not concerned; `name-capture.test.ts` reads that recording. So the reader of all recordings refuses one that has no module for a file that the tsconfig selects. A recording made before a file was edited, with all files there, is still found only by the tests that make every recording again.
 
 ## Acceptance criteria
 - [ ] Both forms, true and false claims, as values and inside a field, a list, a map, an option and a tuple, are rows with Node and Lean.

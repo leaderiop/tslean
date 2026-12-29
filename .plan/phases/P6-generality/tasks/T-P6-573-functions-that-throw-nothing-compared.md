@@ -12,6 +12,8 @@ depends_on: [T-P6-322]
 human_gate: null
 touches:
   - "packages/translate/test/throw-free-compared.test.ts"
+  - "packages/translate/test/support/throw-free.ts"
+  - "scripts/throw-free.mjs"
   - "packages/translate/test/fixtures/throw-free-compared/**"
   - "packages/translate/test/recorded/**"
   - "vitest.config.ts"
