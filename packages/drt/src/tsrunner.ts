@@ -470,7 +470,7 @@ async function drain() {
   busy = false
 }
 parentPort.on("message", (call) => { queue.push(call); void drain() })
-// Arguments that Node copied and cannot read here: the runner has sent one call and waits for this one.
+// Arguments that Node copied and cannot read here, which happens when the runner's own thread has more stack: it has sent one call and waits for this one.
 parentPort.on("messageerror", () => { post({ unread: true }) })
 import(workerData.moduleUrl).then(
   (m) => { mod = m; ensureHandlers(); post({ ready: true }); try { keepCompiled() } catch {} },
@@ -702,11 +702,8 @@ class Runner implements TsRunner {
       })
     worker.on("message", take)
     // The reply of the call that runs is here and cannot be read: Node copies a deep value in one thread and has too little stack for it in the
-    // other (T-P6-598). Only a reply holds values. The worker settles after it when the module holds something, as after any reply.
-    worker.on("messageerror", () => {
-      const settles = this.perCall && this.settleMs > 0
-      take({ unread: true, ...(settles || Atomics.load(this.ledger, LEDGER.left) > 0n ? { held: true } : {}) })
-    })
+    // other (T-P6-598). Only a reply holds values. When the module holds something, the worker settles after it, as after any reply.
+    worker.on("messageerror", () => take({ unread: true, ...(Atomics.load(this.ledger, LEDGER.left) > 0n ? { held: true } : {}) }))
     worker.on("error", (payload: unknown) => {
       this.guarded(gen, () => {
         if (gen === this.generation) this.died(`worker error: ${messageOf(payload)}`)

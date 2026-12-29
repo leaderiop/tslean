@@ -6,6 +6,7 @@ import { STACK_LIMIT, jsonText, toJson, typeTable, valueCodec, type TslValue, ty
 import { LEAN_LEVELS, classify, compareValues, parseLeanLine, type NodeCapture } from "../src/compare.ts"
 import { captureNode, generateCases, runDrt, type DrtFunction } from "../src/run.ts"
 import { openTsRunner, type TsOutcome } from "../src/tsrunner.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 // T-P6-598: `build(700)` ended the run with a stack overflow, `build(1500)` was "a violation of the protocol", and `build(3000)` waited a minute for each
 // call, because Node cannot read in one thread what it copied in the other, and says so by an event nobody listened for.
@@ -29,6 +30,7 @@ export const f10000 = () => build(10000)
 export const wrong700 = () => build(700, 1)
 export const depth = (x) => { let n = 0; for (; x.below.length > 0; x = x.below[0]) n++; return n }
 export const kept = (n) => { setTimeout(() => {}, 5); return build(n) }
+export const faulty = (n) => { setTimeout(() => { throw new Error("late") }, 5); return build(n) }
 export const thrown = (n) => { throw build(n) }
 let calls = 0
 export const count = () => ++calls
@@ -101,6 +103,36 @@ describe.each([["per-module", 0], ["per-call", 0], ["per-call", 50]] as const)("
     }
   })
 })
+
+it("a fault that a timer raises after a lost answer is recorded, as after one that arrives", async () => {
+  const faultsOf = async (levels: number): Promise<readonly [string, readonly string[]]> => {
+    const runner = openTsRunner(path, { timeoutMs: 20_000, isolation: "per-call", settleMs: 200 })
+    try {
+      const [outcome] = await runner.run([{ exportName: "faulty", kind: "function", async: false, args: [levels] }])
+      return [outcome!.k, runner.faults().map((f) => f.message)]
+    } finally {
+      await runner.close()
+    }
+  }
+  const [arrived, lost] = [await faultsOf(1), await faultsOf(4000)]
+  expect(arrived).toEqual(["returned", expect.arrayContaining(["late"])])
+  expect(lost).toEqual(["stack", arrived[1]])
+})
+
+it("arguments that a caller with more stack can send, and the worker cannot read, end the call", () => {
+  const script = `
+    import { openTsRunner } from ${JSON.stringify(new URL("../src/tsrunner.ts", import.meta.url).href)}
+    let x = {}
+    for (let i = 0; i < 12_000; i++) x = { a: x }
+    const runner = openTsRunner(${JSON.stringify(path)}, { timeoutMs: 20_000, isolation: "per-module" })
+    const call = (exportName, ...args) => runner.run([{ exportName, kind: "function", async: false, args }])
+    const lost = await call("count", x)
+    console.log(JSON.stringify([lost, (await call("count")).map((r) => r.value), runner.restarts]))
+    await runner.close()`
+  const file = join(dir, "caller.mjs")
+  writeFileSync(file, script)
+  expect(runCommand(execPath, ["--stack-size=3900", "--experimental-strip-types", "--no-warnings", file], { limitMs: 40_000 })).toMatchObject({ code: 0, stdout: '[[{"k":"stack"}],[1],0]\n' })
+}, 50_000)
 
 describe("the comparison", () => {
   it("20,000 levels: equal, or different at the bottom", () => {
