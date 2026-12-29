@@ -3,9 +3,9 @@ id: T-P6-632
 title: "The exchange format between Node and Lean has `Date` and `null`, so the date functions of a library are compared"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-29T15:57Z
 size: L
 priority: critical-path
 depends_on: [T-P6-314, T-P6-610]
