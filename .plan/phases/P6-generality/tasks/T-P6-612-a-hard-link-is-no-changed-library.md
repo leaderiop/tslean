@@ -7,7 +7,7 @@ status: review
 owner: obj-O7
 claimed_at: 2026-12-29T08:21Z
 size: S
-priority: normal
+priority: critical-path
 depends_on: []
 human_gate: null
 touches:

@@ -1,6 +1,6 @@
 ---
 id: T-P6-599
-title: "A test, or a line of main, that a join or a rebase loses makes the gate red"
+title: "What a join or a rebase loses, a test or a line of main, stands on a list that whoever rebases reads"
 phase: P6
 lane: process
 status: review
@@ -192,3 +192,9 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 - **The last 30 landings, on this head:** 19 red; 3,291 hunks (1,214 HAND, 2,077 NOT JUDGED) in 778 commits; the middle landing 35, the longest 516. Slowest 61 s, on a busy machine. Of the 12 landings with at most 9 commits 11 are green. The list: 433 commits in all, 9 in the middle landing, 71 (1,202 lines) in the longest.
 - **Mistakes made by hand, run on this head:** 51, the rows find 45. Not found: `rerere.enabled=false`, the prefixes of the diff, every amend judged (none of these three changes a result); versions of one second without an order by depth; an unknown answer of git taken as an empty file; the listing of a folder taken as text.
 - **Rows:** 54. The gate of this task has not run.
+
+### 2026-12-29T09:57Z — a list that stops nothing (the coordinator's order) [obj-O7]
+- **Head:** 717d313e5 on `tsl/T-P6-599-by-hand`. No gate runs `scripts/check-lost-lines.mjs`; it ends with 0 whatever it finds. PROTOCOL §9.2 has whoever rebases, joins or merges `main` in run it right after that and read it.
+- **Why:** 19 of the last 30 landings would be red, with 3,291 hunks. So many would be marked as read without being read.
+- **This replaces** "red" in the Goal and the Instructions 2, 3 and 5. The hunks, the names and `Read-by-hand` are as reviewed on 0906c32a3; only the exit code and the wording changed.
+- **Tests:** check-lost-lines, gate-table and check-plan, 361 green.

@@ -44,3 +44,7 @@ The table asks for it only when the foreign projects, their census or the script
 - **Cost:** 103 s more, 140 s under load, for each gate that touches one of the three.
 - **Ran:** `gate-table` 39 of 39; `gate`, `gate-readers`, `gate-together` 85 of 85. The gate itself has not run.
 - Next: a reviewer. It can land with T-P6-599, which changes the same two files.
+
+### 2026-12-29T09:57Z — after the review of a16a6959638695214 [obj-O7]
+- **Head:** 5bb81a20a on `tsl/T-P6-613`. The census is also asked for by `packages/cli/src/` and by the Lean library (`lean/TsLean/*.lean`, `lean/TsLean/Lib/`): it runs `extract` and `verify --gate`, and what builds counts.
+- **Tests:** gate-table, gate, gate-readers and gate-together, 124 green. The row of step 88 may leave out only `packages/(drt|smt)/src` and the rest of `lean/`.
