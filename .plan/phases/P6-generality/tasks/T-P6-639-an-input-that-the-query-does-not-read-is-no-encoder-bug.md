@@ -3,12 +3,12 @@ id: T-P6-639
 title: "`ts-lean analyze` says \"encoder bug\" of an optional parameter or a tuple that the function does not read"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T16:56Z
 size: S
 priority: normal
-depends_on: [T-P6-628]
+depends_on: [T-P6-628, T-P6-643]
 human_gate: null
 touches:
   - "packages/smt/src/reify.ts"
@@ -16,10 +16,11 @@ touches:
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/cli/test/fixtures/analyze-members/**"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/changes/CCR-EL-642.md"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-642
 ---
 
 # T-P6-639 — An input that the query does not read is no encoder bug
@@ -59,3 +60,6 @@ The model leaves such a parameter out, and `defaultOf` (`packages/smt/src/reify.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T16:56Z · obj-O6 · todo → claimed
+- Claimed. Branch `tsl/T-P6-639` on T-P6-643, which changes the same test and fixture; it lands after it. `CCR-EL-642` is reserved.

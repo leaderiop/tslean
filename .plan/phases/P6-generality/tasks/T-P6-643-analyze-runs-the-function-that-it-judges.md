@@ -15,8 +15,7 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/export-names.test.ts"
-  - "packages/front/test/fixtures/export-names/**"
-  - "packages/front/test/recorded/**"
+  - "packages/translate/test/recorded/**"
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/test/version.test.ts"
   - "packages/cli/src/pipeline/extract.ts"
@@ -31,7 +30,6 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "spec/components/010-smt-analyzer.md"
   - "spec/changes/CCR-EL-641.md"
-  - "fixtures/README.md"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -73,3 +71,6 @@ The replay asks Node for the export `f` and runs `g`. It then prints a false "en
 - Claimed with the filing. Branch `tsl/T-P6-643` on aa9356f13 of T-P6-628; it lands after it. `CCR-EL-641` is reserved.
 - Other tasks hold `extract.ts`, `module.ts` and `schema.ts` too. This one adds a line or two to each and moves nothing.
 - T-P6-642 (`flat()`) waits for this one: its change is written and not committed.
+
+### 2026-12-29T16:56Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches`: the recordings are those of `packages/translate`; the front end's test writes its programs itself, so no fixture and no row in `fixtures/README.md`.

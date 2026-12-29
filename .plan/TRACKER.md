@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 200 |
-| `claimed` | 42 |
+| `todo` | 199 |
+| `claimed` | 43 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1110,7 +1110,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-636](phases/P6-generality/tasks/T-P6-636-the-oracle-is-what-its-build-made.md) | `drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make | evidence | S | ★ | T-P6-615 |  | `todo` | — |
 | [T-P6-637](phases/P6-generality/tasks/T-P6-637-a-method-is-replayed-on-an-object-that-its-constructor-makes.md) | `ts-lean analyze` asks the solver for the arguments of the constructor, so that a method is replayed | drt | M |  | T-P6-628 |  | `todo` | — |
 | [T-P6-638](phases/P6-generality/tasks/T-P6-638-a-remembered-red-alone-ends-with-its-inputs.md) | A remembered "red alone" ends when a file that the red run read has changed | process | S |  | T-P6-622 |  | `claimed` | obj-O3 |
-| [T-P6-639](phases/P6-generality/tasks/T-P6-639-an-input-that-the-query-does-not-read-is-no-encoder-bug.md) | `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read | drt | S |  | T-P6-628 |  | `todo` | — |
+| [T-P6-639](phases/P6-generality/tasks/T-P6-639-an-input-that-the-query-does-not-read-is-no-encoder-bug.md) | `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read | drt | S |  | T-P6-628, T-P6-643 |  | `claimed` | obj-O6 |
 | [T-P6-640](phases/P6-generality/tasks/T-P6-640-a-module-whose-loading-throws-or-has-not-ended.md) | A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so | front | M | ★ | T-P6-554 |  | `claimed` | obj-O9 |
 | [T-P6-641](phases/P6-generality/tasks/T-P6-641-a-test-waits-for-what-a-file-says.md) | A test that reads what another process writes waits for the content, not for the file | process | S |  | — |  | `claimed` | obj-O3 |
 | [T-P6-642](phases/P6-generality/tasks/T-P6-642-flat-of-a-list-whose-elements-are-no-lists.md) | `xs.flat()` on a list whose elements are no lists is emitted, and Lean rejects the module | translate | S |  | T-P6-394 |  | `claimed` | obj-O6 |
