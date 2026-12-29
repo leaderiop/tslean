@@ -4,7 +4,7 @@ title: "Work that can wait holds back a landing: suites outside the queue and wi
 phase: P6
 lane: process
 status: claimed
-owner: obj-O3-375
+owner: obj-O3
 claimed_at: 2026-12-27T22:52Z
 size: M
 priority: normal
@@ -17,6 +17,7 @@ touches:
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/stand-back.mjs"
+  - "scripts/check-gate-readers.mjs"
   - ".plan/PROTOCOL.md"
   - "vitest.config.ts"
   - "scripts/check-steps/README.md"
@@ -60,10 +61,12 @@ Found on 2026-12-28: processor time is shared between the scopes of systemd firs
 4. A test with a time limit must not be red only because its run has a low priority. Compare the time of each test file in both ways under load, and say how that is judged.
 5. Single steps of a gate (`run-check.mjs --step`) take slots without a kind, which the queue does not count. Give them a label with the step and the gate, and a place that fits what they use: one took 10.6 GiB on 2026-12-27.
 6. A gate that is stopped takes its stress part with it. A waiting run whose worktree has moved to another head says so.
+7. Added 2026-12-29 on the coordinator's order: `heavy.mjs --train` is refused, with a clear sentence, when it was not started by `gate.mjs`, `gate-together.mjs` or the watcher of `main`. On that day two runs of hand mutants and one of `compare-outputs`, each of a task worktree, were started with it and held two of three slots while a landing waited with four suites. Which scripts pass it on by themselves: `queued` in `scripts/lib/gate-rules.mjs`, for the gate, and `measure` in `scripts/check-gate-readers.mjs`; `compare-outputs`, `record-tsir`, `verify` and the watcher do not.
 
 ## Acceptance criteria
 - [ ] The measurement of 1, and the wait of runs of a landing before and after
 - [ ] Rows for 2, 3, 5 and 6; hand mutants
+- [ ] A row for each side of 7: a gate may, a task worktree may not
 - [ ] No test file red from priority alone in the comparison of 4
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 

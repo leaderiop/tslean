@@ -4,7 +4,7 @@ title: "A test file that leaves a process alive holds its traced run for ever, a
 phase: P6
 lane: process
 status: claimed
-owner: obj-O3-375
+owner: obj-O3
 claimed_at: 2026-12-28T00:17Z
 size: M
 priority: normal
