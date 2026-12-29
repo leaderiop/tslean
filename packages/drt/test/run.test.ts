@@ -415,6 +415,7 @@ process.stdout.write(JSON.stringify(report), () => process.exit(0))
     // No value is so deep any more, so the failure is given, and not provoked.
     // Only this row has the other fast-check, in modules of its own: a file that ran before in the same worker may have loaded the real one.
     let failure: Error | null = null
+    let undrawn: Error | null = null
     vi.resetModules()
     vi.doMock("fast-check", async (original) => {
       const real = await original<typeof import("fast-check")>()
@@ -424,7 +425,13 @@ process.stdout.write(JSON.stringify(report), () => process.exit(0))
         if (now !== null) throw now
         return real.check(...args)
       }
-      return { ...real, check }
+      const sample = (...args: Parameters<typeof real.sample>): unknown => {
+        const now = undrawn
+        undrawn = null
+        if (now !== null) throw now
+        return real.sample(...args)
+      }
+      return { ...real, check, sample }
     })
     try {
       const { runDrt: drt } = await import("../src/run.ts")
@@ -434,6 +441,12 @@ process.stdout.write(JSON.stringify(report), () => process.exit(0))
       expect(failure).toBeNull()
       expect(report.divergences.map((d) => [d.key, d.status, d.minimal, d.shrinkEnded])).toEqual([["v:fx.ts#negZero", "confirmed", null, expect.stringContaining("so another run may find a smaller one")]])
       expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:fx.ts#negZero", 5], ["v:fx.ts#quarter", 5]])
+      // The same while the values of a function are drawn: only that function is left out, and the reason says what another run may do.
+      undrawn = new RangeError("Maximum call stack size exceeded")
+      const without = await run(functions, 5, 2000, drt)
+      expect(undrawn).toBeNull()
+      expect(without.notRun).toEqual([{ key: expect.any(String), exported: true, reason: "no generator: no value could be drawn: the engine had no stack left for one of at most 200 levels, so another run may differ (Maximum call stack size exceeded)" }])
+      expect(without.functions).toHaveLength(1)
       // Any other failure ends the run, as before.
       failure = new RangeError("Invalid array length")
       await expect(run(functions, 5, 2000, drt)).rejects.toThrow("Invalid array length")

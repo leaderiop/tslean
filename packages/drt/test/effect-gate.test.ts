@@ -254,6 +254,16 @@ describe("T-P5-11: an Effect function in the DRT gate (a model of service-port#a
     expect(d?.detail).toMatch(/activated!|\[97,99,116,105,118,97,116,101,100,33/)
   }, 180000)
 
+  it("what a port gives keeps to the limits of a value too, and the report names the operation and the data field (T-P6-496)", async () => {
+    const chain = Array.from({ length: 200 }, (_, i) => ({ k: "record", id: `t:deep#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === 199 ? NUM : { k: "ref", decl: `t:deep#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
+    const deep: TsirType = { k: "option", some: { k: "ref", decl: "t:deep#C0" as TypeId }, none: "undef" }
+    const far = { key: "Far", ops: [{ name: "look", params: [STR], success: deep, failure: NEVER }, { name: "seek", params: [STR], success: BOOL, failure: deep }], data: [{ name: "at", type: deep, optional: false }] }
+    const fn: EffectFunction = { ...activate(fixture), effect: { ...EFFECT, ports: [...EFFECT.ports, far] } }
+    const report = await runDrt({ functions: [fn], codec: valueCodec(typeTable([...decls, ...chain])), oracle: oracleOf("faithful"), modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 5000, profile: "test", maxShrinks: 1 })
+    expect(report.functions.map((f) => [f.cases, f.shallower, f.shallowerReplies])).toEqual([[5, undefined, [{ of: "Far.look", depth: -1 }, { of: "Far.seek (its failure)", depth: -1 }, { of: "Far.at", depth: -1 }]]])
+    expect(report.warnings).toContain(`${fn.key}: what Far.look gives is not compared with Node beyond 100000 parts or 200 levels of a value: only the smallest values of its type were drawn`)
+  }, 120000)
+
   it("a case the oracle does not answer in time is re-run on fresh processes as an Effect case, and its verdict is the re-run's", async () => {
     const report = await runDrt({ functions: [activate(fixture)], codec, oracle: oracleOf("hang-once"), modules: MODULES, seed: SEED, casesPerFunction: 20, timeoutMs: 1000, profile: "test", maxShrinks: 10 })
     expect(report.harness).toEqual([])
