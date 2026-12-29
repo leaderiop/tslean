@@ -3,9 +3,9 @@ id: T-P6-607
 title: "A theorem about a function that the comparison with Node refutes says so, and verify fails; a function that was not judged is not compared"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-29T05:50Z
 size: M
 priority: critical-path
 depends_on: [T-P6-604]
