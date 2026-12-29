@@ -147,11 +147,11 @@ describe.concurrent("hand-mutants: the file comes back", { timeout: 120_000 }, (
 })
 
 describe.concurrent("hand-mutants: a landing that waits (T-P6-447)", { timeout: 180_000 }, () => {
-  /** A run that waits in the queue of `root`; this process is its owner. */
-  const waiting = (root: string, train: boolean, procStart = processStart(process.pid)) => {
-    const ticket = path.join(queueOf(root), `wait-${process.pid}-${train}`)
+  /** A run that waits in the queue of `root` since `seconds`; this process is its owner. */
+  const waiting = (root: string, train: boolean, { seconds = 61, procStart = processStart(process.pid) } = {}) => {
+    const ticket = path.join(queueOf(root), `wait-${process.pid}-${train}-${seconds}`)
     mkdirSync(ticket, { recursive: true })
-    writeFileSync(path.join(ticket, "owner.json"), JSON.stringify({ host: hostname(), pid: process.pid, procStart, kind: "suite", train, token: "a", startedAt: Date.now() }))
+    writeFileSync(path.join(ticket, "owner.json"), JSON.stringify({ host: hostname(), pid: process.pid, procStart, kind: "suite", train, token: "a", startedAt: Date.now() - seconds * 1000 }))
   }
   const restOf = (output: string) => /GIVES WAY to a landing after \d+ mutants, no result yet.*: node scripts\/hand-mutants\.mjs (\S+)\n$/.exec(output)?.[1]
   const less = a("less", "a < b", "a > b")
@@ -176,10 +176,12 @@ describe.concurrent("hand-mutants: a landing that waits (T-P6-447)", { timeout: 
     expect(code).toBe(1)
   })
 
-  it("not for a run that no landing waits for, nor for one whose process is gone", async () => {
+  it("not for a run that no landing waits for, nor for one that only measures the processor, nor for one whose process is gone", async () => {
     const root = repository()
     waiting(root, false)
-    waiting(root, true, "another time")
+    waiting(root, true, { procStart: "another time" })
+    // From later on, so that it is young to the end of a slow run too.
+    waiting(root, true, { seconds: -600 })
     await answers(root, [[less, "KILLED", "compares"], [equal, "SURVIVED", "3 tests passed"]])
   })
 

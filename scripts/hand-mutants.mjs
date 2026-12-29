@@ -42,8 +42,8 @@
  * should both be killed, the next run does it. A file that somebody else changed meanwhile is not overwritten. At the end every
  * file of the worktree git does not ignore is compared with the start by hash. Do not edit or commit in the worktree during a run.
  *
- * It gives way to a landing (T-P6-447): after each run without a mutant and after each mutant it asks whether a run of a landing waits in the
- * queue of scripts/heavy.mjs. Then it compares the worktree as at the end, writes the list with the answers so far into the git directory, and ends
+ * It gives way to a landing (T-P6-447): after each run without a mutant and after each mutant it asks whether a run of a landing has waited
+ * longer than 60 s in the queue of scripts/heavy.mjs. Then it compares the worktree as at the end, writes the list with the answers so far into the git directory, and ends
  * with 3. The same command with that file goes on from there and names all answers again at the end. The answers and the green runs count only while
  * every file of the worktree is the same; else all of it runs again. A kill whose tests were not green since gets that run at the end of the last part.
  *
