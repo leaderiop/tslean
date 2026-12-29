@@ -29,7 +29,9 @@ A function never counts as agreeing while something that its calls started, and 
 
 ## Why
 The runner knows what a call left behind by `process.getActiveResourcesInfo()` alone. In a worker that list does not name `crypto.pbkdf2`, `crypto.subtle`, `zlib.gzip`, `Atomics.waitAsync`, `AbortSignal.timeout` and an `unref()`ed timer, and on Node 26 not always `fs.readFile` with a callback. A message of a `MessageChannel` or `BroadcastChannel` and `WebAssembly.compile` are sometimes lost when a worker is stopped. If the callback throws, the fault is lost without a word, and without the warning of a pending request. The reviewer of T-P6-604 has a program with 17 forms.
-A function that the translator accepts leaves no such thing. Other code of the module can, for example one that runs while the module loads. So no false result of an accepted program is known.
+No function that the translator accepts leaves such a thing, as far as programs show it (2026-12-29, by obj-O2, front end and translator of 0b1479e45; the programs are in `~/.local/state/tslean-drafts/o616`). 21 kinds of late work in up to nine forms inside the function or in a helper that it calls: all refused. So are a method, a getter, a callback, a default value, a cast, a call of a package that starts the work inside, and an Effect. A late callback that changes what `f` reads makes `f` refused too.
+Accepted is a function beside code that starts the work while the module loads. It is right itself. But with `setTimeout` the comparison says "not judged" for that module when the timer throws, and with `crypto.pbkdf2` it says nothing.
+A built-in that is patched in a late callback (`Math.floor = …`) is the assumption `a:realm.1` like one that is patched at once: T-P6-490.
 
 ## Instructions
 1. Put the 17 forms into a table of rows first, each once with a settle and once with an endless call behind it.
