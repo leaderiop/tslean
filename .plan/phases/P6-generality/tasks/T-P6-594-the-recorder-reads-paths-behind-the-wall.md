@@ -78,7 +78,7 @@ The general rule: a path of a program with mounts of its own goes on the list on
 - **For the reviewer:** a path that is written down as another file than the one that was read, above all. I would try `place_of_file` first, then `walk` against links that change, then `lost`.
 
 ### 2026-12-29T05:00Z · obj-O1 · review, second round
-The code is that of 64d0b360b, on which every result below was taken. After it came only rows (83f4834a4 and the commit after it) and this entry.
+The code is that of 64d0b360b and one repair after it, the last point below. The five tests, the files that reach the recorder, `prove`, the types and the first pass of the mutants ran on 64d0b360b; the rows of the tracer and the quick groups ran again on the last head.
 
 - **The four findings of af5dd0310fcfda82d are repaired,** each with a row that was red before:
   - A path through `/proc/<pid>/fd`, `cwd` or `root` of a program with other mounts was read in the mounts of the one that asked, so another file could be written down. Now it costs the key. `/proc/self`, `/proc/thread-self` and `/dev/fd` mean the program itself and are followed.
@@ -92,6 +92,7 @@ The code is that of 64d0b360b, on which every result below was taken. After it c
 - **Mutants:** 50 on the tracer, 48 killed. m30 and m35 of the first round are still alive; they only take a key away. m5, m16 and m23 are not in the list any more, since their lines changed. In the first pass two others were alive too: the lines of `pivot_root` and of `open_tree_attr` in the table of paths. Without them a link on such a path would not be written down. The row about these calls now tells their paths apart, and both are killed.
 - **`prove`:** module-isolation, statement-assumptions and lean-wall ran once more with every file spoiled that their records do not name, more than 7000 each: the same results.
 - **Quick groups and types:** source-readers, guards, static-steps and source-rows are green, and so is `npm run typecheck:packages`.
+- **A key that was lost now and then on a busy machine:** one row was red once in a whole run. The kernel answers EAGAIN for a path with `..` while anything on the machine is renamed or mounted, and `agrees` took that for a difference. No record was wrong: the reviewer saw 32 misses, each without a key. He found the cause; that the red run had it is a conclusion, since its log is gone. The kernel is asked again now, up to 1000 times. The new row renames a file beside the traced run: red in 5 of 5 runs without the repair, green in 5 of 5 with it.
 
 Known, and not repaired here:
 - `test -e a/none/../one.txt` does not write down `a/none`, and a write through a committed link (`a/out -> ../out`) does not write down the link. Both are so on main, with a wall or without.
