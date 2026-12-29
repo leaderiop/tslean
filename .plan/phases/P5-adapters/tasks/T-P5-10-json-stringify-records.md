@@ -38,7 +38,9 @@ ccr: CCR-EL-254
 
 ## Goal
 
-`JSON.stringify(r)` of an exact record value (and of arrays, tuples and options of them, aliases and string enums followed) is modelled, with the JSON key order equal to the value's RUNTIME key order, and refused (left the opaque external) wherever that order is not known.
+`JSON.stringify(r)` of an exact record value (and of arrays, tuples and options of them, aliases and string enums followed) is modelled, with the JSON key order equal to the value's RUNTIME key order, and left the opaque external wherever that order is not known.
+
+> **Corrected 2026-12-29 (T-P6-329; coverage study, appendix H row 29).** This said "refused (left the opaque external)", and below "refused" stands for the same. An opaque external is no refusal: the call was accepted with an unknown result, a function of a Lean value that has no key order. Two objects with their keys in another order are one Lean value, so a proof could say that their texts are equal, which is false in Node. Now such a call is refused: `TSL-E214` where the order is not known, `TSL-E305` where the value is not exact.
 
 ## Why
 

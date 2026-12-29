@@ -119,7 +119,8 @@ lists, which are disjoint:
 
 A **place is mutable by the function** if and only if its root is in `ownedLocals` and no
 escape of the rooted value precedes the mutation. Mutation of a place rooted at a
-`borrowedLocals` local is refused with `TSL-E312`; mutation after escape is refused with
+`borrowedLocals` local is refused (as `TSL-E314` or `TSL-E313` by the lowering; `TSL-E312` is
+reserved and nothing gives it); mutation after escape is refused with
 `TSL-E300`.
 
 The precondition is on TSIR, not on TypeScript: `readonly` markers are NOT evidence of
@@ -173,6 +174,10 @@ a cast of those, a returns-operand mutator over one, holding nothing shared), or
 (no other reference is reachable afterwards, including in the caller's later statements).
 Fresh storage around a shared value (`touch({ inner: a })`) is not uniquely owned: a write
 below the argument's own slots reaches `a`. Refusal when any call site fails: `TSL-E301`.
+
+The front end refuses such a function before this rule is asked (T-P6-329): a write
+through a parameter is `TSL-E313` or `TSL-E314` (§4a, §13), for any call site. The rule
+binds the translator, which reads TSIR, and a later front end that keeps such writes.
 
 The translation is then the backward function: the callee returns the updated value and
 the caller rebinds it. Call sites that pass a borrow (read-only, no mutation anywhere in
@@ -1718,8 +1723,8 @@ is located at a read.
 
 `this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
 method body that mutates through `this` is translated only when every call site presents a
-uniquely-owned receiver, refused with `TSL-E311` otherwise (the v0 module shape admits
-records with methods only, so this rule guards the record-method form).
+uniquely-owned receiver. The front end has no such method: a class with a field that is not
+`readonly` is refused `TSL-E121`, and `TSL-E311` is reserved and nothing gives it.
 
 ## 11. Diagnostics `TSL-E300`–`TSL-E314`
 
@@ -1740,8 +1745,8 @@ allocation, all in the `ownership` block:
 | `TSL-E308` | realm | a module-level `let`/`var` used by a function that awaits |
 | `TSL-E309` | R-External | a call hands a value to an external without the matching contract clause |
 | `TSL-E310` | realm | a data type requires an accessor or `valueOf` observable by the model, or has a field its objects may inherit from `Object.prototype` (§10) |
-| `TSL-E311` | §10 | `this`-mutation without a uniquely-owned receiver at every call site |
-| `TSL-E312` | §2 | mutation of a place rooted at a borrowed local |
+| `TSL-E311` | §10 | never (reserved): `this`-mutation without a uniquely-owned receiver at every call site is `TSL-E121` at the class |
+| `TSL-E312` | §2 | never (reserved): mutation of a place rooted at a borrowed local is `TSL-E313` or `TSL-E314` |
 | `TSL-E313` | §4a | a receiver-mutating built-in on anything but a fresh temporary |
 | `TSL-E314` | §4a | an interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) |
 

@@ -128,6 +128,7 @@ export const ONLY_IN_THE_FULL_CHECK = new Map([
 ])
 /** Steps that a check here runs under another name. */
 export const RUN_UNDER_ANOTHER_NAME = new Map([
+  ["73-construct-coverage", "packages/front/test/construct-coverage.test.ts"],
   ["89-unsound-programs", "packages/translate/test/unsound-programs.test.ts"],
   ["gate-readers", "scripts/check-gate-readers.mjs"],
 ])

@@ -137,6 +137,12 @@ ADR-EL-008's checked-arithmetic boundary.
 
 ### 3.1 Division patterns and `Math`
 
+The two *recognized* rows are the results of a front end that lowers the quotient
+and its rounding as one operation. The current one does not (T-P6-329): it lowers
+`Math.floor(a / b)` as the division and then the `Math.floor` row, so a quotient
+that is no integer (`Math.floor(7 / 2)`) is `frac` and fails `nonIntegral`, and an
+exact one (`Math.floor(8 / 2)`) has its value.
+
 | JavaScript form | Operands | Normative result |
 | --- | --- | --- |
 | `Math.floor(a / b)` recognized as floor division | safe `int i`, safe nonzero `int j` | `int (Int.fdiv i j)` |
@@ -300,25 +306,29 @@ before truncation. Binary results and `~`, `<<`, `>>` are signed 32-bit ints;
 modulo 32, so `1 << 32 = 1`. The Lean implementation MUST use kernel-checked
 integer/modular reasoning and MUST NOT use `native_decide` or `bv_decide`.
 
+No program reaches these rules yet: the front end refuses every bitwise operator
+and `~` with `TSL-E214` (T-P6-329).
+
 ## 7. Explicitly refused operations
 
-The following operations are outside v0 and MUST be rejected by the front-end,
-not silently approximated:
+The following operations are outside v0 and MUST NOT be silently approximated. The
+front end refuses them, unless a row says that the call is an opaque external: it
+then has a type and no known result (EL-COMP-016, column *Opaque*):
 
 - `Object.is` on numbers, because it distinguishes `-0` from `+0` and equates
   NaN with itself;
-- `Math.atan2`, reciprocal, or division where correctness depends on a folded
+- `Math.atan2` (an opaque external), reciprocal, or division where correctness depends on a folded
   zero's sign; the generic division model returns `signOfZero` when this is not
   statically refused;
 - a `Math.sign` result flowing into an operation that observes zero's sign;
-- unary `+` on strings (`Number(s)`, `parseInt` and `parseFloat` are the §5
-  rows);
-- implicit numeric coercion from strings, objects, booleans, `null`, or
-  `undefined`, including mixed numeric/string operators not already lowered as
+- implicit numeric coercion from objects, `null`, or `undefined`, and from strings
+  and booleans other than by unary `+` and `-` (`+s` is the `Number(s)` of §5, and
+  `-b` its negation), including mixed numeric/string operators not already lowered as
   explicit string concatenation;
-- non-decimal `Number.prototype.toString(radix)`;
-- numeric built-ins not tabulated in this document, including trigonometric,
-  logarithmic, and random-number functions.
+- non-decimal `Number.prototype.toString(radix)` (an opaque external);
+- numeric built-ins not tabulated in this document, including trigonometric and
+  logarithmic functions (opaque externals), and `Math.random` (refused, since its
+  arguments do not determine its result).
 
 Exponentiation shapes outside these rows are modeled as an explicit failure
 (`nonIntegral`, `signOfZero` or `unsupported`, §3) rather than approximated. This is an admitted operation with an explicit failure, not

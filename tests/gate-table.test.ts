@@ -55,8 +55,8 @@ describe("the table (T-P6-385)", () => {
       }
     }
     const steps = spawnSync("ls", [path.join(ROOT, "scripts/check-steps")], { encoding: "utf8" }).stdout.split("\n").filter((file) => /^\d\d-.*\.mjs$/.test(file))
-    // 68 runs in no gate (D-21); 89-unsound-programs is a test file of the translator's suite; 87 is a demo of the mutation runs.
-    expect(steps.filter((file) => !named.has(file))).toEqual(["68-test-time-budget.mjs", "87-mutation-demo-copy.mjs", "89-unsound-programs.mjs"])
+    // 68 runs in no gate (D-21); 73-construct-coverage and 89-unsound-programs are test files of the suites of the front end and the translator; 87 is a demo of the mutation runs.
+    expect(steps.filter((file) => !named.has(file))).toEqual(["68-test-time-budget.mjs", "73-construct-coverage.mjs", "87-mutation-demo-copy.mjs", "89-unsound-programs.mjs"])
   })
 
   it("a change of an input a check-step declares asks for that step, or for the comparison of the committed corpus it reads", async () => {

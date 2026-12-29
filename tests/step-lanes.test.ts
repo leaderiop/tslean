@@ -100,8 +100,8 @@ describe("the modules of scripts/check-steps", () => {
     for (const [name, lane] of lanes) expect([undefined, ...STEP_LANES], name).toContain(lane)
   })
 
-  it("89-unsound-programs is judged by the file that it runs under `--step`", async () => {
-    const step = (await import(pathToFileURL(path.join(folder, "89-unsound-programs.mjs")).href)) as { judgedBy: string; VITEST_ARGV: readonly string[] }
+  it.each(["73-construct-coverage", "89-unsound-programs"])("%s is judged by the file that it runs under `--step`", async (name) => {
+    const step = (await import(pathToFileURL(path.join(folder, `${name}.mjs`)).href)) as { judgedBy: string; VITEST_ARGV: readonly string[] }
     expect(step.VITEST_ARGV.slice(1)).toEqual(["run", step.judgedBy])
     expect(existsSync(path.join(REPO, step.judgedBy))).toBe(true)
   })

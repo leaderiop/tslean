@@ -379,22 +379,26 @@ front-end and have no row here.
 unchanged. Any unit `≥ 0x80` fails `unsupported`: full Unicode case mapping
 needs locale- and context-dependent tables and can change string length
 (`"ß".toUpperCase()` is `"SS"`, `"İ".toLowerCase()` produces two units), which
-v0 deliberately does not approximate. Regex- and `Intl`-based case operations
-are refused entirely (§14).
+v0 deliberately does not approximate. `Intl`-based case operations are refused (§14).
+
+This is the rule of the library function. The translator does not call it yet: it
+emits both methods as opaque externals, so a proof knows that the result is a string
+and nothing else, for ASCII text too (T-P6-329).
 
 ## 14. Refused operations
 
-The following are outside v0 and MUST be rejected by the front-end, not
-silently approximated:
+The following are outside v0 and MUST NOT be silently approximated. The front end
+refuses them, unless a row says that the call is an opaque external: it then has a
+type and no known result (EL-COMP-016, column *Opaque*):
 
 - regex-method forms beyond §6.1 (a `matchAll` iterator used as a value, a replacer parameter of another kind); a
   regular expression outside §6.1's subset (`TSL-E247`);
-- `localeCompare`, `normalize`, and every `Intl.*` string operation;
+- `localeCompare` and `normalize` (opaque externals), and every `Intl.*` string operation;
 - non-ASCII case conversion beyond the §13 model (refused at the value level
   by `unsupported`, not silently narrowed);
 - `String.fromCharCode`/`fromCodePoint` constructors beyond the literal
-  lowering of §1 (v0 lowers literals, not constructor calls);
-- `String.raw`, template tags, `valueOf`, and `locale`-sensitive methods;
+  lowering of §1 (v0 lowers literals; the calls are opaque externals);
+- `String.raw` and template tags (`TSL-E206`), `valueOf` (an opaque external), and `locale`-sensitive methods;
 - string indexing with a non-number key (the front-end refuses the construct;
   `get` itself only admits `JsNum` indices).
 
