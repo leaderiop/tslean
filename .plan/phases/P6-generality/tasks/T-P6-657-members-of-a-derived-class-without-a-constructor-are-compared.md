@@ -18,6 +18,19 @@ touches:
   - "packages/translate/test/fixtures/throw-free-compared/**"
   - "packages/translate/test/recorded/**"
   - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/test/**"
+  - "packages/front/src/types/classes.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/expr/class-members.ts"
+  - "packages/front/test/derived-class-constructor.test.ts"
+  - "packages/front/test/fixtures/derived-class-constructor/**"
+  - "packages/front/test/class-heritage.test.ts"
+  - "packages/front/test/class-member-kinds.test.ts"
+  - "packages/*/test/recorded/**"
+  - "scripts/throw-free.mjs"
+  - "spec/components/005-tsir-v0.md"
+  - "fixtures/README.md"
   - "packages/cli/test/drt-blind-spots.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
   - ".reports/tsl/drt/pr.json"
@@ -70,3 +83,12 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 ### 2026-12-29T20:33Z · obj-O6 · todo → claimed
 - Claimed before T-P6-610 is on `main`, on the coordinator's order (after T-P6-647 and T-P6-256, which are in review). Branch `tsl/T-P6-657` on the landing stack of T-P6-610; it lands after it.
 - The five hand mutants that live on 7d892c5d1, of 13: `name` (`fn.name` for `exportNameOf(fn)`; `drt-blind-spots` finds it in the whole mode), `refused-maker` (`makers` does not ask whether the constructor is emitted), `maker-clock` and `maker-opaque` (the constructor is not asked), `err-type` (always `TsLean.TslValue` as the error type of the constructor). By a16a6959638695214: the row for `refused-maker` needs a constructor that is in the TSIR and that the translator refuses, which `AssignsMethod` has not; the row for `maker-opaque` needs a call where Node throws, since there a failure of the model would count as agreement.
+
+### 2026-12-29T20:41Z · obj-O6 · plan amendment (PROTOCOL §6.3), decided by the coordinator
+- A premise of the task was wrong. A plain class whose fields all have an initialiser has its constructor in the TSIR and is compared today. The plain classes on the list have fields like `readonly x!: number`, to which no code gives a value, so `new Point()` makes no object of the type; the classes derived from them are the same. This replaces instructions 1 to 3 and criterion 3:
+  - 11 of the 27 (`Longer` 5, `Wider` 3, `Tripler` 3): the front end gives a derived class that writes no constructor its function `D.constructor`. It passes all arguments to the constructor of the base and then runs the initialisers of D in order. Rows against Node: an initialiser that reads a field of the base, one that throws, a constructor of the base that calls a method which D overrides. A form that cannot be shown stays refused. `new D(…)` in a program stays refused, and its entry does not change. The recordings change by the new constructors only, shown in numbers.
+  - 15: `throw-free` makes the object without running code of the class: `Object.create` on the prototype, then the own fields in the order of their declaration, with drawn values. The Lean theorem is about every object of the type. This is a kind of its own in the count, "fields filled". A class with a `#` field, with an accessor named like a field, or with a constructor or an initialiser, its own or inherited, is not filled and keeps its reason. The class is read from the source with the parser that vite brings; what that cannot decide (a base that it cannot resolve, a mixin, a decorator, a merged declaration) is not filled. One row shows that the drawing fills the field: a member that gives another value when the field is missing.
+  - 1 (`AssignsMethod.m`): stays, "constructor refused".
+- `drt` runs the 11 and not the 15, and its reason names T-P6-659, which puts the cause into the TSIR.
+- A value that differs from Node goes to the coordinator and to a16a6959638695214 at once.
+- `touches`: the front end for the 11, the recordings that change with it, the runner.

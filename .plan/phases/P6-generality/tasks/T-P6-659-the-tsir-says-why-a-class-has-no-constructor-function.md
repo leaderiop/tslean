@@ -1,0 +1,61 @@
+---
+id: T-P6-659
+title: "The TSIR says why a class has no constructor function"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-657]
+human_gate: null
+ccr: CCR-EL-648
+touches:
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/test/**"
+  - "packages/front/src/types/**"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/test/**"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/test/**"
+  - "packages/drt/src/**"
+  - "packages/drt/test/**"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/changes/CCR-EL-648.md"
+kpis: [TSL-S3]
+adrs: [ADR-EL-014]
+evidence: []
+---
+
+# T-P6-659 — why a class has no constructor function
+
+> **Filed 2026-12-29 under PROTOCOL §16** (O6) by obj-O6, on the coordinator's order, from T-P6-657.
+
+## Goal
+The record of a class in the TSIR says when no code gives its fields a value, and `drt` runs the members of such a class.
+
+## Why
+A class without the function `C.constructor` in the TSIR is one of two things: nothing in the class or its bases gives the fields a value (`readonly x!: number`), or there is such code and the front end does not model it. Only of the first may a comparison make an object by filling the fields with drawn values. T-P6-657 has `throw-free` read the source for that. `drt` cannot, since it works from the TSIR, and runs no such member.
+
+## Instructions
+1. The marker stands on the record, optional, and is refused in a document of an older version. It is written when neither the class nor a base has a constructor, an initialiser, a private name or an accessor named like a field.
+2. It is a new schema version, and every recording holds the version: b4ee95bf6, the last one read for this, changed 469 files. So land it together with the next schema version that comes for another reason, not alone.
+3. `throw-free` takes the marker in place of its reading of the source, which goes away.
+4. The oracle and the runner of `drt` get the filled object: `Object.create` on the prototype, then the own fields in the order of their declaration. The report counts it as a kind of its own, "fields filled", never as made by `new`.
+
+## Acceptance criteria
+- [ ] The marker is on each class of the first kind and on none of the second; a row for each cause of the second.
+- [ ] The reading of the source in `throw-free` is gone, and the same functions are filled as before.
+- [ ] `drt` runs the members of `Point`, `Entity` and `Tag`, and a fault planted in one is found.
+- [ ] The report of `drt` counts "fields filled" apart, and its reason that names this task is gone.
+- [ ] A value that differs from Node goes to the coordinator at once.
+- [ ] Hand-applied mutants of the changed lines are killed.
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
