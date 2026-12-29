@@ -9,7 +9,7 @@
  * hands all of them to `run-check.mjs --tests-only`.
  *
  * Who reads a path: the test file whose record names it (T-P6-374: every file that its last run opened), or that reaches it through its static
- * imports. A test file without a record that says what it read counts as a reader. What only the set-up file of vitest brings does not count: every
+ * imports. Of an added, deleted or renamed file it is also the one that listed the folder whose names changed. A test file without a record that says what it read counts as a reader. What only the set-up file of vitest brings does not count: every
  * test file has it.
  *
  * LEFT TO THE CHECK OF MAIN: the test files with a declared list of what they read (`reads` in declared-inputs.mjs). They are about the reuse of results
@@ -17,11 +17,12 @@
  * first (test-reuse.mjs). A change of scripts/ asks for them as before.
  */
 import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { BROKEN_LOG } from "./check-gate-readers.mjs"
 import { DECLARED } from "./lib/declared-inputs.mjs"
-import { readRecords, recordDirectory, staticImports, testFiles, worktree } from "./lib/test-record.mjs"
+import { git, readRecords, recordDirectory, staticImports, testFiles, worktree } from "./lib/test-record.mjs"
 
 const SET_UP = "packages/translate/test/support/no-defects.ts"
 
@@ -29,28 +30,47 @@ const SET_UP = "packages/translate/test/support/no-defects.ts"
 export const listOf = (file, records) => records.find(({ none, looks }) => none !== BROKEN_LOG && looks.some((name) => name !== file)) ?? null
 
 /**
- * `files`: the test files that are asked for; `left`: those that the check of main runs. Each reads one of the changed `paths`.
+ * `files`: the test files that are asked for; `left`: those that the check of main runs. Each reads one of the changed `paths`, or listed one of
+ * the `folders` whose names changed.
  * @param {string[]} paths
- * @param {{ tests: string[], recordsOf: (file: string) => { none: string | null, looks: string[], lists: string[] }[], importsOf: (file: string) => Set<string>, declared?: Record<string, object> }} from
+ * @param {{ folders: Set<string>, tests: string[], recordsOf: (file: string) => { none: string | null, looks: string[], lists: string[] }[], importsOf: (file: string) => Set<string>, declared?: Record<string, object> }} from
  * @returns {{ files: string[], left: string[] }}
  */
-export function readersOf(paths, { tests, recordsOf, importsOf, declared = DECLARED }) {
+export function readersOf(paths, { folders, tests, recordsOf, importsOf, declared = DECLARED }) {
   const setUp = importsOf(SET_UP)
   const lists = tests.map((file) => ({ file, list: listOf(file, recordsOf(file)), imports: importsOf(file) }))
-  // No run has seen a new file: whoever lists its folder will.
-  const isNew = (name) => !lists.some(({ list }) => list?.looks.includes(name))
-  const added = new Set(paths.filter(isNew).map((name) => path.posix.dirname(name)))
   const readers = lists
-    .filter(({ list, imports }) => list === null || paths.some((name) => imports.has(name) || (!setUp.has(name) && list.looks.includes(name))) || list.lists.some((folder) => added.has(folder)))
+    .filter(({ list, imports }) => list === null || paths.some((name) => imports.has(name) || (!setUp.has(name) && list.looks.includes(name))) || list.lists.some((folder) => folders.has(folder)))
     .map(({ file }) => file)
   const isLeft = (file) => Object.hasOwn(declared, file) && declared[file].reads !== undefined
   return { files: readers.filter((file) => !isLeft(file)), left: readers.filter(isLeft) }
+}
+
+/**
+ * The folders whose names changed when these files were added or deleted: of each the nearest that is there before and after the change. A new folder is a
+ * new name in the one above it.
+ * @param {string[]} moved
+ * @param {(folder: string) => boolean} stays
+ */
+export function foldersOf(moved, stays) {
+  const nearest = (folder) => (folder === "." || stays(folder) ? folder : nearest(path.posix.dirname(folder)))
+  return new Set(moved.map((file) => nearest(path.posix.dirname(file))))
+}
+
+/** `foldersOf` for those of `paths` that the worktree of `root` has and `main` had not, or the other way round. Git says it: a record can know a new file by now. */
+export function changedFolders(root, paths) {
+  const base = git(root, ["merge-base", "main", "HEAD"]).trim()
+  const names = (...args) => git(root, args).split("\0").filter(Boolean)
+  const before = new Set(names("ls-tree", "-r", "-d", "-z", "--name-only", base))
+  const moved = new Set(names("diff", "-z", "--name-only", "--no-renames", "--diff-filter=AD", base))
+  return foldersOf(paths.filter((file) => moved.has(file)), (folder) => before.has(folder) && existsSync(path.join(root, folder)))
 }
 
 /** `readersOf` with the records of this machine and the files of `root`. */
 export async function readersHere(root, paths) {
   const [tree, directory, known] = [worktree(root), recordDirectory(), new Map()]
   return readersOf(paths, {
+    folders: changedFolders(root, paths),
     tests: [...(await testFiles(root)).keys()].filter((file) => file.startsWith("tests/")),
     recordsOf: (file) => (directory === null ? [] : readRecords(directory, file)),
     importsOf: (file) => new Set(staticImports(tree, file, known)),

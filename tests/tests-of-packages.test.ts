@@ -1,10 +1,12 @@
 import { spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { BROKEN_LOG } from "../scripts/check-gate-readers.mjs"
 import { DECLARED } from "../scripts/lib/declared-inputs.mjs"
-import { staticImports, worktree } from "../scripts/lib/test-record.mjs"
-import { parted, readersOf, sayLeft } from "../scripts/tests-of-packages.mjs"
+import { git, staticImports, worktree } from "../scripts/lib/test-record.mjs"
+import { changedFolders, foldersOf, parted, readersOf, sayLeft } from "../scripts/tests-of-packages.mjs"
 
 /** T-P6-668: which test files of tests/ a change under packages/ asks for. */
 
@@ -14,8 +16,8 @@ const SET_UP = "packages/translate/test/support/no-defects.ts"
 type Record_ = { none: string | null; looks: string[]; lists: string[] }
 const record = (looks: string[], more: Partial<Record_> = {}): Record_ => ({ none: null, looks, lists: [], ...more })
 /** `readersOf` for the test files of `records`, with these imports. */
-const asked = (paths: string[], records: Record<string, Record_[]>, imports: Record<string, string[]> = {}, declared = {}) =>
-  readersOf(paths, { tests: Object.keys(records), recordsOf: (file) => records[file]!, importsOf: (file) => new Set(imports[file] ?? []), declared })
+const asked = (paths: string[], records: Record<string, Record_[]>, imports: Record<string, string[]> = {}, declared = {}, folders: string[] = []) =>
+  readersOf(paths, { folders: new Set(folders), tests: Object.keys(records), recordsOf: (file) => records[file]!, importsOf: (file) => new Set(imports[file] ?? []), declared })
 
 describe("the readers of a change under packages/", () => {
   it("are those whose record names the file, or that import it, and no other", () => {
@@ -36,12 +38,50 @@ describe("the readers of a change under packages/", () => {
     expect(asked([SOURCE], records, { [SET_UP]: [SOURCE], b: [SOURCE] }).files).toEqual(["b"])
   })
 
-  it("of a new file are those that list its folder", () => {
-    const records = { lists: [record(["lists", SOURCE], { lists: ["packages/p/src"] })], reads: [record(["reads", SOURCE])] }
-    expect(asked(["packages/p/src/new.ts"], records).files).toEqual(["lists"])
-    expect(asked(["packages/p/src/deep/new.ts"], records).files).toEqual([])
-    // No new one: only whoever opened it.
-    expect(asked([SOURCE], { ...records, lists: [record(["lists", "x"], { lists: ["packages/p/src"] })] }).files).toEqual(["reads"])
+  it("of a new, a deleted or a renamed file hold those that listed the folder, also when a run has seen the change by now", () => {
+    const records = { lists: [record(["lists", "x"], { lists: ["packages/p/src"] })], opened: [record(["opened", "packages/p/src/new.ts"])], other: [record(["other", "x"], { lists: ["packages/p"] })] }
+    expect(asked(["packages/p/src/new.ts"], records, {}, {}, ["packages/p/src"]).files).toEqual(["lists", "opened"])
+    // An edit changes no list.
+    expect(asked(["packages/p/src/new.ts"], records).files).toEqual(["opened"])
+  })
+
+  it("the folder whose names changed is the nearest that is there before and after", () => {
+    const stays = (folder: string) => ["packages", "packages/p", "packages/p/src"].includes(folder)
+    const of = (...moved: string[]) => [...foldersOf(moved, stays)]
+    expect(of("packages/p/src/a.ts", "packages/p/src/b.ts")).toEqual(["packages/p/src"])
+    expect(of("packages/p/src/new/deep/a.ts", "packages/p/gone/a.ts", "new/a.ts")).toEqual(["packages/p/src", "packages/p", "."])
+    expect(of()).toEqual([])
+  })
+
+  it("git says which files were added or deleted since main, not the records: a new folder, a rename, a folder that is gone, and no edit", () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), "tsl-moved-")))
+    try {
+      const run = (...args: string[]) => git(root, ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args])
+      const put = (...files: string[]) => {
+        for (const file of files) {
+          mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+          writeFileSync(path.join(root, file), `${file}\n`)
+        }
+      }
+      run("init", "-q", "-b", "main")
+      put("p/src/a.ts", "p/src/b.ts", "p/old/deep/c.ts", "q/src/d.ts", "r/e.ts")
+      run("add", "-A")
+      run("commit", "-qm", "1")
+      run("checkout", "-qb", "branch")
+      put("p/test/new/f.ts")
+      run("mv", "p/src/a.ts", "q/src/a.ts")
+      run("rm", "-q", "p/old/deep/c.ts")
+      writeFileSync(path.join(root, "r/e.ts"), "edited\n")
+      run("add", "-A")
+      run("commit", "-qm", "2")
+      const folders = (...paths: string[]) => [...changedFolders(root, paths)].sort()
+      expect(folders("p/test/new/f.ts")).toEqual(["p"])
+      expect(folders("p/src/a.ts", "q/src/a.ts")).toEqual(["p/src", "q/src"])
+      expect(folders("p/old/deep/c.ts")).toEqual(["p"])
+      expect(folders("r/e.ts")).toEqual([])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it("with a declared list of what they read are left to the check of main, and named; one with only waived reasons is not", () => {
@@ -56,7 +96,7 @@ describe("the readers of a change under packages/", () => {
     const tree = worktree(ROOT)
     const known = new Map()
     const [noted, reuse] = ["tests/noted-extractions.test.ts", "tests/test-reuse.test.ts"]
-    const from = { tests: [noted, reuse], recordsOf: (file: string) => [record([file, "x"])], importsOf: (file: string) => new Set<string>(staticImports(tree, file, known)) }
+    const from = { folders: new Set<string>(), tests: [noted, reuse], recordsOf: (file: string) => [record([file, "x"])], importsOf: (file: string) => new Set<string>(staticImports(tree, file, known)) }
     expect(readersOf(["packages/front/src/extract.ts"], from)).toEqual({ files: [noted], left: [reuse] })
     expect(DECLARED).toHaveProperty([reuse, "reads"])
   })
