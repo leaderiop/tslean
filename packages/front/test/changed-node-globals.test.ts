@@ -207,7 +207,27 @@ describe("which writes are to an object of Node", () => {
     ['import { URL } from "./own"; (URL as any).canParse = 1', "nothing"],
     ['import { URL } from "pkg-url"; (URL as any).canParse = 1', "refused"],
     ['(require("node:url") as any).URL.canParse = 1', "refused"],
-    ['const n: { URL: any } = require("node:url"); n.URL.canParse = 1', "refused"],
+    // A type of the project says of the member what it is, so it can be an object of the project.
+    ['const n: { URL: any } = require("node:url"); n.URL.canParse = 1', "an entry"],
+    ["interface A { performance: { from: number } } const put = (o: A): void => { o.performance.from = 3 }", "an entry"],
+    ["interface Deps { console: { level: number } } const put = (d: Deps): void => { d.console.level = 1 }", "an entry"],
+    ['const c = JSON.parse("{}") as { fetch: { retries: number } }; c.fetch.retries = 2', "an entry"],
+    ["const put = <T extends { Event: { n: number } }>(o: T): void => { o.Event.n = 1 }", "an entry"],
+    ['const mk = (): { Event: { id: string } } => JSON.parse("{}"); const { Event: e } = mk(); e.id = "b"', "an entry"],
+    ['const mk = (): { Event: { id: string } } => JSON.parse("{}"); const { Event } = mk(); Event.id = "b"', "an entry"],
+    ['const mk = (): { Event: { id: string } } => JSON.parse("{}"); mk()["Event"].id = "b"', "an entry"],
+    ['const { URL } = require("node:url"); URL.canParse = 1', "refused"],
+    ['require("node:url")["URL"].canParse = 1', "refused"],
+    ['import * as o from "./other"; (o.URL as any).canParse = 1', "refused"],
+    ['import * as o from "./own"; (o.URL as any).canParse = 1', "an entry"],
+    ["type M = { fetch(): void }; const put = (o: M): void => { (o.fetch as any).x = 1 }", "an entry"],
+    ["const put = (u: object): void => { const v = u as unknown as { URL: { prototype: { toString: any } } }; v.URL.prototype.toString = 1 }", "an entry"],
+    ["const put = (o: any): void => { o.console.level = 1 }", "refused"],
+    ["const put = (o: import('./more').Deps): void => { o.console.level = 1 }", "refused"],
+    ["const put = (o: Mine): void => { o.console.level = 1 }; declare global { interface Mine { console: { level: number } } }", "refused"],
+    // A package has them without being given one.
+    ['import { take } from "pkg-take"; take(console)', "nothing"],
+    ['import { take } from "pkg-take"; take(URL)', "nothing"],
     ['const { URL: U } = require("node:url"); U.canParse = 1', "refused"],
     ['const n = { URL: class { } }; (n.URL as any).canParse = 1', "an entry"],
     ['const n = { URL: class { } }; const { URL: U } = n; (U as any).canParse = 1', "an entry"],
@@ -218,7 +238,7 @@ describe("which writes are to an object of Node", () => {
     ['Reflect.get(globalThis, "console").log = 1', "refused"],
     // Whoever declares it, no code of the project gives it.
     ["declare const navigator: any; navigator.x = 1", "refused"],
-    ['const n: { fetch(): void } = require("undici"); (n.fetch as any).x = 1', "refused"],
+    ['const n: typeof import("undici") = require("undici"); (n.fetch as any).x = 1', "refused"],
     ['import U from "pkg-default"; (U as any).canParse = 1', "refused"],
     // `Blob`, which `File` extends.
     ["const B: any = Object.getPrototypeOf(File); B.canParse = 1", "refused"],
@@ -235,7 +255,7 @@ describe("which writes are to an object of Node", () => {
       "node_modules/pkg-default/index.d.ts": "export default class URL { }\n",
       "node_modules/pkg-take/package.json": '{ "name": "pkg-take", "version": "1.0.0", "types": "index.d.ts" }',
       "node_modules/pkg-take/index.d.ts": "export declare function take(o: unknown): void\n",
-      "more.d.ts": 'declare module "node:untyped"\ndeclare module "pkg-url" { export class URL { } }\ndeclare module "node:crypto" { export const webcrypto: object; export const randomUUID: () => string }\n',
+      "more.d.ts": 'declare module "undici" { export function fetch(): void }\ndeclare module "node:untyped"\ndeclare module "pkg-url" { export class URL { } }\ndeclare module "node:crypto" { export const webcrypto: object; export const randomUUID: () => string }\n',
     })
     const { seen, unshown } = writersIn(root)
     expect(seen.length > 0 ? "refused" : unshown.length > 0 ? "an entry" : "nothing").toBe(is)

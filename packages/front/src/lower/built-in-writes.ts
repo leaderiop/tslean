@@ -299,7 +299,7 @@ export class Changes {
     const names = this.#source.namesAt(node)
     for (const name of names) for (const part of this.#stepsOf(of, name)) this.#go({ node, part, of, isReal: always })
     // `url.URL`, `require("node:url").URL`
-    for (const name of names) if (nodeGlobal(name) !== undefined && this.#isOfNobody(view(node).name ?? view(node).argumentExpression!)) this.#go({ node, part: { owner: nodeGlobal(name)!, side: "static" }, isReal: always })
+    for (const name of names) if (name !== undefined && nodeGlobal(name) !== undefined && this.#source.membersNamed(of, name).every(givesNoCode)) this.#go({ node, part: { owner: nodeGlobal(name)!, side: "static" }, isReal: always })
     this.#readOut(node, of, names, (place) => this.#go({ ...place, node }))
     for (const name of names) if (name !== undefined && HANDLERS.has(name)) {
       const ref = this.#source.builtinOf(node)
@@ -322,7 +322,7 @@ export class Changes {
       if (of === undefined) write({ node: into, part: { owner: ESCAPED, side: "static" }, isReal: always })
       else this.#byType(of, write)
     }
-    if (nodeGlobal(name) !== undefined && this.#isOfNobody(key)) this.#into({ node: into, part: { owner: nodeGlobal(name)!, side: "static" }, isReal: always }, into)
+    if (name !== undefined && nodeGlobal(name) !== undefined && this.#source.membersNamed(pattern, name).every(givesNoCode)) this.#into({ node: into, part: { owner: nodeGlobal(name)!, side: "static" }, isReal: always }, into)
     if (!STEPS.has(name)) return
     const parts = of !== undefined ? this.#stepsOf(of, name) : name === "prototype" ? [{ owner: ESCAPED, side: "instance" } as const] : [ANY_PROTOTYPE]
     for (const part of parts) this.#into({ node: into, part, ...(of === undefined ? {} : { of }), isReal: always }, into)
@@ -895,9 +895,9 @@ function isAmbient(declaration: Node): boolean {
   while (at !== undefined && !isAmbientStatement(at)) at = at.parent
   return at !== undefined
 }
-/** It says what a value is and gives none. */
-const givesNoCode = (declaration: Node): boolean => fileOf(declaration).isDeclarationFile || TYPE_MEMBERS.has(declaration.kind) || isAmbient(declaration)
-const TYPE_MEMBERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PropertySignature, SyntaxKind.MethodSignature])
+/** It says what a value is and gives none. (A type of the project says it too, but of its own objects: `interface Deps { console: Log }`. What is written
+ * there is a write whose target the source does not show.) */
+const givesNoCode = (declaration: Node): boolean => fileOf(declaration).isDeclarationFile || isAmbient(declaration)
 function functionAround(node: Node): Node | undefined {
   let at = node.parent
   while (at !== undefined && !isFunctionLike(at)) at = at.parent

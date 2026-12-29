@@ -431,6 +431,12 @@ export class Source {
     return type === undefined || this.adapter.typeFacts(type).has("any")
   }
 
+  /** What declares the member `name` of the value: nothing, where its type does not say that it has one. */
+  membersNamed(node: Node, name: string): readonly Node[] {
+    const type = this.typeAt(node)
+    const symbol = type === undefined ? undefined : certain(() => this.adapter.propertyNamed(type, name))
+    return symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol)))
+  }
   hasMember(type: TypeRef, name: string): boolean {
     return certain(() => this.adapter.properties(type)).some((property) => this.adapter.symbolName(property) === name)
   }
