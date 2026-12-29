@@ -213,9 +213,11 @@ describe("a build that stays for the next run", { timeout: 300_000 }, () => {
   })
 
   it("a build that failed does not stay, and what a run does at the same time as another is right for both", async () => {
-    const [dir, store] = [project({ "P/P.lean": "import R\ntheorem P.t : R.claim ∧ False := sorry_not\n" }), newStore()]
+    const [dir, store] = [project({ "P/P/Fine.lean": "", "P/P.lean": "import R\nimport P.Fine\ntheorem P.t : R.claim ∧ False := sorry_not\n" }), newStore()]
     const failed = await build(dir, store)
-    expect([ok(failed), entries(store).length]).toEqual([[0, 1], 1])
+    // One module of it was compiled.
+    expect(exists(join(dir, "P", ENTRIES, "lib/lean/P/Fine.olean"))).toBe(true)
+    expect([ok(failed), entries(store).length, failed.unkept]).toEqual([[0, 1], 1, {}])
     const others = [project({}, dirname(dir)), project({}, dirname(dir))]
     expect((await Promise.all(others.map((each) => build(each, store)))).map(ok)).toEqual([[0, 0], [0, 0]])
     expect([entries(store).length, compiled(others[0]!, "P")]).toEqual([2, compiled(others[1]!, "P")])

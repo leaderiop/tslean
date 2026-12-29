@@ -3,12 +3,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { findProgram, onLinux } from "./adapter.ts"
 
-/** Where a build behind the wall finds the toolchain. */
-export const TOOLCHAIN = "/w/lean"
-
-/** What Lake is told by its environment there. A kept library is found again by it too (`walled-build.ts`). */
-export const LAKE_ENV = { PATH: `${TOOLCHAIN}/bin:/usr/bin:/bin`, LAKE_ARTIFACT_CACHE: "false" }
-
 /** A wall around code that is not ours (T-P6-472). To build a proof library runs its code, and to read its compiled files
  * follows its pointers; both run behind this wall.
  *
