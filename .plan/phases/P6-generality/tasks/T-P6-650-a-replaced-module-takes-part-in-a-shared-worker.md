@@ -3,7 +3,7 @@ id: T-P6-650
 title: "A test that replaces a module does not trust that nobody loaded it before in the same worker"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-29T18:57Z
 size: S
@@ -49,3 +49,14 @@ Test files share a worker (`isolate: false`). `tests/shadow-extractions.test.ts`
   - only texts for a test: `tests/mutation-incremental.test.ts`, `tests/front-doors.test.ts`.
 - **Not looked at:** `vi.spyOn`, which changes an object and no module.
 - **Not run:** the gate, and `pnpm check`.
+
+### 2026-12-29T19:18Z · obj-O1-rev-430 · review → done (head eab871991)
+- **Did:** read the change; looked for every `vi.mock`, `vi.doMock` and `vi.resetModules` in the tests myself: the handoff's list is complete.
+- **Acceptance:** both boxes are met.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-448, detached.
+- **Probes:** in one worker, `test-reuse` before `shadow-extractions`: 98 of 98 here, and the row "a file that is red once" is red with the old file. `shadow-extractions` before `noted-extractions`, `step-record` and `test-record` in one worker: 429 of 429, so nothing stays for the next file.
+- **Commands:** those, and the static steps, green.
+- **Not run by me:** the gate, `pnpm check`, macOS, Windows.
+- **Limits:** `tests/mutation-gate.test.ts` is named and not changed; no row is red by it.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move whose range-diff shows only "=".
