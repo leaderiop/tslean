@@ -3,7 +3,7 @@ id: T-P6-618
 title: "A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T11:17Z
 size: S
@@ -59,3 +59,11 @@ Whichever answer of the checker fails while `module-init.ts` judges the module s
 - **Other programs, one failure at each place, by hand:** 314 configurations under `packages/front/test/fixtures`, and compare-versions, std-semver, luxon and tempo; the judgement and `unverifiedWriters` both. Before the repair only `membersOf` ended there, after it nothing. No refusal lost. Not tried: zod, qadi.
 - **Cost of the file**, one after the other at low weight on a busy machine: 304 s before (74 rows), 199 s after (47 rows). One pair of runs.
 - **Open:** `pnpm check` by the sentinel, the gate.
+
+### 2026-12-29T14:06Z · obj-O1-rev-262 · review → done
+- **Approved:** 0f84808ce, with my commit c356f0286 on `tsl/T-P6-618-reviewed`, which obj-O7-rev-421 reads before it lands.
+- **Is "not known" always the stricter side?** Yes. `membersOf` has one caller, `readsMember`, where it answers "may be read", and `changes` then refuses the declaration. `handed`, which such a declaration is not in, only chooses the words of the message. A failure in `takesDebugger` refuses everything.
+- **Found: the rows did not see the direction of the two repairs.** With a failure in `membersOf` read as "no names", and with one in `takesDebugger` read as "no debugger", all 47 rows were green: something else refused those declarations too. Two programs more, `panic-trust-analysis/base-class` and `panic-trust-loader/debugger`, are refused for that one answer. Now 3 rows are red with each of the two (`symbolAt`, `canonicalSymbol`, `declarationsOf`). A swallowed defect in `takesDebugger`: 3 rows, before and after.
+- **What the row leaves out** stands plainly in the comment of `tried`: a later answer at a place that has had one, between two of the distances.
+- **Ran:** the whole file on the unchanged code with the two programs, 47 of 47, 241 s; without them 253 s, both on a busy machine. The branch joins main without a conflict.
+- **Not run by me:** the gate; `recorded-tsir` and `outcomes` have not run for this branch. My commit came after the author's gate parts.
