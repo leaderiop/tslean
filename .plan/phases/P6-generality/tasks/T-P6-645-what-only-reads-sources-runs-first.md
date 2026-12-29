@@ -3,7 +3,7 @@ id: T-P6-645
 title: "A test whose verdict rests only on reading source or test files runs at the start of the gate, and a guard keeps the list whole"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1-rev-262
 claimed_at: 2026-12-29T16:49Z
 size: S
@@ -93,3 +93,15 @@ A gate that will be red because of the text of a source or test file is red in i
 - Run on the rebased head: the guard 54 of 54; gate, gate-table, gate-readers, vitest-projects, longest-first-order, affected-tests, test-tree-purity 152 of 152; `check-gate-readers.mjs --any` ok; the static steps of the gate green. Eleven hand mistakes, ten in the finder and one in the order: all killed.
 - Of the four waiting tests named above, all still hold.
 - Next: second look by a868d9042a7000864
+
+### 2026-12-29T18:17Z · obj-O1-rev-430 · review → done (head 920ed390a)
+- **Did:** second look. Read the finder, the guard, the table of the gate and the new order in `scripts/gate.mjs` whole. All four findings of the first look are repaired.
+- **Acceptance:** all boxes but `pnpm check` are met.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-448, detached.
+- **Probes:** my own wider finder over the same files names 7 tests that this one does not: three of `build-store.test.ts` that ask who owns a folder, and four that run first already or, as `lean-canary`, read no source.
+- **Mutants:** 3 of 3 found (a row of `SOURCE_ROWS` removed; `statSync` and `git` as a word not seen; one longest check in place of two started first).
+- **Commands:** `source-rows-guard`, `gate-table`, `gate-readers`, `gate` 146 of 146; the check `source-rows` as the gate starts it, 35 files, 70 passed; static steps green.
+- **Not run by me:** the cost of the first stage (the author's three measurements), `pnpm check`, macOS, Windows.
+- **Limits:** as the header of `source-rows.mjs` says: a read inside an imported helper or a started program is not seen.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move whose range-diff shows only "=". A move needs the guard again, because main can bring a new test of this kind.
