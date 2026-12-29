@@ -462,6 +462,12 @@ it("a pattern that is refused is no error", async () => {
   expect(refused.filter((name) => name.startsWith("a.ts#"))).not.toEqual([])
 })
 
+it.each([["the implementation", "return limit", ["a.ts#g"], []], ["a refused one", "return new WeakMap().has({}) ? 1 : limit", [], ["a.ts#g"]], ["one whose first signature is refused", "for (const [i = 0] of [[n]]) return Number(i); return limit", [], ["a.ts#g"]]] as const)("an overload set: %s", async (_, body, held, refusedToo) => {
+  const { entries, refused } = await judged(at("es", one(`export function g(n: number): number\nexport function g(n: string): number\nexport function g(n: number | string): number { ${body} }\ncall(() => g(1))\n${LIMIT}`)))
+  expect(Object.keys(entries)).toEqual(held)
+  expect(refused).toEqual(expect.arrayContaining([...refusedToo]))
+})
+
 it("a function that is refused together with a namespace of its name, or with others of its statement, is no error", async () => {
   const { entries, refused } = await judged(at("es", one(`export function g(): number { return limit }\nexport namespace g { export const k = 1 }\nexport const a = (): number => new WeakMap().has({}) ? 1 : limit, b = (): number => limit\ncall(g)\ncall(a)\ncall(b)\n${LIMIT}`)))
   expect(refused).toEqual(expect.arrayContaining(["a.ts#g", "a.ts#a"]))

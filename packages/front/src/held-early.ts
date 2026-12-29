@@ -135,6 +135,9 @@ const MODIFIERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ExportKeyword, Sy
 const isModifier = (node: Node): boolean => MODIFIERS.has(node.kind)
 const isImplements = (node: Node): boolean => (node as unknown as { readonly token?: SyntaxKind }).token === SyntaxKind.ImplementsKeyword
 
+/** A call signature: the function that runs stands below it. */
+const isSignature = (node: Node): boolean => node.kind === SyntaxKind.FunctionDeclaration && (node as unknown as { readonly body?: Node }).body === undefined
+
 function hasFunction(node: Node): boolean {
   return !isType(node) && (isFunctionLike(node) || node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression || children(node).some(hasFunction))
 }
@@ -344,7 +347,7 @@ class Holders {
     const throwers = all.filter(({ throwing }) => throwing.length > 0)
     for (const units of this.units.values()) {
       for (const unit of units) {
-        if (isImport(unit.statement) || !hasFunction(unit.node)) continue
+        if (isImport(unit.statement) || isSignature(unit.node) || !hasFunction(unit.node)) continue
         const missing = [...this.reach(unit)].filter((value) => this.isMissing(unit, value)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
         if (missing.length === 0) continue
         const found = this.holderOf(unit, missing, active, throwers)
@@ -396,8 +399,10 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
     const became = outcomes.filter((outcome) => outcome.span !== undefined && spanWithin(outcome.span, span))
     const isTypeAlone = became.some(({ decl }) => decl.startsWith("t:")) && !became.some(({ decl }) => decl.startsWith("v:"))
     if (declarations.length === 0 && isTypeAlone) continue
-    // An outcome has the span of its statement, and that of a function and a namespace of one name the span of both.
-    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && outcome.span !== undefined && spanWithin(span, outcome.span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
+    // An outcome has the span of its statement, that of a function and a namespace of one name the span of both, and that of a refused overload
+    // set can have the span of its first signature.
+    const isOf = ({ decl, span: of }: DeclarationOutcome): boolean => of !== undefined && ((spanWithin(span, of) && (isOne || !isNamed(unit))) || (of.file === span.file && isNamed(unit) && decl.endsWith(`#${name}`)))
+    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && isOf(outcome))) {
       throw new Error(`ts-lean internal error: ${placeOf(unit.node, unit.file)} can run before a value it reads is there, and nothing says what became of it`)
     }
     for (const decl of declarations) {
