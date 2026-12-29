@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 206 |
-| `claimed` | 30 |
+| `todo` | 205 |
+| `claimed` | 31 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -969,7 +969,7 @@ Sizes: S = 507, M = 448, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-493](phases/P6-generality/tasks/T-P6-493-a-check-runs-only-what-changed.md) | A check of an unchanged commit still takes 305 seconds | process | M | ★ | T-P6-477, T-P6-480, T-P6-482, T-P6-483 |  | `done` | obj-O3-rev-409 |
 | [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | M |  | T-P6-493, T-P6-499 |  | `done` | obj-O1-rev-262 |
 | [T-P6-495](phases/P6-generality/tasks/T-P6-495-the-guards-list-is-empty.md) | 64 calls in 25 test files still start a command without a limit | process | M |  | T-P6-486, T-P6-506, T-P6-507 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-496](phases/P6-generality/tasks/T-P6-496-one-depth-for-test-values.md) | How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports | drt | S |  | T-P6-484 |  | `todo` | — |
+| [T-P6-496](phases/P6-generality/tasks/T-P6-496-one-depth-for-test-values.md) | How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports | drt | S |  | T-P6-484 |  | `claimed` | obj-O2 |
 | [T-P6-497](phases/P6-generality/tasks/T-P6-497-a-keyed-read-written-as-a-call.md) | `Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class | front | S | ★ | T-P6-461 |  | `claimed` | obj-O6 |
 | [T-P6-498](phases/P6-generality/tasks/T-P6-498-keyed-reads-that-give-no-function.md) | A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes | front | M | ★ | T-P6-461, T-P6-497 |  | `claimed` | obj-O6 |
 | [T-P6-499](phases/P6-generality/tasks/T-P6-499-a-build-that-has-nothing-to-build-waits-for-nobody.md) | Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom | process | S | ★ | T-P6-422 |  | `done` | obj-O2 |

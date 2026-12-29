@@ -3,9 +3,9 @@ id: T-P6-496
 title: "How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-29T00:29Z
 size: S
 priority: normal
 depends_on: [T-P6-484]
