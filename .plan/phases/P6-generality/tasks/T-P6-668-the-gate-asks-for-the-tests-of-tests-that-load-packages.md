@@ -12,9 +12,15 @@ depends_on: [T-P6-595]
 human_gate: null
 touches:
   - "scripts/lib/gate-rules.mjs"
-  - "scripts/lib/gate-table.mjs"
-  - "scripts/affected-tests.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "scripts/gate.mjs"
+  - "scripts/tests-of-packages.mjs"
   - "tests/gate-table.test.ts"
+  - "tests/gate.test.ts"
+  - "tests/support/gate-world.ts"
+  - "tests/tests-of-packages.test.ts"
+  - "tests/declared-inputs.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -44,3 +50,7 @@ A change of `packages/*/src` that breaks a test in `tests/` is red in the gate o
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T23:11Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches`: the readers are found by a new script, `scripts/tests-of-packages.mjs`, which `script-tests` starts; there is no `gate-table.mjs`.
+- Scope (coordinator): the test files with a declared list of what they read stay with the check of main. The gate names them with the reason, and the full check runs them first.

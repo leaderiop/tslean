@@ -16,6 +16,9 @@ touches:
   - "packages/translate/test/external-result-type.test.ts"
   - "packages/translate/test/fixtures/external-result-type/**"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/support/unsound-programs.ts"
+  - "packages/translate/test/unsound-programs.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/**"
   - "vitest.config.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
@@ -75,3 +78,6 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 
 ### 2026-12-29T16:30Z · obj-O6 · todo → claimed
 - `touches`: the signature knows which of its variables no parameter names (`externals.ts`), and the call is written in `expr/ext-call.ts`; there is no `expr/emission.ts`. Added the recordings and the list of tests that start programs. Branch `tsl/T-P6-241`.
+
+### 2026-12-29T23:11Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches`: the judge of the unsound programs had no answer for a record that an external gives, so it called the right statement of `h27.ts#h27a2` false. It gets one, and the program leaves `expected-failures.json`.
