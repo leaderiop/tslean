@@ -241,6 +241,8 @@ const SUITE_WORKERS = 4
 /**
  * vitest workers of an admitted run (measured in T-P6-115, see the README): its share of the cores, never above
  * the count that measured best and never below 4 (the least vitest.config.ts accepts). A smaller TSL_VITEST_WORKERS of the caller is kept.
+ *
+ * @param {string} kind @param {number} [cores] @param {string | undefined} [requested]
  */
 export function testWorkers(kind, cores = os.availableParallelism(), requested = undefined) {
   const share = Math.max(4, kind === "full" ? Math.min(FULL_WORKERS, Math.floor(cores / 2)) : Math.min(SUITE_WORKERS, Math.floor(cores / 5)))

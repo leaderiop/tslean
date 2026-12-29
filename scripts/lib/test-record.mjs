@@ -999,6 +999,12 @@ export function changedDuring(root, tree, { looks, lists, installed, seen }, sta
  * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once, and
  * without `clock` under the right date alone. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
+ *
+ * @param {{
+ *   root: string, file: string, settings: object, shared: string, texts?: ReturnType<typeof settingsOf>, tracer: string | null, env?: NodeJS.ProcessEnv, signal?: AbortSignal,
+ *   again?: boolean, clock?: boolean, ignores?: (name: string) => boolean, kills?: () => { group: string, count: number } | null, limitMs?: number,
+ *   modules?: Awaited<ReturnType<typeof import("./shared-modules.mjs").prepareModules>> | null,
+ * }} options
  */
 export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, clock = true, ignores = () => false, kills, limitMs, modules = null }) {
   const harm = harmSince(kills)

@@ -1495,8 +1495,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const file = "tests/leaves.test.ts"
     const run = traced ? await measured(file) : await runAlone({ root, file, settings })
     expect(run).toMatchObject({ spent: expect.stringMatching(/^tests\/leaves\.test\.ts LEFT ALIVE 1 process, ended now/) })
-    const said = run as { red?: string; output?: string }
-    expect(said.red ?? said.output).toMatch(new RegExp(`pid ${pidIn("pid")}, \\d+ s old: \\S*node\\S* -e setInterval`))
+    expect("red" in run ? run.red : "output" in run ? run.output : "").toMatch(new RegExp(`pid ${pidIn("pid")}, \\d+ s old: \\S*node\\S* -e setInterval`))
     expect(run).not.toHaveProperty("key")
     await isGone(pidIn("pid"))
   })

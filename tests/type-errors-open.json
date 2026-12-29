@@ -1,7 +1,3 @@
 {
-  "tests/heavy-guards.test.ts": 1,
-  "tests/heavy-queue.test.ts": 4,
-  "tests/memory-scope.test.ts": 5,
-  "tests/test-record.test.ts": 44,
-  "tests/test-reuse-modules.test.ts": 2
+  "tests/test-record.test.ts": 42
 }

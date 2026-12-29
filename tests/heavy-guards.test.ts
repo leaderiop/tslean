@@ -157,7 +157,7 @@ describe("a run that stands back holds no place that another run waits for (T-P6
 describe("the order of the queue (T-P6-376)", () => {
   const NOW = 10_000_000_000
   const ticket = (token: string, minutesAgo: number, extra: object = {}) => ({ token, kind: "suite", train: false, stress: false, startedAt: NOW - minutesAgo * 60_000, ...extra })
-  const order = (...tickets: { token: string }[]) => arrange(tickets, NOW).map((run) => run.token)
+  const order = (...tickets: { token: string }[]) => arrange(tickets, NOW).map((run: { token: string }) => run.token)
 
   it("trains, then arrival, then the stress parts by arrival", () => {
     expect(order(ticket("late", 1), ticket("stress2", 8, { stress: true }), ticket("stress1", 9, { stress: true }), ticket("full", 2, { kind: "full" }), ticket("train", 0, { kind: "full", train: true }))).toEqual(["train", "full", "late", "stress1", "stress2"])

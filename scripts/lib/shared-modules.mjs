@@ -36,7 +36,9 @@ export function sharedBy(tree, files, least = SHARED_BY) {
 const stateOf = (dir) => sha256(readdirSync(dir).sort().map((name) => `${name} ${statSync(path.join(dir, name)).ctimeMs} ${sha256(readFileSync(path.join(dir, name)))}`).join("\n"))
 
 /** `{ folder, files, looks, lists, changed, intact, remove }`, or `{ none }` with the reason when they cannot be made. The folder is under TMPDIR (`withScratch`).
- * `changed(tree, read)`: a path these were made from that is not as it was, for a run that looked at `read`; else undefined. */
+ * `changed(tree, read)`: a path these were made from that is not as it was, for a run that looked at `read`; else undefined.
+ *
+ * @param {{ root: string, modules: readonly string[], settings: object, tracer: string | null, env?: NodeJS.ProcessEnv, signal?: AbortSignal }} run */
 export async function prepareModules({ root, modules, settings, tracer, env = process.env, signal }) {
   const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-modules-`)))
   const entries = path.join(folder, "entries")

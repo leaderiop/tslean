@@ -111,7 +111,16 @@ export async function endOf(tree, limitMs) {
 /** The scope of this repository that `group`, the text of a `/proc/<pid>/cgroup`, names, and the process that made it, by its name; or undefined. */
 const scopeIn = (group) => /^0::(.*\/tsl-(?:run|check|low)-(\d+)-[^/]+\.scope)(?:\/|$)/m.exec(group ?? "")
 
-/** The machine as `killTree` sees it; a test gives it another one. */
+/**
+ * The machine as `killTree` sees it; a test gives it another one.
+ *
+ * @typedef {{ parent: number, group: number, session: number, start: string | undefined }} Process
+ * @typedef {{
+ *   self: number, processes: () => Map<number, Process> | null, processOf: (pid: number) => Process | null, isStill: (pid: number, waits: boolean) => boolean,
+ *   send: (pid: number, signal: string) => void, groupOf: (pid: number) => string | null, endScope: (scope: string) => void, say: (message: string) => void, now: () => number, pause: () => void,
+ * }} Machine
+ * @type {Machine}
+ */
 const MACHINE = {
   self: process.pid,
   processes,
@@ -171,6 +180,8 @@ export function killOrder(pid, seen) {
  * its number. A scope is ended as a whole only when this process or one of those found made it, and never when this process is in it: a child started before
  * `enterScope` is still in the scope of the run around it. Not found is a process that left group and session, whose parent ended before this looked, and that
  * is in no such scope.
+ *
+ * @param {number} pid @param {Machine} [machine]
  */
 export function killTree(pid, machine = MACHINE) {
   const { self, processes, processOf, isStill, send, now } = machine
