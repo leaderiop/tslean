@@ -43,6 +43,7 @@ const FRONT_CORE = front([
   "external-reads.ts",
   "foreign-reach.ts",
   "foreign-writes.ts",
+  "held-early.ts",
   "imported-files.ts",
   "keyed-reads.ts",
   "lower/built-in-source.ts",
