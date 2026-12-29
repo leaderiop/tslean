@@ -95,6 +95,20 @@ export function fieldsDefined(options: object): boolean | undefined {
   return target !== undefined && target >= 9 ? true : undefined
 }
 
+/** What a class can hold for which the compiler writes a constructor into it, since the target has no such form, or since the options say so. A
+ * target that the options do not name is taken for an old one. */
+export type MovedToAConstructor = "field" | "private" | "decorator"
+export function movedToAConstructor(program: { getCompilerOptions(): object }): ReadonlySet<MovedToAConstructor> {
+  const options = program.getCompilerOptions()
+  const { target = 0 } = options as { readonly target?: number }
+  return new Set([
+    // ScriptTarget.ES2022 is 9, ESNext is 99.
+    ...(target < 9 || fieldsDefined(options) !== true ? ["field" as const] : []),
+    ...(target < 9 ? ["private" as const] : []),
+    ...(target < 99 ? ["decorator" as const] : []),
+  ])
+}
+
 export interface OptionProblem {
   readonly message: string
   readonly hint: string

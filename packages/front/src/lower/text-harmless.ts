@@ -24,7 +24,7 @@ const FORMS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ThrowStatement, SyntaxKind.TryStatement, SyntaxKind.DebuggerStatement,
   // Imports and exports: the text that names the module is asked.
   SyntaxKind.ImportDeclaration, SyntaxKind.ImportClause, SyntaxKind.NamespaceImport, SyntaxKind.NamedImports, SyntaxKind.ImportSpecifier, SyntaxKind.ImportEqualsDeclaration, SyntaxKind.ExternalModuleReference, SyntaxKind.QualifiedName,
-  SyntaxKind.ImportAttributes, SyntaxKind.ImportAttribute, SyntaxKind.ExportAssignment, SyntaxKind.ExportDeclaration, SyntaxKind.NamedExports, SyntaxKind.NamespaceExport, SyntaxKind.ExportSpecifier, SyntaxKind.NamespaceExportDeclaration,
+  SyntaxKind.ExportAssignment, SyntaxKind.ExportDeclaration, SyntaxKind.NamedExports, SyntaxKind.NamespaceExport, SyntaxKind.ExportSpecifier, SyntaxKind.NamespaceExportDeclaration,
 ])
 /** A token is a literal, a name, an operator or a word of the language. */
 const isToken = (kind: SyntaxKind): boolean => kind <= SyntaxKind.LastToken && kind !== SyntaxKind.JsxText && kind !== SyntaxKind.JsxTextAllWhiteSpaces
@@ -49,7 +49,7 @@ export const HARMLESS_MEMBERS: ReadonlySet<string> = new Set(names([
   // Numbers, and texts of digits, of a sign, of `Infinity` and `NaN`.
   `EPSILON MAX_SAFE_INTEGER MAX_VALUE MIN_SAFE_INTEGER MIN_VALUE NEGATIVE_INFINITY NaN POSITIVE_INFINITY asIntN asUintN isFinite isInteger isNaN isSafeInteger parseFloat parseInt toExponential toFixed toPrecision`,
   // What a symbol was given, and the symbols of the language whose method is not one of texts.
-  "description for keyFor asyncDispose asyncIterator dispose hasInstance isConcatSpreadable iterator species toPrimitive toStringTag unscopables",
+  "description keyFor asyncDispose asyncIterator dispose hasInstance isConcatSpreadable iterator species toPrimitive toStringTag unscopables",
   // Parts of a text, and its source: with a stroke before some letters.
   "exec test flags groups index indices source lastIndex dotAll global hasIndices ignoreCase input multiline sticky unicode unicodeSets",
   // Dates: numbers, and names of days, months and zones.
@@ -58,8 +58,9 @@ export const HARMLESS_MEMBERS: ReadonlySet<string> = new Set(names([
    toDateString toISOString toJSON toLocaleDateString toLocaleTimeString toTimeString toUTCString`,
   // What a container holds.
   "add clear delete deref difference forEach get getOrInsert getOrInsertComputed has intersection isDisjointFrom isSubsetOf isSupersetOf register set size symmetricDifference union unregister",
-  // What was thrown is given to the second function of `then`, to `catch` and to `allSettled`, which are not here.
-  "all any finally race reject resolve try withResolvers done value next return throw drop take toArray adopt defer disposed disposeAsync move use",
+  // What was thrown is given to the second function of `then`, to `catch` and to `allSettled`, which are not here. `all`, `any`, `race` and `try` give it to
+  // the class that they are called on, so they are not here either.
+  "finally reject resolve withResolvers done value next return throw drop take toArray adopt defer disposed disposeAsync move use",
   "cause error errors isError message suppressed",
   // Bytes.
   "BYTES_PER_ELEMENT buffer byteLength byteOffset detached grow growable isView maxByteLength resizable resize subarray transferToFixedLength",

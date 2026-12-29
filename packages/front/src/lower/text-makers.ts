@@ -2,6 +2,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { CheckerPanicError, SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { hasNoNewText, membersOfTheRealm, HARMLESS_MEMBERS, GLOBALS } from "./text-harmless.ts"
+import type { MovedToAConstructor } from "../compiler-options.ts"
 import { isOfNode } from "./node-modules.ts"
 import { children, isAssignmentTarget, isFunctionLike, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
@@ -74,8 +75,8 @@ export interface MakerFacts {
   readonly isOfLibrary: (name: Node) => boolean
   /** The type of the node says that it is a function. Only for the answer that a place makes the word. */
   readonly isFunction: (node: Node) => boolean
-  /** The compiler may move the fields of a class into a constructor that it writes itself. */
-  readonly writesConstructors: boolean
+  /** For what the compiler may write a constructor into a class. */
+  readonly movedToAConstructor: ReadonlySet<MovedToAConstructor>
 }
 
 export interface TextPlaces {
@@ -145,8 +146,9 @@ export class TextMakers {
   /** Every form of code has a line here or in {@link hasNoNewText}; one that has none is open. */
   #judge(at: Node): Answer {
     const text = textIn(at)
-    if (text !== undefined && hasWord(text)) return isOnlyRead(at) ? "harmless" : "made"
-    if (text !== undefined && isLoaded(at)) return isOfNode(text) || /\.json$|^data:/i.test(text) ? "open" : "harmless"
+    if (text !== undefined && hasWord(text)) return !isOnlyRead(at) ? "made" : isAccessed(at) && !isNoMoreThanAsked(outermost(at.parent!)) ? "open" : "harmless"
+    if (text !== undefined && ENGINE_CALLS.test(text)) return "open"
+    if (text !== undefined && isLoaded(at)) return isOfNode(text) || LOADS_DATA.test(text) ? "open" : "harmless"
     if (this.#hasSource && turnedIntoText(at).some((from) => this.#facts.isFunction(from))) return "made"
     const shown = COMPUTES.has(at.kind) ? this.#computes(at) : undefined
     if (shown !== undefined && hasWord(shown.is)) return "made"
@@ -165,8 +167,8 @@ export class TextMakers {
       case SyntaxKind.ShorthandPropertyAssignment:
         return isAssignmentTarget(at.parent!) ? this.#members(this.#namesOf(view(at).name!), undefined) : "harmless"
       case SyntaxKind.CallExpression:
-        // A module whose name is not in sight.
-        return view(at).expression!.kind === SyntaxKind.ImportKeyword && textIn(view(at).arguments![0]!) === undefined ? "open" : "harmless"
+        // A module whose name is not in sight, or that is loaded as something else than code.
+        return view(at).expression!.kind === SyntaxKind.ImportKeyword && (textIn(view(at).arguments![0]!) === undefined || view(at).arguments!.length > 1) ? "open" : "harmless"
       case SyntaxKind.TemplateExpression:
         return this.#seam((unknown) => this.#after(START, at, unknown))
       case SyntaxKind.BinaryExpression:
@@ -176,7 +178,7 @@ export class TextMakers {
         return view(at).variableDeclaration === undefined ? "harmless" : "open"
       case SyntaxKind.ClassDeclaration:
       case SyntaxKind.ClassExpression:
-        return this.#facts.writesConstructors && view(at).members!.some(isField) ? "open" : "harmless"
+        return view(at).members!.some((member) => movedOf(member).some((what) => this.#facts.movedToAConstructor.has(what))) ? "open" : "harmless"
       default:
         // `new.target`; `import.meta` is of the host.
         if (at.kind === SyntaxKind.MetaProperty && textOf(view(at).name) === "target") return "harmless"
@@ -189,13 +191,13 @@ export class TextMakers {
     const name = textOf(at)!
     const user = outermost(at).parent!
     const members = GLOBALS.get(name)
+    if (name === "Promise") return isNoMoreThanAsked(outermost(at)) ? "harmless" : "open"
     if (members === "all") return "harmless"
     if (members?.has("*") === true) return "harmless"
     if (user.kind !== SyntaxKind.PropertyAccessExpression) return "open"
     const member = textOf(view(user).name)!
     if (members?.has(member) === true) return "harmless"
     const call = callOf(user)
-    if (call !== undefined && this.#computes(call)?.isSure === true) return "harmless"
     // `get` and `getOwnPropertyDescriptor` of `Reflect` read `k` of `o` as `o[k]` does.
     return name === "Reflect" && (member === "get" || member === GETS_DESCRIPTION) ? this.#readByCall(call) : "open"
   }
@@ -233,7 +235,7 @@ export class TextMakers {
     // The word itself is asked where it stands.
     if (HARMLESS_MEMBERS.has(name) || name === WORD) return "harmless"
     const call = access === undefined ? undefined : callOf(access)
-    if (call !== undefined && this.#computes(call)?.isSure === true) return "harmless"
+    if (this.#isMadeBy(call)) return "harmless"
     const args = call === undefined ? undefined : view(call).arguments!
     const isPlain = args !== undefined && !args.some(isSpread)
     switch (name) {
@@ -246,6 +248,17 @@ export class TextMakers {
         return isPlain && args.length < 2 ? "harmless" : "open"
       case GETS_DESCRIPTION:
         return this.#readByCall(call)
+      case "for": {
+        // The symbol of a method that `console` calls, and gives its `inspect`.
+        const key = isPlain && args.length > 0 ? this.#shows(args[0]!, "any") : undefined
+        return key === undefined || /inspect/i.test(String(key.is)) ? "open" : "harmless"
+      }
+      case "all":
+      case "any":
+      case "race":
+      case "try":
+        // What was thrown goes to the class that it is called on: to one of the program by `call`, but not here (see {@link isNoMoreThanAsked}).
+        return call === undefined ? "open" : "harmless"
       case "join":
         if (isPlain) return args.length === 0 ? "harmless" : this.#joined(args[0]!)
         break
@@ -257,6 +270,12 @@ export class TextMakers {
     }
     if (PUTS_TOGETHER.has(name)) return isDone(this.#listed((state) => state)) ? "made" : "open"
     return membersOfTheRealm().has(name) || (access !== undefined && view(access).name !== undefined && this.#facts.isOfLibrary(view(access).name!)) ? "open" : "harmless"
+  }
+
+  /** The call is one of the places itself, and is named once. */
+  #isMadeBy(call: Node | undefined): boolean {
+    const shown = call === undefined ? undefined : this.#computes(call)
+    return shown !== undefined && hasWord(shown.is)
   }
 
   #seam(after: (unknown: Unknown) => State): Answer {
@@ -394,7 +413,8 @@ export class TextMakers {
       case SyntaxKind.ArrayLiteralExpression:
         return this.#combined(elements!, (values) => values, true)
       case SyntaxKind.ObjectLiteralExpression: {
-        const isPlain = properties!.every((property) => property.kind === SyntaxKind.PropertyAssignment && view(property).name!.kind !== SyntaxKind.ComputedPropertyName)
+        // (`__proto__: x` sets the prototype.)
+        const isPlain = properties!.every((property) => property.kind === SyntaxKind.PropertyAssignment && view(property).name!.kind !== SyntaxKind.ComputedPropertyName && textOf(view(property).name) !== "__proto__")
         return isPlain ? this.#combined(properties!.map((property) => view(property).initializer!), (values) => Object.fromEntries(values.map((value, i) => [textOf(view(properties![i]!).name) ?? "", value])), true) : undefined
       }
       case SyntaxKind.PropertyAccessExpression:
@@ -423,23 +443,24 @@ export class TextMakers {
     const callee = strip(view(call).expression!)
     if (args === undefined) return undefined
     const values = args.is as readonly unknown[]
-    const run = (method: unknown, owner: unknown, isSure: boolean): Shown | undefined => {
+    // The program can have put a function of its own there.
+    const run = (method: unknown, owner: unknown): Shown | undefined => {
       if (typeof method !== "function" || !isShort(owner, values)) return undefined
       try {
-        return { is: Reflect.apply(method, owner, values) as unknown, isSure: isSure && args.isSure }
+        return { is: Reflect.apply(method, owner, values) as unknown, isSure: false }
       } catch {
         return undefined
       }
     }
-    if (callee.kind === SyntaxKind.Identifier) return this.#facts.isGlobal(callee) ? run(PURE.get(textOf(callee)!), undefined, true) : undefined
+    if (callee.kind === SyntaxKind.Identifier) return this.#facts.isGlobal(callee) ? run(PURE.get(textOf(callee)!), undefined) : undefined
     if (callee.kind !== SyntaxKind.PropertyAccessExpression && callee.kind !== SyntaxKind.ElementAccessExpression) return undefined
     const key = this.#memberOf(callee)
     const from = strip(view(callee).expression!)
     if (key === undefined) return undefined
-    if (from.kind === SyntaxKind.Identifier && this.#facts.isGlobal(from)) return run(PURE.get(`${textOf(from)}.${String(key.is)}`), String, key.isSure)
+    if (from.kind === SyntaxKind.Identifier && this.#facts.isGlobal(from)) return run(PURE.get(`${textOf(from)}.${String(key.is)}`), String)
     const owner = this.#computes(from)
     const isBuiltIn = owner !== undefined && isPlainValue(owner.is) && (typeof owner.is !== "object" || Array.isArray(owner.is)) && PURE_METHODS.has(String(key.is))
-    return isBuiltIn ? run((Object(owner.is) as Record<string, unknown>)[String(key.is)], owner.is, key.isSure && owner.isSure) : undefined
+    return isBuiltIn ? run((Object(owner.is) as Record<string, unknown>)[String(key.is)], owner.is) : undefined
   }
 }
 
@@ -490,7 +511,12 @@ const COMPUTES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.CallExpression, Sy
 const ADDS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PlusToken, SyntaxKind.PlusEqualsToken])
 const isSum = (node: Node | undefined): boolean => node?.kind === SyntaxKind.BinaryExpression && view(node).operatorToken!.kind === SyntaxKind.PlusToken
 const isSpread = (node: Node): boolean => node.kind === SyntaxKind.SpreadElement
-const isField = (member: Node): boolean => member.kind === SyntaxKind.PropertyDeclaration
+/** What a member of a class has that an older target does not know. */
+const movedOf = (member: Node): readonly MovedToAConstructor[] => [
+  ...(member.kind === SyntaxKind.PropertyDeclaration ? ["field" as const] : []),
+  ...(view(member).name?.kind === SyntaxKind.PrivateIdentifier ? ["private" as const] : []),
+  ...(view(member).modifiers?.some(({ kind }) => kind === SyntaxKind.Decorator) === true ? ["decorator" as const] : []),
+]
 
 /** The call `x.m(…)` of the access `x.m`. */
 function callOf(access: Node): Node | undefined {
@@ -529,6 +555,36 @@ function turnedIntoText(at: Node): readonly Node[] {
   if (callee.kind !== SyntaxKind.PropertyAccessExpression) return textOf(callee) === "String" ? args!.slice(0, 1) : []
   return textOf(view(callee).name) === "toString" ? [view(callee).expression!] : []
 }
+
+/** `at` is `x.constructor` or `Promise`, and what it names is only called or compared, or one of its members is read: nobody else is given it. A program that has `Promise` can
+ * put it before a function of its own, whose `try` then hands that function what was thrown. */
+function isNoMoreThanAsked(at: Node): boolean {
+  const { parent } = at
+  switch (parent?.kind) {
+    case SyntaxKind.PropertyAccessExpression:
+    case SyntaxKind.ElementAccessExpression:
+      return isMemberOfAClass(view(parent).name ?? strip(view(parent).argumentExpression!))
+    case SyntaxKind.NewExpression:
+      return same(view(parent).expression, at)
+    case SyntaxKind.BinaryExpression:
+      // On its left the other side can be given it (`Symbol.hasInstance`).
+      return COMPARES.has(view(parent).operatorToken!.kind) || (view(parent).operatorToken!.kind === SyntaxKind.InstanceOfKeyword && same(view(parent).right, at))
+    default:
+      return parent?.kind === SyntaxKind.TypeOfExpression
+  }
+}
+const COMPARES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken])
+/** The member that is read under `name` is not the class itself, as `valueOf()` is, nor a text of it. */
+function isMemberOfAClass(name: Node): boolean {
+  // A name in brackets is a variable.
+  const text = isAccessed(name) || name.kind === SyntaxKind.StringLiteral ? textOf(name)! : undefined
+  return text !== undefined && CLASS_MEMBERS.has(text)
+}
+const CLASS_MEMBERS: ReadonlySet<string> = new Set(["all", "allSettled", "any", "length", "name", "prototype", "race", "reject", "resolve", "try", "withResolvers"])
+/** The engine calls a function under this name with an error, and so with a message that it wrote. */
+const ENGINE_CALLS = /^prepareStackTrace$/
+/** A file of data; a name that `package.json` gives to any file or to a library of Node. */
+const LOADS_DATA = /\.(?:json|wasm|node)$|^data:|^#/i
 
 /** The name gives nobody a text: `x.name` reads under it, `name.x` and `const x = name` read a variable, and `const name = 1` makes one. (An assignment of a function to it stands by itself.) */
 function isOnlyRead(name: Node): boolean {

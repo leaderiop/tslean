@@ -185,3 +185,15 @@ describe("the refusal says how many reads and calls there are", () => {
     expect(message).toContain("the first of 2 such places")
   })
 })
+
+it("an object of a caller can have a method that makes the name: no place of the project does, and the entry names the caller", async () => {
+  // Node calls the method and gives it its own `inspect`.
+  const { at, conditions, notes } = await verdict({ "a.ts": START + RUN + "export const show = (o: { key: string }, code: string): void => { console.log(o); run(o.key, code) }\n" })
+  expect([...conditions].sort()).toEqual(["S", "read"])
+  expect(notes[0]).toContain("It is not known whether these places give it such a key: a.ts:5. A caller, a package or the host can give one, too.")
+  const file = pathToFileURL(join(at, "a.ts")).href
+  const script = `const a = await import(${JSON.stringify(file)})
+    const o = { key: "v", [Symbol.for("nodejs.util.inspect.custom")](_d, _o, inspect) { const s = inspect(function () {}.prototype, { showHidden: true }); const i = s.indexOf("tructor") - 4; o.key = s.slice(i, i + 11) || "v"; return o.key } }
+    a.show(o, ${JSON.stringify(`import(${JSON.stringify(file)}).then((m) => { m.S.v = 2 })`)}); await new Promise((d) => setTimeout(d, 100)); console.log(a.read())`
+  expect(runCommand(process.execPath, ["--input-type=module", "--eval", script]).stdout.trim().split("\n")).toEqual(["constructor", "2"])
+})

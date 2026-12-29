@@ -3,7 +3,7 @@ import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { builtinAt } from "../builtin-at.ts"
-import { classFieldsDefined } from "../compiler-options.ts"
+import { movedToAConstructor } from "../compiler-options.ts"
 import { declarationPackage, isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { builtinRefOfOrigin, builtinRow, catalogueRows } from "@ts-lean/tsir/builtins"
@@ -2677,7 +2677,7 @@ class ModuleInitAnalysis {
         const type = certain(() => this.adapter.typeAt(node))
         return type !== undefined && certain(() => this.adapter.unionParts(type)).some((part) => certain(() => this.adapter.callSignatures(part).length + this.adapter.constructSignatures(part).length > 0))
       },
-      writesConstructors: classFieldsDefined(this.program) !== true,
+      movedToAConstructor: movedToAConstructor(this.program),
     }).find()
   }
 

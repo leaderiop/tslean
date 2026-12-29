@@ -333,14 +333,20 @@ where that text can come from, asked of every place in the code of the project (
   of such a text has it neither. No value is followed and no type is believed. What is harmless is listed (`text-harmless.ts`): forms of code, members of
   the library by name, whatever object they are read from, and globals. A template or a sum is harmless where the word cannot stand across a seam, for any
   text in it that is not shown: `` `${a}, ${b}` ``, not `` `${a}${b}` ``. So are `join` with such a text between, `repeat` of a text that is shown, and `toString` without a base.
+  A text that a function of the library gives is never shown here, since the program can have put a function of its own in its place.
 - *Everything else is open: the entry names the place, and the claims rest on it.* A form, a member or a global that is in no list is open, one that a new version brings too. So
-  are: a member under a key that the source does not show, for it can be `join`; a function or a class whose source has the word, and with a target
-  that moves fields into a constructor each class with a field; a `catch` with a variable, `.catch`, the second function of `.then` and `allSettled`, for a message of the engine can
-  have the word; `JSON.parse` of a text that is not shown; `import.meta`, an import of a module of Node, of data or of a computed name.
+  are: a member under a key that the source does not show, for it can be `join`; a function or a class whose source has the word, and
+  each class into which the compiler can write a constructor: one with a field where the target is below ES2022 or `useDefineForClassFields` is off, with a private member below ES2022,
+  with a decorated member below ESNext; `JSON.parse` of a text that is not shown; `import.meta`; an import of a module of Node, of data, with attributes, of a computed name, or of a name that
+  begins with `#`, which `package.json` gives to any file. And wherever a function of the program can get a message of the engine, which can have the word: a `catch` with a variable, `.catch`,
+  the second function of `.then`, `allSettled`; `Promise` or `x.constructor` as a value, and `all`, `any`, `race` or `try` that is read and not called, for they hand what was
+  thrown to the class that they are called on (`new Promise(…)`, `Promise.all(…)`, a comparison and `x.constructor.name` are harmless); the name `prepareStackTrace`; and `Symbol.for` of a
+  text that has "inspect" in it or is not shown, for `console` calls a method under such a symbol with the `inspect` of Node.
 
 Where no place makes the word, the entry reads: "The read at … gives no member that its object has only from its prototype, such as `constructor`, and nothing of
 Node that loads or runs code. It is not known whether these places give it such a key: …". It is one entry for each declaration whose claim rests on such reads, and names all of them. A caller, a package and
-the host have no place in the source, and the entry names them always. It also names the places that call a value the source does not show. An own member of a dictionary that is called
+the host have no place in the source, and the entry names them always. That holds for what their code does with a value of the project too: an object that a caller
+gives can have a method under the symbol of `inspect`, which `console.log(o)` calls, and that method can hand the project the word. It also names the places that call a value the source does not show. An own member of a dictionary that is called
 `toString` breaks no condition.
 
 The entry belongs to every declaration whose state such code could change, also where the read stands in a function that is refused. With `S` a constant and `read = () => S.v`,

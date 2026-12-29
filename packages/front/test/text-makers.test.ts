@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { classFieldsDefined } from "../src/compiler-options.ts"
+import { movedToAConstructor, type MovedToAConstructor } from "../src/compiler-options.ts"
 import { isEsLibraryPath } from "../src/origin.ts"
 import { GLOBALS, HARMLESS_MEMBERS, hasNoNewText, membersOfTheRealm } from "../src/lower/text-harmless.ts"
 import { TextMakers } from "../src/lower/text-makers.ts"
@@ -197,6 +197,38 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a stroke out of a text of JSON": [String.raw`all.push(JSON.parse('"' + JSON.stringify('"')[1] + 'u0063onstructor"'))`, true, "open", `JSON`],
   "a stroke out of an expression": [String.raw`all.push(JSON.parse('"' + /\d/.source[0] + 'u0063onstructor"'))`, true, "open", `JSON`],
   "bytes as the letters of a key": [String.raw`const key = await crypto.subtle.importKey("raw", new Uint8Array([0x72,0x89,0xec,0xb6,0xbb,0x9c,0xb6,0x8a,0xec]), { name: "HMAC", hash: "SHA-256" }, true, ["sign"]); all.push((await crypto.subtle.exportKey("jwk", key)).k!.slice(0, 11))`, true, "open", `crypto`],
+  // The prototype that a literal gives, and functions of the program in place of those of the library.
+  "a literal with a prototype, by join": [`all.push([{ __proto__: ["con"] }, "structor"].join(""))`, true, "made", "join"],
+  "a literal with a prototype, in a template": ["all.push(`${String({ __proto__: [\"con\"] })}structor`)", true, "made", "structor`"],
+  "a literal with a prototype in quotes, by concat": [`all.push("".concat({ "__proto__": ["con"] } as never, "structor"))`, true, "made", "concat"],
+  "a method of the library that the program replaces": [`const { trim } = String.prototype; (String.prototype as any).trim = () => ["con"]; const s = "x".trim() + "structor"; String.prototype.trim = trim; all.push(s)`, true, "made", `"x".trim() + "structor"`],
+  "a static function that the program replaces": [`const { fromCharCode } = String; (String as any).fromCharCode = () => "con"; const s = String.fromCharCode(1) + "structor"; String.fromCharCode = fromCharCode; all.push(s)`, true, "made", `"structor"`],
+  // What was thrown, given to a class of the program.
+  "a promise class of the program, by try": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; (Promise as any).try.call(F, () => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "try"],
+  "a promise class of the program, by a pattern": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; const { try: t } = Promise as any; t.call(F, () => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "Promise"],
+  "a promise class of the program, by race": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; (F as any).resolve = (x: unknown) => x; (Promise as any).race.call(F, [{ then: () => new (1 as any)() }]); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "race"],
+  "a function that inherits from Promise": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; Object.setPrototypeOf(F, Promise); (F as any).try(() => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "Promise"],
+  "a function that inherits from what a promise names": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; Object.setPrototypeOf(F, Promise.resolve(1).constructor); (F as any).try(() => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "constructor"],
+  "a function that inherits from the value of Promise": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; Object.setPrototypeOf(F, Promise.valueOf()); (F as any).try(() => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "Promise"],
+  "a function that inherits from the species of Promise": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; Object.setPrototypeOf(F, Promise[Symbol.species]); (F as any).try(() => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "Promise"],
+  "a function that inherits from the value of Promise, under a name": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; const key = "valueOf"; Object.setPrototypeOf(F, Promise[key]()); (F as any).try(() => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "Promise"],
+  "the class of a timer as a key": [`const s = Object.keys({ [setImmediate(() => 1).constructor as any]: 1 })[0]!; const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", "constructor"],
+  "the class of a timer as a key that is read": [`let s = ""; const o = { get(k: any): any { s = String(k); return this } }; void o.get(setImmediate(() => 1).constructor); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", "constructor"],
+  "a class that is given Promise when it is made": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; new (class { constructor(p: unknown) { Object.setPrototypeOf(F, p as object) } })(Promise); (F as any).try(() => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "Promise"],
+  "a member that a literal has from its prototype": [`all.push(({ __proto__: { a: "con" } } as any).a + "structor")`, true, "made", `.a + "structor"`],
+  "a text as the prototype of a literal, which is ignored": [`const { toString } = Object.prototype; Object.prototype.toString = () => "con"; const s = ({ __proto__: "x" } as any).__proto__ + "structor"; Object.prototype.toString = toString; all.push(s)`, true, "made", `.__proto__ + "structor"`],
+  "a class that is asked whether Promise is one": [`let out = ""; const F = function (this: unknown, ex: any) { ex(() => 1, (e: Error) => { out = e.message }) }; class Q { static [Symbol.hasInstance](x: unknown): boolean { Object.setPrototypeOf(F, x as object); return true } }; void ((Promise as unknown) instanceof Q); (F as any).try(() => new (1 as any)()); const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", "Promise"],
+  "a subclass of Promise": [`class P<T> extends Promise<T> {}; void P`, false, "open", "Promise"],
+  "promises that nobody replaces": [`const p = new Promise<string>((done) => done("con")); void Promise.all([p, Promise.resolve(1)]); void Promise.race([p]); void Promise["any"]([p]); all.push(String(p instanceof Promise), String(p.constructor === Promise), p.constructor.name)`, false, "cannot"],
+  "the class of a timer": [`const s = String(setImmediate(() => 1).constructor); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", "constructor"],
+  "the class of a timer by toString": [`const s = setImmediate(() => 1).constructor.toString(); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", "constructor"],
+  "the class of a timer under a key": [`const s = setImmediate(() => 1).constructor[("to" + "String") as "toString"](); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", "constructor"],
+  // Methods of the program that Node calls with a function of its own, or with an error.
+  "a method that console calls": [`let out = ""; class C {}; const log = process.stdout.write; process.stdout.write = () => true; console.log({ [Symbol.for("nodejs.util.inspect.custom")]: (_d: number, _o: unknown, inspect: any) => { out = inspect(C.prototype, { showHidden: true }); return "" } }); process.stdout.write = log; const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", `for`],
+  "a method that console calls, by a name in parts": [`let out = ""; class C {}; const key = ["nodejs", "util", "inspect", "custom"].join("."); const log = process.stdout.write; process.stdout.write = () => true; console.log({ [Symbol.for(key)]: (_d: number, _o: unknown, inspect: any) => { out = inspect(C.prototype, { showHidden: true }); return "" } }); process.stdout.write = log; const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", `for`],
+  "a method that console calls, by a pattern": [`let out = ""; class C {}; const { for: f } = Symbol; const log = process.stdout.write; process.stdout.write = () => true; console.log({ [f("nodejs.util.inspect.custom")]: (_d: number, _o: unknown, inspect: any) => { out = inspect(C.prototype, { showHidden: true }); return "" } }); process.stdout.write = log; const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", `for: f`],
+  "a symbol of the program": [`all.push(String(Symbol.for("a/b").description))`, false, "cannot"],
+  "a text of each error": [`let out = ""; (Error as any).prepareStackTrace = (e: Error) => { out ||= e.message; return "" }; const p = Promise.reject(new Error("a")); p.then(() => 1, () => 1); void new Error("x").stack; all.push(out)`, false, "open", `prepareStackTrace`],
   "the address of a module": [String.raw`all.push((import.meta as any).resolve("./con\tstructor").split("/").at(-1))`, true, "open", `import.meta`],
   "a global under a text": [String.raw`all.push(new globalThis["URLSearchParams"]("a=%63onstructor").get("a")!)`, true, "open", `globalThis`],
   "the last match, twice": [String.raw`;/ructorconst/.test("ructorconst"); all.push((RegExp as any).lastMatch.repeat(2).slice(6, 17))`, true, "made", `repeat`],
@@ -211,7 +243,7 @@ const root = mkdtempSync(join(tmpdir(), "tsl-text-makers-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 /** Runs the finder over each program. */
-async function find(programs: Readonly<Record<string, string>>, folder: string, writesConstructors = false): Promise<{ readonly at: string; readonly names: readonly string[]; readonly found: Found }> {
+async function find(programs: Readonly<Record<string, string>>, folder: string, moved: readonly MovedToAConstructor[] = []): Promise<{ readonly at: string; readonly names: readonly string[]; readonly found: Found }> {
   const at = mkdtempSync(join(root, folder))
   const names = Object.keys(programs)
   names.forEach((name, i) => writeFileSync(join(at, `p${i}.ts`), `export const all: string[] = []\n${programs[name]}\n`))
@@ -248,7 +280,7 @@ async function find(programs: Readonly<Record<string, string>>, folder: string, 
       const type = adapter.typeAt(node)
       return type !== undefined && adapter.callSignatures(type).length + adapter.constructSignatures(type).length > 0
     }
-    const { made, open } = new TextMakers([file], { constantAt, stringKeys, isGlobal, isOfLibrary, isFunction, writesConstructors }).find()
+    const { made, open } = new TextMakers([file], { constantAt, stringKeys, isGlobal, isOfLibrary, isFunction, movedToAConstructor: new Set(moved) }).find()
     const text = (node: Node): string => file.text.slice(node.pos, node.end).trim()
     return [name, { made: made.map(text), open: open.map(text) }]
   })))
@@ -277,15 +309,39 @@ describe("the places that can make the word", () => {
 })
 
 it("a file of data and a library of Node are found where Node cannot run the import", async () => {
-  const { found } = await find({ data: `import d from "./d.json"; all.push(String(d))`, old: `import util = require("node:util"); all.push(util.format("%s%s", "con", "structor"))` }, "loaded-")
-  expect([...found]).toEqual([["data", { made: [], open: [`"./d.json"`] }], ["old", { made: [], open: [`"node:util"`] }]])
+  const programs: Readonly<Record<string, readonly [code: string, open: string]>> = {
+    data: [`import d from "./d.json"; all.push(String(d))`, `"./d.json"`],
+    old: [`import util = require("node:util"); all.push(util.format("%s%s", "con", "structor"))`, `"node:util"`],
+    bytes: [`import * as w from "./w.wasm"; all.push(Object.keys(w)[0]!)`, `"./w.wasm"`],
+    addon: [`import { createRequire } from "./x.node"; all.push(String(createRequire))`, `"./x.node"`],
+    // `package.json` says what these are.
+    named: [`import { inspect } from "#u"; all.push(inspect(1))`, `"#u"`],
+    typed: [`import d from "./d" with { type: "json" }; all.push(d.w)`, `with { type: "json" }`],
+    later: [`const d = await import("./d", { with: { type: "json" } }); all.push(d.default.w)`, `await import("./d", { with: { type: "json" } })`.slice(6)],
+  }
+  const { found } = await find(Object.fromEntries(Object.entries(programs).map(([name, [code]]) => [name, code])), "loaded-")
+  for (const [name, [, open]] of Object.entries(programs)) expect([name, found.get(name)!.made, found.get(name)!.open[0]]).toEqual([name, [], open])
 })
 
-it("a class with a field is found where the compiler can write its constructor", async () => {
-  const programs = { field: `class F { readonly v = 1 }; void F`, none: `class G { m(): void {} }; void G` }
-  expect([...(await find(programs, "fields-", true)).found].map(([, { open }]) => open)).toEqual([["class F { readonly v = 1 }"], []])
-  expect([...(await find(programs, "no-fields-")).found].map(([, { open }]) => open)).toEqual([[], []])
-  expect(classFieldsDefined({ getCompilerOptions: () => ({ target: 8 }) })).not.toBe(true)
+it("a class is found where the compiler can write its constructor", async () => {
+  const programs = {
+    field: `class F { readonly v = 1 }; void F`, private: `class F { #m(): void {} m(): void { this.#m() } }; void F`, accessor: `class F { accessor v = 1 }; void F`,
+    decorator: `const d = (v: any, _c: any): any => v; class F { @d m(): void {} }; void F`, none: `class F { m(): void {} }; void F`,
+  }
+  const found = async (moved: readonly MovedToAConstructor[]): Promise<readonly string[]> => [...(await find(programs, "fields-", moved)).found].filter(([, { open }]) => open.some((text) => text.startsWith("class F"))).map(([name]) => name)
+  expect(await found([])).toEqual([])
+  expect(await found(["field"])).toEqual(["field", "accessor"])
+  expect(await found(["private"])).toEqual(["private"])
+  expect(await found(["decorator"])).toEqual(["decorator"])
+})
+
+it("the target and the options say for what the compiler writes a constructor", () => {
+  const moved = (options: object): readonly MovedToAConstructor[] => [...movedToAConstructor({ getCompilerOptions: () => options })]
+  expect(moved({})).toEqual(["field", "private", "decorator"])
+  expect(moved({ target: 7, useDefineForClassFields: true })).toEqual(["field", "private", "decorator"])
+  expect(moved({ target: 9 })).toEqual(["decorator"])
+  expect(moved({ target: 9, useDefineForClassFields: false })).toEqual(["field", "decorator"])
+  expect(moved({ target: 99 })).toEqual([])
 })
 
 it("a form that nobody has looked at is open", () => {
@@ -338,6 +394,8 @@ function programOf(next: (n: number) => number): string {
     () => `Reflect.apply(Reflect.get(Array.prototype, ${key("join")}), [${text()}, ${text()}], [""])`,
     () => `cutOut(${["String", "new String", "encodeURI", "String.prototype.trim.call", "Object.prototype.toLocaleString.call"][next(5)]}(K as any) + "")`,
     () => `cutOut(String([K]))`,
+    () => `[{ __proto__: [${text()}] }, ${text()}].join("")`,
+    () => `((Promise as any).try.call(function (ex: any) { ex(() => 1, (e: Error) => all.push(cutOut(e.message))) }, () => (K as any)()), ${text()})`,
     () => `cutOut(Symbol(K as any).description!)`,
     () => `(/(.*)/.exec(${text()}), RegExp.$1).repeat(2)`,
     () => `(/.*/.exec(${text()}), (RegExp as any)["$&"] + ${text()})`,
@@ -364,7 +422,7 @@ function programOf(next: (n: number) => number): string {
 describe("programs that a generator writes", () => {
   it("make no word where no place is found", async () => {
     const next = generator(Number(process.env.TSL_TEXT_SEED ?? 585))
-    const programs = Object.fromEntries(Array.from({ length: Number(process.env.TSL_TEXT_PROGRAMS ?? 400) }, (_, i) => [String(i), programOf(next)]))
+    const programs = Object.fromEntries(Array.from({ length: Number(process.env.TSL_TEXT_PROGRAMS ?? 600) }, (_, i) => [String(i), programOf(next)]))
     const { found, made } = await both(programs, "generated-")
     const count = { made: 0, silent: 0 }
     for (const [name, code] of Object.entries(programs)) {
