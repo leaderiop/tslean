@@ -336,6 +336,7 @@ const ALONE: readonly (readonly [code: string | readonly [string, string], ...wr
   ["const m: any = globalThis.Math; { const Math: any = m; Math.max = 1 }", "Math.max"],
   ["const m = Math; { const Math: any = m; Math.max = 1 }", "Math.max"],
   ["{ const Math: any = { }; const m = Math; m.max = 1 }"],
+  ["let a: any = Math, b: any = a; a = b; b.max = 1", "Math.max"],
   // `super` and `this` of a class.
   ["class A { }; class B extends A { static { (super.prototype as any).x = 1 } }"],
   ["class B extends any { static { (super.prototype as any).x = 1 } }", "*.prototype.x"],
