@@ -12,7 +12,8 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/cli/src/pipeline/locate.ts"
-  - "packages/cli/src/lean/names.ts"
+  - "packages/cli/src/pipeline/lean-names.ts"
+  - "vitest.config.ts"
   - "packages/cli/src/lean/source-scan.ts"
   - "packages/cli/src/lean/judge.ts"
   - "packages/cli/test/locate-quoted-name.test.ts"
