@@ -3,7 +3,7 @@ id: T-P6-357
 title: "Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T13:36Z
 size: S
@@ -90,3 +90,16 @@ export function f() {}
 - Tests: six files with odd bytes keep both specifications; three of the rows are red on 93cf43206. The row for a source that is gone in `mutation-specs-effects-specs.test.ts` changed: nothing reads the file again, so its annotations count as they were extracted.
 - Checks at the head: `tsc` 0; `specification-text` 60 of 60; the 19 files of the reviewer give what the base gives, but for UTF-16; 6 more mutants by hand killed. A seventh lived: it takes away the wording of an internal error. The 30 programs with `//@` in a file were compared: no TSIR changed, and the only difference is the new field. The task's own checks and `affected-tests` exit 0, but for the three listed known failures. No full check was run (§9.2).
 - Next: a868d9042a7000864 looks at the new commit, then a7951d5ea849e3dc6 lands it.
+
+### 2026-12-29T15:25Z · obj-O1-rev-430 · review → done (head ba08e5f97)
+- **Did:** read the source of all three commits whole. The fault that I found at 93cf43206 is repaired: one text serves for the places and for the annotations.
+- **Acceptance:** the first three boxes are met. `pnpm check` is deferred to the sentinel (§9.2).
+- **Tree:** ba08e5f97 on main's 2420b3b61. Main has only plan commits since then.
+- **Recordings:** none changed. The comparison of the outputs is the author's (734 programs at 93cf43206, the 30 with `//@` at this head); I did not repeat it.
+- **Probes:** 1620 programs against the checker itself (at 93cf43206; the rule for a suppression has not changed since): 45 places, 9 markers, 4 line ends; 84 were no valid programs. No real suppression is lost. Six count one more than the checker, each with a blank line made of U+2028 below the comment; the assumption is then needless, not missing. 19 files with odd bytes, regular expressions, template types and deep code at this head: as on the base, but UTF-16 keeps its specification now.
+- **Mutants:** by the author only: 25 of 25, and 6 of 7 of the repair. The seventh takes away the wording of an internal error; accepted.
+- **Commands:** `tsc -p packages/tsconfig.json` 0; the five test files of the task 183 of 183; `alias-chains` 17 of 17.
+- **Not run by me:** `affected-tests`, which the author ran at this head; the whole front suite; a full check.
+- **Limits:** `compare-outputs --package front` against a base without this commit lists every program as changed, because of the new field `annotations`.
+- **Valid for:** this head, and one move in which range-diff shows only "=".
+- **Baseline-only:** none. **Regenerated artifacts:** none. **Flakes:** none.
