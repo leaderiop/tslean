@@ -181,3 +181,6 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 - **The last 30 landings on main** (`--main <plan or tracker commit before> --head <its tracker commit^>`): 19 are red, 3,161 hunks: 1,214 HAND (812 in a conflict, 402 elsewhere) and 1,947 NOT JUDGED, in 778 commits; the middle landing has 26. Of the 12 landings with at most 9 commits 11 are green. At most 56 s each. The earlier count "7 of 28, 75 lines" was wrong. Rows: `/home/yopu/Project/Perso/tsl-together-448/.tmp/T-P6-603/lost-lines-landings.tsv`.
 - **Checked:** `check-lost-lines`, `gate-table`, `check-plan`: 345 green on this head. The check is green on its own branch.
 - **Open:** whether 3,161 hunks are acceptable is the coordinator's word. The gate of this task has not run.
+
+### 2026-12-29T09:16Z — correction of the entry before [obj-O7]
+- The number of mistakes made by hand was wrong there (it said 34 and 31). All were run again on 7427ab625: 32, and the rows find 28. Not found, 4: `rerere.enabled=false` left out (`git merge-tree` does not read it); the prefixes `a/` and `b/` left out (the setting `diff.noprefix=false` does the same); every amend judged, also on a branch that never moved (same result, slower); versions of one second without an order by depth.
