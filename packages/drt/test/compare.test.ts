@@ -509,7 +509,8 @@ describe("the canonical wire: sentinel-spelled strings and the sentinel numbers 
   it("seeded: a random sentinel-spelled string agrees with its {utf16} form and never with the number", () => {
     fc.assert(fc.property(fc.constantFrom("NaN", "+Inf", "-Inf", "x"), fc.constantFrom<TslValue>({ k: "nan" }, { k: "posInf" }, { k: "negInf" }), (s, num) => {
       const lean = fromJson({ utf16: Array.from(s, (c) => c.charCodeAt(0)) })
-      return compareValues(num, lean, null, types) !== null && compareValues({ k: "str", value: s }, lean, null, types) === null
+      expect(compareValues(num, lean, null, types)).not.toBeNull()
+      expect(compareValues({ k: "str", value: s }, lean, null, types)).toBeNull()
     }), { seed: 4012, numRuns: 50 })
   })
 })

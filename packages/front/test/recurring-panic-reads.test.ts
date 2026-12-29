@@ -26,8 +26,8 @@ describe("a recurring panic recurs at every read of its line, which a short stac
   }, 60_000)
 
   it("a recurring panic that never recurred would give what a single one gives: at one of the lines it gives another program", async () => {
-    for (const { at } of (await firstReads()).slice(0, RANKS.length))
-      if (differences(await run(TARGET, at, false, true), await run(TARGET, at)).includes("program")) return
-    expect.unreachable("no line where the panic recurs")
+    let recurs = false
+    for (const { at } of (await firstReads()).slice(0, RANKS.length)) if (!recurs) recurs = differences(await run(TARGET, at, false, true), await run(TARGET, at)).includes("program")
+    expect(recurs, "a line where the panic recurs").toBe(true)
   }, 60_000)
 })

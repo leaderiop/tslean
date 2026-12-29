@@ -245,6 +245,7 @@ describe("the idle guard (T-P6-136)", () => {
   it("a run starts at the bound", async () => {
     let ticks = 0
     const slot = await guarded(() => ({ idle: ++ticks, total: ticks * 4 }), 60)
+    expect(slot.measure).toMatch(/^25\.0 % of the processor was idle over the last \d+ s$/)
     slot.release()
   })
   it("processor times that cannot be read: the load average decides, with its own pause", async () => {

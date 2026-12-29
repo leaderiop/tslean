@@ -954,14 +954,14 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
 
     it("settle() after close, on a runner that never started, and in per-call isolation resolves at once", async () => {
       const unopened = open("per-module")
-      await unopened.settle()
+      await expect(unopened.settle()).resolves.toBeUndefined()
       const perCall = open("per-call")
       await perCall.run([call("countCall")])
-      await perCall.settle()
+      await expect(perCall.settle()).resolves.toBeUndefined()
       const closed = open("per-module")
       await closed.run([call("countCall")])
       closed.close()
-      await closed.settle()
+      await expect(closed.settle()).resolves.toBeUndefined()
     })
   })
 

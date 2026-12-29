@@ -258,6 +258,6 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   // Last of the file, so the windows of the watched processes (a Node-divergent request that outlived the first
   // budget) have mostly elapsed while the tests above ran: the oracle answering one of them is a disagreement.
   it("no request that Node diverged on was answered by the oracle within the old 20 s window (T-TRK-03)", async () => {
-    await settleDivergent()
+    await expect(settleDivergent()).resolves.toBeUndefined()
   }, 60000)
 })
