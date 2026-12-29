@@ -163,6 +163,7 @@ Cases:
 - T-P6-583 — a file that is red only when its tests share no work is no wrong record; the check is red, the reuse stays on
 - T-P6-587 — A test file starts only when its known memory fits beside those that run, so the large ones never meet
 - T-P6-598 — A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow
+- T-P6-604 — A throw that a module leaves behind in a worker is one fault on every Node we allow, also on a build without the start-up snapshot, which reports it twice
 - T-P6-581 — A test helper that replaces a member of a shared object takes it back whole
 - T-P6-586 — Two test files leave a variable and a property to the next files of their worker
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
