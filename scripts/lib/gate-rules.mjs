@@ -248,6 +248,11 @@ export const CHECKS = [
     why: "The diff stays inside the touches of its tasks; no list of open false results, and no canary, names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
   },
   {
+    name: "lost-lines", first: true, seconds: 10, when: ALWAYS,
+    run: ({ tasks }) => [["node", "scripts/check-lost-lines.mjs", ...tasks]],
+    why: "What a rebase or a join lost of main: a line that main got since the task began, a test file or its rows (T-P6-599: three test files cut by 817 lines, and a line of T-P6-455 without which a refused program was accepted).",
+  },
+  {
     name: "static-steps", first: true, seconds: 30, when: ALWAYS,
     run: [steps("10-plan-lint", "11-dod-table", "12-fixture-types", "13-idiom-freeze", "60-typecheck-packages", "65-mutation", "66-mutation-attestation", "67-mutation-policy", "70-front-hygiene", "74-corpus-lean", "77-regeneration", "79-source-maps", "82-lean-seam", "83-builtin-ids", "84-translate-imports", "85-extract-callers", "86-drt-mutation-fresh")],
     why: "Every quick check-step: each reads files of several packages (red bd2c6d424: 82-lean-seam; red 4284993a1: 65-mutation).",
