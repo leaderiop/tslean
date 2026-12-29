@@ -3,7 +3,7 @@ id: T-P6-610
 title: "The differential test never runs a class member on its own, nor a function that takes a callback"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T09:54Z
 size: L
@@ -85,7 +85,7 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 - [x] no case holds a value of no member of an untagged union of records, or the report counts such cases by name (instruction 5)
 - [x] the number of declarations under `notRun` for these two reasons, before and after, on the corpus, qadi and tempo
 - [x] the corpus gate still ends within its time budget
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] Hand-applied mutants of each changed rule are killed (6 live, judged in the review entry)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -117,6 +117,14 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 - Deviations: 1. Instruction 5 is met by the count, not by drawing one member: the TSIR does not say which keys a member has, and two unions with the same fields are one record on purpose (T-P6-298). 2. Instruction 2 asks for a table from arguments to answers: it saw only the part that its rows named, so a number of all the arguments picks the answer. 3. A function in a record, a list or an answer, one that an Effect function takes, and one that throws are not drawn; the blind spot says so. 4. A made entry whose constructor or member writes an argument, or whose two throw types differ, is refused with the reason. 5. The whole suites of `translate` and `cli` were not run (coordinator, 2026-12-29: only what the change touches). 6. Estimate miss: seven files more in `touches` (06b1c1d28).
 - Open: T-P6-628 (`ts-lean analyze` on a counterexample of a method). An object with more than 50,000 rows before the call is not compared.
 - Next: it lands after T-P6-604.
+
+### 2026-12-29T15:50Z · obj-O1-rev-262 · review → done
+- Read: the commits after ab864c841 in full, and what the rebase onto 5bdea8c6a changed in the eight before (`git range-diff`: only `tsrunner.ts`). The two findings of ab864c841 are repaired.
+- The meeting with T-P6-604 in `tsrunner.ts` is right: the object is made inside the function that `during` calls, so what a constructor leaves behind belongs to its call; the module is still imported from a message, which is now sent after `handed.ts` is there; when that file does not load, every call gets a load failure and nothing hangs.
+- Ran on 95476574d: `handed`, `tsrunner`, `blind-spots` of `drt` and `oracle-class-members` of `translate`, 226 of 226. Six mistakes by hand against `handed.test.ts`, clean run green first, all killed: no `during`, no `ANSWERS`, `handed` not given to the worker, growth not seen, no text in the pick, the module never begun.
+- My own program with real Lean, 100 cases each: `"asc"` and `"desc"` exchanged 27 divergences, 2 and 0 exchanged 31; a member that adds to a nested map and one that empties a set 100 each; the constructor beside them 0.
+- The mistakes that live: accepted. Two cost time only, three need a broken installation, a fault of our own codec or an order that no input decides. `inputs: "given"` is needed: without it `analyze` would hand the record of a counterexample to the constructor as its first argument. Instruction 4 of T-P6-628, claimed on top of this task, asks for the row that finds it.
+- Not run by me: the corpus gate, qadi and tempo; the committed `pr.json` says 229 of 229 and 44,407 cases, as the entry above. `pnpm check` stays with the sentinel.
 
 ### 2026-12-29T16:59Z · obj-O6 · plan amendment (PROTOCOL §6.3, M2)
 - `touches` += `.reports/tsl/drt/mutation.json`: check-step 86 is red on 27f02a7a5, 53 of 717 results are of programs whose module this task changed. No active task holds the report.
