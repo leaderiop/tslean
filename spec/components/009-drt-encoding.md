@@ -441,9 +441,12 @@ The comparator applies these equivalences, and only these, when it compares an
   of Node. Our own walks over a value use no stack, so no depth is a
   divergence, a harness defect or a wait.
 - Lean writes the first 10,000 levels of a value (`TslValue.toJson`), and
-  `null` for what lies at the next one. That `null`, at that place only, is
-  read as the answer `lean-depth`, outside the model; a `null` anywhere else is
-  a protocol violation.
+  `null` for what lies at the next one. That `null`, at that place only, says
+  that the value there is not known; a `null` anywhere else is a protocol
+  violation. The levels that Lean wrote are compared like any other value, so a
+  difference in them, another channel or a different post-state is a
+  divergence. Only a case with no difference there is outside the model, as
+  `lean-depth`, since nothing is known of the rest.
 
 ### 7.5 The differential probe
 
@@ -646,7 +649,7 @@ its instances not exported, listed as not run like any such declaration.
 | Bucket | When | Gate |
 | --- | --- | --- |
 | `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2 and, for a backward-mode declaration, the post-state of every declared-mutated parameter equal under §8.2, and Node showed nothing §8.3 lists; for an Effect function, both runs on the same channel (`success`/`success`, `failure`/`failure`, `defect`/`defect`, or `throw`/`throw` before an Effect exists) with values equal under §8.2 (*Effect functions*, below) | counted |
-| `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered with a value of more levels than it writes (`lean-depth`, §7.4), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4); or Node's run read the host clock (`clock-read`, *Clock reads*, below) | counted, never a pass; a count above the outside pin fails (§8.6) |
+| `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered with a value of more levels than it writes and nothing differs in those it wrote (`lean-depth`, §7.4); or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4); or Node's run read the host clock (`clock-read`, *Clock reads*, below) | counted, never a pass; a count above the outside pin fails (§8.6) |
 | `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation; for an Effect function, the two runs on different channels, unequal values on one channel, or an `unscripted` answer naming a declared operation (below) | fails |
 | `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export), or gave up a call or a settle whose worker was not seen to use its budget (§8.5); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below); an Effect run answer (`success`, `failure`, `defect`, `unscripted`) to a plain request; for an Effect function, the harness rows below | fails |
 

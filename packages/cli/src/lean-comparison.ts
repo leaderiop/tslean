@@ -41,7 +41,7 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
         case "node-stack":
           return { why: "Node ran out of its call stack", todo: "The Lean model has no such limit, so there is nothing to compare" }
         case "lean-depth":
-          return { why: "the result has more levels than Lean writes out", todo: "Lean answers with the first 10000 levels of a value, so there is nothing whole to compare" }
+          return { why: "the result has more levels than Lean writes out", todo: "The first 10000 levels are the same on both sides, and what lies below is not known" }
         default:
           return { why: `one side gave no value to compare (${lean.reason})`, todo: "The Lean model does not cover this input, or Node gave no answer in time" }
       }

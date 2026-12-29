@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { STACK_LIMIT, jsonText, toJson, typeTable, valueCodec, type TslValue, type TsirType, type TsirTypeDecl, type TypeId } from "@ts-lean/tsir"
 import { LEAN_LEVELS, classify, compareValues, parseLeanLine, type NodeCapture } from "../src/compare.ts"
+import { classifyEffect, type EffectCase } from "../src/effect-gate.ts"
 import { captureNode, generateCases, runDrt, type DrtFunction } from "../src/run.ts"
 import { openTsRunner, type TsOutcome } from "../src/tsrunner.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
@@ -34,6 +35,10 @@ export const faulty = (n) => { setTimeout(() => { throw new Error("late") }, 5);
 export const thrown = (n) => { throw build(n) }
 let calls = 0
 export const count = () => ++calls
+const hostile = (thrown) => new Proxy({}, { ownKeys() { throw thrown() } })
+export const saysStack = () => hostile(() => new Error("Maximum call stack size exceeded"))
+export const throwsHostile = () => hostile(() => new Proxy({}, { getPrototypeOf() { throw new Error("no") }, get() { throw new Error("no") } }))
+export const endless = () => { const again = () => again() + 1; return hostile(again) }
 `
 /** It answers as Lean does (\`TslValue.toJson\`): \`null\` for what lies more than ${LEAN_LEVELS} levels deep. */
 const ORACLE = `
@@ -79,8 +84,8 @@ describe.each([["one worker for the module", false], ["one worker for each call"
     expect(totals).toMatchObject({ cases: 1, harness: 0, divergences: 0 })
     expect(totals.agree + (totals.outside["node-stack"] ?? 0)).toBe(1)
   })
-  it("10,000 levels are more than Lean writes: outside, and no fault of the protocol", async () => {
-    expect((await drt("f10000", fresh)).totals).toMatchObject({ cases: 1, outside: { "lean-depth": 1 }, harness: 0, divergences: 0 })
+  it("10,000 records are more than Node passes and than Lean writes: outside as Node's limit, and no fault of the protocol", async () => {
+    expect((await drt("f10000", fresh)).totals).toMatchObject({ cases: 1, outside: { "node-stack": 1 }, harness: 0, divergences: 0 })
   })
 })
 
@@ -174,13 +179,100 @@ describe("the comparison", () => {
 
   it("only the null that Lean writes at its last level is its limit", () => {
     const at = (levels: number, last: string): string => `${'{"arr":['.repeat(levels)}${last}${"]}".repeat(levels)}`
-    expect(parseLeanLine(`{"ok":${at(LEAN_LEVELS, "null")}}`)).toEqual({ k: "deep" })
-    expect(parseLeanLine(`{"failure":${at(LEAN_LEVELS, "null")}}`)).toEqual({ k: "deep" })
-    expect(parseLeanLine(`{"okPost":[true,[${at(LEAN_LEVELS, "null")}]]}`)).toEqual({ k: "deep" })
+    expect(parseLeanLine(`{"ok":${at(LEAN_LEVELS, "null")}}`)).toMatchObject({ k: "ok", cut: true })
+    expect(parseLeanLine(`{"failure":${at(LEAN_LEVELS, "null")}}`)).toMatchObject({ k: "failure", cut: true })
+    expect(parseLeanLine(`{"okPost":[true,[${at(LEAN_LEVELS, "null")}]]}`)).toMatchObject({ k: "ok", value: { k: "bool", value: true }, cut: true })
     for (const levels of [0, 1, LEAN_LEVELS - 1, LEAN_LEVELS + 1]) expect(parseLeanLine(`{"ok":${at(levels, "null")}}`), String(levels)).toMatchObject({ k: "garbled" })
     for (const last of ["1", "[]", '{"int":"01"}']) expect(parseLeanLine(`{"ok":${at(LEAN_LEVELS, last)}}`), last).toMatchObject({ k: "garbled" })
-    expect(parseLeanLine(`{"ok":${at(LEAN_LEVELS, "true")}}`)).toMatchObject({ k: "ok" })
+    expect(parseLeanLine(`{"ok":${at(LEAN_LEVELS, "true")}}`)).not.toHaveProperty("cut")
   })
+})
+
+describe("what Lean wrote of a value that is too deep for it is compared (T-P6-598)", () => {
+  /** Records that Lean writes whole: each takes two levels, its own and that of its list. */
+  const WHOLE = LEAN_LEVELS / 2
+  /** The text of `build(n)` as Lean writes it, where the record \`at\` has another number. */
+  const wire = (n: number, at = -1): string => {
+    const v = (i: number): string => `{"rec":[["v",{"int":"${i === at ? 77_777 : n - 1 - i}"}],["below",{"arr":[`
+    return `${Array.from({ length: WHOLE }, (_, i) => v(i)).join("")}null${"]}]]}".repeat(WHOLE)}`
+  }
+  const deep = tree(WHOLE + 500)
+  const [node, small] = [encoded(deep), encoded(tree(1))]
+  const text = (at?: number): string => wire(WHOLE + 500, at)
+  const ran = (value: TslValue, post: readonly TslValue[] = []): NodeCapture => ({ k: "ok", value, post, violations: [] })
+  const sig = { result: TREE, throws: TREE, mutated: [] }
+  const verdict = (side: NodeCapture, line: string, more: Partial<Parameters<typeof classify>[2]> = {}) => classify(side, parseLeanLine(line), { ...sig, ...more }, types)
+  const OUTSIDE = { bucket: "outside", reason: "lean-depth" }
+
+  it("nothing differs before the cut: outside; a difference at the top or in the last record before it: a divergence, with its place", () => {
+    expect(verdict(ran(node), `{"ok":${text()}}`)).toEqual(OUTSIDE)
+    expect(verdict(ran(node), `{"ok":${text(0)}}`)).toEqual({ bucket: "divergence", kind: "ok/ok", detail: expect.stringMatching(/^\$\.v: number /) })
+    expect(verdict(ran(node), `{"ok":${text(WHOLE - 1)}}`)).toEqual({ bucket: "divergence", kind: "ok/ok", detail: `$${".below[0]".repeat(WHOLE - 1)}.v: number {"k":"int","digits":"500"} vs {"k":"int","digits":"77777"}` })
+    // Node's value ends where Lean's goes on.
+    expect(verdict(ran(encoded(tree(WHOLE - 1))), `{"ok":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "ok/ok" })
+    expect(verdict(ran(small), `{"ok":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "ok/ok" })
+  })
+
+  it("the other channel is a divergence, whatever lies below the cut", () => {
+    expect(verdict({ k: "throw", value: node, post: [], violations: [] }, `{"ok":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "throw/ok" })
+    expect(verdict(ran(node), `{"throw":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "ok/throw" })
+    expect(verdict({ k: "throw", value: node, post: [], violations: [] }, `{"throw":${text()}}`)).toEqual(OUTSIDE)
+  })
+
+  it("what Node had no answer for stays what it is", () => {
+    expect(verdict({ k: "stack" }, `{"ok":${text()}}`)).toEqual({ bucket: "outside", reason: "node-stack" })
+    expect(verdict({ k: "clock" }, `{"ok":${text()}}`)).toEqual({ bucket: "outside", reason: "clock-read" })
+    expect(verdict({ k: "timeout", ms: 5 }, `{"ok":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "timeout/ok" })
+    expect(verdict({ ...(ran(node) as Extract<NodeCapture, { k: "ok" }>), violations: ["an instance"] }, `{"ok":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "shape" })
+  })
+
+  it("a cut in the value or in the post-state: the other one is still compared", () => {
+    const mutated = { mutated: [{ index: 0, type: TREE }] }
+    const one = JSON.stringify(toJson(small))
+    const other = JSON.stringify(toJson(encoded(tree(1, 5))))
+    expect(verdict(ran(small, [node]), `{"okPost":[${one},[${text()}]]}`, mutated)).toEqual(OUTSIDE)
+    expect(verdict(ran(small, [node]), `{"okPost":[${other},[${text()}]]}`, mutated)).toMatchObject({ bucket: "divergence", kind: "ok/ok" })
+    expect(verdict(ran(small, [node]), `{"okPost":[${one},[${text(0)}]]}`, mutated)).toMatchObject({ bucket: "divergence", kind: "post/ok", detail: expect.stringMatching(/^post-state \$arg0\.v: /) })
+    expect(verdict(ran(node, [small]), `{"okPost":[${text()},[${one}]]}`, mutated)).toEqual(OUTSIDE)
+    expect(verdict(ran(node, [small]), `{"okPost":[${text()},[${other}]]}`, mutated)).toMatchObject({ bucket: "divergence", kind: "post/ok" })
+  })
+
+  it("an optional field that Node does not have, where Lean's value is cut, is not known; a field that must be there is a difference", () => {
+    const L = "t:m#L" as TypeId
+    const table = (optional: boolean) => typeTable([{ k: "record", id: L, name: "L", exact: true, fields: [{ name: "n", type: { k: "option", some: { k: "ref", decl: L }, none: "undef" }, optional }] } as unknown as TsirTypeDecl])
+    const cut: TslValue = { k: "rec", fields: [["n", { k: "unwritten" }]] }
+    const compared = (optional: boolean) => compareValues({ k: "rec", fields: [] }, cut, { k: "ref", decl: L }, table(optional))
+    expect(compared(true)).toBeNull()
+    expect(compared(false)).toMatch(/field present on the Lean side only/)
+  })
+
+  it("an Effect's run: each channel is compared up to the cut, and another channel is a divergence", () => {
+    const fn = fnOf("run", { throws: null, effect: { success: TREE, failure: TREE, ports: [] } as unknown as NonNullable<DrtFunction["effect"]> }) as DrtFunction & { effect: NonNullable<DrtFunction["effect"]> }
+    const c = { index: 0, args: [], request: "", illTyped: false, illTypedReason: null, outside: null, replies: [], data: [] } as unknown as EffectCase
+    const verdictOf = (channel: "success" | "failure" | "defect", line: string) =>
+      classifyEffect(fn, c, null, { k: "ran", channel, node: { k: channel === "success" ? "ok" : "throw", value: node, post: [], violations: [] }, calls: [] }, parseLeanLine(line), codec)
+    for (const channel of ["success", "failure", "defect"] as const) {
+      expect(verdictOf(channel, `{"${channel}":${text()}}`), channel).toEqual(OUTSIDE)
+      expect(verdictOf(channel, `{"${channel}":${text(0)}}`), channel).toMatchObject({ bucket: "divergence", kind: `${channel}/${channel}` })
+    }
+    expect(verdictOf("success", `{"failure":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "success/failure" })
+    expect(verdictOf("failure", `{"success":${text()}}`)).toMatchObject({ bucket: "divergence", kind: "failure/success" })
+  })
+})
+
+it("a value that cannot be looked at: a text of the program is not taken for the engine's stack, and the worker lives on", async () => {
+  const runner = openTsRunner(path, { timeoutMs: 20_000, isolation: "per-module" })
+  try {
+    const call = (exportName: string) => ({ exportName, kind: "function" as const, async: false, args: [] })
+    const [says, hostile, endless, after] = await runner.run(["saysStack", "throwsHostile", "endless", "count"].map(call))
+    expect(says).toMatchObject({ k: "runner", cause: "uncloneable", message: expect.stringMatching(/Maximum call stack size exceeded$/) })
+    expect(captureNode(fnOf("saysStack"), { args: [] } as never, says!, codec)).toMatchObject({ k: "unencodable" })
+    expect(hostile).toMatchObject({ k: "runner", cause: "uncloneable" })
+    expect(endless).toEqual({ k: "stack" })
+    expect(after).toMatchObject({ k: "returned", value: 1 })
+  } finally {
+    await runner.close()
+  }
 })
 
 describe("what Node's side says of a deep value", () => {

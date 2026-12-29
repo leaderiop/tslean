@@ -10,7 +10,7 @@ import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
-import { CLOCK_READ, LEAN_LEVELS, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
+import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
 import { CONFIRMED_ENDLESS, CaseBudget, judgeCase, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
 import { helperEnded, helperStarted } from "./helper-watch.ts"
@@ -843,14 +843,15 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   // The oracle's clock is not Node's (T-P6-60): nothing such a run gives (a value, a throw, a post-state) is comparable.
   // Read only for a declaration whose translation reads the clock: a read the model does not have is never excused.
   if (fn.readsClock === true && "clockRead" in outcome && outcome.clockRead === true) return { k: "clock" }
-  /** What does not encode has left its declared type, unless the stack was too short to look: that says nothing about the program (T-P6-598). */
+  /** What does not encode has left its declared type, unless the stack was too short to look: that says nothing about the program (T-P6-598).
+   * Only for the reasons of the codec: a message of the worker may be a text of the program. */
   const unencodable = (what: "result" | "thrown" | "post", message: string): NodeCapture => (message.endsWith(STACK_LIMIT) ? { k: "stack" } : { k: "unencodable", what, message })
   switch (outcome.k) {
     case "timeout": return { k: "timeout", ms: outcome.ms }
     case "stack": return { k: "stack" }
     case "runner":
       return outcome.cause === "uncloneable"
-        ? unencodable("result", `the outcome cannot be copied out of the worker: ${outcome.message}`)
+        ? { k: "unencodable", what: "result", message: `the outcome cannot be copied out of the worker: ${outcome.message}` }
         : { k: "harness", message: outcome.message }
   }
   // A thrown `Error` has no tsl-value/0 encoding of its own (the comparator reads its constructor, name and message), but
@@ -1491,7 +1492,6 @@ export const describeLean = (a: LeanAnswer): string => {
     case "stuck": return `(${stuckText(a)})`
     case "unstarted": return `(${a.detail})`
     case "crash": return `(crash: ${a.detail})`
-    case "deep": return `(a value of more than ${LEAN_LEVELS} levels, which Lean does not write out)`
     case "garbled": return `(garbled: ${a.problem})`
   }
 }

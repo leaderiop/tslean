@@ -1,4 +1,4 @@
-import { BARE_NULL, TslValueError, deeper, fromJson, jsonText, memberKindOf, resolveShared, tagsLeftOut, variantName, walked } from "@ts-lean/tsir"
+import { deeper, fromJson, jsonText, memberKindOf, resolveShared, tagsLeftOut, variantName, walked } from "@ts-lean/tsir"
 import type { Walk, TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 
@@ -43,14 +43,16 @@ import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/built
  * died answering, and a line that is not one of the protocol shapes.
  *
  * `post` is the post-state of each mutated parameter, in parameter order, and is present exactly on the answers of
- * a backward-mode declaration (`okPost` / `throwPost`, T-RUN-06, ADR-EL-012): `undefined` on `ok` / `throw`. */
+ * a backward-mode declaration (`okPost` / `throwPost`, T-RUN-06, ADR-EL-012): `undefined` on `ok` / `throw`.
+ *
+ * `cut`: a value of the answer has more levels than the {@link LEAN_LEVELS} that Lean writes; what lies below is `unwritten` in it (T-P6-598). */
 export type LeanAnswer =
-  | { readonly k: "ok"; readonly value: TslValue; readonly post?: readonly TslValue[] }
-  | { readonly k: "throw"; readonly value: TslValue; readonly post?: readonly TslValue[] }
+  | { readonly k: "ok"; readonly value: TslValue; readonly post?: readonly TslValue[]; readonly cut?: true }
+  | { readonly k: "throw"; readonly value: TslValue; readonly post?: readonly TslValue[]; readonly cut?: true }
   /** An Effect function's run (EL-COMP-009 §7.6, T-P5-14): succeeded at `A`, failed typed at `E`, died with a defect. */
-  | { readonly k: "success"; readonly value: TslValue }
-  | { readonly k: "failure"; readonly value: TslValue }
-  | { readonly k: "defect"; readonly value: TslValue }
+  | { readonly k: "success"; readonly value: TslValue; readonly cut?: true }
+  | { readonly k: "failure"; readonly value: TslValue; readonly cut?: true }
+  | { readonly k: "defect"; readonly value: TslValue; readonly cut?: true }
   /** An Effect function's run called a port operation with an argument list its services script has no reply for:
    * `call` is `{rec: [["key", k], ["op", o], ["args", {arr: …}]]}` (§7.2, §7.6 Decision 2). */
   | { readonly k: "unscripted"; readonly call: TslValue }
@@ -64,8 +66,6 @@ export type LeanAnswer =
   /** The oracle was started and did not answer its first request, which is no case, in the time it has for its start. */
   | { readonly k: "unstarted"; readonly detail: string }
   | { readonly k: "crash"; readonly detail: string }
-  /** Lean has a value and wrote only its first {@link LEAN_LEVELS} levels (T-P6-598). */
-  | { readonly k: "deep" }
   | { readonly k: "garbled"; readonly line: string; readonly problem: string }
 
 /** The report's wording of a `stuck` oracle. */
@@ -122,23 +122,8 @@ const onlyKey = (o: Record<string, unknown>): string | undefined => {
   return keys.length === 1 ? keys[0] : undefined
 }
 
-/** Parse a `[value, [post…]]` payload (`okPost`, `throwPost`): a value and an array of values, each a well-formed
- * `tsl-value/0`. A text: what is wrong with its form. Throws for a payload that is no value. */
-function parsePostPayload(payload: unknown): { readonly value: TslValue; readonly post: readonly TslValue[] } | string {
-  if (!Array.isArray(payload) || payload.length !== 2) return "a post answer is [value, [post-state…]]"
-  const [first, rest] = payload as [unknown, unknown]
-  if (!Array.isArray(rest)) return "the post-state of a post answer is an array"
-  return { value: resolveShared(fromJson(first)), post: rest.map((p) => resolveShared(fromJson(p))) }
-}
-
-/** How many levels of a value Lean writes (`TslValue.toJson`, lean/TsLean/Value.lean): what lies at the next one is `null`, which is no value. */
+/** How many levels of a value Lean writes (`TslValue.toJson`, lean/TsLean/Value.lean): what lies at the next one is a bare `null`. */
 export const LEAN_LEVELS = 10_000
-
-/** The answer for a payload that is no value. The path of a part has one index for each level above it. */
-const notAValue = (failure: unknown, line: string): LeanAnswer =>
-  failure instanceof TslValueError && failure.reason === BARE_NULL && failure.path.split("[").length - 1 === LEAN_LEVELS
-    ? { k: "deep" }
-    : { k: "garbled", line, problem: `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}` }
 
 /** Parse one oracle answer line strictly: exactly one of the §7.2
  * shapes, with a well-formed `tsl-value/0` payload. Anything else is
@@ -157,37 +142,29 @@ export function parseLeanLine(line: string): LeanAnswer {
   const payload = o[key]
   switch (key) {
     case "ok":
-    case "throw": {
-      let value: TslValue
-      try {
-        value = resolveShared(fromJson(payload))
-      } catch (failure) {
-        return notAValue(failure, line)
-      }
-      return key === "ok" ? { k: "ok", value } : { k: "throw", value }
-    }
+    case "throw":
     case "okPost":
-    case "throwPost": {
-      let parsed: ReturnType<typeof parsePostPayload>
-      try {
-        parsed = parsePostPayload(payload)
-      } catch (failure) {
-        return notAValue(failure, line)
-      }
-      if (typeof parsed === "string") return { k: "garbled", line, problem: parsed }
-      return key === "okPost" ? { k: "ok", value: parsed.value, post: parsed.post } : { k: "throw", value: parsed.value, post: parsed.post }
-    }
+    case "throwPost":
     case "success":
     case "failure":
     case "defect":
     case "unscripted": {
-      let value: TslValue
+      let cut = false
+      const read = (part: unknown): TslValue => resolveShared(fromJson(part, { levels: LEAN_LEVELS, met: () => { cut = true } }))
+      const whole = (): { readonly cut?: true } => (cut ? { cut } : {})
       try {
-        value = resolveShared(fromJson(payload))
+        if (key === "okPost" || key === "throwPost") {
+          if (!Array.isArray(payload) || payload.length !== 2) return { k: "garbled", line, problem: "a post answer is [value, [post-state…]]" }
+          const [first, rest] = payload as [unknown, unknown]
+          if (!Array.isArray(rest)) return { k: "garbled", line, problem: "the post-state of a post answer is an array" }
+          const [value, post] = [read(first), rest.map(read)]
+          return { k: key === "okPost" ? "ok" : "throw", value, post, ...whole() }
+        }
+        const value = read(payload)
+        return key === "unscripted" ? { k: key, call: value } : { k: key, value, ...whole() }
       } catch (failure) {
-        return notAValue(failure, line)
+        return { k: "garbled", line, problem: `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}` }
       }
-      return key === "unscripted" ? { k: "unscripted", call: value } : key === "success" ? { k: "success", value } : key === "failure" ? { k: "failure", value } : { k: "defect", value }
     }
     case "fail":
       return typeof payload === "string" && payload !== "" ? { k: "fail", reason: payload } : { k: "garbled", line, problem: "fail reason must be a non-empty string" }
@@ -277,6 +254,8 @@ export function compareValues(node: TslValue, lean: TslValue, ty: TsirType | nul
 }
 
 function* cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide, path: string): Walk<ValueMismatch> {
+  // Lean says nothing of this part, so nothing differs here. That the values are equal is not known: `classify` makes no agreement of it.
+  if (lean.k === "unwritten") return null
   const { ty, decl } = resolveGuide(declared, g)
   // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below). `T | null | undefined`
   // (T-P6-56): two `null`s are equal below (`case "null"`), and `null` against `undefined` is a kind mismatch.
@@ -370,7 +349,8 @@ function* cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guid
             const present = (nv ?? lv)!
             // §7.4: an optional field is one `Option` in Lean — absent and
             // `undefined` are the same model value.
-            if (field.optional && present.k === "undef") continue
+            // What Lean left out may be that `undefined`.
+            if (field.optional && (present.k === "undef" || present.k === "unwritten")) continue
             return `${at}: field present on the ${nv === undefined ? "Lean" : "Node"} side only (${show(present)})`
           }
           const m = yield* deeper(cmp(nv, lv, field.type, g, at))
@@ -541,8 +521,14 @@ function classifyError(node: Extract<NodeCapture, { readonly k: "error" }>, lean
 
 const leftOut = (node: { readonly dropped?: readonly string[] }): { readonly dropped?: true } => (node.dropped === undefined ? {} : { dropped: true })
 
-/** Put one case in exactly one bucket (EL-COMP-009 §8). */
+/** Put one case in exactly one bucket (EL-COMP-009 §8). What Lean wrote of a value that is too deep for it is compared like any other; only when
+ * nothing differs there is the case outside, since the rest is not known (T-P6-598). */
 export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, types: TypeTable): Verdict {
+  const verdict = classifyWritten(node, lean, sig, types)
+  return verdict.bucket === "agree" && "cut" in lean && lean.cut === true ? { bucket: "outside", reason: "lean-depth" } : verdict
+}
+
+function classifyWritten(node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, types: TypeTable): Verdict {
   // 1. Nothing comparable ran: a harness defect, never a pass.
   if (lean.k === "garbled") return { bucket: "harness", detail: `oracle protocol violation (${lean.problem}): ${lean.line.slice(0, 200)}` }
   if (lean.k === "stuck") return { bucket: "harness", detail: stuckText(lean) }
@@ -558,7 +544,6 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (lean.k === "none") return { bucket: "outside", reason: `none:${lean.reason}` }
   if (lean.k === "timeout") return { bucket: "outside", reason: "div?" }
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
-  if (lean.k === "deep") return { bucket: "outside", reason: "lean-depth" }
   // 3. Lean answered a value or a thrown value.
   if (node.k === "stack") return { bucket: "outside", reason: "node-stack" }
   if (node.k === "timeout") return { bucket: "divergence", kind: lean.k === "ok" ? "timeout/ok" : "timeout/throw", detail: `Node did not finish within ${node.ms} ms; Lean answered ${lean.k} ${show(lean.value)}` }

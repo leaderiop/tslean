@@ -255,7 +255,10 @@ function asRecords(v, isData, taggedOf, depth, seen) {
     seen.delete(v)
   }
 }
-const isStackOverflow = (e) => e instanceof RangeError && /Maximum call stack size exceeded/.test(String(e.message))
+const isStackOverflow = (e) => {
+  // A thrown value may be a Proxy whose traps throw.
+  try { return e instanceof RangeError && /Maximum call stack size exceeded/.test(String(e.message)) } catch { return false }
+}
 function stubOf(lib, port, calls) {
   const ops = {}
   for (const op of Object.keys(port.ops)) {

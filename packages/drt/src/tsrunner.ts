@@ -400,7 +400,7 @@ async function drain() {
       try {
         reply = { id: call.id, ...(await effectCall(mod, call)) }
       } catch (hostile) {
-        reply = { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
+        reply = isStackOverflow(hostile) ? { id: call.id, stack: true } : { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
       }
     } else {
       let outcome
@@ -429,7 +429,7 @@ async function drain() {
         reply = { id: call.id, ...outcome, args: call.args, erased }
       } catch (hostile) {
         // A value whose traps or getters throw (a Proxy, an Error with a throwing name): it cannot be described, so it cannot be carried. The worker, and its module state, survive.
-        reply = { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
+        reply = isStackOverflow(hostile) ? { id: call.id, stack: true } : { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
       }
     }
     // One macrotask before the end of the call: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before it, so the position of the fault among the replies does not depend on thread scheduling.

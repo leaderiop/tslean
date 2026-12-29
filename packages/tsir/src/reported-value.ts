@@ -81,6 +81,7 @@ function spelled(v: TslValue): readonly Piece[] {
     case "bool": return [String(v.value)]
     case "undef": return ["undefined"]
     case "null": return ["null"]
+    case "unwritten": return ["…"]
     // JSON.stringify writes a lone surrogate as a well-formed `\udXXX` escape.
     case "str": return [JSON.stringify(v.value)]
     case "arr": return list("[", v.items.map((x) => [x]), "]")

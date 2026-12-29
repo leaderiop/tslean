@@ -430,7 +430,6 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   if (lean.k === "none") return { bucket: "outside", reason: `none:${lean.reason}` }
   if (lean.k === "timeout") return { bucket: "outside", reason: "div?" }
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
-  if (lean.k === "deep") return { bucket: "outside", reason: "lean-depth" }
   if (node.k === "other" && node.node.k === "stack") return { bucket: "outside", reason: "node-stack" }
   // 3. The model called a port with an argument list Node did not use: every operation of the script is
   //    argument-checked, so this is a divergence of the port-call arguments (§7.6 Decision 2), whatever Node did.
@@ -445,7 +444,8 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
     return { bucket: "divergence", kind: "unscripted", detail: `${called} that Node did not; ${nodeSide}` }
   }
   const lc = leanChannel(lean)!
-  const leanValue = (lean as { readonly value: TslValue }).value
+  const { value: leanValue, cut } = lean as { readonly value: TslValue; readonly cut?: true }
+  const written = cut === true ? { cut } : {}
   if (node.k === "other") {
     if (node.node.k === "timeout") return { bucket: "divergence", kind: `timeout/${lc}`, detail: `Node did not finish within ${node.node.ms} ms; Lean answered ${lc} ${show(leanValue)}` }
     if (node.node.k === "unencodable") return { bucket: "divergence", kind: `unencodable/${lc}`, detail: `the Node ${node.node.what} leaves its declared type (${node.node.message}); Lean answered ${lc} ${show(leanValue)}` }
@@ -460,8 +460,8 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   //    the Node-side observations are the same as for a returned or thrown value).
   const none: CompareSignature["mutated"] = []
   if (nc === "throw") return classify(node.node, lean, { result: fn.result, throws: fn.throws, mutated: none }, codec.types)
-  const asThrow: LeanAnswer = { k: "throw", value: leanValue }
-  if (nc === "success") return onChannel(classify(node.node, { k: "ok", value: leanValue }, { result: fn.effect.success, throws: null, mutated: none }, codec.types), "success")
+  const asThrow: LeanAnswer = { k: "throw", value: leanValue, ...written }
+  if (nc === "success") return onChannel(classify(node.node, { k: "ok", value: leanValue, ...written }, { result: fn.effect.success, throws: null, mutated: none }, codec.types), "success")
   if (nc === "failure") return onChannel(classify(node.node, asThrow, { result: fn.effect.success, throws: fn.effect.failure, mutated: none }, codec.types), "failure")
   return onChannel(classify(node.node, asThrow, { result: fn.effect.success, throws: "opaque", mutated: none }, codec.types), "defect")
 }

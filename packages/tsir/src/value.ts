@@ -77,6 +77,9 @@ export type TslValue =
   | { readonly k: "variant"; readonly tag: string; readonly value: TslValue }
   | { readonly k: "ref"; readonly slot: number }
   | { readonly k: "shared"; readonly slots: ReadonlyArray<TslValue>; readonly root: TslValue }
+  /** What the Lean side left out because it lies below the last level it writes (`fromJson`, `unwritten`): it says nothing of the value there. Only
+   * in an answer of Lean; no codec makes it, and it is equal to no value (T-P6-598). */
+  | { readonly k: "unwritten" }
 
 const isLoneHigh = (s: string, i: number): boolean => {
   const u = s.charCodeAt(i)
@@ -140,22 +143,27 @@ const isSlot = (n: unknown): n is number => typeof n === "number" && Number.isIn
 /** Decode the JSON shape back to `TslValue`, validating every tag and
  * payload strictly (spec 009 §6). `{ref}`s inside a `{shared}` envelope are
  * checked (each must name an earlier slot) but NOT substituted — see
- * `resolveShared`. A `{ref}` outside an envelope decodes as a `ref` value. */
-export function fromJson(raw: unknown): TslValue {
-  return walked(decode(raw, "$", undefined))
+ * `resolveShared`. A `{ref}` outside an envelope decodes as a `ref` value.
+ *
+ * `writer`: the side that wrote this gives only the first `levels` levels of a value and a bare `null` for what lies at the next one. That
+ * `null` is `unwritten`, and `met` is called; at any other level a `null` is malformed. */
+export function fromJson(raw: unknown, writer?: { readonly levels: number; readonly met: () => void }): TslValue {
+  return walked(decode(raw, "$", undefined, writer))
 }
 
-/** The reason for a `null` where a value should be. Lean writes it for what lies too deep. */
-export const BARE_NULL = "bare JSON null is not a tsl-value"
-
 /** `scope`: the number of slots a `{ref}` here may name; `undefined` outside any envelope. */
-function* decode(raw: unknown, path: string, scope: number | undefined): Walk<TslValue> {
+function* decode(raw: unknown, path: string, scope: number | undefined, writer: Parameters<typeof fromJson>[1]): Walk<TslValue> {
   if (raw === "NaN") return { k: "nan" }
   if (raw === "+Inf") return { k: "posInf" }
   if (raw === "-Inf") return { k: "negInf" }
   if (typeof raw === "string") return { k: "str", value: raw }
   if (typeof raw === "boolean") return { k: "bool", value: raw }
-  if (raw === null) throw new TslValueError(BARE_NULL, path)
+  if (raw === null) {
+    // The path of a part has one index for each level above it.
+    if (writer === undefined || path.split("[").length - 1 !== writer.levels) throw new TslValueError("bare JSON null is not a tsl-value", path)
+    writer.met()
+    return { k: "unwritten" }
+  }
   if (typeof raw !== "object" || Array.isArray(raw)) {
     throw new TslValueError("bare JSON number/array is not a tsl-value", path)
   }
@@ -165,7 +173,7 @@ function* decode(raw: unknown, path: string, scope: number | undefined): Walk<Ts
   if (tag === undefined) throw new TslValueError("a tagged encoding must have exactly one key", path)
   const payload = obj[tag]
   const at = `${path}.${tag}`
-  const sub = (x: unknown, i: number): Walk<TslValue> => deeper(decode(x, `${at}[${i}]`, scope))
+  const sub = (x: unknown, i: number): Walk<TslValue> => deeper(decode(x, `${at}[${i}]`, scope, writer))
   switch (tag) {
     case "int": {
       if (typeof payload !== "string" || !CANONICAL_INT.test(payload) || payload === "-0") {
@@ -252,8 +260,8 @@ function* decode(raw: unknown, path: string, scope: number | undefined): Walk<Ts
       if (!Array.isArray(env.slots)) throw new TslValueError("{shared} slots must be an array", at)
       // Slot i may reference slots 0..i-1; the root may reference any slot.
       const slots: TslValue[] = []
-      for (const x of env.slots as readonly unknown[]) slots.push(yield* deeper(decode(x, `${at}.slots[${slots.length}]`, slots.length)))
-      const root = yield* deeper(decode(env.root, `${at}.root`, slots.length))
+      for (const x of env.slots as readonly unknown[]) slots.push(yield* deeper(decode(x, `${at}.slots[${slots.length}]`, slots.length, writer)))
+      const root = yield* deeper(decode(env.root, `${at}.root`, slots.length, writer))
       return { k: "shared", slots, root }
     }
     // What a report has for a value that was too long for it (`reported-value.ts`).
@@ -359,6 +367,7 @@ function leafJson(v: TslValue): unknown {
     case "bool": return v.value
     case "undef": return { undef: true }
     case "null": return { null: true }
+    case "unwritten": return null // as Lean writes it
     case "str":
       return hasLoneSurrogate(v.value) || NUMBER_SENTINEL_TEXTS.has(v.value)
         ? { utf16: utf16Units(v.value) }
