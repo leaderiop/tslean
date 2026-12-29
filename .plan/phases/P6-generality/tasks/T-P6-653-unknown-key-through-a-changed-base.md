@@ -22,6 +22,8 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-646.md"
   - "tests/builtin-facts-guard.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-changed-built-in/given/input.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
