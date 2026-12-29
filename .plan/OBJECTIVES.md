@@ -125,7 +125,8 @@ Cases:
 - T-P6-621 — Who asks for one row of a test file waits for the preparation of that row only
 - T-P6-617 — The list of the TypeScript canary names each module that we import and the candidate does not have
 - T-P6-606 — The tests in tests/ and features/ are type-checked, and the files still open can only get fewer
-- T-P6-629 — The list of test files with type errors is empty
+- T-P6-629 — 49 of the 61 test files with type errors have none, and the three known failures are gone
+- T-P6-630 — The last twelve test files have no type error, and the list is empty
 - T-P6-608 — A test that compares nothing fails, and the rows that compared nothing are repaired
 - T-P6-378 — Measure the development speed again, and decide the number of agents
 - T-P6-379 — The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker

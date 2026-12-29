@@ -1,6 +1,6 @@
 ---
 id: T-P6-629
-title: "The list of test files with type errors is empty"
+title: "49 of the 61 test files with type errors have none, and the three known failures are gone"
 phase: P6
 lane: process
 status: claimed
@@ -11,6 +11,9 @@ priority: normal
 depends_on: [T-P6-606]
 human_gate: null
 touches:
+  - ".plan/PROTOCOL.md"
+  - "tests/known-failures.json"
+  - "tests/run-check-known-failures.test.ts"
   - "features/step-definitions/DrtSteps.ts"
   - "features/step-definitions/SharedWorld.ts"
   - "features/step-definitions/TransferSteps.ts"
@@ -74,12 +77,12 @@ evidence: []
 ccr: null
 ---
 
-# T-P6-629 — The list of test files with type errors is empty
+# T-P6-629 — 49 of the 61 test files with type errors have none, and the three known failures are gone
 
 > **Filed 2026-12-29T13:31Z under PROTOCOL §16** (O3) by obj-O7-rev-421, on the coordinator's order. Reviewer: a16a6959638695214.
 
 ## Goal
-`tests/type-errors-open.json` names no file, so every test in `tests/` and `features/` says of the code only what the compiler can confirm.
+`tests/type-errors-open.json` goes from 61 files with 719 errors to 12 files with 174. The 12 are held by other open tasks and are the work of T-P6-630. `tests/known-failures.json` is empty: its three entries failed as `evaluate-decision` ran qadi with our effect, and with qadi's own they pass.
 
 ## Why
 T-P6-606 holds the types of the tests against a list of 61 files with 719 errors. An error in a listed file can stand for a row that tests nothing, as the one of T-P6-608 did.
@@ -89,11 +92,14 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 2. The type is repaired. No cast, no `any`, no comment and no `!` silences an error.
 3. A wrong type of a script is repaired in the script, in its JSDoc or its `.d.mts`, and what the script does stays the same.
 4. An error that shows a test which did not test what it says is told to the coordinator on its own, and repaired in a commit of its own.
-5. The `touches` name the files of the portion that is under way.
+5. The `touches` name the files of the portions that were made.
+
+**Cut in two 2026-12-29T14:12Z** on the coordinator's order, since only a task that is `done` can land: the 12 files that other open tasks hold are T-P6-630.
 
 ## Acceptance criteria
-- [ ] The list is empty, and the check needs it no longer or says why it stays
-- [ ] Every changed test file was run
+- [ ] The list names 12 files with 174 errors, each in the `touches` of another open task
+- [ ] `evaluate-decision.differential` passes without an entry in `tests/known-failures.json`, and the list is empty
+- [ ] Every changed test file was run, or the handoff names what kept it from running
 - [ ] The handoff names each test that did not test what it says, or that there was none
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
