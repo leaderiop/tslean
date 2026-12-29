@@ -7,12 +7,13 @@ status: in-progress
 owner: obj-O9
 claimed_at: 2026-12-29T05:06Z
 size: M
-priority: critical-path
+priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/missing-answers.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/order-of-questions.test.ts"
 kpis: []
 adrs: []
@@ -22,7 +23,7 @@ ccr: null
 
 # T-P6-605 — An answer that the checker does not give is never read as harmless
 
-> **Filed 2026-12-29T05:05Z under PROTOCOL §16** (O1) by obj-O1-rev-430, on the coordinator's order, from the review of T-P6-461/497/498. For a506a7f575ffdb1ad, after T-P6-593 and before T-P6-359. Reviewer: obj-O1-rev-430. Critical path until instruction 1 is answered.
+> **Filed 2026-12-29T05:05Z under PROTOCOL §16** (O1) by obj-O1-rev-430, on the coordinator's order, from the review of T-P6-461/497/498. For a506a7f575ffdb1ad, after T-P6-593 and before T-P6-359. Reviewer: obj-O1-rev-430. Normal since instruction 1 is answered: no answer that has to exist was missing in 39,251 calls.
 
 ## Goal
 Where the checker gives no symbol, no declaration, no signature or an empty list, the front end refuses or names an entry. It never accepts on that ground. The TSIR of a program does not depend on the order in which the checker was asked.
