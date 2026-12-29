@@ -18,6 +18,8 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "tests/memory-scope.test.ts"
   - "tests/test-record.test.ts"
+  - "scripts/lib/test-record.mjs"
+  - "tests/support/settings-left-out.ts"
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-modules.test.ts"
 kpis: []
