@@ -62,3 +62,9 @@ The study expects one task about 1.3 times faster and about twice the finished w
 - **Agents:** no new limit is proposed. The 16 were not reached.
 - **Where a reviewer should look:** the sum per landing adds processor seconds of the gates to elapsed seconds of the test files in the checks of main; and the reasons why files ran use the newest record of each file, not the one of that time.
 - The scripts and their raw output are drafts in `~/.local/state/tslean-drafts/T-P6-378/`; nothing of the repository uses them.
+
+### 2026-12-29T11:39Z · obj-O3-375 · the four corrections of the review
+- **No single number for the test seconds of a landing.** The two parts stand apart, and the gates before 27 December are "not measured". This replaces "about 10,000 → about 5,900" in the entry above.
+- **The share of repeated checks** says that it is by agent, and how large it is by worktree.
+- **The first answer** has both times: vitest's own, and from the call to the answer.
+- **Claim to merge** is split; the numbers are the reviewer's.
