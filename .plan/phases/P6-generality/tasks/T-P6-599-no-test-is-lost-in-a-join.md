@@ -3,7 +3,7 @@ id: T-P6-599
 title: "A test, or a line of main, that a join or a rebase loses makes the gate red"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T04:23Z
 size: M
@@ -169,3 +169,15 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 - A commit without an earlier version (a "resolved" commit after the rebase, a squash) is printed as NOT JUDGED with its name, each one, not only when a whole task has none.
 - A merge commit resolved by hand: git's merge of its two parents is what its tree is compared with.
 - git runs with `rerere.enabled=false`: a wrong resolution that git remembered is a difference every time.
+
+### 2026-12-29T09:13Z — implementer → review, the new version [obj-O7]
+- **Head:** 7427ab625 on `tsl/T-P6-599-by-hand`, two commits on main (129144d22), worktree `/home/yopu/Project/Perso/tsl-O7-599`. It replaces `tsl/T-P6-599-lost-lines`.
+- **Did:** `node scripts/check-lost-lines.mjs`, without tasks. Each commit's earlier version is laid on its present base with `git merge-tree`; the hunks where the commit differs are HAND. An amend after a move is red where a line of the parent goes that the version before still had. A merge commit is held against git's merge of its parents. `Read-by-hand: <hash>...` in a commit says that a hunk was read; one word, one hunk.
+- **NOT JUDGED (red):** a commit whose first version git no longer knows, whole; and a commit made on a branch that had moved, with the hunks that take out a line of the new base, bring back one that went, or take out any line of a file where a hand worked.
+- **Departs from the order:** the other new commits on a moved branch are not red. They are listed by name with the number of lines that they take out. Red for all of them would be 505 hunks for gate B, against 106 now. The price: a cut of lines that main had long before, made in a commit of its own after the rebase, is only on that list. A row holds that.
+- **Versions** are found by author and author date, and by title. All agents commit under one name, so two commits of one second can be of two tasks (T-P6-585 and T-P6-594): another title counts only when it names no other task and touches a common file.
+- **Rows:** 38 in `tests/check-lost-lines.test.ts`: the 15 plants, in the three with large cuts red in a join and quiet as the author's own first version; the three cases of a23725fad9c9aea9e; the two known losses in small. The real one, 54dde4384, is red and prints the line with `"Reflect"`.
+- **Mistakes made by hand:** 34 that ran. 31 are found. Not found: `rerere.enabled=false` (merge-tree does not read it), the check for an amend on a branch that never moved (it saves time only), the order of versions of one second by depth.
+- **The last 30 landings on main** (`--main <plan or tracker commit before> --head <its tracker commit^>`): 19 are red, 3,161 hunks: 1,214 HAND (812 in a conflict, 402 elsewhere) and 1,947 NOT JUDGED, in 778 commits; the middle landing has 26. Of the 12 landings with at most 9 commits 11 are green. At most 56 s each. The earlier count "7 of 28, 75 lines" was wrong. Rows: `/home/yopu/Project/Perso/tsl-together-448/.tmp/T-P6-603/lost-lines-landings.tsv`.
+- **Checked:** `check-lost-lines`, `gate-table`, `check-plan`: 345 green on this head. The check is green on its own branch.
+- **Open:** whether 3,161 hunks are acceptable is the coordinator's word. The gate of this task has not run.
