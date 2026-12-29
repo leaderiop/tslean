@@ -295,9 +295,12 @@ beforeAll(async () => {
   Object.values(USED).forEach(([line], i) => files.set(`u${i}.ts`, `${EFFECT}${U}${line}\n`))
   Object.values(UNNAMED).forEach((line, i) => files.set(`v${i}.ts`, `${EFFECT}${U}${line}\n`))
   files.set("text.ts", `${U}export const f = (x: T): string => (isA(x) ? "" : x.k.slice(1))\n`)
+  // A program of its own: one that uses `Proxy` keeps no constant (T-P6-497).
+  const apart = join(root, "apart")
+  mkdirSync(apart)
   const PACKAGES = `import { ask, Box, isText, take } from "pk"\nimport { shipped } from "ps"\nimport { map as mapped, succeed } from "effect/Effect"\nexport { ask, Box, isText, mapped, shipped, succeed, take }\n`
   Object.values(GIVEN).forEach(([line], i) => files.set(`g${i}.ts`, `${EFFECT}${U}${line}\n`))
-  Object.values(REFUSED).forEach(([line], i) => files.set(`r${i}.ts`, `${PACKAGES}${U}${line}\nexport const free = (n: number): number => n\n`))
+  Object.values(REFUSED).forEach(([line], i) => writeFileSync(join(apart, `r${i}.ts`), `${PACKAGES}${U}${line}\nexport const free = (n: number): number => n\n`))
   Object.values(HANDED).forEach((line, i) => files.set(`h${i}.ts`, `${U}${LIE}${line}\n`))
   const packages = join(root, "node_modules")
   for (const [name, types, text] of [
@@ -314,7 +317,7 @@ beforeAll(async () => {
   writeFileSync(join(random, "two.ts"), `${U}export const f = (p: (x: T) => x is A, q: (y: T) => y is B, x: T): number => { const g = (p: (y: T) => y is B): boolean => p(x); return p(x) || g(q) ? 1 : 0 }\n`)
   writeFileSync(join(random, "deaf.ts"), `${U}export const f = (x: T): string => (isA(x) ? "" : x.k.slice(1))\n`)
   const config = programConfig({ compilerOptions: { target: "ES2024", lib: ["ESNext"], types: [], strict: true, noUncheckedIndexedAccess: true, module: "esnext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true }, include: ["*.ts"] })
-  for (const dir of [root, random]) {
+  for (const dir of [root, random, apart]) {
     writeFileSync(join(dir, "package.json"), `{"type":"module"}`)
     writeFileSync(join(dir, "tsconfig.json"), config)
   }
@@ -334,11 +337,13 @@ beforeAll(async () => {
     blindAlone = all("deaf.ts", blind).map(({ note }) => note)
     writeAlone = all("deaf.ts", deaf).map(({ note }) => note)
   })
-  const { program, outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
-  for (const module of program.modules) for (const { id, k, note, span } of module.assumptions) if (id.startsWith("a:predicate.")) found.push({ file: module.path, line: span.line, id, k, note })
-  for (const { decl, status: said, codes: why } of outcomes) {
-    status.set(decl, said)
-    codes.set(decl, why)
+  for (const dir of [root, apart]) {
+    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    for (const module of program.modules) for (const { id, k, note, span } of module.assumptions) if (id.startsWith("a:predicate.")) found.push({ file: module.path, line: span.line, id, k, note })
+    for (const { decl, status: said, codes: why } of outcomes) {
+      status.set(decl, said)
+      codes.set(decl, why)
+    }
   }
 }, 120_000)
 
