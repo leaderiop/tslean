@@ -54,8 +54,9 @@ export const namedOnce = (key: string): Written => ({ ...ONE_NODE, parts: new Se
 
 type Shareable = Extract<TsirType, { readonly k: "tuple" | "fn" }>
 
-/** The types that can double: those with several parts. The others hold one, so they grow by one node a level. */
-const isShareable = (value: Readonly<Record<string, unknown>>): boolean =>
+/** Is it a type that can double, one with several parts? The others hold one, so they grow by one node a level. No expression, statement or
+ * declaration has this form, and a type holds only types: a walk that looks for one of those, or for a span, has nothing to do below it. */
+export const isShareable = (value: Readonly<Record<string, unknown>>): boolean =>
   (value["k"] === "tuple" && Array.isArray(value["elems"])) || (value["k"] === "fn" && Array.isArray(value["params"]) && "throws" in value)
 
 /** The types in `type`, one level down: none for a type without parts, and for a reference. */

@@ -61,9 +61,21 @@ export function specified(r: C, n: number): number { return n }
 
 interface Counted { readonly url: string; readonly functions: readonly { readonly functionName: string; readonly ranges: readonly { readonly startOffset: number; readonly count: number }[] }[] }
 
-/** How often each function of the front end is called for the program, and what became of its declarations. */
-async function callsAt(levels: number): Promise<{ readonly calls: ReadonlyMap<string, number>; readonly refused: readonly string[]; readonly of: number }> {
-  writeFileSync(join(folder, "a.ts"), program(levels))
+/** Annotations that read a value of such a type. The type is written out for them, so one of 14 levels has too many nodes and is refused (TSL-E262). */
+const annotated = (levels: number): string => `
+${chain("N", "number", levels, (type) => `readonly [${type}, ${type}]`)}
+//@ requires t.length === 2 && n > 0
+//@ ensures t[0].length === t[1].length
+export function read(t: N, n: number): number { return n }
+//@ requires f !== undefined
+export function given(f: ((t: N) => N) | undefined, n: number): number { return n }
+`
+
+interface Calls { readonly calls: ReadonlyMap<string, number>; readonly refused: readonly string[]; readonly of: number; readonly clauses: number }
+
+/** How often each function of the front end is called for the program, and what became of its declarations and annotations. */
+async function callsAt(levels: number, text = program(levels)): Promise<Calls> {
+  writeFileSync(join(folder, "a.ts"), text)
   writeFileSync(join(folder, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], strict: true, exactOptionalPropertyTypes: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["*.ts"] }))
   const session = new Session() as { connect(): void; disconnect(): void; post(method: string, params: object, answer: (error: Error | null, result: { readonly result: readonly Counted[] }) => void): void }
   const ask = (method: string, params: object = {}): readonly Counted[] => {
@@ -78,13 +90,21 @@ async function callsAt(levels: number): Promise<{ readonly calls: ReadonlyMap<st
   try {
     ask("Profiler.enable")
     ask("Profiler.startPreciseCoverage", { callCount: true, detailed: false })
-    const { outcomes } = await extractProgram("tsconfig.json", { repoRoot: folder })
+    const { program: extracted, outcomes } = await extractProgram("tsconfig.json", { repoRoot: folder })
     const ours = ask("Profiler.takePreciseCoverage").filter(({ url }) => /\/packages\/(?:front|tsir)\/src\//.test(url))
     const calls = new Map(ours.flatMap(({ url, functions }) => functions.map(({ functionName, ranges }) => [`${url.replace(/^.*\/packages\//, "")} ${functionName}@${ranges[0]!.startOffset}`, ranges[0]!.count] as const)))
-    return { calls, refused: outcomes.filter(({ status }) => status === "refused").map(({ decl }) => decl), of: outcomes.length }
+    return { calls, refused: outcomes.filter(({ status }) => status === "refused").map(({ decl }) => decl), of: outcomes.length, clauses: extracted.modules.flatMap(({ functions }) => functions).reduce((sum, { specs }) => sum + (specs === null || specs === undefined ? 0 : specs.requires.length + specs.ensures.length), 0) }
   } finally {
     session.disconnect()
   }
+}
+
+/** The functions that are called often, and more than six times as often for twice the levels: a walk over each type once does twice the calls, one over each
+ * pair of types four times, one along each path 32 times or more. */
+function alongEachPath(small: Calls, large: Calls): readonly { readonly name: string; readonly calls: number; readonly before: number }[] {
+  const rows = [...large.calls].map(([name, calls]) => ({ name, calls, before: small.calls.get(name) ?? 0 }))
+  expect(rows.filter(({ calls }) => calls > 1000).length).toBeGreaterThan(20)
+  return rows.filter(({ calls, before }) => calls > 1000 && calls > 6 * before)
 }
 
 describe("a program whose types mention a type of many levels twice at each level", () => {
@@ -95,13 +115,19 @@ describe("a program whose types mention a type of many levels twice at each leve
     // A refused declaration is looked at no further, and the count would say nothing.
     expect([...small.refused, ...large.refused]).toEqual([])
     expect(large.of).toBeGreaterThan(60)
-    // Twice the levels: a walk over each type once does twice the calls, one over each pair of types four times, one along each path 128 times.
-    const rows = [...large.calls].map(([name, calls]) => ({ name, calls, before: small.calls.get(name) ?? 0 }))
-    expect(rows.filter(({ calls }) => calls > 1000).length).toBeGreaterThan(20)
-    expect(rows.filter(({ calls, before }) => calls > 1000 && calls > 6 * before)).toEqual([])
+    expect([small.clauses, large.clauses]).toEqual([2, 2])
+    expect(alongEachPath(small, large)).toEqual([])
     // And so it ends.
     const deep = await callsAt(30)
     expect(deep.refused).toEqual([])
     expect(Math.max(...deep.calls.values())).toBeLessThan(10 * Math.max(...small.calls.values()))
+  })
+  it("nor when an annotation reads a value of the type, but for what writes the type out, which has a limit", { timeout: 300_000 }, async () => {
+    await callsAt(2, annotated(2))
+    const [small, large] = [await callsAt(5, annotated(5)), await callsAt(10, annotated(10))]
+    expect([small.refused, large.refused, small.clauses, large.clauses]).toEqual([[], [], 3, 3])
+    // The type is written out as a text without shared parts, up to `WRAPPER_TYPE_MAX_NODES`: what writes it, and what reads each node of its syntax.
+    const names = alongEachPath(small, large).map(({ name }) => name.replace(/@\d+$/, "").trim())
+    expect([...new Set(names)].toSorted()).toEqual(["front/src/nesting.ts", "front/src/nesting.ts children", "front/src/specs.ts emit", "front/src/specs.ts renderNested", "front/src/types/other-modules.ts", "front/src/types/other-modules.ts visit"])
   })
 })

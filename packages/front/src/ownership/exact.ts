@@ -1,4 +1,4 @@
-import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, metAgain } from "@ts-lean/tsir"
+import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, metAgain } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -2106,16 +2106,16 @@ function listedReflection(call: ExtCallExpr, constant: TsirConst, decls: Readonl
 }
 
 /** `value` with every `Object.keys` / `values` / `entries` of an exact module constant replaced by its list
- * (`listedReflection`); the same object when nothing below it changes. A type holds no call, so one that is `met` again is what it is: it
- * is one object at every place that mentions it, and there can be more paths to it than a walk along each ends with (T-P6-649). */
-function withListedReflection<T>(value: T, constants: ReadonlyMap<string, TsirConst>, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<object>): T {
+ * (`listedReflection`); the same object when nothing below it changes. A type holds no call, so it stays
+ * as it is: it is one object at every place that mentions it, and a walk along each path to it may not end (T-P6-649). */
+function withListedReflection<T>(value: T, constants: ReadonlyMap<string, TsirConst>, decls: ReadonlyMap<string, TsirTypeDecl>): T {
   if (value === null || typeof value !== "object") return value
   if (Array.isArray(value)) {
-    const mapped = value.map((item) => withListedReflection(item, constants, decls, met))
+    const mapped = value.map((item) => withListedReflection(item, constants, decls))
     return (mapped.some((item, i) => item !== value[i]) ? mapped : value) as T
   }
-  if (metAgain(value, met)) return value
   const node = value as Record<string, unknown>
+  if (isShareable(node)) return value
   if (node["k"] === "extCall" && Array.isArray(node["args"])) {
     const call = node as unknown as ExtCallExpr
     const arg = call.args[0]
@@ -2126,7 +2126,7 @@ function withListedReflection<T>(value: T, constants: ReadonlyMap<string, TsirCo
   let changed = false
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(node)) {
-    out[key] = withListedReflection(node[key], constants, decls, met)
+    out[key] = withListedReflection(node[key], constants, decls)
     if (out[key] !== node[key]) changed = true
   }
   return (changed ? out : value) as T
@@ -2147,7 +2147,7 @@ export function listExactConstantReflection(program: TsirProgram): void {
   const table = new Map(constants.filter((c) => exact.has(c.id)).map((c) => [c.id as string, c] as const))
   if (table.size === 0) return
   ;(program as { modules: readonly TsirModule[] }).modules = program.modules.map((module) => {
-    const rewritten = withListedReflection({ functions: module.functions, constants: module.constants }, table, decls, new Set())
+    const rewritten = withListedReflection({ functions: module.functions, constants: module.constants }, table, decls)
     if (rewritten.functions === module.functions && rewritten.constants === module.constants) return module
     const used = new Set<string>()
     walkExternals([rewritten.functions, rewritten.constants], used)

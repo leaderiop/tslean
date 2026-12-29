@@ -1,4 +1,4 @@
-import { pushAll, walkExpr, mentionsText } from "@ts-lean/tsir"
+import { isShareable, pushAll, walkExpr, mentionsText } from "@ts-lean/tsir"
 import * as fs from "node:fs"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import * as crypto from "node:crypto"
@@ -620,9 +620,10 @@ interface Wrapper {
   readonly exprStart: number
 }
 
+/** `value` with the spans of the synthetic file at their places in the annotation. A type holds none, so it stays the one object it is (T-P6-649). */
 function relocate(value: unknown, synthetic: string, wrapper: Wrapper): unknown {
   if (Array.isArray(value)) return value.map((item) => relocate(item, synthetic, wrapper))
-  if (value === null || typeof value !== "object") return value
+  if (value === null || typeof value !== "object" || isShareable(value as Record<string, unknown>)) return value
   const out: Record<string, unknown> = {}
   for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
     if (key === "span" && field !== null && typeof field === "object" && (field as SourceSpan).file === synthetic) {
@@ -1194,9 +1195,10 @@ export function sweepStaleSpecDirs(parent: string, now: number = Date.now()): re
   return removed
 }
 
+/** `value` with the new names of its assumptions. A type names none (see `relocate`). */
 function renameAssumptions(value: unknown, renamed: ReadonlyMap<string, string>): unknown {
   if (Array.isArray(value)) return value.map((item) => renameAssumptions(item, renamed))
-  if (value === null || typeof value !== "object") return value
+  if (value === null || typeof value !== "object" || isShareable(value as Record<string, unknown>)) return value
   const out: Record<string, unknown> = {}
   for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
     out[key] = key === "assumption" && typeof field === "string" ? (renamed.get(field) ?? field) : renameAssumptions(field, renamed)
