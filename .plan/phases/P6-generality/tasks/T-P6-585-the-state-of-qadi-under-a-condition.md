@@ -102,7 +102,7 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 - [x] Each of the twelve is named in the handoff: extracted again, or which read and which call refuse it and what the source would have to show
 - [x] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result that no entry names
 - [x] tempo, zod, our fixtures and qadi are counted before and after
-- [ ] Step 89 green for both libraries — on 98c3f0190 A 27 and B 82 theorems PROVEN (a partial run, exit 3); on the landing tree deferred to the gate and the sentinel (§9.2)
+- [x] Step 89 green for both libraries — in the joint gate of 2026-12-29 (`generality-proofs`, on 1e0285aa1, landed as 69c9ff438). Before: on 98c3f0190 A 27 and B 82 theorems PROVEN (a partial run, exit 3); on the landing tree deferred to the gate and the sentinel (§9.2)
 
 ## Handoff log
 (append-only)

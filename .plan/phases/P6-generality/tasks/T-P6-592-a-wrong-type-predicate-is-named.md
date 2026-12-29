@@ -157,3 +157,5 @@ A reader sees the proof in the body for none of the entries on qadi and std-semv
 
 - `type-predicates-named.test.ts` and `text-makers.test.ts` (T-P6-585) draw their numbers from `tests/support/random.ts` (T-P6-555). The first one's own generator lost digits, so its cases came again. With the shared one the committed seeds pass; so do three more seeds of the first, and 4000 programs of the second with seed 11. With 600 programs its seeds 11 and 13 give fewer than 21 programs without a place, which the test asks for: no false claim, too few cases.
 - The first one starts processes, so it stands in `SPAWNING_TESTS`; `shown-value.test.ts` (T-P6-560) has `Math.random()` in the text of a program only and is named in the list of `tests/random-numbers.test.ts`.
+- "304 of 1521" random predicates in an entry above was counted with the generator that lost digits, so it counts some predicates more than once. No criterion rests on it.
+- Landed with T-P6-560, T-P6-543 and T-P6-585 as 69c9ff438; the gate: 24 checks green.
