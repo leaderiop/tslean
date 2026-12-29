@@ -32,10 +32,15 @@ ccr: null
 It is known from real changes whether the noted extractions may stand for a test file, and what that saves. Only if both answers are good, such a file is skipped.
 
 ## The stop
-**A single miss without a repaired cause means no skipping.** A miss is a file for which the extractions would have stood and which was red, or had other counts. A repair of the rule starts the 50 changes again. One wrong "would have stood" of the looser rule (`write.ts` beside the doors) puts the strict one in its place.
+**One miss ends the task. There is no repair, no second start of the 50, and no change to the strict rule** (the coordinator, 2026-12-29, at 0 runs).
+- A miss is a file that would have been skipped and that is red, or green with other counts than its record.
+- A red one is run again alone, twice, by the check itself, on the same tree. Red in either run, or other counts: a miss. Green in both: no miss. The row stays in the log as "red under load" with its output, and the decision says how many there were.
+- A red file whose run does not say what its programs give is treated the same: a miss until the two runs say otherwise.
+- A check that is broken off writes down what it has seen. When it had no time for the two runs, the miss stands.
+- No line of the log is ever deleted.
 
 ## Instructions
-1. **Collect.** `node scripts/test-record.mjs extractions` reports what the checks and gates have written down. At least 50 different changes of the front end, and at least one day of landings, without a miss. An `open` file (red, and its run does not say what its programs give) counts as a miss until its programs have been asked again.
+1. **Collect.** `node scripts/test-record.mjs extractions` reports what the checks and gates have written down. The share is computed once, at the first call at or after 50 different changes of the front end and 24 hours, over the lines up to that point. It is stored and never computed again. Nothing about savings is printed before.
 2. **Planted mistakes.** 50 changes in which there was nothing to miss prove little. Take about 20 mistakes in the front end that a test outside `packages/front` does catch. For each: the rule would have let that test run. State which test catches it.
 3. **The saving, before anything is built.** From the same rows: the processor seconds of the files that would have been skipped, less those of the extractions that the look-up makes. **Under 5 % of the test time of a merged change the skipping is not built,** and this task ends with its numbers.
 4. **Only then the look-up,** as designed in T-P6-520: each noted program is extracted once with the front end as it is, for all files that ask for it, and the answers are kept by the name of the program and the key of the front end's sources. A record that counted this way is not written again.
@@ -69,3 +74,9 @@ The numbers are constants in `scripts/lib/shadow-extractions.mjs` (`DECISION`), 
 **Limits.** The times are elapsed seconds of runs alone, not processor seconds as the instructions ask: only elapsed ones are on record. Both sides of the share are taken the same way. A file in vitest counts with the mean of the others. All checks count, also those of an agent in its own worktree, not only gates.
 **The key of the test records is as it was,** so no kept result ends by this change.
 **Why `todo`:** the rest waits for the 50 changes, and no branch lands with a task that is not `done`. The recording is T-P6-634; until it is on main the rows of T-P6-520 count for misses only.
+
+### 2026-12-29T15:52Z · obj-O2 · note, *The stop* and instruction 1 say what holds; still 0 runs on record
+From the review of T-P6-634 by a868d9042a7000864 and the coordinator's decision. Where the entry above differs, this one and the section hold:
+- A red file is asked by the check itself with two runs alone, not by hand. A load flake does not end the task, and is counted and printed.
+- The share is computed once and stored. The entry above said "once", but the code of 3eee5a6f8 would have computed it at each call.
+- `extractions` as T-P6-520 landed it still prints a sum of seconds that is a part of the share. Do not choose anything by it; T-P6-634 takes it out.
