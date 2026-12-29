@@ -188,3 +188,9 @@ Four rows of types-that-lie.test.ts say this now in place of the old answers, an
 - **Baseline-only**: no
 - **Regenerated artifacts**: recordings, TSIR goldens, DRT report, verify report and digest, by obj-O1
 - **Flakes**: none
+
+### 2026-12-29 obj-O1: the gate found a defect in the combined report (step 90)
+
+- `verify` gives `c:callers` to a theorem that reads a constant which a wrong value could change (`reads`). `claims.ts` asked `assumed` of a theorem to be the assumptions of the declarations it reaches, so `ts-lean report` refused its own document for the two theorems about `ERROR_CODES` and wrote nothing. Red in `report-claims`, in no test: `claims.test.ts` had no register entry with a `state`.
+- Now the entry of the document carries `constants`, and a theorem that reaches one of them has to list `c:callers`, any other one may not. EL-COMP-013 §7 says so. One test, 11 mutants by hand: 8 killed, two more by two new rows, and the last one was a condition that nothing needs, which is gone.
+- The two recordings of `packages/cli` whose programs changed are made (`record-tsir --all` renews only what the lists name).

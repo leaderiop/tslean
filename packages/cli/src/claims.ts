@@ -11,6 +11,7 @@
  * independent evidence for one property is headlined by the strongest sound
  * level (`headline`); ASSUMED is what a property rests on, never a headline.
  */
+import { CALLERS_ID } from "./caller-inputs.ts"
 import { stopsProblems } from "./model-stops.ts"
 import type { ModelStop } from "./model-stops.ts"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
@@ -1159,7 +1160,11 @@ export interface ClaimsDocument {
   /** verify's recorded step statuses: what each declaration row's statuses are bound to. */
   readonly steps: readonly { readonly step: string; readonly status: string }[]
   /** The assumption register (verify's): what ASSUMED entries name. */
-  readonly register: readonly (RegisterEntry & { readonly modules: readonly string[] })[]
+  readonly register: readonly (RegisterEntry & {
+    readonly modules: readonly string[]
+    /** Of `c:callers`, where there are any: the constants that a wrong value could change (T-P6-560). A theorem that reaches one rests on the entry. */
+    readonly constants?: readonly string[]
+  })[]
   readonly claimLevels: typeof CLAIM_LEVEL_DEFINITIONS
   readonly declarations: readonly DeclarationClaims[]
   readonly summary: Readonly<Record<Judgement["level"], number>>
@@ -1352,7 +1357,10 @@ export function combineClaims(
   const stepMap = new Map(steps.map((s) => [s.step, s.status]))
   const register = arr(vdoc.assumptions)
     .filter(obj)
-    .map((a) => ({ id: String(a.id), kind: String(a.kind), modules: [...new Set(strs(a.modules))].sort(byString) }))
+    .map((a) => {
+      const constants = a.id === CALLERS_ID && obj(a.state) ? [...new Set(strs(a.state.constants))].sort(byString) : []
+      return { id: String(a.id), kind: String(a.kind), modules: [...new Set(strs(a.modules))].sort(byString), ...(constants.length === 0 ? {} : { constants }) }
+    })
     .sort((a, b) => byString(a.id, b.id))
   const registerModules = new Set(register.flatMap((r) => r.modules))
   const registerKind = new Map(register.map((r) => [r.id, r.kind]))
@@ -1509,7 +1517,7 @@ export function combineClaims(
   const declarations: DeclarationClaims[] = decls.map((d) => ({ ...d, theorems: (mutable.get(d.id) ?? []).sort((a, b) => byString(a.name, b.name)) }))
 
   // --- the theorems' trust lists bound to the register and the declarations (F3)
-  pushAll(reasons, theoremBindingViolations(declarations, registerKind, (di, ti) => declarations[di]!.theorems[ti]!.ref))
+  pushAll(reasons, theoremBindingViolations(declarations, registerKind, constantsOf(register), (di, ti) => declarations[di]!.theorems[ti]!.ref))
   // --- the rows' statuses bound to the recorded steps and module hashes (C08.8)
   declarations.forEach((d, i) => {
     for (const v of rowStatusViolations(`declarations[${i}] (${d.id})`, d, stepMap, moduleSet)) reasons.push(v)
@@ -1582,12 +1590,14 @@ const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(["model-fault", FIDELITY_R
 /** F3: a theorem's trust lists are bound to what the document records. `about` names declarations of the document,
  * the same theorem is identical in every row it appears in and every row it is about lists it, `boundaries` are
  * `model-fault` / `fidelity-refuted` / `not-compared` only (`model-fault` iff a declaration the theorem reaches has a modelFault),
- * `assumed` is the union of the assumptions of the declarations it reaches plus theorem-scoped
+ * `assumed` is the union of the assumptions of the declarations it reaches, `c:callers` where one of them is a constant
+ * that a wrong value could change, plus theorem-scoped
  * `external-hypothesis` register entries. The latter cannot be bound: the document does not embed the Lean
  * hypotheses of a theorem (EL-COMP-013 §7). `declarations` must be structurally valid. */
 function theoremBindingViolations(
   declarations: readonly DeclarationClaims[],
   registerKind: ReadonlyMap<string, string>,
+  constants: ReadonlySet<string>,
   at: (declaration: number, theorem: number) => string,
 ): string[] {
   const out: string[] = []
@@ -1625,6 +1635,8 @@ function theoremBindingViolations(
       const want = new Set(reached.flatMap((r) => r.assumed.map((a) => a.register)))
       // It is of the run and not of a declaration: every theorem of the run rests on it, or none.
       if (registerKind.has(PROOF_BUILD_ASSUMPTION)) want.add(PROOF_BUILD_ASSUMPTION)
+      // It takes no value itself, and a wrong one can change what it reads.
+      if ([...reach].some((id) => constants.has(id))) want.add(CALLERS_ID)
       const have = new Set(t.assumed.filter((a) => registerKind.get(a) !== "external-hypothesis"))
       for (const a of [...want].sort(byString)) if (!have.has(a)) out.push(`${here}.assumed: missing ${a} (an assumption of a declaration it reaches)`)
       for (const a of [...have].sort(byString)) if (!want.has(a)) out.push(`${here}.assumed: ${a} is not an assumption of any declaration it reaches`)
@@ -1634,6 +1646,9 @@ function theoremBindingViolations(
   else if (registerKind.get("b:model-fault") !== "model-boundary" && declarations.some((d) => d.modelFault === "possible")) out.push("register: a function may stop but the register has no model-boundary entry b:model-fault")
   return out
 }
+
+/** The constants that a wrong value of a caller could change, as the register names them. */
+const constantsOf = (register: readonly unknown[]): ReadonlySet<string> => new Set(register.flatMap((r) => (obj(r) ? strs(r.constants) : [])))
 
 const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string")
 const serializable = (v: unknown): boolean => {
@@ -1797,6 +1812,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
   else doc.steps.forEach((s, i) => (obj(s) && typeof s.step === "string" && typeof s.status === "string" ? steps.set(s.step, s.status) : out.push(`steps[${i}]: not a {step, status} record`)))
   const registerKind = new Map<string, string>()
   const registerModules = new Set<string>()
+  const constants = constantsOf(arr(doc.register))
   if (!Array.isArray(doc.register)) out.push("register: missing or not an array")
   else {
     doc.register.forEach((r, i) => {
@@ -1805,6 +1821,10 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       }
       registerKind.set(r.id, r.kind)
       for (const m of r.modules as string[]) registerModules.add(m)
+      if (r.constants === undefined) return
+      const listed = strs(r.constants)
+      if (r.id !== CALLERS_ID) out.push(`register[${i}].constants: not for ${r.id}`)
+      else if (!isStrArr(r.constants) || listed.length === 0 || [...new Set(listed)].sort(byString).join("\u0000") !== listed.join("\u0000")) out.push(`register[${i}].constants: not a sorted list of declarations`)
     })
   }
   if (!Array.isArray(doc.declarations)) return [...out, "declarations: missing or not an array"]
@@ -1920,7 +1940,9 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (typeof t.ref !== "string" || t.ref === "") out.push(`${here}.ref: missing`)
     })
   })
-  pushAll(out, theoremBindingViolations(decls, registerKind, (di, ti) => `declarations[${di}].theorems[${ti}]`))
+  const ids = new Set(decls.map((d) => d.id))
+  for (const id of constants) if (!ids.has(id)) out.push(`register: ${id} of ${CALLERS_ID} is not a declaration of this document`)
+  pushAll(out, theoremBindingViolations(decls, registerKind, constants, (di, ti) => `declarations[${di}].theorems[${ti}]`))
   // C08.7: the modules cover exactly the declarations' modules
   const shaped = decls.filter((d) => typeof d.module === "string" && obj(d.extraction))
   pushAll(out, moduleCoverageViolations(modules, shaped, registerModules))

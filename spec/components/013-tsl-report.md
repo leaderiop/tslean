@@ -1375,8 +1375,10 @@ the fidelity headlines of what it reaches, and `not-compared` from the fidelity
 of the functions that reach what it is about (verify's own judgement of it is
 replaced: it read another DRT report). Its `assumed` (sorted, unique, all
 in the register) is exactly the union of the `assumed` register ids of the
-declarations it reaches plus theorem-scoped `external-hypothesis` entries.
-`combineClaims` applies the same checks to what verify recorded (an
+declarations it reaches plus theorem-scoped `external-hypothesis` entries, and
+`c:callers` where it reaches one of the `constants` of that entry (T-P6-560).
+The document copies `constants` from the `state` of verify's entry, and leaves it
+out where there are none; each is a declaration of the document. `combineClaims` applies the same checks to what verify recorded (an
 inconsistent verify report fails the verdict) and `claimInvariants` applies
 them to the document. What a document alone CANNOT bind, stated exactly: (1)
 the `external-hypothesis` ids of a theorem, because the document does not embed

@@ -1386,6 +1386,31 @@ describe("F3: a theorem's trust lists are bound to the document and the register
       theoremOf(d).assumed.push("h:x")
     })).toEqual([])
   })
+  it("a theorem that reaches a constant which a wrong value could change rests on c:callers, and no other one does (T-P6-560)", () => {
+    // `f` takes nothing of a caller and reads `g`, which holds the state.
+    const stateful = (constants: readonly string[], assumptions: readonly string[]): World => {
+      const w = world()
+      w.verify.assumptions.push({ id: "c:callers", kind: "caller-input", level: "ASSUMED", modules: [], decls: [], inputs: [], state: { constants, through: ["v:b.ts#h"] } })
+      w.verify.theorems[0].assumptions = assumptions
+      resum(w)
+      return w
+    }
+    const callers = (d: any) => d.register.find((r: any) => r.id === "c:callers")
+    const good = stateful(["v:a.ts#g"], ["a:1", "c:callers"])
+    expect(combine(good).verdictReasons).toEqual([])
+    expect(callers(combine(good))).toEqual({ id: "c:callers", kind: "caller-input", modules: [], constants: ["v:a.ts#g"] })
+    expect(forge2(() => undefined, good)).toEqual([])
+    expect(combine(stateful(["v:a.ts#g"], ["a:1"])).verdictReasons.some((r) => r.includes("assumed: missing c:callers"))).toBe(true)
+    expect(combine(stateful(["v:b.ts#h"], ["a:1", "c:callers"])).verdictReasons.some((r) => r.includes("assumed: c:callers is not an assumption of any declaration it reaches"))).toBe(true)
+    expect(callers(combine(stateful([], ["a:1"])))).toEqual({ id: "c:callers", kind: "caller-input", modules: [] })
+    good.verify.assumptions[0].state = { constants: ["v:a.ts#g"], through: [] }
+    expect(combine(good).register[0]).toEqual({ id: "a:1", kind: "realm", modules: ["a.ts", "b.ts"] })
+    expect(has(forge2((d) => (theoremOf(d).assumed = ["a:1"]), good), "assumed: missing c:callers")).toBe(true)
+    expect(has(forge2((d) => delete callers(d).constants, good), "assumed: c:callers is not an assumption of any declaration it reaches")).toBe(true)
+    expect(has(forge2((d) => (callers(d).constants = ["v:a.ts#g", "v:ghost.ts#x"]), good), "register: v:ghost.ts#x of c:callers is not a declaration of this document")).toBe(true)
+    for (const constants of [[], ["v:b.ts#h", "v:a.ts#g"], ["v:a.ts#g", "v:a.ts#g"], "v:a.ts#g", [1], ["v:a.ts#g", 1]]) expect(has(forge2((d) => (callers(d).constants = constants), good), ".constants: not a sorted list of declarations")).toBe(true)
+    expect(has(forge2((d) => (d.register.find((r: any) => r.id === "a:1").constants = ["v:a.ts#g"]), good), "register[0].constants: not for a:1")).toBe(true)
+  })
   it("combineClaims itself fails the verdict on a verify report whose theorem trust lists are inconsistent", () => {
     const ghost = combine((() => { const w = world(); w.verify.theorems[0].about.push("v:ghost.ts#x"); w.verify.theorems[0].about.sort(); resum(w); return w })())
     expect(ghost.verdict).toBe("fail")

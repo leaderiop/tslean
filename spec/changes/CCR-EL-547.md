@@ -11,4 +11,4 @@ CCR-EL-547 — T-P6-560: §2.1 says what stands in the place of a type, when the
 
 ## spec/components/013-tsl-report.md
 
-CCR-EL-547 — T-P6-560: §4 has the way of an object under a type that says it is a text, and the entry that covers it. The entry has `state`, the constants a wrong value could change and the declarations it could come through, and a theorem has `reads`, those of them that its statement reaches.
+CCR-EL-547 — T-P6-560: §4 has the way of an object under a type that says it is a text, and the entry that covers it. The entry has `state`, the constants a wrong value could change and the declarations it could come through, and a theorem has `reads`, those of them that its statement reaches. §7: the combined report copies the constants of `c:callers`, and a theorem that reaches one of them has to list the entry.
