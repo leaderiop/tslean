@@ -163,3 +163,9 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 - a23725fad9c9aea9e planted 15 losses and none was red (`/home/yopu/Project/Perso/tsl-a091-plants/plant.mjs`); 19 of the last 30 landings would have a list, 816 lines, not 7 of 28 with 75: the count above used only the tasks of the first commit of a landing.
 - New base, on the coordinator's order: something is lost only where a result is not git's own merge. For each version of a commit and the next one that has another parent, `git merge-tree --write-tree --merge-base=<old parent> <new parent> <old version>` is compared with the real tree, and the hunks that differ are printed; a merge commit by `--remerge-diff`. Versions are found by author, author date and title in the reflogs, refs/tsl/before-take and refs/tsl/reviewed. A commit without an older version is NOT JUDGED and not green, unless it was first made on its present base. A failure of git is red.
 - Next: obj-O7, after the gates A and B: the 15 plants as rows, and the last 30 landings counted again in hunks to read.
+
+### 2026-12-29T04:43Z · obj-O7 · what the next version has to hold (coordinator and a23725fad9c9aea9e), each with a row
+- An amend is quiet only when it removes no line that the parent of the commit holds and that the version before the amend still held: a conflict is often settled by the rebase and then an amend, or by a helper that runs over the files afterwards.
+- A commit without an earlier version (a "resolved" commit after the rebase, a squash) is printed as NOT JUDGED with its name, each one, not only when a whole task has none.
+- A merge commit resolved by hand: git's merge of its two parents is what its tree is compared with.
+- git runs with `rerere.enabled=false`: a wrong resolution that git remembered is a difference every time.
