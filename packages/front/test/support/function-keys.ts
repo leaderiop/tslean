@@ -430,8 +430,8 @@ const PRICE: Readonly<Record<string, string>> = {
   "an object as a text with a brand": `const o = { n: ${BIG} }; const t = o as unknown as string & {}; void t; const g: { f(s: string): string } = { f: (s) => s }; g.f(code)`,
 }
 
-/** The same, but something out of data is called in sight, as T-P6-497 has it: refused, though nothing here is Function. */
-const STILL_REFUSED: Readonly<Record<string, string>> = {
+/** The same, and something out of data is called in sight. A caller decides the key, so the entry says it (T-P6-585). */
+const CALLED_TOO: Readonly<Record<string, string>> = {
   "a text with a brand": `const f = (box.d as { [k: string]: string })[at]; const g = (t: "a" | "b" | (string & {})): string => String(f) + (t as "a" | "b").slice(0); const o: { run(s: string): string } = { run: g }; o.run(code)`,
   "a dictionary out of JSON": `const d = JSON.parse('{"a":1}') as D; d[at]?.(code)`,
   "a dictionary of functions": `const d: D = { a: (s) => () => console.log(s) }; d[at]!(code)()`,
@@ -617,7 +617,7 @@ export const PROGRAMS: readonly Program[] = [
   ...rows(HARMLESS, program, "no Function", 1, "extracted"),
   ...rows(BESIDE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function called", 1, "extracted"),
   ...rows(PRICE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, under the condition", 1, "conditional"),
-  ...rows(STILL_REFUSED, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, refused", 1, "refused"),
+  ...rows(CALLED_TOO, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, called too, under the condition", 1, "conditional"),
   ...rows(SEEN_CALLED, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
   ...rows(SEEN_STEPS, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
   { name: "called in sight: an argument, in another file and by another name", text: RENAMED, other: CALLS_RENAMED, node: 2, status: "refused" },
