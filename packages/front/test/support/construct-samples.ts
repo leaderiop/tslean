@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 import { translate } from "../../../translate/src/index.ts"
 import { declarationLines } from "../../../translate/test/support/translate-one.ts"
 import { extractProgram, extractTypeValid } from "../../src/extract.ts"
+import { programConfig } from "./program-config.ts"
 import { REFUSAL_PROJECTS } from "./refusal-projects.ts"
 
 export const REPO = fileURLToPath(new URL("../../../../", import.meta.url))
@@ -71,7 +72,7 @@ export async function samplesOf(part: Sample["part"]): Promise<Sample[]> {
   })
 }
 
-const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2023", skipLibCheck: true, types: [] }
+const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2023", types: [] }
 
 /** The codes that a project of `REFUSAL_PROJECTS` is refused with: as a whole when it is loaded, else in a declaration, else in its translation. */
 export async function codesOfProject(name: string): Promise<string[]> {
@@ -82,7 +83,7 @@ export async function codesOfProject(name: string): Promise<string[]> {
     const files = { "package.json": '{ "type": "module" }', "tsconfig.json": "", ...project.files }
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(dirname(join(root, file)), { recursive: true })
-      writeFileSync(join(root, file), file.endsWith("tsconfig.json") ? JSON.stringify({ compilerOptions: { ...OPTIONS, ...project.options } }) : text)
+      writeFileSync(join(root, file), file.endsWith("tsconfig.json") ? programConfig({ compilerOptions: { ...OPTIONS, ...project.options } }) : text)
     }
     for (const [link, target] of Object.entries(project.links ?? {})) symlinkSync(target, join(root, link))
     const [config, options] = [join(root, project.ask ?? "tsconfig.json"), { repoRoot: root }]
