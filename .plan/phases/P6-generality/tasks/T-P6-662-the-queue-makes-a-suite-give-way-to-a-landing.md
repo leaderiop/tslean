@@ -14,6 +14,8 @@ touches:
   - "scripts/heavy.mjs"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/test-reuse.mjs"
+  - "scripts/lib/generators.mjs"
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/check-steps/README.md"
   - "tests/test-reuse.test.ts"
   - "tests/heavy-queue.test.ts"
@@ -39,11 +41,11 @@ By PROTOCOL §9.2 each author now runs whole suites before `done`. On 2026-12-29
 ## Instructions
 1. A suite run of `heavy.mjs` without `--train`, and not below a gate, ends its command when a run of a landing has waited longer than 60 s (`landingWaits`). It gives its place back, takes a new ticket, and starts the command again when it is next.
 2. What it had finished stays: the records of the test files that were green are written before its command ends.
-3. While a gate runs, at most one such run is live; the others wait and say why.
+3. While a gate runs, at most one such run is live; the others wait and say why. **Limit:** "a gate runs" means that one of its runs is live or waits in the queue. Between two of them a second suite can start (accepted by a16a6959638695214, 2026-12-30). A `heavy.mjs` from before this task does not know the rule.
 4. A run that was made to give way has no result: its exit code comes from the run that went to its end. A run that never gets to its end says how often it gave way.
 5. PROTOCOL §9.2 names the queue in place of the wrapper, and the wrapper goes.
 6. A suite that has been in the queue for 30 minutes, counted from its first ticket, is not ended any more (yes of the coordinator, 2026-12-29). Reason: by T-P6-447 such a run starts beside landings that follow one another for hours; without this rule it would be ended again and again and never finish. Price: a landing can run beside one suite of weight 5, which holds no place of it.
-7. A generator of a landing place (`MAKERS` in `scripts/lib/gate-rules.mjs`), which runs without `--train`, is not ended. It waits for no suite of a task and no landing, only for the generator before it, and a suite of a task gives way to it as to a run of a landing (coordinator, 2026-12-29): a landing depends on it, and nothing of a generator that is ended stays.
+7. A generator of a landing place (`scripts/lib/generators.mjs`), which runs without `--train`, is not ended. It waits for no suite of a task and no landing, only for the generator before it, and a suite of a task gives way to it as to a run of a landing and does not start again while it waits (coordinator, 2026-12-29): a landing depends on it, and nothing of a generator that is ended stays.
 
 ## Acceptance criteria
 - [ ] A row for each side of 1: longer than 60 s and not; a landing and another run; a suite of a task, one with `--train`, one below a gate, a full check
