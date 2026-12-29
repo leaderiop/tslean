@@ -138,3 +138,9 @@ Every value is in `against-node.md` by name.
 - **Tests of others that changed:** `drt.test.ts`, `oracle.test.ts`, `no-codec-agreement.test.ts` and `value-printer.test.ts` expected that `null` is refused or named the old message; `mutation-expr-s01.test.ts` had an opaque type without `origin`.
 - **Suites** of `tsir`, `drt` and `translate` on e7b339bae: 519 files, 9095 passed, 1 skipped, none failed.
 - **Not run:** `pnpm check`.
+
+### 2026-12-29T22:40Z · obj-O7-rev-421 · rebased over T-P6-610 on `main` (bbf75c7fd)
+- **By hand:** the digest of the corpus report, which conflicted. It and `.reports/tsl/verify/report.json` were made again together. Against `main` one number in the report moved: the kernel replays 2878 declarations, it was 2877.
+- **The census was run again and no committed file moved:** 86 of 112, 0 differ in three zones.
+- **Generators:** goldens, corpus Lean, loop examples and recorded TSIR are what is committed; DRT profile `pr` 229 of 229.
+- **`throw-free`, whole, 8988 functions:** the first run had one fault and no value that differs. `tailAt` of `shared-types/cycle/b.ts` holds `null`, so it is compared for the first time. In one of its 5 calls the drawn argument nests deeper than Lean's 512, and the code generator gave no answer. The calls have a limit of 10000 now, set behind the program, which is still judged with the normal one: all 5 calls as in Node. No entry of `not-compared.json` goes.
