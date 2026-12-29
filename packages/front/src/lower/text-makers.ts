@@ -1,5 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
-import { SyntaxKind } from "../tsapi.ts"
+import { SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { isOfNode } from "./node-modules.ts"
 import { children, isAssignmentTarget, outermost, same, strip, textOf } from "./syntax-shape.ts"
@@ -15,8 +15,9 @@ import { children, isAssignmentTarget, outermost, same, strip, textOf } from "./
  * the source that has it, two texts that are put together so that it can stand across the seam, and a function of the library that gives new
  * letters. The last are found by their names, wherever they stand: to call one, code has to name it.
  *
- * Not seen are two texts that the engine writes, the source of a function and the message of an error, and a text that is repeated and has in
- * it one that was made by repeating.
+ * Two texts of the engine can have it: the source of a function and the message of an error. A function that is turned into a text is a place,
+ * and so are a value of a type that can hide one and a message, where the same expression cuts the text. A text of these that is cut in another
+ * place is not seen.
  */
 const WORD = "constructor"
 
@@ -38,6 +39,11 @@ const HARMLESS_OF_HOST: ReadonlySet<string> = new Set([
   "AbortController", "AbortSignal", "TextEncoder",
 ])
 
+/** They give a part of a text, or the text with another one in it. */
+const CUTS: ReadonlySet<string> = new Set(["slice", "substring", "substr", "at", "charAt", "split", "match", "matchAll"])
+/** The members of what the library makes that can hold a text of the program. */
+export const GIVE_BACK: ReadonlySet<string> = new Set(["cause", "description", "error", "input", "message", "name", "reason", "segment", "source", "stack", "suppressed", "value"])
+
 /** How far into the word a text can have come at its end, one bit for each number of letters. */
 type State = number
 const START: State = 0
@@ -56,6 +62,8 @@ type View = Node & {
   readonly whenFalse?: Node
   readonly head?: Node
   readonly literal?: Node
+  readonly initializer?: Node
+  readonly modifiers?: readonly Node[]
   readonly templateSpans?: readonly Node[]
 }
 const view = (node: Node): View => node as View
@@ -67,6 +75,8 @@ export interface MakerFacts {
   readonly constantAt: (name: Node) => readonly Node[] | undefined
   /** The name is a global that neither the program nor the library of the language declares. */
   readonly isOfHost: (name: Node) => boolean
+  /** Whether the type of the node says that it is a function, that it is none, or neither. */
+  readonly isFunction: (node: Node) => boolean | undefined
 }
 
 export class TextMakers {
@@ -76,8 +86,6 @@ export class TextMakers {
   readonly #done: State
   /** After any text that does not have the word. */
   readonly #anywhere: State
-  /** The program can make the first or the last letters of the word. */
-  #hasHalf: boolean | undefined
   #depth = 0
   /** The state after a node, by the node and the state before it. */
   readonly #known = new Map<Node, Map<State, State>>()
@@ -85,7 +93,7 @@ export class TextMakers {
   constructor(files: readonly SourceFile[], facts: MakerFacts, word: string = WORD) {
     this.#files = files
     this.#facts = facts
-    this.#word = word
+    this.#word = fold(word)
     this.#done = 1 << word.length
     this.#anywhere = this.#done - 2
   }
@@ -122,11 +130,12 @@ export class TextMakers {
 
   #makes(at: Node): boolean {
     const text = textIn(at)
-    // `x.constructor` reads under the name and gives nobody the name.
-    if (text !== undefined && (fold(text).includes(this.#word) || hasEscape(text))) return !isAccessed(at)
+    if (text !== undefined && (fold(text).includes(this.#word) || this.#hasEscape(text))) return !isOnlyRead(at)
+    if (isAccessed(at) && (text === "message" || text === "stack") && isCut(at.parent!)) return true
     if (text !== undefined && MAKERS.has(text) && isMember(at, text)) return !this.#isHarmless(at, text)
     if (text !== undefined && isLoaded(at)) return isOfNode(text) || /\.json$|^data:/i.test(text)
     if (text !== undefined && at.kind === SyntaxKind.Identifier) return isGlobalName(at) && !HARMLESS_OF_HOST.has(text) && this.#facts.isOfHost(at)
+    if (turnedIntoText(at).some((value) => { const is = this.#facts.isFunction(value); return is === true || (is === undefined && isCut(at)) })) return true
     if (at.kind === SyntaxKind.TemplateExpression) return (this.#after(START, at) & this.#done) !== 0
     return at.kind === SyntaxKind.BinaryExpression && ADDS.has(view(at).operatorToken!.kind) && (this.#sum(START, at) & this.#done) !== 0
   }
@@ -147,12 +156,38 @@ export class TextMakers {
       case "join":
         return args !== undefined && (args.length === 0 || between(args[0]!))
       case "repeat":
-        // The word is no text twice, so its first or its last six letters are in the text that is repeated.
-        this.#hasHalf ??= this.#word === WORD && [WORD.slice(0, 6), WORD.slice(-6)].some((half) => new TextMakers(this.#files, this.#facts, half).find().length > 0)
-        return args !== undefined && !this.#hasHalf
+        // The word does not begin with letters that it ends with, so where the text three times has it, the text twice has it.
+        return args !== undefined && (this.#repeated(view(access).expression!) & this.#done) === 0
       default:
         return false
     }
+  }
+
+  /** The state after a text that stands twice. */
+  #repeated(node: Node): State {
+    const at = strip(node)
+    const { whenTrue, whenFalse, left, right, operatorToken } = view(at)
+    if (at.kind === SyntaxKind.ConditionalExpression) return this.#repeated(whenTrue!) | this.#repeated(whenFalse!)
+    if (operatorToken?.kind === SyntaxKind.QuestionQuestionToken) return this.#repeated(left!) | this.#repeated(right!)
+    const values = at.kind === SyntaxKind.Identifier ? this.#facts.constantAt(at) : undefined
+    if (values !== undefined && this.#depth < DEPTH) {
+      this.#depth += 1
+      const state = values.reduce((all, value) => all | this.#repeated(value), START)
+      this.#depth -= 1
+      return state
+    }
+    return this.#isGiven(at) ? START : this.#after(this.#after(START, at), at)
+  }
+  /** `x.indent`, a member that no code of the program writes: a caller, a package or the host has written the text. Whether it can
+   * make that name is asked in the same way. There the members of the other repeated texts count as given, since each is asked here for itself. */
+  #isGiven(at: Node): boolean {
+    const name = at.kind === SyntaxKind.PropertyAccessExpression ? textOf(view(at).name) : undefined
+    return name !== undefined && name.length < 31 && !GIVE_BACK.has(name) && (this.#word !== WORD || new TextMakers(this.#files, this.#facts, name).find().length === 0)
+  }
+
+  /** `\u0063` in a text is a letter to `JSON.parse`. */
+  #hasEscape(text: string): boolean {
+    return /\\(?:$|u(?!\{|[0-9a-f]{4}))/i.test(text) || [...text.matchAll(/\\u([0-9a-f]{4})/gi)].some(([, code]) => [...fold(String.fromCharCode(parseInt(code!, 16)))].some((letter) => this.#word.includes(letter)))
   }
 
   /** The state after the value of `node` as a text. */
@@ -230,9 +265,44 @@ function isMember(at: Node, name: string): boolean {
   }
 }
 
-/** `\u0063` in a text is a letter to `JSON.parse`. */
-const hasEscape = (text: string): boolean =>
-  /\\(?:$|u(?!\{|[0-9a-f]{4}))/i.test(text) || [...text.matchAll(/\\u([0-9a-f]{4})/gi)].some(([, code]) => [...fold(String.fromCharCode(parseInt(code!, 16)))].some((letter) => WORD.includes(letter)))
+/** The values that `at` turns into a text. */
+function turnedIntoText(at: Node): readonly Node[] {
+  const { templateSpans, operatorToken, left, right, expression, arguments: args } = view(at)
+  if (at.kind === SyntaxKind.TemplateExpression) return templateSpans!.map((span) => view(span).expression!)
+  if (at.kind === SyntaxKind.BinaryExpression && ADDS.has(operatorToken!.kind)) return [left!, right!]
+  if (at.kind !== SyntaxKind.CallExpression) return []
+  const callee = strip(expression!)
+  if (callee.kind !== SyntaxKind.PropertyAccessExpression) return textOf(callee) === "String" ? args!.slice(0, 1) : []
+  if (textOf(view(callee).name) === "toString") return [view(callee).expression!]
+  // `Function.prototype.toString.call(f)`. That of `Object.prototype` gives the kind of its value and no source.
+  const method = strip(view(callee).expression!)
+  if (textOf(view(callee).name) !== "call" || textOf(view(method).name) !== "toString") return []
+  const owner = view(strip(view(method).expression!))
+  return textOf(owner.name) === "prototype" && textOf(owner.expression) === "Object" ? [] : args!.slice(0, 1)
+}
+/** `at.slice(1)`, `at[0]`. */
+function isCut(at: Node): boolean {
+  const whole = outermost(at)
+  const { parent } = whole
+  if (parent === undefined || !same(view(parent).expression, whole)) return false
+  return parent.kind === SyntaxKind.ElementAccessExpression || (parent.kind === SyntaxKind.PropertyAccessExpression && CUTS.has(textOf(view(parent).name) ?? ""))
+}
+
+/** The name gives nobody a text: `x.name` reads under it, `name.x` and `const name = 1` are about a variable. */
+function isOnlyRead(name: Node): boolean {
+  const { parent } = name
+  if (isAccessed(name)) {
+    const access = outermost(parent!)
+    return !isAssignmentTarget(access) && access.parent?.kind !== SyntaxKind.PrefixUnaryExpression && access.parent?.kind !== SyntaxKind.PostfixUnaryExpression
+  }
+  if (name.kind !== SyntaxKind.Identifier) return false
+  if (parent?.kind === SyntaxKind.PropertyAccessExpression) return true
+  // A function takes the name of its `const`, and an object has the names that a module exports.
+  if (parent?.kind !== SyntaxKind.VariableDeclaration || bindingKind(parent.parent!) !== "const" || !same(view(parent).name, name)) return false
+  const { initializer } = view(parent)
+  return initializer !== undefined && !NAMED.has(strip(initializer).kind) && parent.parent!.parent?.kind === SyntaxKind.VariableStatement && view(parent.parent!.parent).modifiers === undefined
+}
+const NAMED: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression, SyntaxKind.ClassExpression])
 
 /** What the `return` statements of a function give, and those of the functions in it. */
 function returnedBy(block: Node): readonly Node[] {

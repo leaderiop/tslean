@@ -89,17 +89,20 @@ export const go = (code: string): void => { keys.push(c); run(more(), code) }
 `, "refused"],
   "a key that it makes, or one of a caller": [`${MADE}export const go = (k: string, code: string): void => run(k || c, code)
 `, "refused"],
+  "a key that it cuts out of the source of a function": [`class D { readonly v; constructor() { this.v = 1 } }
+export const go = (code: string): void => { const s = String(D); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
+`, "refused"],
+  "a key that it cuts out of a message": [`export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { run((e as Error).message.slice(6, 17), code) } }
+`, "refused"],
   "a key that its caller gives in two parts": [`export const go = (a: string, b: string, code: string): void => run(a + b, code)
 `, "refused"],
 }
-/** These texts are not looked at, and the entry says so: with them a program makes the name, and no place is found. */
+/** A text of the engine that another expression cuts is not seen, and the entry says so: with it a program makes the name, and no place is found. */
 const ENGINE: Readonly<Record<string, string>> = {
-  "the message of an error": `export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { run((e as Error).message.slice(6, 17), code) } }
+  "the message of an error": `export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { const s = (e as Error).message; run(s.slice(6, 17), code) } }
 `,
-  "a repeated text with a repeated text in it": `export const go = (code: string): void => run(("uctor, " + "str, con".repeat(2).slice(5, 11)).repeat(2).slice(7, 18), code)
-`,
-  "the source of a function": `class D { readonly v; constructor() { this.v = 1 } }
-export const go = (code: string): void => { const s = String(D); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
+  "the source of an unknown value": `class D { readonly v; constructor() { this.v = 1 } }
+export const go = (code: string): void => { const d: unknown = D; const s = String(d); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
 `,
 }
 
@@ -127,7 +130,7 @@ describe("a key that a caller decides", () => {
   it.each(Object.entries(ENGINE))("%s is not seen, and the entry says it", async (_, text) => {
     const { at, extracted, notes } = await verdict({ "a.ts": START + RUN + text })
     expect(extracted).toContain("read")
-    expect(notes[0]).toContain("or it is cut out of a text that is not looked at (the source of a function, the message of an error, a repeated text with a repeated text in it)")
+    expect(notes[0]).toContain("or the program cuts it in one place out of a text that the engine writes in another (the source of a function that the types do not show, the message of an error)")
     expect(evaluate(at, (code) => `a.go(${code})`)).toBe("2")
   })
 })

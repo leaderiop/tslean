@@ -7,4 +7,4 @@ CCR-EL-588 — T-P6-585 (TSL-S2; EL-COMP-005 §2.1): a call of a value that the 
 
 ## spec/components/005-tsir-v0.md
 
-CCR-EL-588 — T-P6-585 (TSL-S2; ADR-EL-005): in §2.1, *Who gives the key*: with a call in sight, a read under a key nobody knows refuses the state only where some code of the project can make the text "constructor", or hands on the global object. The question is asked of all code at once, by the texts, the names and the seams in it, and follows no value. Three texts are not seen, and the entry names them. No change of the format.
+CCR-EL-588 — T-P6-585 (TSL-S2; ADR-EL-005): in §2.1, *Who gives the key*: with a call in sight, a read under a key nobody knows refuses the state only where some code of the project can make the text "constructor", or hands on the global object. The question is asked of all code at once, by the texts, the names and the seams in it, and follows no value. A text of the engine (a function's source, a message) that is cut in another place than it is made is not seen, and the entry names it. No change of the format.

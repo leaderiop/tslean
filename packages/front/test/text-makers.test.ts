@@ -67,7 +67,27 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a repeated text that is put together": [`all.push(("uctor, con" + "str").repeat(2).slice(7, 18))`, true, "repeat"],
   "a repeated text with the first letters": [`all.push("uctor, constr".repeat(2).slice(7, 18))`, true, "repeat"],
   "a repeated text that is not in sight": [`const [a] = ["ructorconst"] as const; all.push(a.repeat(2).slice(6, 17))`, true, "repeat"],
-  "a repeated text in a repeated text, not seen": [`const half = "str, con".repeat(2).slice(5, 11); all.push(("uctor, " + half).repeat(2).slice(7, 18))`, true, undefined],
+  "a repeated text in a repeated text": [`const half = "str, con".repeat(2).slice(5, 11); all.push(("uctor, " + half).repeat(2).slice(7, 18))`, true, "repeat"],
+  "a repeated text of a caller": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f())`, false, undefined],
+  "a repeated text that the program gives by a member": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f({ gap: "ructorconst" }).slice(6, 17))`, true, "repeat"],
+  "a repeated text that the program assigns": [`const o: { gap?: string } = {}; o.gap = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
+  "a repeated text under a name that is put together": [`const o: any = {}; o["ga" + "p"] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
+  "a repeated text under a name of a function": [`const gap = () => 1; const o: any = {}; o[gap.name] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
+  "a repeated text that the library gives back": [`all.push(Symbol("ructorconst").description!.repeat(3).slice(6, 17))`, true, "repeat"],
+  "a repeated text, one of two": [`const s = all.length === 0 ? "ructorconst" : ""; all.push(s.repeat(3).slice(6, 17)); const t = all.length > 0 ? "" : "x"; all.push(t.repeat(2))`, true, "repeat"],
+  "a repeated text, the second of two": [`const s = all.length > 0 ? "" : "ructorconst"; all.push(s.repeat(3).slice(6, 17))`, true, "repeat"],
+  "a member with that name that is written": [`const o: any = {}; o.constructor = 1; all.push(Object.keys(o)[0]!)`, true, "constructor"],
+  "a member with that name that is counted": [`const o: any = {}; o.constructor++; all.push(Object.keys(o)[0]!)`, true, "constructor"],
+  "the text of a function": [`class C { x; constructor() { this.x = 1 } }; const s = String(C); all.push(s)`, true, "String(C)"],
+  "the text of a function in a template": ["class C { x; constructor() { this.x = 1 } }; const s = `${C}`; all.push(s)", true, "`${C}`"],
+  "the text of a function in a sum": [`class C { x; constructor() { this.x = 1 } }; const s = C + ", "; all.push(s)`, true, `C + ", "`],
+  "the text of a function by toString": [`class C { x; constructor() { this.x = 1 } }; const s = C.toString(); all.push(s)`, true, "C.toString()"],
+  "the text of a function by the toString of functions": [`class C { x; constructor() { this.x = 1 } }; const s = Function.prototype.toString.call(C); all.push(s)`, true, "Function.prototype.toString.call(C)"],
+  "a cut text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(String(c).slice(0))`, true, "String(c)"],
+  "a letter of the text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; let s = ""; for (let i = 0; i < 40; i++) s = [s, String(c)[i]].join(","); all.push(s)`, false, "String(c)"],
+  "a cut message": [`try { (class {} as any)() } catch (e) { all.push((e as Error).message.slice(6, 17)) }`, true, "message"],
+  "a cut kind of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(Object.prototype.toString.call(c).slice(8, -1))`, false, undefined],
+  "the text of a value that is no function": [`const n = [1][0]!; all.push(String(n).slice(0), String([1] as unknown))`, false, undefined],
   "a text of JSON with a gap": [`all.push(JSON.stringify([["uctor", true, null]], null, "ructorconst"))`, false, undefined],
   "a text of JSON": [`all.push(JSON.stringify({ con: "structor" }))`, false, undefined],
   "a text out of JSON": [String.raw`all.push(JSON.parse('"\\u0063onstructor"'))`, true, String.raw`'"\\u0063onstructor"'`],
@@ -133,7 +153,13 @@ async function find(programs: Readonly<Record<string, string>>, folder: string):
       const symbol = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(name.parent) : adapter.symbolAt(name)
       return symbol === undefined || adapter.declarationsOf(symbol).some((at) => /\/lib\.dom\b/.test(at.getSourceFile().fileName))
     }
-    return [name, new TextMakers([file], { constantAt, isOfHost }).find().map((node) => file.text.slice(node.pos, node.end).trim())]
+    const isFunction = (node: Node): boolean | undefined => {
+      const type = adapter.typeAt(node)
+      if (type === undefined) return undefined
+      if (adapter.callSignatures(type).length + adapter.constructSignatures(type).length > 0) return true
+      return ["stringLike", "numberLike"].some((fact) => adapter.typeFacts(type).has(fact as "stringLike")) ? false : undefined
+    }
+    return [name, new TextMakers([file], { constantAt, isOfHost, isFunction }).find().map((node) => file.text.slice(node.pos, node.end).trim())]
   })))
   return { at, names, found }
 }
