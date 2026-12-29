@@ -1,4 +1,4 @@
-import { CHAR_LITERAL, blankText, isIdFirst, isIdRest } from "./source-scan.ts"
+import { CHAR_LITERAL, blankText, isIdFirst, isIdRest } from "../lean/judge.ts"
 
 /** The names in a Lean source, for a message that says what a proof is about (T-P6-345). The audit does not use it: what is refused is
  * decided by `scanSources`, which follows each reading of a string that Lean may take. */

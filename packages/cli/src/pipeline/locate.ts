@@ -3,9 +3,9 @@ import { join } from "node:path"
 import { idName } from "@ts-lean/tsir"
 import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/translate"
 import type { LeanRun } from "../lean/index.ts"
-import { leanNames } from "../lean/judge.ts"
 import type { Location, ReportFailure } from "./steps.ts"
 import { CORPUS } from "./layout.ts"
+import { leanNames } from "./lean-names.ts"
 import type { ProjectLayout } from "./layout.ts"
 
 /** Where a Lean failure comes from in the TypeScript (T-P2-10, moved from
