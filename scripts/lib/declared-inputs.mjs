@@ -115,6 +115,9 @@ const setupOf = (root, { setupFiles = [] } = {}) => [setupFiles].flat().map((nam
 /**
  * The list of a file that is declared with `reads`: every path that is there now, with what it imports, and every folder; and what vitest loads for it by its `settings`, which
  * no declaration has to name (T-P6-519). Throws when a declared path is not there.
+ *
+ * @param {string} root @param {any} tree @param {string} file @param {{ reads: string[], there?: string[] }} how
+ * @param {NodeJS.ProcessEnv} [env] @param {{ setupFiles?: string | string[] }} [settings]
  */
 export function declaredList(root, tree, file, { reads, there = [] }, env = process.env, settings = {}) {
   const imports = new Map()
