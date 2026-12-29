@@ -108,3 +108,9 @@ export function results(n: number): string {
   void q
   return Math.max(n, 1).toString(P as any)
 }
+// It has no constructor function, for nothing gives `open` a value: what its construction does with the instance is asked of the source.
+export class Unbuilt {
+  readonly open!: number
+  readonly first = 1
+  readonly second = this.first + 1
+}
