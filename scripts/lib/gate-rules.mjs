@@ -144,8 +144,49 @@ export const TEST_LISTERS = new Map([
   ["tests/recorded-tsir-shares.test.ts", ["each share has its file, and no file has another share", "each recording is one that is asked for"]],
   ["tests/feature-runners.test.ts", ["each scenario of a feature that has a runner runs in exactly one file"]],
   ["tests/affected-tests.test.ts", ["names the test of each script T-P6-532 changed", "a test that reaches a script only through another one", "a script that no test names, but some reach", "a script that no test names is said to have none"]],
-  ["tests/random-numbers.test.ts", ["each draws from", "makes no case, and each file that may write it does"]],
 ])
+
+/**
+ * The tests of long files that rest on the text or the names of sources or tests alone (T-P6-645), by a part of their names: every gate runs them first, in seconds. A whole
+ * file of this kind stands in the check `source-readers`. tests/source-rows-guard.test.ts is red for one that no first check runs. Red
+ * f493a8ad4 (receiver-mutation) taught it, and a row of packages/front/test/program-config that was red in a gate only after 69 minutes.
+ */
+export const SOURCE_ROWS = new Map([
+  ["tests/suite-record.test.ts", ["changes with the script that computes it"]],
+  ["packages/front/test/receiver-mutation.test.ts", ["is set by no production source"]],
+  ["packages/front/test/adapter-effect.test.ts", ["is set by no production source"]],
+  ["packages/front/test/ownership-integration.test.ts", ["enforcement has no switch"]],
+  ["packages/front/test/program-config.test.ts", ["every file does, but those that say why not"]],
+  ["packages/front/test/compiler-options.test.ts", ["names places that exist"]],
+  ["packages/front/test/front-hygiene.test.ts", ["lets a constant of a module be because of the type of a value"]],
+  ["packages/front/test/lower-panic.test.ts", ["every file of the sweep declares its shard", "each wrap of the walk's lines has exactly one entry"]],
+  ["packages/front/test/merged-declaration-outcome.test.ts", ["runs the check on every outcome row before any pass"]],
+  ["packages/front/test/ownership-local.test.ts", ["the local analysis keeps no member list of its own"]],
+  ["packages/front/test/panic-survivors.test.ts", ["each query that the analysis wraps in"]],
+  ["packages/front/test/shown-value.test.ts", ["has an answer for every form of expression that the compiler knows"]],
+  ["packages/translate/test/codec-block.test.ts", ["the deleted per-file writers survives in the translator source"]],
+  ["packages/translate/test/every-test-is-a-boolean.test.ts", ["no other file writes an"]],
+  ["packages/translate/test/funs.test.ts", ["no termination synthesis markers exist in the translator source"]],
+  ["packages/translate/test/unknown-questions.test.ts", ["that the translator can write is written for the module", "each arm of a match on the carrier is written for the module"]],
+  ["packages/tsir/test/builtins-catalogue.test.ts", ["purity: no file under packages/tsir/src/builtins/"]],
+  ["packages/cli/test/pipeline.test.ts", ["imports the front's extraction, and it is the type-valid door", "the door loads the front end when it extracts", "every command that extracts imports extractTypeValid", "extracts type-valid, like verify's step 1", "are written in pipeline/layout.ts only"]],
+  ["packages/cli/test/report.test.ts", ["is the limit the spec states, naming the helper"]],
+  ["tests/affected-tests.test.ts", ["each script has a test that names or reaches it"]],
+  ["tests/check-builtin-ids.test.ts", ["the repository's own non-null divisions stay green", "the residue is pinned", "the lexer misreads that remain are fixed or listed", "every new capability has a red and a green sample", "a missing spec and a missing section are read honestly"]],
+  ["tests/check-step-10-plan-lint.test.ts", ["the step has no child-process reference of its own", "the run lib is process-free"]],
+  ["tests/feature-runners.test.ts", ["refuses a runner that it cannot read"]],
+  ["tests/gate-readers.test.ts", ["what the full check runs by a name of its own"]],
+  ["tests/gate-table.test.ts", ["a row chosen by its name is there"]],
+  ["tests/generality-proofs-step.test.ts", ["no profile of the check skips the step"]],
+  ["tests/long-run-options.test.ts", ["names every step of the full check, and runs none"]],
+  ["tests/random-numbers.test.ts", ["each draws from", "makes no case, and each file that may write it does"]],
+  ["tests/step-lanes.test.ts", ["those that build with Lake have no lane"]],
+  ["tests/step-record.test.ts", ["the code that makes the hash", "are these"]],
+  ["tests/tslean-imports.test.ts", ["loads every file of the library but its tests and examples"]],
+])
+
+/** The `-t` of a check that runs single tests by a part of their names. */
+export const rowsPattern = (table) => [...new Set([...table.values()].flat())].join("|")
 
 const readersOf = (table) => ({ paths }) => {
   const files = runnable([...new Set(table.filter(([pattern]) => paths.some((file) => matchesAny([pattern], file))).flatMap(([, tests]) => tests))])
@@ -273,17 +314,17 @@ export const CHECKS = [
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "tests/gates-on-the-repository.test.ts", "packages/front/test/memo-in-tests.test.ts", "packages/front/test/src-memo-order.test.ts", "packages/translate/test/module-load-order.test.ts")],
-    why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity).",
+    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "tests/gates-on-the-repository.test.ts", "packages/front/test/memo-in-tests.test.ts", "packages/front/test/src-memo-order.test.ts", "packages/translate/test/module-load-order.test.ts", "tests/helper-watch-copy.test.ts", "tests/lean-files-are-built.test.ts", "tests/mutation-scope.test.ts", "tests/script-types.test.ts")],
+    why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity; red ffeb83b91 and c66ee8e08: gates-on-the-repository).",
   },
   {
-    name: "source-rows", first: true, seconds: 5, when: ALWAYS, reads: CODE,
-    run: [vitest("tests/suite-record.test.ts", "packages/front/test/receiver-mutation.test.ts", "packages/front/test/adapter-effect.test.ts", "packages/front/test/ownership-integration.test.ts", "-t", "names .plan/ or .tasks/ outside a comment|is set by no production source|enforcement has no switch")],
-    why: "Single tests that read every source, in files too long to run whole here (red ffeb83b91 and c66ee8e08: suite-record; red f493a8ad4: receiver-mutation).",
+    name: "source-rows", first: true, seconds: 20, when: ALWAYS, reads: CODE,
+    run: [vitest(...SOURCE_ROWS.keys(), "-t", rowsPattern(SOURCE_ROWS))],
+    why: "Single tests that read sources or tests and nothing else, in files too long to run whole here (`SOURCE_ROWS`).",
   },
   {
     name: "test-lists", first: true, seconds: 10, when: ["tests/", "packages/*/test/", "features/"], reads: CODE,
-    run: [vitest(...TEST_LISTERS.keys(), "-t", [...TEST_LISTERS.values()].flat().join("|"))],
+    run: [vitest(...TEST_LISTERS.keys(), "-t", rowsPattern(TEST_LISTERS))],
     why: "The tests that hold a list against the test files there are, or against their text (red 987b2fbe8: a changed test file and tests/run-check).",
   },
   // --- before the first Lean run ---

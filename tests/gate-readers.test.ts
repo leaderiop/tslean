@@ -215,7 +215,7 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(rowFor("docs/cli.md")).toContain("a new row of DATA_READERS")
   })
 
-  it("names a test that lists the test files and that no check starts when one of them changes (T-P6-494)", () => {
+  it("names a test that lists the test files and that no first check starts when one of them changes (T-P6-494, T-P6-645)", () => {
     const tests = ["a", "b", "c", "d"].map((name) => `tests/${name}.test.ts`)
     const smt = ["a", "b", "c"].map((name) => `packages/smt/test/${name}.test.ts`)
     const files = [...tests, ...smt]
@@ -223,7 +223,7 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(left([...tests, ...smt])).toEqual([{ test: "tests/a.test.ts", folders: ["tests", "packages/smt/test"] }])
     expect(left(tests.slice(1, 3)), "two of the three others").toEqual([{ test: "tests/a.test.ts", folders: ["tests"] }])
     expect(left(tests.slice(1, 2)), "one of the three others").toEqual([])
-    expect(left(smt, "packages/smt/test/a.test.ts"), "its own suite runs it").toEqual([])
+    expect(left(smt, "packages/smt/test/a.test.ts"), "its own suite runs it, but no first check").toEqual([{ test: "packages/smt/test/a.test.ts", folders: ["packages/smt/test"] }])
     expect(left(files, "tests/run-check.test.ts"), "it has a row").toEqual([])
     const without = CHECKS.filter(({ name }) => name !== "test-lists")
     expect(listers(files, read({ "tests/run-check.test.ts": tests }), { choose: (paths: string[]) => pick(paths, without) })).toEqual([{ test: "tests/run-check.test.ts", folders: ["tests"] }])

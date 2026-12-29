@@ -26,7 +26,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkProfile, excludedTests } from "./lib/check-profile.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
-import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, unknownPaths } from "./lib/gate-rules.mjs"
+import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { committed, git, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
@@ -78,15 +78,18 @@ export const planLeftOut = (records, { readers = PLAN_READERS, ignore = NAMES_ON
 /** These look at most test files of a folder, and what they judge there is judged in the gate by something else. */
 export const LISTS_ELSEWHERE = new Map([
   ["packages/front/test/front-hygiene.test.ts", "step 70-front-hygiene, which every gate runs, holds the same files against the same rules"],
-  ["packages/front/test/ownership-integration.test.ts", "`source-rows`, which every gate runs, has its one row that reads them"],
+  ...[...SOURCE_ROWS.keys()].map((test) => [test, "`source-rows`, which every gate runs first, has its rows that read them (tests/source-rows-guard.test.ts)"]),
   ["tests/import-reader.test.ts", "its rows of made-up texts hold the reader of imports, and a change of that reader starts them; its row on the files here is for the full check"],
   ...[1, 2, 3, 4].map((share) => [`tests/recorded-tsir-fresh-${share}.test.ts`, "tests/recorded-tsir-shares.test.ts says which recordings the tests ask for; what is in one depends on the front end"]),
 ])
 
 const folderOf = (file) => file.split("/").slice(0, file.startsWith("packages/") ? 3 : 1).join("/")
 
-/** The tests that looked at half of the test files of a folder, or more, and that no check starts when one of these changes: `[{ test, folders }]`. */
-export function listers(files, records, { choose = pick, ignore = LISTS_ELSEWHERE } = {}) {
+/** The checks before all others: a suite runs a test too, but only after an hour (T-P6-645). */
+const pickFirst = (paths) => pick(paths).filter(({ check }) => check.first === true)
+
+/** The tests that looked at half of the test files of a folder, or more, and that no first check starts when one of these changes: `[{ test, folders }]`. */
+export function listers(files, records, { choose = pickFirst, ignore = LISTS_ELSEWHERE } = {}) {
   const folders = Map.groupBy(files, folderOf)
   const chosen = new Map()
   const startedBy = (file) => chosen.get(file) ?? chosen.set(file, chosenFor(file, choose)).get(file)
@@ -247,7 +250,7 @@ async function main(root, directory, args) {
   const byTest = new Map()
   for (const { file, tests } of leftOut(git(root, ["ls-files", "-z"]).split("\0").filter(Boolean), records)) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
   const readers = [...byTest].filter(([test, read]) => isRed(test, `reads ${read.slice(0, 3).join(", ")}${read.length > 3 ? ` and ${read.length - 3} more` : ""}, and the gate does not run it when they change. Name it in ${[...new Set(read.map(rowFor))].join(" and in ")}`))
-  const lists = listers(files, records).filter(({ test, folders }) => isRed(test, `lists the test files of ${folders.join(", ")}, and the gate does not run it when one of them changes. Name its rows that judge them in TEST_LISTERS`))
+  const lists = listers(files, records).filter(({ test, folders }) => isRed(test, `lists the test files of ${folders.join(", ")}, and no first check of the gate runs it when one of them changes. Name its rows that judge them in SOURCE_ROWS`))
   const plan = planLeftOut(records).filter(({ test, file }) => isRed(test, `reads the task file ${file}, and scripts/plan-checks.mjs does not run it. Name it in PLAN_READERS`))
   const compared = `${records.size} of ${files.length} test files have a record that counts`
   const red = readers.length + lists.length + plan.length
