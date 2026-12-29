@@ -1408,6 +1408,12 @@ failure, §8.1):
   and beside an equal one of the other order. A dictionary keeps the order that
   the request states, which the model has too. An answer is encoded in the order
   of the declaration, so an order in it is not compared (§8.6).
+- **Unions of records with no tag (T-P6-610).** Such a union is one open record (`exact: false`)
+  with the fields of all members, and the TSIR does not say which member has which: two
+  unions with the same fields are one record. It is drawn field by field, so a value may belong to no
+  member, as `{}` does at `{ a: string } | { b: string }`, and no typed caller passes it. `untagged-union` in
+  `situations` counts the cases that hold such a record, and a divergence of one says so (`calledWith`): a
+  reader has to ask first whether the input belongs to a member.
 - **What an input holds is counted (T-P6-313).** `situations` also has the cases
   whose arguments hold a fraction, `-0`, a subnormal number, an integer that is
   not safe, or a key that holds `undefined`. Most fractions are outside the

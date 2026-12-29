@@ -508,8 +508,9 @@ export interface ValueCodec {
   /** Structural; for raw positions only (opaque thrown values, lib values, untyped report fields). */
   encodeUntyped(x: unknown): TslValue
   /** Exact inverse of `encode` on inhabitants; throws `TslValueError` when `v` does not inhabit `ty`.
-   * `records` is given the object of each value of a declared record, the inner ones first. The type says nothing of the order of its keys. */
-  decode(v: TslValue, ty: TsirType, records?: object[]): unknown
+   * `records` is given the object of each value of a declared record, the inner ones first, and whether the record is open (`exact: false`: the one
+   * that a union of records with no tag maps to, whose declaration does not say what a member has). The type says nothing of the order of its keys. */
+  decode(v: TslValue, ty: TsirType, records?: Map<object, { readonly open: boolean }>): unknown
   /** Exactly the Lean decoders' acceptance: `null` = inhabits, else the first mismatch (with its path). */
   inhabits(v: TslValue, ty: TsirType): string | null
   /** The second channel of the Lean decoders: `"outside: nonIntegral"` when decoding `v` at `ty` reaches
@@ -1390,9 +1391,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
   }
 
   /** Where `decode` lists the objects of declared records. */
-  let recordsMade: object[] | undefined
-  const given = (record: object): object => {
-    recordsMade?.push(record)
+  let recordsMade: Map<object, { readonly open: boolean }> | undefined
+  const given = (record: object, decl: Extract<TsirTypeDecl, { k: "record" }>): object => {
+    recordsMade?.set(record, { open: decl.exact === false })
     return record
   }
 
@@ -1433,13 +1434,13 @@ export function valueCodec(types: TypeTable): ValueCodec {
         const decl = r.decl
         switch (decl.k) {
           case "enum": return (v as { value: unknown }).value
-          case "record": return given(withTags(yield* deeper(decodeRecord(v, decl)), tagsLeftOut(decl, types)))
+          case "record": return given(withTags(yield* deeper(decodeRecord(v, decl)), tagsLeftOut(decl, types)), decl)
           case "typeofUnion": return yield* deeper(decodeChecked(v, memberOf(decl, valueKind(v))!))
           case "union": {
             const variant = v as Extract<TslValue, { k: "variant" }>
             const own = decl.variants.find((c) => variantName(c.tag) === variant.tag)!
             const record = variantRecord(own.record)!
-            return given(withTags(yield* deeper(decodeRecord(variant.value, record)), [{ field: decl.tagField, tag: own.tag }, ...tagsBeside(record, decl)]))
+            return given(withTags(yield* deeper(decodeRecord(variant.value, record)), [{ field: decl.tagField, tag: own.tag }, ...tagsBeside(record, decl)]), record)
           }
         }
       }

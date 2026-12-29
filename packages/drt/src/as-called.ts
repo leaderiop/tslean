@@ -8,7 +8,7 @@ import type { DrtCase, DrtFunction } from "./run.ts"
  * confirmation, a replay and the shrinker keep. If Node's answer then differs, the model lost something that matters. */
 
 /** A way to make the arguments of a request, under the name it has in a report. */
-export type CallSituation = "aliases" | "callback" | "callback-reads-more" | "callback-value-for-void" | "callback-writes" | "class-member" | "key-order"
+export type CallSituation = "aliases" | "callback" | "callback-reads-more" | "callback-value-for-void" | "callback-writes" | "class-member" | "key-order" | "untagged-union"
 
 /** What a report says of a case whose arguments were made so: its input does not show it. */
 export const CALL_SITUATIONS: Readonly<Record<CallSituation, string>> = {
@@ -19,6 +19,7 @@ export const CALL_SITUATIONS: Readonly<Record<CallSituation, string>> = {
   "callback-writes": "the function that was handed in wrote the objects that it was given",
   "class-member": "a member of a class was called on its own, a method and a get accessor on an object that the constructor had just made",
   "key-order": "every second object of a record type had its own keys in the opposite order in Node",
+  "untagged-union": "a record of a union of records with no tag was drawn field by field, so it may belong to no member of the union",
 }
 
 /** What an input holds where a model is most often wrong. A report counts these cases too: when most of them are outside the model, the generator
@@ -82,11 +83,11 @@ export interface CalledWith {
 export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "name" | "callbacks" | "assumes">, c: DrtCase, codec: ValueCodec): CalledWith {
   // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
   if (c.illTyped) return { args: c.args.map(() => undefined), situations: [] }
-  const records: object[] = []
+  const records = new Map<object, { readonly open: boolean }>()
   const args = c.args.map((a, i) => codec.decode(a, fn.params[i]!, records))
-  const turned = c.index % 4 < 2 ? [] : records.filter((_, i) => i % 2 === (c.index >> 2) % 2).filter(turnKeys)
+  const turned = c.index % 4 < 2 ? [] : [...records.keys()].filter((_, i) => i % 2 === (c.index >> 2) % 2).filter(turnKeys)
   const shared = c.index % 2 === 1 && shareEqual(args, fn.mutatesParams)
-  return { args, situations: [...(shared ? ["aliases" as const] : []), ...callbackSituations(fn, args, c.index), ...(fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : [])] }
+  return { args, situations: [...(shared ? ["aliases" as const] : []), ...callbackSituations(fn, args, c.index), ...(fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : []), ...([...records.values()].some(({ open }) => open) ? ["untagged-union" as const] : [])] }
 }
 
 /** What the functions that are handed in do in case `index`: in one of three cases they write, in one they read further arguments. */

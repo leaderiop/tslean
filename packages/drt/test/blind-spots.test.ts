@@ -38,6 +38,17 @@ describe("aliases: equal objects of a case are one object in every second Node c
     expect(called(fnOf([num, num]), [1, 1], 1).situations).toEqual([])
   })
 
+  it("says of a record of an untagged union, wherever it stands, that it may belong to no member (T-P6-610)", () => {
+    const id = "t:m#UntaggedAB" as TypeId
+    const decl = (exact: boolean) => ({ k: "record", id, name: "UntaggedAB", exact, fields: ["a", "b"].map((name) => ({ name, type: num, optional: true })) }) as unknown as TsirTypeDecl
+    const situations = (exact: boolean, value: object) => {
+      const of = valueCodec(typeTable([decl(exact)]))
+      const fn = fnOf([{ k: "array", elem: { k: "ref", decl: id }, readonly: true }])
+      return calledWith(fn, makeCase(fn, [[{ a: 1 }, value]], 0, of), of).situations
+    }
+    expect([situations(false, {}), situations(false, { b: 1 }), situations(true, {})]).toEqual([["untagged-union"], ["untagged-union"], []])
+  })
+
   it("leaves an argument that the declaration writes unshared, inside and beside the others", () => {
     const boxes: TsirType = { k: "array", elem: box, readonly: true }
     const { args, situations } = called(fnOf([boxes, box], [0]), [[{ n: 1 }, { n: 1 }], { n: 1 }], 1)

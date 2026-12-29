@@ -7,7 +7,7 @@ CCR-EL-610 — T-P6-610 (TSL-S3; EL-COMP-009 §8; ADR-EL-014): the DRT runs the 
 
 ## spec/components/009-drt-encoding.md
 
-CCR-EL-610 — T-P6-610: §8: how a member of a class runs, and which do not, in place of "a member is not run"; §8.6: the blind spots "class members" and "functions that a caller hands in"; §7.3 and §8.7: the table of a function, in place of "no function values".
+CCR-EL-610 — T-P6-610: §8: how a member of a class runs, and which do not, in place of "a member is not run"; §8.6: the blind spots "class members" and "functions that a caller hands in"; §7.3 and §8.7: the table of a function, in place of "no function values"; §8.7: the cases that hold a record of an untagged union are counted, since such a value may belong to no member.
 
 ## spec/behaviors/006-p4-drt.md
 
