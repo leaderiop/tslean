@@ -92,3 +92,48 @@ export class Longer extends Span {
     return this.labels.length * 2
   }
 }
+
+/** Each member writes its own object in Node, and the model does not know it. */
+export class Tally {
+  readonly n: number
+  constructor(n: number) {
+    this.n = n
+  }
+  peek(): number {
+    const n = this.n;
+    (this as { n: number }).n = 7
+    return n
+  }
+  get seen(): number {
+    const n = this.n;
+    (this as { n: number }).n = 7
+    return n
+  }
+  static of(self: Tally): number {
+    const n = self.n;
+    (self as { n: number }).n = 7
+    return n
+  }
+}
+export interface Bag {
+  readonly tags: readonly string[]
+}
+/** The same inside: a list of a record that it was given, and a list of its own. */
+export class Bags {
+  readonly bag: Bag
+  readonly own: readonly string[]
+  constructor(bag: Bag, name: string) {
+    this.bag = bag
+    this.own = [name]
+  }
+  size(): number {
+    const n = this.bag.tags.length;
+    (this.bag.tags as string[]).push("x")
+    return n
+  }
+  ownSize(): number {
+    const n = this.own.length;
+    (this.own as string[]).push("x")
+    return n
+  }
+}

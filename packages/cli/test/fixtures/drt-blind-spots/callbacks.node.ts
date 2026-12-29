@@ -67,3 +67,47 @@ export const afterList = (f: (xs: number[]) => boolean, x: number): number => {
 }
 /** Through a function of its own: the entry stands at `after`. */
 export const through = (f: (c: Counter) => boolean, count: number): number => after(f, count)
+
+// Each gives the function something else in Node.
+export interface Boxed {
+  readonly item: Item
+}
+export const second = (f: (a: string, b: string) => string, a: string, b: string): string => f(a, a)
+export const place = (xs: readonly number[], f: (x: number, i: number) => string): readonly string[] => xs.map((x, i) => f(x, i + 1))
+export const otherField = (f: (item: Item) => string, item: Item): string => f({ name: item.name, size: 7 })
+export const list = (f: (xs: readonly number[]) => string, xs: readonly number[]): string => f([])
+export const order = (f: (xs: readonly number[]) => string, xs: readonly number[]): string => f([...xs].reverse())
+export const shifted = (f: (x: number) => number, x: number): number => f(x + 1)
+export const listed = (xs: readonly number[], f: (x: number) => boolean): readonly number[] => xs.filter((x) => f(x + 1))
+export const optional = (f: (item: Sized) => string, item: Sized): string => f({ size: item.size })
+export const inner = (f: (box: Boxed) => string, box: Boxed): string => f({ item: { name: box.item.name, size: 7 } })
+export const restOf = (f: (...xs: readonly number[]) => string, a: number, b: number): string => f(b, a)
+
+// Node does something else, and the function cannot tell: both sides agree.
+export const zero = (f: (x: number) => string, x: number): string => f(x === 0 ? -x : x)
+export const turned = (f: (item: Item) => string, item: Item): string => f({ size: item.size, name: item.name })
+export const wider = (f: (item: Item) => string, item: Item): string => f({ ...item, more: true } as Item)
+
+// No case can show the difference, and the report says so beside each.
+export const calledTwice = (f: (x: number) => number, x: number): number => {
+  const y = f(x)
+  return y + y
+}
+export const voidGets = (f: (x: number) => void, x: number): number => {
+  f(x + 1)
+  return x
+}
+export const throwing = (f: (x: number) => number, x: number): number => f(x)
+
+/** What a function gives decides what the constructor keeps: the report assumes that it writes nothing, and `value` rests on that too. */
+export class Made {
+  readonly v: number
+  constructor(f: (c: Counter) => number, n: number) {
+    const c: Counter = { count: n }
+    const a = f(c)
+    this.v = a > 0 ? c.count : 0
+  }
+  get value(): number {
+    return this.v
+  }
+}

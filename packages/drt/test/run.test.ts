@@ -374,7 +374,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(report.notRun.map((n) => n.exported)).toEqual(Array(6).fill(true))
     expect([report.verdict, report.totals.exported, report.totals.compared, report.totals.cases]).toEqual(["nothing-compared", 6, 0, 0])
     // ADR-EL-014 as amended by CCR-EL-284: the report states both generator properties it does not have.
-    expect(report.blindSpots.filter((b) => b.startsWith("functions that a caller hands in: a parameter that is a function gets one that answers by a finite table, never throws"))).toHaveLength(1)
+    expect(report.blindSpots.filter((b) => b.startsWith("functions that a caller hands in: a parameter that is a function gets one that gives one of three answers, by all its arguments, never throws"))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object"))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)

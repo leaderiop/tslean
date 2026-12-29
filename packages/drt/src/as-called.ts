@@ -13,8 +13,8 @@ export type CallSituation = "aliases" | "callback" | "callback-reads-more" | "ca
 /** What a report says of a case whose arguments were made so: its input does not show it. */
 export const CALL_SITUATIONS: Readonly<Record<CallSituation, string>> = {
   aliases: "equal objects of the input were one object in Node",
-  callback: "a function was handed in, which answers by the table in the input",
-  "callback-reads-more": "the function that was handed in answered by the first row of its table when it got more arguments than its type shows",
+  callback: "a function was handed in, which gives one of the answers in the input, by its arguments",
+  "callback-reads-more": "the function that was handed in gave another answer when it got more arguments than its type shows",
   "callback-value-for-void": "the function that was handed in gave a number where its type says void",
   "callback-writes": "the function that was handed in wrote the objects that it was given",
   "class-member": "a member of a class was called on its own, a method and a get accessor on an object that the constructor had just made",
@@ -96,9 +96,22 @@ function callbackSituations({ callbacks = [], assumes }: Pick<DrtFunction, "call
   const turn = index % 3
   return [
     ...(handed.length > 0 ? ["callback" as const] : []),
-    ...(turn === 1 && assumes?.reads !== true && handed.some((f) => f.key !== null && f.arity !== null) ? ["callback-reads-more" as const] : []),
+    ...(turn === 1 && assumes?.reads !== true && handed.some((f) => f.takes !== null && f.arity !== null) ? ["callback-reads-more" as const] : []),
     ...(handed.some((f) => f.drops) ? ["callback-value-for-void" as const] : []),
     ...(turn === 2 && assumes?.writes !== true && handed.some((f) => f.writes.length > 0) ? ["callback-writes" as const] : []),
+  ]
+}
+
+/** What no case shows of `fn`, for the reader of its row in the report: the function that is handed in keeps no record that the model has too, so only what comes back from a call is seen. */
+export function notComparedOf({ callbacks = [], assumes, made }: Pick<DrtFunction, "callbacks" | "assumes" | "made">): string[] {
+  const objects = callbacks.some((f) => f.objects)
+  return [
+    ...(made === undefined ? [] : ["a second call on the same object"]),
+    ...(callbacks.length === 0 ? [] : ["how often and in which order it calls a function that it is given", "what it does when a function that it is given throws"]),
+    ...(callbacks.some((f) => f.drops) ? ["what it gives to a function that gives nothing back"] : []),
+    ...(callbacks.some((f) => f.takes?.includes(null)) ? ["an argument that has no codec, of a function that it is given"] : []),
+    ...(!objects ? [] : [assumes?.writes === true ? "a function that it is given and that writes an object that it gets, then or later (a:function-input assumes none)" : "a function that it is given and that writes an object that it gets later, or inside another object, a map or a set"]),
+    ...(assumes?.reads === true ? ["a function that it is given and that reads arguments past those of its type (a:function-input assumes none)"] : []),
   ]
 }
 

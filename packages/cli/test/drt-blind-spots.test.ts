@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { CALL_SITUATIONS, INPUT_SITUATIONS, runDrt } from "@ts-lean/drt"
+import type { CallSituation } from "@ts-lean/drt"
 import { FORM_REFUSALS } from "@ts-lean/tsir"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
@@ -35,6 +36,9 @@ const NOT_RUN: Readonly<Record<string, readonly unknown[]>> = { callbacks: [
   })),
 ] }
 
+/** What the report says beside each function that ran. */
+const rows = new Map<string, readonly string[] | undefined>()
+
 async function found(name: string, assumed = true): Promise<Record<string, { readonly divergences: number; readonly status: readonly string[]; readonly called: readonly string[]; readonly first: readonly string[] }>> {
   const { program } = await recorded(`${REPO}/${DIR}/tsconfig.json`)
   const module = program.modules.find((m) => m.path === `${DIR}/${name}.ts`)!
@@ -50,6 +54,7 @@ async function found(name: string, assumed = true): Promise<Record<string, { rea
     })
     expect(report.notRun).toEqual(NOT_RUN[name] ?? [])
     expect(report.harness).toEqual([])
+    for (const f of report.functions) rows.set(f.key, f.notCompared)
     // Every situation has its line in the totals, also one that no case was in, and the sums are those of the functions.
     expect(Object.keys(report.totals.situations)).toEqual([...Object.keys(CALL_SITUATIONS), ...INPUT_SITUATIONS].sort())
     for (const [situation, { cases, outside }] of Object.entries(report.totals.situations)) {
@@ -99,16 +104,20 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
 
   it("a member of a class that no function of the module uses", { timeout: 900000 }, async () => {
     const seen = await found("members")
-    for (const name of ["Span.isEmpty", "Span.isBelow", "Span.isLess", "Pair.constructor", "Sizes.isLonger"]) {
+    const WRITERS = ["Tally.peek", "Tally.seen", "Tally.of", "Bags.size", "Bags.ownSize"]
+    for (const name of ["Span.isEmpty", "Span.isBelow", "Span.isLess", "Pair.constructor", "Sizes.isLonger", ...WRITERS]) {
       expect(seen[name]!.divergences, name).toBeGreaterThan(0)
       expect(seen[name]!.status, name).toEqual(["confirmed"])
       expect(seen[name]!.called, name).toContain(CALL_SITUATIONS["class-member"])
     }
-    for (const name of ["Span.constructor", "Span.isOrdered", "Span.has", "Span.between", "Span.lowOf", "Sizes.constructor", "Sizes.isAsLong", "Positive.constructor", "Positive.isOne", "Positive.fail", "hidden"]) expect(seen[name], name).toEqual(none)
+    for (const name of ["Span.constructor", "Span.isOrdered", "Span.has", "Span.between", "Span.lowOf", "Sizes.constructor", "Sizes.isAsLong", "Positive.constructor", "Positive.isOne", "Positive.fail", "hidden", "Tally.constructor", "Bags.constructor"]) expect(seen[name], name).toEqual(none)
   })
 
   it("a function that a caller hands in", { timeout: 900000 }, async () => {
-    const DEFECTS = { joined: "callback", mapped: "callback-reads-more", given: "callback-value-for-void" } as const
+    const OTHER_ARGUMENTS = ["second", "place", "otherField", "list", "order", "shifted", "listed", "optional", "inner", "restOf"]
+    const DEFECTS: Readonly<Record<string, CallSituation>> = {
+      joined: "callback", mapped: "callback-reads-more", given: "callback-value-for-void", ...Object.fromEntries(OTHER_ARGUMENTS.map((name) => [name, "callback" as const])),
+    }
     const seen = await found("callbacks")
     for (const [name, situation] of Object.entries(DEFECTS)) {
       expect(seen[name]!.divergences, name).toBeGreaterThan(0)
@@ -117,9 +126,15 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
       expect(seen[name]!.first, name).toContain(CALL_SITUATIONS[situation])
     }
     for (const name of Object.keys(seen).filter((n) => !(n in DEFECTS))) expect(seen[name], name).toEqual(none)
+    // What no case shows stands in the row of the function.
+    const beside = (name: string) => rows.get(`v:${DIR}/callbacks.ts#${name}`)
+    expect(beside("calledTwice")).toContain("how often and in which order it calls a function that it is given")
+    expect(beside("throwing")).toContain("what it does when a function that it is given throws")
+    expect(beside("voidGets")).toContain("what it gives to a function that gives nothing back")
+    expect(beside("after")).toContain("a function that it is given and that writes an object that it gets, then or later (a:function-input assumes none)")
     // These rest on an entry `a:function-input` of their own (`through` on that of `after`): without it the function that writes is a difference. `ofList` hands on a `readonly` list, which no function of that type writes.
     const open = await found("callbacks", false)
-    const written = ["after", "afterList", "named", "sizes", "through"]
+    const written = ["after", "afterList", "named", "sizes", "through", "Made.constructor", "Made.value"]
     for (const name of written) {
       expect(open[name]!.divergences, name).toBeGreaterThan(0)
       expect(open[name]!.status, name).toEqual(["confirmed"])

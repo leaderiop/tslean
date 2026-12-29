@@ -614,11 +614,14 @@ function printSummary(report: DrtReport, notExtracted: number, floorMet: boolean
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
 
-/** What the last line leaves out: the modules in which nothing was compared, for a run that compared something elsewhere, and how many
+/** What the last line leaves out: what no case shows of a function that was compared (`notCompared`), the modules in which nothing was compared, for a run that compared something elsewhere, and how many
  * values and functions the front end refused (`notExtracted`), exported or not: they are in no number of the run. */
 export function comparedLines(report: DrtReport, notExtracted = 0): string[] {
   const none = modulesNotCompared(report)
+  const unseen = new Map<string, string[]>()
+  for (const f of report.functions) for (const what of f.notCompared ?? []) unseen.set(what, [...(unseen.get(what) ?? []), f.key])
   return [
+    ...[...unseen].map(([what, keys]) => `drt: not compared in ${plural(keys.length, "function")}: ${what}: ${keys.join(", ")}`),
     ...(report.totals.compared === 0 || none.length === 0 ? [] : [`drt: nothing was compared with Node in ${plural(none.length, "module")}: ${none.join(", ")}`]),
     ...(notExtracted === 0 ? [] : [`drt: ${plural(notExtracted, "function or constant", "functions or constants")} refused by the front end, never compared and in no number here`]),
   ]

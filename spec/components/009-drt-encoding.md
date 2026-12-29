@@ -385,7 +385,7 @@ call, on the return and on the throw path alike) at the same type.
 
 A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint` or a `Date` member,
 function values, an option whose `none` is `null` (an option whose `none` is `both` has the form `nilable`), an alias-only cycle, a
-refused declaration, `unknown` where no codec reaches it) has no oracle (a parameter that is itself a function has a table, §8.7): its entry answers `{"error": "no oracle
+refused declaration, `unknown` where no codec reaches it) has no oracle (a parameter that is itself a function has answers, §8.7): its entry answers `{"error": "no oracle
 for <id>: <reason>"}`, and the generated dispatch table reports the reason. `unknown` has a
 codec alone, in a list, a tuple, an option, a record and a union, and as the
 value of a map. It has none as an element of a `Set` or a key of a `Map`, where
@@ -637,6 +637,9 @@ as not run with the reason, where the model has no constructor (a derived class,
 one whose constructor is refused), where the constructor or the member writes an
 object that it is given, where the member gives an Effect, and where the two throw
 values of two types.
+Node compares what the object holds before and after the member, to its end: the own keys and their values, and the
+entries of the maps and sets. A change is a `shape` divergence, since the model has no such write. A private
+`#` field cannot be seen, and each case calls one member once on an object of its own.
 
 Node calls a declaration through the module export named by its oracle entry's
 `exportName`: its own name, except for a plain function declared `export default
@@ -1130,7 +1133,7 @@ object at a declared plain record type … in the result or the thrown value is 
 stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the
 arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node
 made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11; and "a function or a port
-operation that answers two equal calls differently", since a function that is handed in answers by a table and a
+operation that answers two equal calls differently", since a function that is handed in answers by its arguments and a
 port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91; and "a value at a place of type void", §8.3, T-P6-262); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
@@ -1419,26 +1422,32 @@ failure, §8.1):
   not safe, or a key that holds `undefined`. Most fractions are outside the
   model; the counts show it.
 - **Functions that a caller hands in (T-P6-610).** A function value has no form (§7.3). For
-  a parameter that is a function, or a function or `undefined`, the request holds a table,
-  which is an ordinary value: `[rows, other]`, a row being `[part, answer]`. The part is the
-  first argument of the function that is a number, a string or a boolean, or the first such
-  required field of an argument that is a record. Both sides call the declaration with the
-  function that the table describes: the first row whose part is `===` to that of the call
-  answers, or else `other`. Lean compares with the model's own `===`
-  (`TsLean.Oracle.callback`), so two fractions are outside the model there too. A function
-  with no such argument has one answer. The table is drawn, shrunk and replayed as every other
-  argument, and a divergence shows it.
+  a parameter that is a function, or a function or `undefined`, the request holds three answers,
+  which are an ordinary value (a tuple). Both sides call the declaration with a function that gives one of them.
+  Which one, a number says that stands for all arguments of the call: each is encoded at its
+  declared type (§1), a rest list as one list, and FNV-1a over 32 bits reads the encodings one after the
+  other (`digest` in `packages/drt/src/handed.ts`, `TsLean.Oracle.digest`; one list of numbers in
+  `lean/TsLean/Tests/Oracle.lean` holds both). So a call with another argument, another place in a list, another
+  order or another field gets another answer in two of three cases, where the answers differ. What the model holds as one
+  has one number: two fractions, the two zeros, and a field that is absent and one that holds
+  `undefined`. The order of the keys of a record and what it holds beyond its type have no part in it.
+  An argument with no form, such as a `bigint`, is left out; a function with no other argument has one
+  answer. An argument that Node gives and that is not of its type is a `shape` divergence. The answers are drawn, shrunk and
+  replayed as every other argument, and a divergence shows them and the first calls that Node made.
   In Node the function also does what its type allows and the model does not have. Each has its
   line in `situations`:
   - it gives a number where its type says `void` (`callback-value-for-void`);
-  - in one of three cases it answers by the first row when it gets more arguments than its type
+  - in one of three cases it gives another answer when it gets more arguments than its type
     shows (`callback-reads-more`);
-  - in one of three cases it writes the objects that it is given, a list that is not `readonly` or a
-    number field of a record (`callback-writes`).
+  - in one of three cases it writes the objects that it is given, a list that is not `readonly` or the
+    number, string and boolean fields of a record (`callback-writes`).
 
   The last two are left out where an entry `a:function-input.<name>.<n>` (EL-COMP-013 §3) of
-  the declaration, or of one that it reaches, assumes that the function does not do it. A function
-  that throws is not drawn. A function inside a record, a list or another value, one that an Effect
+  the declaration, of the constructor that makes its object, or of one that either reaches, assumes that the function does not do it.
+  Some differences no case can show, since only what comes back from a call is seen: how often and in which order the function is
+  called, what one that gives `void` is given, and that it throws, or keeps an object and writes it later. The row
+  of each such declaration names them (`notCompared` of its report), and a line before the number of compared functions
+  names the declarations. A function inside a record, a list or another value, one that an Effect
   function takes, and one in an answer have no table: such a declaration is listed under `notRun` with the form's
   refusal. This and what is not shared are blind spots of every report (§8.6; ADR-EL-014,
   amended by CCR-EL-284, CCR-EL-613 and CCR-EL-610).

@@ -197,4 +197,37 @@ example : ¬ ∀ a b : JsVoid, a = b := fun h => nomatch congrArg JsVoid.token (
 #guard (TslValue.toJson (encTagged "kind" "B" (.recV []))).compress == "{\"rec\":[[\"kind\",\"B\"]]}"
 #guard (TslValue.toJson (encTaggedWith "success" (.bool true) (.recV [("n", .int 1)]))).compress == "{\"rec\":[[\"success\",true],[\"n\",{\"int\":\"1\"}]]}"
 
+/-! ## The answer of a function that is handed in (T-P6-610) -/
+
+/-- Values and their numbers. `packages/drt/test/handed.test.ts` reads this list and holds the numbers of Node to it. -/
+def digests : List (String × UInt32) := [
+  ("{\"int\":\"0\"}", 30176069),
+  ("{\"negZero\":true}", 30176069),
+  ("{\"int\":\"-9007199254740993\"}", 1250624214),
+  ("{\"frac\":\"0.5\"}", 118251589),
+  ("\"NaN\"", 101473970),
+  ("\"+Inf\"", 17585875),
+  ("\"-Inf\"", 808256),
+  ("true", 51141113),
+  ("false", 34363494),
+  ("{\"undef\":true}", 218917303),
+  ("{\"null\":true}", 202139684),
+  ("\"\"", 2374983655),
+  ("\"ab\"", 1745475986),
+  ("{\"utf16\":[55296]}", 2582672956),
+  ("{\"utf16\":[78,97,78]}", 2573495147),
+  ("{\"arr\":[]}", 1737287038),
+  ("{\"arr\":[{\"int\":\"1\"},{\"int\":\"2\"}]}", 869631543),
+  ("{\"arr\":[{\"int\":\"2\"},{\"int\":\"1\"}]}", 3625572001),
+  ("{\"rec\":[[\"a\",{\"int\":\"1\"}],[\"b\",{\"undef\":true}]]}", 203462161),
+  ("{\"rec\":[[\"a\",{\"int\":\"1\"}]]}", 203462161),
+  ("{\"rec\":[[{\"utf16\":[55296]},{\"int\":\"1\"}]]}", 2309587416),
+  ("{\"map\":[[\"k\",{\"int\":\"1\"}],[{\"int\":\"2\"},true]]}", 369702767),
+  ("{\"set\":[\"k\",{\"int\":\"2\"}]}", 1493132379),
+  ("{\"variant\":[\"A\",{\"rec\":[[\"n\",{\"int\":\"1\"}]]}]}", 2758235429)]
+
+#guard digests.all fun (json, number) => (TslValue.fromJsonString json).map (digest 2166136261) == some number
+#guard callback ("a", "b", "c") [] == "b"
+#guard ([.int 0, .int 1, .int 2, .int 3].map fun n => callback (0, 1, 2) [encNum n, encBool true]) == [1, 1, 0, 2]
+
 end TsLean.Tests.Oracle

@@ -62,10 +62,10 @@ export interface OracleEntry {
    * list. `member`: the declaration it calls, which has an entry of its own under that key. */
   readonly made?: { readonly member: string; readonly args: number; readonly rest?: true }
   /** The types of the arguments that a request holds (empty for a constant): the parameter types, but for a function the type of
-   * its table ({@link callbacks}). */
+   * its answers ({@link callbacks}). */
   readonly params: readonly TsirType[]
-  /** The parameters that are functions (T-P6-610). A function has no form, so a request holds a finite table, and both sides call
-   * the function that the table describes. */
+  /** The parameters that are functions (T-P6-610). A function has no form, so a request holds its answers, and both sides call
+   * the function that gives them. */
   readonly callbacks?: readonly OracleCallback[]
   readonly result: TsirType
   /** The thrown type the oracle encodes a `{"throw"}` with: the declared
@@ -96,21 +96,23 @@ export interface OracleEntry {
   readonly readsClock?: true
 }
 
-/** A parameter that is a function, and how its table is read (T-P6-610). */
+/** A parameter that is a function, and how its answers are read (T-P6-610). */
 export interface OracleCallback {
   readonly param: number
   /** How many arguments its type shows; `null` for a rest list. */
   readonly arity: number | null
-  /** The part of the arguments that decides the answer: an argument that is a number, a string or a boolean, or such a field of one that is
-   * a record. The argument of the request is then `[rows, other]`, a row being `[part, answer]`; the first row whose part is `===` answers.
-   * `null`: no argument has such a part, and the argument of the request is the one answer. */
-  readonly key: { readonly arg: number; readonly field?: string } | null
+  /** The types of the arguments, `null` for one with no codec, which decides nothing. The argument of the request is then three answers, and
+   * one number of these arguments picks one (`TsLean.Oracle.callback`). `null`: there is no argument to go by, or no answer that the model
+   * sees, and the argument of the request is the one answer. */
+  readonly takes: readonly (TsirType | null)[] | null
   /** The type gives no value (`void`): the number that the request holds is what the function gives in Node all the same. */
   readonly drops: boolean
   /** The parameter may be `undefined`. */
   readonly optional: boolean
-  /** What the function can write of the objects it is given: a list that is not `readonly`, or a field of a record that is a number (the
-   * TSIR does not say that a field is `readonly`). */
+  /** It is given an object, which it could keep and write. */
+  readonly objects: boolean
+  /** What the function can write of the objects it is given: a list that is not `readonly`, or a field of a record that is a number, a string or
+   * a boolean (the TSIR does not say that a field is `readonly`). */
   readonly writes: readonly { readonly arg: number; readonly field?: string }[]
 }
 
@@ -383,12 +385,9 @@ interface Input {
   readonly callback?: Omit<OracleCallback, "param">
 }
 
-/** The `===` of a type that a row of a table can hold. */
-const PART_EQUALS: Readonly<Record<string, string>> = {
-  num: "TsLean.JsNum.strictEq",
-  str: "(fun a b => pure (TsLean.JsString.strictEq a b))",
-  bool: "(fun a b => pure (a == b))",
-}
+/** The fields that a function that is handed in writes. */
+const WRITTEN: ReadonlySet<string> = new Set(["num", "str", "bool"])
+const NO_OBJECT: ReadonlySet<string> = new Set([...WRITTEN, "lit", "enum", "bigint", "undef", "void", "null"])
 
 /** What a request holds for a parameter of type `type`. */
 function inputOf(type: TsirType, ctx: OracleCtx): Input {
@@ -402,24 +401,34 @@ function inputOf(type: TsirType, ctx: OracleCtx): Input {
   const fn = optional ? resolved(own.some) : own
   if (fn.k !== "fn") return { type, term: (x) => x }
   const params = fn.params.map((p) => resolved(p))
-  const parts = params.flatMap((p, arg): { readonly arg: number; readonly field?: string; readonly type: TsirType }[] => p.k in PART_EQUALS ? [{ arg, type: p as TsirType }] : p.k !== "record" ? []
-    : p.fields.flatMap((f) => !f.optional && f.type.k in PART_EQUALS ? [{ arg, field: f.name, type: f.type }] : []))
+  const codecs = fn.params.map((p) => {
+    try {
+      return codecOf(p, ctx)
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error
+      return null
+    }
+  })
   const drops = resolved(fn.result).k === "void"
-  const part = drops ? undefined : parts[0]
+  const goesBy = !drops && codecs.some((c) => c !== null)
   const answer: TsirType = drops ? { k: "num" } : fn.result
-  const held: TsirType = part === undefined ? answer
-    : { k: "tuple", elems: [{ k: "array", elem: { k: "tuple", elems: [part.type, answer], readonly: true }, readonly: true }, answer], readonly: true }
+  const held: TsirType = goesBy ? { k: "tuple", elems: [answer, answer, answer], readonly: true } : answer
   const ys = params.length === 0 ? ["(_ : Unit)"] : params.map((_, i) => `y${i}`)
-  const answered = (x: string): string => drops ? `pure (TsLean.JsVoid.of ${x})` : part === undefined ? `pure ${x}`
-    : `${O}.callback ${PART_EQUALS[part.type.k]} ${x} y${part.arg}${part.field === undefined ? "" : `.${projName(part.field)}`}`
+  const answered = (x: string): string => drops ? `pure (TsLean.JsVoid.of ${x})` : !goesBy ? `pure ${x}`
+    : `pure (${O}.callback ${x} [${codecs.flatMap((c, i) => (c === null ? [] : [`${c.enc} y${i}`])).join(", ")}])`
   return {
     type: optional ? { k: "option", some: held, none: "undef" } : held,
-    term: (x) => (optional ? `(${x}.map (fun table ${ys.join(" ")} => ${answered("table")}))` : `(fun ${ys.join(" ")} => ${answered(x)})`),
+    term: (x) => (optional ? `(${x}.map (fun answers ${ys.join(" ")} => ${answered("answers")}))` : `(fun ${ys.join(" ")} => ${answered(x)})`),
     callback: {
       arity: fn.rest === true ? null : params.length, drops, optional,
-      key: part === undefined ? null : { arg: part.arg, ...(part.field === undefined ? {} : { field: part.field }) },
+      takes: goesBy ? fn.params.map((p, i) => (codecs[i] === null ? null : p)) : null,
+      // A rest list is the function's own: only its members are given.
+      objects: params.some((p, i) => {
+        const type = p.k === "option" ? resolved(p.some) : fn.rest === true && i === params.length - 1 && p.k === "array" ? resolved(p.elem) : p
+        return !NO_OBJECT.has(type.k)
+      }),
       writes: params.flatMap((p, arg) => p.k === "array" ? (p.readonly ? [] : [{ arg }]) : p.k !== "record" ? []
-        : p.fields.filter((f) => f.type.k === "num").slice(0, 1).map((f) => ({ arg, field: f.name }))),
+        : p.fields.filter((f) => WRITTEN.has(f.type.k)).map((f) => ({ arg, field: f.name }))),
     },
   }
 }

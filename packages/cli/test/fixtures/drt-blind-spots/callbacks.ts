@@ -68,3 +68,66 @@ export const afterList = (f: (xs: number[]) => boolean, x: number): number => {
 }
 /** Through a function of its own: the entry stands at `after`. */
 export const through = (f: (c: Counter) => boolean, count: number): number => after(f, count)
+
+// Each gives the function something else in Node.
+export interface Boxed {
+  readonly item: Item
+}
+/** The second argument. */
+export const second = (f: (a: string, b: string) => string, a: string, b: string): string => f(a, b)
+/** The place in a list. */
+export const place = (xs: readonly number[], f: (x: number, i: number) => string): readonly string[] => xs.map((x, i) => f(x, i))
+/** The second field. */
+export const otherField = (f: (item: Item) => string, item: Item): string => f(item)
+/** The contents of a list. */
+export const list = (f: (xs: readonly number[]) => string, xs: readonly number[]): string => f(xs)
+/** The order of a list. */
+export const order = (f: (xs: readonly number[]) => string, xs: readonly number[]): string => f(xs)
+/** A number beside the right one. */
+export const shifted = (f: (x: number) => number, x: number): number => f(x)
+/** The same in a list, where the answer is a boolean. */
+export const listed = (xs: readonly number[], f: (x: number) => boolean): readonly number[] => xs.filter((x) => f(x))
+/** A field that may be absent is lost. */
+export const optional = (f: (item: Sized) => string, item: Sized): string => f(item)
+/** A field of an inner record. */
+export const inner = (f: (box: Boxed) => string, box: Boxed): string => f(box)
+/** The arguments of a function that takes any number of them. */
+export const restOf = (f: (...xs: readonly number[]) => string, a: number, b: number): string => f(a, b)
+
+// Node does something else, and the function cannot tell: both sides agree.
+/** The sign of zero, which the model has not. */
+export const zero = (f: (x: number) => string, x: number): string => f(x)
+/** The order of the keys, which the model has not. */
+export const turned = (f: (item: Item) => string, item: Item): string => f(item)
+/** A property more than the type shows. */
+export const wider = (f: (item: Item) => string, item: Item): string => f(item)
+
+// No case can show the difference, and the report says so beside each.
+/** How often the function is called. */
+export const calledTwice = (f: (x: number) => number, x: number): number => f(x) + f(x)
+/** What a function that gives nothing gets. */
+export const voidGets = (f: (x: number) => void, x: number): number => {
+  f(x)
+  return x
+}
+/** A function that throws. */
+export const throwing = (f: (x: number) => number, x: number): number => {
+  try {
+    return f(x)
+  } catch {
+    return 0
+  }
+}
+
+/** What a function gives decides what the constructor keeps: the report assumes that it writes nothing, and `value` rests on that too. */
+export class Made {
+  readonly v: number
+  constructor(f: (c: Counter) => number, n: number) {
+    const c: Counter = { count: n }
+    const a = f(c)
+    this.v = a > 0 ? c.count : 0
+  }
+  get value(): number {
+    return this.v
+  }
+}

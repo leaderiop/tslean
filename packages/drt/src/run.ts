@@ -5,13 +5,14 @@ import * as fc from "fast-check"
 import { STACK_LIMIT, TslValueError, fromJson, isStackLimit, jsonText, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary, DEFAULT_MAX_DEPTH, DEPTH_LIMIT, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
-import { CALL_SITUATIONS, INPUT_SITUATIONS, calledWith, inputSituations } from "./as-called.ts"
+import { CALL_SITUATIONS, INPUT_SITUATIONS, calledWith, inputSituations, notComparedOf } from "./as-called.ts"
 import type { CallSituation, InputSituation } from "./as-called.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
+import { declsOf } from "./handed.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
-import type { Erased, MadeObject, TsCall, TsCallback, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
+import type { Erased, MadeObject, TsCall, TsCallback, TsFault, TsOutcome, TsRunner, TsRunnerOptions } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
 import { CONFIRMED_ENDLESS, CaseBudget, judgeCase, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
@@ -782,6 +783,8 @@ export const erasedText = (e: Erased): string => {
     case "accessor": return `${e.path}: an accessor property`
     case "symbol-keys": return `${e.path}: symbol-keyed properties`
     case "hole": return `${e.path}: an array hole`
+    case "written": return `${e.path}: the member wrote the object that it was called on, at ${e.detail}; the model has no such write`
+    case "misfit": return `${e.path}: the function that was handed in got an argument that is not of its type (${e.detail})`
   }
 }
 
@@ -939,7 +942,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     ...outcome.erased.filter((e) => !instances.includes(e) && !insideDropped(e.path, dropped)).map(erasedText),
     ...bigints.filter((text) => !insideDropped(text.slice(0, text.lastIndexOf(": ")), dropped)),
   ]
-  const seen = { post, violations: [...facts, ...violations], ...(dropped.length === 0 ? {} : { dropped }) }
+  const seen = { post, violations: [...facts, ...violations], ...(dropped.length === 0 ? {} : { dropped }), ...(outcome.got === undefined ? {} : { got: outcome.got }) }
   if (error !== null) return { k: "error", error, ...seen }
   return { k: thrown ? "throw" : "ok", value, ...seen }
 }
@@ -994,6 +997,8 @@ export interface FunctionReport {
   readonly shallowerReplies?: readonly { readonly of: string; readonly depth: number }[]
   /** How many cases were in each situation, and how many of them are in {@link outside} and compare nothing (T-P6-313). Absent: none. */
   readonly situations?: Readonly<Record<string, SituationCount>>
+  /** What no case of this function shows ({@link notComparedOf}, T-P6-610). Absent: nothing beyond the blind spots of the run. */
+  readonly notCompared?: readonly string[]
 }
 
 /** The cases in a situation that a defect may need (T-P6-313): when all of them are outside the model, the situation is a blind spot. */
@@ -1129,13 +1134,13 @@ export const BLIND_SPOTS: readonly string[] = [
   `deep values: a generated value has at most ${DEPTH_LIMIT} levels, and behind ${DEFAULT_MAX_DEPTH} references to a declaration only the smallest value of the declaration stands, so a type that holds itself has far fewer: a defect that needs a deeper value is not found; a declaration whose smallest input has more than ${DEPTH_LIMIT} is not run, and a type that would have more is drawn less deep, with a warning; a parameter drawn from its Effect schema is as deep as Effect draws it (EL-COMP-009 §8.7)`,
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
-  "class members: a method and a get accessor run on an object that the constructor of the class has just made (T-P6-610); none runs where the model has no constructor (a derived class), where the class is not exported, or where the member writes the object: a defect there shows only through a module function that uses the class",
+  "class members: a method and a get accessor run on an object that the constructor of the class has just made (T-P6-610); none runs where the model has no constructor (a derived class), where the class is not exported, or where the member writes the object; each case makes an object of its own and calls one member once, and a write to a private #field of it is not seen: a defect there shows only through a module function that uses the class",
   "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
   "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
   "what the copy from the worker leaves out of a result: a missing prototype (the copy has Object.prototype), a named property of an array and a property that is not enumerable (EL-COMP-009 §4, T-P6-421)",
   "argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object, and the report counts those cases (aliases). Not shared: an argument the declaration writes, which its caller owes unshared (R-UniqueParam), and what a port stub answers (EL-COMP-009 §8.7, ADR-EL-014)",
-  "functions that a caller hands in: a parameter that is a function gets one that answers by a finite table, never throws, and writes an object that it is given or reads further arguments only where no entry a:function-input assumes that it does not; a function inside a record, a list or another value is not drawn, and the declaration is listed under notRun (EL-COMP-009 §8.7)",
-  "a function or a port operation that answers two equal calls differently: no case holds one (a function that is handed in answers by a table, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
+  "functions that a caller hands in: a parameter that is a function gets one that gives one of three answers, by all its arguments, never throws, and writes an object that it is given or reads further arguments only where no entry a:function-input assumes that it does not; what no case shows of a declaration stands beside it (notCompared); a function inside a record, a list or another value is not drawn, and the declaration is listed under notRun (EL-COMP-009 §8.7)",
+  "a function or a port operation that answers two equal calls differently: no case holds one (a function that is handed in answers by its arguments, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
   "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
 ]
 
@@ -1166,11 +1171,17 @@ interface Lane {
   readonly ledgers: Map<string, CallLedger>
 }
 
+/** What the worker of a module needs for the functions that its declarations take (T-P6-610). */
+export function handedIn(functions: readonly DrtFunction[], codec: ValueCodec): Pick<TsRunnerOptions, "handed"> {
+  const types = functions.flatMap((f) => f.callbacks ?? []).flatMap((c) => c.takes ?? [])
+  return types.length === 0 ? {} : { handed: declsOf(types.filter((t) => t !== null), codec) }
+}
+
 const laneWorker = (lane: Lane, fn: DrtFunction, opts: DrtOptions, isolateModules: ReadonlySet<string>): TsRunner => {
   let w = lane.workers.get(fn.module)
   if (w === undefined) {
     const observeClock = opts.functions.some((f) => f.module === fn.module && f.readsClock === true)
-    w = openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module", observeClock, ...patienceOf(opts) })
+    w = openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module", observeClock, ...handedIn(opts.functions.filter((f) => f.module === fn.module), opts.codec), ...patienceOf(opts) })
     lane.workers.set(fn.module, w)
   }
   return w
@@ -1490,6 +1501,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
       const depth = isNever(type) ? undefined : shallowerDepth(type, opts.codec)
       return depth === undefined ? [] : [{ of: `${port.key}.${name}`, depth }]
     }))
+  const notCompared = notComparedOf(fn)
   const report: FunctionReport = {
     key: fn.key,
     seed,
@@ -1507,6 +1519,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     ...(shallower.length === 0 ? {} : { shallower }),
     ...(shallowerReplies.length === 0 ? {} : { shallowerReplies }),
     ...(situations.size === 0 ? {} : { situations: sortedRecord(situations) }),
+    ...(notCompared.length === 0 ? {} : { notCompared }),
   }
   return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults }
 }
@@ -1521,14 +1534,17 @@ export function syncProbe(key: string, start: number): { readonly request: strin
   }
 }
 
+/** What the functions that were handed in got: a case does not show why they gave their answers. */
+const gotText = (got: readonly string[] | undefined): string => (got === undefined ? "" : ` (it called ${got.map((call) => reportedText(call)).join(", ")})`)
+
 /** ` post [..]` for a capture that has a post-state; nothing for a forward declaration (the text is unchanged). */
 const postText = (post: readonly TslValue[]): string => (post.length === 0 ? "" : ` post ${JSON.stringify(post.map((v) => reportedJson(v)))}`)
 
 export const describeNode = (n: NodeCapture): string => {
   switch (n.k) {
-    case "ok": return `ok ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
-    case "throw": return `throw ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
-    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(reportedText(n.error.message))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "ok": return `ok ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
+    case "throw": return `throw ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
+    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(reportedText(n.error.message))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
     case "stack": return "RangeError: call stack exhausted"
     case "clock": return "(the run read the host clock: not compared)"
     case "timeout": return `timeout after ${n.ms} ms`

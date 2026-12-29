@@ -469,12 +469,42 @@ def onMade {ε α : Type} (encErr : ε → TslValue) (reachesExternal : Bool)
   | some (.error (.model m)) => .fail (modelErrorName m)
   | none => .bottom (if reachesExternal then "external" else "divergence")
 
-/-- What a drawn function answers (T-P6-610): a request holds a finite table from one part `x` of the arguments to answers, and
-one answer for every other. `eq` is the `===` of the type of that part, as Node compares them. -/
-def callback {ε κ ρ : Type} (eq : κ → κ → JsResult ε Bool) (table : List (κ × ρ) × ρ) (x : κ) : JsResult ε ρ := do
-  for (key, answer) in table.1 do
-    if ← eq x key then return answer
-  return table.2
+/-- One step of the digest (FNV-1a over 32 bits). -/
+def mix (h n : UInt32) : UInt32 := (h ^^^ n) * 16777619
+
+def textDigest (h : UInt32) (text : JsString) : UInt32 :=
+  text.units.foldl (fun h unit => mix h unit.toUInt32) (mix h text.units.size.toUInt32)
+
+/-- The number of `v` after what gave `h` (T-P6-610): the same arithmetic as `digest` of `packages/drt/src/handed.ts`. It keeps apart
+what the model does: not two fractions, the zeros, or a field that is absent and one that holds `undefined`. -/
+partial def digest (h : UInt32) : TslValue → UInt32
+  | .int digits => textDigest (mix h 1) (JsString.ofString (toString digits))
+  | .negZero => textDigest (mix h 1) (JsString.ofString "0")
+  | .frac => mix h 2
+  | .nan => mix h 3
+  | .posInf => mix h 4
+  | .negInf => mix h 5
+  | .bool value => mix h (if value then 6 else 7)
+  | .undef => mix h 8
+  | .null => mix h 9
+  | .str value => textDigest (mix h 10) value
+  | .arr items => items.foldl digest (mix (mix h 11) items.length.toUInt32)
+  | .recV fields => digest h (.dictV (fields.map fun (name, value) => (JsString.ofString name, value)))
+  | .dictV entries =>
+    let there := entries.filter fun | (_, .undef) => false | _ => true
+    there.foldl (fun h (name, value) => digest (textDigest h name) value) (mix (mix h 12) there.length.toUInt32)
+  | .mapV entries => entries.foldl (fun h (key, value) => digest (digest h (TslValue.keyToValue key)) value) (mix (mix h 13) entries.length.toUInt32)
+  | .setV values => values.foldl (fun h value => digest h (TslValue.keyToValue value)) (mix (mix h 14) values.length.toUInt32)
+  | .variant tag value => digest (textDigest (mix h 15) (JsString.ofString tag)) value
+  | .ref _ => mix h 16
+
+/-- What a drawn function answers (T-P6-610): a request holds three answers, and one number of all the arguments picks one, so a call
+with another argument gets another answer in two of three cases. -/
+def callback {ρ : Type} (answers : ρ × ρ × ρ) (args : List TslValue) : ρ :=
+  match args.foldl digest 2166136261 % 3 with
+  | 0 => answers.1
+  | 1 => answers.2.1
+  | _ => answers.2.2
 
 /-- A decode failure as an outcome: malformed input is a request error;
 input outside the model is a model failure tagged `input:`. -/

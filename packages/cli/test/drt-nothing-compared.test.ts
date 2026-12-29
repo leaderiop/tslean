@@ -125,6 +125,11 @@ describe("the verdict of a run says how much it compared", () => {
     expect(comparedLines(report([], [refused(B)]))).toEqual([])
   })
 
+  it("what no case shows of a compared function is said once, with every function that it concerns (T-P6-610)", () => {
+    const C = "v:a.ts#c"
+    expect(comparedLines(report([ran(A, { notCompared: ["x", "y"] }), ran(C, { notCompared: ["x"] })], []))).toEqual([`drt: not compared in 2 functions: x: ${A}, ${C}`, `drt: not compared in 1 function: y: ${A}`])
+  })
+
   it("what the front end refused is in no number, and a line says how many", () => {
     expect(comparedLines(report([], []), 1)).toEqual(["drt: 1 function or constant refused by the front end, never compared and in no number here"])
     expect(comparedLines(report([ran(A)], [refused(B)]), 3)).toEqual(["drt: nothing was compared with Node in 1 module: b.ts", "drt: 3 functions or constants refused by the front end, never compared and in no number here"])

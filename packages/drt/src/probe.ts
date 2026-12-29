@@ -3,7 +3,7 @@ import { calledWith } from "./as-called.ts"
 import { openTsRunner } from "./tsrunner.ts"
 import type { TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import type { LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
-import { OracleProcess, captureNode, classifyCase, makeCase, nodeCall, signatureOf } from "./run.ts"
+import { OracleProcess, captureNode, classifyCase, handedIn, makeCase, nodeCall, signatureOf } from "./run.ts"
 import type { DrtCase, DrtFunction, OracleCommand } from "./run.ts"
 
 /* T-RUN-03 (D-06 Decision 6, EL-COMP-009 §7): the differential probe, the one
@@ -93,7 +93,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     const key = `${observeClock ? "clock" : "plain"}:${fn.modulePath}`
     let runner = runners.get(key)
     if (runner === undefined) {
-      runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation, observeClock, ...patienceOf(env) })
+      runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation, observeClock, ...handedIn([fn], env.codec), ...patienceOf(env) })
       runners.set(key, runner)
     }
     return runner

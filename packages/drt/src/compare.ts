@@ -95,12 +95,12 @@ export interface JsErrorInfo {
  * effect summary declares mutated, encoded at that parameter's type, in parameter order (empty when none is). */
 /** `dropped`: the paths of the `void` places that held a value, which the model has none for (T-P6-262); absent: none. */
 export type NodeCapture =
-  | { readonly k: "ok"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[] }
-  | { readonly k: "throw"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[] }
+  | { readonly k: "ok"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[]; readonly got?: readonly string[] }
+  | { readonly k: "throw"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[]; readonly got?: readonly string[] }
   /** A thrown JavaScript `Error`. `post` and `violations` are captured exactly as on the `throw` path (a throw preserves
    * a partial mutation, ADR-EL-012), so an Error throw that agrees with the model is still held to its post-state and
    * to the Node-side observations the model has no counterpart for (T-P6-43). */
-  | { readonly k: "error"; readonly error: JsErrorInfo; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[] }
+  | { readonly k: "error"; readonly error: JsErrorInfo; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[]; readonly got?: readonly string[] }
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
    * exceeded`), in the program or where Node passes a deep value between two threads (T-P6-598): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }

@@ -23,6 +23,8 @@ const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = 
   accessor: () => "an accessor property",
   "symbol-keys": () => "symbol keys",
   hole: () => "an array hole",
+  written: (fact) => `a write of the object of the member at ${fact.detail}`,
+  misfit: (fact) => `a call of a function with a value that is not of its type (${fact.detail})`,
 }
 
 /** The reason a value carrying erased facts is outside the model: replay

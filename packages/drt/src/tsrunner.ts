@@ -2,6 +2,7 @@ import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { isStackLimit } from "@ts-lean/tsir"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { JsErrorInfo } from "./compare.ts"
 import { holdCompileCache, releaseCompileCache } from "./compile-cache.ts"
@@ -73,14 +74,15 @@ export interface MadeObject {
   readonly rest?: true
 }
 
-/** A parameter that is a function (T-P6-610): the argument is the table that the oracle reads too (`OracleCallback` of `@ts-lean/translate`), and
- * the worker calls the export with the function that it describes. The reply has the table. */
+/** A parameter that is a function (T-P6-610): the argument is the answers that the oracle reads too (`OracleCallback` of `@ts-lean/translate`), and
+ * the worker calls the export with a function that gives them. The reply has the answers. */
 export interface TsCallback {
   readonly param: number
   readonly arity: number | null
-  readonly key: { readonly arg: number; readonly field?: string } | null
+  readonly takes: readonly (TsirType | null)[] | null
   readonly drops: boolean
   readonly optional: boolean
+  readonly objects: boolean
   readonly writes: readonly { readonly arg: number; readonly field?: string }[]
 }
 
@@ -114,7 +116,9 @@ export interface TsCall {
  * `instance`. */
 export interface Erased {
   readonly path: string
-  readonly what: "instance" | "accessor" | "symbol-keys" | "hole"
+  /** `written`: a member of a class changed the object that it was called on (T-P6-610), at `detail`; the front end found no such write. `misfit`: a
+   * function that was handed in got an argument that is not of its type, and `detail` says which. */
+  readonly what: "instance" | "accessor" | "symbol-keys" | "hole" | "written" | "misfit"
   readonly detail?: string
 }
 
@@ -128,9 +132,10 @@ interface ClockFact {
 }
 
 export type TsOutcome =
-  /** `dropped`: the call gave a value where its type says `void` (`TsCall.drops`); `value` is `undefined`. */
-  | ({ readonly k: "returned"; readonly dropped?: true; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
-  | ({ readonly k: "threw"; readonly thrown: Thrown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
+  /** `got`: the first calls of a function that was handed in, with the arguments (T-P6-610).
+   * `dropped`: the call gave a value where its type says `void` (`TsCall.drops`); `value` is `undefined`. */
+  | ({ readonly k: "returned"; readonly got?: readonly string[]; readonly dropped?: true; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
+  | ({ readonly k: "threw"; readonly got?: readonly string[]; readonly thrown: Thrown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
   /** The engine's own call-stack limit: not ECMAScript semantics. */
   | ({ readonly k: "stack" } & ClockFact)
   | { readonly k: "timeout"; readonly ms: number }
@@ -153,6 +158,8 @@ export interface TsRunnerOptions {
    * `Date.now()`, and a call's outcome says whether it made one (`clockRead`). `Date` keeps its behaviour and its
    * identity for the module (`instanceof`, `d.constructor === Date`, subclasses). Absent: `Date` is the engine's own. */
   readonly observeClock?: boolean
+  /** The declarations that the arguments of the functions that are handed in mention ({@link declsOf}, T-P6-610). Absent: no call hands one in. */
+  readonly handed?: readonly TsirTypeDecl[]
 }
 
 /** A fault the user's module raised that belongs to no call: an unhandled rejection or an uncaught exception
@@ -530,25 +537,71 @@ const protoOf = Object.getPrototypeOf
 const hasOwn = Object.hasOwn
 const describeOwn = Object.getOwnPropertyDescriptor
 const noObject = Object.prototype
-// The function that a table describes. What it writes, it writes after it has read its arguments.
-const functionOf = ({ arity, key, drops, optional, writes }, table, also) => optional && table === undefined ? undefined : (...given) => {
-  const part = key === null ? undefined : key.field === undefined ? given[key.arg] : given[key.arg][key.field]
-  const row = key === null ? undefined : also === "read-more" && arity !== null && given.length > arity ? table[0][0] : table[0].find((r) => r[0] === part)
+// The number of the answer of a function that is handed in, by its arguments (handed.ts). It is loaded before the module.
+let handedOver
+const SHOWN_CALLS = 4
+const other = { number: (x) => x + 1, string: (x) => x + "!", boolean: (x) => !x }
+// The function that gives these answers. What it writes, it writes after it has read its arguments.
+const functionOf = ({ param, arity, takes, optional, writes }, answers, also, got, misfits) => optional && answers === undefined ? undefined : (...given) => {
+  let answer = answers
+  if (takes !== null) {
+    const call = handedOver(takes, arity === null, given)
+    const turn = also === "read-more" && arity !== null && given.length > arity ? 1 : 0
+    answer = answers[(call.answer + turn) % answers.length]
+    if (got.length < SHOWN_CALLS) got.push("$arg" + param + "(" + call.shown + ")")
+    for (const detail of call.misfits) if (misfits.length < MAX_FACTS) misfits.push({ path: "$arg" + param, what: "misfit", detail })
+  }
   if (also === "write") for (const { arg, field } of writes) {
     if (field === undefined) given[arg].length = 0
-    else given[arg][field] += 1
+    else if (given[arg][field] !== undefined) given[arg][field] = other[typeof given[arg][field]](given[arg][field])
   }
-  return key === null ? table : row === undefined ? table[1] : row[1]
+  return answer
 }
-const argumentsOf = (call) => {
+// What an object holds, to its end: how much, its own keys and their values, and the entries of a map or a set, then the same of each object among
+// them. Nothing of the object is called. Undefined for one that is too large.
+const { ownKeys } = Reflect
+const entriesOf = Map.prototype.forEach
+const membersOf = Set.prototype.forEach
+const timeOf = Date.prototype.getTime
+const pictureOf = (root) => {
+  const met = new Set([root])
+  const picture = []
+  const say = (path, value) => {
+    if (value !== null && typeof value === "object" && !met.has(value)) { met.add(value); left.push([path, value]) }
+    picture.push([path, value])
+  }
+  const left = [["", root]]
+  for (let next = left.pop(); next !== undefined; next = left.pop()) {
+    const [path, object] = next
+    if (picture.length > MAX_NODES) return undefined
+    const size = [path + "<size>", 0]
+    const first = picture.push(size)
+    for (const key of ownKeys(object)) {
+      const own = describeOwn(object, key)
+      say(path + "." + String(key), "value" in own ? own.value : own.get)
+    }
+    if (object instanceof Map) entriesOf.call(object, (value, key) => { say(path + "<key>", key); say(path + "<value>", value) })
+    if (object instanceof Set) membersOf.call(object, (value) => say(path + "<member>", value))
+    if (object instanceof Date) say(path + "<time>", timeOf.call(object))
+    size[1] = picture.length - first
+  }
+  return picture
+}
+// Where two pictures of one object first differ. They have the same rows up to there: a size stands before what it counts.
+const changedAt = (before, after) => {
+  const at = before.findIndex(([path, value], i) => after[i][0] !== path || !Object.is(after[i][1], value))
+  return at < 0 ? undefined : before[at][0]
+}
+const argumentsOf = (call, got, misfits) => {
   if (call.callbacks === undefined) return call.args
   const args = [...call.args]
-  for (const plan of call.callbacks) args[plan.param] = functionOf(plan, args[plan.param], call.callbacksAlso)
+  for (const plan of call.callbacks) args[plan.param] = functionOf(plan, args[plan.param], call.callbacksAlso, got, misfits)
   return args
 }
 const spreadLast = (args) => { const last = args[args.length - 1]; return Array.isArray(last) ? [...args.slice(0, -1), ...last] : args }
 // What a call calls: an export, or a member of an exported class (T-P6-610). Undefined for a member that is not there, or that needs an object and has none.
-function exportOf(mod, call) {
+// \`watch\` is given the object of a member before the member runs.
+function exportOf(mod, call, watch) {
   const dot = call.exportName.indexOf(".")
   if (dot < 0) return mod[call.exportName]
   const name = call.exportName.slice(0, dot)
@@ -561,7 +614,7 @@ function exportOf(mod, call) {
   const ofObject = home !== null && home !== noObject
   const { made } = call
   if (made === undefined) return typeof C[key] !== "function" ? undefined : (...args) => C[key](...args)
-  const make = (args) => new C(...(made.rest === true ? spreadLast(args) : args))
+  const make = (args) => watch(new C(...(made.rest === true ? spreadLast(args) : args)))
   // A static method whose first parameter is an object of its class.
   if (!ofObject) return typeof C[key] !== "function" ? undefined : (...args) => C[key](make(args.slice(0, made.args)), ...args.slice(made.args))
   const reads = describeOwn(home, key).get !== undefined
@@ -610,14 +663,17 @@ async function drain() {
     } else {
       let outcome
       clockRead = false
+      const got = []
+      const erased = []
+      let object, before
       try {
         try {
-          const target = exportOf(mod, call)
+          const target = exportOf(mod, call, (made) => { before = pictureOf(made); return object = made })
           if (call.kind === "constant") outcome = { ok: true, value: target }
           else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
           else {
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
-            const args = argumentsOf(call)
+            const args = argumentsOf(call, got, erased)
             const r = during(call.id, () => target(...(call.rest === true ? spreadLast(args) : args)))
             outcome = { ok: true, value: call.async ? await r : r }
           }
@@ -628,10 +684,12 @@ async function drain() {
         }
         if (clockRead) outcome.clockRead = true
         if (call.drops === true && outcome.ok === true && outcome.value !== undefined) outcome = { ...outcome, value: undefined, dropped: true }
-        const erased = []
+        const after = before === undefined ? undefined : pictureOf(object)
+        const written = after === undefined ? undefined : changedAt(before, after)
+        if (written !== undefined) erased.push({ path: "$self", what: "written", detail: written })
         if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased)
         call.args.forEach((a, i) => walk(a, "$arg" + i, erased))
-        reply = { id: call.id, ...outcome, args: call.args, erased }
+        reply = { id: call.id, ...outcome, args: call.args, erased, ...(got.length === 0 ? {} : { got }) }
       } catch (hostile) {
         // A value whose traps or getters throw (a Proxy, an Error with a throwing name): it cannot be described, so it cannot be carried. The worker, and its module state, survive.
         reply = isStackOverflow(hostile) ? { id: call.id, stack: true } : { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
@@ -690,7 +748,9 @@ begins.port1.once("message", () => {
     (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
   )
 })
-begins.port2.postMessage(null)
+const begin = () => begins.port2.postMessage(null)
+if (workerData.handed === undefined) begin()
+else import(workerData.handed.url).then((m) => { handedOver = m.handedOver(workerData.handed.decls); begin() }, (failure) => { loadError = "cannot load " + workerData.handed.url + ": " + describe(failure); ensureHandlers(); post({ ready: true }) })
 `
 
 interface WorkerReply {
@@ -710,6 +770,7 @@ interface WorkerReply {
   readonly args?: readonly unknown[]
   readonly erased?: readonly Erased[]
   readonly clockRead?: boolean
+  readonly got?: readonly string[]
   readonly dropped?: boolean
   /** An Effect run's Exit (T-P5-03c), its further reasons and its recorded port calls. */
   readonly exit?: EffectExit
@@ -770,9 +831,10 @@ function outcomeOf(reply: WorkerReply): AnyOutcome {
   const argsAfter = reply.args ?? []
   const erased = reply.erased ?? []
   if (reply.exit !== undefined) return { k: "exit", exit: reply.exit, others: reply.others ?? 0, portCalls: reply.portCalls ?? [], argsAfter, erased }
-  if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased, ...clock, ...(reply.dropped === true ? { dropped: true } : {}) }
-  if (reply.error !== undefined) return { k: "threw", thrown: { k: "error", error: reply.error }, argsAfter, erased, ...clock }
-  if (reply.ok === false) return { k: "threw", thrown: { k: "value", value: reply.value }, argsAfter, erased, ...clock }
+  const got = reply.got === undefined ? {} : { got: reply.got }
+  if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased, ...got, ...clock, ...(reply.dropped === true ? { dropped: true } : {}) }
+  if (reply.error !== undefined) return { k: "threw", thrown: { k: "error", error: reply.error }, argsAfter, erased, ...got, ...clock }
+  if (reply.ok === false) return { k: "threw", thrown: { k: "value", value: reply.value }, argsAfter, erased, ...got, ...clock }
   return { k: "runner", cause: "died", message: "the worker sent a reply the runner does not know" }
 }
 
@@ -802,6 +864,7 @@ class Runner implements TsRunner {
   private readonly settleMs: number
   private readonly patienceMs: number
   private readonly observeClock: boolean
+  private readonly handed: { readonly handed?: { readonly url: string; readonly decls: readonly TsirTypeDecl[] } }
   private nextSettleId = -1
   /** The finished outcome of the head call of a per-call worker, waiting for the end of its settle (F6). */
   private held: AnyOutcome | null = null
@@ -823,6 +886,7 @@ class Runner implements TsRunner {
     this.settleMs = options.settleMs ?? DEFAULT_SETTLE_MS
     this.patienceMs = options.patienceMs ?? DEFAULT_PATIENCE_MS
     this.observeClock = options.observeClock === true
+    this.handed = options.handed === undefined ? {} : { handed: { url: new URL("./handed.ts", import.meta.url).href, decls: options.handed } }
   }
 
   faults(): readonly TsFault[] {

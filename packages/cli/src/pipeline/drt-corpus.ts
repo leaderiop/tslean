@@ -33,7 +33,7 @@ export const EFFECT_NOT_WIRED = "an Effect function is run only by the DRT gate 
 export interface CorpusView {
   readonly effects?: "run" | "refuse"
   /** Where the arguments come from (T-P6-610). `drawn` (the default): a method or a get accessor is called on an object that the constructor of its
-   * class makes, and a parameter that is a function gets one that a table describes. `given`: the caller has values of the declared types, as a
+   * class makes, and a parameter that is a function gets one that answers from the request. `given`: the caller has values of the declared types, as a
    * counterexample of `analyze` does: a record for the object, and none for a function. */
   readonly inputs?: "drawn" | "given"
 }
@@ -71,7 +71,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       ...(fn?.params.at(-1)?.rest === true ? { rest: true } : {}),
       result: e.result,
       throws: e.throws,
-      ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions(key, byId, assumed) }),
+      ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions([key, ...(maker === undefined ? [] : [maker.id])], byId, assumed) }),
       refused: e.refused ?? (view.inputs === "given" && e.callbacks !== undefined ? FORM_REFUSALS.fn : null) ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
       mutatesParams: params.flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
@@ -88,9 +88,9 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   return { functions, codec, literals }
 }
 
-/** What the entries of `key`, and of every declaration that it can reach, assume of a function that a caller hands in. */
-function assumedOfFunctions(key: string, byId: ReadonlyMap<string, TsirFunction>, notes: ReadonlyMap<string, string>): { readonly writes: boolean; readonly reads: boolean } {
-  const reached = new Set([key])
+/** What the entries of `keys` (a member and the constructor of its object), and of every declaration that they can reach, assume of a function that a caller hands in. */
+function assumedOfFunctions(keys: readonly string[], byId: ReadonlyMap<string, TsirFunction>, notes: ReadonlyMap<string, string>): { readonly writes: boolean; readonly reads: boolean } {
+  const reached = new Set(keys)
   for (const id of reached) for (const [, other] of JSON.stringify(byId.get(id)?.body ?? []).matchAll(/"(v:[^"]+)"/g)) if (byId.has(other!)) reached.add(other!)
   const said = [...reached].map((id) => notes.get(id) ?? "").join()
   return { writes: said.includes("to write nothing it is handed"), reads: said.includes("to read none of the arguments past") }

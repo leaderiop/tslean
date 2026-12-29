@@ -50,7 +50,7 @@ describe("aliases: equal objects of a case are one object in every second Node c
   })
 
   it("a function that is not there is in no situation (T-P6-610)", () => {
-    const fn = { ...fnOf([{ k: "option", some: num, none: "undef" }]), callbacks: [{ param: 0, arity: 1, key: null, drops: true, optional: true, writes: [{ arg: 0 }] }] } as unknown as DrtFunction
+    const fn = { ...fnOf([{ k: "option", some: num, none: "undef" }]), callbacks: [{ param: 0, arity: 1, takes: null, drops: true, optional: true, objects: true, writes: [{ arg: 0 }] }] } as unknown as DrtFunction
     expect([called(fn, [1], 2).situations, called(fn, [undefined], 2).situations]).toEqual([["callback", "callback-value-for-void", "callback-writes"], []])
   })
 
