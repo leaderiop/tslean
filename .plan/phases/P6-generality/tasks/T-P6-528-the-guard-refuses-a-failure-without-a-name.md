@@ -18,6 +18,7 @@ touches:
   - "packages/translate/test/value-printer.test.ts"
   - "packages/translate/test/support/value-printer.ts"
   - "packages/translate/test/support/union-answers.ts"
+  - "packages/translate/test/support/throw-free.ts"
 kpis: []
 adrs: []
 evidence: []
