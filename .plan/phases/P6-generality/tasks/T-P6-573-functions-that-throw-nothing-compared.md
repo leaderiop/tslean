@@ -3,7 +3,7 @@ id: T-P6-573
 title: "The functions that claim to throw nothing are compared with Node where a value can be compared"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29
 size: M
@@ -78,3 +78,15 @@ Since T-P6-322, 646 functions of our programs say that they throw nothing. 338 o
 - **(c) Gate**: the check `throw-free`, for a change of the analyses, the catalogue, the Lean library or the checks of the claims.
 - Cost, from the whole run before these changes, Lean answers not kept: 22.7 minutes of one core.
 - Left to do: the recording of the sample, all runs, a shorter list, the numbers again. 894 functions are compared for the throw alone since their result (mostly a record) has no term that Lean compares: that reason is not removed here.
+
+### 2026-12-29T09:47Z — in-progress → review [obj-O7]
+- **Head:** ab15b15ff on `tsl/T-P6-573-throw-free`, its commits on main (4ee26888f, with gate B and T-P6-591), worktree `/home/yopu/Project/Perso/tsl-O7-573`. All that the entry before calls written and not run has run now.
+- **Whole run on this main** (seed 573): 8,890 functions = 5,990 by value + 264 where the model fails at every call + 1,532 for the throw alone + 1,104 not compared. 23,413 calls as Node, 13,013 fail in the model, 4,858 without a throw in either. **No call where Lean has a value and Node throws, and none with another value.**
+- **The list:** 128 functions instead of 444. 147 whose result has no copy are compared for the throw now; 169 of the 182 that did not end have calls that Node answers, which count since the review. Left: 60 not exported as a function, 50 that do not load, 13 that do not end, 5 that throw in Node where Lean cannot be asked.
+- **It starts by itself.** (a) Every suite: one small program for each of six shares, 5 s together, and the small programs of `throw-free-compared` (about 40 s with a load of 30). (b) The daily complete run of main (`TSL_TEST_FRESH=1`): everything. (c) The check `throw-free` of the gate.
+- **Cost of (b)** with Lean asked again: 1,678 s of processor time, 12 minutes with 2 workers on a machine with a load of 30; by calculation about 7 minutes with 4. With kept answers of Lean 2 minutes with 2 workers, which is what (c) costs when few programs changed.
+- **Moved:** the table of the rules is in `packages/front/test/support/throw-rules.ts` with its test `packages/front/test/throw-free-rules.test.ts`. The guard refused it in the translator's tests, since it loads the front end. The test there also asks every call of all recorded programs for its rule.
+- **The sample** has other programs for four rules: the ones written before were refused or took another rule. `replaced`, `parted`, `sorted`, `fromTable`, and `chosen` calls a constant that is one function.
+- **Ran:** types; 103 rows in the 11 files it touches and the guards; `source-readers`, `guards`, `static-steps`, `source-rows`, `test-lists`, `plan-state` of the gate. `recorded-tsir` was green before the last commit, which renames one recording.
+- **Not done:** mistakes made by hand in the rules added since the last review (the longer limit, the group of the greatest size, the table of the rules); the gate.
+- **Load:** with a load of 30 and the old list the whole run was red with one thing only, the 147 names that had to leave the list. With the new list it ran once, green, with a load of 6; not yet under load. A function that ends only on a quiet machine gets 10 s once before it is a fault.
