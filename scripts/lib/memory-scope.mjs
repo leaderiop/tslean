@@ -161,7 +161,8 @@ export function killOrder(pid, seen) {
 
 /**
  * Ends `pid`, a child of this process whose end it has not been told yet, and all that it started: also what starts while this looks (T-P6-510). It returns when
- * every signal is sent, with the start of each process that it signalled (pid -> start): they have not ended yet (`endOf`).
+ * every signal is sent, with the start of each process that it found (pid -> start): they have not ended yet (`endOf`). What only the kernel found, as it ended a
+ * scope as a whole, is not among them.
  *
  * What it started is what is below it, and what is in a group or a session that one of these leads, though its parent has ended. All of it is stopped, and looked
  * for again until nothing new is there and nothing can start any more; only then it is killed. A scope of its own the kernel ends as a whole.

@@ -734,7 +734,8 @@ export function buildTracer(dir) {
 }
 
 const HARD_LIMIT_MS = 30 * 60_000
-/** How long an ended run waits for what holds its output, and then once more for what does not end: about 10 s together. */
+/** How long an ended run waits for what holds its output, and then once more for what does not end: about 10 s after the kill, which can
+ * take 5 s itself (`STOP_MS`), and twice when an interrupt and the limit both come. */
 const PATIENCE_MS = 5_000
 
 /**
