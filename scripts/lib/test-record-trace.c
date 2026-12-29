@@ -160,6 +160,8 @@ struct thread {
   uint64_t flags;
   /* `elsewhere`: it has a view of its own. `ready`: `path` is its place in ours already. `format`: it starts a file that is no program by itself. */
   int elsewhere, ready, format;
+  /* Its last call looked in vain for `ONLINE`. */
+  int counting;
   /* The folder that is the root of the path (`openat2` with RESOLVE_IN_ROOT), in the view of the thread; mostly empty. */
   char top[PATH_MAX];
   char path[PATH_MAX + 64], second[PATH_MAX + 64];
@@ -965,10 +967,18 @@ static int asks_only_the_kind(pid_t tid) {
 /* The kind of a successful open. */
 static char kind_of(uint64_t flags) { return (flags & O_CREAT && flags & O_EXCL) || flags & O_TRUNC || (flags & O_TMPFILE) == O_TMPFILE ? 'w' : 'r'; }
 
+/*
+ * The C library counts the processors in the first of these files, and where there is no `/sys`, as behind most walls, in the second one, with its
+ * next call. That reads how many there are, which every key names, and not how busy they are. Any other look at the second file is one at the load.
+ */
+static const char ONLINE[] = "/sys/devices/system/cpu/online", PROCESSORS[] = "/proc/stat";
+
 /* As `leave`, for a thread with another view. No name of its view may reach the log untranslated. */
 static void leave_there(pid_t tid, struct thread *t, const struct user_regs_struct *regs, int error) {
   char inner[PATH_MAX + 64], real[PATH_MAX] = "", place[PATH_MAX], name[64], full[2 * PATH_MAX + 128], kind = t->call->kind;
   snprintf(inner, sizeof inner, "%s", t->path);
+  int counted = t->counting && kind == 'O' && strcmp(inner, PROCESSORS) == 0;
+  t->counting = kind == 'O' && error == ENOENT && strcmp(inner, ONLINE) == 0;
   if (kind == 'O') kind = error == 0 ? kind_of(t->flags) : 'r';
   if (t->call->path < 0 && kind != 'v') {
     snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)regs->rdi);
@@ -993,6 +1003,10 @@ static void leave_there(pid_t tid, struct thread *t, const struct user_regs_stru
         } else if (real[0] == 0 || look_at(full, AT_SYMLINK_NOFOLLOW, &there) != 0 || !same_place(&open, &there)) lost(inner);
       }
     }
+  }
+  if (counted && strcmp(t->path, PROCESSORS) == 0) {
+    t->call = NULL;
+    return;
   }
   if (t->call->number == SYS_fstatfs && asks_only_the_kind(tid)) kind = 's';
   /* How full a tmpfs of the run is depends on the memory of the machine. */

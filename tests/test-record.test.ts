@@ -543,6 +543,19 @@ int main(int count, char **names) {
       expect(behind("", `mkdir -p /tmp/t/c; ${gnu("rm")} -r /tmp/t`).none).toBeNull()
     })
 
+    it("the C library counts the processors in /proc/stat where there is no /sys: no question about the load, but any other look at it is one", () => {
+      const built = (name: string, body: string) => {
+        writeFileSync(path.join(dir, `${name}.c`), `#include <fcntl.h>\n#include <sys/sysinfo.h>\nint main(void) { ${body} }\n`)
+        expect(spawnSync("cc", ["-o", path.join(dir, name), path.join(dir, `${name}.c`)]).status).toBe(0)
+        return behind(`--ro-bind ${dir}/${name} /${name}`, `/${name}`).none
+      }
+      const load = "reads how busy the machine is (/proc/stat)"
+      expect(built("count", "return get_nprocs() < 1;")).toBeNull()
+      expect(built("both", 'get_nprocs(); return open("/proc/stat", O_RDONLY) < 0;')).toBe(load)
+      expect(built("other", 'open("/sys/devices/system/cpu/online", O_RDONLY); open("/none", O_RDONLY); return open("/proc/stat", O_RDONLY) < 0;')).toBe(load)
+      expect(behind("", "cat /proc/stat > /dev/null").none).toBe(load)
+    })
+
     it("a local socket by its place here", () => {
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
       expect(spawnSync("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).status).toBe(0)
