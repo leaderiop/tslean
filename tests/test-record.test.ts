@@ -1506,6 +1506,19 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     await isGone(pidIn("first"))
   })
 
+  it("what a stopped run leaves alive gets no time to end by itself: nobody waits for it", async () => {
+    // It has no living parent and a session of its own, so only the mark finds it. It would end by itself 4 s after the test, within the time a good run gives.
+    const script = 'echo $$ > data/orphan; while kill -0 "$1"; do sleep 0.05; done; sleep 4; : > data/by-itself'
+    test("stopped", `  execFileSync("sh", ["-c", 'setsid sh -c "$1" sh "$2" > /dev/null 2>&1 & exit 0', "sh", ${JSON.stringify(script)}, String(process.pid)])\n  for (;;) {}`)
+    const stop = new AbortController()
+    const run = runAlone({ root, file: "tests/stopped.test.ts", settings, signal: stop.signal })
+    await vi.waitFor(() => expect(existsSync(path.join(root, "data/orphan")) && pidIn("orphan")).toBeGreaterThan(0), 60_000)
+    stop.abort()
+    expect(await run).toMatchObject({ green: false })
+    await isGone(pidIn("orphan"))
+    expect(existsSync(path.join(root, "data/by-itself"))).toBe(false)
+  })
+
   it("a process that ends soon after the tests is no fault", async () => {
     test("soon", `  spawn("sleep", ["1"], { stdio: "ignore", detached: true }).unref()\n  expect(1).toBe(1)`, SPAWN)
     expect(await measured("tests/soon.test.ts")).toMatchObject({ none: null, counts: { passed: 1 } })
