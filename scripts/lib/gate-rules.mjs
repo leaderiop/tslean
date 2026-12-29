@@ -83,7 +83,7 @@ export const DOCUMENT_READERS = [
   // fixtures/apps/ out of those that ask for every check.
   ...["fixtures/analyze-claims/*.json", "fixtures/generality/", "fixtures/ownership/*.json"].map((pattern) => [pattern, named("tests", "compare-outputs")]),
   ["Contracts/", named("tests", "contract-command")],
-  [".github/", named("tests", "nightly-workflow")],
+  [".github/", named("tests", "ci-scope nightly-workflow")],
   [".reports/tsl/census/generality/", named("tests", "census-generality")],
   [".reports/tsl/mutation-cost/", named("tests", "test-time-budget")],
   ["spec/README.md", named("tests", "check-step-10-adapter check-step-10-plan-lint")],

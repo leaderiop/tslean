@@ -8,7 +8,47 @@ on:
   workflow_dispatch:
 
 jobs:
+  # T-P6-601: a push that changes task files alone runs the checks of the plan. scripts/ci-scope.mjs decides, and whatever is not clear is the whole check.
+  # A green run whose job `check` was skipped says NOTHING about the code; the summary of the run names the last commit with code.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      kind: ${{ steps.scope.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Every commit of the push is looked at. The names of the files are enough, not their texts.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      - id: scope
+        run: node scripts/ci-scope.mjs
+
+  plan-only:
+    name: plan checks only (code NOT checked)
+    needs: scope
+    if: needs.scope.outputs.kind == 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/ci-scope.mjs --plan-checks
+
   check:
+    needs: scope
+    # Also when the decision failed or said nothing.
+    if: ${{ !cancelled() && needs.scope.outputs.kind != 'plan' }}
     runs-on: ubuntu-latest
     env:
       # T-P4-22, owner decision 2026-12-13: "do not run mutation tests on ci". The ci profile
