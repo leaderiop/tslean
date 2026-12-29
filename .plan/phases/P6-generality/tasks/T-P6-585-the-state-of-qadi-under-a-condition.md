@@ -231,3 +231,16 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 - Deviations: none
 - Open: the two census files that are tracked on f0772791c are stale there, without this branch. A run of f0772791c alone gives `v:packages/core/src/DecisionLog.ts#presented` TSL-E116 (tracked: TSL-E102) and the same generality census as 7c54b8689. The files of this branch repair both; ae7abec53ee039d37 is told, for his gate.
 - Next: a868d9042a7000864 reads the range-diff, 65b472d95 and the census files, and writes his entry.
+
+### 2026-12-29T07:30Z · obj-O6 · review → review (the base moved to 5652d133a)
+- Did: `tsl/T-P6-585` is rebased onto 5652d133a (`tsl/O5-joint-498-on-B2`), head 7ebfb1b0a. All 18 commits before the census are equal in `git range-diff f0772791c..65b472d95 5652d133a..1243276ca`. The old head is kept at `refs/tsl/before-take/T-P6-585-on-f0772791c`.
+- Acceptance: the trees of 7c54b8689 and 7ebfb1b0a differ in three test files only, all from the base (`type-order`, `writes-that-outlive-a-call`, `tests/test-record`). So the results of the entry above hold, and no census, recording or whole suite was run again. `program-config`, `src-memo-order`, `type-order` and `writes-that-outlive-a-call`: 119 passed, 0 failed; both red tests of the front suite are green now. `tsc` 0.
+- Tree: f88710f303531f4d187975f2c59560eb662f6cc8; base 5652d133a
+- Baseline-only: no
+- Probes: none new
+- Regenerated artifacts: `.reports/tsl/census/qadi.json` 102 to 112, the same bytes as in 7c54b8689; the generality census equals the base's now
+- Flakes: none
+- Evidence: commit 7ebfb1b0a
+- Deviations: none
+- Open: this replaces the "Open" of the entry above: the new base has both census files made again.
+- Next: a868d9042a7000864 reads 7ebfb1b0a in place of 7c54b8689. The branch lands after T-P6-498.
