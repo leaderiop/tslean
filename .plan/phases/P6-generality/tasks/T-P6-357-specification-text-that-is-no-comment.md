@@ -24,6 +24,7 @@ touches:
   - "packages/front/test/fixtures/specification-text/**"
   - "fixtures/README.md"
   - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
 kpis: []
 adrs: []
 evidence: []
