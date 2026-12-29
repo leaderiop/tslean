@@ -12,7 +12,7 @@ The test part of the check of main fell from 27 to 15 minutes in the middle, and
 | Processor seconds of tests per merged change | about 10,000 (no calculation of it was found) | 1,000 | two parts: | missed |
 | — checks of main, for each finished task | 4,440 s (24 to 26 December, 145 tasks) | | 1,930 s (187 tasks) | |
 | — gates, for each finished task | not measured; `gate.mjs` landed on 27 December at 16:54 | | about 3,800 s, rather too low | |
-| First answer of a task's own tests | not measured | under 10 s | 12.2 s by vitest's own time for one file, 47 % under 10 s. From the call to the answer 18.8 s, 33 % under 10 s | missed |
+| First answer of a task's own tests | not measured | under 10 s | 18.8 s from the call to the answer, 33 % under 10 s; vitest's own time in it 12.2 s, 47 % under 10 s | missed |
 | Finished tasks per day | 75 on the best day | measured, not promised | 113 on 28 December; 187 in the 48 h | above the best day |
 
 ## What holds each missed row back
