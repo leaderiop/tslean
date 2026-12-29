@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { runCommand } from "./support/run-command.mjs"
 import {
   buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
@@ -404,7 +405,7 @@ int main(int count, char **names) {
   for (int i = 2; i < count; i++) if (syscall(SYS_openat2, open(names[1], O_PATH), names[i], &how, sizeof how) < 0) write(1, "none\\n", 5);
 }
 `)
-    expect(spawnSync("cc", ["-o", path.join(dir, "in-root"), path.join(dir, "in-root.c")]).status).toBe(0)
+    expect(runCommand("cc", ["-o", path.join(dir, "in-root"), path.join(dir, "in-root.c")]).code).toBe(0)
     const { looks, none, stdout } = trace(`${path.join(dir, "in-root")} a /one.txt ../../link /nope.txt`)
     expect(stdout).toBe("none\n")
     expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "a/link", "a/two.txt", "a/nope.txt"]))
@@ -507,7 +508,7 @@ int main(void) {
   return status != 0 || write(1, b, read(file, b, 9)) != 2;
 }
 `)
-      expect(spawnSync("cc", ["-o", path.join(dir, "shared"), path.join(dir, "shared.c")]).status).toBe(0)
+      expect(runCommand("cc", ["-o", path.join(dir, "shared"), path.join(dir, "shared.c")]).code).toBe(0)
       expect(trace(path.join(dir, "shared"))).toMatchObject({ stdout: "1\n", looks: expect.arrayContaining(["a", "b/none"]), none: expect.stringMatching(/whose place here is not known \(\/proc\/\d+\/fd\/9\)/) })
     })
 
@@ -565,12 +566,11 @@ int main(void) {
     })
 
     it("of two names of one file, the one that was used, also where another mount shows the other one at its path", () => {
-      spawnSync("ln", ["a/one.txt", "a/twin"], { cwd: root })
-      spawnSync("ln", ["a/one.txt", "b/twin"], { cwd: root })
+      for (const twin of ["a/twin", "b/twin"]) runCommand("ln", ["a/one.txt", twin], { cwd: root })
       const log = path.join(dir, "log")
       // The tracer has mounts of its own here: `a` is at /mnt, and at its path is `b`. The tree is `/mnt/a` and more for the program.
-      const run = spawnSync("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/mnt", "--bind", path.join(root, "a"), "/mnt/x", "--bind", path.join(root, "b"), path.join(root, "a"),
-        tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", "/mnt/x", "/tmp", "cat", "/tmp/twin", "/tmp/one.txt"], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin" } })
+      const run = runCommand("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/mnt", "--bind", path.join(root, "a"), "/mnt/x", "--bind", path.join(root, "b"), path.join(root, "a"),
+        tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", "/mnt/x", "/tmp", "cat", "/tmp/twin", "/tmp/one.txt"], { cwd: root, env: { PATH: "/usr/bin:/bin" } })
       expect(run.stdout).toBe("1\n1\n")
       const { looks } = readLog(readFileSync(log), { root })
       expect(looks).toEqual(expect.arrayContaining(["/mnt/x/twin", "/mnt/x/one.txt"]))
@@ -579,22 +579,25 @@ int main(void) {
 
     it("of several places of one file, the one in the worktree", () => {
       const log = path.join(dir, "log")
-      const run = spawnSync("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/dev/shm", "--bind", root, "/dev/shm/x", tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", path.join(root, "a"), "/tmp", "cat", "/tmp/one.txt"], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin" } })
+      const run = runCommand("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/dev/shm", "--bind", root, "/dev/shm/x", tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", path.join(root, "a"), "/tmp", "cat", "/tmp/one.txt"], { cwd: root, env: { PATH: "/usr/bin:/bin" } })
       expect(run.stdout).toBe("1\n")
       expect(readLog(readFileSync(log), { root }).looks).toContain("a/one.txt")
     })
 
     it("a folder on the path where a tmpfs was before", () => {
-      const { looks, stdout, none } = trace(`unshare -rm sh -c 'for i in 1 2 3 4 5; do mount -t tmpfs none /mnt; ls /mnt; umount /mnt; mount --bind a /mnt; cat /mnt/one.txt; umount /mnt; done'`)
-      expect(stdout).toBe("1\n".repeat(5))
-      expect(looks).toContain("a/one.txt")
+      // The kernel gives a mount the number of one that is gone, when no other mount of the machine took it first. So there are many tries.
+      const files = Array.from({ length: 30 }, (_, i) => `a/${i}.txt`)
+      put(files[0]!, "x\n")
+      const { looks, stdout, none } = trace(`unshare -rm sh -c 'for i in $(seq 0 29); do mount -t tmpfs none /mnt; ls /mnt; umount /mnt; mount --bind a /mnt; test -e /mnt/$i.txt && echo there; umount /mnt; done'`)
+      expect(stdout).toBe("there\n")
+      expect(looks).toEqual(expect.arrayContaining(files))
       expect(none ?? "").not.toContain("place here")
     })
 
     it("how full a file system of the run is, and a program under the name of `rm` that asks for it", () => {
       expect(behind("", "stat -f -c %a /tmp").none).toBe("asks how full a disk is")
       writeFileSync(path.join(dir, "full.c"), "#include <fcntl.h>\n#include <sys/vfs.h>\nint main(void) { struct statfs s; return fstatfs(open(\"/tmp\", O_RDONLY), &s); }\n")
-      expect(spawnSync("cc", ["-o", path.join(dir, "full"), path.join(dir, "full.c")]).status).toBe(0)
+      expect(runCommand("cc", ["-o", path.join(dir, "full"), path.join(dir, "full.c")]).code).toBe(0)
       expect(behind(`--ro-bind ${dir}/full /usr/bin/rm`, "rm").none).toBe("asks how full a disk is")
       expect(behind("", `mkdir -p /tmp/t/c; ${gnu("rm")} -r /tmp/t`).none).toBeNull()
     })
@@ -602,7 +605,7 @@ int main(void) {
     it("the C library counts the processors in /proc/stat where there is no /sys: no question about the load, but any other look at it is one", () => {
       const built = (name: string, body: string) => {
         writeFileSync(path.join(dir, `${name}.c`), `#include <fcntl.h>\n#include <sys/sysinfo.h>\nint main(void) { ${body} }\n`)
-        expect(spawnSync("cc", ["-o", path.join(dir, name), path.join(dir, `${name}.c`)]).status).toBe(0)
+        expect(runCommand("cc", ["-o", path.join(dir, name), path.join(dir, `${name}.c`)]).code).toBe(0)
         return behind(`--ro-bind ${dir}/${name} /${name}`, `/${name}`).none
       }
       const load = "reads how busy the machine is (/proc/stat)"
@@ -614,7 +617,7 @@ int main(void) {
 
     it("a file that is linked into a file system of the run: a look, also when it is not there", () => {
       writeFileSync(path.join(dir, "link.c"), "#include <unistd.h>\nint main(int c, char **v) { return link(v[1], \"/tmp/x\") == 0; }\n")
-      expect(spawnSync("cc", ["-o", path.join(dir, "link"), path.join(dir, "link.c")]).status).toBe(0)
+      expect(runCommand("cc", ["-o", path.join(dir, "link"), path.join(dir, "link.c")]).code).toBe(0)
       const { status, looks, none } = behind(`--ro-bind ${dir}/link /link --ro-bind ${root}/a /data`, "/link /data/one.txt && /link /data/none")
       expect(status).toBe(0)
       expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "a/none"]))
@@ -635,7 +638,7 @@ int main(void) {
 
     it("a local socket by its place here", () => {
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
-      expect(spawnSync("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).status).toBe(0)
+      expect(runCommand("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).code).toBe(0)
       const connect = (mounts: string, to: string) => behind(`--ro-bind ${dir}/peer /peer ${mounts}`, `/peer ${to}`).none
       expect(connect(`--ro-bind ${root}/a "$OWN"`, '"$OWN/s"').replaceAll(root, "ROOT")).toBe("connects (unix:ROOT/a/s)")
       expect(connect("", "/tmp/s")).toBeNull()
