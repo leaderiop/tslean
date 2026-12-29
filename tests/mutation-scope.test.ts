@@ -29,7 +29,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/load-order.ts` (T-P6-543, new code), `keyed-reads.ts`, `lower/project-code.ts` and `lower/visible-calls.ts` (T-P6-498, new code),
  * `lower/built-in-source.ts`, `lower/built-in-unshown.ts`, `lower/built-in-writes.ts` and `lower/changed-built-in.ts` (T-P6-490, new code),
  * `lower/text-makers.ts` and `lower/text-harmless.ts` (T-P6-585, new code), `lower/node-globals.ts` (T-P6-533, new code),
- * `export-names.ts` (T-P6-643, new code). */
+ * `export-names.ts` (T-P6-643, new code), `lower/exports-object.ts` and `lower/file-kind.ts` (T-P6-609, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "adapters/node-resolve.ts",
@@ -50,7 +50,9 @@ const FRONT_CORE = front([
   "lower/call-flows.ts",
   "lower/changed-built-in.ts",
   "lower/claimed-results.ts",
+  "lower/exports-object.ts",
   "lower/expr/own-parameters.ts",
+  "lower/file-kind.ts",
   "lower/function-through-a-key.ts",
   "lower/load-order.ts",
   "lower/module-init.ts",

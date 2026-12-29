@@ -534,7 +534,7 @@ back to each other, the one that is loaded first runs last, and each module of t
 value needs a value of the other one while the modules load is refused `TSL-E249`, and what names it `TSL-E217`. The load runs the code outside functions, and all the code of
 what is called there or handed to a call. A function that is called later is free, and so is a function declaration of the other module that reads nothing: it exists
 before the code runs, but not under `export default f` or `export = f`, which hand on the value that `f` has when they run. CommonJS gives it only to the module that imports
-it directly, so with `module` other than `ES2015` to `ESNext` and `Preserve` any other way counts.
+it directly, so any other way counts where a file of the program is not an ES module.
 
 *What has run is proven, not guessed.* An import can load a file or only seem to: TypeScript drops one that only types or a `const enum` need, and nobody knows whether a `require` in a
 function runs. A possible load is enough to make a cycle. Only certain ones show that a file has run before the reader: an import of a value that the code uses as one, one without
@@ -554,6 +554,39 @@ the cycle may hold already. No later read is right then, so with a file of a cyc
 the variables `module` or `exports` of CommonJS, a `var` of its own with such a name, or `this` outside of functions, can write its exports itself and is taken the same way.
 
 An `import()` is no load, for the module that it asks for runs later. Known limit: a cycle through a package, whose code nobody reads.
+
+*The exports of a CommonJS file* (T-P6-609). There `export const x = 5` is a member of an ordinary object, and whoever imports `x` reads that member each time. Code that has the
+object can write it, a number too: `Object.assign(r, { x: 7 })` after `import * as r`, `exports.x = 7`, `module.exports = { … }`. So the front end follows each expression that gives such an
+object: `exports`, `module.exports` and `this` outside of functions in the file itself; `import * as r`, `export * as r`, `import r = require(…)`, `require(…)` and `import(…)` in any
+file; then variables, parameters of the program's functions, the `this` of a called member, and every expression whose type is a module. There are three answers:
+
+- *Written.* A write of a member at the end of such a way refuses the declaration that the export names, `TSL-E244`, and all that names it, `TSL-E217`, in its own file too. A
+  replaced `module.exports`, or a name that the source does not show, refuses all exports of the file.
+- *Given away.* The object goes to a place that is not followed: a function of a package, a list, a field. The constant is kept under `a:unwritten.<name>.<n>`: no code writes a member of
+  the object. The entry names the exports and the places. The same holds
+  for a variable with the object that another file can have. A write of a member `x` of any object in the program refuses `x` then, but for `this` in a method of a class that no code takes as a value: it can be that object. A write under a computed
+  name does not, and the entry excludes it.
+- *Neither.* The uses that only read are listed one by one: a member that is read or called, a test, a copy (`{ ...r }`), a function of the library that keeps nothing and calls nothing.
+
+What a type says is no answer here, for a cast can make any of it. *Which function runs* is asked of the file that exports it: where the program replaces the function, by an assignment to its name
+or as a member of the exports, or where the source does not name the object that has it, the exports object is given away. The same holds for a function of the library whose name the program writes on any object. *Calls that no
+source shows* count: `${r}`, `r == 1`, `+r`, `o[r]` and `r in o` run a `toString` or `valueOf` that the file exports or that code gives the object, and `await r` and `import(…)` a `then`. *Another object in
+`exports`* (`exports = {}`) refuses all exports of the file, for `export const x = 5` is written to that one, and all exports of a file whose object it is; `exports = module.exports` does not. `arguments` outside
+of functions holds `exports`, `require` and `module`. Another prototype refuses all exports, unless it is `null`. An ES module and Node's `import(…)` get the object itself as `default` and `"module.exports"` too, and
+where an ES module hands it on, it is given away.
+
+What the source shows to lead to the exports of every file refuses them all, a number too: `module` in other uses, `module.children`, `require.cache`, a loader, a `require` of a name that is
+computed, an `eval` that sees the variables of the file. Code that is built out of a text and runs in the global scope has no name of them, and the source does not show whether it finds
+them: each declaration that is or reads such an export has the entry `a:unwritten`, with the place that may build the code and the exports. But where an object is given away in a program
+that builds such code, that code can get it under another name (`new Function("m", "m.exports.x = 7")(module)`), and its exports are refused. Module state is refused beside built code as in
+every other file. The comparison with Node (EL-COMP-009) sees such a write where Node runs the file as CommonJS: Node takes a `.ts` file with `import` or `export` for an ES module.
+
+A JavaScript file has no other way
+to export: a name that it gives a value once, by a statement of the file, is declared there and not written.
+
+*Which file is a CommonJS module* is read, not guessed: `.cts` and `.cjs` are, `.mts` and `.mjs` are not; under `Node16` to `NodeNext` the `type` of the nearest `package.json` says it; else the option
+`module` does, where `CommonJS`, `AMD`, `UMD` and `System` count alike. A JavaScript file without `import` and `export` counts as one under every option. ES modules have no such object, and nothing is asked of them.
+Foreign code that writes the exports of a file is what `a:unwritten` of a constant speaks of (EL-COMP-007 §9), and that for objects only.
 
 *A debugger* changes more than state. A session of `node:inspector` replaces a local or a parameter of a function that is running and a constant that is a
 number, and on Node 22.22.0 the code of a function. So a program that takes `node:inspector`, `node:inspector/promises`, `node:repl` or

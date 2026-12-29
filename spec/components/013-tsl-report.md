@@ -1214,6 +1214,7 @@ The other ways in which a wrong value can come, and what covers each:
 | the `this` of a method | `c:callers` |
 | a field that outside code wrote before the call | `c:callers`: the type has to hold for the whole value when the call is made |
 | a field that outside code writes during the call, or of a module constant | `a:unwritten.<name>.<n>` (§3) |
+| code that is not followed and gets the object that holds the exports of a CommonJS file, or that is built out of a text and can find it | `a:unwritten.<name>.<n>` at the export and at each declaration that reads it (EL-COMP-005 §2.1) |
 | a function of the program under a type that does not show one, or an object in the place of a text, which writes the module state | `a:unwritten.<name>.<n>`, where the source does not rule it out (EL-COMP-005 §2.1) |
 | the answer of a function that a caller hands in, or of a service | `c:callers` for its type; `a:function-input.<name>.<n>` says that equal calls answer equally |
 | a property that is a getter | `a:realm.3` (no accessors) |

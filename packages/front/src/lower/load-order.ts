@@ -2,6 +2,7 @@ import { dirname, resolve } from "node:path"
 import { pushAll, stronglyConnected } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, bindingKind, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
+import { fileKinds } from "./file-kind.ts"
 import { isOfNode } from "./node-modules.ts"
 import { isWrapper, same } from "./syntax-shape.ts"
 
@@ -64,8 +65,13 @@ function children(node: Node): Node[] {
 }
 
 const withoutEnding = (path: string): string => path.replace(/\.[cm]?[jt]sx?$/, "")
+/** The files that a `require` of `path`, which is no name of a package, can load. */
+export const filesNamed = (files: ReadonlyMap<string, SourceFile>, path: string): readonly SourceFile[] => {
+  const name = path.toLowerCase()
+  return [...files].filter(([key]) => withoutEnding(key) === withoutEnding(name) || withoutEnding(key) === `${name}/index`).map(([, file]) => file)
+}
 
-const isType = (node: Node): boolean =>
+export const isType = (node: Node): boolean =>
   (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || has(node, SyntaxKind.DeclareKeyword)
 
 /** Code that runs when somebody calls it. The static block of a class runs with the class. */
@@ -74,12 +80,9 @@ const isDeferred = (node: Node): boolean => FUNCTIONS.has(node.kind) || (node.ki
 /** A member that can run without a call that the source shows: `o.size`, `${o}`. */
 const holdsMethod = (node: Node): boolean => node.kind === SyntaxKind.GetAccessor || node.kind === SyntaxKind.MethodDeclaration || children(node).some(holdsMethod)
 
-/** `ES2015` to `ESNext`, and `Preserve`, write ES modules, but a `.cts` file is a CommonJS module under each option. `Node16`
- * to `NodeNext` go by the kind of each file, which is not looked up here. */
 function kindsOf(module: number | undefined, files: ReadonlyMap<string, SourceFile>): Kinds {
-  const hasFile = (ending: RegExp): boolean => [...files.keys()].some((path) => ending.test(path))
-  const isEs = module !== undefined && ((module >= 5 && module < 100) || module === 200)
-  return { areEs: isEs && !hasFile(/\.c[jt]s$/), areCommonJs: module === 1 && !hasFile(/\.m[jt]s$/) }
+  const kinds = new Set([...files.values()].map(fileKinds(module)))
+  return { areEs: kinds.size === 1 && kinds.has("es"), areCommonJs: kinds.size === 1 && kinds.has("commonjs") }
 }
 
 interface Load {
@@ -286,9 +289,8 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
   for (const { argument, at } of asked) {
     // The checker resolves no name in a `require` (T-P6-539).
     const name = textOf(argument)
-    const path = name === undefined ? undefined : resolve(dirname(file.fileName), name).toLowerCase()
-    const isOfProgram = name === undefined || /^[./]/.test(name)
-    if (isOfProgram) pushAll(loads, [...files.keys()].filter((key) => path === undefined || withoutEnding(key) === withoutEnding(path) || withoutEnding(key) === `${path}/index`).map((key) => ({ path: key, at, isCertain: false })))
+    const asks = name === undefined ? [...files.values()] : /^[./]/.test(name) ? filesNamed(files, resolve(dirname(file.fileName), name)) : []
+    pushAll(loads, asks.map((asked) => ({ path: keyOf(asked), at, isCertain: false })))
   }
   if (writesExports(adapter, file)) isReplaced = true
   const copiesUntil = copies.reduce((last, { by, alias }) => (alias === undefined ? last : Math.max(last, by.pos)), -1)
@@ -367,14 +369,17 @@ function writesExports(adapter: CheckerAdapter, file: SourceFile): boolean {
 
 /** `this` of the file: an arrow function has it too, and what computes the name of a member. */
 function hasFileThis(node: Node): boolean {
-  if (node.kind === SyntaxKind.ThisKeyword) return true
+  return node.kind === SyntaxKind.ThisKeyword || children(node).some((child) => hasSameThis(node, child) && hasFileThis(child))
+}
+/** Whether `this` in `child` is the one of the code around `node`, its parent. */
+export function hasSameThis(node: Node, child: Node): boolean {
   const isOwn = node.kind !== SyntaxKind.ArrowFunction && (FUNCTIONS.has(node.kind) || node.kind === SyntaxKind.PropertyDeclaration || node.kind === SyntaxKind.ClassStaticBlockDeclaration)
-  return children(node).some((child) => (!isOwn || child.kind === SyntaxKind.ComputedPropertyName || child.kind === SyntaxKind.Decorator) && hasFileThis(child))
+  return !isOwn || child.kind === SyntaxKind.ComputedPropertyName || child.kind === SyntaxKind.Decorator
 }
 
 const LOCALS: ReadonlySet<SyntaxKind> = new Set([...VALUES, ...IMPORTED, SyntaxKind.Parameter])
 /** Whether a variable is the one that CommonJS gives the file: a `declare` only tells its type, and a `var` outside of functions is the same one. */
-function isOfFile(declaration: Node): boolean {
+export function isOfFile(declaration: Node): boolean {
   let isVar = false
   for (let at: Node | undefined = declaration; at !== undefined; at = at.parent) {
     if (has(at, SyntaxKind.DeclareKeyword)) return true

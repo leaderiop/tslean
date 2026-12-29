@@ -5,7 +5,7 @@
  * summaries are refined to a call-graph fixpoint and every trust point
  * (`@ts-ignore`/`@ts-expect-error` comments, `any` values, number inputs,
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
-import type { BelievedPlaces } from "./lower/module-init.ts"
+import type { BelievedPlaces, GivenExports } from "./lower/module-init.ts"
 import { writeFileSync } from "node:fs"
 import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName, pushAll } from "@ts-lean/tsir"
@@ -224,6 +224,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
       let keyedReads: KeyedReads | undefined
       // The declarations that rest on the type of a value (T-P6-560), with the places of those values.
       const believed = new Map<string, BelievedPlaces>()
+      const givenExports = new Map<string, GivenExports>()
       // Who can call a function (D-30), read off the source: a refused declaration's calls are no longer in the program.
       const callers = callersInSource(files, options.repoRoot)
       let handOffs: readonly HandOffReliance[] = []
@@ -253,7 +254,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
         }
         // Again until nothing falls: a declaration that falls with the state it reads was modelled in the belief that this state holds
         // what its type says, and can write anything that its code can (T-P6-560).
-        const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot, believed, placesOf(builtIns))
+        const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot, believed, givenExports, placesOf(builtIns))
         keyedReads = moduleState.reads
         if (moduleState.refused === 0) break
       }
@@ -307,7 +308,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
       const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS, handOffs)
       // Every value read after code the program does not show has run, and every module constant such code can write (T-P6-302).
       const byName = reachedInSource(files, options.repoRoot)
-      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))), believed)
+      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))), believed, givenExports)
       // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
       const prototypes = prototypeAssumptions(program, byName)
       // Every use of a constructor that a package of the project was given, and of what a write changes whose target the source does not show (T-P6-490).

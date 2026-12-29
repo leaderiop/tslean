@@ -13,7 +13,7 @@
  * A module constant that holds an object is state for every module that can reach it, from the end of the module's load. It has one
  * entry, at the constant, when its module exports it or the program gives it away; every reader's claim lists that entry, as it
  * reaches the constant. */
-import type { BelievedPlaces } from "./lower/module-init.ts"
+import type { BelievedPlaces, GivenExports } from "./lower/module-init.ts"
 import { deeper, exprParts, idName, placeExprs, pushAll, settleFacts, typeTable, walked, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
@@ -120,7 +120,7 @@ const placeOf = (e: TsirExpr): string => `${e.span.start}:${e.span.end}`
 export type ReachedByName = (decl: Decl, kept: readonly Decl[]) => string | undefined
 
 /** The assumptions of `program`, by module path. */
-export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters, classesOf: ClassesOf = () => undefined, receivers: ReadonlySet<string> = new Set(), believed: ReadonlyMap<string, BelievedPlaces> = new Map()): ReadonlyMap<string, readonly Assumption[]> {
+export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters, classesOf: ClassesOf = () => undefined, receivers: ReadonlySet<string> = new Set(), believed: ReadonlyMap<string, BelievedPlaces> = new Map(), givenExports: ReadonlyMap<string, GivenExports> = new Map()): ReadonlyMap<string, readonly Assumption[]> {
   const analysis = new Analysis(program, library, reachedByName, classesOf, receivers)
   const shared = analysis.sharedConstants()
   const classes = analysis.sharedClasses()
@@ -148,6 +148,8 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
       if (how !== undefined) namesAll ??= `the module constant \`${decl.name}\` in ${module.path}`
       const places = believed.get(decl.id)
       if (places !== undefined) notes.push({ span: decl.span, note: believedNote(decl.name, places) })
+      const gifts = givenExports.get(decl.id)
+      if (gifts !== undefined) notes.push({ span: decl.span, note: givenNote(decl.name, gifts) })
       notes.forEach(({ span, note }, i) => found.push({ id: `${UNWRITTEN_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note }))
     }
     if (found.length > 0) out.set(module.path, found)
@@ -159,6 +161,14 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
 function believedNote(name: string, places: BelievedPlaces): string {
   const at = places.length === 0 ? "" : `. Only a type says what the value is at ${listOfPlaces(places.map(placeInFile))}`
   return `no write from outside (EL-COMP-007 §9, ASSUMED): code of the program could write \`${name}\`, or what it holds, if a value were a function, or an object in the place of a text, although its type does not show it, by a cast for example${at}. No value is assumed to be a function, or an object, where its type does not show one`
+}
+/** The exports of CommonJS files that nothing is seen to write, though code that the source does not show could (T-P6-609). */
+function givenNote(name: string, { members, places, builds }: GivenExports): string {
+  const ways = [
+    ...(places.length === 0 ? [] : [`the object goes to code that is not followed at ${listOfPlaces(places.map(placeInFile))}`]),
+    ...(builds.length === 0 ? [] : [`the program may build code out of a text at ${listOfPlaces(builds.map(placeInFile))}, and such code can find the object`]),
+  ]
+  return `no write from outside (EL-COMP-007 §9, ASSUMED): under CommonJS an export is a member of an object that can be written, \`${name}\` is or reads ${listOfPlaces(members)}, and ${ways.join("; ")}. No code is assumed to write a member of it, at any time. One write (\`exports.x = 5\`) breaks every claim about a declaration that reads the member`
 }
 const MOST_PLACES = 5
 

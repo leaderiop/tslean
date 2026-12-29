@@ -43,7 +43,7 @@ import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation
 import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { isAmbientStatement, isInstantiatedNamespace, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs, type UnverifiedWriters } from "./module-init.ts"
-import type { BelievedPlaces } from "./module-init.ts"
+import type { BelievedPlaces, GivenExports } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, serviceTable } from "../adapters/effect.ts"
 import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
@@ -175,7 +175,7 @@ export async function extractProgram(
       // What code the model does not run can write is refused (T-P2-56). The
       // production wrapper does it inside `annotate`, after the ownership
       // refusals (a refused initializer is unmodelled code too).
-      if (options?.annotate === undefined) refuseUnmodelledModuleState(result.program, project, result.outcomes as DeclarationOutcome[], repoRoot, new Map())
+      if (options?.annotate === undefined) refuseUnmodelledModuleState(result.program, project, result.outcomes as DeclarationOutcome[], repoRoot, new Map(), new Map())
       options?.annotate?.(result.program, project, result.outcomes as DeclarationOutcome[])
       refuseVanished(result.program, result.outcomes as DeclarationOutcome[])
       // Every extraction result is well-scoped TSIR (T-P0-54, EL-COMP-005 §5.1):
@@ -644,11 +644,13 @@ export const refusedForState = (program: TsirProgram, project: LoadedProject, ou
 /** Refuse every declaration that holds module state code the model does not
  * run can write, and every reader of one (T-P2-56, `module-init.ts`), from
  * the outcomes as they stand: the unmodelled code is fixed by them. Returns
- * the number of refusals, and the keyed reads that claims of the program rest on. `believed` gets the declarations that rest on a type (T-P6-560).
+ * the number of refusals, and the keyed reads that claims of the program rest on. `believed` gets the declarations that rest on a type (T-P6-560), and
+ * `given` those that rest on the exports of a CommonJS file whose object is given away (T-P6-609).
  * `places`: what the project does to built-in objects and to those of Node (`changed-built-in.ts`). */
-export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string, believed: Map<string, BelievedPlaces>, places: StatePlaces = {}): { readonly refused: number; readonly reads: KeyedReads | undefined } {
-  const { refusals, reads, believed: held } = moduleInitJudgement({ ...moduleInitInputs(program, project, outcomes, repoRoot), ...places }, presentDeclarations(program))
+export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string, believed: Map<string, BelievedPlaces>, given: Map<string, GivenExports>, places: StatePlaces = {}): { readonly refused: number; readonly reads: KeyedReads | undefined } {
+  const { refusals, reads, believed: held, given: open } = moduleInitJudgement({ ...moduleInitInputs(program, project, outcomes, repoRoot), ...places }, presentDeclarations(program))
   for (const [decl, members] of held) believed.set(decl, members)
+  for (const [decl, places] of open) given.set(decl, places)
   // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): a call signature is
   // refused with its implementation, for the same state or for naming the function itself. A declaration refused at its own
   // statement is reported there only (a refusal lies in its declaration's file, so the offset tells); one refused only

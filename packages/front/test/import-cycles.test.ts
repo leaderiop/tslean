@@ -205,6 +205,7 @@ const REFUSED: readonly Row[] = [
 const EXTRACTED: readonly Row[] = [
   // ES modules know the names of every file before any code runs.
   { name: "a file that hands on what has run", value: "6", only: "es", files: handing(`import "./b.ts"\nexport { x } from "./c.ts"\n`) },
+  { name: "the same where package.json says that the files are ES modules", value: "6", only: "es", options: { module: "nodenext", moduleResolution: "nodenext" }, files: handing(`import "./b.ts"\nexport { x } from "./c.ts"\n`) },
   { name: "all names of a file that has run", value: "6", only: "es", files: handing(`import "./b.ts"\nexport * from "./c.ts"\n`) },
   { name: "a name that is handed on above the import that leads back", value: "6", files: handing(`export { x } from "./c.ts"\nimport "./b.ts"\n`) },
   // CommonJS: this rule refuses every `export *` on a cycle.

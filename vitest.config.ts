@@ -157,6 +157,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/computed-key-of-a-class.test.ts",
   "packages/smt/test/solver-memory.test.ts",
   "packages/front/test/import-cycles.test.ts",
+  "packages/front/test/exports-object.test.ts",
   "packages/front/test/module-state-package.test.ts",
   "packages/front/test/node-modules-that-run-code.test.ts",
   "packages/front/test/function-through-a-key.test.ts",

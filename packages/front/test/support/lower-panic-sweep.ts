@@ -192,6 +192,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-predicates" },
   // T-P6-490: writes to built-ins, by a name, through a value of each kind of type and from a package, so a lost read never hides one.
   { fixture: "panic-changed-built-in", package: "given" },
+  // T-P6-609: the ways in which code gets the exports object of a CommonJS file, so a lost read never leaves an export that is written.
+  { fixture: "panic-exports-object" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -663,6 +665,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "library-signature": ["typeAt", "propertyNamed", "baseConstraint"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],
   "panic-changed-built-in/given": ["resolvedSignature", "declaredSignature", "parameterType", "propertyNamed", "intersectionParts", "baseConstraint", "isAssignable", "unionParts", "indexInfos", "tupleElements", "libraryTypeName", "typeArguments", "properties", "resolveAll"],
+  "panic-exports-object": ["resolveAll", "symbolAt", "canonicalSymbol", "shorthandValueSymbol", "typeOfSymbol", "properties", "propertyNamed", "typesAt", "unionParts", "typeSymbol"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

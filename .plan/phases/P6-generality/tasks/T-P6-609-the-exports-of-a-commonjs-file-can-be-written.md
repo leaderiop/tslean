@@ -97,3 +97,22 @@ As ES modules the exports of a module cannot be written. T-P6-543 refuses what a
 Foreign code that writes the exports of a file: `a:unwritten` (T-P6-490).
 
 ## Handoff log
+
+### 2026-12-29, obj-O1 — built, for review by a868d9042a7000864
+
+**What it does.** `lower/exports-object.ts` follows each expression that gives the exports object of a CommonJS file and gives three answers: written (refused, `TSL-E244`), given away (entry), neither. `lower/file-kind.ts` says which file is a CommonJS module; `kindsOf` of T-P6-543 uses it too. Code that is built out of a text gives an entry `a:unwritten` that names the exports and the places (answer B); where an exports object is also given away, it refuses.
+
+**The ways of instruction 1.** Followed to their end: `exports`, `module`, `module.exports`, `this` of the file, `import * as`, `export * as`, `import = require`, `require` of a file of the program, `import()`. Refused by the rules that were there, now for numbers too: `module.children`, `require.cache`, a loader, a `require` of a computed name, an `eval` in a file.
+
+**Rows.** `packages/front/test/exports-object.test.ts`: each program is compiled by `tsc` and run in Node. `packages/cli/test/written-export.test.ts`: the entry reaches the theorem of the caller, and the comparison with Node fails where built code writes the export.
+
+**Known limit.** Node runs a `.ts` file with `import` or `export` as an ES module, so the comparison cannot refute the entry for such a file: T-P6-626, T-P6-627.
+
+**Price**, 731 programs against main before the change: zod 18 extracted as before, 4 entries more (`INVALID`, `OK` three times). No other program differs: tempo, std-semver, qadi 115 of 995, our package tsir 179 of 1,726. Five recordings of temporary projects without a `package.json` have the new entries and nothing else; the TSIR goldens are unchanged.
+
+Our three other packages, main (7bbdbda60) and this branch on the same source files: cli 1,168 of 8,303 extracted, front 203 of 21,818; entries, diagnostics and counts are the same in both, and none of the entries is one of this task. These counts started before the last two changes of `exports-object.ts` (the name of `export =`). translate is still being counted; its figures follow.
+
+**Mutants by hand.** Each rule of the two new files, of the changed lines of `module-init.ts` and `load-order.ts`, and each entry of the lists of functions and operators, taken out or turned round one at a time: 153 at the end, against `exports-object.test.ts` (for `load-order.ts` and the `.mts` rule `import-cycles.test.ts` too). None survives. Two survivors of the last passes were conditions that changed nothing, and are gone. The mutants of the first 89 were run before gate E and before the last rows.
+
+**Found in this code while the mutants were cleared**, both false results, repaired with rows: `(a as any).r.x = 7` where `a.ts` has `export * as r`, also by a pattern; a variable of a namespace that holds the object, reached under `any`.
+A number that `export = a` hands on had no entry at its declaration in a program that builds code; it has one now.

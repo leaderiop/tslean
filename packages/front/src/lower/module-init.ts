@@ -11,6 +11,7 @@ import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
+import { exportsUse, filesAskedFor, type ExportsPlace, type ExportsUse } from "./exports-object.ts"
 import { earlyReads, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf } from "./syntax-shape.ts"
@@ -140,6 +141,12 @@ interface Summary {
   prototypes: boolean
   /** The code chooses the object a function runs on (`choosesThis`). */
   givesThis: boolean
+  /** The code gets the exports of every CommonJS file by a name that the source shows: `module`, `require`, a loader, or an `eval` in its scope.
+   * Code out of a text in the global scope has no such name, and the claims say that it writes none (`givenExports`). A `require` of a file
+   * of the program finds only that file: `exports-object.ts` follows it. */
+  findsExports: boolean
+  /** Where the code may build code out of a text that runs in the global scope. */
+  textAt: Node | undefined
   readonly refs: Set<string>
   /** Modules whose every declaration the code can reach (a namespace object
    * used as a value, a dynamic import, `export *`). */
@@ -361,23 +368,41 @@ interface UnmodelledCode {
  * function under a made-up type would hand the declaration to code that writes it, or build such code. */
 export interface ModuleInitJudgement extends ModuleInitVerdict {
   readonly believed: ReadonlyMap<string, BelievedPlaces>
+  /** The declarations that rest on a CommonJS file's exports which nothing is seen to write, though code that the source does not show could
+   * (T-P6-609). */
+  readonly given: ReadonlyMap<string, GivenExports>
+}
+/** What such a declaration rests on: the exports that it reads, itself or through others, where their objects go to code that is not followed, and
+ * where the program may build code out of a text. */
+export interface GivenExports {
+  readonly members: readonly string[]
+  readonly places: BelievedPlaces
+  readonly builds: BelievedPlaces
 }
 
 export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitJudgement {
   const analysis = new ModuleInitAnalysis(inputs)
   const { refusals, reads, underReads } = analysis.verdict(present)
-  const members = analysis.believed()
-  if (members === undefined) return { refusals, reads, believed: new Map() }
-  // The same question without that belief: what it refuses more is what rests on it, and what it lets stand only under the condition of the reads.
-  const strict = new ModuleInitAnalysis(inputs, true, analysis.values).verdict(present)
   const refused = new Set(refusals.map(({ decl }) => decl))
   const conditional = new Set(underReads.map(({ decl }) => decl))
-  const more = [...strict.refusals, ...strict.underReads.filter(({ decl }) => !conditional.has(decl))].filter(({ decl }) => !refused.has(decl))
-  // What has no place for an entry of its own, a class or the tag of a service, says it where it is named.
-  const isNamed = more.some(({ decl, code }) => code === "TSL-E244" && !present.has(decl))
-  const carrying = more.filter(({ decl, code }) => present.has(decl) && (isNamed || code === "TSL-E244"))
-  return { refusals, reads, believed: new Map(carrying.map(({ decl }) => [decl, members])) }
+  // The same question without one belief: what it refuses more is what rests on it, and what it lets stand only under the condition of the reads.
+  const restingOn = (without: Without): readonly DeclId[] => {
+    const strict = new ModuleInitAnalysis(inputs, without, analysis).verdict(present)
+    const more = [...strict.refusals, ...strict.underReads.filter(({ decl }) => !conditional.has(decl))].filter(({ decl }) => !refused.has(decl))
+    // What has no place for an entry of its own, a class or the tag of a service, says it where it is named.
+    const isNamed = more.some(({ decl, code }) => code === "TSL-E244" && !present.has(decl))
+    return more.filter(({ decl, code }) => present.has(decl) && (isNamed || code === "TSL-E244")).map(({ decl }) => decl)
+  }
+  const members = analysis.believed()
+  return {
+    refusals,
+    reads,
+    believed: members === undefined ? new Map() : new Map(restingOn("types").map((decl) => [decl, members])),
+    given: analysis.restsOnExports() ? analysis.givenExports(new Set(restingOn("gifts")), present) : new Map(),
+  }
 }
+/** What a second run does not believe: the type of a value, or that nothing writes the exports of a file whose object is given away. */
+type Without = "types" | "gifts"
 
 /** Code of the program that the model does not carry and that can write an object it gets (T-P6-441). */
 export interface UnverifiedWriter {
@@ -419,14 +444,17 @@ class ModuleInitAnalysis {
   private readonly loading: readonly Node[]
 
   private readonly believesNothing: boolean
+  private readonly refusesGiven: boolean
 
   /** What the source shows about a value. Every rule that keeps a constant because of what a value is asks this, or {@link believe}. */
   readonly values: ShownValues
 
-  constructor(inputs: ModuleInitInputs, believesNothing = false, values = new ShownValues(inputs.adapter, inputs.program, inputs.sourceFiles)) {
+  constructor(inputs: ModuleInitInputs, without?: Without, first?: ModuleInitAnalysis) {
     this.opened = inputs.sourceFiles
-    this.values = values
-    this.believesNothing = believesNothing
+    this.values = first?.values ?? new ShownValues(inputs.adapter, inputs.program, inputs.sourceFiles)
+    this.exports = first?.exports
+    this.believesNothing = without === "types"
+    this.refusesGiven = without === "gifts"
     this.adapter = inputs.adapter
     this.program = inputs.program
     this.repoRoot = inputs.repoRoot
@@ -471,6 +499,37 @@ class ModuleInitAnalysis {
   believed(): BelievedPlaces | undefined {
     if (this.believes.size === 0 && !this.believesReach) return undefined
     return [...this.believes].map((at) => spanOf(at, at.getSourceFile() as SourceFile, this.repoRoot)).sort((a, b) => a.file.localeCompare(b.file) || a.start - b.start)
+  }
+  /** Where the program may build code out of a text that runs in the global scope; `verdict` finds it. */
+  private builtAt: readonly Node[] = []
+  /** Whether code that the source does not show could write the exports of a CommonJS file. */
+  restsOnExports(): boolean {
+    const { given, exported } = this.exportsUse()
+    return given.size > 0 || (exported.size > 0 && this.builtAt.length > 0)
+  }
+  /** What each of `decls` rests on. */
+  givenExports(decls: ReadonlySet<string>, present: ReadonlySet<string>): ReadonlyMap<string, GivenExports> {
+    const { given, exported } = this.exportsUse()
+    const inOrder = (places: Iterable<Node>): BelievedPlaces => [...new Set(places)].map((at) => this.placeOf(at)).sort((a, b) => a.file.localeCompare(b.file) || a.start - b.start)
+    const builds = inOrder(this.builtAt)
+    const found = new Map<string, GivenExports>()
+    for (const unit of this.unitByKey.values()) {
+      const own = this.declsOf(unit, present).filter((decl) => decls.has(decl))
+      if (own.length === 0) continue
+      const members = [...this.namedFrom(unit)].filter((key) => exported.has(key) && (builds.length > 0 || given.has(key))).sort()
+      const places = inOrder(members.flatMap((key) => given.get(key)?.at ?? []))
+      for (const decl of own) found.set(decl, { members: members.map((key) => `${this.unitByKey.get(key)!.name} (${this.unitByKey.get(key)!.rel})`), places, builds })
+    }
+    return found
+  }
+  /** The unit and all that it names, itself or through others. */
+  private namedFrom(unit: Unit): ReadonlySet<string> {
+    const seen = new Set([unit.key])
+    for (const key of seen) {
+      const summary = this.unitByKey.has(key) ? this.summary(this.unitByKey.get(key)!) : undefined
+      for (const ref of summary?.refs ?? []) seen.add(ref)
+    }
+    return seen
   }
   private readonly believes = new Set<Node>()
 
@@ -605,7 +664,7 @@ class ModuleInitAnalysis {
   private summarise(unit: Unit, key: string, read: (out: Summary) => void): Summary {
     const known = this.summaries.get(key)
     if (known !== undefined) return known
-    const summary: Summary = { writes: new Set(), universal: false, universalAt: undefined, unreadable: false, prototypes: false, givesThis: false, refs: new Set(), modules: new Set(), escapes: new Set() }
+    const summary: Summary = { writes: new Set(), universal: false, universalAt: undefined, findsExports: false, textAt: undefined, unreadable: false, prototypes: false, givesThis: false, refs: new Set(), modules: new Set(), escapes: new Set() }
     this.summaries.set(key, summary)
     try {
       read(summary)
@@ -616,6 +675,7 @@ class ModuleInitAnalysis {
       if (!(error instanceof CheckerPanicError)) throw error
       summary.writes.add("any")
       summary.universal = "scope"
+      summary.findsExports = true
       summary.unreadable = true
     }
     summary.refs.delete(unit.key)
@@ -922,7 +982,9 @@ class ModuleInitAnalysis {
     out.writes.add(ref !== undefined && CONTAINERS.has(ref.owner) && this.runsLibrary(access) ? `container:${ref.owner}` : "any")
   }
 
-  private buildsAnything(out: Summary, at: Node, sees: Exclude<Universal, false>): void {
+  private buildsAnything(out: Summary, at: Node, sees: Exclude<Universal, false>, findsExports = sees !== "global"): void {
+    out.findsExports ||= findsExports
+    if (sees === "global") out.textAt ??= at
     if (out.universal === false || SEES.indexOf(sees) > SEES.indexOf(out.universal)) out.universal = sees
     out.universalAt ??= at
   }
@@ -2102,7 +2164,8 @@ class ModuleInitAnalysis {
     const name = textOf(specifier) ?? ""
     // The checker resolves no name in a `require`: it can be a file of the program (T-P6-539).
     const isUnknown = symbol === undefined && !isOfNode(name)
-    if (isUnknown || this.handsOutLoader(specifier, "namespace") || this.wholeCounts(name, call)) this.buildsAnything(out, call, "everywhere")
+    if (this.handsOutLoader(specifier, "namespace") || this.wholeCounts(name, call)) this.buildsAnything(out, call, "everywhere")
+    if (isUnknown) this.buildsAnything(out, call, "everywhere", filesAskedFor(this.files, call.getSourceFile() as SourceFile, specifier).length === 0)
     if (symbol !== undefined) this.symbolReference(symbol, out)
   }
 
@@ -2761,8 +2824,19 @@ class ModuleInitAnalysis {
   private earlyUnits: ReturnType<typeof earlyReads<Unit>> | undefined
   /** What the code that runs at load reads of a file that has not run yet. No other rule changes it, so it is asked once. */
   private early(): ReturnType<typeof earlyReads<Unit>> {
-    this.earlyUnits ??= earlyReads<Unit>({ adapter: this.adapter, options: this.program.getCompilerOptions(), files: this.files, unitsOf: (file) => this.unitsByFile.get(relPath(this.repoRoot, file.fileName)) ?? [], unitOf: (file, declaration) => this.unitOf(file, declaration) })
+    this.earlyUnits ??= earlyReads<Unit>({ adapter: this.adapter, options: this.program.getCompilerOptions(), ...this.ofFiles() })
     return this.earlyUnits
+  }
+
+  private exports: ExportsUse | undefined
+  /** What code does with the objects that hold the exports of CommonJS files (T-P6-609). It too depends on the source alone. */
+  private exportsUse(): ExportsUse {
+    this.exports ??= exportsUse<Unit>({ adapter: this.adapter, program: this.program, ...this.ofFiles() })
+    return this.exports
+  }
+
+  private ofFiles(): { readonly files: ReadonlyMap<string, SourceFile>; readonly unitsOf: (file: SourceFile) => readonly Unit[]; readonly unitOf: (file: SourceFile, declaration: Node) => Unit | undefined } {
+    return { files: this.files, unitsOf: (file) => this.unitsByFile.get(relPath(this.repoRoot, file.fileName)) ?? [], unitOf: (file, declaration) => this.unitOf(file, declaration) }
   }
 
   /** Every unit of the code of the project (`project-code.ts`). */
@@ -3137,6 +3211,7 @@ class ModuleInitAnalysis {
   verdict(present: ReadonlySet<string>): ModuleInitVerdict & { readonly underReads: readonly ModuleInitRefusal[] } {
     const { refusals, isBuilt } = this.refusals(present, undefined)
     const reads = isBuilt ? [] : this.readsThatGoOn()
+    if (!isBuilt) this.builtAt = reads.map(({ at }) => at)
     const first = reads[0]
     if (first === undefined) return { refusals, reads: undefined, underReads: [] }
     const calls = this.visibleCalls()
@@ -3171,6 +3246,8 @@ class ModuleInitAnalysis {
     const tainted = new Map<string, Unit>() // key → the unmodelled unit that taints it
     const handed = new Set<string>() // those that it only hands to code nobody knows
     const builds: Builder[] = []
+    let findsExports = false
+    const texts: Node[] = []
     const scopes = new Set<string>()
     const relevant = this.relevantModules()
     const roots: UnmodelledCode[] = []
@@ -3222,12 +3299,17 @@ class ModuleInitAnalysis {
     // What Node loads later need not be the code that was read (T-P6-533).
     const loaded = this.loading[0] === undefined ? undefined : { unit: this.unitAround(this.loading[0]), at: this.loading[0] }
     loader ??= loaded
-    if (loader !== undefined) for (const file of this.unitsByFile.keys()) scopes.add(file)
+    if (loader !== undefined) {
+      findsExports = true
+      for (const file of this.unitsByFile.keys()) scopes.add(file)
+    }
     // Code that builds code reaches the state without a name of it, so no import has to lead there. The names in an import or an `export { … }`
     // are no use of a value: `importsLoader` judged the statement.
     for (const unit of this.allUnits()) {
       if (unit.statement.kind === SyntaxKind.ImportDeclaration || unit.statement.kind === SyntaxKind.ExportDeclaration) continue
-      const { universal, universalAt } = this.summary(unit)
+      const { universal, universalAt, findsExports: finds, textAt } = this.summary(unit)
+      findsExports ||= finds
+      if (textAt !== undefined) texts.push(textAt)
       if (universal !== false) builds.push({ unit, at: universalAt ?? unit.node })
       if (universal === "scope") scopes.add(unit.rel)
       if (universal === "everywhere") for (const file of this.unitsByFile.keys()) scopes.add(file)
@@ -3237,6 +3319,14 @@ class ModuleInitAnalysis {
     for (const key of early.keys()) taint(key, this.unitByKey.get(key)!)
     // Code on a built-in object can be handed Function, which makes code out of a text (T-P6-490).
     const received = builds.length > 0 || loader !== undefined || this.foreign === undefined ? undefined : { unit: this.unitAround(this.foreign.at[0]!), at: this.foreign.at[0]! }
+    // What code writes through the object that holds the exports of a CommonJS file (T-P6-609, `exports-object.ts`).
+    const { written, given, exported } = this.exportsUse()
+    if (received !== undefined) texts.push(received.at)
+    // An object that is given away while the program builds code can be given to that code, under another name.
+    const isGivenToBuilt = texts.length > 0 || (reads?.visible?.makers.length ?? 0) > 0
+    const throughExports = new Map<string, ExportsPlace>(this.refusesGiven || isGivenToBuilt ? [...given, ...written] : written)
+    if (reads === undefined) this.builtAt = texts
+    for (const key of throughExports.keys()) if (!tainted.has(key)) taint(key, this.unitByKey.get(key)!)
     const blanket = new Set<string>()
     let everything: Builder | undefined
     const fallenOf = this.falling(present)
@@ -3260,7 +3350,9 @@ class ModuleInitAnalysis {
         for (const unit of all) if (this.runsForeign(unit)) for (const key of this.summary(unit).refs) escapes.add(key)
         const readable = !all.some((unit) => this.summary(unit).unreadable)
         for (const unit of all) {
-          if (tainted.has(unit.key) || !this.holdsState(unit)) continue
+          // A number is state too where it is a member of the exports of a CommonJS file, and such code has a name of them.
+          const isMember = (findsExports || this.refusesGiven) && exported.has(unit.key)
+          if (tainted.has(unit.key) || !(isMember || this.holdsState(unit))) continue
           if (readable && !scopes.has(unit.rel) && isModule(unit.file) && !hasModifier(unit.statement, SyntaxKind.ExportKeyword) && this.staysPut(unit, escapes)) continue
           taint(unit.key, everything.unit)
           blanket.add(unit.key)
@@ -3323,7 +3415,8 @@ class ModuleInitAnalysis {
       const read = early.get(key)
       const code = read === undefined ? "TSL-E244" : "TSL-E249"
       const how = built === undefined ? "" : everything?.visible !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.visible) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : everything === loaded ? `: it changes an object that Node loads modules with (${built.file}:${built.line}:${built.column}), so a module that is loaded later can be other code` : received !== undefined ? `: it puts code on a built-in object (${built.file}:${built.line}:${built.column}). Such code can get any object, the built-in Function too, which makes code out of a text, and that can write any object of the program` : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
-      const message = read !== undefined ? tooEarly(unit, read, this.repoRoot) : `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
+      const place = blanket.has(key) ? undefined : throughExports.get(key)
+      const message = read !== undefined ? tooEarly(unit, read, this.repoRoot) : place !== undefined ? this.writtenAsExport(unit, place) : `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
       for (const decl of decls) refusals.push({ decl, code, message, span })
@@ -3332,6 +3425,11 @@ class ModuleInitAnalysis {
       if (decls.length === 0 && readRoots.has(key)) refusals.push({ decl: idOf(key) as DeclId, code, message, span })
     }
     return { refusals: refusals.sort((a, b) => a.decl.localeCompare(b.decl) || a.code.localeCompare(b.code)), isBuilt }
+  }
+
+  private writtenAsExport(unit: Unit, { at, file }: ExportsPlace): string {
+    const { file: path, line, column } = this.placeOf(at)
+    return `${unit.name} is a member of the object that holds the exports of ${relPath(this.repoRoot, file.fileName)}, a CommonJS file, and code can write that member (${path}:${line}:${column}): whoever imports it reads what is there then. As an ES module (\`"type": "module"\` and \`"module": "nodenext"\`) the file has no such object`
   }
 
   /** What the user can do about a refused constant: what stands in the way of a read function, and that a frozen literal is never refused.
