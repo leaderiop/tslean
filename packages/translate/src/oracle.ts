@@ -372,8 +372,8 @@ function renderMade(fn: TsirFunction, key: string, mod: TsirModule, ctx: OracleC
   }
   try {
     if (maker === undefined) throw new Refused(`the model has no constructor of ${classOf(fn)}, so no object to call the member on`)
-    for (const f of functions) translatorRefused(f.id as string)
     if (functions.some((f) => f.effects.mutatesParams.length > 0)) throw new Refused("the constructor or the member writes an object that it is given, and the answer has no post-state for that")
+    for (const f of functions) translatorRefused(f.id as string)
     if (effectChannelsOf(fn.result, ctx) !== undefined) throw new Refused("the member gives an Effect, whose run is asked for a module function only")
     if (new Set(throwers.map((t) => JSON.stringify(t))).size > 1) throw new Refused("the constructor and the member throw values of two types, and an answer has one")
     const forms = params.map((p) => codecOf(p.type, ctx))

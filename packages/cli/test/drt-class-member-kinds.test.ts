@@ -19,8 +19,7 @@ const recorded = recordings(import.meta.url)
  * each function builds an instance with `new` or the static method, and reads its fields and accessors (Instruction 5).
  * T-P6-49: the WHOLE corpus of the module runs (no filter by name). Functions that return a fresh instance (`initRecord`,
  * `rectOf`, `squareOf`, `rectPair`) agree with the model's record (the instance is compared by its own data properties),
- * and the class members (`Rect.constructor`, `Rect.area`, `Rect.square`, …) are listed under notRun with a reason that
- * names the member: Node reaches them only through their class, and the module functions above run them. */
+ * and so do the class members (`Rect.constructor`, `Rect.area`, `Rect.square`, …), which Node reaches through their class. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const FIXTURE = "packages/front/test/fixtures/class-member-kinds"
@@ -29,7 +28,7 @@ const SEED = 0x7e0f0609
 /** The module functions that run: every exported one the front end admits (`areaOf` is refused TSL-E310, `literalRect`
  * TSL-E214 by T-P6-62: its literal's own `area`, `perimeter`, `scaledArea` and `sumWith` would be dropped by the record). */
 const RUN = ["literalInit", "rectWidth", "rectArea", "rectPerimeter", "squareSide", "defaultsCount", "positiveDoubled", "rectKind", "initRecord", "rectOf", "squareOf", "rectPair"]
-/** The class members, by name: never called as module exports. */
+/** The class members, by name: each runs by itself, a method and an accessor on an object that the constructor makes (T-P6-610). */
 const MEMBERS = ["Rect.constructor", "Rect.area", "Rect.perimeter", "Rect.square", "Rect.scaledArea", "Rect.sumWith", "Defaults.constructor", "Positive.constructor", "Positive.doubled", "Init.constructor"]
 
 let module: TsirModule | undefined
@@ -73,20 +72,13 @@ describe("DRT agrees with Node on class member kinds in real Lean (T-P6-09)", ()
     expect(report.harness).toEqual([])
     expect(report.verdict).toBe("pass")
     for (const f of report.functions) expect([f.key, f.divergences, f.harness]).toEqual([f.key, 0, 0])
-    expect(report.functions.map((f) => f.key.slice(f.key.indexOf("#") + 1)).sort()).toEqual([...RUN].sort())
-    // Every class member is not run, with a reason that names it; the rest of notRun is the two refused functions.
-    const memberReasons = new Map(report.notRun.filter((n) => n.key.slice(n.key.indexOf("#") + 1).includes(".")).map((n) => [n.key.slice(n.key.indexOf("#") + 1), n.reason]))
-    expect([...memberReasons.keys()].sort()).toEqual(MEMBERS.filter((m) => functions.some((f) => f.name === m)).sort())
-    for (const [member, reason] of memberReasons) {
-      const [cls, key] = member.split(".") as [string, string]
-      expect(reason).toContain(key === "constructor" ? `the constructor of ${cls}` : member)
-    }
-    // The rest of notRun is the module constant `k`, which is not exported.
-    expect(report.notRun.filter((n) => !n.key.slice(n.key.indexOf("#") + 1).includes(".")).map((n) => [n.key.slice(n.key.indexOf("#") + 1), n.reason])).toEqual([["k", "not exported: Node cannot call it; it is compared only where a compared function calls it"]])
+    expect(report.functions.map((f) => f.key.slice(f.key.indexOf("#") + 1)).sort()).toEqual([...RUN, ...MEMBERS].sort())
+    // Not run is the module constant `k`, which is not exported.
+    expect(report.notRun.map((n) => [n.key.slice(n.key.indexOf("#") + 1), n.reason])).toEqual([["k", "not exported: Node cannot call it; it is compared only where a compared function calls it"]])
     for (const f of report.functions) expect(f.ok, f.key).toBeGreaterThan(0)
     // The throwing constructor is exercised on both outcomes.
     expect(report.functions.find((f) => f.key.endsWith("#positiveDoubled"))?.throw).toBeGreaterThan(0)
-    for (const f of report.functions.filter((g) => !g.key.endsWith("#defaultsCount"))) expect(f.distinctInputs, f.key).toBeGreaterThan(1)
+    for (const f of report.functions.filter((g) => !/#(?:defaultsCount|Defaults\.constructor)$/.test(g.key))) expect(f.distinctInputs, f.key).toBeGreaterThan(1)
   })
 
   it("the reproduction of T-P6-49: initRecord, seed 7, 50 cases: 0 divergences, 0 harness", { timeout: 1800000 }, async () => {

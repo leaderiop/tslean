@@ -623,12 +623,20 @@ in exactly one bucket. A declaration that is not exported, has no oracle
 entry (§7.3) or no generator is listed as not run, with the reason; it is
 never counted. A member of a class (the front end names it `Class.member`: the
 constructor `Class.constructor`, a method, a get accessor or a static, T-P6-09)
-is not a module export, even when its class is exported: the module exports
-the class, and no export name holds a dot. Its oracle entry says
-`exported: false`, and the run lists it as not run with a reason that names
-the member (`a class member (C.m)`, or `the constructor of C`), whatever the
-flag it is given; it runs through the module functions that use the class
-(CCR-EL-320).
+is not a module export, but Node reaches it through its class, by the name of the
+class or as the default export, so it runs when the class is exported (T-P6-610):
+`Class.constructor` is `new Class(…)`, and a static method is called on the class.
+A method and a get accessor need an object. A caller has only those that the
+constructor makes, so a case holds the arguments of the constructor followed by
+those of the member, and both sides make the object from them. For that a method and
+an accessor have a second oracle entry, under the key `<declaration id> on a new
+object`, which runs the constructor and then the member; what stops the constructor
+is the outcome of the call. The first entry, over a given `self`, stays for `analyze`,
+whose counterexample is a record. The second entry is refused, and the member is listed
+as not run with the reason, where the model has no constructor (a derived class, or
+one whose constructor is refused), where the constructor or the member writes an
+object that it is given, where the member gives an Effect, and where the two throw
+values of two types.
 
 Node calls a declaration through the module export named by its oracle entry's
 `exportName`: its own name, except for a plain function declared `export default
@@ -1115,7 +1123,7 @@ for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
 compared and nothing else of an argument is; "a compiled answer where the model has none", §7.2,
 T-P6-315; "argument aliasing": which objects of a call are never shared, §8.7; "function-typed parameters", since such a declaration is
-not run, §8.7; "class members are not run on their own", §8; and "an instance
+not run, §8.7; "class members", those that no case can call, §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
 properties … the prototype is checked by the class name, not by identity", §8.3; and "an extra own property of a plain
 object at a declared plain record type … in the result or the thrown value is not compared", §8.3; and "Effect functions run under sampled port

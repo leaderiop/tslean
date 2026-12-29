@@ -54,7 +54,7 @@ let calls = 0
 export function counter(n: number): number { calls += 1; return calls }
 export const echoAt = <T>(x: T): T => x
 export default function pickFirst<T>(a: T, b: T): T { return a }
-export class Init { readonly a = 6; readonly b: number; readonly c = "x"; constructor(b: number) { this.b = b } get twice(): number { return this.b * 2 } static of(b: number): Init { return new Init(b) } }
+export class Init { readonly a = 6; readonly b: number; readonly c = "x"; constructor(b: number) { this.b = b } get twice(): number { return this.b * 2 } get thrice(): number { return this.b * 3 } static of(b: number): Init { return new Init(b) } }
 export function initRecord(b: number): Init { return new Init(b) }
 export function initPair(b: number): readonly Init[] { return [new Init(b), Init.of(b)] }
 export function initExtra(b: number): Init { const i = new Init(b); (i as unknown as { d: number }).d = 1; return i }
@@ -95,6 +95,15 @@ const models = {
   counter: () => ({ ok: { int: "1" } }),
   // T-P6-49: the record an admitted class's constructor builds.
   initRecord: ([v]) => ({ ok: initRec(v) }),
+  "Init.constructor": ([v]) => ({ ok: initRec(v) }),
+  "Init.of": ([v]) => ({ ok: initRec(v) }),
+  "Init.thrice": () => ({ ok: zero }),
+  "Init.twice on a new object": ([v]) => {
+    const n = num(v)
+    if (n === null || (Number.isFinite(n) && !Number.isSafeInteger(n * 2))) return { fail: "nonIntegral" }
+    if (!Number.isFinite(n)) return { ok: v }
+    return { ok: Object.is(n * 2, -0) || v.negZero ? { negZero: true } : { int: String(n * 2) } }
+  },
   initPair: ([v]) => ({ ok: { arr: [initRec(v), initRec(v)] } }),
   initExtra: ([v]) => ({ ok: initRec(v) }),
   nanString: () => ({ ok: { utf16: [78, 97, 78] } }),
@@ -217,29 +226,31 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect([report.verdict, report.functions[0]!.ok]).toEqual(["fail", 0])
   }, 120000)
 
-  it("T-P6-49: a returned instance of an admitted record class agrees with the model's record; an extra own property still diverges; class members are not run, by name", async () => {
+  it("T-P6-49: a returned instance of an admitted record class agrees with the model's record; an extra own property still diverges; a class member runs through its class (T-P6-610)", async () => {
     const init: TsirType = { k: "ref", decl: INIT } as unknown as TsirType
     const report = await run([
       fn("initRecord", [NUM], init),
       fn("initPair", [NUM], { k: "array", elem: init, readonly: true } as TsirType),
       fn("initExtra", [NUM], init),
-      // What the TSIR says of the members of an exported class: exported (the oracle table says not, T-P6-49).
-      fn("Init.constructor", [NUM], init), fn("Init.twice", [init], NUM), fn("Init.of", [NUM], init),
+      // T-P6-610: the members run by themselves, `twice` on an object that the constructor has made of the case's argument.
+      fn("Init.constructor", [NUM], init), { ...fn("Init.twice", [NUM], NUM), oracleKey: "v:fx.ts#Init.twice on a new object", made: { args: 1 } }, fn("Init.of", [NUM], init),
+      // Without an object the accessor cannot be called, which is a failure of the run, not an answer.
+      fn("Init.thrice", [NUM], NUM), { ...fn("Hidden.of", [NUM], NUM), exported: false },
     ])
     const byName = new Map(report.functions.map((f) => [f.key.slice(f.key.indexOf("#") + 1), f]))
-    expect([...byName.keys()].sort()).toEqual(["initExtra", "initPair", "initRecord"])
+    expect([...byName.keys()].sort()).toEqual(["Init.constructor", "Init.of", "Init.thrice", "Init.twice", "initExtra", "initPair", "initRecord"])
+    for (const name of ["Init.constructor", "Init.of", "Init.twice"]) expect([name, byName.get(name)!.ok > 10, byName.get(name)!.divergences, byName.get(name)!.harness]).toEqual([name, true, 0, 0])
+    expect(byName.get("Init.thrice")!.harness).toBeGreaterThan(0)
+    expect([report.harness[0]!.detail, report.harness.every((h) => h.key === "v:fx.ts#Init.thrice")]).toEqual([`node runner: export "Init.thrice" is not a function`, true])
     expect([byName.get("initRecord")!.ok, byName.get("initRecord")!.divergences, byName.get("initRecord")!.harness]).toEqual([40, 0, 0])
     expect([byName.get("initPair")!.ok, byName.get("initPair")!.divergences, byName.get("initPair")!.harness]).toEqual([40, 0, 0])
-    expect(report.totals.harness).toBe(0)
     expect(report.divergences.map((d) => [d.key, d.kind, d.status])).toEqual([["v:fx.ts#initExtra", "shape", "confirmed"]])
     expect(report.divergences[0]!.detail).toContain("$.d: undeclared field")
     expect(report.divergences[0]!.detail).not.toContain("an instance of")
     expect(report.notRun).toEqual([
-      { exported: false, key: "v:fx.ts#Init.constructor", reason: "a class member (the constructor of Init): Node cannot call it as a module export; it is compared only where a compared function uses the class" },
-      { exported: false, key: "v:fx.ts#Init.of", reason: "a class member (Init.of): Node cannot call it as a module export; it is compared only where a compared function uses the class" },
-      { exported: false, key: "v:fx.ts#Init.twice", reason: "a class member (Init.twice): Node cannot call it as a module export; it is compared only where a compared function uses the class" },
+      { exported: false, key: "v:fx.ts#Hidden.of", reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
     ])
-    expect(report.blindSpots.filter((b) => b.startsWith("class members (`Class.constructor`, methods, get accessors, statics) are not run on their own"))).toHaveLength(1)
+    expect(report.blindSpots.filter((b) => b.startsWith("class members: "))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("an instance of a class admitted as a record is compared by its own enumerable data properties"))).toHaveLength(1)
   }, 120000)
 

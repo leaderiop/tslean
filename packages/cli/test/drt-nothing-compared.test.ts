@@ -66,7 +66,7 @@ describe("the verdict of a run says how much it compared", () => {
 
   it.each([
     ["an inner function", "v:apps/json-depth-guard.ts#exceedsJsonDepthRec", 3, "nothing-compared", "NOTHING COMPARED: no exported function was extracted"],
-    ["a class member", "v:apps/class-service-port.ts#Directory.findUser", 3, "nothing-compared", "NOTHING COMPARED: no exported function was extracted"],
+    ["a class member", "v:apps/class-service-port.ts#Directory.findUser", 0, "pass", "PASS: compared 1 of 1 extracted exported function"],
     ["a function that the front end refused", "v:apps/matcher-union.ts#valueRefKind", 3, null, "NOTHING COMPARED: the front end refused all that was asked for (1 function or constant)"],
     ["a module of which the front end refused the only function", "v:apps/cross-module-tagged-error.ts", 3, null, "NOTHING COMPARED: the front end refused all that was asked for"],
     ["a name that is not there", "v:apps/json-depth-guard.ts#nope", 2, null, null],

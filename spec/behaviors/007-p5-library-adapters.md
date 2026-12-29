@@ -268,9 +268,9 @@ stubs and records its port calls; the oracle answers the same run (EL-COMP-009
 §7.6) under a services script in which every operation is argument-checked,
 its rows exactly the calls Node made; and the two runs are compared on their
 success, typed failure and defect channels (a pair on two different channels
-is a divergence, EL-COMP-011 §2). It still does not run a class member on its
-own (such as `Directory.findUser`: it runs through the module functions that
-use the class), nor a function with an Effect `Option`/`Result` inside
+is a divergence, EL-COMP-011 §2). A static accessor of an exported class (such as
+`Directory.findUser`) runs as a function does, a method that gives an Effect does
+not. It still does not run a function with an Effect `Option`/`Result` inside
 another value on a channel or on a port operation's channel
 (`EFFECT_DATA_NO_CODEC`, EL-COMP-009 §7.6), which `ts-lean drt` lists as not
 run with its reason (BEH-EL-021).

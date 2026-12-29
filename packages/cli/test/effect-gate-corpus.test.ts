@@ -143,16 +143,15 @@ describe("T-P5-11: the DRT gate runs the corpus Effect functions against the rea
     }
   })
 
-  it("every corpus Effect function runs (none listed as not run but the class members) and agrees: the report is green", async () => {
+  it("every corpus Effect function runs (the static accessors of the ports too, T-P6-610) and agrees: the report is green", async () => {
     const report = await runDrt(options(effects, real()))
     expect(report.harness).toEqual([])
     expect(report.divergences).toEqual([])
     expect(report.verdict).toBe("pass")
-    // The class members (a port's own static accessor) are not module exports; they run through the functions that use
-    // them. T-P5-21: `SignatureHistory.signaturesFor` is answered now (its port's optional `name` is absent on both sides).
-    expect(report.notRun.map((n) => n.key)).toEqual(["v:apps/class-service-port.ts#Directory.findUser", "v:apps/signature-history.ts#SignatureHistory.signaturesFor"])
+    // T-P5-21: `SignatureHistory.signaturesFor` is answered (its port's optional `name` is absent on both sides).
+    expect(report.notRun).toEqual([])
     const run = new Map(report.functions.map((f) => [f.key, f]))
-    for (const f of effects.filter((x) => !x.name.includes("."))) expect(run.get(f.key)?.cases, f.key).toBe(40)
+    for (const f of effects) expect(run.get(f.key)?.cases, f.key).toBe(40)
     // The Option/Result rows (T-P5-18) agreed on their success, a `Result` failure holding the declared `LookupError`
     // variant on both sides.
     for (const key of ["v:apps/workflow-effect-rows.ts#optionRow", "v:apps/workflow-effect-rows.ts#resultRow"]) expect(run.get(key)!.ok, key).toBeGreaterThan(0)
