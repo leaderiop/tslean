@@ -318,7 +318,7 @@ export const CHECKS = [
     why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity; red ffeb83b91 and c66ee8e08: gates-on-the-repository).",
   },
   {
-    name: "source-rows", first: true, seconds: 20, when: ALWAYS, reads: CODE,
+    name: "source-rows", first: true, seconds: 12, when: ALWAYS, reads: CODE,
     run: [vitest(...SOURCE_ROWS.keys(), "-t", rowsPattern(SOURCE_ROWS))],
     why: "Single tests that read sources or tests and nothing else, in files too long to run whole here (`SOURCE_ROWS`).",
   },
