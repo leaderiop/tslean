@@ -103,6 +103,7 @@ describe("what the finder follows", () => {
     ["the names of a loop", 'it("a", () => { for (const file of ["scripts/a.mjs"]) readFileSync(file) })', "scripts/a.mjs"],
     ["the names of a callback", 'it("a", () => { ["a.mjs"].map((file) => readFileSync(join("scripts", file))) })', "scripts/a.mjs"],
     ["a glob, and what it finds", 'it("a", () => { globSync(["tests/**/*.test.ts"]).map((file) => readFileSync(file)) })', "tests/**/*.test.ts"],
+    ["the names alone that a glob finds", 'it("a", () => { expect(globSync("scripts/*.mjs")).toHaveLength(1) })', "scripts/*.mjs"],
     ["a variable that is set before the tests", 'let text: string\nbeforeAll(() => { text = readFileSync("lean/TsLean/Value.lean", "utf8") })\nit("a", () => { expect(text).toBe("") })', "lean/TsLean/Value.lean"],
     ["what git lists", 'it("a", () => { run("git", ["ls-files", "-z", "packages/front/src"]) })', "packages/front/src"],
     ["one of two places", 'const at = process.env.X === "1" ? "docs/a.ts" : "scripts/a.mjs"\nit("a", () => { readFileSync(at) })', "scripts/a.mjs"],
