@@ -26,6 +26,7 @@ touches:
   - "spec/changes/CCR-EL-643.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
+  - "tests/import-layers-translate.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -99,3 +100,9 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 - Not ticked: `pnpm check`, deferred to the sentinel.
 - Open: none. A concatenation is T-P6-234, a large type T-P6-273.
 - Next: review.
+
+### 2026-12-29T19:07Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `tests/import-layers-translate.test.ts`: the new module `literal-size.ts` needs a layer (`text`: it imports nothing of the translator).
+
+### 2026-12-29T19:07Z · obj-O6 · note
+- The gate group `guards` was red on the first head of this branch: `literal-size.ts` had no layer. It is in `text` now. `static-steps`, `source-readers` and `source-rows` were green on that head.
