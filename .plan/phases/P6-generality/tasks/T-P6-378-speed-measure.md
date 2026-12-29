@@ -3,9 +3,9 @@ id: T-P6-378
 title: "Measure the development speed again, and decide the number of agents"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-29T11:06Z
 size: S
 priority: normal
 depends_on: [T-P6-360, T-P6-361, T-P6-362, T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-375, T-P6-376]
@@ -51,3 +51,6 @@ The study expects one task about 1.3 times faster and about twice the finished w
 
 ### 2026-12-26T20:33Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - Compare with the table "Target: ten times" of D-33. For each row that is missed: the largest remaining cause, with its share, filed as a task.
+
+### 2026-12-29T11:06Z · obj-O3-375 · todo → claimed
+- On the coordinator's word: the full check of 214a9c092, with gate B in it, is green. The 48 hours are 2026-12-27 12:00 to 2026-12-29 12:00, local time. Branch `tsl/T-P6-378`.

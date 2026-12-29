@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 206 |
-| `claimed` | 23 |
+| `todo` | 205 |
+| `claimed` | 24 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -851,7 +851,7 @@ Sizes: S = 525, M = 458, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-375](phases/P6-generality/tasks/T-P6-375-test-file-results-on.md) | Use the results per test file in the pre-merge gate and in the check of main | process | M | ★ | T-P6-374, T-P6-363 |  | `done` | obj-O3-375 |
 | [T-P6-376](phases/P6-generality/tasks/T-P6-376-stress-test-lane.md) | Run the 11 stress-test files in a lane of their own | process | M | ★ | — |  | `done` | wf198-impl-T-P6-376 |
 | [T-P6-377](phases/P6-generality/tasks/T-P6-377-build-tool-trial.md) | Trial of Turborepo with a stop rule | process | M |  | T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-374 |  | `dropped` | — |
-| [T-P6-378](phases/P6-generality/tasks/T-P6-378-speed-measure.md) | Measure the development speed again, and decide the number of agents | process | S |  | T-P6-360, T-P6-361, T-P6-362, T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-375, T-P6-376 |  | `todo` | — |
+| [T-P6-378](phases/P6-generality/tasks/T-P6-378-speed-measure.md) | Measure the development speed again, and decide the number of agents | process | S |  | T-P6-360, T-P6-361, T-P6-362, T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-375, T-P6-376 |  | `claimed` | obj-O3-375 |
 | [T-P6-379](phases/P6-generality/tasks/T-P6-379-callers-leave-no-state.md) | The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker | translate | S |  | — |  | `done` | wf200-impl-T-P6-379 |
 | [T-P6-380](phases/P6-generality/tasks/T-P6-380-generic-union-mapped-once.md) | A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice | front | M |  | — |  | `done` | obj-O7 |
 | [T-P6-381](phases/P6-generality/tasks/T-P6-381-type-arguments-inferred-once.md) | `unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions | front | M |  | — |  | `done` | obj-O7 |
