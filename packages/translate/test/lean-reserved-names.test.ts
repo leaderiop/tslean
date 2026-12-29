@@ -1,10 +1,10 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
@@ -78,9 +78,9 @@ function genericNames(mod: TsirModule): ReadonlySet<string> {
 
 describe("every name Lean does not read as one plain identifier is quoted (T-P2-46)", () => {
   it("the committed token table equals the pinned toolchain's", { timeout: 600000 }, () => {
-    const run = spawnSync(process.execPath, ["scripts/gen-lean-tokens.mjs", "--check"], { cwd: REPO, encoding: "utf8" })
+    const run = runCommand(process.execPath, ["scripts/gen-lean-tokens.mjs", "--check"], { cwd: REPO })
     expect(`${run.stdout}${run.stderr}`).toMatch(/committed table matches the toolchain/)
-    expect(run.status).toBe(0)
+    expect(run.code).toBe(0)
   })
 
   it("every identifier-like token and a Unicode sample, as function, parameter, local and callee, agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {
@@ -101,7 +101,7 @@ describe("every name Lean does not read as one plain identifier is quoted (T-P2-
       // a module exporting a function named `then` is a thenable, so `await
       // import()` of it never settles.
       writeFileSync(join(root, rel, "run.mjs"), `import * as m from "./input.ts"\nconsole.log(JSON.stringify(${JSON.stringify(calls.map((c) => [c.fn, c.arg]))}.map(([f, x]) => m[f](x))))`)
-      const ran = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(root, rel, "run.mjs")], { encoding: "utf8" })
+      const ran = runCommand(process.execPath, ["--experimental-strip-types", "--no-warnings", join(root, rel, "run.mjs")])
       expect(ran.stderr).toBe("")
       const results = JSON.parse(ran.stdout) as readonly number[]
       const guards = calls.map(({ fn, lean: leanFn, arg }, i) => {

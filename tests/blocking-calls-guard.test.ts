@@ -20,13 +20,7 @@ import * as helper from "./support/run-command.mjs"
 /** What is left from before the guard: how many such calls each file has. This list only gets shorter; T-P6-495 ends when it is empty. */
 const LEFT: Readonly<Record<string, number>> = {
   "packages/cli/test/lean-toolchain.test.ts": 4,
-  "packages/cli/test/oracle-build.test.ts": 4,
   "packages/cli/test/pipeline.test.ts": 1,
-  "packages/cli/test/schema-domain-report.test.ts": 1,
-  "packages/translate/test/constant-calls-function.test.ts": 1,
-  "packages/translate/test/constant-initialiser-16.test.ts": 1,
-  "packages/translate/test/lean-reserved-names.test.ts": 2,
-  "packages/translate/test/unsound-programs.test.ts": 1,
   "tests/gate.test.ts": 1,
   "tests/gate-table.test.ts": 2,
   "tests/heavy-queue.test.ts": 9,

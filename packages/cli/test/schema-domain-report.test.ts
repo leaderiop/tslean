@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -260,7 +259,7 @@ describe("ts-lean drt wires the manifest's domains into the run", () => {
         "process.stdin.on(\"data\", (c) => { buf += c; let nl; while ((nl = buf.indexOf(\"\\n\")) >= 0) { const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1); process.stdout.write(JSON.stringify(answer(req)) + \"\\n\") } })",
         "",
       ].join("\n"))
-      execFileSync("chmod", ["755", oracle])
+      chmodSync(oracle, 0o755)
       const out = join(dir, "out")
       expect(await runDrtCommand(["--profile", "pr", "--only", DECL, "--cases", "12", "--oracle", oracle, "--root", REPO, "--out", out])).toBe(3) // the stub answers no case, so nothing was compared (T-P6-411)
       const written = JSON.parse(readFileSync(join(out, "pr.json"), "utf8")) as { inputDomains: unknown[] }

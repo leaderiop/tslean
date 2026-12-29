@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { onDemand } from "../../../tests/support/asked-rows.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { probeKey } from "./support/lean-probe-cache.ts"
@@ -182,8 +182,8 @@ describe("the programs whose type says something false", () => {
   }, LONG)
 
   it("the callers outside the project are type-valid", () => {
-    const { status, stdout } = spawnSync(join(REPO, "node_modules/.bin/tsc"), ["--noEmit", "-p", join(DIR, "outside")], { cwd: REPO, encoding: "utf8" })
-    expect({ status, stdout }).toEqual({ status: 0, stdout: "" })
+    const { code, stdout } = runCommand(join(REPO, "node_modules/.bin/tsc"), ["--noEmit", "-p", join(DIR, "outside")], { cwd: REPO })
+    expect({ code, stdout }).toEqual({ code: 0, stdout: "" })
   })
 })
 

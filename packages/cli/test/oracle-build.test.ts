@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import { corpusOracle, corpusOracleAsync, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_SECONDS } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle, defaultRepositoryRoot, processProgramOracle, processProgramOracleAsync, unavailableBecause } from "../src/pipeline/oracle-build.ts"
 import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake, toolchainVersion } from "../src/lean/index.ts"
@@ -242,7 +242,7 @@ describe("the real toolchain: the built oracle answers `{fn, args}` lines", { ti
   const ask = (command: { readonly command: string; readonly args: readonly string[]; readonly cwd: string }, ...lines: string[]): string[] => {
     const requests = join(temp(), "requests.jsonl")
     writeFileSync(requests, `${lines.join("\n")}\n`)
-    const out = execFileSync("/bin/sh", ["-c", '"$0" "$@" < "$REQUESTS"', command.command, ...command.args], { cwd: command.cwd, encoding: "utf8", env: { ...ENV, REQUESTS: requests } })
+    const out = outputOf("/bin/sh", ["-c", '"$0" "$@" < "$REQUESTS"', command.command, ...command.args], { cwd: command.cwd, env: { ...ENV, REQUESTS: requests } })
     return out.split("\n").filter((l) => l !== "")
   }
 
@@ -485,7 +485,7 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
     const pids = join(temp(), "pids")
     const lake = join(temp(), "lake")
     writeFileSync(lake, `#!/bin/sh\nsh -c 'trap "" TERM; echo $$ >> ${pids}; sleep 1000' &\nexit 0\n`)
-    execFileSync("chmod", ["755", lake])
+    chmodSync(lake, 0o755)
     const tc = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 1000 })
     const started = Date.now()
     await expect(tc.buildAsync!(temp(), ["x"])).rejects.toBeInstanceOf(LeanToolchainTimeout)
@@ -499,7 +499,7 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
     const pids = join(temp(), "pids")
     const lake = join(temp(), "lake")
     writeFileSync(lake, `#!/bin/sh\nsh -c 'echo $$ >> ${pids}; sleep 1000' &\nexit 0\n`)
-    execFileSync("chmod", ["755", lake])
+    chmodSync(lake, 0o755)
     const controller = new AbortController()
     const outcome = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600000 }).buildAsync!(temp(), ["x"], { signal: controller.signal }).then(() => "resolved", (e: Error) => e.message)
     await written(pids, 1)
@@ -545,7 +545,7 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
       )
       const lake = join(dir, "lake")
       writeFileSync(lake, `#!/bin/sh\n"${process.execPath}" "${script}" "${pids}"\n${then}\n`)
-      execFileSync("chmod", ["755", lake])
+      chmodSync(lake, 0o755)
       return { lake, pids }
     }
 

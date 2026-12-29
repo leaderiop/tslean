@@ -2,6 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 import { decodeTsirModule, decodeTsirProgram, encodeTsirProgram, withContentHash } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -44,13 +45,10 @@ const idOf = (dir: string, name: string, file = "input.ts"): string => `v:${DIR}
 const outcomeOf = (mod: TsirModule, dir: string, name: string, file = "input.ts"): Outcome => translate([mod]).declarations.get(idOf(dir, name, file)) as unknown as Outcome
 
 /** What JavaScript does when the fixture is loaded: a fresh Node, so a load that throws is observed as the process does. */
-async function nodeLoad(dir: string, file = "input.ts"): Promise<{ readonly status: number | null; readonly stderr: string }> {
-  const cp = (await import("node:child_process")) as unknown as {
-    spawnSync: (cmd: string, args: readonly string[], opts: { readonly encoding: "utf8"; readonly cwd: string }) => { readonly status: number | null; readonly stderr: string }
-  }
+async function nodeLoad(dir: string, file = "input.ts"): Promise<{ readonly status: number; readonly stderr: string }> {
   const proc = process as unknown as { readonly execPath: string }
-  const run = cp.spawnSync(proc.execPath, ["--experimental-strip-types", "--no-warnings", "-e", `import(${JSON.stringify(pathToFileURL(join(REPO, DIR, dir, file)).href)}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3) })`], { encoding: "utf8", cwd: REPO })
-  return { status: run.status, stderr: run.stderr }
+  const { code, stderr } = runCommand(proc.execPath, ["--experimental-strip-types", "--no-warnings", "-e", `import(${JSON.stringify(pathToFileURL(join(REPO, DIR, dir, file)).href)}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3) })`], { cwd: REPO })
+  return { status: code, stderr }
 }
 
 function program(mod: TsirModule, guards: readonly string[]): string {
