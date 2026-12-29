@@ -33,6 +33,7 @@ touches:
   - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/src/lower/changed-built-in.ts"
   - "packages/front/test/shown-value.test.ts"
+  - "packages/front/test/same-node-guard.test.ts"
   - "packages/front/test/shown-target.test.ts"
   - "packages/front/test/changed-built-in.test.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
