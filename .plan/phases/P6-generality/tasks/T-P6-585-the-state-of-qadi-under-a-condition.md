@@ -169,3 +169,28 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 
 ### 2026-12-29T05:04Z · obj-O6 · review (a correction)
 - The entry above says 60 mistakes by hand; it was 58, of which 57 are found and one gives the same program.
+
+### 2026-12-29T06:01Z · obj-O6 · review → review (the six gaps of the second review)
+- Did: head 62fa78f43 of `tsl/T-P6-585`. Each gap that a868d9042a7000864 found on 02d22cfac is closed by a rule and has a row:
+  1. A literal with `__proto__` as a name is not computed.
+  2. Whether the compiler writes a constructor into a class is asked of the options for three kinds of member (`movedToAConstructor`): a field below ES2022 or without `useDefineForClassFields`, a private member below ES2022, a decorated member below ESNext.
+  3. What was thrown reaches a promise class of the program: `Promise` and `x.constructor` are harmless only where they are made with `new`, compared, or one of their named members is read; `all`, `any`, `race` and `try` only where they are called on the spot.
+  4. The method that `console` calls: `Symbol.for` is open where its text has "inspect" in it or is not shown. The coordinator took this in place of a rule by the types of the arguments of `console`. `prepareStackTrace` as a name is open.
+  5. and 6. An import of a name that begins with `#`, of `.json`, `.wasm`, `.node`, and with attributes is open.
+- Found on the way, the same kind of miss, each closed with a row: a method of the library that the program replaces (`String.prototype.trim = () => ["con"]`) made the evaluator sure of a wrong text, so what a function of the library gives is never sure now; a private or decorated member (see 2); the source of a class of Node (`String(setImmediate(f).constructor)`).
+- An object of a caller that already has such a method: no place of the project makes the name, and the entry covers it with "A caller, a package or the host can give one, too." EL-COMP-005 §2.1 says so now, and a row in `keys-that-a-caller-decides.test.ts` runs it in Node.
+- Acceptance, all on 62fa78f43:
+  - The reviewer's two scripts and one of mine: no program makes the word without a refusal or a named place. (One program in `c` and one in `e` do not type-check.)
+  - qadi core: 115 of 995 extracted, 57 open places, 12 entries, 0 places that make the name: all as before the repairs. `tsl-census.mjs` at the pin e0365e0d: 112, byte for byte the file of 075f59029. So the ten that the census lost with T-P6-498 are back, among them `packages/core/src/SinkWire.ts` `WIRE_VERSIONS`, which the list of twelve above does not have. After T-P6-498 is on main, `.reports/tsl/census/qadi.json` says 102 there and goes back to 112 with this branch.
+  - tempo: 51 entries, zod: 0 entries and 18 extracted, both as before. Calls of `console`: qadi core 0, tempo 0, zod 19, each with texts or numbers only.
+  - `tsc` 0; the test files of the task and its neighbours 3952 passed, 0 failed; the guards before a handoff 559 passed, 0 failed; `gen-tsir-goldens --check` 0; `record-tsir --check` 0 (500); `tsl-census.mjs --corpus generality --check` 0; spec registries, links, ccr, front hygiene, gate readers, lean seam 0.
+- Tree: 0c4bc5459d60157a3f7f89c1b8fe3c8b0db00023; base 14cce209a
+- Baseline-only: no; no full `pnpm check`, and the whole front suite did not run on this branch
+- Probes: 36 mistakes by hand in the changed lines, on the two test files of the task. 6 lived: 3 got a row, 3 stood in code that nothing needed, which is gone. No Stryker.
+- Generated programs against Node: 600 in the test, 6000 each for seeds 3 and 4; the generator also writes literals with `__proto__` and promise classes of the program. No program made the word without a place found.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commits 02d22cfac..62fa78f43
+- Deviations: none
+- Open: T-P6-574 builds a reference by id; after both are on main the entries become one `a:keyed-reads` for the program, with the same set of (declaration, entry). Agreed with ae7abec53ee039d37.
+- Next: a868d9042a7000864 reads the difference 02d22cfac..62fa78f43. The weakest places: `CLASS_MEMBERS` and `isNoMoreThanAsked` in `text-makers.ts`.
