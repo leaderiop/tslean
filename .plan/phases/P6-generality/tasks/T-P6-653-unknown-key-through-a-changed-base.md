@@ -3,7 +3,7 @@ id: T-P6-653
 title: "A read under an unknown key, from an object that inherits from a changed built-in object, is proved as if nothing had changed"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-29T19:41Z
 size: M
@@ -83,3 +83,13 @@ The obvious rule, to count `p[k]` for every changed namespace object that can be
 - `tests/builtin-facts-guard.test.ts` was red for five lists of T-P6-574 and T-P6-653 (4424c4e51): two doubled lists are gone, the others have a row with a reason.
 - On 49e52256d: the four panic files, changed-built-in, changed-built-in-table and changed-built-in-cost 1801 of 1801; the 23 guard files 514 of 514; the other touched test files of the stack 922 of 922; what `affected-tests.mjs` names beyond them 186 of 186; static steps exit 0.
 - Mutants by the reviewer: `#isHandedOn` and `#inheritsByType` five of five killed. Two in `#canBeHeir` survive: its comparison of types decides nothing beyond `heirs`. T-P6-664 takes it out.
+
+### 2026-12-29T23:16Z · obj-O1-rev-430 · review → done (head 8f4e48adf)
+- **Did:** read the rule, its rows and CCR-EL-646, and the two repairs of the joint branch.
+- **Acceptance:** met but for `pnpm check` (the sentinel). Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate itself is the whole run for this stack (PROTOCOL §9.2).
+- **Probes:** 139 programs of my own beside Node on 353014f9b: 123 refused or with an entry where Node changes, 3 without a change in Node, 3 that do not run, 10 silent, all under the limits of EL-COMP-007 §10. 16 more with a pattern under a type of the program: 13 seen, 3 silent, a hole that main has too and that §10 names (T-P6-664, reviewed next).
+- **Mutants:** seven by hand, five killed. Two in `#canBeHeir` survive: seven programs of mine have the same answer with and without them, and T-P6-664 takes the function out.
+- **Not run by me:** the whole suites, the measured prices, a full check.
+- **By the author on 49e52256d, not repeated by me:** the four lower-panic files with the three changed-built-in files 1801, 23 guard files 514, the other touched files 922, what `affected-tests.mjs` names beyond them 186, static steps exit 0. The two commits after it change task files and the report digest only; every generator ran, and no golden, corpus file or recording moved.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** the report digest: 254 declarations with proven theorems for 253, by T-P6-635; 956 theorems proven as before. No flakes. Baseline-only: no.
+- **Valid for:** this head with the other five tasks of the stack, and one move in which range-diff shows only "=".
