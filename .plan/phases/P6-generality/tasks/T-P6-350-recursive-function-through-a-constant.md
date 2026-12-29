@@ -16,6 +16,7 @@ touches:
   - "packages/translate/src/model-run/calls.ts"
   - "packages/translate/src/model-run/values.ts"
   - "packages/translate/test/mutation-stmt-constants.test.ts"
+  - "packages/translate/test/mutation-model-run-stmts.test.ts"
   - "packages/translate/test/recorded/**"
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
