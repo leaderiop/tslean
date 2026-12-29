@@ -96,6 +96,10 @@ file).
   declaration's body (none since T-P2-32), so there is nothing to attribute to
   an enclosing declaration; `verifySourceMap` checks that each translator
   refusal's line holds its code.
+- **Types of the translator** (`made`, CCR-EL-635): the Lean names of the types that the module's file declares and that no declaration
+  of the program has. The translator makes one where a type predicate claims a field that the value lacks (`Sum_XHeld`). They are no
+  entries, for nothing in the source is to be reported at them; a theorem about a function can rest on one. The key is there only where
+  the module has such types; the corpus has none.
 - **Determinism**: canonical JSON, no timestamps, no absolute paths.
   `gen-corpus-lean.mjs --check` (check-step 74) byte-compares the maps with a
   fresh translation.

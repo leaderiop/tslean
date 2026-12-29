@@ -63,6 +63,9 @@ export interface ModuleSourceMap {
   readonly module: string
   readonly entries: ReadonlyArray<SourceMapEntry>
   readonly refused: ReadonlyArray<RefusedEntry>
+  /** The Lean names of the types that the translator made for the module, which no declaration of the program has (`ModuleOutcome.made`).
+   * A theorem about a function can meet them. Absent where there are none. */
+  readonly made?: ReadonlyArray<string>
 }
 
 export interface FrontRefusal {
@@ -115,7 +118,8 @@ export function buildSourceMap(t: Translation, module: string, front: FrontFacts
     const right = `${b.tsirId ?? ""}\u0000${b.reporter}\u0000${b.leanLine ?? 0}`
     return left < right ? -1 : left > right ? 1 : 0
   })
-  return { version: SOURCE_MAP_VERSION, module, entries, refused }
+  const { made } = t.modules.get(module)!
+  return { version: SOURCE_MAP_VERSION, module, entries, refused, ...(made === undefined ? {} : { made: [...made].sort() }) }
 }
 
 /** Canonical JSON of a map (the bytes committed as `<Module>.sourcemap.json`). */

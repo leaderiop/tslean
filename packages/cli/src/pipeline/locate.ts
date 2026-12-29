@@ -49,6 +49,8 @@ export interface SourceIndex {
   readonly byParts: ReadonlyMap<string, SourceMapEntry>
   /** TSIR id → source-map entry. */
   readonly byId: ReadonlyMap<string, SourceMapEntry>
+  /** The types that the translator made and no declaration has, by the parts of their Lean names. */
+  readonly made: ReadonlySet<string>
 }
 
 export function indexMaps(maps: readonly ModuleSourceMap[], leanModules: ReadonlyMap<string, string>): SourceIndex {
@@ -62,7 +64,7 @@ export function indexMaps(maps: readonly ModuleSourceMap[], leanModules: Readonl
       byId.set(e.tsirId, e)
     }
   }
-  return { byModule, byParts, byId }
+  return { byModule, byParts, byId, made: new Set(maps.flatMap((m) => m.made ?? []).map(partsOf)) }
 }
 
 const BETWEEN = "\0"
@@ -77,13 +79,17 @@ export const namedExactly = (index: SourceIndex, lean: string): SourceMapEntry |
 /** The source-map entry of a Lean constant, or of the declaration it belongs
  * to (`Record_X.mk` → `Record_X`). */
 export function entryOf(index: SourceIndex, lean: string): SourceMapEntry | undefined {
-  let name = partsOf(lean)
-  for (;;) {
+  for (const name of andAbove(partsOf(lean))) {
     const hit = index.byParts.get(name)
     if (hit !== undefined) return hit
-    const end = name.lastIndexOf(BETWEEN)
-    if (end <= 0) return undefined
-    name = name.slice(0, end)
+  }
+  return undefined
+}
+/** A name, and then each name that it is below, the nearest first. */
+function* andAbove(parts: string): Generator<string> {
+  for (let name = parts; ; name = name.slice(0, name.lastIndexOf(BETWEEN))) {
+    yield name
+    if (name.lastIndexOf(BETWEEN) <= 0) return
   }
 }
 
@@ -91,10 +97,13 @@ export function entryOf(index: SourceIndex, lean: string): SourceMapEntry | unde
  * external functions, which a theorem names apart (`externals`). No module of a program can have one of these names (`TSL-E510`). */
 const GENERATED: readonly string[] = ["Shapes", "External"]
 
+/** What Lean makes of a declaration for itself can be private to the module (`_private.<module>.0.f.match_1.splitter`): the name without that. */
+const withoutPrivate = (parts: string): string => (parts.startsWith(`_private${BETWEEN}`) ? parts.slice(parts.indexOf(`${BETWEEN}0${BETWEEN}`) + 3) : parts)
+
 /** Of the names that Lean gave of the program, those that belong to no declaration of the source map and to nothing that the translator
  * writes beside them: nobody can say what they are. */
 export function unknownNames(index: SourceIndex, names: readonly string[]): readonly string[] {
-  const lost = names.filter((lean) => entryOf(index, lean) === undefined)
+  const lost = names.filter((lean) => !andAbove(withoutPrivate(partsOf(lean))).some((name) => index.byParts.has(name) || index.made.has(name)))
   if (lost.length === 0) return lost
   // The codecs of a module's types are in a namespace of the module.
   const beside = [...index.byModule.keys()].flatMap((module) => {

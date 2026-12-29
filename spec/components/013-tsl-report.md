@@ -846,7 +846,8 @@ the functions that it reaches; without the key nobody followed it, and it loses 
 A Lean name is compared by its parts without quotation marks: the source map has `«end»`, and Lean prints `end`. So `about`, `deps` and
 `stops` have a function whose name Lean keeps for itself. A name of the program that belongs to no declaration, in what the theorem is about or in
 what such a declaration rests on, stands in `unknown` of the theorem: it is `UNPROVEN`, and the step `theorems` fails for it. What the
-translator writes beside the declarations is known: `<Root>.Shapes`, `<Root>.External` and `<Root>.<M>.Codec`.
+translator writes beside the declarations is known: `<Root>.Shapes`, `<Root>.External`, `<Root>.<M>.Codec`, and the types that a source map
+lists under `made` (EL-COMP-004). What Lean makes of a declaration for itself is below its name, also where it is private to the module.
 
 A theorem has its `reason` beside its `status` when it is not PROVEN, and also when it is and
 a step failed for others: `the run as a whole failed: the step audit failed for P.a`. The text on the screen

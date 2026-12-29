@@ -66,6 +66,9 @@ export interface ModuleOutcome {
   /** The Lean modules the file imports, in order: `TsLean`, `TsLean.Value`, `<Root>.External`, `<Root>.Shapes`, then the
    * modules whose declarations its emitted declarations mention (sorted). */
   readonly imports: readonly string[]
+  /** The Lean names of the types that the module declares and no declaration of the program has: the translator made them
+   * (`held-types.ts`). Absent where there are none. */
+  readonly made?: readonly string[]
 }
 
 interface OutcomeBase {
@@ -385,14 +388,15 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
     const funsAt = typesAt + typeLines.length
     const fileLines = [...head, ...typeLines, ...funBlock, "", ...externalBlock]
     files[identity.file] = text(fileLines)
-    outcomes.set(module.path, { path: module.path, lean: prefix, file: identity.file, imports })
+    // A type only the translator names is no declaration of the program.
+    const made = module.types.filter((decl) => held.added.has(decl.id)).map((decl) => lean.ref(decl.id, decl.k))
+    outcomes.set(module.path, { path: module.path, lean: prefix, file: identity.file, imports, ...(made.length === 0 ? {} : { made }) })
 
     // Inside a namespace block: `namespace` and the header comment come first.
     const typeBase = (inShapes ?? typesAt) + 2
     const funBase = funsAt + 2 + zone.length
     for (const decl of module.types) {
       const id = decl.id as string
-      // A record only the translator names is no declaration of the program.
       if (held.added.has(id)) continue
       const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1, ...(inShapes === undefined ? {} : { leanFile: shapesFile }), ...(decl.span === undefined ? {} : { span: decl.span }) }
       const why = types.refused.get(id)

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync,
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import type { ModuleSourceMap } from "@ts-lean/translate"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { Introspection } from "../src/lean/judge.ts"
 import { step } from "../src/pipeline/steps.ts"
@@ -35,6 +36,14 @@ interface Library {
   readonly prepare?: (dir: string) => void
 }
 
+/** The source map of the generated library: a theorem about a name that no declaration has is never PROVEN (T-P6-635). */
+const MAP: ModuleSourceMap = {
+  version: "tsl-map/1",
+  module: "g.ts",
+  entries: [{ tsirId: "v:g.ts#f", lean: "G.f", kind: "function", leanLine: 1, ts: null, spanSource: null }],
+  refused: [],
+}
+
 function targetOf({ proofs, header = "", files = {}, lakefile = "" }: Library): VerifyTarget {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "tsl-no-part-")))
   scratch.push(dir)
@@ -56,7 +65,7 @@ function targetOf({ proofs, header = "", files = {}, lakefile = "" }: Library): 
     layout: { ...base.layout, leanRoot: "G" },
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
-    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
+    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [MAP], leanModules: new Map([[MAP.module, "G"]]), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
     builds: ["G", "P"].map((lib) => ({ cwd: dir, targets: [lib] })),
     audits: ["G", "P"].map((lib) => ({ cwd: dir, lib })),
     proofs: "P",
