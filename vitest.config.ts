@@ -116,6 +116,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/verify-matcher-deps.test.ts",
   "packages/cli/test/verify-shipped-build.test.ts",
   "packages/drt/test/arbitrary.test.ts",
+  "packages/drt/test/blind-spots.test.ts",
   "packages/drt/test/compare.test.ts",
   "packages/drt/test/clock-reads.test.ts",
   "packages/drt/test/compile-cache.test.ts",

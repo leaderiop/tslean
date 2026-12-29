@@ -32,7 +32,7 @@ describe("DRT of records and ports whose fields have the name of a constant Lean
       expect(functions.map((f) => f.name).sort()).toEqual(modules.flatMap((m) => [...m.functions, ...m.constants.filter((c) => c.exported)].map((f) => f.name)).sort())
       const report = await runDrt({
         functions, codec, literals, oracle, modules: modules.map((m) => ({ path: m.path, tsirHash: "0".repeat(64) })),
-        seed: SEED, casesPerFunction: 40, timeoutMs: 20000, profile: "test", maxShrinks: 30,
+        seed: SEED, casesPerFunction: 80, timeoutMs: 20000, profile: "test", maxShrinks: 30,
       })
       // The rest is reached through these: a helper that is not exported, a constructor.
       expect(report.notRun.filter((f) => !/^(?:not exported: |a class member )/.test(f.reason))).toEqual([])
