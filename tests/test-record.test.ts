@@ -671,6 +671,28 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       expect(none).toBeNull()
     })
 
+    it("who opens the front end is written down by the name that it has here, and nobody for another file under that name (T-P6-520)", () => {
+      const FRONT = "packages/front/src/extract.ts"
+      put(FRONT, "front\n")
+      put("a/extract.ts", "another\n")
+      symlinkSync(path.join(root, FRONT), path.join(root, "a/link.ts"))
+      const [reads, says] = ["cat", "echo $$ > $OWN/pid; exec cat"]
+      const opened = (args: string, script: string) => {
+        const { loading, none, stdout } = trace(`bwrap --dev-bind / / ${args} sh -c '${script}'`)
+        expect(none).toBeNull()
+        return { stdout, loading: [...loading!], pid: () => readFileSync(path.join(dir, "own/pid"), "utf8").trim() }
+      }
+      for (const [args, file] of [[`--ro-bind ${root}/packages /tmp`, "/tmp/front/src/extract.ts"], [`--ro-bind ${root}/a /tmp`, "/tmp/link.ts"]] as const) {
+        const run = opened(args, `${says} ${file}`)
+        expect(run, file).toMatchObject({ stdout: "front\n", loading: [run.pid()] })
+      }
+      expect(opened(`--ro-bind ${root}/a ${root}/packages/front/src`, `${reads} ${root}/${FRONT}`)).toMatchObject({ stdout: "another\n", loading: [] })
+      // With numbers of its own a program is known by the one of the machine, which it cannot say itself: its extractions then stand for nothing.
+      const own = opened(`--ro-bind ${root}/packages /tmp --unshare-pid`, `${says} /tmp/front/src/extract.ts`)
+      expect(own.loading).toHaveLength(1)
+      expect(own.loading).not.toContain(own.pid())
+    })
+
     it("a mount made later, by a program that is behind others already", () => {
       const { looks, none, stdout } = trace(`bwrap --dev-bind / / --ro-bind ${root}/a /tmp sh -c "cat /tmp/one.txt; bwrap --dev-bind / / --ro-bind ${root}/b /tmp cat /tmp/one.txt; cat /tmp/two.txt"`)
       expect(stdout).toBe("1\nthe other one\n2\n")
