@@ -49,7 +49,7 @@ import { FRONT, nothingKnown } from "./front-doors.mjs"
 import { sha256 } from "./record-key.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
-import { judgeShadow, noteCheck, noteShadow, shadowOf, treesOf } from "./shadow-extractions.mjs"
+import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
 import { buildTracer, changedParts, commitOf, dropRecord, git, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
@@ -371,21 +371,24 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     try {
       const row = shadowOf({ file, records, run, tree, keyOf, treeOf, known: ofTheTree })
       if (row !== null) shadow.push(row)
+      return row
     } catch (error) {
       log(`test-reuse: the shadow of the extractions says nothing of ${file}: ${error.message}`)
+      return null
     }
   }
-  const noted = () => {
+  /** `whole`: not broken off. What was seen until then is written down all the same: a miss, and the time of a file whose record the next check will use. */
+  const noted = (whole) => {
     try {
       const sources = git(root, ["ls-files", "-z", "--", FRONT]).split("\0").filter((name) => name !== "")
       const front = sha256(sources.map((name) => `${name}\0${tree.state(name)}`).join("\0"))
-      const which = { front, to: commitOf(root), at: new Date().toISOString() }
+      const which = { front, to: commitOf(root), began: new Date(beganAt).toISOString(), at: new Date().toISOString() }
       noteShadow(directory, shadow.map((row) => ({ ...row, ...which })))
-      noteCheck(directory, { ...which, files: Object.fromEntries([...files.keys()].map((file) => [file, times.get(file) ?? (reused.has(file) ? 0 : null)])) })
+      noteCheck(directory, { ...which, files: Object.fromEntries([...files.keys()].map((file) => [file, times.get(file) ?? (reused.has(file) ? 0 : null)]).filter(([, ms]) => whole || ms !== null)) })
       if (shadow.length === 0) return
       const [loose, strict] = ["loose", "strict"].map((rule) => judgeShadow(shadow, rule))
-      log(`test-reuse: SHADOW, nothing is skipped by it: only the front end changed for ${shadow.length} files; the extractions would have stood for ${loose.counts}, by the strict rule for ${strict.counts}; ${loose.misses.length} of them wrongly, ${loose.open.length} open`)
-      for (const row of [...loose.misses, ...loose.open]) log(`test-reuse: SHADOW: ${row.file} ${row.red ? "was red" : "had other counts"}, and its extractions ${row.same ? "gave the same: tell the owner of T-P6-520" : `do not say: ${row.unknown}`}`)
+      log(`test-reuse: SHADOW, nothing is skipped by it: only the front end changed for ${shadow.length} files; the extractions would have stood for ${loose.counts}, by the strict rule for ${strict.counts}; ${loose.misses.length} misses, ${loose.underLoad.length} red under load`)
+      for (const row of loose.misses) log(`test-reuse: SHADOW: ${row.file} ${row.red ? "was red" : "had other counts"}, and its extractions ${row.same ? "gave the same" : `do not say: ${row.unknown}`}: this ends T-P6-580, tell its owner`)
     } catch (error) {
       log(`test-reuse: the shadow of the extractions is not kept: ${error.message}`)
     }
@@ -394,16 +397,26 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const run = async ({ file }) => {
     running.set(file, Date.now())
       const earlier = readRecords(directory, file, now)
-    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const record = await once()
     const since = running.get(file)
     const took = Date.now() - since
-    times.set(file, took)
     running.delete(file)
     signal?.throwIfAborted()
-    compare(file, earlier, { ...record, red: record.red !== undefined })
+    times.set(file, took)
+    const row = compare(file, earlier, { ...record, red: record.red !== undefined })
+    if (row !== null && hasToRunAgain(row)) {
+      row.output = record.red
+      log(`test-reuse: SHADOW: ${file} runs twice again, only to say whether it is a miss for T-P6-580`)
+      await runAgain(row, async () => {
+        const next = await once()
+        signal?.throwIfAborted()
+        return next
+      })
+    }
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
-      const loads = loadsDuring(load.samples, [since, Date.now()])
+      const loads = loadsDuring(load.samples, [since, since + took])
       if (!unproven.has(file) && loads.length > 0 && Math.max(...loads) <= MAX_START_LOAD) {
         red.push(file)
         log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone: ${failureIn(record.red)}\n${record.red}`)
@@ -435,6 +448,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const saying = setInterval(() => {
     if (running.size > 0) log(`test-reuse: running alone: ${[...running].map(([file, since]) => `${file} (${Math.round((Date.now() - since) / 1000)} s)`).join(", ")}`)
   }, sayMs)
+  let ranAll = false
   try {
     // Also the gherkin files, which vitest.config.ts runs one at a time: each has a process and a temporary folder of its own here.
     await withScratch(root, async () => {
@@ -447,14 +461,16 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         modules = null
       }
     })
+    ranAll = true
   } finally {
+    if (!ranAll) noted(false)
     views?.remove()
     clearInterval(saying)
     load.stop()
   }
   keep()
   sayWhy()
-  noted()
+  noted(true)
   log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length === 0 ? "" : `, ${red.length} RED`}`)
   return {
     vitest,

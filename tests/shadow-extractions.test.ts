@@ -1,13 +1,29 @@
-import { rmSync } from "node:fs"
+import { existsSync, rmSync } from "node:fs"
 import path from "node:path"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { besidesFront, FRONT, LISTED } from "../scripts/lib/front-doors.mjs"
-import { DECISION, decide, judgeShadow, readChecks, readShadow, savingOf, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
-import { commit, linux, out, put, root, start, store, test, useRepository } from "./support/reuse-repository.ts"
+import { DECISION, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow, savingOf, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
+import { commit, LEAF, linux, names, out, put, root, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** T-P6-520, the shadow mode: a file that ran after a change of the front end alone is compared with its record; nothing is skipped by it. */
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
+
+/** A test cannot be red by its number without an input that says so, and that would be a change too. So the answer of the run is made red here. */
+const made = vi.hoisted(() => ({ reds: [] as readonly number[], runs: 0 }))
+vi.mock("../scripts/lib/declared-inputs.mjs", async (original) => {
+  const real = await original<typeof import("../scripts/lib/declared-inputs.mjs")>()
+  const measureFile: typeof real.measureFile = async (options) => {
+    const record = await real.measureFile(options)
+    if (options.file !== "packages/t/test/a.test.ts") return record
+    made.runs += 1
+    return made.reds.includes(made.runs) ? { ...record, red: "AssertionError: made red", counts: { passed: 0, failed: 1, skipped: 0 } } : record
+  }
+  return { ...real, measureFile }
+})
+beforeEach(() => {
+  made.reds = []
+})
 
 const FILE = "packages/t/test/a.test.ts"
 const [DOOR, INNER, WRITE] = [`${FRONT}extract.ts`, `${FRONT}inner.ts`, `${FRONT}write.ts`]
@@ -78,19 +94,29 @@ describe("the shadow of the extractions", () => {
       { ...row({ run: { asked: undefined } }), front: "6" },
     ]
     const report = judgeShadow(rows as never, "loose")
-    expect(report).toMatchObject({ changes: 3, asked: 8, counts: 5, ms: 5 * 95 })
-    expect(report.misses).toEqual([rows[3], rows[4]])
-    // Red, and the run does not say what the programs give now: somebody has to look.
-    expect(report.open).toEqual([rows[6]])
+    // Red, and the run does not say what the programs give now: a miss too.
+    expect(report).toEqual({ changes: 3, asked: 8, counts: 5, misses: [rows[3], rows[4], rows[6]], underLoad: [] })
+  })
+
+  it("a red file that was twice as its record says, alone, is no miss and is counted; anything less leaves the miss", () => {
+    const [fine, red, other] = [{ red: false, counts: true }, { red: true, counts: false }, { red: false, counts: false }]
+    const judged = (again: object[] | undefined, over: object = { red: true }) => {
+      const { misses, underLoad } = judgeShadow([{ ...row({ run: over }), front: "1", again }] as never, "loose")
+      return [misses.length, underLoad.length]
+    }
+    expect(judged([fine, fine])).toEqual([0, 1])
+    expect(judged([fine, fine], { red: true, asked: undefined }), "its run did not say").toEqual([0, 1])
+    for (const again of [undefined, [], [fine], [fine, red], [red, fine], [fine, other], [other, fine]]) expect(judged(again), JSON.stringify(again)).toEqual([1, 0])
   })
 })
 
 describe("what decides whether a file is ever skipped (T-P6-580)", () => {
-  const check = (front: string, files: Record<string, number | null>, hour = 0) => ({ front, files, at: new Date(hour * 3_600_000).toISOString() })
-  const stood = (front: string, file = "a", over: object = {}) => ({ front, file, loose: null, same: true, red: false, counts: true, ms: 100, extractions: 5, programs: [["p", 5]], ...over })
+  const time = (hour: number) => new Date(hour * 3_600_000).toISOString()
+  const check = (front: string, files: Record<string, number | null>, hour = 0, began = hour) => ({ front, files, began: time(began), at: time(hour) })
+  const stood = (front: string, file = "a", over: object = {}) => ({ front, file, loose: null, same: true, red: false, counts: true, ms: 100, extractions: 5, programs: [["p", 5]], at: time(0), ...over })
 
   it("a file counts once for a change, a program is extracted once, and the first state is no change", () => {
-    const checks = [check("0", { a: 1000, b: 1000 }), check("1", { a: 100, b: 0, c: 300 }), check("1", { a: 900, b: 700, d: null })]
+    const checks = [check("0", { a: 1000, b: 1000 }), check("1", { a: 100, b: 0, c: 300 }, 1), check("1", { a: 900, b: 700, d: null }, 2)]
     const saving = savingOf([stood("0"), stood("1"), stood("1"), stood("1", "c", { programs: [["p", 7], ["q", 1]] })], checks)
     // d went to vitest: the mean of a and c. b was reused, so its later run has another reason.
     expect(saving).toMatchObject({ changes: 1, test: 100 + 300 + 200, saved: 400, lookUp: 8, all: 4000 })
@@ -98,30 +124,52 @@ describe("what decides whether a file is ever skipped (T-P6-580)", () => {
     expect(saving.share).toBeCloseTo(saving.net / 600)
   })
 
+  it("of two checks side by side the one that began first says what a file took, also when it ended last", () => {
+    expect(savingOf([stood("1")], [check("0", {}), check("1", { a: 0, b: 10 }, 3, 2), check("1", { a: 90 }, 4, 1)])).toMatchObject({ test: 100, saved: 90 })
+  })
+
   it("a change after which no file could be skipped lowers the share, and a file with another answer or a reason against it saves nothing", () => {
     const checks = [check("0", {}), check("1", { a: 100 }), check("2", { a: 100 }), check("3", { a: 100 })]
     expect(savingOf([stood("1"), stood("2", "a", { same: undefined, other: "p" }), stood("3", "a", { loose: "why" })], checks)).toMatchObject({ changes: 3, test: 300, saved: 100, lookUp: 5 })
   })
 
-  it("says no share before there is enough, and then by the numbers written down before", () => {
+  /** `changes` changes, one each hour from `hour` on, of which each would save `saved` of 1000. */
+  const lines = (changes: number, hour: number, saved: number, name = "") => {
+    const fronts = Array.from({ length: changes }, (_, at) => [`${name}${at + 1}`, hour + at / 100] as const)
+    return { rows: fronts.map(([front, at]) => stood(front, "a", { programs: [], at: time(at) })), checks: fronts.map(([front, at]) => check(front, { a: saved, b: 1000 - saved }, at)) }
+  }
+  const run = (...parts: ReturnType<typeof lines>[]) => decide(parts.flatMap(({ rows }) => rows), [check("0", {}), ...parts.flatMap(({ checks }) => checks)])
+
+  it("says nothing of a saving before there is enough, and then by the numbers written down before", () => {
     expect(DECISION).toEqual({ changes: 50, hours: 24, share: 0.05, lookUp: 2, notes: 0.007 })
-    const run = (changes: number, hours: number, saved: number) => {
-      const fronts = Array.from({ length: changes }, (_, at) => `${at + 1}`)
-      return decide(fronts.map((front) => stood(front, "a", { programs: [] })), [check("0", {}), ...fronts.map((front) => check(front, { a: saved, b: 1000 - saved }, hours))])
-    }
-    expect(decide([], [])).toMatchObject({ state: "collecting", why: "0 of 50 changes, 0 of 24 hours, no miss" })
-    for (const early of [run(49, 24, 500), run(50, 23, 500)]) expect([early.state, early.saving, early.why.includes("%")]).toEqual(["collecting", undefined, false])
-    const unmeasured = Array.from({ length: 60 }, (_, at) => stood(`${at + 1}`))
-    expect(decide(unmeasured, [check("0", {}), check("1", { a: 1 }, 30)]).why, "a change without its check").toContain("1 of 50 changes")
+    expect(decide([], [])).toEqual({ state: "collecting", why: "0 of 50 changes, 0 of 24 hours, no miss; 0 red under load" })
+    for (const early of [run(lines(49, 24, 500)), run(lines(50, 23, 500))]) expect(Object.keys(early)).toEqual(["state", "why"])
+    expect(run(lines(49, 24, 500)).why).toContain("49 of 50 changes")
+    // A change without its check, and one that saves nothing.
+    expect(decide([...lines(60, 24, 500).rows], [check("0", {}), check("1", { a: 1 }, 30)]).why).toContain("1 of 50 changes")
     // 0.7 % of all the time go to the notes.
-    expect(run(50, 24, 58)).toMatchObject({ state: "decided", enough: true })
-    expect(run(50, 24, 56)).toMatchObject({ state: "decided", enough: false })
+    expect(run(lines(50, 24, 58))).toMatchObject({ state: "decided", enough: true })
+    expect(run(lines(50, 24, 56))).toMatchObject({ state: "decided", enough: false })
   })
 
-  it("one miss ends it, however much is saved, and a red file that does not say has to be asked", () => {
-    expect(decide([stood("1", "a", { red: true })], []).state).toBe("ended")
-    expect(decide([stood("1", "a", { counts: false })], []).state).toBe("ended")
-    expect(decide([stood("1", "a", { red: true, same: undefined, unknown: "why" })], []).state).toBe("ask")
+  it("the share is taken over the lines until there was enough, whatever comes later and in whatever order, and a kept decision stays", () => {
+    const [poor, good] = [lines(50, 24, 54), lines(10, 48, 900, "later")]
+    const once = run(poor)
+    expect(once).toMatchObject({ enough: false, saving: { changes: 50 } })
+    expect(run(poor, good)).toEqual(once)
+    expect(run(good, poor)).toEqual(once)
+    // Before 24 hours are over, more changes than 50 are taken.
+    expect(run(lines(55, 1, 54), lines(1, 24, 54, "later"))).toMatchObject({ saving: { changes: 56 } })
+    const kept = { ...once, at: "then" }
+    expect(decide(good.rows, [check("0", {}), ...good.checks], kept as never)).toMatchObject({ enough: false, saving: once.saving, why: expect.stringContaining("decided then") })
+    // A miss ends it also after that.
+    expect(decide([stood("1", "a", { red: true })], [], kept as never).state).toBe("ended")
+  })
+
+  it("one miss ends it, however much is saved", () => {
+    for (const over of [{ red: true }, { counts: false }, { red: true, same: undefined, unknown: "why" }]) expect(decide([stood("1", "a", over)], []).state, JSON.stringify(over)).toBe("ended")
+    const cleared = [{ red: false, counts: true }, { red: false, counts: true }]
+    expect(decide([stood("1", "a", { red: true, again: cleared })], [])).toMatchObject({ state: "collecting", why: expect.stringContaining("1 red under load") })
   })
 })
 
@@ -166,7 +214,7 @@ it("t", async () => {
     commit("the same answer")
     const second = await start({ select })
     expect([...second.alone.keys()], "nothing is skipped").toEqual([FILE])
-    expect(said()).toEqual([expect.stringContaining("the extractions would have stood for 1, by the strict rule for 1; 0 of them wrongly, 0 open")])
+    expect(said()).toEqual([expect.stringContaining("the extractions would have stood for 1, by the strict rule for 1; 0 misses, 0 red under load")])
 
     front("8")
     commit("another answer")
@@ -190,6 +238,79 @@ it("t", async () => {
     commit("back to a green state")
     expect((await start({ select })).reused.size).toBe(1)
     expect(readChecks(store).at(-1)).toMatchObject({ front: rows[0].front, files: { [FILE]: 0 } })
+  })
+
+  /** The front end gives the same, and the runs with these numbers are red, counted from the first one after its change. */
+  const flaky = async (reds: readonly number[]) => {
+    setUp()
+    expect((await start({ select })).alone.size).toBe(1)
+    front("17")
+    commit("the same answer")
+    made.reds = reds
+    made.runs = 0
+  }
+
+  it.each([["red once", [1], 0, 1], ["red, and red in the first run of two", [1, 2], 1, 0], ["red, and red in the second", [1, 3], 1, 0]] as const)("a file that is %s: the check itself runs it twice again, and nothing else changes", async (_, reds, misses, underLoad) => {
+    await flaky(reds)
+    const ended = await start({ select })
+    expect([names(ended.vitest), ended.alone.size]).toEqual([[FILE], 0])
+    const rows = readShadow(store)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ red: true, output: expect.stringContaining("AssertionError"), again: [expect.any(Object), expect.any(Object)] })
+    const report = judgeShadow(rows, "loose")
+    expect([report.misses.length, report.underLoad.length]).toEqual([misses, underLoad])
+    expect(said()).toContainEqual(expect.stringContaining(`${misses} misses, ${underLoad} red under load`))
+  })
+
+  it("the two runs do not change what the check does with a red file: the load counts that there was while it was red", async () => {
+    await flaky([1])
+    const ended = await start({ select, loadNow: () => (made.runs === 0 ? 0 : 1000) })
+    expect(readShadow(store)[0].again).toHaveLength(2)
+    // Red on a quiet machine: it is red, and vitest is not asked.
+    expect(ended.vitest).toEqual([])
+    expect(await ended.settle(new Map())).toEqual([expect.stringContaining(`${FILE} is red`)])
+  })
+
+  it("a check that is broken off writes down the time of what ran, and a miss that it has seen, and not a file that did not run", async () => {
+    setUp()
+    const both = (file: string) => file === FILE || file === LEAF
+    expect((await start({ select: both })).alone.size).toBe(2)
+    front("17")
+    put("packages/p/src/deep.ts", "export const deep = 6 + 1\n")
+    commit("the same answer")
+    made.reds = [1]
+    made.runs = 0
+    const interrupt = new AbortController()
+    const log = (line: string) => {
+      if (line.includes("runs twice again")) interrupt.abort()
+    }
+    // One at a time, the longest first: the other one has not begun.
+    await expect(start({ signal: interrupt.signal, log, jobs: 1, select: both })).rejects.toThrow("aborted")
+    const rows = readShadow(store)
+    expect(judgeShadow(rows, "loose").misses).toHaveLength(1)
+    expect(rows[0].again, "an interrupted run is no red one").toEqual([])
+    const { files, front: state } = readChecks(store).at(-1)
+    expect(state).toBe(rows[0].front)
+    expect(files).toEqual({ [FILE]: expect.any(Number) })
+    expect(files[FILE]).toBeGreaterThan(2000)
+  })
+
+  it("a file that was interrupted itself has no time", async () => {
+    setUp()
+    const interrupt = new AbortController()
+    const log = (line: string) => {
+      if (line.includes("running alone: ")) interrupt.abort()
+    }
+    await expect(start({ signal: interrupt.signal, log, sayMs: 300, select })).rejects.toThrow("aborted")
+    expect(readChecks(store)).toEqual([expect.objectContaining({ files: {} })])
+  })
+
+  it("the decision is kept once", () => {
+    expect(readDecision(store)).toBeNull()
+    keepDecision(store, { state: "decided" })
+    expect(() => keepDecision(store, { state: "other" })).toThrow("EEXIST")
+    expect(readDecision(store)).toEqual({ state: "decided" })
+    expect(existsSync(path.join(store, "extraction-decision.json"))).toBe(true)
   })
 
   it("a fault of the shadow ends no check", async () => {

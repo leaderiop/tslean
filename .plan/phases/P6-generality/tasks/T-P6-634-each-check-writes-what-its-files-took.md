@@ -48,3 +48,16 @@ The rows of T-P6-520 name only the test files that qualify. A change of the fron
 - One row of mine was red after the rebase, five times of five: it asked a second of a run that fails at once, which held only on a busy machine. The row is repaired, the code was right.
 - Not run: the gate.
 - Limits: elapsed seconds; a file in vitest has no time and counts with the mean of the others; one line for each check, one entry for each of its files, and nobody shortens the file.
+
+### 2026-12-29T16:31Z · obj-O2 · review → review, the five points of a868d9042a7000864 and the coordinator's rule
+- **Once:** the share is computed at the first call at or after 50 changes and 24 hours, over the lines up to the first check at which there was enough, and kept in `extraction-decision.json`. Later lines change nothing; a later miss still ends it.
+- **Broken off:** what was seen is written down also then: the misses, and the time of each file that ran. A file that did not run, or was interrupted itself, is not in the line.
+- **Side by side:** each line says when its check began, and they are read in that order.
+- **No saving is printed before,** and none goes into `--json`.
+- **A red file** that would have been skipped, or whose run does not say, runs twice again, alone, on the same tree, by the check itself. Twice as its record says: "red under load", with its output kept. Else it is a miss. What the check does with the file is unchanged: the load counts that there was in its first run. A green file with other counts and the same extractions is a miss without a further run.
+- *The stop* and instruction 1 of T-P6-580 say this on main since 6a5fc8e8f, written at 0 runs.
+- Acceptance: `npx vitest run tests/shadow-extractions.test.ts` 21 passed; `tests/test-reuse.test.ts` and `tests/test-record.test.ts` 300 passed.
+- Probes: 14 more planted mistakes. Ten were red; the other four needed a row more, one of them only after a row had changed, and are red now.
+- In the rows a red run is made red by a wrapper around `measureFile`: a test that is red by its number reads something, and that would be a change too.
+- Limits: a check that is broken off before the two runs leaves a miss, so an interruption at that moment ends T-P6-580. Until this task is on main, a check does not make the two runs, and a red row of such a check stays a miss too.
+- Not run: the gate.
