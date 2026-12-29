@@ -23,6 +23,7 @@
  * file leaves for another in the memory of a shared worker (`isolate: false`; T-P6-379 removed the cases that were known). Every
  * file whose record would have been used must be green with the same number of tests. When one is not, the reuse is
  * turned off for the machine (`<records>/OFF`) and the check is red, until somebody has looked. Each file is judged by itself (T-P6-524): one that
+ * is red only with `TSL_TEST_FRESH=1`, and green alone without it with the counts of its record, is no wrong record either (T-P6-583): the check is red for it, and the reuse stays on. One that
  * had a red test while the load was above the guard of the queue, and is green alone on the same tree with the counts of its record, is no wrong record,
  * whatever else was red in that check. The check stays red for it all the same, unless scripts/lib/load-flakes.mjs explains every failure.
  *
@@ -204,6 +205,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       load.stop()
       if (results === null) return []
       const differences = []
+      const sharing = []
       for (const [file, { record }] of known) {
         const result = results.get(file)
         const is = result === undefined ? "did not run" : describe(result.counts)
@@ -215,6 +217,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         }
         const again = await withScratch(root, () => runAlone({ root, file, settings: files.get(file), env: { ...env, ...FRESH_TESTS }, clock: false, signal }))
         const both = `${what}; again alone ${again.green ? "green" : "red"}${again.counts === null ? "" : ` (${describe(again.counts)})`}`
+        // Its record is from a run whose tests may use the work of another, and says nothing about one without. The answers of Lean stay fresh: a kept one could hide a fault.
+        const shared = again.green ? null : await withScratch(root, () => runAlone({ root, file, settings: files.get(file), env: { ...env, ...FRESH_TESTS, TSL_TEST_FRESH: undefined }, clock: false, signal }))
         // The record says what the file does with its inputs, and it did just that again. A test that is missing, or one more, no load explains.
         // Also a file of the plan counts: a test may read it.
         const edited = editedSince(beganAt, root, /$^/)
@@ -224,6 +228,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
           log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${both}; the load was ${lowest.toFixed(1)} or more while it ran, the guard is ${MAX_START_LOAD}`)
           continue
         }
+        if (shared !== null && shared.green && shared.retried === 0 && sameCounts(shared.counts, record.counts) && edited === null) {
+          sharing.push(`RED ONLY WHERE THE TESTS SHARE NO WORK (TSL_TEST_FRESH=1): ${both}; without the variable green, as recorded. The record is right and the reuse stays on. One of its tests needs the work of another, or it is about that reuse and has to set the variable itself`)
+          continue
+        }
         differences.push(edited === null ? both : `${both}; ${edited} changed during the check`)
         dropRecord(directory, file)
       }
@@ -231,8 +239,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       sayWhy()
       if (differences.length > 0) {
         writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
-        return differences.map((what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`)
+        return [...differences.map((what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`), ...sharing]
       }
+      if (sharing.length > 0) return sharing
       const harmed = harm()
       if (daily && harmed !== null) log(`test-reuse: ${harmed}: the next check of main compares again`)
       else if (daily) writeFileSync(path.join(directory, DAILY), JSON.stringify({ at: now, commit: commitOf(root) }))

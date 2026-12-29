@@ -453,6 +453,39 @@ if (how === "one more") it("one more", () => {})
       expect(offReason(store)).toBeNull()
       expect(readRecord(store, LEAF)).not.toBeNull()
     })
+    it("red again where the tests share no work, and green where they may: the record is right, the reuse stays on, and the check is red for it (T-P6-583)", async () => {
+      await recorded()
+      const lean = path.join(dir, "lean")
+      test(LEAF, `  if (fs.existsSync(${JSON.stringify(lean)})) fs.appendFileSync(${JSON.stringify(lean)}, String(process.env.TSL_LEAN_PROBE_CACHE) + ",")\n  expect(process.env.TSL_TEST_FRESH).toBe(undefined)`)
+      commit("about the reuse")
+      expect(names((await start()).alone)).toEqual([LEAF])
+      const now = Date.now()
+      const { settle } = await start({ ofMain: true, now })
+      writeFileSync(lean, "")
+      const problems = await settle(green({ [LEAF]: { ...RED, during: [now, now + 1] } }))
+      expect(problems).toEqual([expect.stringMatching(/^RED ONLY WHERE THE TESTS SHARE NO WORK .*leaf\.test\.ts: recorded 1 passed at [0-9a-f]+, now 0 passed, 1 failed; again alone red \(0 passed, 1 failed\); without the variable green/)])
+      expect(offReason(store)).toBeNull()
+      expect(readRecord(store, LEAF)).not.toBeNull()
+      expect(readFileSync(lean, "utf8"), "no kept answer of Lean in either repetition").toBe("off,off,")
+      expect((await start({ ofMain: true, now })).vitest, "the next check of main compares again").toBeNull()
+    })
+    it.each([
+      ["with another number of tests", 'if (process.env.TSL_TEST_FRESH === undefined && fs.existsSync(how)) it("one more", () => {})', () => {}],
+      ["only at a second try", 'let tries = 0\nit("late", { retry: 1 }, () => {\n  tries += 1\n  if (process.env.TSL_TEST_FRESH === undefined && fs.existsSync(how)) expect(tries).toBe(2)\n})', () => {}],
+      ["on a tree that was edited", "", () => put("packages/p/src/deep.ts", "export const deep = 7 // repaired\n")],
+    ])("but green there %s, it is a wrong record as before", async (_, more, then) => {
+      await recorded()
+      const how = path.join(dir, "how")
+      put(LEAF, `import fs from "node:fs"\nimport { expect, it } from "vitest"\nconst how = ${JSON.stringify(how)}\nit("t", () => expect(process.env.TSL_TEST_FRESH).toBe(undefined))\n${more}\n`)
+      commit("about the reuse")
+      expect(names((await start()).alone)).toEqual([LEAF])
+      const { settle } = await start({ fresh: "--fresh" })
+      writeFileSync(how, "")
+      then()
+      expect(await settle(green({ [LEAF]: RED }))).toEqual([expect.stringMatching(/^A RECORD WAS WRONG/)])
+      expect(offReason(store)).toContain("again alone red")
+      expect(readRecord(store, LEAF)).toBeNull()
+    })
     it("two such files are two judgements: the wrong record alone is dropped, and turns the reuse off", async () => {
       const { settle } = await whole(() => BUSY)
       const during = [Date.now(), Date.now() + 1]
