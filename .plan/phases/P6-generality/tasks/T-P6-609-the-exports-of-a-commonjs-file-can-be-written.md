@@ -17,6 +17,7 @@ touches:
   - "packages/front/test/exports-object.test.ts"
   - "packages/front/test/same-node.test.ts"
   - "spec/components/005-tsir-v0.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-609.md"
   - "packages/front/src/lower/exports-object.ts"
