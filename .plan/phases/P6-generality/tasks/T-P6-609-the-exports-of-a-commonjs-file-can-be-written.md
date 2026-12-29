@@ -26,6 +26,7 @@ touches:
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/fixtures/panic-exports-object/**"
   - "packages/cli/test/written-export.test.ts"
+  - "packages/cli/test/function-input-register.test.ts"
   - "packages/translate/test/recorded/**"
   - "spec/components/013-tsl-report.md"
   - ".plan/mutation-scope.json"
