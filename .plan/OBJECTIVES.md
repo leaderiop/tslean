@@ -90,6 +90,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 **Done when:** The table "Target: ten times" of D-33 is met, with no test removed or weakened.
 
 Cases:
+- T-P6-591 — the open security notices of our dependencies, closed in one change
 - T-P6-589 — a forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only
 - T-P6-516 — The check is green on the runner: Lake starts without GNU's `timeout`, and rows that hold only for the Node of this machine are repaired
 - T-P6-499 — Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom
