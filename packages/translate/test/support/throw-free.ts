@@ -22,6 +22,8 @@ import { NotOfItsType, valuePrinter } from "./value-printer.ts"
 export interface Options {
   readonly seed: number
   readonly cases: number
+  /** Whether a function that runs out of time at every call is run once more with a longer limit: on a loaded machine the first says nothing. */
+  readonly patient?: (id: string) => boolean
 }
 
 /** How a function was compared, or why not. */
@@ -38,6 +40,8 @@ export interface Compared {
   /** Calls after which Lean had the value of Node; calls for which Lean failed in the model. */
   readonly same: number
   readonly stopped: number
+  /** Calls that throw nothing in Node and nothing in Lean, whose values are not compared. */
+  readonly quiet: number
   /** Calls that throw nothing in Node, where Lean is not asked. */
   readonly ran: number
   /** Calls that end at the greatest size of a list or a text in Node: every result assumes that none does (`a:realm`), and Lean goes on. */
@@ -50,9 +54,11 @@ export interface Compared {
   readonly unasked: readonly string[]
 }
 
-/** The groups of the count. A function for which the model fails at every call is compared, but no value of it was seen. */
+/** The groups of the count. A function for which the model fails at every call is compared, but nothing was seen of it: neither a value nor a call
+ * that ends without a throw. */
 export type Group = "value" | "never a value" | "throw alone" | "not compared"
-export const groupOf = (row: Compared): Group => (row.how.k === "value" && row.same === 0 ? "never a value" : row.how.k)
+const sawNothing = (row: Pick<Compared, "same" | "quiet" | "ran" | "unasked">): boolean => row.same + row.quiet + row.ran + row.unasked.length === 0
+export const groupOf = (row: Compared): Group => (row.how.k !== "not compared" && sawNothing(row) ? "never a value" : row.how.k)
 
 export const UNASKED = "throws in Node, and Lean cannot be asked"
 /** A call that ends the stack on one machine can end by the clock on a slower one. */
@@ -216,22 +222,38 @@ interface Call {
   readonly args: readonly unknown[]
 }
 
+const LIMIT_MS = 1000
+const LONGER_LIMIT_MS = 10_000
+
 /** What Node says of a call. `noCopy`: it returned a value that cannot be copied out of the module, so only that is known. */
 type Ran = TsOutcome & { readonly noCopy?: true }
 
 const hasNoCopy = (o: TsOutcome): boolean => o.k === "runner" && o.cause === "uncloneable"
 
-async function runNode(path: string, calls: readonly Call[]): Promise<readonly Ran[]> {
-  const start = async (file: string, some: readonly Call[], drops: boolean): Promise<readonly TsOutcome[]> => {
-    const runner = openTsRunner(file, { timeoutMs: 1000, isolation: "per-module", settleMs: 5 })
+async function runNode(path: string, calls: readonly Call[], patient: (id: string) => boolean): Promise<readonly Ran[]> {
+  const start = async (file: string, some: readonly Call[], drops: boolean, timeoutMs = LIMIT_MS): Promise<readonly TsOutcome[]> => {
+    const runner = openTsRunner(file, { timeoutMs, isolation: "per-module", settleMs: 5 })
     try {
       return await runner.run(some.map(({ fn, args }) => ({ exportName: fn.name, kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(drops || fn.result.k === "void" ? { drops: true } : {}) })))
     } finally {
       runner.close()
     }
   }
+  /** A function of which Node answers no call: those that ran out of time get the longer limit, until one runs out of that as well. */
+  const inTime = async (file: string): Promise<readonly TsOutcome[]> => {
+    const outcomes = [...await start(file, calls, false)]
+    for (const [id, own] of Map.groupBy(calls.keys(), (i) => calls[i]!.fn.id)) {
+      if (!patient(id) || own.some((i) => outcomes[i]!.k === "returned" || outcomes[i]!.k === "threw")) continue
+      for (const i of own.filter((i) => outcomes[i]!.k === "timeout")) {
+        const [again] = await start(file, [calls[i]!], false, LONGER_LIMIT_MS)
+        if (again!.k === "timeout") break
+        outcomes[i] = again!
+      }
+    }
+    return outcomes
+  }
   const run = async (file: string): Promise<readonly Ran[]> => {
-    const outcomes = await start(file, calls, false)
+    const outcomes = await inTime(file)
     // Once more without the result, for whether it throws. A thrown value or a changed argument without a copy stays without an answer.
     const again = outcomes.flatMap((o, i) => (hasNoCopy(o) ? [i] : []))
     if (again.length === 0) return outcomes
@@ -271,6 +293,7 @@ interface Row {
   noValue?: string
   same: number
   stopped: number
+  quiet: number
   ran: number
   tooLarge: number
   readonly unanswered: Map<string, number>
@@ -281,7 +304,7 @@ interface Row {
 /** How a function was compared, from all its calls: it is not compared only when Node answered none of them. */
 function howOf(row: Row): How {
   if (row.noValue !== undefined) return { k: "not compared", why: row.noValue }
-  const answered = row.same + row.stopped + row.ran + row.tooLarge + row.faults.length + row.unasked.length
+  const answered = row.same + row.stopped + row.quiet + row.ran + row.tooLarge + row.faults.length + row.unasked.length
   const [most] = [...row.unanswered].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
   if (answered === 0 && most !== undefined) return { k: "not compared", why: most[0] }
   return row.alone === undefined ? { k: "value" } : { k: "throw alone", why: row.alone }
@@ -301,14 +324,14 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const before = new Set(done)
   await round(options, (fn) => !before.has(fn.id))
   for (const id of rows.keys()) done.add(id)
-  const never = new Set([...rows].filter(([, row]) => row.alone === undefined && row.stopped > 0 && row.same === 0).map(([id]) => id))
-  if (never.size > 0) await round({ seed: options.seed + 1, cases: Math.max(MORE_CASES, options.cases) }, (fn) => fn.params.length > 0 && never.has(fn.id))
+  const never = new Set([...rows].filter(([, row]) => row.stopped > 0 && sawNothing(row)).map(([id]) => id))
+  if (never.size > 0) await round({ ...options, seed: options.seed + 1, cases: Math.max(MORE_CASES, options.cases) }, (fn) => fn.params.length > 0 && never.has(fn.id))
   return [...rows].map(([id, row]) => {
-    const { same, stopped, ran, tooLarge, faults, unasked } = row
-    return { id, how: howOf(row), same, stopped, ran, tooLarge, unanswered: Object.fromEntries(row.unanswered), faults, unasked }
+    const { same, stopped, quiet, ran, tooLarge, faults, unasked } = row
+    return { id, how: howOf(row), same, stopped, quiet, ran, tooLarge, unanswered: Object.fromEntries(row.unanswered), faults, unasked }
   })
 
-  async function round({ seed, cases }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
+  async function round({ seed, cases, patient = () => false }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
     const prints: string[] = []
     const asked: { readonly id: string; readonly text: string; readonly node: string; readonly wants: "same" | "stop" | "no throw" }[] = []
 
@@ -317,7 +340,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
       const calls: Call[] = []
       for (const fn of throwFree(m, translation)) {
         if (!picked(fn)) continue
-        const row: Row = rows.get(fn.id) ?? { same: 0, stopped: 0, ran: 0, tooLarge: 0, unanswered: new Map(), faults: [], unasked: [] }
+        const row: Row = rows.get(fn.id) ?? { same: 0, stopped: 0, quiet: 0, ran: 0, tooLarge: 0, unanswered: new Map(), faults: [], unasked: [] }
         rows.set(fn.id, row)
         try {
           const sets = fn.params.length === 0 ? [[]] : fc.sample(fc.tuple(...fn.params.map((p) => arbitraryFor(p.type, codec, { maxDepth: 2, maxLength: 3 }))), { seed, numRuns: cases })
@@ -327,7 +350,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         }
       }
       if (calls.length === 0) continue
-      const outcomes = await runNode(join(REPO, m.path), calls)
+      const outcomes = await runNode(join(REPO, m.path), calls, patient)
       outcomes.forEach((o, i) => {
         const { fn, args } = calls[i]!
         const row = rows.get(fn.id)!
@@ -387,7 +410,8 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         const answer = answers.get(i)
         if (answer === undefined) row.faults.push(`${text}: Node ${node}, and Lean gives no answer: ${(errors[0] ?? "no error").slice(0, 300)}`)
         else if (answer === "model") row.stopped++
-        else if (answer === "same" || (answer === "value" && wants === "no throw")) row.same++
+        else if (answer === "same") row.same++
+        else if (answer === "value" && wants === "no throw") row.quiet++
         else row.faults.push(`${text}: Node ${node}, Lean ${answer === "value" ? "another value" : answer}`)
       })
     }

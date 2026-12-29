@@ -33,7 +33,7 @@ export function compareShare(number: number): void {
       const [wrong, done]: [string[], Set<string>] = [[], new Set()]
       for (const { modules } of isWhole() ? recordedPrograms(share) : small(share)) {
         wrong.push(...unexplained(modules).map((call) => `NO RULE  ${call}: say in test/support/throw-rules.ts why it throws nothing`))
-        for (const row of await compareThrowFree(modules, OPTIONS, done)) {
+        for (const row of await compareThrowFree(modules, { ...OPTIONS, patient: (id) => listed[id] === undefined }, done)) {
           const { wrong: found, gone } = judge(row, listed[row.id])
           wrong.push(...found)
           if (gone && !dependsOnTheLoad(listed[row.id]!)) wrong.push(`COMPARED BY NOW  ${row.id}: node --experimental-strip-types scripts/throw-free.mjs --write takes it off the list`)

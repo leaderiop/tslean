@@ -398,9 +398,9 @@ export const CHECKS = [
     when: [
       // Who throws nothing: the two analyses, the storage that takes a write, and the catalogue.
       ...["effects", "throws", "value-sources", "lower/receiver-mutation"].map((name) => `${FRONT}${name}.ts`), `${TSIR}builtins/`, `${TSIR}written-value.ts`,
-      // Where the model fails: 16 files of the library do it, and these of the translator say where a claim is checked.
+      // Where the model fails: in the library, and where the translator writes a failure. tests/gate-table.test.ts looks for both.
       "lean/TsLean/*.lean", "lean/TsLean/Lib/",
-      ...["claims", "assume-cast", "landing", "element-narrowing", "narrowing", "fallible"].map((name) => `${TRANSLATE}expr/${name}.ts`), `${TRANSLATE}model-run/claims.ts`,
+      `${TRANSLATE}expr/`, `${TRANSLATE}model-run/`, ...["block-end", "convert", "dead-functions", "facade", "funs", "model-run", "typeof-unions", "types", "unknown-match"].map((name) => `${TRANSLATE}${name}.ts`),
       // The comparison itself.
       "packages/translate/test/support/throw-*", "packages/translate/test/throw-free-programs-*", "packages/translate/test/fixtures/throw-free-compared/", "scripts/throw-free.mjs",
     ],

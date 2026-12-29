@@ -44,7 +44,7 @@ const rows = []
 for (const { tsconfig, modules } of recordedPrograms()) {
   if (!tsconfig.includes(values.only)) continue
   const start = Date.now()
-  const found = await compareThrowFree(modules, { seed, cases }, done)
+  const found = await compareThrowFree(modules, { seed, cases, patient: (id) => listed[id] === undefined }, done)
   if (found.length === 0) continue
   rows.push(...found)
   console.error(`${((Date.now() - start) / 1000).toFixed(0)} s  ${found.length} functions  ${tsconfig}`)
@@ -74,6 +74,6 @@ console.log(`  ${inGroup("value")} compared by value`)
 console.log(`  ${inGroup("never a value")} compared, and the model fails at every call`)
 console.log([`  ${inGroup("throw alone")} compared for the throw alone`, ...reasons("throw alone")].join("\n"))
 console.log([`  ${inGroup("not compared")} not compared`, ...reasons("not compared")].join("\n"))
-console.log(`  calls: ${sum((r) => r.same)} as Node, ${sum((r) => r.stopped)} fail in the model, ${sum((r) => r.ran)} throw nothing in Node, where Lean is not asked, ${sum((r) => r.tooLarge)} end at the greatest size of a list or a text, ${sum((r) => Object.values(r.unanswered).reduce((n, m) => n + m, 0))} have no answer of Node`)
+console.log(`  calls: ${sum((r) => r.same)} as Node, ${sum((r) => r.quiet)} without a throw in either, ${sum((r) => r.stopped)} fail in the model, ${sum((r) => r.ran)} throw nothing in Node, where Lean is not asked, ${sum((r) => r.tooLarge)} end at the greatest size of a list or a text, ${sum((r) => Object.values(r.unanswered).reduce((n, m) => n + m, 0))} have no answer of Node`)
 console.log(`  ${faults} functions with a fault`)
 process.exitCode = faults === 0 ? 0 : 1

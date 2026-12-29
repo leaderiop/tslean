@@ -50,7 +50,8 @@ describe("T-P6-573: a function that says it throws nothing", () => {
     for (const name of ["first", "castTag", "claimedTag", "caught", "firstOf"]) {
       expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
     }
-    for (const name of ["longer", "boxed", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0 })
+    for (const name of ["longer", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0, quiet: 0 })
+    expect(rows.get("boxed")).toMatchObject({ same: 0, stopped: 0, quiet: OPTIONS.cases })
   })
 
   it("is found when it throws", async () => {
@@ -90,7 +91,7 @@ describe("T-P6-573: each rule by which a function throws nothing", () => {
   it("is right for that function: Node throws nothing, or the model fails", async () => {
     const rows = named(await compareThrowFree(await sample(), OPTIONS))
     expect([...rows.values()].flatMap((row) => judge(row, undefined).wrong)).toEqual([])
-    for (const { by } of Object.values(RULES)) expect(rows.get(by)!.same + rows.get(by)!.ran, by).toBeGreaterThan(0)
+    for (const { by } of Object.values(RULES)) expect(groupOf(rows.get(by)!), by).toMatch(/^(?:value|throw alone)$/)
   })
 
   it("is asked for when a call throws nothing by none of them", async () => {
@@ -101,7 +102,7 @@ describe("T-P6-573: each rule by which a function throws nothing", () => {
 })
 
 describe("T-P6-573: the list of the functions that are not compared", () => {
-  const row = (over: Partial<Compared>): Compared => ({ id: "v:a.ts#f", how: { k: "value" }, same: 1, stopped: 0, ran: 0, tooLarge: 0, unanswered: {}, faults: [], unasked: [], ...over })
+  const row = (over: Partial<Compared>): Compared => ({ id: "v:a.ts#f", how: { k: "value" }, same: 1, stopped: 0, quiet: 0, ran: 0, tooLarge: 0, unanswered: {}, faults: [], unasked: [], ...over })
   const [ENDLESS, NO_COPY] = ["Node: does not end", "Node: uncloneable"]
   const unanswered = (why: string): Compared => row({ how: { k: "not compared", why }, same: 0, unanswered: { [why]: 5 } })
 
@@ -127,6 +128,10 @@ describe("T-P6-573: the list of the functions that are not compared", () => {
     expect(judge(row({ unanswered: { [ENDLESS]: 4 } }), undefined)).toEqual({ wrong: [], gone: false })
     expect(groupOf(row({}))).toBe("value")
     expect(groupOf(row({ same: 0, stopped: 5 }))).toBe("never a value")
-    expect(groupOf(row({ how: { k: "throw alone", why: "w" }, same: 0, ran: 5 }))).toBe("throw alone")
+    const alone = { how: { k: "throw alone", why: "w" }, same: 0 } as const
+    expect(groupOf(row({ ...alone, ran: 5 }))).toBe("throw alone")
+    expect(groupOf(row({ ...alone, quiet: 1, stopped: 4 }))).toBe("throw alone")
+    expect(groupOf(row({ ...alone, stopped: 5 }))).toBe("never a value")
+    expect(groupOf(row({ ...alone, unasked: ["f(1)"] }))).toBe("throw alone")
   })
 })
