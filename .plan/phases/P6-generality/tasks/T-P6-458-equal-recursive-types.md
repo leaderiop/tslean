@@ -182,3 +182,13 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 - **Checks:** `verify-matcher-deps`, `pipeline`, `cross-module-ref`, `verify-project`: 116 of 116; the 12 Lean scenarios recorded again; `tsc`, hygiene, `check-ccr`, `spec-changes --check`: 0.
 - **Mutants:** 8 on the new code, 8 killed (`.tmp/m458.json` in the worktree).
 - **Not run:** the gate. The report and the digest on the branch are still the old ones: they are made again when the branch is moved onto main, after T-P6-498, which changes `verify.ts` too.
+
+### 2026-12-29T05:15Z · obj-O5 · handoff (review), the finding of the review
+- **Tree:** e5dc3334a, tree f613cee5c2d9e706c0822c773e952f814d3c02c7.
+- **Finding (a868d9042a7000864):** the choice between equal types could name a type nobody uses and leave out the one in use, so an assumption of its module could be missing at a theorem.
+- **Rule now:** for `deps` the TSIR decides: of equal types those count that the declaration refers to, itself or through what it refers to (`reachedDeclarations` in `packages/translate/src/program.ts`). Where it refers to none of them, all count. A statement has no source; for `about` the modules of the other names decide as before, else all count.
+- **Row in real Lean** (`cross-module-ref.test.ts`): the three files of the finding, and a function that names no type and reaches it by calls alone.
+- **Report** (`ts-lean verify`, verdict pass) against that of f7e61a4c9: 49 lists of `deps` are shorter by equal types that the source does not name, none is longer; no theorem and no assumption changes, and the digest is the same.
+- **Aliases without a theorem:** EL-COMP-013, *About*, says in one sentence why.
+- **Mutants:** 6 on the new code, 6 killed. `tsc`: 0.
+- **Not run:** the gate; the report on the branch is still the old one, as above.
