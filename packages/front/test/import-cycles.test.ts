@@ -42,6 +42,8 @@ const unsure = (extra: string, x = X): Row["files"] => ({ "x.ts": x, "c.ts": `im
 /** `index.ts` hands on, by way of `a.ts`, what `c.ts` has. */
 const barrel = (c: string, read: string, a = `export * from "./c.ts"`): Row["files"] => ({ "c.ts": c, "index.ts": `export * from "./a.ts"\nexport const i: number = 2\n`, "a.ts": `import { i } from "./index.ts"\n${a}\nexport const h = (): number => i\n`, "m.ts": `import { c1 } from "./index.ts"\nexport const read = ${read}\n` })
 const waiting = (first: string, more: Row["files"] = {}): Row["files"] => ({ "r.ts": `export { a } from "./a.ts"\nexport { b } from "./b.ts"\n`, "a.ts": `${first}\nexport const a: number = 1\n`, "b.ts": `import { a } from "./r.ts"\nexport const b: number = a\n`, "m.ts": `import { b } from "./r.ts"\nexport const read = (): number => b\n`, ...more })
+/** `b.ts` reads `x` of `c.ts`, which has run, by way of `r.ts`, which may stand at its first import. */
+const handing = (r: string, more: Row["files"] = {}): Row["files"] => ({ "c.ts": X, "r.ts": r, "b.ts": `import "./c.ts"\nimport { x } from "./r.ts"\nexport const b: number = x + 1\n`, "m.ts": M, ...more })
 const LATER = `import { b } from "./b.ts"\nexport const read = (): number => b()\n`
 const INTEROP = { esModuleInterop: true }
 
@@ -127,9 +129,49 @@ const REFUSED: readonly Row[] = [
   { name: "a file beside the cycle that waits in a loop", value: "1", only: "es", files: { "r.ts": `export { a } from "./a.ts"\nexport { b } from "./b.ts"\n`, "a.ts": `for await (const _ of [Promise.resolve()]) {}\nexport const a: number = 1\n`, "b.ts": `import { a } from "./r.ts"\nexport const b: number = a\n`, "m.ts": `import { b } from "./r.ts"\nexport const read = (): number => b\n` } },
   { name: "an import that only types need, and the project keeps", value: "1", only: "es", options: { verbatimModuleSyntax: true }, files: { "a.ts": `import { type T } from "./b.ts"\nexport const a: T = 1\n`, "b.ts": `import { a } from "./a.ts"\nexport type T = number\nexport const b: number = a\n`, "m.ts": M } },
   { name: "two JavaScript modules", value: "1", only: "es", options: { allowJs: true, checkJs: true }, files: { "a.mjs": `import "./b.mjs"\n/** @type {number} */\nexport const a = 1\n`, "b.mjs": `import { a } from "./a.mjs"\n/** @type {number} */\nexport const b = a\n`, "m.ts": `import { b } from "./b.mjs"\nexport const read = (): number => b\n` } },
+  // CommonJS: the file of the constant has run, a file that hands the name on has not come to that line.
+  { name: "a file that hands on what has run", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport { x } from "./c.ts"\n`) },
+  { name: "an import that is exported below", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nimport { x } from "./c.ts"\nexport { x }\n`) },
+  { name: "an import that is exported above", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport { x }\nimport { x } from "./c.ts"\n`) },
+  { name: "a name that is handed on as another", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport { y as x } from "./c.ts"\n`, { "c.ts": `export const y: number = 5\n` }) },
+  { name: "an import under another name", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nimport { y as z } from "./c.ts"\nexport { z as x }\n`, { "c.ts": `export const y: number = 5\n` }) },
+  { name: "a default that is handed on", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport { default as x } from "./c.ts"\n`, { "c.ts": `const y: number = 5\nexport default y\n` }) },
+  { name: "the import of a default that is handed on", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nimport y from "./c.ts"\nexport { y as x }\n`, { "c.ts": `const y: number = 5\nexport default y\n` }) },
+  { name: "all names of a file that has run", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport * from "./c.ts"\n`) },
+  { name: "a second file on the way", value: "6", only: "commonjs", files: handing(`export { x } from "./q.ts"\n`, { "q.ts": `import "./b.ts"\nexport { x } from "./c.ts"\n` }) },
+  { name: "a second file on the way, with another name in between", value: "6", only: "commonjs", files: handing(`export { y as x } from "./q.ts"\n`, { "q.ts": `import "./b.ts"\nexport { x as y } from "./c.ts"\n` }) },
+  { name: "a second file behind all names", value: "6", only: "commonjs", files: handing(`export * from "./q.ts"\n`, { "q.ts": `import "./b.ts"\nexport { x } from "./c.ts"\n` }) },
+  { name: "a member of the object of the file that hands on", also: "TSL-E213", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport { x } from "./c.ts"\n`, { "b.ts": `import "./c.ts"\nimport * as R from "./r.ts"\nexport const b: number = R.x + 1\n` }) },
+  { name: "a class that is handed on", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport { C } from "./c.ts"\n`, { "c.ts": `export class C { readonly x: number = 5 }\n`, "b.ts": `import "./c.ts"\nimport { C } from "./r.ts"\nexport const b: number = new C().x + 1\n` }) },
+  { name: "a function of another file that reads what is handed on", value: "6", only: "commonjs", files: handing(`import "./b.ts"\nexport { x } from "./c.ts"\n`, { "g.ts": `import { x } from "./r.ts"\nexport function g(): number { return x }\n`, "b.ts": `import "./c.ts"\nimport { g } from "./g.ts"\nexport const b: number = g() + 1\n` }) },
+  { name: "a require in a function that runs above the line", value: "6", only: "commonjs", files: handing(`declare const require: (n: string) => unknown\ng()\nexport { x } from "./c.ts"\nfunction g(): void { require("./b.js") }\n`) },
+  { name: "a constant that export default copies", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "m.ts": `import d from "./r.ts"\nexport const read = (): number => d\n` } },
+  // A later constant of the same file is refused by the translator, `TSL-E502`, also where the file imports itself.
+  { name: "a file that imports what it hands on below", value: "6", only: "commonjs", files: { "c.ts": X, "b.ts": `import { x } from "./b.ts"\nexport const b: number = x + 1\nexport { x } from "./c.ts"\n`, "m.ts": M } },
+  { name: "a file that imports the copy that it makes below", value: "6", files: { "c.ts": X, "b.ts": `import { x } from "./c.ts"\nimport d from "./b.ts"\nexport const b: number = d + 1\nexport default x\n`, "m.ts": M } },
+  { name: "a copy that is not made yet, of a value that is there", value: "6", files: handing(`import "./b.ts"\nimport { x } from "./c.ts"\nexport default x\n`, { "b.ts": `import "./c.ts"\nimport x from "./r.ts"\nexport const b: number = x + 1\n` }) },
+  { name: "a copy that is not made yet, and that another file hands on", value: "6", files: handing(`export { default as x } from "./q.ts"\n`, { "q.ts": `import "./b.ts"\nimport { x } from "./c.ts"\nexport default x\n` }) },
+  { name: "a copy that is not made yet, handed on with all names", value: "6", files: handing(`export * from "./q.ts"\n`, { "q.ts": `import "./b.ts"\nimport * as A from "./c.ts"\nimport x = A.x\nexport { x }\n` }) },
+  { name: "a copy that another file hands on", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "q.ts": `export { default as d } from "./r.ts"\n`, "m.ts": `import { d } from "./q.ts"\nexport const read = (): number => d\n` } },
+  { name: "a copy of a copy", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "q.ts": `import d from "./r.ts"\nexport default d\n`, "m.ts": `import d from "./q.ts"\nexport const read = (): number => d\n` } },
+  { name: "a copy that is a member of the object of its module", also: "TSL-E213", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "m.ts": `import * as R from "./r.ts"\nexport const read = (): number => R.default\n` } },
+  { name: "an alias of a member of the object of a module", value: "6", files: handing(`import "./b.ts"\nimport * as A from "./c.ts"\nimport x = A.x\nexport { x }\n`) },
+  { name: "a constant that an alias copies", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import * as A from "./c.ts"\nimport x = A.x\nexport const f = (): number => x\n`, "m.ts": `import { f } from "./r.ts"\nexport const read = (): number => f()\n` }, only: "commonjs" },
+  { name: "an exported alias of a member of the object of a module", value: "6", files: handing(`import "./b.ts"\nimport * as A from "./c.ts"\nexport import x = A.x\n`) },
 ]
 
 const EXTRACTED: readonly Row[] = [
+  // ES modules know the names of every file before any code runs.
+  { name: "a file that hands on what has run", value: "6", only: "es", files: handing(`import "./b.ts"\nexport { x } from "./c.ts"\n`) },
+  { name: "all names of a file that has run", value: "6", only: "es", files: handing(`import "./b.ts"\nexport * from "./c.ts"\n`) },
+  { name: "a name that is handed on above the import that leads back", value: "6", files: handing(`export { x } from "./c.ts"\nimport "./b.ts"\n`) },
+  // CommonJS: this rule refuses every `export *` on a cycle.
+  { name: "all names, handed on above the import that leads back", only: "es", value: "6", files: handing(`export * from "./c.ts"\nimport "./b.ts"\n`) },
+  { name: "a copy of a value that is there", value: "5", files: { "c.ts": X, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "m.ts": `import d from "./r.ts"\nexport const read = (): number => d\n` } },
+  { name: "an alias of a type beside a cycle", value: "1", files: { "a.ts": `import "./b.ts"\nexport type T = number\nexport const a = (): T => 1\n`, "b.ts": `import * as A from "./a.ts"\nimport T = A.T\nexport const b: T = 1\n`, "m.ts": M } },
+  { name: "an alias of a value that is there", value: "5", files: { "c.ts": X, "r.ts": `import * as A from "./c.ts"\nimport x = A.x\nexport const f = (): number => x\n`, "m.ts": `import { f } from "./r.ts"\nexport const read = (): number => f()\n` } },
+  { name: "a file that imports its own constant from above", value: "6", files: { "b.ts": `import { x as own } from "./b.ts"\n${X}export const b: number = own + 1\n`, "m.ts": M } },
+  { name: "a file that hands on, on no cycle", value: "6", files: handing(`import "./c.ts"\nexport { x } from "./c.ts"\n`) },
   { name: "a constant that the file with export * declares itself", value: "2", files: { ...barrel(`export const c1: number = 7\n`, `(): number => c1`), "m.ts": `import { i } from "./index.ts"\nexport const read = (): number => i\n` } },
   { name: "functions that are called later", value: "3", files: { "a.ts": `import { b } from "./b.ts"\nexport const a: number = 1\nexport const f = (): number => a + b\n`, "b.ts": `import { f } from "./a.ts"\nexport const b: number = 2\nexport const g = (): number => f()\n`, "m.ts": `import { g } from "./b.ts"\nexport const read = (): number => g()\n` } },
   { name: "a constant of its own", value: "2", files: { "a.ts": A, "b.ts": `import { a } from "./a.ts"\nconst one: number = 1\nexport const b: number = one + one\nexport const f = (): number => a\n`, "m.ts": M } },
@@ -220,8 +262,8 @@ describe("a value that is read on an import cycle before it exists (T-P6-543)", 
     if (row.also !== undefined) expect(codes).toContain(row.also)
     expect(early).toEqual([])
   })
-  it("a panic of the checker hides no early read", async () => {
-    const dir = project(REFUSED[0]!, "es")
+  it.each(both(REFUSED).filter(([, name], at) => at === 1 || name === "a file that hands on what has run" || name === "a constant that export default copies"))("%s, %s: a panic of the checker hides no early read", async (kind, _, row) => {
+    const dir = project(row, kind)
     const tsconfig = join(dir, "tsconfig.json")
     const { outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
     const extracted = outcomes.map(({ decl, span }) => ({ decl, status: "extracted" as const, ...(span === undefined ? {} : { span }) }))
@@ -239,7 +281,7 @@ describe("a value that is read on an import cycle before it exists (T-P6-543)", 
             }
           },
         })
-        const { refusals } = moduleInitRefusals({ adapter: faulty, program, sourceFiles, repoRoot: dir, lowered: new Set(Object.keys(REFUSED[0]!.files)), absent: new Set(), outcomes: extracted }, new Set(outcomes.map(({ decl }) => decl)))
+        const { refusals } = moduleInitRefusals({ adapter: faulty, program, sourceFiles, repoRoot: dir, lowered: new Set(Object.keys(row.files)), absent: new Set(), outcomes: extracted }, new Set(outcomes.map(({ decl }) => decl)))
         return calls <= at ? undefined : refusals.some(({ decl }) => decl === "v:m.ts#read")
       }
       for (const method of ["symbolAt", "declarationsOf", "canonicalSymbol", "declarationPaths"]) {

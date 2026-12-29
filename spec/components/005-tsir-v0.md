@@ -533,6 +533,11 @@ a file where its import stands, so there a value whose import stands below the c
 importing file, there and then: another file of the cycle can stand at its first import that leads into the cycle, and what it imports there or below has no variable yet, even where the
 imported file has run.
 
+*A name goes from file to file.* `export { x } from`, an import that is exported again and `export *` hand a name on, and under CommonJS only once that line has run. So the front end asks each file
+between the reader and the declaration, not only the last one: one that may not have come to its line is refused, though the value is there. ES modules know all names before any code runs.
+But `export default x` and `import x = A.x` are statements that take a value and keep it, in both kinds of modules. Before they run there is none, and one that they took too early stays: every later
+read by that way is refused as well, in functions too.
+
 *What CommonJS copies.* `export *` copies the names that the other file has at that moment, and `export = v` puts another object in the place of the one that the files of
 the cycle may hold already. No later read is right then, so with a file of a cycle that has one of the two, every declaration that names a value by way of it is refused, whenever it runs.
 

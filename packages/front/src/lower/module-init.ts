@@ -3361,7 +3361,7 @@ class ModuleInitAnalysis {
 function tooEarly(unit: Unit, { at, name, from, isKept }: EarlyRead, repoRoot: string): string {
   const place = spanOf(at, at.getSourceFile() as SourceFile, repoRoot)
   const where = `${name} of ${relPath(repoRoot, from.fileName)}`
-  if (isKept === true) return `${unit.name} reads ${where} (${place.file}:${place.line}:${place.column}) through files whose imports lead back to each other. CommonJS copies an \`export *\` and an \`export =\` once, perhaps before ${name} is there, and then no later read finds it`
+  if (isKept === true) return `${unit.name} reads ${where} (${place.file}:${place.line}:${place.column}) through files whose imports lead back to each other. An \`export default\` copies a value once, and CommonJS an \`export *\` and an \`export =\` too, perhaps before ${name} is there, and then no later read finds it`
   return `${unit.name} needs ${where} while the modules load (${place.file}:${place.line}:${place.column}), and ${unit.rel} can run before ${name} has a value: the imports of the two files lead back to each other, or the import stands below the code`
 }
 
