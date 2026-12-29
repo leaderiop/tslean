@@ -3,7 +3,7 @@ id: T-P6-651
 title: "Four more test files have no type error, and a step without qadi is skipped and not red"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T18:58Z
 size: S
@@ -55,3 +55,15 @@ A repair that waits for the other eight files goes stale. One of the errors show
 - **`jobs: 1` in `compare-outputs.test.ts`** was read by nothing and is `parts: 1` now. The row was not weakened by it: without the mark that it guards (`markResult` after the answer) it is red with one lane and with two.
 - **`tsl-census-e2e`:** `declared()` ends a test that asks for a declaration which the census does not have.
 - **Ran:** the four files, 309 of 309; `check-test-types`. **Not run:** `pnpm check`.
+
+### 2026-12-29T19:07Z · obj-O1-rev-430 · review → done (head 284388f4f)
+- **Did:** read the whole change. No code of a script changes, only JSDoc; no assertion of a test is lost: `declared()` ends the test where the census lacks the declaration, as the TypeError did before.
+- **Acceptance:** all boxes but `pnpm check` are met.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-448, detached.
+- **Probes:** with `QADI_ROOT=/nowhere` the row "every declared path exists" passes 6 and skips the three steps with qadi. No other `each` row of the tests asks for a context by that name.
+- **Mutants:** none; no rule of the program changes.
+- **Commands:** the four files and `check-test-types.test.ts` 335 of 335; `check-test-types` ok, 8 files with 81 errors; static steps green.
+- **Not run by me:** `pnpm check`, macOS, Windows.
+- **Limits:** the stored outputs of `compare-outputs` are made again once, because `output-baseline.mjs` is a part of its own key.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move whose range-diff shows only "=".
