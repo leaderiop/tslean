@@ -15,7 +15,7 @@ touches:
   - "scripts/lib/declared-inputs.mjs"
   - "tests/step-record.test.ts"
   - "tests/declared-inputs.test.ts"
-  - "tests/memory-scope.test.ts"
+  - "tests/test-reuse.test.ts"
   - "tests/drt-mutation-key.test.ts"
 kpis: []
 adrs: []
