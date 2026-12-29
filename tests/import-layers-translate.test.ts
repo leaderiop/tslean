@@ -24,7 +24,7 @@ interface Layer {
 const LAYERS: Readonly<Record<string, Layer>> = {
   text: { files: ["elaboration.ts", "lean-tokens.ts", "leandoc.ts", "literal-size.ts", "names.ts", "print.ts", "refusal.ts", "regex-term.ts"], below: [] },
   types: {
-    files: ["adapters/", "builders.ts", "codec.ts", "externals.ts", "facade.ts", "large-types.ts", "lean-names.ts", "library-args.ts", "program.ts", "scoped-names.ts", "shapes.ts", "type-decls.ts", "typeof-unions.ts", "types.ts", "unions.ts"],
+    files: ["adapters/", "builders.ts", "codec.ts", "externals.ts", "facade.ts", "flat-elements.ts", "large-types.ts", "lean-names.ts", "library-args.ts", "program.ts", "scoped-names.ts", "shapes.ts", "type-decls.ts", "typeof-unions.ts", "types.ts", "unions.ts"],
     below: ["text"],
   },
   scope: {
