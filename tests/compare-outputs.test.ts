@@ -417,7 +417,7 @@ describe("a result is used again only when nothing that made it changed", () => 
     const [first, reached, go] = ["first", "reached", "go"].map((name) => path.join(dir, name)) as [string, string, string]
     // A program without an answer is asked once more, and marked again before that. This is about the second time.
     writeFileSync(later(), `const fs = process.getBuiltinModule("node:fs"); if (!fs.existsSync(${JSON.stringify(first)})) { fs.writeFileSync(${JSON.stringify(first)}, ""); process.exit(7) } fs.writeFileSync(${JSON.stringify(reached)}, ""); while (!fs.existsSync(${JSON.stringify(go)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); fs.appendFileSync(${JSON.stringify(path.join(root, "packages/front/notes.txt"))}, "x"); process.exit(7)`)
-    const fresh = compare({ fresh: true, jobs: 1 })
+    const fresh = compare({ fresh: true, parts: 1 })
     while (!existsSync(reached)) await sleep(50)
     for (const file of stored("records")) {
       const { result } = JSON.parse(readFileSync(file, "utf8")) as { readonly result: { readonly text: string | null; readonly outcome: string } }

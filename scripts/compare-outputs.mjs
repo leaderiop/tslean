@@ -84,7 +84,9 @@ export function difference({ kind, from, to }, limit) {
 const kindsOf = ({ parts }) => [...new Set(parts.map(({ kind }) => kind))]
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`
 
-/** What the command says to a script: the header names each code. */
+/** What the command says to a script: the header names each code.
+ * @param {{ readonly unlike: readonly string[], readonly notCompared: readonly unknown[], readonly changed: readonly unknown[], readonly unfinished: readonly unknown[],
+ *   readonly throwing?: readonly unknown[], readonly added: readonly { readonly answered: boolean, readonly ended: boolean }[] }} result */
 export function exitCode({ unlike, notCompared, changed, added, unfinished }) {
   if (unlike.length + notCompared.length > 0 || added.some(({ answered }) => !answered)) return 2
   if (changed.length > 0) return 1

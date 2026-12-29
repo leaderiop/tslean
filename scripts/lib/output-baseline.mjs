@@ -472,6 +472,18 @@ async function outputsOf(side, programs, context) {
  * `unfinished` does not end on either side: whether it changed is not known. One of `throwing` throws the same error on both sides.
  * One of `added` has only the side after: `why` says in words what it gave in place of a result, or is null; `answered` is false when
  * that is no answer, and `ended` is false when it has no end.
+ * @param {object} options
+ * @param {string} options.root
+ * @param {string} options.base
+ * @param {string | null} [options.head]
+ * @param {readonly string[]} [options.filters]
+ * @param {"front" | "translate" | null} [options.stage]
+ * @param {number} options.parts
+ * @param {boolean} [options.fresh]
+ * @param {{ readonly front: number, readonly translate: number }} [options.limits]
+ * @param {(limit: number) => number} [options.hangs]
+ * @param {string} [options.store]
+ * @param {(line: string) => unknown} [options.log]
  */
 export async function compareOutputs({ root, base, head = null, filters = [], stage = null, parts, fresh = false, limits = LIMITS, hangs = hangsAfter, store = storeDirectory(), log = () => {} }) {
   const children = new Set()

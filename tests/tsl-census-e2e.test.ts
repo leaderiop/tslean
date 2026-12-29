@@ -3,10 +3,17 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { e2eCensus, measureE2e } from "../scripts/tsl-census-e2e.mjs"
+import { present } from "./support/present.ts"
 
 /* T-P2-12: the end-to-end census (`scripts/tsl-census.mjs --translate`).
  * The attribution rules run on synthetic verify reports (every Lean status and
  * the cross-checks); the measurement runs the real CLI on a temp project. */
+
+/** What the census says of `decl`, which it has to have; the reason is empty where it gives none. */
+const declared = (census: ReturnType<typeof e2eCensus>["census"], decl: string) => {
+  const found = present(census.declarations.find((d) => d.decl === decl), decl)
+  return { ...found, leanReason: found.leanReason ?? [] }
+}
 
 type Row = { id: string; module: string; extraction: { status: string; codes: string[] }; translation: { status: string; codes: string[]; lean: string | null } }
 const row = (id: string, translation: "translated" | "refused" | "not-reached" = "translated", codes: string[] = []): Row => {
@@ -87,10 +94,10 @@ describe("e2eCensus: Lean status per declaration (T-P2-12)", () => {
       "t:c.ts#T": "lean-checked",
       "v:c.ts#reexport": "not-reached",
     })
-    const bad = census.declarations.find((d: { decl: string }) => d.decl === "v:a.ts#bad")
+    const bad = declared(census, "v:a.ts#bad")
     expect(bad.leanReason).toEqual(["R/A.lean:12:3: Unknown identifier `x`"])
-    expect(census.declarations.find((d: { decl: string }) => d.decl === "v:a.ts#readsBad").leanReason).toEqual(["refers to v:a.ts#bad, which is lean-failed"])
-    expect(census.declarations.find((d: { decl: string }) => d.decl === "v:b.ts#importer").leanReason).toEqual(["imports R.A, which did not build"])
+    expect(declared(census, "v:a.ts#readsBad").leanReason).toEqual(["refers to v:a.ts#bad, which is lean-failed"])
+    expect(declared(census, "v:b.ts#importer").leanReason).toEqual(["imports R.A, which did not build"])
     expect(census.modules.map((m: { lean: string; leanStatus: string }) => [m.lean, m.leanStatus])).toEqual([["R.A", "failed"], ["R.B", "blocked"], ["R.C", "built"]])
     // One row per outcome (the two re-exports share an id).
     expect(census.summary).toMatchObject({ declarations: 11, extracted: 7, typeOnly: 1, reexport: 2, refused: 1, e2e: 2, e2eRate: Number((2 / 11).toFixed(4)) })
@@ -104,14 +111,14 @@ describe("e2eCensus: Lean status per declaration (T-P2-12)", () => {
     const header = failure("R/A.lean", 2, [], "unknown module prefix")
     const a = e2eCensus({ outcomes, report: report(rows, [header]), tsirModules, leanModules, header: {} }).census
     for (const id of ["v:a.ts#bad", "v:a.ts#readsBad", "v:a.ts#readsReader", "v:a.ts#fine"]) {
-      const d = a.declarations.find((x: { decl: string }) => x.decl === id)
+      const d = declared(a, id)
       expect(d.lean, id).toBe("lean-failed")
       expect(d.leanReason[0]).toMatch(/not attributable to one declaration: the module failed/)
     }
     const unlocated = e2eCensus({ outcomes, report: report(rows, [{ message: "lake: build failed", lean: null, theorem: null, ts: [] }]), tsirModules, leanModules, header: {} }).census
-    expect(unlocated.declarations.find((x: { decl: string }) => x.decl === "v:a.ts#fine").lean).toBe("lean-failed")
-    expect(unlocated.declarations.find((x: { decl: string }) => x.decl === "v:a.ts#fine").leanReason[0]).toMatch(/R\.A did not build and no error is located in it: lake: build failed/)
-    expect(unlocated.declarations.find((x: { decl: string }) => x.decl === "v:b.ts#importer").lean).toBe("lean-blocked")
+    expect(declared(unlocated, "v:a.ts#fine").lean).toBe("lean-failed")
+    expect(declared(unlocated, "v:a.ts#fine").leanReason[0]).toMatch(/R\.A did not build and no error is located in it: lake: build failed/)
+    expect(declared(unlocated, "v:b.ts#importer").lean).toBe("lean-blocked")
   })
 
   it("after a passing build: a declaration missing from the environment or located by an audit finding is lean-failed; an unlocated finding is an inconsistency", () => {
@@ -120,7 +127,7 @@ describe("e2eCensus: Lean status per declaration (T-P2-12)", () => {
     const audited = { ...passing, steps: passing.steps.map((s) => (s.step === "audit" ? { ...s, status: "fail", failures: [failure("R/A.lean", 7, ["v:a.ts#fine"], 'forbidden Lean token "sorry"')] } : s)) }
     const { census, problems } = e2eCensus({ outcomes, report: audited, tsirModules, leanModules: built, header: {} })
     expect(problems).toEqual([])
-    const lean = (id: string) => census.declarations.find((d: { decl: string }) => d.decl === id)
+    const lean = (id: string) => declared(census, id)
     expect(lean("v:c.ts#ok")).toMatchObject({ lean: "lean-failed", leanReason: ["R.c.ts.ok is not in the built environment"] })
     expect(lean("v:a.ts#fine")).toMatchObject({ lean: "lean-failed", leanReason: ['audit: R/A.lean:7: forbidden Lean token "sorry"'] })
     expect(lean("v:b.ts#importer").lean).toBe("lean-blocked")
@@ -155,14 +162,14 @@ describe("measureE2e on a real project (T-P2-12)", () => {
     const measure = () => measureE2e({ tsconfig: join(dir, "tsconfig.json"), cacheDir: join(dir, "cache"), namespace: "TsLeanCensusTest", header: { corpus: "test" } })
     const first = await measure()
     expect(first.problems).toEqual([])
-    const census = first.census
+    const census = present(first.census, "the census")
     expect(census.verify.verdict).toBe("pass")
     expect(census.declarations.map((d: { decl: string; extraction: string; lean: string }) => [d.decl, d.extraction, d.lean])).toEqual(
       census.declarations.map((d: { decl: string; extraction: string; translation: string }) => [d.decl, d.extraction, d.translation === "translated" ? "lean-checked" : "not-reached"]),
     )
     expect(census.summary.e2e).toBe(census.summary.values.translated)
     expect(census.summary.e2e).toBeGreaterThanOrEqual(2)
-    expect(census.modules.map((m: { source: string; leanStatus: string }) => [m.source, m.leanStatus])).toEqual([["a.ts", "built"], ["b.ts", "built"]])
+    expect(census.modules.map((m) => [m.source, m.leanStatus])).toEqual([["a.ts", "built"], ["b.ts", "built"]])
     const text = JSON.stringify(census)
     expect(text).not.toContain(dir)
     const second = await measure()

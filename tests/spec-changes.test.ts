@@ -26,7 +26,10 @@ const FIXTURES = (rows: ReadonlyArray<string>): string =>
 const fixture = (name: string, notes = "none"): string => `| \`${name}\` | app | INV-1 | ${notes} | T-P0-01 |`
 
 class World {
-  constructor(readonly dir: string) {}
+  readonly dir: string
+  constructor(dir: string) {
+    this.dir = dir
+  }
   /** Not the time of now, so that a commit that is written again with another date is seen. */
   git(...args: string[]): string {
     const result = spawnSync("git", args, { cwd: this.dir, encoding: "utf8", env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_DATE: "2026-12-20T00:00:00+01:00" } })

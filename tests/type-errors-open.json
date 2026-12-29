@@ -1,10 +1,7 @@
 {
-  "tests/compare-outputs.test.ts": 52,
   "tests/heavy-guards.test.ts": 1,
   "tests/heavy-queue.test.ts": 4,
   "tests/memory-scope.test.ts": 5,
-  "tests/spec-changes.test.ts": 1,
   "tests/test-record.test.ts": 44,
-  "tests/test-reuse-modules.test.ts": 2,
-  "tests/tsl-census-e2e.test.ts": 20
+  "tests/test-reuse-modules.test.ts": 2
 }
