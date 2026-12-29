@@ -68,6 +68,7 @@ export type View = Node & {
   readonly dotDotDotToken?: Node
   readonly parameters?: readonly Node[]
   readonly properties?: readonly Node[]
+  readonly heritageClauses?: readonly { readonly token: SyntaxKind; readonly types: readonly View[] }[]
   readonly elements?: readonly Node[]
   readonly declarationList?: Node
   readonly token?: SyntaxKind

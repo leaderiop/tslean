@@ -60,6 +60,7 @@ class Unshown {
   /** The project is seen to put something else on a built-in object, so no function of the library has to give what it says. */
   readonly #isAltered: boolean
   readonly #isSeen: (at: Node) => boolean
+  #deleted: ReadonlySet<Key> | undefined
 
   constructor(source: Source, isAltered: boolean, isSeen: (at: Node) => boolean) {
     this.#source = source
@@ -108,7 +109,14 @@ class Unshown {
   }
   /** It is no function, so its constructor does not make code. */
   #makesNoCode(node: Node): boolean {
-    return this.#isNamespace(node) || (this.#isShown(node) && !this.#isClassOfProgram(node))
+    return this.#isNamespace(node) || (this.#isShown(node) && !this.#isClassOfProgram(node) && this.#values.shown(node).every((value) => value.k !== "made" || value.shape !== "object" || this.#isPlain(node, value.at)))
+  }
+  /** It has the members that its literal writes and those of `Object.prototype`: no other prototype, and nothing that came to it later. */
+  #isPlain(node: Node, literal: Node): boolean {
+    return literal.kind === SyntaxKind.ObjectLiteralExpression && this.#values.isUntouched(node) && view(literal).properties!.every((property) => {
+      const name = property.kind === SyntaxKind.SpreadAssignment ? undefined : this.#nameOf(view(property).name)
+      return name !== undefined && name !== "__proto__"
+    })
   }
   /** What a class extends is no longer what the source says, once somebody gives a class another prototype. */
   #isClassOfProgram(node: Node): boolean {
@@ -208,12 +216,61 @@ class Unshown {
     // (The function itself is judged by what it does.)
     const ref = isAccess(at) ? this.#values.libraryFunction(at) : undefined
     if (ref !== undefined) return isRunThrough(at) ? undefined : this.#handsOn(ref, at)
-    const isOwn = of !== undefined && this.#isShown(of)
     for (const member of members) {
       if (member === undefined) this.#add(undefined, at, true)
-      else if (member === "constructor" ? of === undefined || !this.#makesNoCode(of) : ACCESSORS.has(member) || member === SETTER_OF || (!isOwn && TO_AN_ARGUMENT.has(member))) this.#add(undefined, at, true)
-      else if (!isOwn && (TO_THE_RECEIVER.has(member) || TO_WHAT_IT_MAKES.has(member))) this.#addList(at)
+      else if (member === "constructor" ? of === undefined || !this.#makesNoCode(of) : ACCESSORS.has(member) || member === SETTER_OF) this.#add(undefined, at, true)
+      else if (of !== undefined && this.#hasNoneOfLibrary(of, member)) continue
+      else if (TO_AN_ARGUMENT.has(member)) this.#add(undefined, at, true)
+      // `l.push.apply(l, more)`
+      else if (TO_WHAT_IT_MAKES.has(member) || (TO_THE_RECEIVER.has(member) && !this.#isRunOnShown(at))) this.#addList(at)
     }
+  }
+  /** The function that `f` gives goes to a call on an object that the program has made. */
+  #isRunOnShown(f: Node): boolean {
+    if (!isRunThrough(f)) return false
+    const [on] = view(outermost(outermost(f).parent as Node).parent as Node).arguments!
+    return on !== undefined && this.#isShown(on)
+  }
+  /** What the object has under `member`, the name of a function of the library that writes, is not that function. The program has made the object, and that
+   * alone does not say so: an object has what it inherits. A new prototype of a list, a class or an instance is an {@link UnshownWrite} of its own. */
+  #hasNoneOfLibrary(of: Node, member: string): boolean {
+    return this.#isShown(of) && this.#values.shown(of).every((value) => {
+      if (value.k !== "made") return true
+      if (value.shape === "object") return this.#isPlain(of, value.at) || (value.at.kind === SyntaxKind.ObjectLiteralExpression && this.#isDeclaredIn(value.at, member) && !this.#isDeleted(member))
+      if (value.shape === "class") return this.#isStaticOfProgram(value.at, member)
+      return value.shape !== "list" || !TO_THE_RECEIVER.has(member)
+    })
+  }
+  /** (What a spread behind it brings has the last word.) */
+  #isDeclaredIn(literal: Node, member: string): boolean {
+    const properties = view(literal).properties!
+    const at = properties.findLastIndex((property) => property.kind !== SyntaxKind.SpreadAssignment && this.#nameOf(view(property).name) === member)
+    return at >= 0 && properties.slice(at).every(({ kind }) => kind !== SyntaxKind.SpreadAssignment)
+  }
+  /** The class says itself what stands there, or a class of the program that it extends does, or it has nothing to inherit. */
+  #isStaticOfProgram(of: Node, member: string): boolean {
+    const seen = new Set<Node>()
+    for (let at = of; !seen.has(at); ) {
+      seen.add(at)
+      if (children(at).some((one) => hasModifier(one, SyntaxKind.StaticKeyword) && this.#nameOf(view(one).name) === member)) return !this.#isDeleted(member)
+      const base = baseOf(at)
+      if (base === undefined) return true
+      const [value, more] = this.#values.shown(base)
+      if (value?.k !== "made" || value.shape !== "class" || more !== undefined) return false
+      at = value.at
+    }
+    return false
+  }
+  /** Somewhere the project deletes a member with this name, or with any: then an inherited one shows. */
+  #isDeleted(member: string): boolean {
+    this.#deleted ??= new Set(this.#source.inputs.sourceFiles.flatMap((file) => this.#source.nodesOf(file)).flatMap((node) => {
+      if (node.kind === SyntaxKind.DeleteExpression) {
+        const from = strip(view(node).expression!)
+        return isAccess(from) ? this.#membersOf(from) : []
+      }
+      return textOf(node) === "deleteProperty" ? [undefined] : []
+    }))
+    return this.#deleted.has(member) || this.#deleted.has(undefined)
   }
   #called(call: Node): void {
     const { expression, arguments: args } = view(call)
@@ -263,10 +320,10 @@ class Unshown {
       } else if (ACCESSORS.has(member)) {
         if (!isOwn) for (const key of this.#keysOf(args[0])) this.#add(key, call, true)
       } else if (member === SETTER_OF) this.#add(undefined, call, true)
-      else if (isOwn) continue
       else if (TO_AN_ARGUMENT.has(member)) {
+        if (this.#hasNoneOfLibrary(of, member)) continue
         if (args.length > 1 || args.some(({ kind }) => kind === SyntaxKind.SpreadElement)) this.#writesTo(member, args, call)
-      } else if (TO_THE_RECEIVER.has(member)) this.#addList(call)
+      } else if (!isOwn && TO_THE_RECEIVER.has(member)) this.#addList(call)
     }
   }
   /** `Object.assign(o, …)` and its likes, by the names they write. */
@@ -314,6 +371,8 @@ class Unshown {
     }
   }
 }
+/** What stands behind `extends`. */
+const baseOf = (of: Node): Node | undefined => view(of).heritageClauses?.find(({ token }) => token === SyntaxKind.ExtendsKeyword)?.types[0]!.expression
 const isMakerOfLists = (ref: LibraryFunction): boolean => ref.owner === "Array" && ref.placement === "static" && TO_WHAT_IT_MAKES.has(ref.member)
 const MAKERS_OF_CODE: ReadonlySet<string | undefined> = new Set(["Function", "eval"])
 /** (The rest of what a name can be is a key or a declaration.) */

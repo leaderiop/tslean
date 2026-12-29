@@ -1346,6 +1346,9 @@ not shown. Such a write is
 - a store, an update, a `delete`, a pattern or the head of a loop that stores; a call of a library function that writes to what it gets
   (`Object.assign`, `Reflect.set`, …) or to what it is called on (`push`, `sort`, `__defineGetter__`, …), directly, by `call` or `apply`, or by such
   a member of a value that the source does not show;
+- such a function out of an object that the program has made, where the source does not show whose function it is: who made an object says nothing of what it
+  inherits. That is so for a class with a base that is not one of the program, for a literal that does not write the member itself and has a `__proto__`, or can have
+  got a prototype or a member later, and for `push` and its likes of a list that are called on another object. `constructor` of such a literal can be `Function`;
 - such a function handed on, and any member taken out under a key that nobody knows and handed on, or called with arguments: it can be such a function;
 - what the language writes for the program: a field of a class whose base is not shown to give a new object; the results of `Array.from`, `Array.of`
   and the methods of a list, which go into what a constructor gives, so a constructor that returns a value that is not shown, `Array.from` called on or
