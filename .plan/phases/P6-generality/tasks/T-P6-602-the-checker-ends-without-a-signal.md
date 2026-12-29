@@ -3,7 +3,7 @@ id: T-P6-602
 title: "The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes `context canceled` now and then"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T04:44Z
 size: S
@@ -48,11 +48,11 @@ No answer is lost by it: `close()` comes after the last answer.
 3. No process stays behind, also not after an error in the work or a process of ours that ends without `close()`.
 
 ## Acceptance criteria
-- [ ] A row that is red on the old code each time, without a race: the process is sent SIGKILL and no other signal
-- [ ] A process that does not see the end of its input is ended too, with a row
-- [ ] Nothing half written stays behind: the process writes no file
-- [ ] The trial again, 200 times under load, through the front end: the line never, the exit code 1 never, no process left
-- [ ] The two rows that were red are green
+- [x] A row that is red on the old code each time, without a race: the process is sent SIGKILL and no other signal
+- [x] A process that does not see the end of its input is ended too, with a row
+- [x] Nothing half written stays behind: the process writes no file
+- [x] The trial again, 200 times under load, through the front end: the line never, the exit code 1 never, no process left
+- [x] The two rows that were red are green
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -67,4 +67,12 @@ No answer is lost by it: `close()` comes after the last answer.
 - **Run on ddb9460da:** 1,050 of 1,050 in 12 test files, with both that were red on GitHub; the typecheck.
 - **The log of `ended-checker.test.ts` still has ten lines `context canceled`:** they come from the older rows, some of which send SIGTERM or SIGINT on purpose.
 - **Limits:** a process that hangs while it owes an answer blocks us as before, the release inside `close()` included. Windows is not tried; `kill` ends a process there at once, as it did. Scripts and tests that open `new API(...)` themselves are not changed, so `scripts/check-determinism.mjs` still filters the line and `scripts/lib/worker-result.mjs` still explains it.
+- **Not run:** the gate, the whole suites, `pnpm check`.
+
+### 2026-12-29T05:28Z · obj-O7-rev-421 · review → done
+- **Read:** the whole change at ddb9460da. The range-diff onto 976ffae07 has both code commits equal, no other file of `packages/front/src` or its test support differs between the two bases, and above them is only this file.
+- **Run by me on ddb9460da**, low weight, load about 45: ended-checker 18 of 18, verify-shipped-build 7 of 7, recorded-tsir-faults 12 of 12; front hygiene, Lean seam and the typecheck (it covers `packages/` only). Not repeated on this head.
+- **My trial**, the large project 12 times: SIGKILL each time, no line, gone within 0.4 s; also gone when our process exits right after closing. No stopped process was left.
+- **The author's numbers, not repeated:** the 1,600 processes and the look for files left behind.
+- **Mistakes by hand:** none by me.
 - **Not run:** the gate, the whole suites, `pnpm check`.
