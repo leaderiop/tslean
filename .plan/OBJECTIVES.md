@@ -117,6 +117,7 @@ Cases:
 - T-P6-601 — On GitHub a push that changes only task files runs the plan checks, not the whole check
 - T-P6-602 — The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes "context canceled" now and then
 - T-P6-606 — The tests in tests/ and features/ are type-checked, and the files still open can only get fewer
+- T-P6-608 — A test that compares nothing fails, and the rows that compared nothing are repaired
 - T-P6-378 — Measure the development speed again, and decide the number of agents
 - T-P6-379 — The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker
 - T-P6-383 — The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once

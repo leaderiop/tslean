@@ -8,9 +8,10 @@ owner: obj-O7-rev-421
 claimed_at: 2026-12-29T05:31Z
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P6-608]
 human_gate: null
 touches:
+  - "vitest.config.ts"
   - "tsconfig.tests.json"
   - "scripts/check-test-types.mjs"
   - "scripts/check-steps/61-typecheck-tests.mjs"
@@ -20,12 +21,8 @@ touches:
   - "tests/type-errors-open.json"
   - "tests/gate-readers.test.ts"
   - "tests/test-record.test.ts"
-  - "packages/front/test/panic-survivors.test.ts"
-  - "packages/front/test/fixtures/panic-trust-analysis/**"
-  - "packages/tsir/test/value.test.ts"
   - "tests/check-test-types.test.ts"
   - "tests/check-steps-fail.test.ts"
-  - "tests/differential/service-port.differential.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -53,6 +50,8 @@ A test in `tests/` or `features/` that names what is not there, or compares what
 **One row was found that tests nothing:** `tests/differential/service-port.differential.test.ts`, "stub satisfies the Lean contract on every row", asks for `_tag === "Right"` of a value that has `ok` and `user`. The comparison is never true, so its `expect` never ran.
 
 ## Instructions
+The rows that tested nothing are T-P6-608, which lands first.
+
 1. The check reads `tests/`, `features/` and `vitest.config.ts` with the options of `tsconfig.base.json`, and the types of the scripts they import. No option is loosened, and no `any`, `@ts-ignore` or cast hides an error.
 2. Each file with errors stands in a list with its number. More is red, and fewer is red until the list says so: the list only shrinks.
 3. It runs where step 60 runs: the gate, the main check, GitHub. Its result is kept by content in the same way. Its cost is said in seconds.
