@@ -3,21 +3,29 @@ id: T-P6-593
 title: "The screen of `verify` leaves out that the model may have stopped where Node goes on"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-29T01:14Z
 size: S
 priority: critical-path
 depends_on: []
 human_gate: null
+ccr: CCR-EL-593
 touches:
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/claims.ts"
-  - "packages/cli/test/verify-project.test.ts"
-  - "packages/cli/test/theorem-notes-on-screen.test.ts"
+  - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/src/commands/report.ts"
+  - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/answers.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/test/**"
   - "docs/getting-started.md"
   - "docs/cli.md"
   - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-593.md"
+  - "scripts/check-lean-seam.mjs"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
