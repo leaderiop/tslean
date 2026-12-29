@@ -3,7 +3,7 @@ id: T-P6-576
 title: "A union cast to a part of itself is refused, although a type predicate that claims the same is checked and accepted"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29
 size: M
@@ -81,3 +81,16 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 
 ### 2026-12-29T02:09Z · obj-O7 · todo → in-progress
 - Branch `tsl/T-P6-576-union-casts`, worktree /home/yopu/Project/Perso/tsl-O7-576; it was begun on the branch of T-P6-572 and moves onto main now that this is there.
+
+### 2026-12-29T02:22Z · obj-O7 · in-progress → review
+- Branch `tsl/T-P6-576-on-main`, head ce46b15fe, on 54852dab4; worktree /home/yopu/Project/Perso/tsl-O7-572. `git range-diff` says it is commit for commit the branch `tsl/T-P6-576-union-casts` (66e3b5283, on 8cbfb55dc), where the long runs below were made.
+- **What it does.** Where a cast has no conversion, it takes the step that a type predicate with the same claim takes (`castNarrowing` in `expr/landing.ts`). It is asked only after the conversion was refused, so an accepted program keeps its text. New steps in `expr/element-narrowing.ts`: from a union to one whose variants claim more of a property (or to one such variant), and from a record to the one variant that it can be.
+- **More than the title says.** The same step now also accepts casts of other kinds that a predicate could already claim: `(string | number)[]` as `number[]`, a map or a tuple of those, `x as null`, an optional property claimed present. And a `filter` by a predicate that claims a constant of a wider property is accepted. All are rows.
+- **Constants** (`model-run/claims.ts`): the run that judges a constant looked only at the constants of a variant. With the new casts, a `null` or an absent property under a false claim gave Lean text that does not build. It now judges the properties of the variant, and one that the value lacks. Before this task such a cast was refused.
+- **Rows**: `fixtures/contradicting-constants/casts.ts`, each with Node and Lean: a true claim gives Node's value; a false one fails in the model, or, in a constant, is refused. One false claim, `optND`, gives Node's own text: an optional property of a literal type is held as its text.
+- **Generated**: the 12 pairs of the test, 1,122 functions: 607 as Node, 226 fail in the model, 289 refused (before 507, 158, 457). 60 other pairs (seed 576), 5,648 functions: 2,382, 1,020, 2,246. No false result and no true claim that fails in either.
+- **Still refused**: a cast of a function; a variant that could be two of the target (`splitE`, `levelsE`: true claims); a variant that lacks a property; a value read after a predicate of its own as `if (p(x)) … x` where a variant claims a constant of a wider property (`someVariants`, `TSL-E500`): that one is a predicate, not a cast, and has no task.
+- **Other programs**: `compare-outputs` against 8cbfb55dc: 7 of 710 changed. Read function by function: only functions that were refused are now emitted, and the numbers of local names behind them move. Five tests listed such functions as refused; the functions moved to `casts.ts` or are compared where they stand.
+- **Step 4**: the comment stands at `takenOut`. The refusals TSL-E103 and TSL-E117 are in the front end, whose files this task does not touch, so nothing is written there.
+- **Step 5** (272d0117e): the reader refuses a recording without a module for a file that the tsconfig selects; 0 false alarms over 417 recordings; the old recording of `unsound-programs` makes `name-capture.test.ts` red.
+- **Checks**: on 66e3b5283 the whole suite of packages/translate, 404 files, 5,436 tests. On ce46b15fe: types, 300 tests in the 10 files nearest to the change, `record-tsir --check`, `source-readers`, `guards`, `static-steps`, `source-rows`. Eleven mutants by hand are killed; five of them were run before the last changes of the code. Not run: `pnpm check`, the suites of front, cli and drt.

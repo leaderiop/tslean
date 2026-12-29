@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 203 |
 | `claimed` | 31 |
-| `in-progress` | 5 |
+| `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 18 |
+| `review` | 19 |
 | `done` | 819 |
 | `dropped` | 27 |
 | **total** | **1118** |
@@ -1049,7 +1049,7 @@ Sizes: S = 513, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-573](phases/P6-generality/tasks/T-P6-573-functions-that-throw-nothing-compared.md) | The functions that claim to throw nothing are compared with Node where a value can be compared | drt | M |  | T-P6-322 |  | `review` | obj-O7 |
 | [T-P6-574](phases/P6-generality/tasks/T-P6-574-what-the-source-shows.md) | What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library | front | M | ★ | T-P6-560, T-P6-490 |  | `todo` | — |
 | [T-P6-575](phases/P6-generality/tasks/T-P6-575-the-wall-is-asked-for-its-effect.md) | The probe of the wall tries the calls that the filter forbids, instead of counting filters | process | S |  | T-P6-472, T-P6-517 |  | `todo` | — |
-| [T-P6-576](phases/P6-generality/tasks/T-P6-576-a-union-cast-to-a-part-of-itself.md) | A union cast to a part of itself is refused, although a type predicate that claims the same is checked and accepted | translate | M |  | T-P6-572 |  | `in-progress` | obj-O7 |
+| [T-P6-576](phases/P6-generality/tasks/T-P6-576-a-union-cast-to-a-part-of-itself.md) | A union cast to a part of itself is refused, although a type predicate that claims the same is checked and accepted | translate | M |  | T-P6-572 |  | `review` | obj-O7 |
 | [T-P6-577](phases/P6-generality/tasks/T-P6-577-a-row-about-the-reuse-has-the-reuse-in-the-daily-check.md) | A row about the reuse has the reuse in the daily check too | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-578](phases/P6-generality/tasks/T-P6-578-an-answer-of-a-checker-that-was-ended.md) | An answer of a TypeScript process that was ended from outside is no answer | front | M | ★ | — |  | `review` | obj-O3-375 |
 | [T-P6-579](phases/P6-generality/tasks/T-P6-579-the-gate-runs-the-tests-of-the-reuse-without-it.md) | The gate runs the tests of the reuse once more without it | process | S |  | T-P6-577 |  | `done` | obj-O3-375 |
