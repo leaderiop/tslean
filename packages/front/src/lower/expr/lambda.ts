@@ -1,4 +1,4 @@
-import { isUnknownType } from "@ts-lean/tsir"
+import { forEachNode, isUnknownType } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { builtinRefOfOrigin } from "@ts-lean/tsir/builtins"
 import { resolveOrigin } from "../../origin.ts"
@@ -237,10 +237,7 @@ function consumedInPlace(ctx: LowerContext, node: Node): boolean {
 function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>, names: ReadonlySet<LocalId> = new Set()): { readonly root: LocalId; readonly viaParameter: boolean } | undefined {
   const declared = new Set<string>()
   const writes: { readonly root: LocalId; readonly into: boolean }[] = []
-  const walk = (value: unknown): void => {
-    if (value === null || typeof value !== "object") return
-    if (Array.isArray(value)) return value.forEach(walk)
-    const node = value as Record<string, unknown>
+  forEachNode(body, (node) => {
     if (node["k"] === "let") declared.add(String(node["id"]))
     if (node["k"] === "forOf") declared.add(String(node["binding"]))
     if (node["k"] === "try" && node["catchBinding"] !== null && node["catchBinding"] !== undefined) declared.add(String(node["catchBinding"]))
@@ -250,9 +247,7 @@ function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>, name
       while (place.k !== "local") place = place.base as typeof place
       writes.push({ root: place.local!, into })
     }
-    for (const key of Object.keys(node)) walk(node[key])
-  }
-  walk(body)
+  })
   for (const { root, into } of writes) {
     if (own.has(root)) return { root, viaParameter: true }
     if (names.has(root)) {
