@@ -10,7 +10,7 @@
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclTable, TypeTable } from "@ts-lean/tsir"
-import { RESULT_LOCAL, fromCharCodes, programTypeTable, pushAll, recordOf, tagsLeftOut } from "@ts-lean/tsir"
+import { RESULT_LOCAL, fromCharCodes, isDateMember, programTypeTable, pushAll, recordOf, tagsLeftOut } from "@ts-lean/tsir"
 import { resolve } from "node:path"
 import { bindInputs, withResult, withoutResult } from "./bindings.ts"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
@@ -445,24 +445,62 @@ export interface ReifiedInputs {
  * sharing one object is no answer: the function may write to it. */
 const DEFAULT_VALUE_LIMIT = 100_000
 
-/** The deterministic default of an unconstrained parameter's type. Throws for one of more than {@link DEFAULT_VALUE_LIMIT} values, so the
- * counterexample stays unconfirmed, with this reason. */
-function defaultOf(type: TsirType, what: string, types: ModuleDecls, made = { values: 0 }): unknown {
+/** The deterministic default of an unconstrained parameter's type: the simplest value that certainly has it. Throws {@link NotReplayed} where there
+ * is none or replay makes none, so the counterexample stays unconfirmed, with this reason: the model leaves out what the query does not read, whatever
+ * its type is, so no such type says anything about the encoder (T-P6-639). `within`: the declarations whose value is being made. A value that
+ * needs another one of the same declaration is not the simplest, and has no end where every value does. */
+function defaultOf(type: TsirType, what: string, types: ModuleDecls, made = { values: 0 }, within: ReadonlySet<string> = new Set()): unknown {
   if (++made.values > DEFAULT_VALUE_LIMIT) throw new NotReplayed(`${what.split(".")[0]!}: a value of its type has more than ${DEFAULT_VALUE_LIMIT} parts, and replay makes none that large`)
+  const part = (of: TsirType, name: string | number, inside = within): unknown => defaultOf(of, `${what}.${name}`, types, made, inside)
   switch (type.k) {
     case "num": return 0
     case "bigint": return 0n
     case "bool": return false
     case "str": return ""
     case "lit": return type.value
+    case "undef":
+    case "void": return undefined
+    case "null": return null
+    case "option": return type.none === "null" ? null : undefined
     case "array": return []
-    default: {
-      const record = recordOf(type, types)
-      if (record !== undefined) return recordValue(record, types, (field) => defaultOf(field.type, `${what}.${field.name}`, types, made))
-      if (type.k === "fn") throw new NotReplayed(`${what}: a function, and replay makes none`)
-      throw new EncoderBug(`${what}: no default for an unbound ${type.k} input`)
+    case "tuple": return type.elems.map((elem, i) => part(elem, i))
+    case "map": return type.plain === true ? {} : new Map()
+    case "set": return new Set()
+    case "fn": throw new NotReplayed(`${what}: a function, and replay makes none`)
+    case "lib": throw new NotReplayed(`${what}: a value of the library type \`${type.model}\`, and replay makes none`)
+    case "opaque":
+      // `undefined` is an `unknown` value.
+      if (type.origin.k === "lib" && type.origin.name === "unknown") return undefined
+      if (isDateMember(type)) return new Date(0)
+      throw new NotReplayed(`${what}: a value of the type \`${type.origin.k === "package" ? type.origin.export : type.origin.name.replace(/^es\//, "")}\`, which ts-lean does not know, and replay makes none`)
+    case "ref": {
+      const decl = types.table.decl(type.decl)
+      if (decl === undefined) throw new NotReplayed(`${what}: a value of a type that the module does not declare, and replay makes none`)
+      if (within.has(decl.id)) throw new NotReplayed(`${what}: a value of the type \`${decl.name}\` has another one in it`)
+      const inside = new Set(within).add(decl.id)
+      switch (decl.k) {
+        case "alias": return defaultOf(decl.target, what, types, made, inside)
+        case "enum": return decl.members[0]
+        case "typeofUnion": return firstOf(decl.members.map((member) => () => defaultOf(member, what, types, made, inside)))
+        case "union": return firstOf(decl.variants.map((variant) => () => defaultOf({ k: "ref", decl: variant.record }, what, types, made, inside)))
+        case "record": return recordValue({ ...decl, fields: decl.fields.filter((field) => !field.optional) }, types, (field) => part(field.type, field.name, inside))
+      }
     }
   }
+}
+
+/** The value of the first alternative that has one. The reason of the first stands when none has. */
+function firstOf(alternatives: readonly (() => unknown)[]): unknown {
+  let first: NotReplayed | undefined
+  for (const make of alternatives) {
+    try {
+      return make()
+    } catch (error) {
+      if (!(error instanceof NotReplayed)) throw error
+      first ??= error
+    }
+  }
+  throw first
 }
 
 /** Reify one model into real argument values, in the function's parameter

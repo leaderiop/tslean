@@ -259,7 +259,15 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
 
 - **Decoding.** A parameter the model does not bind is unconstrained by
   the query: it gets its type's deterministic default (`0`, `""`, `false`,
-  the literal, `[]`) and is recorded in the evidence's `defaulted`. A
+  the literal, `[]`) and is recorded in the evidence's `defaulted`. The
+  default is the simplest value that certainly has the type (T-P6-639):
+  `undefined` for an option that admits it, else `null`; the defaults of the
+  members of a tuple; a record without the fields that can be left out; the
+  first member of a union that has a value; an empty map, dictionary or set;
+  the `Date` of 0; `undefined` for `unknown`. A function, a type that ts-lean
+  does not know and a type each value of which holds another one have none:
+  the counterexample is `not replayed`, with the reason, and nothing is
+  called an encoder bug. A
   parameter the model binds to a value its type cannot hold (a JsNum that
   is not one, `jsNaN` for the literal type `1`, an integer no binary64
   value represents) is an encoder bug, never defaulted. Z3 prints a part it
@@ -408,8 +416,8 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   such a fault carries none and is reported as it would be without it.
 - **What Node cannot call (T-P6-628).** The target is asked once for each
   counterexample, before the first attempt, whether the model has a value for
-  every input. It has none for a parameter that is a function, or a function
-  that can be left out, and none for the object of a method or a get accessor.
+  every input. It has none for a parameter that is a function (one that can be
+  left out is left out, T-P6-639), and none for the object of a method or a get accessor.
   That object is one that the constructor made. The model gives only the
   fields, and a record with those fields is no object of the class: it has
   none of its methods, and it may be one that no constructor makes. A static

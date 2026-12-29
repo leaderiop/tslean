@@ -166,6 +166,46 @@ describe("reifyArgs", () => {
     expect(reifyInputs("(define-fun |v:l:input.ts_f_x| () JsNum\n  (jsInt 3))", fn)).toEqual({ args: [3, 0, "", false], defaulted: ["missing", "s", "flag"], fractions: [] })
   })
 
+  it("a parameter that the model does not bind has the simplest value of its type (T-P6-639)", () => {
+    const id = (name: string) => `t:input.ts#${name}` as const
+    const ref = (name: string): TsirType => ({ k: "ref", decl: id(name) })
+    const field = (name: string, type: TsirType, optional = false) => ({ name, type, optional })
+    const lib = (name: string): TsirType => ({ k: "opaque", origin: { k: "lib", name } })
+    const FN: TsirType = { k: "fn", params: [], result: NUM, throws: null }
+    const option = (some: TsirType, none: "undef" | "null" | "both"): TsirType => ({ k: "option", some, none })
+    const module: TsirModule = {
+      path: "input.ts", functions: [], constants: [], externals: [], assumptions: [],
+      types: [
+        { k: "alias", id: id("Name"), name: "Name", target: STR }, { k: "enum", id: id("Mode"), name: "Mode", members: ["on", "off"] },
+        { k: "record", id: id("Opt"), name: "Opt", exact: true, fields: [field("a", NUM), field("b", ref("Opt"), true), field("c", FN, true)] },
+        { k: "record", id: id("Node"), name: "Node", exact: true, fields: [field("next", ref("Tree"))] },
+        { k: "record", id: id("Leaf"), name: "Leaf", exact: true, fields: [field("v", ref("Mode"))] },
+        { k: "union", id: id("Tree"), name: "Tree", tagField: "tag", variants: [{ tag: "node", record: id("Node") }, { tag: "leaf", record: id("Leaf") }] },
+        { k: "record", id: id("Calls"), name: "Calls", exact: true, fields: [field("f", FN)] },
+        { k: "union", id: id("None"), name: "None", tagField: "tag", variants: [{ tag: "calls", record: id("Calls") }, { tag: "node", record: id("Nodes") }] },
+        { k: "record", id: id("Nodes"), name: "Nodes", exact: true, fields: [field("next", ref("None"))] },
+        { k: "typeofUnion", id: id("Mixed"), name: "Mixed", members: [BOOL, NUM] },
+      ],
+    }
+    const made = (type: TsirType): unknown => reifyInputs("", scalarFn([{ name: "x", type }]), "model", module).args[0]
+    expect([{ k: "undef" }, { k: "void" }, { k: "null" }, lib("unknown"), option(NUM, "undef"), option(FN, "undef"), option(NUM, "null"), option(NUM, "both")].map((type) => made(type as TsirType)))
+      .toStrictEqual([undefined, undefined, null, undefined, undefined, undefined, null, undefined])
+    expect(made({ k: "tuple", elems: [NUM, ref("Name"), ref("Mixed")], readonly: true })).toStrictEqual([0, "", false])
+    expect(made({ k: "map", key: STR, value: NUM, plain: true })).toStrictEqual({})
+    expect([made({ k: "map", key: STR, value: NUM }), made({ k: "set", elem: STR }), made(lib("es/Date"))]).toStrictEqual([new Map(), new Set(), new Date(0)])
+    // A field that can be left out is left out; a union has the first variant that has an end.
+    expect([made(ref("Opt")), made(ref("Tree"))]).toStrictEqual([{ a: 0 }, { v: "on", tag: "leaf" }])
+    expect(made({ k: "tuple", elems: [ref("Tree"), ref("Tree")], readonly: true })).toStrictEqual([{ v: "on", tag: "leaf" }, { v: "on", tag: "leaf" }])
+    const refused = (type: TsirType) => () => made(type)
+    expect(refused(ref("None"))).toThrow("reify f/x.f: a function, and replay makes none")
+    expect(refused(ref("Nodes"))).toThrow("reify f/x.next.f: a function, and replay makes none")
+    expect(refused(lib("es/RegExp"))).toThrow("reify f/x: a value of the type `RegExp`, which ts-lean does not know, and replay makes none")
+    expect(refused({ k: "opaque", origin: { k: "package", pkg: "p", module: "m", export: "Thing" } })).toThrow("a value of the type `Thing`, which ts-lean does not know")
+    expect(refused({ k: "lib", model: "pkg:effect/Effect#type" as never, args: [] })).toThrow("a value of the library type `pkg:effect/Effect#type`, and replay makes none")
+    expect(refused(ref("Elsewhere"))).toThrow("reify f/x: a value of a type that the module does not declare, and replay makes none")
+    expect(refused(ref("Elsewhere"))).not.toThrow(EncoderBug)
+  })
+
   it("makes a variant with the tag its record leaves out, read from the model, nested and by default (T-P6-352)", () => {
     const id = (name: string) => `t:input.ts#${name}` as const
     const ref = (name: string): TsirType => ({ k: "ref", decl: id(name) })

@@ -499,20 +499,20 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(rowOf(r.report, "Low.twice", "no-fail")).toMatchObject(skipped(object))
     expect(rowOf(r.report, "inner", "no-fail")).toMatchObject({ ...skipped(absent("inner")), input: { x: expect.anything() } })
     expect(rowOf(r.report, "Hidden.less", "no-fail")).toMatchObject(skipped(absent("Hidden.less")))
-    // A static method that looks like a method, and functions handed in: as a parameter, as one that can be left out, and in a record.
+    // A static method that looks like a method, and functions handed in: as a parameter and in a record.
     expect(rowOf(r.report, "Low.own", "no-fail")).toMatchObject(skipped(object))
     const handed = "not replayed: the parameter `f` is a function, and a counterexample has no value for it"
-    for (const fn of ["ignored", "perhaps"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject(skipped(handed))
+    expect(rowOf(r.report, "ignored", "no-fail")).toMatchObject(skipped(handed))
     expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
     // Static methods, and a function that takes an object of a class whose fields are all it has.
-    for (const fn of ["Low.less", "Low.plain", "Low.of", "Low.from", "field"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 14 }, leanOutcomes: { agree: 15, harness: 0, skipped: 14 } })
+    for (const fn of ["Low.less", "Low.plain", "Low.of", "Low.from", "field", "perhaps"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 16 }, leanOutcomes: { agree: 31, harness: 0, skipped: 19 } })
     expect(r.stdout).toContain(`analyze:   3 (src/members.ts Low.add, src/members.ts Low.own, src/members.ts Low.twice): ${object}. To compare them, write it as an exported function that takes the fields as a record.\n`)
     // Not every declaration says how it is exported: a list, another name, a default export, the instance of a generic function.
     for (const fn of ["listed", "late", "Listed.less", "byDefault", "use__str", "Kept.minus", "renamed"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
     expect(rowOf(r.report, "Kept.less", "no-fail")).toMatchObject(skipped(object.replace("Low", "Kept")))
     expect(r.stdout).toContain(`analyze:   1 (src/members.ts Hidden.less): ${absent("Hidden.less")}. To compare them, export it.\n`)
-    expect(r.stdout).toContain(`analyze:   2 (src/members.ts ignored, src/members.ts perhaps): ${handed}. To compare them, write an exported function that calls it with a function of its own.\n`)
+    expect(r.stdout).toContain(`analyze:   1 (src/members.ts ignored): ${handed}. To compare them, write an exported function that calls it with a function of its own.\n`)
     for (const blame of ["fault of ts-lean", "is not a function", "harness finding", "encoder bug", "drt --only"]) expect(r.stdout, blame).not.toContain(blame)
   })
 
@@ -544,6 +544,21 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
       expect(row("names", fn), fn).not.toHaveProperty("result")
     }
     expect(r.report.summary).toMatchObject({ translationDivergences: 0 })
+  })
+
+  it("an input that the function does not read is no fault: it has the simplest value of its type, or the row says that there is none (T-P6-639)", () => {
+    const r = building("--project", join(MEMBERS, "tsconfig.json"))
+    const row = (fn: string): Row => r.report.functions.find((x) => x.module === "src/unread.ts" && x.fn === fn && x.query === "no-fail")!
+    const compared = ["opt", "optRecord", "both", "nothing", "pair", "literals", "shape", "primitive", "map", "dictionary", "set", "record", "within", "anything", "optFunction"]
+    for (const fn of compared) expect(row(fn), fn).toMatchObject({ verdict: "REFUTED", defaulted: ["y"], result: { actual: "+Inf" }, lean: { k: "agree" }, findings: [] })
+    // No tsl-value has a `null`, so Lean is not asked.
+    for (const fn of ["absent", "loop"]) expect(row(fn), fn).toMatchObject({ verdict: "REFUTED", defaulted: ["y"], lean: { k: "skipped" }, findings: [] })
+    expect(row("date")).toMatchObject({ verdict: "unconfirmed", reason: "outside the model: the structured clone erases an instance of Date at $arg1", findings: [] })
+    const none = (fn: string, why: string) => expect(row(fn), fn).toMatchObject({ verdict: "unconfirmed", reason: `not replayed: reify ${fn}/y${why}`, findings: [] })
+    none("endless", ".next: a value of the type `Endless` has another one in it")
+    none("expression", ": a value of the type `RegExp`, which ts-lean does not know, and replay makes none")
+    none("functions", ".0: a function, and replay makes none")
+    expect(r.stdout).not.toContain("encoder bug")
   })
 
   it("a function that Node does not find is a fault where its own declaration or a list exports it (T-P6-628, T-P6-643)", async () => {

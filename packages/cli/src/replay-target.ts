@@ -16,7 +16,7 @@ import { describeLean, describeNode, describeUndecided, openDifferentialProbe, o
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirFunction, TsirType, ValueCodec } from "@ts-lean/tsir"
+import type { TsirFunction, ValueCodec } from "@ts-lean/tsir"
 
 const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = {
   instance: (fact) => `an instance of ${fact.detail ?? "a class"}`,
@@ -126,16 +126,15 @@ export function drtFunctionOf(request: Pick<ReplayRequest, "module" | "fn" | "mo
   }
 }
 
-const isFunction = (type: TsirType): boolean => type.k === "fn" || (type.k === "option" && isFunction(type.some))
-
 /** Why a counterexample has no value for an input of `fn` (T-P6-628). A method or a get accessor is called on an object of its class, and that is
  * one that the constructor made: a record with the same fields has none of its methods, and what a method does with it is no behaviour of the program.
  * The front end names a member `Class.member` and its object `l:self`; a static method whose first parameter is named `self` and has the type of its
- * class looks the same, and is not replayed either. A model has no value for a function. */
+ * class looks the same, and is not replayed either. A model has no value for a function; one that
+ * can be left out is left out (T-P6-639). */
 export function noValue({ module, fn }: Pick<ReplayRequest, "module" | "fn">): string | undefined {
   const name = fn.name.slice(0, Math.max(0, fn.name.indexOf(".")))
   const [self] = fn.params
-  const handed = fn.params.find((p) => isFunction(p.type))
+  const handed = fn.params.find((p) => p.type.k === "fn")
   if (handed !== undefined) return `the parameter \`${handed.name}\` is a function, and a counterexample has no value for it`
   return self?.id === "l:self" && self.type.k === "ref" && self.type.decl === `t:${module.path}#${name}` ? `the input is an object of the class \`${name}\` by its fields, and only its constructor makes one` : undefined
 }
