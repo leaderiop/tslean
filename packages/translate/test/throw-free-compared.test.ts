@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { recordings } from "./support/recorded-tsir.ts"
 import { type Compared, UNASKED, compareThrowFree, groupOf, judge } from "./support/throw-free.ts"
-import { RULES, type Rule, rulesByFunction, unexplained } from "./support/throw-rules.ts"
 
 /** T-P6-573: a function that says it throws nothing, called with values made from the types of its parameters, in Node and in Lean. `!`, a cast or a
  * type predicate that is wrong makes it throw in Node; then Lean has to fail in the model and give no value. All such functions of the recorded
@@ -88,24 +87,13 @@ describe("T-P6-573: a function that says it throws nothing", () => {
 describe("T-P6-573: each rule by which a function throws nothing", () => {
   const sample = async (): Promise<readonly TsirModule[]> => (await recorded(SAMPLE)).program.modules
 
-  it("is met by the function of the sample that is named for it", async () => {
-    const met = new Map([...rulesByFunction(await sample())].map(([id, rules]) => [id.split("#")[1]!, rules.met]))
-    const missing = (Object.entries(RULES) as [Rule, { readonly by: string }][]).filter(([rule, { by }]) => met.get(by)?.has(rule) !== true)
-    expect(missing.map(([rule, { by }]) => `${rule}: ${by} meets ${[...(met.get(by) ?? ["nothing"])].join(", ")}`)).toEqual([])
-    expect(unexplained(await sample())).toEqual([])
-  })
-
   it("is right for that function: Node throws nothing, or the model fails", async () => {
     const rows = named(await compareThrowFree(await sample(), OPTIONS))
     expect([...rows.values()].flatMap((row) => judge(row, undefined).wrong)).toEqual([])
-    const seen = Object.values(RULES).map(({ by }) => [by, rows.has(by) ? groupOf(rows.get(by)!) : "no row"] as const)
-    expect(seen.filter(([, group]) => group !== "value" && group !== "throw alone")).toEqual([])
-  })
-
-  it("is asked for when a call throws nothing by none of them", async () => {
-    // The call of a function that is none of the program.
-    const program = changed(await sample(), "twiceTwice", (fn) => JSON.parse(JSON.stringify(fn).replaceAll("#twice\"", "#gone\"")) as TsirFunction)
-    expect(unexplained(program).join("\n")).toMatch(/#twiceTwice: gone/)
+    // Which rule each is for stands in packages/front/test/support/throw-rules.ts. A function that the translator refuses has no row.
+    const names = (await sample()).flatMap((m) => m.functions).filter((fn) => fn.exported).map(({ name }) => name)
+    expect(names.length).toBeGreaterThan(20)
+    expect(names.filter((name) => !rows.has(name) || !["value", "throw alone"].includes(groupOf(rows.get(name)!)))).toEqual([])
   })
 })
 

@@ -402,7 +402,7 @@ export const CHECKS = [
       "lean/TsLean/*.lean", "lean/TsLean/Lib/",
       `${TRANSLATE}expr/`, `${TRANSLATE}model-run/`, ...["block-end", "convert", "dead-functions", "facade", "funs", "model-run", "typeof-unions", "types", "unknown-match"].map((name) => `${TRANSLATE}${name}.ts`),
       // The comparison itself.
-      "packages/translate/test/support/throw-*", "packages/translate/test/throw-free-programs-*", "packages/translate/test/fixtures/throw-free-compared/", "scripts/throw-free.mjs",
+      "packages/translate/test/support/throw-*", "packages/translate/test/support/recorded-programs.ts", "packages/translate/test/throw-free-programs-*", "packages/translate/test/fixtures/throw-free-compared/", "scripts/throw-free.mjs",
     ],
     run: () => [queued(["env", "TSL_TEST_FRESH=1", ...vitest(...runnable(globSync("packages/translate/test/throw-free-programs-*.test.ts").sort()))])],
     why: "A function that says it throws nothing, and throws in Node where the model gives a value, is a false claim that every caller builds on (T-P6-573). The suite compares a sample; this is each such function of the recorded programs, as the daily check of main does it. Answers of Lean are kept here, so a program that did not change costs little.",

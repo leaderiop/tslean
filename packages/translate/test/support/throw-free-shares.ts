@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
-import { type RecordedProgram, compareThrowFree, dependsOnTheLoad, judge, notCompared, recordedPrograms } from "./throw-free.ts"
-import { unexplained } from "./throw-rules.ts"
+import { type RecordedProgram, recordedPrograms } from "./recorded-programs.ts"
+import { compareThrowFree, dependsOnTheLoad, judge, notCompared } from "./throw-free.ts"
 
 /** T-P6-573: in how many shares the whole comparison runs. Each is a test file `packages/translate/test/throw-free-programs-<number>.test.ts`. */
 export const SHARES = 6
@@ -32,7 +32,6 @@ export function compareShare(number: number): void {
       const share = { number, of: SHARES }
       const [wrong, done]: [string[], Set<string>] = [[], new Set()]
       for (const { modules } of isWhole() ? recordedPrograms(share) : small(share)) {
-        wrong.push(...unexplained(modules).map((call) => `NO RULE  ${call}: say in test/support/throw-rules.ts why it throws nothing`))
         for (const row of await compareThrowFree(modules, { ...OPTIONS, patient: (id) => listed[id] === undefined }, done)) {
           const { wrong: found, gone } = judge(row, listed[row.id])
           wrong.push(...found)

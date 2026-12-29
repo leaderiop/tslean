@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-/** T-P6-573: a function for each rule by which a function "throws nothing". `RULES` in `test/support/throw-rules.ts` says which rule each one is for. */
+/** T-P6-573: a function for each rule by which a function "throws nothing". `RULES` in `packages/front/test/support/throw-rules.ts` says which rule each one is for. */
 
 export function twice(n: number): number { return n + n }
 

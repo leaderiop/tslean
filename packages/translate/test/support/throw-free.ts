@@ -10,7 +10,7 @@ import { arbitraryFor } from "../../../drt/src/arbitrary.ts"
 import { openTsRunner, type TsOutcome } from "../../../drt/src/tsrunner.ts"
 import { type Translation, translate } from "../../src/translation.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
-import { RECORDED_DIR, decodeRecording, exists, unpackRecording } from "./recorded-program.ts"
+import { exists } from "./recorded-program.ts"
 import { NotOfItsType, valuePrinter } from "./value-printer.ts"
 
 /** The functions that say they throw nothing (`throws: null`), run in Node and in Lean on values made from the types of their parameters
@@ -92,21 +92,6 @@ export const dependsOnTheLoad = (why: string): boolean => why === WITHOUT_END
 
 export const NOT_COMPARED = "packages/translate/test/fixtures/throw-free-compared/not-compared.json"
 export const notCompared = (): Readonly<Record<string, string>> => JSON.parse(readFileSync(join(REPO, NOT_COMPARED), "utf8")) as Record<string, string>
-
-export interface RecordedProgram {
-  readonly tsconfig: string
-  readonly modules: readonly TsirModule[]
-}
-
-/** The programs of the recordings, by the tsconfig: those of files in the repository. `share`: one of so many parts of them. */
-export function* recordedPrograms(share: { readonly number: number; readonly of: number } = { number: 1, of: 1 }): Generator<RecordedProgram> {
-  const dir = join(REPO, RECORDED_DIR)
-  for (const [i, file] of readdirSync(dir).filter((name) => name.endsWith(".gz")).sort().entries()) {
-    if (i % share.of !== share.number - 1) continue
-    const { request, recording } = decodeRecording(unpackRecording(readFileSync(join(dir, file))))
-    if ("result" in recording && recording.result.program.modules.some((m) => exists(join(REPO, m.path)))) yield { tsconfig: request.tsconfig, modules: recording.result.program.modules }
-  }
-}
 
 /** `type` with each literal in it as the text, the number or the boolean that it is: the Lean type is the same. */
 function ofKind(type: TsirType): TsirType {

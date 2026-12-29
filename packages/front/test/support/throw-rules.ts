@@ -1,7 +1,7 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirProgram } from "@ts-lean/tsir"
 import { idName, walkStmts } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef, conditionHolds, libCallThrows, type ThrowArgKind, type ThrowCondition, type ThrowContext, type ThrowRule } from "@ts-lean/tsir/builtins"
-import { type ValueDecls, functionValueThrows, programThrowContext, valueDecls } from "../../../front/src/effects.ts"
+import { type ValueDecls, functionValueThrows, programThrowContext, valueDecls } from "../../src/effects.ts"
 
 /** Why a function "throws nothing" (T-P6-573). Every call and every use of a function in its body has to add no throw, and each of these rules says so
  * for one form.
@@ -25,7 +25,7 @@ const CATALOGUE = "packages/tsir/src/builtins/catalogue.ts, THROWS; read by cond
 const VALUES = "packages/front/src/effects.ts, functionValueThrows"
 const WALKS = "packages/front/src/effects.ts, directVisitor, and packages/front/src/throws.ts, collectDirect"
 
-/** Where each rule stands, and the function of `fixtures/throw-free-rules/input.ts` that throws nothing by it. */
+/** Where each rule stands, and the function of `packages/translate/test/fixtures/throw-free-rules/input.ts` that throws nothing by it. */
 export const RULES: Readonly<Record<Rule, { readonly at: string; readonly by: string }>> = {
   "row: never": { at: CATALOGUE, by: "wellFormed" },
   "when: argsAtMost": { at: CATALOGUE, by: "order" },

@@ -20,7 +20,8 @@
  */
 import { writeFileSync } from "node:fs"
 import { parseArgs } from "node:util"
-import { NOT_COMPARED, compareThrowFree, groupOf, judge, notCompared, recordedPrograms } from "../packages/translate/test/support/throw-free.ts"
+import { recordedPrograms } from "../packages/translate/test/support/recorded-programs.ts"
+import { NOT_COMPARED, compareThrowFree, groupOf, judge, notCompared } from "../packages/translate/test/support/throw-free.ts"
 
 const usage = (text) => {
   console.error(`throw-free: ${text}`)
