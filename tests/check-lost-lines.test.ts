@@ -262,7 +262,7 @@ describe("a commit without an earlier version", () => {
     commit("T-P6-1: resolved")
     expect(main([], root)).toBe(0)
     expect(log.mock.calls.flat().join("\n")).toMatch(/^ {2}\w{9} takes out 199 line\(s\) {2}T-P6-1: resolved$/m)
-    expect(log.mock.calls.flat()).toContain("Without an earlier version, and not compared; they take out nothing that a new base brought:")
+    expect(log.mock.calls.flat()).toContain("Not red, and for the reviewer: what these commits take out beside that was never held against git's own merge.")
   })
 
   it("on a branch that never moved, it is its author's business", () => {
@@ -341,6 +341,155 @@ describe("a commit without an earlier version", () => {
   })
 })
 
+describe("a branch that moved without a rebase (a23725fad9c9aea9e, 2026-12-29)", () => {
+  const drops = () => put(F, body("const x = 2"))
+  const guarded = () => put(F, body("const x = 1", GUARD))
+
+  it.each<[string, () => void]>([
+    ["a squash with a new title", () => { git("reset", "-q", "--soft", "main"); commit("T-P6-1: the whole task in one commit") }],
+    ["a new author date and another title after a rebase", () => { rebaseTo(drops); git("commit", "-q", "--amend", "--reset-author", "-m", "T-P6-1: another title") }],
+  ])("%s: the same task stood on an older base, so what came since is held against it", (_what, move) => {
+    both(drops, guarded)
+    move()
+    expect(kinds()).toEqual([expect.stringMatching(/^NOT JUDGED T-P6-1: /)])
+    expect(minus()).toContain(GUARD)
+  })
+
+  it("a task that was begun anew and takes out nothing that came since is quiet, and so is one on other files", () => {
+    both(drops, () => put("notes.md", "one\n"))
+    git("switch", "-q", "-c", "anew", "main")
+    put(F, body("const x = 3"))
+    commit("T-P6-1: begun anew")
+    put("notes.md", "")
+    commit("T-P6-1: other files")
+    expect(found()).toEqual(QUIET)
+  })
+
+  it("an older commit of the task on other files says nothing about this one", () => {
+    both(() => put("mine.ts", "x\n"), guarded)
+    git("switch", "-q", "-c", "anew", "main")
+    put(F, body("const x = 1"))
+    commit("T-P6-1: takes the guard out")
+    expect(found()).toEqual(QUIET)
+  })
+
+  it("a file that main turned into a folder, and back, has no lines there", () => {
+    put("a", "one\ntwo\n")
+    commit("T-P6-3: a file")
+    both(() => put("mine.ts", "x\n"), () => {
+      rmSync(path.join(root, "a"))
+      put("a/b.ts", "three\n")
+      put(F, body("const x = 1", GUARD))
+    })
+    git("rebase", "main")
+    rmSync(path.join(root, "a"), { recursive: true })
+    put("a", "one\ntwo\n")
+    put(F, body("const x = 1"))
+    commit("T-P6-1: resolved")
+    expect(minus()).toEqual(expect.arrayContaining(["three", GUARD]))
+  })
+
+  it("a squash whose title names no task is on the list: nobody can look up what it was made of", () => {
+    both(drops, guarded)
+    git("reset", "-q", "--soft", "main")
+    commit("all in one")
+    expect(madeByHand(root)).toMatchObject({ items: [], later: [{ title: "all in one", out: 2 }] })
+  })
+
+  it("a merge of main, and then a commit that drops main's line", () => {
+    both(() => put("mine.ts", "x\n"), guarded)
+    git("merge", "-q", "--no-ff", "--no-edit", "main")
+    put(F, body("const x = 1"))
+    commit("T-P6-1: resolved")
+    put("n.md", "n\n")
+    commit("T-P6-1: more")
+    for (const main of ["main", "main~1"]) expect(madeByHand(root, { main }).items, main).toMatchObject([{ kind: "NOT JUDGED", title: "T-P6-1: resolved", hunks: [{ file: F, minus: [`  ${GUARD}`] }] }])
+  })
+
+  it("a file in which a merge was settled by hand is one where a hand worked", () => {
+    both(drops, guarded)
+    conflicts("merge", "--no-edit", "main")
+    put(F, body("const x = 2", GUARD))
+    git("add", "-A")
+    git("commit", "-q", "-m", "Merge main")
+    change(F, "  const one = start(a)\n", "")
+    commit("T-P6-1: more")
+    expect(kinds()).toEqual(["HAND Merge main", "NOT JUDGED T-P6-1: more"])
+    expect(madeByHand(root)).toMatchObject({ commits: 3, held: 1 })
+  })
+
+  it("main took a file out that the branch had changed, and it stays: git leaves it there, and names it", () => {
+    const log = vi.spyOn(console, "log").mockReturnValue()
+    both(drops, () => rmSync(path.join(root, F)))
+    rebaseTo(() => {})
+    expect(madeByHand(root).items).toMatchObject([{ kind: "HAND", title: MINE, hunks: [{ file: F, minus: [], plus: [], conflict: true }] }])
+    expect(main([], root)).toBe(1)
+    expect(log.mock.calls.flat().join("\n")).toContain("git found a conflict in this file and left no mark in it")
+  })
+
+  it("an amend after a clean rebase that brings back what main took out", () => {
+    const letters = (...without: string[]) => ["a()", "b()", "c()", "d()", "e()", "f()"].filter((each) => !without.includes(each)).join("\n")
+    put("two.ts", `${letters()}\n`)
+    commit("T-P6-3: two")
+    both(() => put("two.ts", `${letters()}\nmine()\n`), () => put("two.ts", `${letters("b()")}\n`))
+    git("rebase", "main")
+    put("two.ts", `${letters()}\nmine()\n`)
+    git("add", "-A")
+    git("commit", "-q", "--amend", "--no-edit")
+    expect(found()).toEqual([{ kind: "HAND", title: MINE, hunks: [{ file: "two.ts", minus: [], plus: ["b()"] }] }])
+  })
+
+  const cutPage = () => put("spec/a.md", "Rule 0.\n")
+  const pageOf400 = () => {
+    put("spec/a.md", Array.from({ length: 400 }, (_, i) => `Rule ${i}.\n`).join(""))
+    commit("T-P6-3: the page")
+  }
+  it("an amend after a clean rebase that cuts what main did not touch is on the list with its size", () => {
+    pageOf400()
+    both(drops, () => put("notes.md", "one\n"))
+    git("rebase", "main")
+    cutPage()
+    git("add", "-A")
+    git("commit", "-q", "--amend", "--no-edit")
+    expect(madeByHand(root)).toMatchObject({ items: [], later: [{ title: MINE, out: 399 }] })
+  })
+
+  it("a commit that drops a line of main and cuts a page: the line is red, and the page is on the list, also once the line has its word", () => {
+    pageOf400()
+    both(() => put("mine.ts", "x\n"), guarded)
+    git("rebase", "main")
+    put(F, body("const x = 1"))
+    cutPage()
+    commit("T-P6-1: resolved")
+    const later = [{ title: "T-P6-1: resolved", out: 399 }]
+    const { items } = madeByHand(root)
+    expect(items).toMatchObject([{ hunks: [{ file: F }] }])
+    commit(`T-P6-1: read\n\nRead-by-hand: ${hashOf(items[0]!.hunks[0]!)}`)
+    expect(madeByHand(root)).toMatchObject({ items: [], later })
+  })
+
+  it("the law of the plan is written by hand, unlike its trackers", () => {
+    const law = (...lines: string[]) => put(".plan/PROTOCOL.md", ["one", "two", ...lines, ""].join("\n"))
+    law()
+    commit("T-P6-3: the law")
+    both(() => law("mine"), () => { law("never force"); put(".plan/TRACKER.md", "x\n") })
+    rebaseTo(() => { law("mine"); put(".plan/TRACKER.md", "") })
+    expect(found().flatMap(({ hunks }) => hunks.map(({ file }) => file))).toEqual(expect.arrayContaining([".plan/PROTOCOL.md"]))
+    expect(minus()).toContain("never force")
+    expect(minus()).not.toContain("x")
+  })
+
+  it("the green sentence says how many commits were compared with nothing", () => {
+    const log = vi.spyOn(console, "log").mockReturnValue()
+    both(drops, () => put("notes.md", "one\n"))
+    git("rebase", "main")
+    put("mine.ts", "x\n")
+    commit("T-P6-1: more")
+    main([], root)
+    expect(log.mock.calls.flat()).toEqual(["check-lost-lines: nothing to read (2 commits: 1 held against git's own merge, 1 first made on their present base and compared with nothing)"])
+  })
+})
+
 describe("a merge commit", () => {
   const merge = (result: () => void) => {
     both(() => put("mine.ts", "export const m = 1\n"), () => put(F, body("const x = 1", GUARD)))
@@ -372,12 +521,12 @@ describe("a commit says that a hunk was read", () => {
     const said = log.mock.calls.flat().join("\n")
     expect(said).toContain(`      -  ${GUARD}`)
     expect(said).toMatch(/^HAND {2}\w{9} T-P6-1: mine$/m)
-    expect(error.mock.calls.flat().join("\n")).toContain("2 hunk(s) to read in 1 commit(s) (1 commits)")
+    expect(error.mock.calls.flat().join("\n")).toContain("2 hunk(s) to read in 1 commit(s) (1 commits: 1 held")
     const word = /Read-by-hand: .*/.exec(said)![0]
     commit(`T-P6-1: read\n\n${word}`)
     log.mockClear()
     expect(main([], root)).toBe(0)
-    expect(log.mock.calls.flat()).toEqual(["check-lost-lines: every commit is what git's own merge gives (2 commits, 2 hunks that a commit says were read)"])
+    expect(log.mock.calls.flat()).toEqual(["check-lost-lines: nothing to read (2 commits: 1 held against git's own merge, 1 first made on their present base and compared with nothing; 2 hunks that a commit says were read)"])
     // The marks of a conflict name other commits after the next rebase; the hash is the same.
     git("switch", "-q", "main")
     put("other.md", "x\n")

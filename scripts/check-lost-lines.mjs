@@ -15,13 +15,16 @@ import { pathToFileURL } from "node:url"
  * LAID ON ANOTHER BASE. An earlier version of a commit, with its parent, and the parent that the commit has now give a tree
  * (`git merge-tree --merge-base=<old parent> <new parent> <old version>`). Where the commit has that tree, nothing is lost, whatever it deletes: its
  * author did that. Every hunk that differs was made by hand, and is printed with both sides where git found a conflict.
- * CHANGED IN PLACE (`--amend`) after that. It is quiet but for a line that the parent has, that the version before still had, and that is gone.
+ * A file in which git found a conflict and left no mark (one side took it out, the other changed it) is printed by its name.
+ * CHANGED IN PLACE (`--amend`) after that. Red are a line that the parent has, that the version before still had, and that is gone, and one that the new base had
+ * taken out and that is back; both only in a file that the new base changed.
  * A MERGE COMMIT is compared with git's merge of its two parents.
- * WITHOUT AN EARLIER VERSION. A commit made after the branch was laid on another base can be the resolution of a conflict, and one whose first
- * version git no longer knows can hide one. Nobody can compare them. The first is printed as NOT JUDGED with each hunk that takes out a line that came with the new
- * base, or brings one that went with it, and with all it does to a file where a hand worked; the others are
- * named, each with the number of lines that it takes out, and are no reason to be red: what main had before the branch began is their author's business. The second
- * is printed whole.
+ * WITHOUT AN EARLIER VERSION nobody can compare a commit. It is NOT JUDGED and printed whole where its dates say that it had one, which git no longer knows. One that
+ * was first made on its present base is its author's business, unless that base is a new one: a commit below it was laid on another base, main was merged below it, or
+ * git knows commits of the same task on an older base (a squash, `--reset-author`). Then each hunk is printed that takes out a line that came with the new base, or
+ * brings one that went with it, and each that takes a line out of a file where a hand worked.
+ * THE LIST. What else such a commit or such an amend takes out is not red. It is listed with the number of lines, and so is a commit on any base whose title names
+ * no task, since nobody can look up what it was made of. The reviewer reads this list.
  *
  * The versions are found in all branches, in refs/tsl and in the logs of every worktree: a rebase, a cherry-pick and an amend keep the author and his date. A commit
  * that was made anew keeps at least its title. Of several ways from the first version to the present one, the one with the least to read counts, since
@@ -30,23 +33,22 @@ import { pathToFileURL } from "node:url"
  * What was read and is right a commit of the branch says in its message, with the line that this script prints: `Read-by-hand: <hash>...`, one hash for
  * each hunk. A word counts once, so the same text lost a second time is red again; and a joined tree needs no word of its own.
  *
- * Not looked at: files that are made again and compared (recordings, goldens, reports, the Lean of the corpus), those of the plan, and files that are no text.
- * They are counted. Not seen: a commit that a rebase dropped whole (scripts/lib/gate-rebase.mjs looks for
- * that), and the mode of a file.
+ * Not looked at: files that are made again and compared (recordings, goldens, reports, the Lean of the corpus), those of the plan but for its law (`.plan/PROTOCOL.md`), and files
+ * that are no text. They are counted. Not seen: a commit that a rebase dropped whole (scripts/lib/gate-rebase.mjs looks for that), and the mode of a file.
  */
 
-const MADE = /^(?:\.plan|\.tasks|\.reports|fixtures\/golden|lean\/TsLeanCorpus|packages\/translate\/test\/recorded|packages\/cli\/test\/golden)\/|^lean\/TsLean\/Examples\/EmittedLoops\.lean$|^pnpm-lock\.yaml$|^spec\/CHANGES\.md$/
+const MADE = /^(?:\.plan(?!\/PROTOCOL\.md$)|\.tasks|\.reports|fixtures\/golden|lean\/TsLeanCorpus|packages\/translate\/test\/recorded|packages\/cli\/test\/golden)\/|^lean\/TsLean\/Examples\/EmittedLoops\.lean$|^pnpm-lock\.yaml$|^spec\/CHANGES\.md$/
 export const isJudged = (file) => !MADE.test(file)
 /** The same for git, so that it does not print them: a landing can change ten thousand lines of recordings. */
-const WITHOUT_MADE = ["--", ".", ...[".plan", ".tasks", ".reports", "fixtures/golden", "lean/TsLeanCorpus", "packages/translate/test/recorded", "packages/cli/test/golden", "lean/TsLean/Examples/EmittedLoops.lean", "pnpm-lock.yaml", "spec/CHANGES.md"].map((place) => `:(top,exclude)${place}`)]
+const WITHOUT_MADE = ["--", ".", ...[".tasks", ".reports", "fixtures/golden", "lean/TsLeanCorpus", "packages/translate/test/recorded", "packages/cli/test/golden", "lean/TsLean/Examples/EmittedLoops.lean", "pnpm-lock.yaml", "spec/CHANGES.md"].map((place) => `:(top,exclude)${place}`), ...[".plan/[!P]*", ".plan/[!P]*/**"].map((place) => `:(top,exclude,glob)${place}`)]
 
 /** The settings of the user that change what git merges or prints. A resolution that git remembered (`rerere`) is one made by hand. */
 const SETTINGS = ["rerere.enabled=false", "core.quotepath=off", "merge.conflictStyle=merge", "merge.renames=true", "merge.directoryRenames=conflict", "diff.renames=true", "diff.algorithm=histogram", "diff.noprefix=false", "diff.mnemonicPrefix=false", "log.showSignature=false"].flatMap((each) => ["-c", each])
 const DIFF = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "-U0"]
 
 /** Every answer of git, or an error: what git cannot say is no reason to be green. `statuses` are those that are an answer. */
-const gitIn = (root) => (args, statuses = [0]) => {
-  const { status, stdout, stderr, error } = spawnSync("git", [...SETTINGS, ...args], { cwd: root, encoding: "utf8", maxBuffer: 2 ** 30, timeout: 100_000 })
+const gitIn = (root) => (args, statuses = [0], input = undefined, encoding = "utf8") => {
+  const { status, stdout, stderr, error } = spawnSync("git", [...SETTINGS, ...args], { cwd: root, encoding, input, maxBuffer: 2 ** 30, timeout: 100_000 })
   if (error !== undefined || !statuses.includes(status)) throw new Error(`git ${args.join(" ").slice(0, 200)}: ${error?.message ?? stderr}`)
   return stdout
 }
@@ -103,9 +105,10 @@ const parse = (text) => text.split("\n").filter((line) => line !== "").map((line
   const [id, parents, tree, author, authored, made, ...title] = line.split("\t")
   return { id, parents: parents.split(" ").filter((each) => each !== ""), tree, who: `${author} ${authored}`, author, authored: Number(authored), made: Number(made), title: title.join("\t") }
 })
+const tasksIn = (title) => title.match(/\bT-[A-Z0-9]+-\d+[a-z]?\b/g) ?? []
 /** Both titles name tasks, and none is the same. */
 const otherTask = (a, b) => {
-  const [x, y] = [a, b].map((title) => title.match(/\bT-[A-Z0-9]+-\d+[a-z]?\b/g) ?? [])
+  const [x, y] = [a, b].map(tasksIn)
   return x.length > 0 && y.length > 0 && !x.some((task) => y.includes(task))
 }
 const short = (commit) => commit.id.slice(0, 9)
@@ -121,12 +124,15 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
   const at = git(["merge-base", main, head]).trim()
   const mine = parse(git(["log", "--reverse", "--topo-order", `--format=${FIELDS}`, `${at}..${head}`]))
   const inBranch = new Set(mine.map(({ id }) => id))
+  const onMain = new Set(git(["rev-list", main]).split("\n"))
+  const byTask = new Map()
   const [byWho, byTitle, trees, above, known] = [new Map(), new Map(), new Map(), new Map(), new Map()]
   for (const commit of parse(git(["log", "--all", "--reflog", `--format=${FIELDS}`, head]))) {
     trees.set(commit.id, commit.tree)
     above.set(commit.id, commit.parents[0])
     known.set(commit.id, commit)
     if (inBranch.has(commit.id) || commit.parents.length > 1) continue
+    if (!onMain.has(commit.id)) for (const task of new Set(tasksIn(commit.title))) byTask.set(task, [...(byTask.get(task) ?? []), commit])
     for (const [map, key] of [[byWho, commit.who], [byTitle, `${commit.author} ${commit.title}`]]) map.set(key, [...(map.get(key) ?? []), commit])
   }
   const keys = new Set(mine.map(({ who }) => who))
@@ -149,34 +155,64 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
   const compare = (from, to) => (from === to ? [] : hunksOf(git([...DIFF, "-M", from, to, ...WITHOUT_MADE])).filter(({ file, binary }) => judged(file) && (!binary || (left.add(file), false))))
   const between = new Map()
   const names = (from, to) => between.get(`${from} ${to}`) ?? between.set(`${from} ${to}`, from === to ? [] : git(["diff", "--name-only", "--no-renames", "-z", from, to, ...WITHOUT_MADE]).split("\0").filter((file) => file !== "")).get(`${from} ${to}`)
-  const text = (tree, file) => {
-    const there = git(["ls-tree", "-z", "--full-tree", tree, "--", `:(top,literal)${file}`])
-    return there === "" ? "" : git(["cat-file", "blob", /^\d+ blob ([\da-f]+)\t/.exec(there)?.[1] ?? `${tree}:${file}`])
+  const blobs = new Map()
+  /** Reads the files of the trees, `[tree, file]` each, with one process. What is not there, or is a folder there, has no lines. */
+  const load = (pairs) => {
+    const asked = [...new Set(pairs.map(([tree, file]) => `${tree}:${file}`))].filter((name) => !blobs.has(name))
+    if (asked.length === 0) return
+    const out = git(["cat-file", "--batch", "-z"], [0], Buffer.from(`${asked.join("\0")}\0`), "buffer")
+    let at = 0
+    for (const name of asked) {
+      const end = out.indexOf(10, at)
+      const head = out.toString("utf8", at, end)
+      const [, type, size] = / (blob|tree|commit) (\d+)$/.exec(head) ?? []
+      if (type === undefined && !head.endsWith(" missing")) throw new Error(`git cat-file: ${head}`)
+      blobs.set(name, type === "blob" ? out.toString("utf8", end + 1, end + 1 + Number(size)) : "")
+      at = end + 1 + (type === undefined ? 0 : Number(size) + 1)
+    }
   }
-  /** With a conflict the exit code is 1, and the tree holds both sides. */
-  const merged = (base, onto, commit) => git(["merge-tree", "--write-tree", "--no-messages", ...(base === null ? [] : [`--merge-base=${base}`]), onto, commit], [0, 1]).split("\n")[0]
+  const text = (tree, file) => (load([[tree, file]]), blobs.get(`${tree}:${file}`))
+  /**
+   * The hunks in which `tree` is not git's own merge. With a conflict git ends with 1, and its tree holds both sides, but for a file that one side took out: that stays
+   * as the other side has it. So a file with a conflict and no hunk is one of its own.
+   */
+  const besideMerge = (base, onto, commit, tree) => {
+    const [made, ...conflicts] = git(["merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", ...(base === null ? [] : [`--merge-base=${base}`]), onto, commit], [0, 1]).split("\0").filter((each) => each !== "")
+    const hunks = compare(made, tree)
+    return [...hunks, ...conflicts.filter((file) => judged(file) && !hunks.some((hunk) => hunk.file === file)).map((file) => ({ file, minus: [], plus: [], conflict: true }))]
+  }
 
-  /** The step from `a` to `b`, two versions of one commit: `{ items, moved }`, `moved` the files that differ between the two parents. */
-  const step = (a, b, movedBefore) => {
+  /**
+   * The step from `a` to `b`, two versions of one commit whose first one stood on the tree `start`: `{ items, moved, out }`, `moved` the files that differ between the two
+   * parents, `out` how many lines of the parent an amend takes out where no new base has been.
+   */
+  const step = (a, b, movedBefore, start) => {
     const [from, to] = [a.parents[0], b.parents[0]]
     const [old, now] = [treeOf(from), treeOf(to)]
     if (old !== now) {
-      const hunks = compare(merged(from, to, a.id), b.tree)
-      return { items: hunks.length === 0 ? [] : [{ kind: "HAND", how: `${short(a)} laid on ${to.slice(0, 9)}: git's own merge, and what the commit has`, hunks }], moved: names(old, now) }
+      const hunks = besideMerge(from, to, a.id, b.tree)
+      return { items: hunks.length === 0 ? [] : [{ kind: "HAND", how: `${short(a)} laid on ${to.slice(0, 9)}: git's own merge, and what the commit has`, hunks }], moved: names(old, now), out: 0 }
     }
-    if (movedBefore.size === 0 || a.tree === b.tree) return { items: [], moved: [] }
-    const hunks = names(a.tree, b.tree).filter((file) => movedBefore.has(file)).flatMap((file) => {
+    if (movedBefore.size === 0 || a.tree === b.tree) return { items: [], moved: [], out: 0 }
+    let out = 0
+    const files = names(a.tree, b.tree)
+    load(files.flatMap((file) => [now, a.tree, b.tree].map((tree) => [tree, file])))
+    const hunks = files.flatMap((file) => {
       const minus = goneFrom(text(now, file), text(a.tree, file), text(b.tree, file))
-      return minus.length === 0 ? [] : [{ file, minus, plus: [] }]
+      if (!movedBefore.has(file)) return (out += minus.filter(speaks).length, [])
+      const { went } = changedIn(start, now, file)
+      const [had, has] = [linesIn(a.tree, file), linesIn(b.tree, file)]
+      const plus = went.filter((line) => (has.get(line) ?? 0) > (had.get(line) ?? 0))
+      return minus.length + plus.length === 0 ? [] : [{ file, minus, plus }]
     })
-    return { items: hunks.length === 0 ? [] : [{ kind: "HAND", how: `${short(a)} changed in place after it was laid on another base: lines of the parent that are gone`, hunks }], moved: [] }
+    return { items: hunks.length === 0 ? [] : [{ kind: "HAND", how: `${short(a)} changed in place after it was laid on another base: lines of the parent that are gone, and lines that the new base had taken out`, hunks }], moved: [], out }
   }
 
+  const filesOf = (each) => names(treeOf(each.parents[0]), each.tree)
   /** The versions of `commit`, the oldest first, itself the last. */
   const versionsOf = (commit) => {
     const earlier = (each) => each.parents.length === 1 && before(each, commit) <= 0
-    const files = (each) => names(treeOf(each.parents[0]), each.tree)
-    const akin = (each) => files(each).some((file) => files(commit).includes(file))
+    const akin = (each) => filesOf(each).some((file) => filesOf(commit).includes(file))
     // One author and one second say little here, where many agents commit under one name: the same title, or another one that names no other task and is that of no
     // other commit of the branch, and a file in common.
     const same = (byWho.get(commit.who) ?? []).filter((each) => earlier(each) && (each.title === commit.title || (!otherTask(each.title, commit.title) && !mine.some((other) => other !== commit && other.who === commit.who && other.title === each.title) && akin(each))))
@@ -197,28 +233,58 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
    */
   const movedBelow = (commit, files) => {
     const of = new Map([...files].map((file) => [file, { came: new Set(), went: new Set(), hand: false }]))
-    let moved = false
+    const moves = new Map()
+    const add = (old, now) => void moves.set(`${old} ${now}`, [old, now])
+    // The same task stood on an older base: its commits were made into this one by hand (a squash, `--reset-author`), or it was begun anew.
+    const base = baseOf(commit)
+    const older = base === undefined ? undefined : elsewhere(commit).find(({ parents: [parent] }) => parent !== undefined && treeOf(parent) !== treeOf(base))
+    if (older !== undefined) add(treeOf(older.parents[0]), treeOf(base))
     for (let each = known.get(commit.parents[0]); each !== undefined && !onMain.has(each.id); each = known.get(each.parents[0])) {
-      if (each.parents.length !== 1) continue
+      if (each.parents.length === 0) break
       if (!under.has(each.id)) {
-        const first = versionsOf(each)[0]
-        const [old, now] = [treeOf(first.parents[0]), treeOf(each.parents[0])]
-        under.set(each.id, old === now ? null : { old, now, files: new Set(names(old, now)), hands: new Set(step(first, each, new Map()).items.flatMap(({ hunks }) => hunks.map(({ file }) => file))) })
+        if (each.parents.length > 1) under.set(each.id, { old: treeOf(each.parents[0]), now: each.tree, hands: new Set(each.parents.length > 2 ? names(treeOf(each.parents[0]), each.tree) : besideMerge(null, ...each.parents, each.tree).map(({ file }) => file)) })
+        else {
+          const first = versionsOf(each)[0]
+          const [old, now] = [treeOf(first.parents[0]), treeOf(each.parents[0])]
+          under.set(each.id, old === now ? null : { old, now, hands: new Set(step(first, each, new Map(), old).items.flatMap(({ hunks }) => hunks.map(({ file }) => file))) })
+        }
       }
       const below = under.get(each.id)
       if (below === null) continue
-      moved = true
+      add(below.old, below.now)
+      for (const [file, said] of of) said.hand ||= below.hands.has(file)
+    }
+    load([...moves.values()].flat().flatMap((tree) => [...files].map((file) => [tree, file])))
+    for (const [old, now] of moves.values()) {
       for (const [file, said] of of) {
-        said.hand ||= below.hands.has(file)
-        if (!below.files.has(file)) continue
-        const { came, went } = changedIn(below.old, below.now, file)
+        const { came, went } = changedIn(old, now, file)
         for (const line of came) said.came.add(line)
         for (const line of went) said.went.add(line)
       }
     }
-    return { moved, of }
+    return { moved: moves.size > 0, of }
   }
   const under = new Map()
+  /** The commit of main on which the branch of `commit` stands, by first parents. */
+  const baseOf = (commit) => {
+    let each = commit
+    while (each !== undefined && !onMain.has(each.id)) each = known.get(each.parents[0])
+    return each?.id
+  }
+  /**
+   * The commits of the same task that are neither on main nor in this branch, were made before `commit` and share a file with it: of each base the first one found, with
+   * its base as its parent, the oldest base first.
+   */
+  const elsewhere = (commit) => {
+    const byBase = new Map()
+    for (const each of tasksIn(commit.title).flatMap((task) => byTask.get(task) ?? [])) {
+      if (each.id === commit.id || each.parents.length !== 1 || before(each, commit) > 0) continue
+      const base = baseOf(each)
+      if (base !== undefined) byBase.set(base, [...(byBase.get(base) ?? []), each])
+    }
+    const own = filesOf(commit)
+    return [...byBase].sort(([a], [b]) => depth(a) - depth(b)).filter(([, all]) => all.some((each) => filesOf(each).some((file) => own.includes(file)))).map(([base, [each]]) => ({ ...each, parents: [base] }))
+  }
   const changedIn = (old, now, file) => {
     const key = `${old} ${now} ${file}`
     if (!lines.has(key)) {
@@ -231,34 +297,43 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
   /** How often each line stands in the file; brackets and empty lines say nothing. */
   const linesIn = (tree, file) => texts.get(`${tree} ${file}`) ?? texts.set(`${tree} ${file}`, countOf(text(tree, file).split("\n").map((line) => line.trim()).filter(speaks))).get(`${tree} ${file}`)
   const texts = new Map()
-  const onMain = new Set(git(["rev-list", main]).split("\n"))
   const later = []
+  /** How many commits were held against a merge of git. */
+  let held = 0
   const judge = (commit) => {
     if (commit.parents.length === 0) return [{ kind: "NOT JUDGED", how: "it has no parent", hunks: compare(git(["hash-object", "-t", "tree", "/dev/null"]).trim(), commit.tree) }]
     if (commit.parents.length === 2) {
-      const hunks = compare(merged(null, ...commit.parents), commit.tree)
+      held++
+      const hunks = besideMerge(null, ...commit.parents, commit.tree)
       return hunks.length === 0 ? [] : [{ kind: "HAND", how: "a merge: git's own merge of its parents, and what the commit has", hunks }]
     }
     if (commit.parents.length > 2) return [{ kind: "NOT JUDGED", how: `a merge of ${commit.parents.length} parents`, hunks: compare(treeOf(commit.parents[0]), commit.tree) }]
     const versions = versionsOf(commit)
+    if (versions.some((each) => treeOf(each.parents[0]) !== treeOf(commit.parents[0]))) held++
     const ways = []
+    const start = treeOf(versions[0].parents[0])
     const first = (version) => {
-      const whole = () => compare(treeOf(version.parents[0]), version.tree)
-      if (version.authored !== version.made) return { kind: "NOT JUDGED", how: `git knows no earlier version than ${short(version)}, and that is not the first`, hunks: whole() }
-      const all = whole()
+      const all = compare(start, version.tree)
+      if (version.authored !== version.made) return { items: [{ kind: "NOT JUDGED", how: `git knows no earlier version than ${short(version)}, and that is not the first`, hunks: all }], out: 0 }
       const { moved, of } = movedBelow(version, new Set(all.map(({ file }) => file)))
-      if (!moved) return { hunks: [] }
-      const hunks = all.filter(({ file, minus, plus }) => {
+      const isRed = ({ file, minus, plus }) => {
         const { came, went, hand } = of.get(file)
         return minus.some((line) => came.has(line.trim()) || (hand && speaks(line))) || plus.some((line) => went.has(line.trim()))
-      })
-      if (hunks.length === 0 && all.length > 0) later.push({ commit: short(commit), title: commit.title, out: all.reduce((sum, { minus }) => sum + minus.filter(speaks).length, 0) })
-      return { kind: "NOT JUDGED", how: `${version === commit ? "it" : short(version)} was made after the branch was laid on another base, has no earlier version, and takes out what that base brought, or brings what it took out`, hunks }
+      }
+      // What a commit without a task in its title was made of, nobody can look up.
+      const listed = moved || tasksIn(version.title).length === 0
+      return {
+        items: [{ kind: "NOT JUDGED", how: `${version === commit ? "it" : short(version)} was made after its branch or its task stood on another base, has no earlier version, and takes out what the new base brought, or brings what it took out`, hunks: moved ? all.filter(isRed) : [] }],
+        out: listed ? all.filter((hunk) => !moved || !isRed(hunk)).reduce((sum, { minus }) => sum + minus.filter(speaks).length, 0) : 0,
+      }
     }
     /** The way with the least to read from the first version to the one at `i`. */
     const wayTo = (i) => {
       if (ways[i] !== undefined) return ways[i]
-      if (i === 0) return (ways[0] = { items: [first(versions[0])].filter(({ hunks }) => hunks.length > 0), moved: new Set() })
+      if (i === 0) {
+        const { items, out } = first(versions[0])
+        return (ways[0] = { items: items.filter(({ hunks }) => hunks.length > 0), moved: new Set(), out })
+      }
       let best = null
       // The nearest version first: from there it was made most of the time, and nothing is less to read than nothing.
       for (const j of [...new Set([...Array.from({ length: NEAREST }, (_, k) => i - 1 - k), 0])].filter((k) => k >= 0)) {
@@ -266,12 +341,14 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
         if (best !== null && cost(best.items) === cost(wayTo(0).items)) break
         const way = wayTo(j)
         if (best !== null && cost(way.items) >= cost(best.items)) continue
-        const { items, moved } = step(versions[j], versions[i], way.moved)
-        if (best === null || cost(way.items) + cost(items) < cost(best.items)) best = { items: [...way.items, ...items], moved: new Set([...way.moved, ...moved]) }
+        const { items, moved, out } = step(versions[j], versions[i], way.moved, start)
+        if (best === null || cost(way.items) + cost(items) < cost(best.items)) best = { items: [...way.items, ...items], moved: new Set([...way.moved, ...moved]), out: way.out + out }
       }
       return (ways[i] = best)
     }
-    return wayTo(versions.length - 1).items
+    const { items, out } = wayTo(versions.length - 1)
+    if (out > 0) later.push({ commit: short(commit), title: commit.title, out })
+    return items
   }
 
   const words = namedIn(git(["log", "--format=%B", `${at}..${head}`]))
@@ -287,7 +364,7 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
     return hunks.length === 0 ? [] : [{ ...item, hunks }]
   })
   for (const file of git(["diff", "--name-only", "-z", at, head]).split("\0")) if (file !== "") judged(file)
-  return { items, named, unused: [...words].filter(([, count]) => count > 0).map(([word]) => word), left: [...left].sort(), commits: mine.length, later }
+  return { items, named, unused: [...words].filter(([, count]) => count > 0).map(([word]) => word), left: [...left].sort(), commits: mine.length, held, later }
 }
 
 const LINES = 30
@@ -303,17 +380,17 @@ export function main(argv, root = process.cwd()) {
     if ((argv[i] !== "--main" && argv[i] !== "--head") || argv[i + 1] === undefined) return void console.error(`check-lost-lines: ${argv[i]}: node scripts/check-lost-lines.mjs [--main <commit>] [--head <commit>]`) ?? 2
     options[argv[i].slice(2)] = argv[i + 1]
   }
-  const { items, named, unused, left, commits, later } = madeByHand(root, options)
-  if (later.length > 0) console.log("Without an earlier version, and not compared; they take out nothing that a new base brought:")
+  const { items, named, unused, left, commits, held, later } = madeByHand(root, options)
+  if (later.length > 0) console.log("Not red, and for the reviewer: what these commits take out beside that was never held against git's own merge.")
   for (const { commit, title, out } of later) console.log(`  ${commit} takes out ${out} line(s)  ${cut(title)}`)
   for (const { commit, title, kind, how, hunks } of items) {
     console.log(`\n${kind}  ${commit} ${cut(title)}\n  ${how}`)
-    for (const hunk of hunks) console.log([`    ${hunk.file}  ${hashOf(hunk)}`, ...shown("-", hunk.minus), ...shown("+", hunk.plus)].join("\n"))
+    for (const hunk of hunks) console.log([`    ${hunk.file}  ${hashOf(hunk)}`, ...(hunk.conflict ? ["      git found a conflict in this file and left no mark in it (one side took it out), and the commit has what git left"] : []), ...shown("-", hunk.minus), ...shown("+", hunk.plus)].join("\n"))
     console.log(`  once each was read and is right: Read-by-hand: ${hunks.map(hashOf).join(" ")}`)
   }
-  const said = `${commits} commits${named === 0 ? "" : `, ${named} hunks that a commit says were read`}${later.length === 0 ? "" : `; ${later.length} without an earlier version take out nothing that a new base brought`}${left.length === 0 ? "" : `; not looked at: ${kindsOf(left)}`}`
+  const said = `${commits} commits: ${held} held against git's own merge, ${commits - held} first made on their present base and compared with nothing${named === 0 ? "" : `; ${named} hunks that a commit says were read`}${left.length === 0 ? "" : `; not looked at: ${kindsOf(left)}`}`
   if (unused.length > 0) console.log(`check-lost-lines: Read-by-hand names what is not there: ${unused.join(" ")}`)
-  if (items.length === 0) return void console.log(`check-lost-lines: every commit is what git's own merge gives (${said})`) ?? 0
+  if (items.length === 0) return void console.log(`check-lost-lines: nothing to read (${said})`) ?? 0
   console.error(`\ncheck-lost-lines: ${cost(items)} hunk(s) to read in ${new Set(items.map(({ commit }) => commit)).size} commit(s) (${said}).
 HAND: git's own merge gives the lines with -, the commit has those with +. NOT JUDGED: nothing to compare the commit with, so this is what it changes. A rebase or a
 join can have dropped a line of main or of another branch here. Read each; where it is right, a commit of the branch says so with the line printed above (PROTOCOL §9.2).`)
