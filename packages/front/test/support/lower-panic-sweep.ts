@@ -662,7 +662,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
   "library-signature": ["typeAt", "propertyNamed", "baseConstraint"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],
-  "panic-changed-built-in/given": ["resolvedSignature", "declaredSignature", "parameterType", "intersectionParts", "baseConstraint", "isAssignable", "unionParts", "indexInfos", "tupleElements", "libraryTypeName", "typeArguments"],
+  "panic-changed-built-in/given": ["resolvedSignature", "declaredSignature", "parameterType", "intersectionParts", "baseConstraint", "isAssignable", "unionParts", "indexInfos", "tupleElements", "libraryTypeName", "typeArguments", "properties"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

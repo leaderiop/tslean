@@ -246,7 +246,7 @@ describe("code on a built-in object can be called on Function", () => {
     expect(runCommand(process.execPath, ["--no-warnings", "--input-type=module", "--eval", run]).stdout, "Node reads the changed state").toBe("2")
     const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
     expect(outcomes.filter((o) => o.decl === "v:a.ts#read" || o.decl === "v:a.ts#S").map((o) => o.status)).toEqual(["refused", "refused"])
-    expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(/S holds module state .*(?:(?:puts code on a built-in object|it may build code at run time) \(a\.ts:|it uses `defineProperty` \(a\.ts:\S+, which decides which members an object shows)/)
+    expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(/S holds module state .*(?:(?:puts code on a built-in object|it may build code at run time|changes an object that Node loads modules with) \(a\.ts:|it uses `defineProperty` \(a\.ts:\S+, which decides which members an object shows)/)
   })
   it("the refusal says that code was put on a built-in object, and where", async () => {
     const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": stateAnd("(Object.prototype as any).valueOf = function (this: any) { return this }") }) })
@@ -637,13 +637,13 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
       it("code on such a value can write module state", async () => {
         const state = "export const SEVENS: number[] = [7]\nexport const f = (): number => SEVENS.length"
         expect(await said(files('import { own } from "pkg"; own.abs = () => 7', state))).toEqual(["extracted", note("holds or reads module state", "b.ts:1:28 (reaches 2)")])
-        expect(await said(files('import { own } from "pkg"; own.abs = 7', state))).toEqual(["extracted"])
+        // (It can be an object of Node, by which a module that is loaded later can be another one: T-P6-533.)
+        for (const code of ["own.abs = 7", "own.label = () => 7"]) expect(await said(files(`import { own } from "pkg"; ${code}`, state))).toEqual(["extracted", note("holds or reads module state", "b.ts:1:28 (reaches 2)")])
         const plain = "export const S: { readonly v: number } = { v: 1 }\nexport const f = (): number => S.v"
         expect(await said(files('import { own } from "pkg"; own[Symbol.iterator] = () => 7', plain))).toEqual(["extracted", note("holds or reads module state", "b.ts:1:28 (reaches 2)")])
         // (Under any key, the read of `v` is a use, and the state itself uses nothing.)
         const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project(files('import { own } from "pkg"; export const put = (k: string): void => { own[k] = () => 7 }', plain)) })
         expect(program.modules.flatMap((m) => m.assumptions).map(({ note }) => note)).toContainEqual(expect.stringMatching(/^v:a\.ts#S holds or reads module state, which the program could change at b\.ts:1:70 /))
-        expect(await said(files('import { own } from "pkg"; own.label = () => 7', state))).toEqual(["extracted"])
         expect(await said(files('import { own } from "pkg"; own.includes = () => true', "const L: number[] = [7]\nexport const o = (): boolean => L.includes(7)\nexport const f = (): number => L.length"))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f holds or reads module state, which the program could change at b\.ts:1:28 /)])
       })
       it("a parameter can be such a value, whatever its type says", async () => {
@@ -708,10 +708,10 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         expect(outcomes.filter((o) => o.status === "extracted")).toHaveLength(69)
         const entries = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1."))
         expect(entries.map((a) => a.id)).toContain("a:realm.1.addDay.unshown")
-        expect(entries.every((a) => /\/src\/ap\.ts:10:28 \(reaches 65\)/.test(a.note))).toBe(true)
-        // Of the four others, three have nothing to do with built-ins or state, and one calls a function that says it.
+        expect(entries.every((a) => /\/src\/ap\.ts:10:28 \(reaches 66\)/.test(a.note))).toBe(true)
+        // Of the three others, two have nothing to do with built-ins or state, and one calls a function that says it.
         const noted = new Set(entries.map((a) => a.note.split(" ")[0]))
-        expect(outcomes.filter((o) => o.status === "extracted" && !noted.has(o.decl)).map((o) => o.decl.split("#")[1])).toEqual(["specDate", "timeZoneTokens", "minsToOffset", "DAY"])
+        expect(outcomes.filter((o) => o.status === "extracted" && !noted.has(o.decl)).map((o) => o.decl.split("#")[1])).toEqual(["specDate", "minsToOffset", "DAY"])
       }, 60_000)
     })
   })

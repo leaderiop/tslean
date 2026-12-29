@@ -8,6 +8,7 @@ export const patch = (): void => {
   ;(Object as any).setPrototypeOf(Intl, null)
   call(Number)
   keep(String)
+  keep(TextDecoder)
 }
 export const stored = [Number]
 export function onAnyType<T extends object>(o: T): void { (o as any).isInteger = 1 }
