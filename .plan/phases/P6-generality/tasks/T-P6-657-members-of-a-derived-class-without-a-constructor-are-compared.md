@@ -48,6 +48,8 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 6. Until this lands the limit is named, but with too little: the report of `drt` says "none runs where the model has no constructor (a derived class)" (`run.ts`), spec 009 says the same, and the comment at `NO_OBJECT` names inherited and refused constructors only. Correct the three texts in the first commit: a class that writes no constructor, plain or derived, and one whose constructor is refused.
 
 ## Acceptance criteria
+- [ ] First commit: a class in the fixture of `throw-free` whose constructor calls a function like `slow`, with a member that only returns a field, is expected as "throw alone: it reaches a library function without a body", and one whose constructor reads the clock as "throw alone: it reads the clock". Both rows are red under the planted mistake `names = [entry.lean]` in `throw-free.ts` (the constructor is not asked), which every test that was run passes today.
+- [ ] Also in it: `throw-free-compared.test.ts` itself finds `fn.name` in place of `exportNameOf(fn)` (a default export whose name another class has; only `drt-blind-spots` finds it today) and `makers` without its question whether the constructor is emitted.
 - [ ] The 9 functions of plain classes and the 17 of derived ones leave the list; `AssignsMethod.m` stays, with the reason that its constructor is refused.
 - [ ] Rows, in `drt` and in `throw-free`: a plain class with field initialisers, a base whose constructor has arguments, a field of the derived class that reads a field of the base, two levels, a constructor of the base that throws.
 - [ ] A row for a base that is a built-in: not compared, with that reason.
@@ -61,3 +63,6 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 
 ### 2026-12-29T20:12Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - On the coordinator's order after the review of T-P6-610: plain classes that write no constructor are part of the task, and `AssignsMethod` gets a reason of its own.
+
+### 2026-12-29T20:23Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- On the coordinator's order: the rows for the planted mistakes that live in the judge of `throw-free` come first. One was found by a16a6959638695214, the others by the hand mutants on 7d892c5d1. T-P6-610 lands without them.
