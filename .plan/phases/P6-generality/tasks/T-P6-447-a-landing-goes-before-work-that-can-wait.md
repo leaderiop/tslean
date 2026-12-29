@@ -18,6 +18,9 @@ touches:
   - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/stand-back.mjs"
   - "scripts/check-gate-readers.mjs"
+  - "scripts/hand-mutants.mjs"
+  - "tests/hand-mutants-file.test.ts"
+  - "tests/support/hand-mutants-repository.ts"
   - ".plan/PROTOCOL.md"
   - "vitest.config.ts"
   - "scripts/check-steps/README.md"
@@ -62,11 +65,13 @@ Found on 2026-12-28: processor time is shared between the scopes of systemd firs
 5. Single steps of a gate (`run-check.mjs --step`) take slots without a kind, which the queue does not count. Give them a label with the step and the gate, and a place that fits what they use: one took 10.6 GiB on 2026-12-27.
 6. A gate that is stopped takes its stress part with it. A waiting run whose worktree has moved to another head says so.
 7. Added 2026-12-29 on the coordinator's order: `heavy.mjs --train` is refused, with a clear sentence, when it was not started by `gate.mjs`, `gate-together.mjs` or the watcher of `main`. On that day two runs of hand mutants and one of `compare-outputs`, each of a task worktree, were started with it and held two of three slots while a landing waited with four suites. Which scripts pass it on by themselves: `queued` in `scripts/lib/gate-rules.mjs`, for the gate, and `measure` in `scripts/check-gate-readers.mjs`; `compare-outputs`, `record-tsir`, `verify` and the watcher do not.
+8. Added 2026-12-29 on the coordinator's order: `hand-mutants.mjs` asks between two runs whether a landing waits. Then it puts the file back, writes the answers and the rest of the list, and ends with an exit code of its own. A later run goes on from that file, and takes its green runs as long as the tree is the same. Found by ae7abec53ee039d37: a run of 24 mutants had held a place in the queue for 814 s while place 1 waited.
 
 ## Acceptance criteria
 - [ ] The measurement of 1, and the wait of runs of a landing before and after
 - [ ] Rows for 2, 3, 5 and 6; hand mutants
 - [ ] A row for each side of 7: a gate may, a task worktree may not
+- [ ] Rows for 8: the parts together say what one run says; nothing of an earlier part counts on another tree; a kill whose tests were not green since still needs that
 - [ ] No test file red from priority alone in the comparison of 4
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
