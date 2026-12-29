@@ -3,7 +3,7 @@ id: T-P6-510
 title: "a process that starts while a run is being ended does not get away"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T16:01Z
 size: S
@@ -40,7 +40,7 @@ When a run is ended, nothing that it started lives on, also not a process that s
 - [x] A row with a command that starts processes without end: after the kill none is left; the row is red with the present `killTree`
 - [x] The same without systemd
 - [x] A row shows that a process outside the run is not signalled
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -69,3 +69,9 @@ When a run is ended, nothing that it started lives on, also not a process that s
 - **Limit:** a group that is tied only by something that one of its own members started through another group has no right order. `killOrder` ends there and names every process once.
 - **A row could be green without `killTree`:** in one run the starters reached the 1 GiB of their scope and the kernel ended it. They have 4 GiB now and start half as many, and the row asks that the scope ended with `success`.
 - Run with the unchanged code: `memory-scope` and `step-lanes`, 73 rows, green, under a load of about 80. The last row of `killOrder` came after that and was run with the others of its table.
+
+### 2026-12-29T03:18Z · obj-O1-rev-262 · claimed → done
+- **Approved:** f52097d43, on 164f5b030. All of the change was read; what the earlier readings found is repaired (the two entries above). After the move onto T-P6-479 `git range-diff` shows a change in the imports only.
+- **Run on f52097d43, unchanged code, by a6787355dd8cca3ec:** `memory-scope`, `step-lanes`, `heavy-queue` and `test-record`, 297 of 297 tests, exit 0, two workers, under a load of up to about 74. I did not run them again.
+- **Not shown:** no fault was planted in the code that ends processes after the second entry, by the coordinator's order. So the rows on the made-up process table, on whose process it is and on the order of the kills, were never seen red. They were judged by reading.
+- **Limits that stay** are those of the entries above: a run without systemd, and a number that changes hands between the comparison and the signal.
