@@ -60,6 +60,57 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(lines).toContain("end a")
   })
 
+  it("asks what judges the records after each suite: red there, no other suite begins, and it is the red check (T-P6-595)", () => {
+    const { dir, gate, ran, after } = world({ "q/x": "1", "last/x": "1" })
+    // One suite ends, and the others that run by then end only after the answer.
+    writeFileSync(path.join(dir, "red-early"), "")
+    writeFileSync(path.join(dir, "quick-queued-1"), "")
+    for (const name of ["queued-2", "queued-3", "free"]) after(name, "end early")
+    after("queued-1", "start queued-3", "start free")
+    const red = gate()
+    expect(red.status).toBe(1)
+    expect(red.out).toMatch(/RED {2}judges, asked early: no other check begins .*judges\.log\n {4}\$ node fake\.mjs early 0\n {4}output of early/)
+    const lines = started(ran())
+    expect(lines).not.toContain("queued-4")
+    expect(lines).not.toContain("judges")
+    expect(lines.filter((name) => name === "early")).toEqual(["early"])
+    expect(gate("--list").out).toMatch(/red +judges:/)
+    rmSync(path.join(dir, "red-early"))
+    expect(gate().status).toBe(0)
+    expect(started(ran())).toContain("judges")
+  })
+
+  it("a green early answer is no result of that check; no answer leaves it to the run at the end, and after the last suite nobody asks (T-P6-595)", () => {
+    const { dir, work, gate, ran, after, commit } = world({ "q/x": "1", "last/x": "1" })
+    // The gate stops for another reason after a green answer: the check was not judged.
+    writeFileSync(path.join(dir, "red-queued-4"), "")
+    after("free", "end queued-4")
+    expect(gate().status).toBe(1)
+    expect(started(ran())).toContain("early")
+    expect(gate("--list").out).toMatch(/missing +judges:/)
+    rmSync(path.join(dir, "red-queued-4"))
+    commit(work, { "q/x": "3" })
+    // The check itself is red: only its own run may say so.
+    writeFileSync(path.join(dir, "red-judges"), "")
+    after("free", "end queued-4")
+    expect(gate().status).toBe(1)
+    const lines = started(ran())
+    expect(lines.filter((name) => name === "early").length).toBeGreaterThan(0)
+    expect(lines.at(-1)).toBe("judges")
+    expect(lines.at(-2)).toBe("early")
+    rmSync(path.join(dir, "red-judges"))
+    writeFileSync(path.join(dir, "no-room-early"), "")
+    commit(work, { "q/x": "2" })
+    const unanswered = gate()
+    expect(unanswered.out).toMatch(/no early answer of judges: exit code 5 .*judges\.early\.log\n/)
+    expect(unanswered.status).toBe(0)
+    expect(started(ran()).at(-1)).toBe("judges")
+    // One suite alone is the last one.
+    commit(work, { "a/x": "2", "last/x": "2" })
+    expect(gate().status).toBe(0)
+    expect(started(ran()).filter((name) => ["a", "early", "judges"].includes(name))).toEqual(["a", "judges"])
+  })
+
   it("stands in the queue with three checks at a time, and those that need no place there do not wait behind them", () => {
     const { gate, ran, after } = world({ "q/x": "1" })
     const together = ["queued-1", "queued-2", "queued-3", "free"]

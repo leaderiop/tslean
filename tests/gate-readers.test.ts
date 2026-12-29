@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
-import { readLog, testFiles } from "../scripts/lib/test-record.mjs"
-import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, recordFor, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
+import { readLog, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, recordFor, recordsHere, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 import { planLeftOut } from "../scripts/check-gate-readers.mjs"
 
@@ -252,6 +253,32 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(planLeftOut(records)).toEqual([{ test: "tests/new.test.ts", file: ".plan/phases/P6/tasks/T-P6-1.md" }, { test: "tests/tracker.test.ts", file: ".tasks/TRACKER.md" }])
     // The one that was forgotten first: a task that closes made it red, and the plan checks were green.
     expect(planLeftOut(records, { readers: [] }).map(({ test }) => test)).toContain("tests/lean-canary.test.ts")
+  })
+
+  it("the question after each suite is about the records written since a time, and names no changed test: one without a record is for the end (T-P6-595)", async () => {
+    const changed = "tests/gate-readers.test.ts"
+    const { check, paths } = pick([changed]).find((each) => each.check.name === "gate-readers")!
+    expect((check.run as (asked: object) => string[][])({ paths, tasks: [], everything: false }).flat()).toContain(changed)
+    expect(check.early!(5)).toEqual(["node", "scripts/check-gate-readers.mjs", "--any", "--since", "5"])
+    const directory = mkdtempSync(path.join(tmpdir(), "gate-readers-"))
+    try {
+      const now = Date.now()
+      const record = (file: string, endedAt: number): void =>
+        writeRecord(directory, { file, endedAt, startedAt: endedAt, counts: { passed: 1 }, ms: 1, root: ROOT, commit: null, self: worktree(ROOT).state(file), none: "for this row", key: null, looks: [file], lists: [] })
+      record("tests/gate.test.ts", now - 60_000)
+      record("tests/gate-table.test.ts", now)
+      const known = async (since: number): Promise<string[]> => [...(await recordsHere(ROOT, directory, true, () => null, since)).records.keys()].sort()
+      expect(await known(0)).toEqual(["tests/gate-table.test.ts", "tests/gate.test.ts"])
+      expect(await known(now)).toEqual(["tests/gate-table.test.ts"])
+      expect(await known(now + 1)).toEqual([])
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it.each([["--since", "soon"], ["--since", "5", "tests/gate.test.ts"]])("a question it does not understand is refused: %s %s", (...args) => {
+    const { status, stderr } = spawnSync("node", ["scripts/check-gate-readers.mjs", ...args], { cwd: ROOT, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+    expect([status, stderr]).toEqual([1, expect.stringContaining("--since is a time in milliseconds, and goes without test files")])
   })
 
   it("without records it says that it compared nothing, and is no failure", () => {

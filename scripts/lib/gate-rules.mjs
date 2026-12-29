@@ -11,6 +11,7 @@
  *   `everything` says that one no row knows asked for all.
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
  * - `last`: it judges what the others have written down, so it runs after them, when all are green (T-P6-494).
+ * - `early`: the command that asks a `last` check of the records written since a time, after each suite (T-P6-595). Red there is red; green there is no result.
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27). The order of the
  *   checks, nothing else.
  * - `within`: another check that contains this one, so it does not run beside it.
@@ -418,6 +419,7 @@ export const CHECKS = [
   },
   {
     name: "gate-readers", last: true, seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
+    early: (since) => ["node", "scripts/check-gate-readers.mjs", "--any", "--since", String(since)],
     run: ({ paths }) => [["node", "scripts/check-gate-readers.mjs", "--any", ...paths.filter((file) => file.endsWith(".test.ts") && existsSync(file))]],
     why: "Every recorded reader of a data file is one that this table chooses, and so is every test that lists the test files. The suites before it have just measured the changed tests; what has no record yet it measures itself. The full check asks again, with a record of each.",
   },

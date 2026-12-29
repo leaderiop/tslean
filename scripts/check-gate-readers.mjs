@@ -9,10 +9,13 @@
  * A record counts when its key fits this tree, or when its test can have no key and has the text it was measured with. A list from another
  * branch says nothing here. It says how many it compared: a reader without a record is not seen.
  *
- *   node scripts/check-gate-readers.mjs [--any] [<test file>...]
+ *   node scripts/check-gate-readers.mjs [--any] [--since <ms>] [<test file>...]
  *
  * `--any` also takes the newest record of a test that another tree made, when the test has the same text here. So a gate can judge a change of
  * the table before the full check has run. What it finds may come from a helper that only the other tree has.
+ *
+ * `--since` looks only at the tests with a record written since that time, in milliseconds as `Date.now()` gives them: the gate asks so after each suite
+ * (T-P6-595).
  *
  * The test files are those that a change brings or edits (T-P6-494). Each is judged by a record of this tree. The suites of the gate have just made
  * one for most; those without one run now, in the queue. A test that runs always, because it asks git or the load, has a list of what it read like the
@@ -24,12 +27,13 @@ import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { parseArgs } from "node:util"
 import { checkProfile, excludedTests } from "./lib/check-profile.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
 import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
-import { committed, git, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
+import { committed, git, readRecord, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
 import { findRecord, listedFiles, offReason } from "./lib/test-reuse.mjs"
 
 /** Sources, tests and the plan: their rules are of folders, and what they leave to the sentinel is said by `leftToTheSentinel`. */
@@ -171,8 +175,9 @@ export function recordFor(all, self, speaks, any = false) {
   return usable.find(speaks) ?? usable[0]
 }
 
-/** The records of the test files of `root` that say what they read in this tree. `fits`: made with every input as it is now. */
-export async function recordsHere(root, directory, any = false, commitTree = () => null) {
+/** The records of the test files of `root` that say what they read in this tree. `fits`: made with every input as it is now. `since`: only of the tests
+ * with a record that ended then or later. */
+export async function recordsHere(root, directory, any = false, commitTree = () => null, since = 0) {
   const tree = worktree(root)
   const keyOf = keysOf(tree, sharedPart(root), settingsOf(tree))
   // Those the profile leaves out run in no check, so the gate cannot choose them either.
@@ -180,6 +185,7 @@ export async function recordsHere(root, directory, any = false, commitTree = () 
   const files = [...(await testFiles(root)).keys()].filter((file) => !excluded.includes(file))
   const records = new Map()
   for (const file of files) {
+    if (since > 0 && !(readRecord(directory, file)?.endedAt >= since)) continue
     const { record, none, known } = findRecord(directory, file, tree, keyOf)
     const other = record !== undefined || none !== undefined ? { ...(record ?? known), fits: true } : recordFor(readRecords(directory, file), tree.state(file), (each) => speaksForTree(each, tree, commitTree), any)
     if (other !== undefined) records.set(file, other)
@@ -191,8 +197,8 @@ export async function recordsHere(root, directory, any = false, commitTree = () 
 const measure = (root, tests) => spawnSync("node", ["scripts/heavy.mjs", "--kind", "suite", "--train", "--", "node", "scripts/test-record.mjs", "run", ...tests], { cwd: root, stdio: "inherit" }).status ?? 1
 
 /** The records of this tree after a look at the changed tests, or null when that look was red. */
-async function measured(root, directory, any, changed, commitTree) {
-  let here = await recordsHere(root, directory, any, commitTree)
+async function measured(root, directory, any, changed, commitTree, since) {
+  let here = await recordsHere(root, directory, any, commitTree, since)
   const list = path.join(root, "tests/known-failures.json")
   const never = new Map([...(existsSync(list) ? listedFiles(loadKnownFailures(list)) : [])].map((test) => [test, "it is in the list of known failures"]))
   const judge = () => unmeasured(changed, here.files, here.records, never, (record) => speaksForTree(record, here.tree, commitTree))
@@ -232,7 +238,10 @@ async function main(root, directory, args) {
     }
     return trees.get(commit)
   }
-  const here = await measured(root, directory, args.includes("--any"), args.filter((word) => !word.startsWith("--")), commitTree)
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { any: { type: "boolean" }, since: { type: "string", default: "0" } } })
+  // With changed tests it would call one of them without a record that is older.
+  if (!/^\d+$/.test(values.since) || (values.since !== "0" && positionals.length > 0)) throw new Error("--since is a time in milliseconds, and goes without test files")
+  const here = await measured(root, directory, values.any === true, positionals, commitTree, Number(values.since))
   if (here === null) return
   const { files, records, tree } = here
   const owed = []

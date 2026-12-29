@@ -3,7 +3,7 @@ id: T-P6-595
 title: "The gate asks for the readers of data files after each suite, not only at its end"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T18:23Z
 size: S
@@ -44,10 +44,22 @@ Without the names of test files the command starts no test and judges the record
 3. The same tree and the same records are not asked twice.
 
 ## Acceptance criteria
-- [ ] A row: a suite leaves a record with an unnamed file; the gate is red before the next suite begins, and names the test and the file
-- [ ] A row: a changed test without a record does not make the early question red, and the one at the end measures it
-- [ ] A row: the early question alone never counts as the check `gate-readers`
+- [x] A row: a suite leaves a record with an unnamed file; the gate is red before the next suite begins, and names the test and the file
+- [x] A row: a changed test without a record does not make the early question red, and the one at the end measures it
+- [x] A row: the early question alone never counts as the check `gate-readers`
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T18:32Z · obj-O7 · claimed → review
+- **Did:** branch `tsl/T-P6-595` on `tsl/T-P6-645` (920ed390a), which changes the same files. After each suite the gate asks `check-gate-readers.mjs --any --since <time>`. Red: the waiting suites do not begin, those that run end by themselves, and the answer is the red record of `gate-readers`, so `gate-together.mjs` looks for the branch at fault as with any red check.
+- **Green is no result:** nothing is written, and the run at the end is as it was. It alone names the changed tests and measures those without a record.
+- **Nothing is asked twice:** the first question is about all records, each later one about those that ended since the question before. Suites that end while a question runs share the next one. After the last suite nobody asks, for the run at the end comes at once.
+- **No answer** (ended, or a full folder of temporary files) is said, and the run at the end decides.
+- **Price:** the question about all records takes 22 s of processor time, one about the last minute 3 s, one about the last 20 minutes 9 s, each measured once, under load. It is asked only by a gate that has `gate-readers` among its checks.
+- **Limit:** a suite in another place of the queue can begin while the question is being asked.
+- **Commands:** `tests/gate.test.ts` and `tests/gate-readers.test.ts`, 56 of 56. The static steps are run on the commit.
+- **Mistakes planted, 10, all found:** nobody asks; the queues go on; red without a record; green writes one (this one lived first, and has a row now); no answer is red; asked after the last suite; red not passed on; `--since` left aside; the question names the changed tests; a wrong time is taken.
+- **Not run:** a real gate, `gate-together.test.ts`, `pnpm check`.
+- **Next:** review. It lands after T-P6-645, and I rebase it when that changes.

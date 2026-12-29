@@ -90,7 +90,7 @@ export const CHECKS = [
   { name: "asks-lean", seconds: 1, when: ["lean/Tests/"], run: [fake("asks-lean")], why: "w" },
   { name: "variables", seconds: 1, when: ["variables/"], run: [["node", "-e", "require('fs').writeFileSync(process.env.GATE_NOTES + '/variables', JSON.stringify(process.env))"]], why: "w" },
   { name: "partial", seconds: 1, when: ["variables/"], run: [["node", "scripts/run-check.mjs"]], why: "w" },
-  { name: "judges", last: true, seconds: 0, when: ["last/"], run: [fake("judges")], why: "w" },
+  { name: "judges", last: true, seconds: 0, when: ["last/"], early: () => fake("early"), run: [fake("judges")], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
