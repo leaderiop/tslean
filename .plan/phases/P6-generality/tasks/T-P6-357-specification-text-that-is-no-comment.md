@@ -17,6 +17,8 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/specification-text.test.ts"
+  - "packages/front/test/comments-and-checker-panic.test.ts"
+  - "packages/front/test/mutation-specs-effects-specs.test.ts"
   - "packages/front/test/fixtures/specification-text/**"
   - "fixtures/README.md"
 kpis: []
