@@ -3,7 +3,7 @@ id: T-P6-599
 title: "A test, or a line of main, that a join or a rebase loses makes the gate red"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: obj-O7
 claimed_at: 2026-12-29T04:23Z
 size: M
@@ -158,3 +158,8 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 - Not seen: a line of main that the tree has and that no longer does what it did, since other lines around it changed; a loss in a file that is made again; a task whose first commits git no longer knows (its base is then a later one); a commit whose title names no task.
 - Tests: 23 rows; 19 mistakes made by hand, 16 found at first, a row for each of the other three. check-plan, gate-table, gate-merge, gate-together, vitest-projects: green (381).
 - Next: an independent reviewer; it can land by itself.
+
+### 2026-12-29T04:42Z · obj-O7 · review → in-progress
+- a23725fad9c9aea9e planted 15 losses and none was red (`/home/yopu/Project/Perso/tsl-a091-plants/plant.mjs`); 19 of the last 30 landings would have a list, 816 lines, not 7 of 28 with 75: the count above used only the tasks of the first commit of a landing.
+- New base, on the coordinator's order: something is lost only where a result is not git's own merge. For each version of a commit and the next one that has another parent, `git merge-tree --write-tree --merge-base=<old parent> <new parent> <old version>` is compared with the real tree, and the hunks that differ are printed; a merge commit by `--remerge-diff`. Versions are found by author, author date and title in the reflogs, refs/tsl/before-take and refs/tsl/reviewed. A commit without an older version is NOT JUDGED and not green, unless it was first made on its present base. A failure of git is red.
+- Next: obj-O7, after the gates A and B: the 15 plants as rows, and the last 30 landings counted again in hunks to read.
