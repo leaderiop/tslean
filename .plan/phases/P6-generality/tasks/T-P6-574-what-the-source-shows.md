@@ -111,7 +111,7 @@ T-P6-560 lets no type decide what a value is. What the source does not show cost
 ## Handoff log
 
 ### 2026-12-29T15:40Z · obj-O5 · the programs that go from refused to assumed, by name
-- Method: all 863 programs of `changed-built-in-programs.ts`, `shown-target-programs.ts` and the two tables of writes, extracted by the code of T-P6-490/533 (3702bb159) and by this one, beside the same readers. 49 give no answer in either, as they are not well typed without the rest of their test. Not in it: the rows for code on a prototype and for readers alone.
+- Method: all 863 programs of `changed-built-in-programs.ts`, `shown-target-programs.ts` and the two tables of writes, extracted by the code of T-P6-490/533 (3702bb159) and by this one, beside the same readers. 49 gave no answer in either; why, and what is known of them, is the entry below. Not in it: the rows for code on a prototype and for readers alone.
 - **Refused before, assumed now: 21 programs.** (The "11 rows" named before were the changed rows of `shown-target.test.ts` only.) Behind each, the readers:
   - `changed-built-in-programs.ts`, NOT_SHOWN: "a constructor that goes out of sight, under a key that nobody knows": f
   - `changed-built-in-programs.ts`, NOT_SHOWN: "the same, by a list": f
@@ -141,3 +141,9 @@ T-P6-560 lets no type decide what a value is. What the source does not show cost
   - `changed-built-in-table.test.ts`: `const l = [Number]; any.isInteger = 1; any.now = 1; any.prototype.x = 1; any[k] = 1`: rKeys, rInc, rArr, rLen, rGet, rRe (before: refused)
   - `changed-built-in-table.test.ts`: `const l = [Number]; let o: any = { a: 1 }; o[k] = 1`: rInt, rKeys, rInc, rArr, rLen, rX, rGet, rRe (before: refused)
   - `changed-built-in-table.test.ts`: `const l = [k.constructor]; any[k] = 1`: rAbs, rInt, rKeys, rInc, rArr, rIdx, rLen, rX, rGet, rRe (before: refused)
+
+### 2026-12-29 · obj-O5 · the 49 programs of that comparison without an answer
+A program the extraction refuses as a whole has no reader to compare, so the comparison said nothing about these 49. The reason given here before ("not well typed without the rest of their test") was wrong for 19 of them.
+- **19 failed by my script** (TS5097: its `tsconfig.json` had no `allowImportingTsExtensions`, which the tests have). Run again with it, by both versions: **the same answer for every reader in all 19**. They are 17 of WAYS_TO_A_WRITE (`f` is refused in each) and the targets "default export" (`rAbs`, `rLen`, `rX` refused) and "default export ctor" (`rInt` refused).
+- **30 are refused as a whole for every user too**: 29 rows of `changed-built-in-table.test.ts` have a type error of their own (TSL-E001), and `// script var Math: any = 1, …` declares a name that another file uses (TSL-E011). A `@ts-nocheck` does not help (TSL-E008). No verdict of a declaration exists for them in either version, and this comparison stays silent there.
+- What covers the 30 is the table itself, which asks the rule for the writes and needs no well-typed program. 28 have the same expected writes in both versions, and the table passes in both. The other two are new rows of this task, so the old version has no row to compare: `class C { }; const c = new C(); Reflect.getPrototypeOf(c)!.x = 1` and `class C { }; const c = new C(); c.constructor.isInteger = 1`; no write to a built-in is expected of either. Their well-typed forms (`Object.getPrototypeOf(new C())`, `Reflect.get(new C(), "constructor")`) are in the list above, refused before and assumed now.
