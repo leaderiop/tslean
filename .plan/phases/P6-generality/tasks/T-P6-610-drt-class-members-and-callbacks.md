@@ -180,3 +180,7 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
   - the Lean text of a member was looked up under a part of its name and not found, so every member counted as one that reaches a library function without a body, and only its throw was compared.
 - `TZ=UTC node --experimental-strip-types scripts/throw-free.mjs`, all programs, on this commit: exit 0, 0 functions with a fault. No function that is compared for the first time gives another value than Node. 41 functions are named "COMPARED BY NOW": the landing takes them off the list with `--write`.
 - The list: 19 entries keep their function and get the new reason instead of "Node: not-callable"; 8 are new, all with the new reason: five members of `Longer` (`drt-blind-spots`) and three of `Wider`, a new class of the fixture. `drt` does not run them either, for the same reason.
+
+### 2026-12-29T22:05Z · obj-O6 · hand mutants of the repair of `throw-free`
+- 13 mutants of the changed lines of `packages/translate/test/support/throw-free.ts`, on 7d892c5d1: 8 killed, 5 live (`name`, `refused-maker`, `maker-clock`, `maker-opaque`, `err-type`). The coordinator let the landing go on without rows for the five.
+- T-P6-657 has a row for each in its first commit (175655861 on its branch). Each of the five is killed there; `err-type` needed a constructor that throws a record, since a text or an error of the library has the type that the mutant writes.
