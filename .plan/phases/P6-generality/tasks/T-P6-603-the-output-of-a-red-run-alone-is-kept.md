@@ -79,3 +79,10 @@ In the first round of gate A (2026-12-29, 04:35 to 05:00, commit 18afa1b5e) `pac
 - **Ran on f9c526a61:** `static-steps`, `guards` (489), `source-readers` (315) and `source-rows`, green; `gate-together` and `temporary-room` 51 of 51.
 - **By the author on f9c526a61:** `test-reuse`, `test-record`, `gate-readers` and `shadow-extractions` 358 of 358. The review before the rebase, with a red output of 7 MB, was on 6ebb8d504.
 - **Not run:** a real gate, and a file that is red alone and has to run again for the shadow at the same time; that was only read.
+
+### 2026-12-29T22:56Z · obj-O7 · two red rows of tests/declared-inputs.test.ts, found at the landing
+- **What was red:** both rows come from this task. I had not run that test file after the rebase, and the entries above do not name it.
+- **"name a script with all that it imports":** `tests/test-reuse.test.ts` imported `check-gate-readers.mjs` for one assertion, and with it `gate-rules.mjs`, which must not be on its list (T-P6-622). The import is gone. The row now asserts what the record holds: the reason, and nothing but the test on its list. That such a record is excused is a row of `tests/gate-readers.test.ts` already.
+- **"that names a file which is not there gives no key":** the place of the output stood between "spoiled" and the reason. It now stands before "with every file outside its declared list spoiled".
+- **Commands:** `declared-inputs`, `test-reuse` and `gate-readers.test.ts` 136 of 136.
+- **Not from this task:** two rows of `tests/noted-extractions.test.ts` are red on main without it too (T-P6-643).

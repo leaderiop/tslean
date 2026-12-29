@@ -2,7 +2,6 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { unmeasured } from "../scripts/check-gate-readers.mjs"
 import { finished, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
@@ -151,8 +150,8 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     await one.settle(green())
     const why = `red alone, green in vitest, its output is in ${place}`
     const record = readRecords(store, LEAF)[0]!
-    expect(record.none).toBe(why)
-    expect(unmeasured([LEAF], [LEAF], new Map([[LEAF, { ...record, fits: true }]])).excused).toEqual([[LEAF, why]])
+    // It names nothing but the test: such a record is excused, see `unmeasured` in gate-readers.test.ts.
+    expect(record).toMatchObject({ none: why, looks: [LEAF] })
     // A green run and a red one leave it as it is.
     test(LEAF, "  expect(1).toBe(1)")
     await start(only)

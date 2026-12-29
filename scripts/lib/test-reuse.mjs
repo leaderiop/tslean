@@ -439,7 +439,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       }
       redAlone.set(file, kept)
       vitest.push(file)
-      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${inView(file) ? ", with every file outside its declared list spoiled" : ""}${kept}: ${failureIn(record.red)}`)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record.red)}`)
       return
     }
     waiting.push(record)
