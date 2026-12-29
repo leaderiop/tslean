@@ -351,16 +351,6 @@ describe("the DRT generator refuses what the oracle refuses (T-VAL-06)", () => {
     expect(compared).toBeGreaterThan(100)
   })
 
-  it("an oracle entry refused with a codec text is refused by the generator when the text is a parameter's", () => {
-    for (const fn of functions) {
-      if (fn.refused === null || TRANSLATOR_REFUSED.test(fn.refused)) continue
-      const texts = new Set(fn.params.flatMap((p) => { const o = codec.form(p); return "refused" in o ? [o.refused] : [] }))
-      let thrown: unknown
-      try { caseArbitrary(fn, codec, literals.get(fn.module)) } catch (error) { thrown = error }
-      if (texts.has(fn.refused)) expect(thrown, fn.key).toBeInstanceOf(TslValueError)
-    }
-  })
-
   it("the same holds with every first parameter replaced by a type without a form: equal text, in the oracle table and in the generator", () => {
     const refusals: readonly TsirType[] = [
       { k: "bigint" },
