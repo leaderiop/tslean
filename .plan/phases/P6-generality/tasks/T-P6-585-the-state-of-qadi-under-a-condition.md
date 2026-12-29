@@ -3,16 +3,16 @@ id: T-P6-585
 title: "qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T01:05Z
 size: M
 priority: critical-path
-depends_on: [T-P6-498, T-P6-560]
+depends_on: [T-P6-498]
 human_gate: null
 touches:
   - "packages/front/src/lower/visible-calls.ts"
-  - "packages/front/src/lower/shown-value.ts"
+  - "packages/front/src/lower/text-makers.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/function-through-a-key.ts"
   - "packages/front/src/keyed-reads.ts"
@@ -20,7 +20,9 @@ touches:
   - "packages/front/test/function-through-a-key.test.ts"
   - "packages/front/test/keyed-reads-of-the-project.test.ts"
   - "packages/front/test/keys-that-a-caller-decides.test.ts"
-  - "packages/front/test/shown-value.test.ts"
+  - "packages/front/test/text-makers.test.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
   - "packages/front/test/values-of-a-package.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
@@ -31,6 +33,7 @@ touches:
 kpis: [TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []
+ccr: CCR-EL-588
 ---
 
 # T-P6-585 — The state of qadi, under a condition
