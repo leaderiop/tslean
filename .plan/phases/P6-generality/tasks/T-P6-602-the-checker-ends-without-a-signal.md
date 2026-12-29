@@ -84,3 +84,7 @@ No answer is lost by it: `close()` comes after the last answer.
 - **Corrects the entry above:** `worker-result.mjs` did not only explain the line, it also relied on SIGTERM.
 - **Not run:** the whole suites, `pnpm check`.
 - **After the review of 365c3cb45 (ab8aa09ce4c03d8c2), at ea8576798:** the real server ends with an exit code on SIGTERM, SIGINT and SIGABRT, and the census then wrote the module as `extraction-failed`, a false number. `CheckerEndedError` alone stops the census now; with no signal known the worker ends with 75, and the text is "its TypeScript server ended before the work was done". New row `serverExits`, red on 365c3cb45; 31 of 31 green. Mistakes red: 75 not read (1 row), 75 without the error (6), the error not asked for with a signal (1). So SIGTERM from outside, named above, counts from this commit on. **A choice:** a server that crashes on a module each time now stops the census instead of leaving a row.
+
+### 2026-12-29T12:27Z · obj-O2 · done, the repair is approved
+- **Approved at ea8576798 by ab8aa09ce4c03d8c2**, who told me so in a message; this entry is mine. By that message: SIGKILL, SIGTERM, SIGINT and SIGABRT to the real server at four moments each, 16 of 16 stopped, a run left alone gives its whole result, `worker-result.test.ts` 12 of 12. The other two files and the mistakes were not repeated.
+- **Open:** `measureLibrary` in `scripts/tsl-census-generality.mjs` has the same weakness by reading; it has a task of its own.
