@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-P6-314]
+depends_on: [T-P6-314, T-P6-610]
 human_gate: null
 touches:
   - "packages/tsir/src/value.ts"
@@ -41,11 +41,14 @@ In the trial run of T-P6-314, 47 of the 67 values of tempo that go end to end we
 2. **`null` and `undefined` stay apart** on both sides, in every type that has one, the other or both. An answer `null` where the model says `undefined` is a difference.
 3. A `Date` that a call changes is seen: the arguments after the call are compared as today. Say what holds when one `Date` is given twice.
 4. A regular expression stays out. The report gives the reason.
-5. Run the three libraries again, and raise the guarded numbers of T-P6-314.
+5. **Inputs that reach the work** (coordinator, 2026-12-29). `fixedLengthByOffset` of tempo threw in all 200 cases and `parseNumber` of std-semver in 193. They get inputs that the library itself passes to them, from its tests or its callers, and not ones chosen by hand to come out equal.
+6. For every function that `Date` and `null` open, the page says how many cases gave a value. One that only threw is not counted as compared.
+7. Run the three libraries again, and raise the guarded numbers of T-P6-314.
 
 ## Acceptance criteria
 - [ ] An invalid `Date` crosses in both directions, and a model that takes it for a valid one is found
 - [ ] A model that gives `undefined` for `null`, and the reverse, is found
+- [ ] `fixedLengthByOffset` and `parseNumber` return in a good part of the cases, with inputs of the library's own
 - [ ] The number of compared declarations per library, before and after, by name
 - [ ] Any difference from Node is told to the coordinator at once and filed before this task closes
 - [ ] Hand-applied mutants of each changed rule are killed
