@@ -3,7 +3,7 @@ id: T-P6-654
 title: "An annotation above a function whose name has a letter outside ASCII is refused, naming a part of the name"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T22:10Z
 size: S
@@ -64,3 +64,9 @@ A `//@` block belongs to the declaration below it, whatever letters its name has
 ### 2026-12-30T00:20Z · obj-O6 · note, the runs on the last code
 - On 0c538ed43 (base: `tsl/place-2-base`, 1caf77ea8): the touched test files with `specs` and `front-hygiene`, 778 passed; static-steps, source-readers, guards and source-rows exit 0; `scripts/affected-tests.mjs --run`, 12 passed, exit 0; `record-tsir --check` exit 0.
 - Whole suites: in the gate (PROTOCOL §9.2, the small landing).
+
+### 2026-12-29T22:45Z · landing-2 · review → done
+- Read: the whole difference of 1e73569aa, then the repair up to 1d2325a5a. A declaration counts only if what stands before it ends before its line; that answers the finding of the first round.
+- Own programs, before and after the change, on 1e73569aa: 36. BOM, letters outside the basic plane, CRLF, composed and decomposed names, escapes, overloads, namespaces, names of methods and of instances. The only fault was a function that stands behind something else in its line. The five touched test files there: 139 passed.
+- Not run again by the reviewer on 1d2325a5a: the tests and the mutants. The runs of the entry above count for it; the new row holds four of the reviewer's programs.
+- Whole suites: in the gate (PROTOCOL §9.2).
