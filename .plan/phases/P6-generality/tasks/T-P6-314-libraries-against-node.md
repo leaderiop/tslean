@@ -3,7 +3,7 @@ id: T-P6-314
 title: "The three scored libraries are compared with Node, and the report says how many declarations were"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T15:22Z
 size: L
@@ -121,3 +121,8 @@ Every end-to-end value of the three libraries is run in Node and in Lean. **No v
 ### 2026-12-29T23:13Z · obj-O7-rev-421 · on the reviewed head of T-P6-657 (791a5a5e7, not yet on `main`)
 - No conflict. `throw-free-compared.test.ts`: the second group that starts Lean has the limit of 180 s that T-P6-657 gave the first (coordinator's order). Four rows of the first had been red at 30 s under load.
 - **In place of the last line above:** the whole suites are not run by the author. T-P6-632 stands on this task and both land together; the gate of that landing is the whole run (coordinator, 2026-12-29). What did run is in the entry of T-P6-632.
+
+### 2026-12-29T23:14Z · obj-O1-rev-262 · review → done
+- **Read:** the task up to e106b77f2, with the range-diff over T-P6-610 and T-P6-657: only neighbours in `vitest.config.ts` moved, and the second group of `throw-free-compared` has 180 s.
+- **Lands with T-P6-632**, which stands on it: what ran on both together is in my entry there.
+- Whole suites: in the gate.

@@ -3,7 +3,7 @@ id: T-P6-632
 title: "The exchange format between Node and Lean has `Date` and `null`, so the date functions of a library are compared"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T15:57Z
 size: L
@@ -151,3 +151,11 @@ Every value is in `against-node.md` by name.
 - **Tests on 7a3bf1b66** (after it only the two entries changed): the 53 files that are changed or that `affected-tests.mjs` names, 1410 passed, none failed. `check-test-types` green.
 - **`throw-free`:** only `--only shared-types/cycle` ran with the new limit, on 360796f43: 0 faults, `tailAt` 5 of 5 as in Node. The whole run was not repeated; the last one was before that line. `throw-free-programs-1` to `6` were left out of the 53 files.
 - **Not run on this base:** the whole suites of `tsir`, `drt`, `translate` and `cli`, and `throw-free` whole. The gate of the landing is that run (coordinator, 2026-12-29).
+
+### 2026-12-29T23:14Z · obj-O1-rev-262 · review → done
+- **Read:** the task up to 8712262a4, with the range-diff over T-P6-610 and T-P6-657. New since my yes to the content: §8.8 names no derived class any more as a constructor that the model does not have, which is right since T-P6-657.
+- **`set_option maxRecDepth 10000` in `throw-free.ts`**: tried with and without it before the rebase. It is needed for a deeply nested argument, and hides no difference.
+- **Ran by me on 7a3bf1b66** (after it only two entries in task files changed): `static-steps`, `guards` (489), `source-readers` (315), `source-rows` (74), green.
+- **By the author on 7a3bf1b66:** 53 test files, 1410 passed, none failed, `throw-free-compared` with its new limit among them; census, goldens, recordings, `verify` and DRT `pr` made again, no committed file moved; `static-steps` on 8712262a4.
+- **Not run on this base, so open until the gate has run them:** `throw-free` whole, `throw-free-programs-1` to `6`, and the whole suites of `tsir`, `drt`, `translate` and `cli`.
+- Whole suites: in the gate.
