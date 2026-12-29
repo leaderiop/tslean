@@ -11,18 +11,25 @@ priority: normal
 depends_on: [T-P6-227, T-P6-360]
 human_gate: null
 touches:
+  - "lean/TsLean/List.lean"
   - "packages/translate/src/expr/array.ts"
-  - "packages/translate/src/expr/flat-chains.ts"
   - "packages/translate/src/funs.ts"
-  - "packages/translate/test/literal-of-many-elements.test.ts"
-  - "packages/translate/test/fixtures/literal-of-many-elements/**"
+  - "packages/translate/src/literal-size.ts"
+  - "packages/translate/src/model-run/questions.ts"
+  - "packages/translate/src/scope.ts"
   - "packages/translate/test/constant-kernel-budget.test.ts"
   - "packages/translate/test/fixtures/constant-kernel-budget/**"
+  - "packages/translate/test/fixtures/literal-of-many-elements/**"
+  - "packages/translate/test/literal-of-many-elements.test.ts"
+  - "packages/translate/test/recorded/**"
   - "fixtures/README.md"
+  - "spec/changes/CCR-EL-643.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-643
 ---
 
 # T-P6-256 — a long list literal is a term too deep for Lean
@@ -73,3 +80,6 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 
 ### 2026-12-29T17:36Z · obj-O6 · todo → claimed
 - Claimed on the coordinator's order. Branch `tsl/T-P6-256` on `main`.
+
+### 2026-12-29T18:14Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` follow the change: the size of the literals has a module of its own (`literal-size.ts`), the scope says whether a declaration's lists are cut, the library has `TsLean.List.ofPieces`. `expr/flat-chains.ts` is not needed. `CCR-EL-643` is reserved: EL-COMP-008 names the old limit.
