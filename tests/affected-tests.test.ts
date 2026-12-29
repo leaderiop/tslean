@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { existsSync, globSync, readFileSync } from "node:fs"
+import { globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { answer, readersOf, run } from "../scripts/affected-tests.mjs"
@@ -46,7 +45,7 @@ describe("scripts/affected-tests.mjs", () => {
   })
 
   it("each script has a test that names or reaches it, or a reason why it needs none, and no reason is left over (T-P6-566)", { timeout: 120_000 }, () => {
-    const scripts = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "scripts"], { encoding: "utf8" }).split("\0").filter((file) => file !== "" && existsSync(file))
+    const scripts = globSync("scripts/**/*.{mjs,mts,ts,sh,py}")
     // `readersOf` takes a fifth of a second, so it is asked only for those whose name stands in the code of no test.
     const texts = globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).map((file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, ""))
     const unnamed = scripts.filter((file) => !texts.some((text) => text.includes(path.basename(file)))).filter((file) => {
