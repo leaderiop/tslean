@@ -3,7 +3,7 @@ id: T-P6-600
 title: "An interrupted run answers when all that it was told to end has ended, not only its first process"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T04:20Z
 size: S
@@ -37,10 +37,10 @@ The row "a run that is interrupted has ended when the answer comes" was red once
 3. The row asks whether the worker has ended, not whether it was collected.
 
 ## Acceptance criteria
-- [ ] A row that is red on the old code each time, without a race: a process below the command dies later, and the answer comes after it
-- [ ] Rows: another program with the same number is not waited for; what does not end is not waited for without end
-- [ ] The trials under load again: no process lives when the answer comes
-- [ ] No deliberate mistake in the code that ends processes outside the closed box
+- [x] A row that is red on the old code each time, without a race: a process below the command dies later, and the answer comes after it
+- [x] Rows: another program with the same number is not waited for; what does not end is not waited for without end
+- [x] The trials under load again: no process lives when the answer comes
+- [x] No deliberate mistake in the code that ends processes outside the closed box
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -63,3 +63,8 @@ The row "a run that is interrupted has ended when the answer comes" was red once
 - **A row for it:** the limit comes first, and our own way to kill leaves the command running; the interrupt comes second and names no process. The process below dies 500 ms later, and the answer comes after that. It was not run on the old code, which would have been a trial outside the closed box: by reading, the old code waits for an empty list and answers while that process lives.
 - **The longest wait** is about 10 s, not 5: at most 5 s for the held output, then at most 5 s for what does not end. The comment and instruction 2 say so now.
 - **Run on this code:** 483 of 483 in the 13 test files that name the changed scripts or `step-lanes.mjs`; the new row 20 of 20 at a load of about 50. No typecheck covers `tests/` or `scripts/`. Not run: the gate, the whole suites, `pnpm check`. No deliberate mistakes.
+
+### 2026-12-29T05:38Z · obj-O7-rev-421 · review → done
+- Verdict: done at dbe26495a. Read: the whole change, and the lines since cce36b7d0. Both points of the review are answered: the list of a second end is added, and the text says about 10 s.
+- The new row by reading: in the old code the second end replaced the list by an empty one, so the answer came at once, while the process below lives 500 ms longer; the last expectation would be red. Not tried, because no wrong code runs here that ends processes.
+- Run by me on dbe26495a at a load of about 60: `test-reuse` 75 of 75, `memory-scope` 27 of 27. The runs under load and the 20 repetitions are the author's; I did not repeat them. Not run by me: the gate, `pnpm check`.
