@@ -17,7 +17,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
-import { READ_THE_FOLDER, runnable, testsThatName, withKnownFailures } from "./lib/gate-rules.mjs"
+import { READ_THE_FOLDER, runnable, testsThatName, whyNoTest, withKnownFailures } from "./lib/gate-rules.mjs"
 
 const isHelper = (file) => /^(?:tests|packages\/[^/]+\/test)\/support\//.test(file)
 /** Whether each test file stands in the right project of vitest: a new test, or a script that starts a process now, needs a line in vitest.config.ts. */
@@ -51,7 +51,7 @@ export function answer(changes, all = false) {
   for (const file of known) {
     const readers = readersOf(file)
     lines.push(file)
-    if (readers.near.length + readers.far.length === 0) lines.push("  NO TEST NAMES IT: none looks at it, or its name is put together from pieces")
+    if (readers.near.length + readers.far.length === 0) lines.push(whyNoTest(file) === null ? "  NO TEST NAMES IT: none looks at it, or its name is put together from pieces" : `  no test names it, and none has to: ${whyNoTest(file)}`)
     if (readers.near.length > 0) lines.push(`  ${readers.near.length} name it: ${readers.near.join(" ")}`)
     if (readers.far.length > 0) lines.push(`  ${readers.far.length} reach it through another script${readers.near.length === 0 ? ", and none names it, so these are run" : ""}: ${readers.far.join(" ")}`)
     // Green has to mean that something looked at the change.

@@ -45,7 +45,7 @@
  *
  * Scans the tracked and untracked-but-not-ignored `.ts/.mts/.mjs/.js/.cjs`
  * files (markdown is documentation and is not scanned). Exit 1 lists each
- * violation as `file:line: reason`.
+ * violation as `file:line: reason`; a tree without a source file is red too.
  *
  * Usage: node scripts/check-lean-seam.mjs [--root <dir>]   (--root walks <dir>)
  */
@@ -239,9 +239,14 @@ function main(argv) {
   const files = rootIndex >= 0
     ? walk(root)
     : execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter((f) => f !== "")
+  const looked = files.filter((f) => SOURCE.test(f)).length
+  if (looked === 0) {
+    console.error(`check-lean-seam: ${root} holds no source file, so nothing was looked at`)
+    return 1
+  }
   const violations = findViolations(root, files)
   if (violations.length === 0) {
-    console.log(`check-lean-seam: ok (${files.filter((f) => SOURCE.test(f)).length} source files; ${EXEMPT_UNTIL.size} frozen exemptions)`)
+    console.log(`check-lean-seam: ok (${looked} source files; ${EXEMPT_UNTIL.size} frozen exemptions)`)
     return 0
   }
   for (const v of violations) console.error(`check-lean-seam: ${v}`)

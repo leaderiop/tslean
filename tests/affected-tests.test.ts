@@ -1,5 +1,9 @@
+import { execFileSync } from "node:child_process"
+import { existsSync, globSync, readFileSync } from "node:fs"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { answer, readersOf, run } from "../scripts/affected-tests.mjs"
+import { REASONS, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 
 /** The tests that the author of a changed script runs (T-P6-551). It asks this repository, as tests/gate-table.test.ts does. */
 describe("scripts/affected-tests.mjs", () => {
@@ -39,6 +43,19 @@ describe("scripts/affected-tests.mjs", () => {
     expect(lines[1]).toMatch(/^ {2}NO TEST NAMES IT/)
     expect(files).toContain("tests/last-words.test.ts")
     expect(lines).toContain("left out, gone or not run by this profile (D-21): tests/gone.test.ts")
+  })
+
+  it("each script has a test that names or reaches it, or a reason why it needs none, and no reason is left over (T-P6-566)", { timeout: 120_000 }, () => {
+    const scripts = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "scripts"], { encoding: "utf8" }).split("\0").filter((file) => file !== "" && existsSync(file))
+    // `readersOf` takes a fifth of a second, so it is asked only for those whose name stands in the code of no test.
+    const texts = globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).map((file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, ""))
+    const unnamed = scripts.filter((file) => !texts.some((text) => text.includes(path.basename(file)))).filter((file) => {
+      const { near, far } = readersOf(file)
+      return near.length + far.length === 0
+    })
+    expect(unnamed.filter((file) => whyNoTest(file) === null)).toEqual([])
+    expect(new Set(unnamed.map(whyNoTest)).size).toBe(REASONS)
+    expect(answer([`scripts/grids/${"nu"}m.mjs`]).lines[1]).toMatch(/^ {2}no test names it, and none has to: a wrong or lost line/)
   })
 
   it("a changed test or script has the list of the tests that can start a process looked at (T-P6-558)", () => {

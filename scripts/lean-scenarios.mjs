@@ -24,7 +24,7 @@
  * sources as they are, and leaves a scenario as it is when a run ended for a
  * reason that is no answer of Lean (T-P6-473).
  *
- * Exit 0 all scenarios equal (or written), 1 a difference or a refused scenario, 2 usage.
+ * Exit 0 all scenarios equal (or written), 1 a difference, a refused scenario or nothing to compare, 2 usage.
  */
 import { spawn } from "node:child_process"
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
@@ -70,11 +70,16 @@ function inParallel(mode, selected, jobs) {
   })
 }
 
-async function main(argv) {
+/** `folder`: where the recordings are; a test gives another one. */
+export async function main(argv, folder = SCENARIOS) {
   const child = argv.includes("--child")
   const [mode, ...names] = argv.filter((a) => a !== "--child")
   if (mode !== "--check" && mode !== "--write") return usage()
-  const all = readdirSync(SCENARIOS).filter((f) => f.endsWith(SUFFIX)).map((f) => f.slice(0, -SUFFIX.length)).sort()
+  const all = readdirSync(folder).filter((f) => f.endsWith(SUFFIX)).map((f) => f.slice(0, -SUFFIX.length)).sort()
+  if (all.length === 0) {
+    console.error(`lean-scenarios: ${folder} holds no recording, so nothing was compared`)
+    return 1
+  }
   for (const n of names) {
     if (!all.includes(n)) {
       console.error(`lean-scenarios: no scenario named ${n} (have: ${all.join(", ")})`)
@@ -104,7 +109,7 @@ async function main(argv) {
   const started = Date.now()
   const failures = []
   for (const name of selected) {
-    const file = path.join(SCENARIOS, `${name}${SUFFIX}`)
+    const file = path.join(folder, `${name}${SUFFIX}`)
     const t0 = Date.now()
     let scenario
     try {
@@ -124,6 +129,10 @@ async function main(argv) {
     }
     if (mode === "--check" && scenario.toolchain !== repoToolchain) {
       failures.push(`${name}: recorded under ${JSON.stringify(scenario.toolchain.trim())} but lean-toolchain is ${JSON.stringify(repoToolchain.trim())}; re-record after a toolchain bump: node scripts/lean-scenarios.mjs --write`)
+      continue
+    }
+    if (mode === "--check" && scenario.calls.length === 0) {
+      failures.push(`${name}: it records no call, so nothing was compared`)
       continue
     }
     // Materialized under the repository's pin (a --write after a bump records under the new one).
@@ -164,4 +173,4 @@ async function main(argv) {
   return 0
 }
 
-process.exitCode = await main(process.argv.slice(2))
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2))

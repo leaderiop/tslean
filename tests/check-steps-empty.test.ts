@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { scanOf } from "../scripts/check-assumptions.mjs"
+import { staleText } from "../scripts/gen-loop-examples.mjs"
+import { main } from "../scripts/lean-scenarios.mjs"
 import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-557: a checker that finds nothing to look at is red, and one planted fault makes it red. */
@@ -61,6 +63,31 @@ describe("check-assumptions.mjs", () => {
 
   it("a module that is not among the sources stops it, where it counted as one without a trust point", () => {
     expect(() => scanOf(new Map(), "/fixtures")("apps/a.ts")).toThrow("apps/a.ts is in the TSIR and not among the sources")
+  })
+})
+
+describe("steps 53, 81 and 82 (T-P6-566)", () => {
+  it("an emitted file that is empty, missing or another one is stale", () => {
+    const file = "lean/TsLean/Examples/EmittedLoops.lean"
+    expect([staleText("a", "a"), staleText("", "a"), staleText("b", "a"), staleText(null, "a")]).toEqual([[], [expect.stringContaining(`${file} differs`)], [expect.stringContaining(`${file} differs`)], [`missing ${file}`]])
+  })
+
+  it("check-lean-seam.mjs: red without a source file, and on a planted violation", () => {
+    expect(check(base, "check-lean-seam.mjs", "--root", tree({ "README.md": "" }))).toEqual({ status: 1, text: expect.stringContaining("nothing was looked at") })
+    expect(check(base, "check-lean-seam.mjs", "--root", tree({ "scripts/a.mjs": `spawnSync("${"la"}ke", [])\n` }))).toEqual({ status: 1, text: expect.stringContaining("scripts/a.mjs:1: L1") })
+  })
+
+  it("lean-scenarios.mjs --check: red without a recording, and with one that records no call", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const of = async (files: Readonly<Record<string, string>>): Promise<readonly [number, string]> => [await main(["--check"], tree(files)), said.mock.calls.splice(0).join("\n")]
+      expect(await of({ "drivers.ts": "" })).toEqual([1, expect.stringContaining("holds no recording, so nothing was compared")])
+      const name = "audit-source-token"
+      const recording = JSON.parse(readFileSync(path.join(REPO, `packages/cli/test/fixtures/lean/${name}.scenario.json`), "utf8")) as { calls: unknown[] }
+      expect(await of({ [`${name}.scenario.json`]: JSON.stringify({ ...recording, calls: [] }) })).toEqual([1, expect.stringContaining("it records no call, so nothing was compared")])
+    } finally {
+      said.mockRestore()
+    }
   })
 })
 

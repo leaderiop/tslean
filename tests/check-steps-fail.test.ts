@@ -27,7 +27,6 @@ const STEPS: Readonly<Record<string, readonly string[]>> = {
   "74-corpus-lean.mjs": ["scripts/gen-corpus-lean.mjs --check"],
   "75-lake-corpus.mjs": ["lake build TsLeanCorpus", "scripts/check-lean-axioms.mjs TsLeanCorpus"],
   "76-lake-proofs.mjs": ["lake build TsLeanProofs", "scripts/check-lean-axioms.mjs TsLeanProofs"],
-  "77-regeneration.mjs": ["scripts/check-regeneration.mjs"],
   "78-lean-determinism.mjs": ["scripts/check-determinism.mjs --lean", "scripts/check-determinism.mjs --lean --self-test"],
   "79-source-maps.mjs": ["scripts/check-corpus-sourcemaps.mjs"],
   "80-lake-oracle.mjs": ["lake build tsl-oracle", "scripts/check-lean-axioms.mjs TsLeanCorpus.Oracle", "tsl-oracle"],

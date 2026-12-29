@@ -213,6 +213,20 @@ export function testsThatName(files, through = () => true) {
   }).sort()
 }
 
+const NO_TEST_NEEDED = [
+  [/^scripts\/grids\//, "a wrong or lost line changes a committed file (step 49), and Lean checks each `#guard` (step 51)"],
+  [/\.d\.mts$/, "tests/script-types.test.ts compares each of these with what its script exports"],
+  [/^scripts\/build-tsgoparse\.sh$/, "run by hand, for the old front end; it goes with that in P7"],
+  [/^scripts\/fetch-generality\.sh$/, "run by hand with the network; a wrong checksum stops it"],
+  [/^scripts\/g3-pack\.mjs$/, "wrote the evidence of a gate that is closed; it goes in P7"],
+  [/^scripts\/gen-lookalikes\.mjs$/, "run by hand on a table of Unicode that the repository does not hold; the tests look at the table that it wrote"],
+  [/^scripts\/random-unions\.mjs$/, "the wide run, by hand, of what packages/translate/test/contradicting-constants.test.ts does with fewer pairs"],
+]
+/** How many reasons there are: a test compares it with how many are needed. */
+export const REASONS = NO_TEST_NEEDED.length
+/** Why a script needs no test that names it (T-P6-557, T-P6-566), `null` when nobody said so. A new one has a test or a line above: tests/affected-tests.test.ts asks. */
+export const whyNoTest = (file) => NO_TEST_NEEDED.find(([which]) => which.test(file))?.[1] ?? null
+
 /** Those and the tests that read the whole of scripts/, for the gate. */
 export const testsNaming = (files) => [...new Set([...READ_THE_FOLDER, ...testsThatName(files)])].sort()
 
@@ -249,7 +263,7 @@ export const CHECKS = [
   },
   {
     name: "static-steps", first: true, seconds: 30, when: ALWAYS,
-    run: [steps("10-plan-lint", "11-dod-table", "12-fixture-types", "13-idiom-freeze", "60-typecheck-packages", "65-mutation", "66-mutation-attestation", "67-mutation-policy", "70-front-hygiene", "74-corpus-lean", "77-regeneration", "79-source-maps", "82-lean-seam", "83-builtin-ids", "84-translate-imports", "85-extract-callers", "86-drt-mutation-fresh")],
+    run: [steps("10-plan-lint", "11-dod-table", "12-fixture-types", "13-idiom-freeze", "60-typecheck-packages", "65-mutation", "66-mutation-attestation", "67-mutation-policy", "70-front-hygiene", "74-corpus-lean", "79-source-maps", "82-lean-seam", "83-builtin-ids", "84-translate-imports", "85-extract-callers", "86-drt-mutation-fresh")],
     why: "Every quick check-step: each reads files of several packages (red bd2c6d424: 82-lean-seam; red 4284993a1: 65-mutation).",
   },
   {

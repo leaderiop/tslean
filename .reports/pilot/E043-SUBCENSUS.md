@@ -5,6 +5,8 @@
 > scripts/qadi-e043-subcensus.mjs`). Classifies E043's 146 refusals
 > — the largest single refusal code on real qadi (146/410 refused) — by what
 > the refused top-level value actually is, not just its refusal code.
+>
+> The script is gone since T-P6-566 (2026-12-29): commit c02c10dd1 holds it. This file stays as it wrote it.
 
 QADI-CENSUS.md's extension ranking named this classification as the
 prerequisite for picking E043's next target ("Requires a census-driven

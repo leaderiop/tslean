@@ -398,12 +398,11 @@ ownership test and the refusal; `compareTree`: the orphans it may remove),
 `WORKSPACE_LAKEFILE_HEADER`), `packages/cli/src/pipeline/target.ts` (verify's
 `translate` step writes through `writeLeanTree` and fails on its refusal),
 `packages/cli/src/commands/translate.ts` (`ts-lean translate --out`, the same
-writer), `scripts/gen-corpus-lean.mjs` and `scripts/check-regeneration.mjs`
-(the byte-compare).
+writer) and `scripts/gen-corpus-lean.mjs` (the byte-compare).
 **Implication**: forecloses the loss of reviewed hand-written work to a
 regeneration, a hand edit of a generated file surviving unnoticed, and a
 stale generated file that no longer matches its TSIR.
-**Enforcement**: `pnpm check` steps 74 and 77 (`gen-corpus-lean.mjs --check`:
+**Enforcement**: `pnpm check` step 74 (`gen-corpus-lean.mjs --check`:
 the committed `lean/TsLeanCorpus/**` equals a fresh translation, an orphan or
 a hand edit fails) and the vitest phase: `packages/cli/test/verify.test.ts`
 ("ts-lean translate beyond the corpus": a hand-written module, an edited

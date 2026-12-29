@@ -4,6 +4,8 @@
 > number harvested live from the repository + qadi checkout + toolchain state;
 > regenerable, never hand-copied (ALCOA+ contemporaneous, same discipline as
 > `scripts/g2-pack.mjs`).
+>
+> The script is gone since T-P6-566 (2026-12-29): commit abe2d6ff8 holds it. This file stays as it wrote it.
 
 This is a snapshot of an **open spiral** (Phase 2's Gate G3 closed on a
 curated qadi model with "next spiral = remaining qadi register" —
@@ -91,6 +93,8 @@ human-attestation slots.
   hardcoding `SpecShape`/`reach` by name.
 
 ## Regenerating this pack
+
+With the tree of commit abe2d6ff8, the last one that changed the script:
 
 ```
 node scripts/pilot-evidence-pack.mjs

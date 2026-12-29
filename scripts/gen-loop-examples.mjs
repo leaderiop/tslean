@@ -24,7 +24,7 @@
 // Run: node --experimental-strip-types scripts/gen-loop-examples.mjs [--check]
 
 import { spawn, spawnSync } from "node:child_process"
-import { readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { ProjectRefused, formatDiagnostic } from "../packages/cli/src/corpus.ts"
@@ -223,6 +223,14 @@ async function nodeChecks() {
   return problems
 }
 
+/** What is wrong with the committed file, `null` when there is none. An empty one is not the emission either. */
+export const staleText = (committed, text) =>
+  committed === null
+    ? [`missing ${OUT}`]
+    : committed === text
+      ? []
+      : [`${OUT} differs from the emission of ${REL}; run: node --experimental-strip-types scripts/gen-loop-examples.mjs, then re-check the proofs in lean/TsLean/Examples/EmittedLoopProofs.lean`]
+
 async function main() {
   const check = process.argv.includes("--check")
   let text
@@ -240,17 +248,7 @@ async function main() {
     console.log(`gen-loop-examples: wrote ${OUT}`)
     return 0
   }
-  const problems = []
-  let committed = ""
-  try {
-    committed = readFileSync(OUT, "utf8")
-  } catch {
-    problems.push(`missing ${OUT}`)
-  }
-  if (committed !== "" && committed !== text) {
-    problems.push(`${OUT} differs from the emission of ${REL}; run: node --experimental-strip-types scripts/gen-loop-examples.mjs, then re-check the proofs in lean/TsLean/Examples/EmittedLoopProofs.lean`)
-  }
-  problems.push(...(await nodeChecks()))
+  const problems = [...staleText(existsSync(OUT) ? readFileSync(OUT, "utf8") : null, text), ...(await nodeChecks())]
   for (const p of problems) console.error(`gen-loop-examples: ${p}`)
   return problems.length === 0 ? 0 : 1
 }
