@@ -7,6 +7,7 @@ import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 import { shareChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-357: a specification, and a use of `@ts-ignore`, is a comment. A line of a template, of a block comment or of a JSX text that looks like
  * one was read as one: `TSL-E260` or `TSL-E261` for a program that has nothing wrong, and an assumption that nothing rests on. */
@@ -20,7 +21,7 @@ function inFile<A>(name: string, text: string, use: (project: Parameters<Paramet
   const dir = mkdtempSync(join(tmpdir(), "tsl-comments-"))
   try {
     writeFileSync(join(dir, name), text)
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", jsx: "preserve", types: [] }, files: [name] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", jsx: "preserve", types: [] }, files: [name] }))
     return withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, use)
   } finally {
     rmSync(dir, { recursive: true })
@@ -94,7 +95,7 @@ p>
     const dir = mkdtempSync(join(tmpdir(), "tsl-comments-"))
     try {
       writeFileSync(join(dir, "a.ts"), bytes)
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: ["a.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: ["a.ts"] }))
       const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
       expect(program.modules[0]!.functions.map(({ name, specs }) => [name, specs?.requires.length])).toEqual([["f", 1], ["g", 1]])
     } finally {
