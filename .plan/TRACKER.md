@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 205 |
-| `claimed` | 33 |
+| `claimed` | 32 |
 | `in-progress` | 7 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 13 |
-| `done` | 826 |
+| `done` | 827 |
 | `dropped` | 28 |
 | **total** | **1127** |
 
@@ -1073,7 +1073,7 @@ Sizes: S = 520, M = 452, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-598](phases/P6-generality/tasks/T-P6-598-a-deep-value-needs-no-stack.md) | A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow | process | M | ★ | — |  | `review` | obj-O2 |
 | [T-P6-599](phases/P6-generality/tasks/T-P6-599-no-test-is-lost-in-a-join.md) | A test, or a line of main, that a join or a rebase loses makes the gate red | process | M | ★ | — |  | `in-progress` | obj-O7 |
 | [T-P6-600](phases/P6-generality/tasks/T-P6-600-the-answer-waits-for-the-whole-tree.md) | An interrupted run answers when all that it was told to end has ended, not only its first process | process | S | ★ | T-P6-589 |  | `claimed` | obj-O3-rev-409 |
-| [T-P6-601](phases/P6-generality/tasks/T-P6-601-a-plan-push-runs-the-plan-checks.md) | On GitHub a push that changes only task files runs the plan checks, not the whole check | process | S |  | — |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-601](phases/P6-generality/tasks/T-P6-601-a-plan-push-runs-the-plan-checks.md) | On GitHub a push that changes only task files runs the plan checks, not the whole check | process | S |  | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-602](phases/P6-generality/tasks/T-P6-602-the-checker-ends-without-a-signal.md) | The TypeScript process is ended by the end of its input, not by a signal too, so it no longer writes `context canceled` now and then | process | S |  | T-P6-578 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-603](phases/P6-generality/tasks/T-P6-603-the-output-of-a-red-run-alone-is-kept.md) | The output of a test file that was red alone is kept, and the next round does not delete it | process | S |  | — |  | `todo` | — |
 | [T-P6-604](phases/P6-generality/tasks/T-P6-604-one-throw-is-one-fault.md) | A throw that a module leaves behind in a worker is one fault on every Node we allow, also on a build without the start-up snapshot, which reports it twice | drt | S |  | T-P6-598 |  | `todo` | — |
