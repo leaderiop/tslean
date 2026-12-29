@@ -287,14 +287,13 @@ async function effectCall(mod, call) {
   }
   const { lib, bases, taggedOf } = runtime
   const isData = isDataOf(bases, taggedOf)
-  const target = mod[call.exportName]
+  const target = exportOf(mod, call)
   let eff
   try {
     if (call.kind === "constant") eff = target
     else if (typeof target !== "function") return { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
     else {
-      const last = call.args[call.args.length - 1]
-      eff = call.rest === true && Array.isArray(last) ? target(...call.args.slice(0, -1), ...last) : target(...call.args)
+      eff = target(...(call.rest === true ? spreadLast(call.args) : call.args))
     }
   } catch (thrown) {
     if (isStackOverflow(thrown)) return { stack: true }

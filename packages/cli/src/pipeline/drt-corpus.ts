@@ -32,6 +32,9 @@ export const EFFECT_NOT_WIRED = "an Effect function is run only by the DRT gate 
  * consumer's, which lists it as not run with {@link EFFECT_NOT_WIRED}. */
 export interface CorpusView {
   readonly effects?: "run" | "refuse"
+  /** What a method or a get accessor is called on (T-P6-610). `made` (the default): an object that the constructor of its class makes, with
+   * arguments that are drawn. `given`: the caller has the record of one, as a counterexample of `analyze` does. */
+  readonly objects?: "made" | "given"
 }
 
 /** The corpus as the DRT run sees it: every function/constant with its
@@ -41,25 +44,31 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   const codec = valueCodec(programTypeTable(modules))
   const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
   // The table is the same under every root: the oracle this command runs is the corpus's.
-  const functions = translating(modules, { root: DEFAULT_LEAN_ROOT }).oracle.map((e): DrtFunction => {
-    const fn = byId.get(e.key)
+  const { oracle } = translating(modules, { root: DEFAULT_LEAN_ROOT })
+  const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [view.objects === "given" ? e.key : e.made.member])))
+  const functions = oracle.filter((e) => !others.has(e.key)).map((e): DrtFunction => {
+    const key = e.made?.member ?? e.key
+    const fn = byId.get(key)
+    const maker = e.made === undefined ? undefined : byId.get(`${key.slice(0, key.indexOf(".", key.indexOf("#")))}.constructor`)
     const mutated = new Set<string>(fn?.effects.mutatesParams ?? [])
+    const params = [...(maker?.params ?? []), ...(fn?.params.slice(e.made === undefined ? 0 : 1) ?? [])]
     return {
-      key: e.key,
+      key,
+      ...(e.made === undefined ? {} : { oracleKey: e.key, made: { args: e.made.args, ...(e.made.rest === true ? { rest: true } : {}) } }),
       module: e.module,
       name: e.name,
       exportName: e.exportName,
       kind: e.kind,
       exported: e.exported,
       params: e.params,
-      paramNames: (fn?.params ?? []).map((p) => p.name),
+      paramNames: params.map((p) => p.name),
       ...(fn?.params.at(-1)?.rest === true ? { rest: true } : {}),
       result: e.result,
       throws: e.throws,
       refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
-      mutatesParams: (fn?.params ?? []).flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
-      mutatesCaptures: fn?.effects.mutatesCaptures ?? false,
+      mutatesParams: params.flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
+      mutatesCaptures: fn?.effects.mutatesCaptures === true || maker?.effects.mutatesCaptures === true,
       async: fn?.effects.async ?? false,
       ...(e.effect !== undefined && e.refused === null && runEffects ? { effect: e.effect } : {}),
       // realm.8 (T-P6-54): the oracle reads its zone from TSL_ZONE, Node from the process (`zonelessProblem`).

@@ -66,7 +66,15 @@ const self = process as unknown as { readonly execArgv: readonly string[]; reado
  * later ones have on. */
 export const originFlags = (known: ReadonlySet<string> = self.allowedNodeEnvironmentFlags): readonly string[] => (known.has(FRAME) ? [FRAME] : [])
 
-/** One call: `kind: "constant"` reads the export instead of calling it. */
+/** The object that a member of a class is called on (T-P6-610): `new C(…)` with the first `args` arguments of the call; `rest`: the last of
+ * them is the list of a rest parameter of the constructor. */
+export interface MadeObject {
+  readonly args: number
+  readonly rest?: true
+}
+
+/** One call: `kind: "constant"` reads the export instead of calling it. `C.constructor` is `new C`, and `C.m` of an exported class (by its
+ * name, or as the default export) is a static method, or, with `made`, a method or a get accessor of that object. */
 export interface TsCall {
   readonly exportName: string
   readonly kind: "function" | "constant"
@@ -76,6 +84,7 @@ export interface TsCall {
    * (`target(...fixed, ...list)`), as the source's own callers do, not with the list as one value. The reply keeps `args`
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
   readonly rest?: boolean
+  readonly made?: MadeObject
   /** The result is a `void` (T-P6-262): a value there, which may be one that cannot be copied out of the worker (a function,
    * a promise), stays in the worker, and the outcome says that there was one (`dropped`). */
   readonly drops?: boolean
@@ -502,6 +511,34 @@ async function settle(ms) {
     await new NativePromise((resolve) => pause(resolve, 1))
   }
 }
+const protoOf = Object.getPrototypeOf
+const hasOwn = Object.hasOwn
+const describeOwn = Object.getOwnPropertyDescriptor
+const noObject = Object.prototype
+const spreadLast = (args) => { const last = args[args.length - 1]; return Array.isArray(last) ? [...args.slice(0, -1), ...last] : args }
+// What a call calls: an export, or a member of an exported class (T-P6-610). Undefined for a member that is not there, or that needs an object and has none.
+function exportOf(mod, call) {
+  const dot = call.exportName.indexOf(".")
+  if (dot < 0) return mod[call.exportName]
+  const name = call.exportName.slice(0, dot)
+  const key = call.exportName.slice(dot + 1)
+  const C = typeof mod[name] === "function" ? mod[name] : typeof mod.default === "function" && mod.default.name === name ? mod.default : undefined
+  if (C === undefined) return undefined
+  if (key === "constructor") return (...args) => new C(...args)
+  let home = C.prototype
+  while (home !== null && home !== noObject && !hasOwn(home, key)) home = protoOf(home)
+  const ofObject = home !== null && home !== noObject
+  const { made } = call
+  if (made === undefined) return ofObject || typeof C[key] !== "function" ? undefined : (...args) => C[key](...args)
+  const make = (args) => new C(...(made.rest === true ? spreadLast(args) : args))
+  // A static method whose first parameter is an object of its class.
+  if (!ofObject) return typeof C[key] !== "function" ? undefined : (...args) => C[key](make(args.slice(0, made.args)), ...args.slice(made.args))
+  const reads = describeOwn(home, key).get !== undefined
+  return (...args) => {
+    const object = make(args.slice(0, made.args))
+    return reads ? object[key] : object[key](...args.slice(made.args))
+  }
+}
 ${EFFECT_WORKER_SOURCE}
 let mod
 let loadError = null
@@ -544,13 +581,12 @@ async function drain() {
       clockRead = false
       try {
         try {
-          const target = mod[call.exportName]
+          const target = exportOf(mod, call)
           if (call.kind === "constant") outcome = { ok: true, value: target }
           else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
           else {
-            const last = call.args[call.args.length - 1]
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
-            const r = during(call.id, call.rest === true && Array.isArray(last) ? () => target(...call.args.slice(0, -1), ...last) : () => target(...call.args))
+            const r = during(call.id, () => target(...(call.rest === true ? spreadLast(call.args) : call.args)))
             outcome = { ok: true, value: call.async ? await r : r }
           }
         } catch (thrown) {

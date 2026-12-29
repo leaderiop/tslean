@@ -53,10 +53,14 @@ export interface OracleEntry {
    * (`exportNameOf`). */
   readonly exportName: string
   readonly kind: "function" | "constant"
-  /** A caller outside the module (Node, in DRT) can call it as the module export `exportName`. A member of a class
-   * (`Class.constructor`, a method, a get accessor, a static: `Class.member`, T-P6-09) is not, even when its class is
-   * exported: the module exports the class, and the member is reached through it (T-P6-49). */
+  /** A caller outside the module (Node, in DRT) can call it: as the module export `exportName`, or, for a member of a class
+   * (`Class.member`, T-P6-09), through the exported class. A method or a get accessor needs an object, so its entry over a
+   * given `self` is not exported; the one with {@link made} is (T-P6-610). */
   readonly exported: boolean
+  /** The entry calls a member on an object that the constructor of its class makes (T-P6-610). The first `args` parameters are
+   * those of the constructor, the others those of the member after `self`; `rest`: the last of the constructor's is a rest
+   * list. `member`: the declaration it calls, which has an entry of its own under that key. */
+  readonly made?: { readonly member: string; readonly args: number; readonly rest?: true }
   /** Parameter types (empty for a constant). */
   readonly params: readonly TsirType[]
   readonly result: TsirType
@@ -129,8 +133,20 @@ export interface OraclePortOp {
   readonly failure: TsirType
 }
 
-/** A member of a class (T-P6-09): the front end names it `Class.member`, a name no module export has (T-P6-49). */
-const isClassMember = (fn: TsirFunction): boolean => fn.name.includes(".")
+/** The first parameter of a member is the object it is called on, or looks like it: the TSIR does not tell a static method
+ * whose first parameter is named `self` and has the type of its class from a method. Node knows which it is, and either
+ * gets an object that the constructor made (T-P6-610). */
+const takesObject = (fn: TsirFunction, module: string): boolean => {
+  const name = classOf(fn)
+  const [self] = fn.params
+  return name !== undefined && fn.name !== `${name}.constructor` && self?.id === "l:self" && self.type.k === "ref" && self.type.decl === `t:${module}#${name}`
+}
+
+/** The class that `fn` is a member of (T-P6-09): the front end names a member `Class.member`, and no module function has a dot in its name. */
+const classOf = (fn: TsirFunction): string | undefined => (fn.name.includes(".") ? fn.name.slice(0, fn.name.indexOf(".")) : undefined)
+
+/** The key of the entry that calls the member `key` on an object that its constructor makes. No declaration has such a key. */
+const madeKey = (key: string): string => `${key} on a new object`
 
 /** What the oracle reads of a translation: the program, the linked refusals and the names. */
 export interface OracleView {
@@ -338,10 +354,60 @@ function encPost(encs: readonly string[]): string {
   return `(fun (${names.join(", ")}) => [${encs.map((e, i) => `${e} ${names[i]}`).join(", ")}])`
 }
 
+/** The entry that calls the member `fn` on an object that the constructor of its class makes (T-P6-610). A caller of TypeScript has no
+ * other object of the class, so a record drawn field by field would be an input that no program passes. What the constructor throws
+ * is what the call throws. */
+function renderMade(fn: TsirFunction, key: string, mod: TsirModule, ctx: OracleCtx, view: OracleView, translatorRefused: (id: string) => void): { readonly entry: OracleEntry; readonly body: readonly string[] } {
+  const maker = mod.functions.find((f) => f.name === `${classOf(fn)}.constructor`)
+  const functions = [...(maker === undefined ? [] : [maker]), fn]
+  const params = [...(maker?.params ?? []), ...fn.params.slice(1)]
+  const first = maker?.params.length ?? 0
+  const readsClock = functions.some((f) => view.index.clockReaders.has(f.id as string))
+  const throwers = functions.map((f) => thrownOf(f, view)).filter((t) => t !== null)
+  const base: OracleEntry = {
+    key, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported,
+    made: { member: fn.id as string, args: first, ...(maker?.params.at(-1)?.rest === true ? { rest: true as const } : {}) },
+    params: params.map((p) => p.type), result: fn.result, throws: throwers[0] ?? null, post: [], reachesExternal: functions.some((f) => view.index.reachesExternal(f.id as string)), refused: null,
+    ...(readsClock ? { readsClock: true as const } : {}),
+  }
+  try {
+    if (maker === undefined) throw new Refused(`the model has no constructor of ${classOf(fn)}, so no object to call the member on`)
+    for (const f of functions) translatorRefused(f.id as string)
+    if (functions.some((f) => f.effects.mutatesParams.length > 0)) throw new Refused("the constructor or the member writes an object that it is given, and the answer has no post-state for that")
+    if (effectChannelsOf(fn.result, ctx) !== undefined) throw new Refused("the member gives an Effect, whose run is asked for a module function only")
+    if (new Set(throwers.map((t) => JSON.stringify(t))).size > 1) throw new Refused("the constructor and the member throw values of two types, and an answer has one")
+    const forms = params.map((p) => codecOf(p.type, ctx))
+    const result = codecOf(fn.result, ctx)
+    const encErr = (f: TsirFunction): string => {
+      const thrown = thrownOf(f, view)
+      return thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codecOf(thrown, ctx).enc
+    }
+    const call = (f: TsirFunction, args: readonly string[]): string =>
+      `${ctx.view.names.ref(f.id as string)}${thrownOf(f, view) === null ? " (ε := Empty)" : ""}${view.index.clockReaders.has(f.id as string) ? " TsLean.JsDate.Clock.epoch" : ""}${args.map((a) => ` ${a}`).join("")}`
+    const xs = params.map((_, i) => `x${i}`)
+    const external = (f: TsirFunction): string => (view.index.reachesExternal(f.id as string) ? "true" : "false")
+    const args = params.map((_, i) => `a${i}`)
+    return {
+      entry: base,
+      body: [
+        `  | [${args.join(", ")}] => ${O}.runDecoded do`,
+        ...forms.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
+        `      pure (${O}.onMade ${encErr(maker)} ${external(maker)} (${call(maker, xs.slice(0, first))}) fun self =>`,
+        `        ${O}.observe ${result.enc} ${encErr(fn)} ${external(fn)} (${call(fn, ["self", ...xs.slice(first)])}))`,
+        `  | args => ${O}.arity ${params.length} args`,
+      ],
+    }
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error
+    return { entry: { ...base, refused: error.message }, body: [] }
+  }
+}
+
 function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): readonly RenderedEntry[] {
   const out: RenderedEntry[] = []
   const items = [
     ...mod.functions.map((fn) => ({ kind: "function" as const, id: fn.id as string, fn })),
+    ...mod.functions.filter((fn) => takesObject(fn, mod.path)).map((fn) => ({ kind: "made" as const, id: madeKey(fn.id as string), fn })),
     ...mod.constants.map((c) => ({ kind: "constant" as const, id: c.id as string, c })),
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const translatorRefused = (id: string): void => {
@@ -385,10 +451,18 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
       }
       return
     }
+    if (item.kind === "made") {
+      const { entry, body } = renderMade(item.fn, item.id, mod, ctx, view, translatorRefused)
+      out.push({
+        entry,
+        lines: entry.refused !== null ? refusal(entry.refused) : [`/-- \`${docCommentText(item.fn.id as string)}\` on an object that the constructor makes (T-P6-610). -/`, `def ${name} : ${O}.Entry`, ...body],
+      })
+      return
+    }
     const fn = item.fn
     const thrown = thrownOf(fn, view)
     const base: OracleEntry = {
-      key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported && !isClassMember(fn),
+      key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported && !takesObject(fn, mod.path),
       params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
       ...(view.index.clockReaders.has(fn.id as string) ? { readsClock: true as const } : {}),
     }

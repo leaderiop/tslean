@@ -11,7 +11,7 @@ import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
-import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
+import type { Erased, MadeObject, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
 import { CONFIRMED_ENDLESS, CaseBudget, judgeCase, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
@@ -61,6 +61,11 @@ export interface DrtFunction {
   readonly key: string
   readonly module: string
   readonly name: string
+  /** The key of the oracle entry that answers it, where that is not {@link key} (T-P6-610). */
+  readonly oracleKey?: string
+  /** A member of a class that needs an object (T-P6-610): the first `args` of {@link params} are the arguments of the constructor, which makes
+   * the object in Node as in the oracle; `rest`: the last of them is a rest list. */
+  readonly made?: MadeObject
   /** The module export Node calls (the oracle entry's `exportName`): a monomorphized instance `f__<key>` is run through its
    * generic's export (`f`, or `default`; `tsir/0.11`, T-P4-17): the module exports no `f__<key>`, and type arguments are
    * erased, so the generic called with the instance's arguments is the instance. Absent: `name`. */
@@ -728,7 +733,7 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
     args.push(encoded.value)
   }
   if (illTypedReason !== null) args = fn.params.map(() => ({ k: "undef" }))
-  return { index, args, request: jsonText({ fn: fn.key, args: args.map(toJson) }), illTyped: illTypedReason !== null, illTypedReason, outside: illTypedReason === null ? outside : null }
+  return { index, args, request: jsonText({ fn: fn.oracleKey ?? fn.key, args: args.map(toJson) }), illTyped: illTypedReason !== null, illTypedReason, outside: illTypedReason === null ? outside : null }
 }
 
 const isVoid = (ty: TsirType, codec: ValueCodec): boolean => {
@@ -747,6 +752,7 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     kind: fn.kind,
     async: fn.async,
     ...(fn.rest === true ? { rest: true } : {}),
+    ...(fn.made === undefined ? {} : { made: fn.made }),
     ...(isVoid(fn.result, codec) ? { drops: true } : {}),
     args: calledWith(fn, c, codec).args,
   }
@@ -1115,7 +1121,7 @@ export const BLIND_SPOTS: readonly string[] = [
   `deep values: a generated value has at most ${DEPTH_LIMIT} levels, and behind ${DEFAULT_MAX_DEPTH} references to a declaration only the smallest value of the declaration stands, so a type that holds itself has far fewer: a defect that needs a deeper value is not found; a declaration whose smallest input has more than ${DEPTH_LIMIT} is not run, and a type that would have more is drawn less deep, with a warning; a parameter drawn from its Effect schema is as deep as Effect draws it (EL-COMP-009 §8.7)`,
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
-  "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
+  "class members: a method and a get accessor run on an object that the constructor of the class has just made (T-P6-610); none runs where the model has no constructor (a derived class), where the class is not exported, or where the member writes the object: a defect there shows only through a module function that uses the class",
   "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
   "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
   "what the copy from the worker leaves out of a result: a missing prototype (the copy has Object.prototype), a named property of an array and a property that is not enumerable (EL-COMP-009 §4, T-P6-421)",
@@ -1735,19 +1741,6 @@ export function partitionModules(functions: readonly DrtFunction[], n: number): 
   return parts
 }
 
-/** The member a declaration is, when it is a member of a class (T-P6-09, T-P6-49): the front end names it `Class.member`
- * (`Class.constructor`, a method, a get accessor or a static method of an admitted record class; a static accessor of a
- * service class), and no TypeScript module export is spelled with a dot. Node reaches it only through its class (`new C`,
- * `C.prototype`, `C.<static>`), so the DRT does not call it as `<module>[name]`; the module functions that use the class run
- * it. `null` for a module function or constant. */
-function classMember(fn: DrtFunction): string | null {
-  const name = fn.exportName ?? fn.name
-  const dot = name.indexOf(".")
-  if (dot < 0) return null
-  const member = name.slice(dot + 1)
-  return member === "constructor" ? `the constructor of ${name.slice(0, dot)}` : name
-}
-
 /** Run the DRT gate over `functions`. The report is deterministic for a
  * given seed, corpus and oracle: it holds no timings. */
 export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
@@ -1765,9 +1758,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const notRun: NotRun[] = []
   const runnable: DrtFunction[] = []
   for (const fn of sorted) {
-    const member = classMember(fn)
-    if (member !== null) notRun.push({ key: fn.key, exported: false, reason: `a class member (${member}): Node cannot call it as a module export; it is compared only where a compared function uses the class` })
-    else if (!fn.exported) notRun.push({ key: fn.key, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" })
+    if (!fn.exported) notRun.push({ key: fn.key, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" })
     else if (fn.refused !== null) notRun.push({ key: fn.key, exported: true, reason: `no oracle: ${fn.refused}` })
     else {
       try {

@@ -459,6 +459,16 @@ def observeBackward {ε α P : Type} (enc : α → TslValue) (encErr : ε → Ts
   | some (.error (.model m)) => .fail (modelErrorName m)
   | none => .bottom (if reachesExternal then "external" else "divergence")
 
+/-- Classify one run of a member on the object that the constructor `made` gives (T-P6-610). What stops the constructor is
+the outcome of the whole call. -/
+def onMade {ε α : Type} (encErr : ε → TslValue) (reachesExternal : Bool)
+    (made : JsResult ε α) (member : α → Outcome) : Outcome :=
+  match made.run with
+  | some (.ok self) => member self
+  | some (.error (.thrown e)) => .thrown (encErr e)
+  | some (.error (.model m)) => .fail (modelErrorName m)
+  | none => .bottom (if reachesExternal then "external" else "divergence")
+
 /-- A decode failure as an outcome: malformed input is a request error;
 input outside the model is a model failure tagged `input:`. -/
 def ofDecodeError : DecodeError → Outcome

@@ -15,6 +15,7 @@
   "files": [
     "aliases.ts",
     "keys.ts",
+    "members.ts",
     "numbers.ts",
     "orders.ts"
   ]
