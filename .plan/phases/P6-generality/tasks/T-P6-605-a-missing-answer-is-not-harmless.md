@@ -3,9 +3,9 @@ id: T-P6-605
 title: "An answer that the checker does not give is never read as harmless, and the order of the questions changes no result"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-29T05:06Z
 size: M
 priority: critical-path
 depends_on: []
