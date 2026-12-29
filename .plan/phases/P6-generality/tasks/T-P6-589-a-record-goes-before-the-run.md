@@ -1,0 +1,78 @@
+---
+id: T-P6-589
+title: "A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "scripts/lib/step-record.mjs"
+  - "scripts/lib/suite-record.mjs"
+  - "scripts/lib/test-record.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "scripts/lib/output-baseline.mjs"
+  - "scripts/lib/output-store.mjs"
+  - "scripts/lib/record-key.mjs"
+  - "scripts/heavy.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/test-record.mjs"
+  - "packages/translate/test/support/lean-probe.ts"
+  - "packages/translate/test/support/lean-probe-cache.ts"
+  - "packages/translate/test/lean-probe-cache.test.ts"
+  - "tests/step-record.test.ts"
+  - "tests/suite-record.test.ts"
+  - "tests/test-reuse*.test.ts"
+  - "tests/compare-outputs.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-589 — A record goes before the run
+
+> **Filed 2026-12-29T00:48Z under PROTOCOL §16** (O3) by obj-O7-rev-421, on the coordinator's order, from the review of T-P6-584.
+
+## Goal
+After a run that did not end green, no kept result with the same inputs is green, whatever ended the run.
+
+## Why
+A forced run (`--fresh`, `TSL_CHECK_FRESH=1`, the daily check) exists to find a wrong record. The old record stays in its place while that run goes on, and only some of its ends take it away. In the other cases the next ordinary run reads it and is green. Each "stays" below was tried on main 9c83959fe with a record folder of its own, and the next ordinary run was green from the record.
+
+| Kept result | Red end | Exception before the comparison | Process ended | Forced run |
+|---|---|---|---|---|
+| Check steps, `scripts/lib/step-record.mjs` | dropped | dropped (`timed` catches it) | **stays** (SIGTERM and SIGKILL) | runs; same as the columns before |
+| Suites, `scripts/lib/suite-record.mjs` with `scripts/heavy.mjs` | a red record takes its place | no comparison in it | **stays** (SIGTERM and SIGKILL) | runs; see the next row |
+| Test files, after a forced suite that was red | **stays**: `heavy.mjs --fresh` starts vitest itself and does not look at the records of the files. The next suite takes them and records the whole suite as green again | the same | **stays** | the same |
+| Test files, `scripts/lib/test-reuse.mjs` (`test-record.mjs run --fresh`, forced and daily full check) | dropped, and the reuse goes OFF | **stays** when vitest dies without a report (`results === null`) | **stays** | the same |
+| Compared outputs, `scripts/lib/output-baseline.mjs` | another result takes its place | **stays** when the program gives no answer; by reading also after `CannotCompare` | stays, by reading: it is written at the end | `--fresh`: the same |
+| Answers of Lean, `packages/translate/test/support/lean-probe-cache.ts` | **stays**: with `TSL_LEAN_PROBE_CACHE=off`, which a forced run sets, nothing is compared or dropped | the same | the same | the same |
+
+Without a fault, by reading: the gate (`scripts/gate.mjs`) writes "no result" before each check starts, which is the pattern to take over, and `tests/gate.test.ts` has the row for a gate that is ended. The committed files (censuses, `drt/mutation.json`, goldens) are written at a complete end only, and it is a check step that says whether they are right. `makers.kept` of `scripts/gate-together.mjs` is asked before a maker runs and has no forced mode.
+
+Not known: whether a check on this machine has ever been green because of this.
+
+## Instructions
+1. One shared rule for all stores: take the record of exactly these inputs away before the run starts; write one at a green end only. No list of the ends that have to drop it.
+2. A forced run of the test files compares with the records and measures none. Hold what was taken away in memory, and write the same record back, with its old age, for each file that is green with the same counts. Otherwise each daily check would cost the measurement of every file. `dropRecord` takes every record of a file; here only the one of this key goes.
+3. A forced suite goes through `test-record.mjs run --fresh`, so the records of its files are compared too.
+4. A forced run asks Lean again and compares: another answer than the kept one is said and takes its place. `off` for other reasons stays what it is.
+5. The record of Lean's part in `scripts/tsl-census.mjs` (T-P6-584) gets this from `openRecord`; its own repair does not wait for this task.
+6. The price is part of the work: a check that is ended loses the records it had taken away. State how much a daily check of main that is ended costs the next one, in processor seconds. If that is too much, take the record of a file away when the run of that file starts, not all at once.
+
+## Acceptance criteria
+- [ ] For each store and each of the four ends a row, red before for each "stays" of the table: the next ordinary run does not answer from the record
+- [ ] A forced run that is green leaves the records of the same inputs, with their old age, and the next ordinary run uses them
+- [ ] The records of the same test file under other keys stay
+- [ ] Two runs at once, one of them forced: the green end of the other may write its record, and a red forced end leaves none of its own inputs
+- [ ] The processor seconds of a green forced check are the same as before, within the noise
+- [ ] Hand-applied mutants of each new branch are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
