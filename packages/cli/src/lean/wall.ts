@@ -199,6 +199,11 @@ function probe(wall: Wall, reads: readonly string[], own: string, sh: string, ru
   }
   if (written.length > 0 || lines.some((line) => line.startsWith("wrote "))) return "a folder that is only read could be written behind it"
   if (!lines.includes("mine") || !isThere(join(own, name))) return "the folder that it may write could not be written"
+  for (const ns of NAMESPACES) {
+    const theirs = lines.find((line) => line.startsWith(`ns ${ns} `))?.slice(`ns ${ns} `.length) ?? ""
+    if (!/^\w+:\[\d+\]$/.test(theirs) || theirs === readlinkSync(`/proc/self/ns/${ns}`)) return `the program behind it is not in a namespace of its own (${ns})`
+  }
+  if (!lines.includes("process 1")) return "the program behind it is not the first process there, so others could go on after its end"
   const outside = new Set(mountsOf(readFileSync("/proc/self/mountinfo", "utf8").split("\n")).map((each) => each.device))
   const behind = mountsOf(lines.filter((line) => line.startsWith("mount ")).map((line) => line.slice("mount ".length)))
   if (!behind.some((each) => each.at === "/")) return "it cannot be told what is mounted behind it"
@@ -207,11 +212,6 @@ function probe(wall: Wall, reads: readonly string[], own: string, sh: string, ru
     // What bwrap makes is new and empty. A file system that is mounted outside too can hold files of the user.
     ["/", ...MADE].includes(at) ? outside.has(device) : !given.some((each) => at === each || at.startsWith(`${each}/`)))
   if (other !== undefined) return `${other.at} was seen behind it`
-  for (const ns of NAMESPACES) {
-    const theirs = lines.find((line) => line.startsWith(`ns ${ns} `))?.slice(`ns ${ns} `.length) ?? ""
-    if (!/^\w+:\[\d+\]$/.test(theirs) || theirs === readlinkSync(`/proc/self/ns/${ns}`)) return `the program behind it is not in a namespace of its own (${ns})`
-  }
-  if (!lines.includes("process 1")) return "the program behind it is not the first process there, so others could go on after its end"
   const status = lines.join("\n").replaceAll(/^filter /gm, "")
   return moreFilters(readFileSync("/proc/self/status", "utf8"), status) ? null : "the calls to the keyrings of the kernel are not refused behind it"
 }

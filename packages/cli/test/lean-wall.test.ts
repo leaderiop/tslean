@@ -188,8 +188,8 @@ describe("the wall", () => {
     expect(refusal([folder()])).toBe(`${home} was seen behind it`)
   })
 
-  it.each([["the root", "--unshare-all) set -- \"$@\" \"$a\" --bind '@' /", "/"], ["the temporary folder", "--tmpfs) set -- \"$@\" --bind '@'", "/tmp"]])("is none where %s is a folder from outside, whatever lies in it", (_, change, at) => {
-    instead(`for a; do shift; case "$a" in ${change.replace("@", folder())};; *) set -- "$@" "$a";; esac; done; exec /usr/bin/bwrap "$@"`)
+  it.each([["the root", "--unshare-all) set -- \"$@\" \"$a\" --bind 'FROM' /", "/"], ["the temporary folder", "--tmpfs) set -- \"$@\" --bind 'FROM'", "/tmp"]])("is none where %s is a folder from outside, whatever lies in it", (_, change, at) => {
+    instead(`for a; do shift; case "$a" in ${change.replace("FROM", folder())};; *) set -- "$@" "$a";; esac; done; exec /usr/bin/bwrap "$@"`)
     expect(refusal([folder()])).toBe(`${at} was seen behind it`)
   })
 
