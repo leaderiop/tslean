@@ -13,7 +13,7 @@
  * Deterministic: fixed rows, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { Cause, Effect, Exit, Layer } from "effect"
+import { Effect, Exit, Layer } from "effect"
 import { activate, Database, Audit, type DatabaseService, type AuditService } from "../../fixtures/apps/service-port.ts"
 import type { User } from "../../fixtures/apps/service-port.ts"
 
@@ -49,7 +49,7 @@ const run = (id: string): Promise<Outcome> =>
           onFailure: (cause): Outcome => {
             // Effect 4 wraps typed failures in a Fail reason — extract the
             // E-channel value the Lean model carries as Except.error.
-            const fail = cause.reasons.find((r): r is Cause.Fail<string> => r._tag === "Fail")
+            const fail = cause.reasons.find((r) => r._tag === "Fail")
             return { ok: false, error: fail?.error ?? "<non-fail cause>" }
           },
         }),
@@ -77,12 +77,9 @@ describe("INV-SVC-001 differential: TS fixture through real Effect vs Lean stub 
     expect(result).toEqual({ ok: false, error: "InactiveUser" })
   })
 
-  it("stub satisfies the Lean contract on every row (stubDatabase_spec mirror)", async () => {
+  it("the stub satisfies the Lean contract on every row: it answers the user that was asked for (stubDatabase_spec mirror)", async () => {
     for (const id of ["u1", "u2", "zz"]) {
-      const result = await run(id)
-      if (result._tag === "Right") {
-        expect(result.right.id).toBe(id)
-      }
+      expect((await Effect.runPromise(stubDatabase.findUser(id))).id).toBe(id)
     }
   })
 })
