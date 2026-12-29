@@ -3,7 +3,7 @@ id: T-P6-617
 title: "The list of the TypeScript canary names each module that we import and the candidate does not have"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T11:07Z
 size: S
@@ -51,3 +51,9 @@ The nightly run 52491423285 (663fb05c9) is red in `ts-canary` with "not the know
 - After T-P6-505 nothing imports a name under `typescript/unstable/` and the list names none, so the row holds then without a change.
 - The test stands in `SPAWNING_TESTS`, since the reader of imports lies in a file that can start a process; the check `source-readers` asked for it.
 - **Open:** the next nightly, the gate.
+
+### 2026-12-29T11:09Z · obj-O7-rev-421 · review → done
+- Verdict: done at 2c93a6a3a. The list equals the block that the job `ts-canary` of run 52491423285 printed, line for line; I read it in the log.
+- **The row**, tried by me: red without the `fs` line, for a module too many, for a new import in another package, for an `import()` in a test, and for a list whose lines have another form. Green as it is, 2 of 2. The order is by code unit on both sides.
+- **It is the same set of files:** the type check also takes 35 fixtures that a test imports, which the row does not read. None of them names `typescript/unstable/`. An import there would be seen by the nightly only.
+- Not run by me: the canary itself (run by the author on 4c3852616), the gate. The next nightly is looked at by whoever lands this.
