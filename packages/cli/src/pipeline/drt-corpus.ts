@@ -9,7 +9,7 @@ import type { GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@
 import { literalPools, loadSchema } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, alteredLine, alteredProgram, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 import { translating } from "./defects.ts"
 import { failedTargets } from "./locate.ts"
@@ -229,7 +229,18 @@ function oracleOrFailure(build: LeanRun, root: string, gaveUp: GaveUp): OracleCo
     const shown = [...memory, ...build.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`), ...build.lines]
     return { ...step("build", "fail", `lake build tsl-oracle failed (exit ${build.exit}):\n${shown.join("\n")}`), gaveUp: gaveUp(build) }
   }
+  const altered = alteredOracle(root)
+  if (altered !== null) return { ...step("build", "fail", altered), noResult: true }
   return { command: resolve(root, ".lake/build/bin/tsl-oracle"), args: [], cwd: root }
+}
+
+/** Why the `tsl-oracle` that lies in `root` must not be asked: it is not the program that its build made (T-P6-636). */
+export const alteredOracle = (root: string): string | null => alteredLine(alteredProgram(root, "tsl-oracle"), "the answers of Lean may be those of another program")
+
+/** Why there is no oracle. With `noResult` the run must not go on without one either: what lies there is not what was built. */
+export interface NoOracle {
+  readonly unavailable: string
+  readonly noResult?: true
 }
 
 /** {@link buildOracle} that does not block the event loop (through the adapter's `buildAsync` and `versionAsync` when it
@@ -256,7 +267,7 @@ export const isOracleCommand = (r: OracleCommand | StepOutcome<never>): r is Ora
 /** The corpus oracle for a run that may not have one (T-RUN-03, D-06 Decision 6): the built executable, or why there
  * is none, as the reason every Lean side then carries (`oracle unavailable: <the toolchain problem, or the build's
  * first error>`). Never throws a toolchain problem; the build time is the caller's to record. */
-export function corpusOracle(root: string, options: OracleBuildOptions = {}): OracleCommand | { readonly unavailable: string } {
+export function corpusOracle(root: string, options: OracleBuildOptions = {}): OracleCommand | NoOracle {
   if (!hasLakefile(root)) return { unavailable: `oracle unavailable: ${noRepositoryReason(root)}` }
   let built: OracleCommand | StepOutcome<never>
   try {
@@ -269,7 +280,7 @@ export function corpusOracle(root: string, options: OracleBuildOptions = {}): Or
 
 /** {@link corpusOracle} that does not block the event loop (`analyze`'s way: a signal interrupts it). An interrupted
  * build rejects. */
-export async function corpusOracleAsync(root: string, options: OracleBuildOptions = {}): Promise<OracleCommand | { readonly unavailable: string }> {
+export async function corpusOracleAsync(root: string, options: OracleBuildOptions = {}): Promise<OracleCommand | NoOracle> {
   if (!hasLakefile(root)) return { unavailable: `oracle unavailable: ${noRepositoryReason(root)}` }
   let built: OracleCommand | StepOutcome<never>
   try {
@@ -281,8 +292,8 @@ export async function corpusOracleAsync(root: string, options: OracleBuildOption
   return corpusOracleOf(built)
 }
 
-function corpusOracleOf(built: OracleCommand | StepOutcome<never>): OracleCommand | { readonly unavailable: string } {
+function corpusOracleOf(built: OracleCommand | StepOutcome<never>): OracleCommand | NoOracle {
   if (isOracleCommand(built)) return built
   const lines = built.detail.split("\n").filter((l) => l.trim() !== "")
-  return { unavailable: `oracle unavailable: ${lines.slice(0, 2).join(" - ")}` }
+  return { unavailable: `oracle unavailable: ${lines.slice(0, 2).join(" - ")}`, ...(built.noResult === true ? { noResult: true } : {}) }
 }

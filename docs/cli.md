@@ -107,8 +107,10 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   damage and stray changes. It does not find a change by somebody, or by a program, that
   writes the hash beside the file as well.** It also does not find what was built from a
   wrong file and stayed, once somebody put only that one file right: so remove the whole
-  folder that the message names. Only `verify` compares: `drt` and `analyze` believe the
-  compiled program that they ask, `.lake/build/bin/tsl-oracle`. Whoever can write in `.lake/build` of the
+  folder that the message names. `drt` and `analyze` ask a compiled
+  program, `tsl-oracle`, what Lean answers. They compare it in the same way, with the files
+  that it was linked from, and with the same limits. Where one differs, `drt` ends with 2 and `analyze` with 5;
+  nothing is compared and no report is written. A program that you name with `--oracle` is yours, and is not looked at. Whoever can write in `.lake/build` of the
   repository can so change what `verify` says. If you doubt what is there, remove
   that folder: the next run builds everything from the sources.
 - Where the wall cannot be made, `verify` says why and builds nothing. This is so
@@ -163,7 +165,8 @@ memory, no answer of the run counts: the command prints `error: no result: the
 TypeScript process was ended from outside, or ran out of memory; run it again` on
 standard error and exits **5**. It writes no TSIR and no report, and it says nothing
 about your project. A Ctrl-C reaches `ts-lean` too, which then ends with the signal's
-own status.
+own status. `analyze` also ends so when the Lean program that it would ask is not the one
+that its build made; the line then names the folder to remove.
 
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 

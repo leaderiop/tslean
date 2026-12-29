@@ -8,7 +8,7 @@ import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
 import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, leftEnded, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
-import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
+import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
 import { outsideScopeLines } from "../lean-comparison.ts"
 import { DEFECT_EXIT, DEFECT_HELP, defectsMet, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
@@ -233,7 +233,7 @@ Exit codes:
      that is none, or there is only what the front end refused; 0 when the modules run export nothing at all
   2  usage error, a --jobs shard that broke off, a program that reads local time outside UTC with no --zone,
      a --zone for a program that reads none, unreadable TSIR or --pin, a --pin of other run parameters,
-     or the oracle does not build (or timed out)
+     or the oracle does not build (or timed out), or is not what its build made
 ${DEFECT_HELP}; nothing is compared
 
 A function that Node itself cannot stop (docs/cli.md) is reported like one that
@@ -344,6 +344,11 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
       oracle = built.command
     } else {
       oracle = join(root, ".lake/build/bin/tsl-oracle")
+      const altered = alteredOracle(root)
+      if (altered !== null) {
+        console.error(`drt: ${altered}`)
+        return 2
+      }
       if (args.shard === null) console.log("drt: --no-build: .lake/build/bin/tsl-oracle is taken as it was last built; if the Lean text changed since, this run compares the older one")
     }
   }

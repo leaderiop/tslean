@@ -11,7 +11,7 @@ import { failureOf, translating } from "./defects.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import { gaveUpIn } from "./locate.ts"
 import { boundedToolchain, buildOracle, buildOracleAsync, isOracleCommand, noRepositoryReason, toolchainProblem } from "./drt-corpus.ts"
-import type { GaveUp, OracleBuildOptions } from "./drt-corpus.ts"
+import type { GaveUp, NoOracle, OracleBuildOptions } from "./drt-corpus.ts"
 import { PROJECT_LEAN_ROOT } from "./layout.ts"
 import type { StepOutcome } from "./steps.ts"
 
@@ -72,7 +72,7 @@ function prepareProgramOracle(program: OracleProgram, dir: string, without: Read
 
 /** The builds of a program's oracle, each without what Lean gave up on in the one before (T-P6-448): `build` runs one. It ends, for
  * every further build leaves out a declaration more. */
-function* oracleBuilds(program: OracleProgram, dir: string): Generator<GaveUp, OracleCommand | { readonly unavailable: string }, OracleCommand | StepOutcome<never>> {
+function* oracleBuilds(program: OracleProgram, dir: string): Generator<GaveUp, OracleCommand | NoOracle, OracleCommand | StepOutcome<never>> {
   const without = new Map<string, string>()
   for (;;) {
     const prepared = prepareProgramOracle(program, dir, without)
@@ -80,7 +80,7 @@ function* oracleBuilds(program: OracleProgram, dir: string): Generator<GaveUp, O
     const built = yield prepared.gaveUp
     if (isOracleCommand(built)) return built
     const more = [...(built.gaveUp ?? [])].filter(([id]) => !without.has(id))
-    if (more.length === 0) return unavailableBecause(built.detail.split("\n"))
+    if (more.length === 0) return { ...unavailableBecause(built.detail.split("\n")), ...(built.noResult === true ? { noResult: true } : {}) }
     for (const [id, said] of more) without.set(id, said)
   }
 }
@@ -91,7 +91,7 @@ function* oracleBuilds(program: OracleProgram, dir: string): Generator<GaveUp, O
  * translator refuses, a workspace that is not a generated one, a toolchain that is missing or the wrong version, a Lean
  * build that fails, with its first error). A failing build is data, never a throw; only an error that is none of
  * these (a bug in the adapter) propagates. `dir` is the caller's: it is not removed here. */
-export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, dir: string): OracleCommand | { readonly unavailable: string } {
+export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, dir: string): OracleCommand | NoOracle {
   const builds = oracleBuilds(program, dir)
   let next = builds.next()
   while (next.done !== true) next = builds.next(buildOracle(tc, dir, next.value))
@@ -100,7 +100,7 @@ export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, di
 
 /** {@link buildProgramOracle} that does not block the event loop (`analyze`'s way: a signal interrupts it, and
  * `signal` stops the build). An interrupted build rejects. */
-export async function buildProgramOracleAsync(tc: LeanToolchain, program: OracleProgram, dir: string, options: { readonly signal?: AbortSignal } = {}): Promise<OracleCommand | { readonly unavailable: string }> {
+export async function buildProgramOracleAsync(tc: LeanToolchain, program: OracleProgram, dir: string, options: { readonly signal?: AbortSignal } = {}): Promise<OracleCommand | NoOracle> {
   const builds = oracleBuilds(program, dir)
   let next = builds.next()
   while (next.done !== true) next = builds.next(await buildOracleAsync(tc, dir, options, next.value))
@@ -111,7 +111,7 @@ export async function buildProgramOracleAsync(tc: LeanToolchain, program: Oracle
  * (`options.timeoutSeconds`, else `--oracle-build-timeout` / the environment / the default of `drt-corpus.ts`): a missing
  * or mismatched toolchain, a build that outlived the bound (`oracle build timed out after <N>s`, the lake it started
  * killed), or any error the build raises, is the reason there is no oracle, never a throw (the analyze run goes on). */
-export function processProgramOracle(program: OracleProgram, dir: string, options: OracleBuildOptions = {}): OracleCommand | { readonly unavailable: string } {
+export function processProgramOracle(program: OracleProgram, dir: string, options: OracleBuildOptions = {}): OracleCommand | NoOracle {
   try {
     return buildProgramOracle(boundedToolchain(options.timeoutSeconds), program, dir)
   } catch (error) {
@@ -121,7 +121,7 @@ export function processProgramOracle(program: OracleProgram, dir: string, option
 
 /** {@link processProgramOracle} that does not block the event loop: what `analyze` runs, so SIGINT and SIGTERM are
  * handled while `lake` runs. Rejects only when `options.signal` aborted the build. */
-export async function processProgramOracleAsync(program: OracleProgram, dir: string, options: OracleBuildOptions = {}): Promise<OracleCommand | { readonly unavailable: string }> {
+export async function processProgramOracleAsync(program: OracleProgram, dir: string, options: OracleBuildOptions = {}): Promise<OracleCommand | NoOracle> {
   try {
     return await buildProgramOracleAsync(boundedToolchain(options.timeoutSeconds), program, dir, options.signal === undefined ? {} : { signal: options.signal })
   } catch (error) {

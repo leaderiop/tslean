@@ -699,9 +699,10 @@ the step. The failure names the build folder to remove, the whole of it: what wa
 from such a file fits its own trace. `verify` removes nothing itself. This finds damage and stray changes. It does not find a change by
 somebody who writes the trace as well, or who makes another file with the same hash.
 Nor does it find what was built from a wrong file and stayed, once only that one file is
-right again: Lake builds nothing anew then, and every file fits its trace. Only `verify` compares:
-`drt` and `analyze` believe the program `tsl-oracle` that lies in the build folder.
-It takes about one second of processor time for the corpus, and half a second for a project.
+right again: Lake builds nothing anew then, and every file fits its trace. `scripts/check-lean-axioms.mjs`
+makes the same comparison. `drt` and `analyze` make it for the program `tsl-oracle`, its object files, the C of
+these and the compiled files of their modules, before they ask it, also with `--no-build` (T-P6-636): with a difference `drt` ends with 2, and `analyze`
+has no result (exit 5). It takes about one second of processor time for the corpus, and half a second for a project.
 
 Building a library runs its code. The wall of §1.2 keeps that code from everything
 else that `verify` reads and writes, and says what stays open. The audit also looks

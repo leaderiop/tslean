@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, LEAST_VALUE_CHARS, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirLines, translatorFailureLines, type ReplayedInLean } from "../lean-comparison.ts"
+import type { NoOracle } from "../pipeline/drt-corpus.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { DEFECT_HELP, NO_RESULT_HELP, NoResult, failingOnDefects, failureOf, sayFailure } from "../pipeline/defects.ts"
 import type { TranslatorFailure } from "../pipeline/defects.ts"
@@ -159,7 +160,8 @@ Exit codes:
   2  usage error (including a bad --lean-replay value), or project refused (ill-typed: TSL-E001; strict missing:
      TSL-E002), with the located diagnostics; nothing written
 ${DEFECT_HELP}
-${NO_RESULT_HELP}
+${NO_RESULT_HELP}. The same where
+     the Lean program to ask is not the one that its build made
   137  (1 on Windows) before Node 22.15 and on Windows only: report written and complete, but a replayed function
      goes on that Node cannot stop, so the process ended itself; stderr says so, with the exit code it would have had
 
@@ -992,10 +994,19 @@ async function analyzeRun(
     return [...new Set([real, dir])].sort((a, b) => b.length - a.length).reduce((text, d) => text.split(d).join("<workspace>"), reason)
   }
   const buildOptions = { timeoutSeconds, signal: guard.signal }
-  const programOracle = async (modules: readonly TsirModule[], prefix: string): Promise<OracleCommand | { readonly unavailable: string }> => {
+  const programOracle = async (modules: readonly TsirModule[], prefix: string): Promise<OracleCommand | NoOracle> => {
     const dir = workspace(prefix)
     const built = await processProgramOracleAsync({ modules, repository }, dir, buildOptions)
-    return "unavailable" in built ? { unavailable: redactWorkspace(built.unavailable, dir) } : built
+    return "unavailable" in built ? { ...built, unavailable: redactWorkspace(built.unavailable, dir) } : built
+  }
+  // A program that its build did not make is not asked, and the run does not go on without one: it has no result (T-P6-636).
+  let noResult: string | undefined
+  const asBuilt = (built: OracleCommand | NoOracle): OracleCommand | NoOracle => {
+    if ("unavailable" in built && built.noResult === true) noResult = built.unavailable
+    return built
+  }
+  const needResult = (): void => {
+    if (noResult !== undefined) throw new NoResult(noResult)
   }
   const env: ReplayTargetOptions = {
     timeoutMs: REPLAY_CALL_TIMEOUT_MS,
@@ -1008,14 +1019,14 @@ async function analyzeRun(
       if (found === undefined) readFromTsir.add(`${request.module.path} ${request.fn.name}`)
       return found
     },
-    oracle: (scope) => {
+    oracle: async (scope) => {
       if (args.oracle !== undefined) {
         // A path that does not exist is reported up front the way a spawn failure is (a skip with its cause, not a Lean crash).
         if (!isFile(resolve(args.oracle))) return { unavailable: `oracle unavailable: ${ORACLE_START_FAILURE}${args.oracle}: no such file` }
         return oracleCommandOf(args.oracle, repoRoot)
       }
-      if (scope === "bench") return timedBuild("bench", () => programOracle(benchModule === undefined ? [] : [benchModule], "tslean-bench-"))
-      return timedBuild("program", () => (corpusMode ? corpusOracleAsync(repository, buildOptions) : programOracle(program.modules, "tslean-analyze-")))
+      if (scope === "bench") return asBuilt(await timedBuild("bench", () => programOracle(benchModule === undefined ? [] : [benchModule], "tslean-bench-")))
+      return asBuilt(await timedBuild("program", () => (corpusMode ? corpusOracleAsync(repository, buildOptions) : programOracle(program.modules, "tslean-analyze-"))))
     },
   }
   // One replay target for the whole run (the module loop and the bench): its
@@ -1033,6 +1044,7 @@ async function analyzeRun(
         continue
       }
       const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding, args.valueLimit)
+      needResult()
       analyzedModules.push(mod)
       pushAll(allRows, analyzed.rows)
       pushAll(perFunction, analyzed.functions)
@@ -1106,6 +1118,7 @@ async function analyzeRun(
         // TSL-E5 soft target: median < 1000 ms.
         target: "median < 1000 ms (soft)",
       }
+      needResult()
     }
   } finally {
     target.close()

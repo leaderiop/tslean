@@ -37,10 +37,11 @@
  * `packages/cli/src/lean/audit.ts`, which returns typed findings (`ts-lean
  * verify` reads them in process); this prints them, one per line on stderr, in
  * the order the audit reports them, and the success line on stdout. Exit 0
- * clean, 1 findings or an audit that did not complete, 2 usage. */
+ * clean, 1 findings, a compiled file that its build did not make, or an audit
+ * that did not complete, 2 usage. */
 
 import { LeanToolchainError, LeanToolchainMissing, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { auditLibrary, formatAuditFinding, withCompiledJudge } from "../packages/cli/src/lean/judge.ts"
+import { alteredLine, alteredModules, auditLibrary, formatAuditFinding, withCompiledJudge } from "../packages/cli/src/lean/judge.ts"
 
 const fail = (message) => {
   console.error(`check-lean-axioms: ${message}`)
@@ -56,7 +57,10 @@ if (library === undefined || !/^[A-Z][A-Za-z0-9_.]*$/.test(library)) {
 try {
   const audit = auditLibrary(await withCompiledJudge(processToolchain(resolveLake()), process.cwd()), process.cwd(), library)
   for (const finding of audit.findings) fail(formatAuditFinding(finding))
-  if (audit.clean) {
+  // What Lean loaded is what the builds made: Lake believes whatever lies there (T-P6-615, T-P6-636). Looked at after Lean has read it.
+  const altered = alteredLine(alteredModules(process.cwd(), audit.summary?.moduleNames ?? []), "what was audited may not be what the source says")
+  if (altered !== null) fail(altered)
+  if (audit.clean && altered === null) {
     const s = audit.summary
     console.log(
       `check-lean-axioms: ${library}: ${audit.sourceFiles} source files; ${s.declarations} declarations in ${s.modules} modules outside the toolchain, ` +

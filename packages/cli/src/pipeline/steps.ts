@@ -44,6 +44,8 @@ export interface StepOutcome<T> {
   readonly value: T | null
   /** Of a failed build: what Lean gave up on, by TSIR id, with its message (T-P6-448). The steps go on without it. */
   readonly gaveUp?: ReadonlyMap<string, string>
+  /** Of a build whose files are not what it made (T-P6-636): the command that needs them has no result. */
+  readonly noResult?: true
   /** Of a failed step whose every failure belongs to a name. */
   readonly only?: Only
 }

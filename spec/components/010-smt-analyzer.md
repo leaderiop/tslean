@@ -363,6 +363,11 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   generated oracle workspaces, as at a normal end), write no report and end the
   process with that signal. SIGKILL cannot be handled and leaves the
   `tslean-*` directories.
+- **The oracle is what its build made.** Before it is asked, `tsl-oracle` and what
+  it was linked from are held against the traces of their builds (EL-COMP-013 §3). With a difference the
+  run has no result: exit 5, the folder to remove is named, and no report is
+  written. It is not one of the unavailable oracles, whose runs go on. The
+  executable of `--oracle` is not looked at.
 - **The root.** The repository that provides `TsLean` and `tsl-oracle` is
   `--root`, by default the one that the program itself belongs to, and never
   one found around the working directory (EL-COMP-013 §1.2). A root with no `lakefile.toml` is not an error of the
