@@ -22,6 +22,7 @@ touches:
   - "packages/cli/test/drt-blind-spots.test.ts"
   - "packages/cli/test/drt-class-member-kinds.test.ts"
   - "packages/cli/test/drt-nothing-compared.test.ts"
+  - "packages/cli/test/drt.test.ts"
   - "packages/cli/test/effect-gate-corpus.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
   - "packages/drt/src/as-called.ts"
@@ -35,8 +36,10 @@ touches:
   - "packages/drt/test/handed.test.ts"
   - "packages/drt/test/run.test.ts"
   - "packages/translate/src/oracle.ts"
+  - "packages/translate/test/no-codec-agreement.test.ts"
   - "packages/translate/test/oracle-class-members.test.ts"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/unknown-codec.test.ts"
   - "packages/tsir/src/value.ts"
   - "spec/behaviors/006-p4-drt.md"
   - "spec/behaviors/007-p5-library-adapters.md"
@@ -92,3 +95,6 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 ### 2026-12-29T16:59Z · obj-O6 · plan amendment (PROTOCOL §6.3, M2)
 - `touches` += `.reports/tsl/drt/mutation.json`: check-step 86 is red on 27f02a7a5, 53 of 717 results are of programs whose module this task changed. No active task holds the report.
 - `touches` += `vitest.config.ts`: the gate `source-readers` asks for `handed.test.ts` in the list of the tests that start processes.
+
+### 2026-12-29T17:21Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/cli/test/drt.test.ts`, `packages/translate/test/no-codec-agreement.test.ts`, `packages/translate/test/unknown-codec.test.ts`: rows of T-VAL-06, T-TRK-55 and T-P6-412 expect that a parameter which is itself a function is refused; this task gives it an entry. Found by ab8aa09ce4c03d8c2.
