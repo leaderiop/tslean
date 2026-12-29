@@ -38,6 +38,7 @@ touches:
   - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
   - "packages/translate/test/recorded/**"
+  - ".plan/mutation-scope.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
