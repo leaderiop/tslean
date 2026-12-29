@@ -15,6 +15,11 @@ touches:
   - "scripts/ci-scope.mjs"
   - "tests/ci-scope.test.ts"
   - "scripts/lib/gate-rules.mjs"
+  - "scripts/plan-checks.mjs"
+  - "scripts/check-gate-readers.mjs"
+  - "tests/gate-readers.test.ts"
+  - "tests/gate-table.test.ts"
+  - ".harness/03-spec-validation/README.md"
   - "vitest.config.ts"
 kpis: []
 adrs: []
@@ -37,6 +42,8 @@ A push to `main` that changes only task files, trackers and the list of objectiv
 3. The plan checks: `check-plan.mjs --check-trackers`, as the sentinel does, and the quick checks and tests that read these files.
 4. The summary says which of the two it was. For a plan run it names the last commit with code and says that this run tells nothing about it: that commit can be red, or still running.
 5. No step and no test is dropped for code. No run in progress is cancelled.
+6. One command runs the plan checks, `node scripts/plan-checks.mjs`. GitHub and the gate call it, and the coordinator puts it into the sentinel. The tests in it are those that read task files; `check-gate-readers.mjs` is red when the records show one more.
+7. **T-P6-502 and T-P6-505 are not set to `done` before this is on `main` and in the sentinel** (coordinator). `tests/lean-canary.test.ts` is red then, and today neither the gate nor the sentinel runs it for a change of tasks.
 
 ## Acceptance criteria
 - [ ] Rows for each kind of push, on real git histories: plan only, code in an earlier commit of the range, code that a later commit takes back, a merge, a file of `.plan/` that is not on the list
