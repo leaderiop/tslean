@@ -1,1 +1,11 @@
 packages: ["packages/*"]
+
+# Exact versions that close a security notice (T-P6-591). They stand here and not in package.json: the text of the root
+# package.json is part of the name of every recording in packages/translate/test/recorded, so an edit there renames them all.
+overrides:
+  # The runner of the tests, and its peer.
+  vitest: 5.0.3
+  vite: 8.3.7
+  # Stryker 10.3.0, the last one, still asks for ~10.2.4, and its typed-rest-client for exactly qs 6.15.1.
+  "@stryker-mutator/core>minimatch": 11.0.10
+  "typed-rest-client>qs": 6.16.1
