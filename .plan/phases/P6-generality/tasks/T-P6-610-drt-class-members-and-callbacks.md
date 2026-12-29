@@ -132,6 +132,12 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ### 2026-12-29T16:59Z · obj-O6 · plan amendment (PROTOCOL §6.3, M2)
 - `touches` += `.reports/tsl/drt/mutation.json`: check-step 86 is red on 27f02a7a5, 53 of 717 results are of programs whose module this task changed. No active task holds the report.
+
+### 2026-12-29T17:07Z · obj-O6 · note (done stays; PROTOCOL M3)
+- Check-step 86 was red on 27f02a7a5. The branch is rebased onto `main` (d01c70d34 and this task's amendment; of `packages lean spec scripts` only `spec/CHANGES.md` differs from 27f02a7a5), and the 53 results whose program changed were run again there.
+- `node scripts/drt-mutation.mjs --jobs 3 --scope program`: exit 0. "717 mutants: 672 killed (14 by the nightly profile), 0 survived, 0 not compared, 38 equivalent, 5 outside only, 2 unreachable, 0 stillborn, 0 errors; kill rate 93.72 %". `--check-fresh --scope program`: exit 0.
+- Against the report before: the same 717 ids, and no result has another status. One kill came from the nightly profile and now comes from the short one (`iterative-json-depth-guard.ts#exceedsJsonDepth:const+1:3`, case 79), so 15 became 14. In `field-path-project.ts#projectRec` some kills come at another case (1473 before, 2038 now). The 664 results that are older than a shared input are not repeated; the task owes no run for them (M1).
+
 - `touches` += `vitest.config.ts`: the gate `source-readers` asks for `handed.test.ts` in the list of the tests that start processes.
 
 ### 2026-12-29T17:21Z · obj-O6 · plan amendment (PROTOCOL §6.3)

@@ -4,6 +4,7 @@
   "olderThanShared": {
     "results": 664,
     "changed": [
+      "lakefile.toml",
       "lean/TsLean.lean",
       "lean/TsLean/Array.lean",
       "lean/TsLean/Backward.lean",
@@ -18,6 +19,7 @@
       "packages/cli/src/corpus.ts",
       "packages/cli/src/lean-comparison.ts",
       "packages/cli/src/lean/adapter.ts",
+      "packages/cli/src/lean/answers.ts",
       "packages/cli/src/lean/audit.ts",
       "packages/cli/src/lean/compiled.ts",
       "packages/cli/src/lean/diagnostics.ts",
@@ -50,11 +52,13 @@
       "packages/cli/src/pipeline/steps.ts",
       "packages/cli/test/support/drt-post-state-program.ts",
       "packages/drt/src/arbitrary.ts",
+      "packages/drt/src/as-called.ts",
       "packages/drt/src/compare.ts",
       "packages/drt/src/compile-cache.ts",
       "packages/drt/src/effect-gate.ts",
       "packages/drt/src/effect.ts",
       "packages/drt/src/given-time.ts",
+      "packages/drt/src/handed.ts",
       "packages/drt/src/helper-watch.ts",
       "packages/drt/src/index.ts",
       "packages/drt/src/left-threads.ts",
@@ -72,6 +76,7 @@
       "packages/tsir/src/builtins/external-operands.ts",
       "packages/tsir/src/builtins/flow-facts.ts",
       "packages/tsir/src/builtins/forms.ts",
+      "packages/tsir/src/builtins/held.ts",
       "packages/tsir/src/builtins/index.ts",
       "packages/tsir/src/builtins/throws.ts",
       "packages/tsir/src/canonical.ts",
@@ -157,29 +162,9 @@
       "apps/field-path-project.ts#groupByHead:const-1:1",
       "apps/field-path-project.ts#groupByHead:if-negate:1",
       "apps/field-path-project.ts#isPlainObject:str-eq-negate:0",
-      "apps/field-path-project.ts#isPlainObject:drop-left-and:0",
-      "apps/field-path-project.ts#isPlainObject:drop-right-and:0",
-      "apps/field-path-project.ts#isPlainObject:drop-left-and:1",
-      "apps/field-path-project.ts#isPlainObject:drop-right-and:1",
       "apps/field-path-project.ts#projectRec:if-negate:0",
       "apps/field-path-project.ts#projectRec:if-negate:1",
-      "apps/field-path-project.ts#projectRec:drop-left-and:0",
-      "apps/field-path-project.ts#projectRec:drop-right-and:0",
-      "apps/field-path-project.ts#projectRec:drop-left-and:1",
-      "apps/field-path-project.ts#projectRec:drop-right-and:1",
-      "apps/field-path-project.ts#projectRec:eq-negate:0",
-      "apps/field-path-project.ts#projectRec:const+1:0",
-      "apps/field-path-project.ts#projectRec:const-1:0",
-      "apps/field-path-project.ts#projectRec:const+1:1",
-      "apps/field-path-project.ts#projectRec:const-1:1",
       "apps/field-path-project.ts#projectRec:if-negate:2",
-      "apps/field-path-project.ts#projectRec:if-negate:3",
-      "apps/field-path-project.ts#projectRec:eq-negate:1",
-      "apps/field-path-project.ts#projectRec:const+1:2",
-      "apps/field-path-project.ts#projectRec:const-1:2",
-      "apps/field-path-project.ts#projectRec:const+1:3",
-      "apps/field-path-project.ts#projectRec:const-1:3",
-      "apps/field-path-project.ts#projectRec:if-negate:4",
       "apps/field-path-project.ts#projectRec:eq-negate:2",
       "apps/field-path-project.ts#projectRec:const+1:4",
       "apps/field-path-project.ts#projectRec:const-1:4",
@@ -191,20 +176,14 @@
       "apps/field-path-project.ts#projectRec:if-negate:7",
       "apps/field-path-project.ts#projectRec:if-negate:8",
       "apps/field-path-project.ts#projectRec:drop-left-and:2",
-      "apps/field-path-project.ts#projectRec:drop-right-and:2",
       "apps/field-path-project.ts#projectRec:drop-left-and:3",
       "apps/field-path-project.ts#projectRec:drop-right-and:3",
       "apps/field-path-project.ts#projectRec:if-negate:9",
       "apps/field-path-project.ts#projectRec:if-negate:10",
-      "apps/field-path-project.ts#projectRec:drop-left-and:4",
-      "apps/field-path-project.ts#projectRec:drop-right-and:4",
-      "apps/field-path-project.ts#projectRec:drop-left-and:5",
-      "apps/field-path-project.ts#projectRec:drop-right-and:5",
       "apps/field-path-project.ts#projectRec:if-negate:11",
       "apps/field-path-project.ts#projectRec:if-negate:12",
       "apps/field-path-project.ts#projectRec:if-negate:13",
       "apps/field-path-project.ts#projectRec:if-negate:14",
-      "apps/field-path-project.ts#projectRec:if-negate:15",
       "apps/field-path-project.ts#projectRec:eq-negate:3",
       "apps/field-path-project.ts#projectRec:const+1:6",
       "apps/field-path-project.ts#projectRec:const-1:6",
@@ -213,14 +192,12 @@
       "apps/field-path-shape.ts#samePath:eq-negate:0",
       "apps/field-path-shape.ts#samePath:if-negate:0",
       "apps/field-path-shape.ts#samePath:str-eq-negate:0",
-      "apps/field-path-shape.ts#isStrictPrefix:rel-flip:lt->le:0",
       "apps/field-path-shape.ts#isStrictPrefix:rel-swap:lt->gt:0",
       "apps/field-path-shape.ts#isStrictPrefix:if-negate:0",
       "apps/field-path-shape.ts#isStrictPrefix:str-eq-negate:0",
       "apps/field-path-shape.ts#compareShapes:if-negate:0",
       "apps/field-path-shape.ts#compareShapes:eq-negate:0",
       "apps/field-path-shape.ts#compareShapes:if-negate:1",
-      "apps/field-path-shape.ts#compareShapes:rel-flip:lt->le:0",
       "apps/field-path-shape.ts#compareShapes:rel-swap:lt->gt:0",
       "apps/field-path-shape.ts#compareShapes:if-negate:2",
       "apps/field-path-shape.ts#compareShapes:if-negate:3",
@@ -253,13 +230,10 @@
       "apps/iterative-json-depth-guard.ts#isPlainObject:drop-left-and:0",
       "apps/iterative-json-depth-guard.ts#isPlainObject:drop-right-and:0",
       "apps/iterative-json-depth-guard.ts#isPlainObject:drop-left-and:1",
-      "apps/iterative-json-depth-guard.ts#isPlainObject:drop-right-and:1",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const+1:0",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const-1:0",
-      "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:rel-flip:gt->ge:0",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:rel-swap:gt->lt:0",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const+1:1",
-      "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const-1:1",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:if-negate:0",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:if-negate:1",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:rel-flip:gt->ge:1",
@@ -269,7 +243,6 @@
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const+1:2",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const-1:2",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:if-negate:4",
-      "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const+1:3",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const-1:3",
       "apps/iterative-role-names.ts#flattenPermissions:rel-flip:gt->ge:0",
       "apps/iterative-role-names.ts#flattenPermissions:rel-swap:gt->lt:0",
@@ -292,25 +265,16 @@
       "apps/json-depth-guard.ts#exceedsJsonDepthRec:drop-left-and:0",
       "apps/json-depth-guard.ts#exceedsJsonDepthRec:drop-right-and:0",
       "apps/json-depth-guard.ts#exceedsJsonDepthRec:drop-left-and:1",
-      "apps/json-depth-guard.ts#exceedsJsonDepthRec:drop-right-and:1",
       "apps/json-depth-guard.ts#exceedsJsonDepthRec:const+1:1",
       "apps/json-depth-guard.ts#exceedsJsonDepthRec:const-1:1",
       "apps/json-depth-guard.ts#exceedsJsonDepth:const+1:0",
       "apps/json-depth-guard.ts#exceedsJsonDepth:const-1:0",
       "apps/json-get-by-path.ts#isPlainObject:str-eq-negate:0",
-      "apps/json-get-by-path.ts#isPlainObject:drop-left-and:0",
-      "apps/json-get-by-path.ts#isPlainObject:drop-right-and:0",
-      "apps/json-get-by-path.ts#isPlainObject:drop-left-and:1",
-      "apps/json-get-by-path.ts#isPlainObject:drop-right-and:1",
       "apps/json-get-by-path.ts#getByPathAt:rel-flip:ge->gt:0",
       "apps/json-get-by-path.ts#getByPathAt:rel-swap:ge->le:0",
       "apps/json-get-by-path.ts#getByPathAt:if-negate:0",
       "apps/json-get-by-path.ts#getByPathAt:if-negate:1",
       "apps/json-get-by-path.ts#getByPathAt:if-negate:2",
-      "apps/json-get-by-path.ts#getByPathAt:drop-left-and:0",
-      "apps/json-get-by-path.ts#getByPathAt:drop-right-and:0",
-      "apps/json-get-by-path.ts#getByPathAt:drop-left-and:1",
-      "apps/json-get-by-path.ts#getByPathAt:drop-right-and:1",
       "apps/json-get-by-path.ts#getByPathAt:if-negate:3",
       "apps/json-get-by-path.ts#getByPathAt:const+1:0",
       "apps/json-get-by-path.ts#getByPathAt:const-1:0",
@@ -323,7 +287,6 @@
       "apps/json-keys.ts#labelledScores:const-1:0",
       "apps/json-parse.ts#entryCount:if-negate:0",
       "apps/json-parse.ts#entryCount:drop-left-and:0",
-      "apps/json-parse.ts#entryCount:drop-right-and:0",
       "apps/json-parse.ts#entryCount:const+1:0",
       "apps/json-parse.ts#entryCount:const-1:0",
       "apps/json-parse.ts#entryCount:const+1:1",
@@ -337,8 +300,6 @@
       "apps/json-parse.ts#retryCount:const-1:0",
       "apps/json-parse.ts#retryCount:const+1:1",
       "apps/json-parse.ts#retryCount:const-1:1",
-      "apps/json-parse.ts#scoreOf:const+1:0",
-      "apps/json-parse.ts#scoreOf:const-1:0",
       "apps/json-parse.ts#scoreOf:const+1:1",
       "apps/json-parse.ts#scoreOf:const-1:1",
       "apps/json-parse.ts#settingsLabel:if-negate:0",
@@ -369,13 +330,11 @@
       "apps/label-lattice.ts#compareLabels:drop-right-and:0",
       "apps/label-lattice.ts#compareLabels:if-negate:3",
       "apps/label-lattice.ts#compareLabels:if-negate:4",
-      "apps/label-lattice.ts#joinLabel:rel-flip:ge->gt:0",
       "apps/label-lattice.ts#joinLabel:rel-swap:ge->le:0",
       "apps/label-lattice.ts#joinLabel:if-negate:0",
       "apps/label-lattice.ts#joinLabel:str-eq-negate:0",
       "apps/label-lattice.ts#labelDominates:if-negate:0",
       "apps/label-lattice.ts#labelDominates:str-eq-negate:0",
-      "apps/label-lattice.ts#meetLabel:rel-flip:ge->gt:0",
       "apps/label-lattice.ts#meetLabel:rel-swap:ge->le:0",
       "apps/label-lattice.ts#meetLabel:if-negate:0",
       "apps/label-lattice.ts#meetLabel:str-eq-negate:0",
@@ -408,11 +367,33 @@
       "apps/matcher-refs.ts#referencesTag:if-negate:3",
       "apps/matcher-refs.ts#referencesTag:str-eq-negate:2",
       "apps/matcher-refs.ts#referencesTag:if-negate:4",
+      "apps/matcher-union.ts#fieldMatchField:if-negate:0",
+      "apps/matcher-union.ts#isLeafMatcher:if-negate:0",
+      "apps/matcher-union.ts#isLeafMatcher:if-negate:1",
+      "apps/matcher-union.ts#isLeafMatcher:if-negate:2",
+      "apps/matcher-union.ts#matcherDepth:if-negate:0",
+      "apps/matcher-union.ts#matcherDepth:const+1:0",
+      "apps/matcher-union.ts#matcherDepth:const-1:0",
+      "apps/matcher-union.ts#matcherDepth:if-negate:1",
+      "apps/matcher-union.ts#matcherDepth:const+1:1",
+      "apps/matcher-union.ts#matcherDepth:const-1:1",
+      "apps/matcher-union.ts#matcherDepth:if-negate:2",
+      "apps/matcher-union.ts#matcherDepth:const+1:2",
+      "apps/matcher-union.ts#matcherDepth:const-1:2",
+      "apps/matcher-union.ts#matcherDepth:const+1:3",
+      "apps/matcher-union.ts#matcherDepth:const-1:3",
+      "apps/matcher-union.ts#matcherKind:if-negate:0",
+      "apps/matcher-union.ts#matcherKind:if-negate:1",
+      "apps/matcher-union.ts#matcherKind:if-negate:2",
+      "apps/matcher-union.ts#matcherKind:if-negate:3",
+      "apps/matcher-union.ts#matcherKind:if-negate:4",
+      "apps/matcher-union.ts#matcherKind:if-negate:5",
+      "apps/matcher-union.ts#matcherKind:if-negate:6",
+      "apps/matcher-union.ts#matcherKind:if-negate:7",
       "apps/number-guard-erasure.ts#clampDepth:const+1:0",
       "apps/number-guard-erasure.ts#clampDepth:const-1:0",
       "apps/number-guard-erasure.ts#clampDepth:if-negate:0",
       "apps/number-guard-erasure.ts#isBoundedValue:if-negate:0",
-      "apps/number-guard-erasure.ts#isBoundedValue:drop-left-and:0",
       "apps/number-guard-erasure.ts#isBoundedValue:drop-right-and:0",
       "apps/number-guard-erasure.ts#isBoundedValue:rel-flip:ge->gt:0",
       "apps/number-guard-erasure.ts#isBoundedValue:rel-swap:ge->le:0",
@@ -433,9 +414,23 @@
       "apps/payment-port.ts#checkout:const-1:0",
       "apps/payment-port.ts#checkout:const+1:1",
       "apps/payment-port.ts#checkout:const-1:1",
+      "apps/payment-service.ts#findReceipt:str-eq-negate:0",
+      "apps/payment-service.ts#findReceipt:if-negate:0",
+      "apps/payment-service.ts#processPayment:if-negate:0",
+      "apps/payment-service.ts#processPayment:const+1:0",
+      "apps/payment-service.ts#processPayment:const-1:0",
+      "apps/payment-service.ts#processPayment:const+1:1",
+      "apps/payment-service.ts#processPayment:const-1:1",
+      "apps/payment-service.ts#processPayment:const+1:2",
+      "apps/payment-service.ts#processPayment:const-1:2",
       "apps/permission-provenance.ts#visit:str-eq-negate:0",
       "apps/permission-provenance.ts#visit:if-negate:0",
       "apps/policy-field-options.ts#fieldsKey:if-negate:0",
+      "apps/policy-history-options.ts#fieldsKey:if-negate:0",
+      "apps/policy-relationship-signature.ts#depthKey:if-negate:0",
+      "apps/policy-relationship-signature.ts#fieldsKey:if-negate:0",
+      "apps/policy-relationship-signature.ts#hasCustom:if-negate:0",
+      "apps/policy-relationship-signature.ts#hasSignature:if-negate:0",
       "apps/policy-trees.ts#evalChain:if-negate:0",
       "apps/policy-trees.ts#evalChain:if-negate:1",
       "apps/policy-trees.ts#evalChain:rel-flip:le->lt:0",
@@ -516,9 +511,16 @@
       "apps/rule-policy-mutual.ts#ruleCount:const+1:0",
       "apps/rule-policy-mutual.ts#ruleCount:const-1:0",
       "apps/schema-struct-widening.ts#describeObligation:if-negate:0",
+      "apps/schema-union-widening.ts#isPathRef:str-eq-negate:0",
+      "apps/schema-union-widening.ts#isPathRef:str-eq-negate:1",
+      "apps/schema-union-widening.ts#isPathRef:drop-left-or:0",
+      "apps/schema-union-widening.ts#isPathRef:drop-right-or:0",
+      "apps/schema-union-widening.ts#refText:if-negate:0",
+      "apps/schema-union-widening.ts#refText:if-negate:1",
+      "apps/schema-union-widening.ts#refText:if-negate:2",
+      "apps/schema-union-widening.ts#refText:if-negate:3",
       "apps/security-label.ts#covers:eq-negate:0",
       "apps/security-label.ts#covers:const+1:0",
-      "apps/security-label.ts#covers:const-1:0",
       "apps/security-label.ts#covers:if-negate:0",
       "apps/security-label.ts#compareLabels:rel-flip:ge->gt:0",
       "apps/security-label.ts#compareLabels:rel-swap:ge->le:0",
@@ -564,6 +566,10 @@
       "apps/spec-claims.ts#grantIgnoringRevocation:drop-left-and:0",
       "apps/spec-claims.ts#grantIgnoringRevocation:drop-right-and:0",
       "apps/spec-claims.ts#grantWhenAllowed:if-negate:0",
+      "apps/tagged-data-union.ts#errorCode:if-negate:0",
+      "apps/tagged-data-union.ts#errorCode:if-negate:1",
+      "apps/tagged-data-union.ts#errorCode:if-negate:2",
+      "apps/tagged-data-union.ts#isAllow:str-eq-negate:0",
       "apps/unknown-questions.ts#andOne:const+1:0",
       "apps/unknown-questions.ts#andOne:const-1:0",
       "apps/unknown-questions.ts#isPlainObject:str-eq-negate:0",
@@ -629,10 +635,6 @@
       "apps/unknown-questions.ts#ownsLength:if-negate:0",
       "apps/unknown-questions.ts#ownsLength:drop-left-and:0",
       "apps/unknown-questions.ts#ownsLength:drop-right-and:0",
-      "apps/unknown-questions.ts#plain:drop-left-and:0",
-      "apps/unknown-questions.ts#plain:drop-right-and:0",
-      "apps/unknown-questions.ts#plain:drop-left-and:1",
-      "apps/unknown-questions.ts#plain:drop-right-and:1",
       "apps/unknown-questions.ts#recordOf:if-negate:0",
       "apps/unknown-questions.ts#sameKind:str-eq-negate:0",
       "apps/unknown-questions.ts#someNull:if-negate:0",
@@ -694,7 +696,6 @@
       "apps/workflow-effect-rows.ts#flatMapRow:const-1:0",
       "apps/workflow-effect-rows.ts#genRow:rel-flip:gt->ge:0",
       "apps/workflow-effect-rows.ts#genRow:rel-swap:gt->lt:0",
-      "apps/workflow-effect-rows.ts#genRow:const+1:0",
       "apps/workflow-effect-rows.ts#genRow:const-1:0",
       "apps/workflow-effect-rows.ts#genRow:if-negate:0",
       "apps/workflow-effect-rows.ts#genRow:const+1:1",
@@ -704,11 +705,13 @@
       "apps/workflow-effect-rows.ts#syncRow:const+1:0",
       "apps/workflow-effect-rows.ts#syncRow:const-1:0",
       "model:nat-sub",
+      "model:nat-add",
       "model:nat-neg",
       "model:code-point-sort",
       "model:emod",
       "model:slice-off-by-one",
       "model:includes-strict-nan",
+      "model:nullish-as-or",
       "model:unknown-includes-no-nan",
       "model:unknown-includes-nullish",
       "model:unknown-typeof-null",
@@ -720,6 +723,7 @@
       "model:unknown-is-array-length-obj",
       "model:unknown-is-null-loose",
       "model:unknown-is-null-falsy",
+      "model:unknown-is-undef-loose",
       "model:unknown-get-prop-first",
       "model:unknown-get-prop-missing",
       "model:unknown-get-prop-proto",
@@ -744,6 +748,7 @@
       "model:unknown-has-property-no-proto",
       "model:unknown-has-property-always",
       "model:unknown-includes-nullish-other",
+      "model:find-right-to-left",
       "post-ok-stale:backward.ts#bump:c",
       "post-short:backward.ts#bump",
       "post-long:backward.ts#bump",
@@ -777,24 +782,6 @@
   "selection": [],
   "inputs": {
     "program": {
-      "02e6b9316a361a4c": {
-        "TSIR of apps/workflow-effect-rows.ts": "e082a6f327e43f9b",
-        "declarations of apps/workflow-effect-rows.ts": "55ee326cffcc4768",
-        "fixtures/apps/workflow-effect-rows.ts": "b4d84b69666b5b58",
-        "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean": "f9390a842014bfe9",
-        "lean/TsLeanCorpus/Apps/WorkflowEffectRows/Oracle.lean": "c9ea1e8ef374a5b1",
-        "nightly case count": "4546",
-        "table of apps/workflow-effect-rows.ts": "6664952683476907"
-      },
-      "0452d342f145efd9": {
-        "TSIR of apps/field-path-project.ts": "cbd14cb0453e148f",
-        "declarations of apps/field-path-project.ts": "3d44ad6ce9c3395c",
-        "fixtures/apps/field-path-project.ts": "5f7a3db0e0674517",
-        "lean/TsLeanCorpus/Apps/FieldPathProject.lean": "9b4519169a350ade",
-        "lean/TsLeanCorpus/Apps/FieldPathProject/Oracle.lean": "4d1c6e3bbdd6b985",
-        "nightly case count": "4546",
-        "table of apps/field-path-project.ts": "a67d202842668c71"
-      },
       "089e3bdaf387f6ea": {
         "TSIR of apps/schema-struct-widening.ts": "04cfec3708f198ef",
         "declarations of apps/schema-struct-widening.ts": "8f7699837488e834",
@@ -877,6 +864,15 @@
         "lean/TsLeanCorpus/Apps/LedgerService/Oracle.lean": "a63769df56c93893",
         "table of apps/ledger-service.ts": "bf2dddeecccc1ed7"
       },
+      "277078c04a8a076f": {
+        "TSIR of apps/json-depth-guard.ts": "bc04592605a572a2",
+        "declarations of apps/json-depth-guard.ts": "4739e1700f594f47",
+        "fixtures/apps/json-depth-guard.ts": "fbfba7af2ed65dd4",
+        "lean/TsLeanCorpus/Apps/JsonDepthGuard.lean": "ee8b5f8a7031b355",
+        "lean/TsLeanCorpus/Apps/JsonDepthGuard/Oracle.lean": "b6b93332dfc6c49c",
+        "nightly case count": "4505",
+        "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed"
+      },
       "28589739f6220dc5": {
         "TSIR of apps/void-and-return-record.ts": "6c8929b50358cf29",
         "declarations of apps/void-and-return-record.ts": "525b5970afa99d69",
@@ -950,6 +946,15 @@
         "table of apps/ledger-service.ts": "bf2dddeecccc1ed7",
         "table of apps/payment-port.ts": "ff5d31d5a4bbe12c",
         "table of apps/payment-service.ts": "0c062a84872d63b9"
+      },
+      "3882d8f613973af1": {
+        "TSIR of apps/json-parse.ts": "b80390efb3a1e651",
+        "declarations of apps/json-parse.ts": "092a573ff2d83533",
+        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
+        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
+        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
+        "nightly case count": "4505",
+        "table of apps/json-parse.ts": "8c9ee529b0612aef"
       },
       "3ab4b7e5ba0191f8": {
         "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
@@ -1028,24 +1033,6 @@
         "lean/TsLeanCorpus/Apps/PolicyRelationshipSignature/Oracle.lean": "c509d268b0f93750",
         "table of apps/policy-relationship-signature.ts": "f1eec3b55bf8a27e"
       },
-      "68010132903adbfa": {
-        "TSIR of apps/unknown-questions.ts": "d2115ccd999968f8",
-        "declarations of apps/unknown-questions.ts": "0917eb0f0e50805e",
-        "fixtures/apps/unknown-questions.ts": "f460dcb85e2d733b",
-        "lean/TsLeanCorpus/Apps/UnknownQuestions.lean": "cfa0028c7115ec3c",
-        "lean/TsLeanCorpus/Apps/UnknownQuestions/Oracle.lean": "7f622af92afc0423",
-        "nightly case count": "4546",
-        "table of apps/unknown-questions.ts": "1a60bb2a07e51fb9"
-      },
-      "69974ca4b6857aae": {
-        "TSIR of apps/json-parse.ts": "b80390efb3a1e651",
-        "declarations of apps/json-parse.ts": "092a573ff2d83533",
-        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
-        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
-        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
-        "nightly case count": "4546",
-        "table of apps/json-parse.ts": "8c9ee529b0612aef"
-      },
       "6d1cfc47beecfc9f": {
         "TSIR of apps/json-predicates.ts": "7568ecaa04d99d9b",
         "TSIR of apps/unknown-questions.ts": "d2115ccd999968f8",
@@ -1076,14 +1063,14 @@
         "lean/TsLeanCorpus/Apps/PolicyHistoryOptions/Oracle.lean": "60b0c9bdc4d4b6bf",
         "table of apps/policy-history-options.ts": "428d071f6626f1b2"
       },
-      "6f27231b45759796": {
-        "TSIR of apps/number-guard-erasure.ts": "99ae1acd8787569c",
-        "declarations of apps/number-guard-erasure.ts": "632155f8e6a86858",
-        "fixtures/apps/number-guard-erasure.ts": "0c558ae549b89640",
-        "lean/TsLeanCorpus/Apps/NumberGuardErasure.lean": "bd9ea9953324c95b",
-        "lean/TsLeanCorpus/Apps/NumberGuardErasure/Oracle.lean": "63059be5fabd37cb",
-        "nightly case count": "4546",
-        "table of apps/number-guard-erasure.ts": "3efacdef3711d0e7"
+      "7077c3c858269a84": {
+        "TSIR of apps/label-lattice.ts": "a2097d43943c87f5",
+        "declarations of apps/label-lattice.ts": "8b9269fd84f77bd4",
+        "fixtures/apps/label-lattice.ts": "dc44dbdb067dc8e9",
+        "lean/TsLeanCorpus/Apps/LabelLattice.lean": "e78078ddb1473a60",
+        "lean/TsLeanCorpus/Apps/LabelLattice/Oracle.lean": "a874bafd333478da",
+        "nightly case count": "4505",
+        "table of apps/label-lattice.ts": "364d8b7b36d93a15"
       },
       "74b96bdb5438d76e": {
         "TSIR of apps/iterative-role-names.ts": "a0a4e0b2d0091b29",
@@ -1156,15 +1143,6 @@
         "lean/TsLeanCorpus/Apps/EvaluatorKernels/Oracle.lean": "6580e63c0b1572be",
         "table of apps/evaluator-kernels.ts": "53e71ccbb6a87880"
       },
-      "8e537308149ea44f": {
-        "TSIR of apps/label-lattice.ts": "a2097d43943c87f5",
-        "declarations of apps/label-lattice.ts": "8b9269fd84f77bd4",
-        "fixtures/apps/label-lattice.ts": "dc44dbdb067dc8e9",
-        "lean/TsLeanCorpus/Apps/LabelLattice.lean": "e78078ddb1473a60",
-        "lean/TsLeanCorpus/Apps/LabelLattice/Oracle.lean": "a874bafd333478da",
-        "nightly case count": "4546",
-        "table of apps/label-lattice.ts": "364d8b7b36d93a15"
-      },
       "91368c4cf51c3b63": {
         "TSIR of apps/permission-provenance.ts": "dd1a2e8580fd3ed8",
         "declarations of apps/permission-provenance.ts": "b31d5ff97ffce8de",
@@ -1181,14 +1159,23 @@
         "lean/TsLeanCorpus/Apps/TaggedDataUnion/Oracle.lean": "0ad3a27f897183b5",
         "table of apps/tagged-data-union.ts": "4dff6803c5770f2e"
       },
-      "998b7fd79a01d112": {
-        "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
-        "declarations of apps/field-path-shape.ts": "33ae910860c099d0",
-        "fixtures/apps/field-path-shape.ts": "ab7b22a032bc5dc9",
-        "lean/TsLeanCorpus/Apps/FieldPathShape.lean": "f3c40f47d871c548",
-        "lean/TsLeanCorpus/Apps/FieldPathShape/Oracle.lean": "c375f550fd05d8c7",
-        "nightly case count": "4546",
-        "table of apps/field-path-shape.ts": "b05c394fb4c2ed3b"
+      "97bfd6c68abaa8c8": {
+        "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
+        "declarations of apps/json-get-by-path.ts": "517001b4f60ee331",
+        "fixtures/apps/json-get-by-path.ts": "ee6511868006784a",
+        "lean/TsLeanCorpus/Apps/JsonGetByPath.lean": "aae1486fdc96bf82",
+        "lean/TsLeanCorpus/Apps/JsonGetByPath/Oracle.lean": "7e986f57d80c2917",
+        "nightly case count": "4505",
+        "table of apps/json-get-by-path.ts": "8055a4a6d6f9d391"
+      },
+      "98ae5f880230a1d1": {
+        "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
+        "declarations of apps/iterative-json-depth-guard.ts": "438887f390f6e6ab",
+        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "391900d6323fdf2b",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6a0b8c4cbb2986fa",
+        "nightly case count": "4505",
+        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427"
       },
       "9a4abe88fe15e4f3": {
         "TSIR of apps/rule-policy-mutual.ts": "15858e79364d2971",
@@ -1270,6 +1257,15 @@
         "lean/TsLeanCorpus/Apps/PolicyTrees/Oracle.lean": "1cd1ac8aa6718a5d",
         "table of apps/policy-trees.ts": "9471a1fc582db3f4"
       },
+      "b2809696c0647ef5": {
+        "TSIR of apps/field-path-project.ts": "cbd14cb0453e148f",
+        "declarations of apps/field-path-project.ts": "3d44ad6ce9c3395c",
+        "fixtures/apps/field-path-project.ts": "5f7a3db0e0674517",
+        "lean/TsLeanCorpus/Apps/FieldPathProject.lean": "9b4519169a350ade",
+        "lean/TsLeanCorpus/Apps/FieldPathProject/Oracle.lean": "4d1c6e3bbdd6b985",
+        "nightly case count": "4505",
+        "table of apps/field-path-project.ts": "a67d202842668c71"
+      },
       "b7526a9a3fc5b5fb": {
         "TSIR of apps/decisions-fail-closed.ts": "7abf603126080d4b",
         "declarations of apps/decisions-fail-closed.ts": "5cc0bc1549d30322",
@@ -1285,6 +1281,15 @@
         "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
         "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
         "table of apps/json-parse.ts": "8c9ee529b0612aef"
+      },
+      "b85c0980023cfe36": {
+        "TSIR of apps/workflow-effect-rows.ts": "e082a6f327e43f9b",
+        "declarations of apps/workflow-effect-rows.ts": "55ee326cffcc4768",
+        "fixtures/apps/workflow-effect-rows.ts": "b4d84b69666b5b58",
+        "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean": "f9390a842014bfe9",
+        "lean/TsLeanCorpus/Apps/WorkflowEffectRows/Oracle.lean": "c9ea1e8ef374a5b1",
+        "nightly case count": "4505",
+        "table of apps/workflow-effect-rows.ts": "6664952683476907"
       },
       "b99660ab9d669df0": {
         "TSIR of apps/visible-fields.ts": "4d15712ae25cbdfd",
@@ -1308,23 +1313,14 @@
         "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed",
         "table of apps/unknown-questions.ts": "1a60bb2a07e51fb9"
       },
-      "cbb7f73d797bf5c0": {
-        "TSIR of apps/security-label.ts": "b06546b0da3ea1e8",
-        "declarations of apps/security-label.ts": "7d17e72cc022eb42",
-        "fixtures/apps/security-label.ts": "af1d7ea4238103e8",
-        "lean/TsLeanCorpus/Apps/SecurityLabel.lean": "164f0e18b67a088a",
-        "lean/TsLeanCorpus/Apps/SecurityLabel/Oracle.lean": "b1c9abed345fb29c",
-        "nightly case count": "4546",
-        "table of apps/security-label.ts": "6a2e00a6bafad41f"
-      },
-      "cfca4c9f63795e68": {
-        "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
-        "declarations of apps/iterative-json-depth-guard.ts": "438887f390f6e6ab",
-        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "391900d6323fdf2b",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6a0b8c4cbb2986fa",
-        "nightly case count": "4546",
-        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427"
+      "d19fab6a954a7bd9": {
+        "TSIR of apps/number-guard-erasure.ts": "99ae1acd8787569c",
+        "declarations of apps/number-guard-erasure.ts": "632155f8e6a86858",
+        "fixtures/apps/number-guard-erasure.ts": "0c558ae549b89640",
+        "lean/TsLeanCorpus/Apps/NumberGuardErasure.lean": "bd9ea9953324c95b",
+        "lean/TsLeanCorpus/Apps/NumberGuardErasure/Oracle.lean": "63059be5fabd37cb",
+        "nightly case count": "4505",
+        "table of apps/number-guard-erasure.ts": "3efacdef3711d0e7"
       },
       "d869f63ba8698b3e": {
         "TSIR of apps/policy-field-options.ts": "f831a19098f3f5a5",
@@ -1398,14 +1394,23 @@
         "table of apps/volume-quote.ts": "62babcfa8b596170",
         "table of apps/workflow-effect-rows.ts": "6664952683476907"
       },
-      "ecfd424c12cc6fe7": {
-        "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
-        "declarations of apps/json-get-by-path.ts": "517001b4f60ee331",
-        "fixtures/apps/json-get-by-path.ts": "ee6511868006784a",
-        "lean/TsLeanCorpus/Apps/JsonGetByPath.lean": "aae1486fdc96bf82",
-        "lean/TsLeanCorpus/Apps/JsonGetByPath/Oracle.lean": "7e986f57d80c2917",
-        "nightly case count": "4546",
-        "table of apps/json-get-by-path.ts": "8055a4a6d6f9d391"
+      "e8919a72005707e3": {
+        "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
+        "declarations of apps/field-path-shape.ts": "33ae910860c099d0",
+        "fixtures/apps/field-path-shape.ts": "ab7b22a032bc5dc9",
+        "lean/TsLeanCorpus/Apps/FieldPathShape.lean": "f3c40f47d871c548",
+        "lean/TsLeanCorpus/Apps/FieldPathShape/Oracle.lean": "c375f550fd05d8c7",
+        "nightly case count": "4505",
+        "table of apps/field-path-shape.ts": "b05c394fb4c2ed3b"
+      },
+      "e9110c9982b45534": {
+        "TSIR of apps/unknown-questions.ts": "d2115ccd999968f8",
+        "declarations of apps/unknown-questions.ts": "0917eb0f0e50805e",
+        "fixtures/apps/unknown-questions.ts": "f460dcb85e2d733b",
+        "lean/TsLeanCorpus/Apps/UnknownQuestions.lean": "cfa0028c7115ec3c",
+        "lean/TsLeanCorpus/Apps/UnknownQuestions/Oracle.lean": "7f622af92afc0423",
+        "nightly case count": "4505",
+        "table of apps/unknown-questions.ts": "1a60bb2a07e51fb9"
       },
       "ee6c89c53af8394a": {
         "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
@@ -1454,6 +1459,15 @@
         "table of apps/policy-history-options.ts": "428d071f6626f1b2",
         "table of apps/policy-relationship-signature.ts": "f1eec3b55bf8a27e",
         "table of apps/unknown-questions.ts": "1a60bb2a07e51fb9"
+      },
+      "f2634a0b9692db63": {
+        "TSIR of apps/security-label.ts": "b06546b0da3ea1e8",
+        "declarations of apps/security-label.ts": "7d17e72cc022eb42",
+        "fixtures/apps/security-label.ts": "af1d7ea4238103e8",
+        "lean/TsLeanCorpus/Apps/SecurityLabel.lean": "164f0e18b67a088a",
+        "lean/TsLeanCorpus/Apps/SecurityLabel/Oracle.lean": "b1c9abed345fb29c",
+        "nightly case count": "4505",
+        "table of apps/security-label.ts": "6a2e00a6bafad41f"
       },
       "f38d41e9b92df11d": {
         "TSIR of apps/predicate-agreement.ts": "f2d2861cde161876",
@@ -1572,15 +1586,6 @@
         "lean/TsLeanCorpus/Apps/FieldPathShape.lean": "f3c40f47d871c548",
         "lean/TsLeanCorpus/Apps/FieldPathShape/Oracle.lean": "c375f550fd05d8c7",
         "table of apps/field-path-shape.ts": "b05c394fb4c2ed3b"
-      },
-      "ff9eaa4db6d6e820": {
-        "TSIR of apps/json-depth-guard.ts": "bc04592605a572a2",
-        "declarations of apps/json-depth-guard.ts": "4739e1700f594f47",
-        "fixtures/apps/json-depth-guard.ts": "fbfba7af2ed65dd4",
-        "lean/TsLeanCorpus/Apps/JsonDepthGuard.lean": "ee8b5f8a7031b355",
-        "lean/TsLeanCorpus/Apps/JsonDepthGuard/Oracle.lean": "b6b93332dfc6c49c",
-        "nightly case count": "4546",
-        "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed"
       }
     },
     "shared": {
@@ -1940,6 +1945,146 @@
         "packages/tsir/src/shared-types.ts": "f7f2b2a4932b4459",
         "packages/tsir/src/unknown.ts": "70199708f2e059e9",
         "packages/tsir/src/value.ts": "39e9d3beaf94c99a",
+        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
+        "packages/tsir/src/walk.ts": "379f1db8a2879cf9",
+        "packages/tsir/src/written-value.ts": "bda80b732f5a987a",
+        "scripts/lib/drt-goldens.mjs": "2003b4e8633d439e",
+        "scripts/lib/drt-mutant-run.mjs": "19aed265bd27df06",
+        "scripts/lib/last-words.mjs": "d1fcbd4810f1041b",
+        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
+        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
+        "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
+      },
+      "4628c0bbd80987ca": {
+        "lake-manifest.json": "ae7a4381a07b876c",
+        "lakefile.toml": "d5fa6849a6d8b632",
+        "lean-toolchain": "9a9976764a3a0615",
+        "lean/TsLean.lean": "f0b892ec3066c879",
+        "lean/TsLean/Array.lean": "588e1c218a654bc3",
+        "lean/TsLean/Backward.lean": "e5296ac79764fcc9",
+        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
+        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
+        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
+        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
+        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
+        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
+        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
+        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
+        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
+        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
+        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
+        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
+        "lean/TsLean/Loop.lean": "0bd837b6628e30b6",
+        "lean/TsLean/Map.lean": "b48562a9382f517e",
+        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
+        "lean/TsLean/Monotone.lean": "5a48ada4688eb88a",
+        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
+        "lean/TsLean/Num.lean": "6887cad77fc67b62",
+        "lean/TsLean/Object.lean": "df3e53e22aafafc1",
+        "lean/TsLean/Oracle.lean": "037e92822970ff9b",
+        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
+        "lean/TsLean/Result.lean": "879aa4df15955ffd",
+        "lean/TsLean/Set.lean": "1c458ced952affc3",
+        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
+        "lean/TsLean/String.lean": "8b3473a32e1568d8",
+        "lean/TsLean/Value.lean": "4ebfdb54d0340091",
+        "lean/TsLean/Void.lean": "9fdbe98d2421909c",
+        "lean/TsLeanCorpus/External.lean": "766e4d163ab3c1c9",
+        "lean/TsLeanCorpus/Oracle.lean without its modules": "6571c04c2ce5936a",
+        "lean/TsLeanCorpus/Shapes.lean": "21658ce3decd6377",
+        "node": "v26.13.0",
+        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
+        "npm:fast-check@4.10.2": "e3ceda10431fce28",
+        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
+        "packages/cli/src/commands/drt.ts": "67fe76acf298edcf",
+        "packages/cli/src/corpus.ts": "a1f5aa9185abd701",
+        "packages/cli/src/lean-comparison.ts": "b0ad15bca9a421ff",
+        "packages/cli/src/lean/adapter.ts": "171082d7a405827d",
+        "packages/cli/src/lean/answers.ts": "f4e0291f36898524",
+        "packages/cli/src/lean/audit.ts": "c535755b077dddec",
+        "packages/cli/src/lean/compiled.ts": "b922cd81e6b1aa4a",
+        "packages/cli/src/lean/diagnostics.ts": "8bff507edde501dc",
+        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
+        "packages/cli/src/lean/helper-watch.ts": "b2a28e3d3c2cbfc2",
+        "packages/cli/src/lean/index.ts": "d6f821cebf090f35",
+        "packages/cli/src/lean/inspect.ts": "788b9916223f341b",
+        "packages/cli/src/lean/introspect.ts": "1227aef3524c21d3",
+        "packages/cli/src/lean/judge.ts": "fbec4b2fac07666a",
+        "packages/cli/src/lean/kept-library.ts": "a89a97fbb9261b56",
+        "packages/cli/src/lean/kernel-audit.ts": "768bfa13ee78d635",
+        "packages/cli/src/lean/lakefile.ts": "be7d9cdece28d59a",
+        "packages/cli/src/lean/lookalikes-table.ts": "f84e8bd4cb45ddc9",
+        "packages/cli/src/lean/lookalikes.ts": "5bc8c9a43798ef38",
+        "packages/cli/src/lean/shown.ts": "52d86f89ada607fd",
+        "packages/cli/src/lean/source-scan.ts": "22bb944fa1865a36",
+        "packages/cli/src/lean/toolchain.ts": "00c112b5253b4379",
+        "packages/cli/src/lean/verdict.ts": "3e66983d81b49f4a",
+        "packages/cli/src/lean/version.ts": "a895a7800603bfe4",
+        "packages/cli/src/lean/visible.ts": "ae2cabd435ac1662",
+        "packages/cli/src/lean/wall.ts": "827b89f99154e368",
+        "packages/cli/src/lean/workspace.ts": "bd0a52351aab1842",
+        "packages/cli/src/main.ts": "ad2bff5753332617",
+        "packages/cli/src/pipeline/defects.ts": "787817b9d2d8fec3",
+        "packages/cli/src/pipeline/drt-corpus.ts": "045fc1545e90231b",
+        "packages/cli/src/pipeline/layout.ts": "36d462b4acc6cbae",
+        "packages/cli/src/pipeline/lean-names.ts": "f38b3fc9661c44c2",
+        "packages/cli/src/pipeline/locate.ts": "bfb1fb889c203b15",
+        "packages/cli/src/pipeline/oracle-build.ts": "56dc9509ee58406b",
+        "packages/cli/src/pipeline/steps.ts": "cb79c7b41b20b557",
+        "packages/drt/src/arbitrary.ts": "dfb87dffbad5c697",
+        "packages/drt/src/as-called.ts": "7c82d31eeb4ac8b4",
+        "packages/drt/src/compare.ts": "0e11c786b89933e8",
+        "packages/drt/src/compile-cache.ts": "41bfb8961071c208",
+        "packages/drt/src/effect-gate.ts": "78aa50994bf9ee51",
+        "packages/drt/src/effect.ts": "1f5d8c9f93d6a954",
+        "packages/drt/src/given-time.ts": "4a42c3155763e22f",
+        "packages/drt/src/handed.ts": "70d4694cb20247d5",
+        "packages/drt/src/helper-watch.ts": "b2a28e3d3c2cbfc2",
+        "packages/drt/src/index.ts": "eca682f073d8764f",
+        "packages/drt/src/left-threads.ts": "f0aed90f841c07bd",
+        "packages/drt/src/probe.ts": "6cd017a5d03ee232",
+        "packages/drt/src/run.ts": "4bcf17beddc817ff",
+        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
+        "packages/drt/src/tsrunner.ts": "63c63dc66a92797c",
+        "packages/drt/src/zones.ts": "22e29d4c951e764e",
+        "packages/tsir/src/builtins/catalogue.ts": "b993f9717b99d7a4",
+        "packages/tsir/src/builtins/es/array.ts": "69e92a986706a9a9",
+        "packages/tsir/src/builtins/es/collections.ts": "124896d20a1d1586",
+        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
+        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
+        "packages/tsir/src/builtins/es/globals.ts": "8486be3f90c440c9",
+        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
+        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
+        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
+        "packages/tsir/src/builtins/es/members.ts": "d1c1ce1a8fcbc7b5",
+        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
+        "packages/tsir/src/builtins/es/number.ts": "5e3e3b357fd3a888",
+        "packages/tsir/src/builtins/es/object.ts": "3410ceb9791a8eb9",
+        "packages/tsir/src/builtins/es/string.ts": "c55cfce49d153b0a",
+        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
+        "packages/tsir/src/builtins/external-operands.ts": "dad9ef9913ef7347",
+        "packages/tsir/src/builtins/flow-facts.ts": "f70d91eb79183175",
+        "packages/tsir/src/builtins/forms.ts": "c5755d197fc0cb74",
+        "packages/tsir/src/builtins/held.ts": "3290bc5018e004fd",
+        "packages/tsir/src/builtins/index.ts": "8195beb6a177e8f9",
+        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
+        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
+        "packages/tsir/src/builtins/throws.ts": "fca859ffc31a024b",
+        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
+        "packages/tsir/src/canonical.ts": "eca2aeb9a705b173",
+        "packages/tsir/src/clock.ts": "679b3f0a64188db8",
+        "packages/tsir/src/decls.ts": "728dc043050e000f",
+        "packages/tsir/src/flows.ts": "428b81c98557f931",
+        "packages/tsir/src/goldens.ts": "7d4d529a7764ec0d",
+        "packages/tsir/src/graph.ts": "8a1acbe466508884",
+        "packages/tsir/src/groups.ts": "e50174ac7f836b21",
+        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
+        "packages/tsir/src/index.ts": "8d0e57e324a8da02",
+        "packages/tsir/src/reported-value.ts": "679e5c1c5168ffe8",
+        "packages/tsir/src/schema.ts": "205689fc3aa67625",
+        "packages/tsir/src/shared-types.ts": "f7f2b2a4932b4459",
+        "packages/tsir/src/unknown.ts": "70199708f2e059e9",
+        "packages/tsir/src/value.ts": "12938bb55f3ff392",
         "packages/tsir/src/version.ts": "c3ad67c213acfc97",
         "packages/tsir/src/walk.ts": "379f1db8a2879cf9",
         "packages/tsir/src/written-value.ts": "bda80b732f5a987a",
@@ -2643,7 +2788,7 @@
   "totals": {
     "mutants": 717,
     "killed": 672,
-    "killedNightly": 15,
+    "killedNightly": 14,
     "survived": 0,
     "equivalent": 38,
     "uncompared": 0,
@@ -9083,8 +9228,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9094,8 +9239,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
       "key": {
         "mutation": "c8f20f6adf1986a6",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9121,8 +9266,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9132,8 +9277,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
       "key": {
         "mutation": "6ebf1a5be82da540",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9159,8 +9304,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9170,8 +9315,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
       "key": {
         "mutation": "6b867b2713374b30",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9197,8 +9342,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9208,8 +9353,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
       "key": {
         "mutation": "a4dd464b1a523dec",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9337,8 +9482,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9348,8 +9493,8 @@
       "equivalence": "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
       "key": {
         "mutation": "2f4a33f1007092f7",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9375,8 +9520,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9386,8 +9531,8 @@
       "equivalence": "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
       "key": {
         "mutation": "2f4a33f1007092f7",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9413,8 +9558,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9424,8 +9569,8 @@
       "equivalence": "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
       "key": {
         "mutation": "0bfb0d709936b5de",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9451,8 +9596,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -9462,8 +9607,8 @@
       "equivalence": "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
       "key": {
         "mutation": "ee75be0a01d8460c",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9479,18 +9624,18 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4539,
+        "cases": 4505,
+        "agree": 4500,
         "outside": 0,
-        "divergences": 7,
+        "divergences": 5,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1473,
-        "occurrences": 7,
+        "casesToDetect": 2038,
+        "occurrences": 5,
         "minimalInput": [
           {
             "map": [
@@ -9499,9 +9644,16 @@
                 {
                   "map": [
                     [
-                      "toString",
+                      "",
                       {
-                        "map": []
+                        "map": [
+                          [
+                            "",
+                            {
+                              "arr": []
+                            }
+                          ]
+                        ]
                       }
                     ]
                   ]
@@ -9511,13 +9663,12 @@
           },
           {
             "arr": [
-              "*",
-              "toString"
+              "*"
             ]
           }
         ],
         "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"\",{\"map\":[[\"\",{\"arr\":[]}]]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9531,8 +9682,8 @@
       "equivalence": null,
       "key": {
         "mutation": "9fbb9edeb24b3dbf",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9548,18 +9699,18 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4539,
+        "cases": 4505,
+        "agree": 4500,
         "outside": 0,
-        "divergences": 7,
+        "divergences": 5,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1473,
-        "occurrences": 7,
+        "casesToDetect": 2038,
+        "occurrences": 5,
         "minimalInput": [
           {
             "map": [
@@ -9568,9 +9719,16 @@
                 {
                   "map": [
                     [
-                      "toString",
+                      "",
                       {
-                        "map": []
+                        "map": [
+                          [
+                            "",
+                            {
+                              "arr": []
+                            }
+                          ]
+                        ]
                       }
                     ]
                   ]
@@ -9580,13 +9738,12 @@
           },
           {
             "arr": [
-              "*",
-              "toString"
+              "*"
             ]
           }
         ],
         "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"\",{\"map\":[[\"\",{\"arr\":[]}]]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9600,8 +9757,8 @@
       "equivalence": null,
       "key": {
         "mutation": "7777fe0e7afdf55e",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9617,18 +9774,18 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4544,
+        "cases": 4505,
+        "agree": 4504,
         "outside": 0,
-        "divergences": 2,
+        "divergences": 1,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1473,
-        "occurrences": 2,
+        "casesToDetect": 2038,
+        "occurrences": 1,
         "minimalInput": [
           {
             "map": [
@@ -9637,9 +9794,16 @@
                 {
                   "map": [
                     [
-                      "toString",
+                      "",
                       {
-                        "map": []
+                        "map": [
+                          [
+                            "",
+                            {
+                              "arr": []
+                            }
+                          ]
+                        ]
                       }
                     ]
                   ]
@@ -9649,13 +9813,12 @@
           },
           {
             "arr": [
-              "*",
-              "toString"
+              "*"
             ]
           }
         ],
         "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"\",{\"map\":[[\"\",{\"arr\":[]}]]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9669,8 +9832,8 @@
       "equivalence": null,
       "key": {
         "mutation": "184d14bef426858b",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9686,18 +9849,18 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4544,
+        "cases": 4505,
+        "agree": 4504,
         "outside": 0,
-        "divergences": 2,
+        "divergences": 1,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1473,
-        "occurrences": 2,
+        "casesToDetect": 2038,
+        "occurrences": 1,
         "minimalInput": [
           {
             "map": [
@@ -9706,9 +9869,16 @@
                 {
                   "map": [
                     [
-                      "toString",
+                      "",
                       {
-                        "map": []
+                        "map": [
+                          [
+                            "",
+                            {
+                              "arr": []
+                            }
+                          ]
+                        ]
                       }
                     ]
                   ]
@@ -9718,13 +9888,12 @@
           },
           {
             "arr": [
-              "*",
-              "toString"
+              "*"
             ]
           }
         ],
         "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"\",{\"map\":[[\"\",{\"arr\":[]}]]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9738,8 +9907,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c3bbc7182593967a",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9755,18 +9924,18 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4544,
+        "cases": 4505,
+        "agree": 4504,
         "outside": 0,
-        "divergences": 2,
+        "divergences": 1,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1473,
-        "occurrences": 2,
+        "casesToDetect": 2038,
+        "occurrences": 1,
         "minimalInput": [
           {
             "map": [
@@ -9775,9 +9944,16 @@
                 {
                   "map": [
                     [
-                      "toString",
+                      "",
                       {
-                        "map": []
+                        "map": [
+                          [
+                            "",
+                            {
+                              "arr": []
+                            }
+                          ]
+                        ]
                       }
                     ]
                   ]
@@ -9787,13 +9963,12 @@
           },
           {
             "arr": [
-              "*",
-              "toString"
+              "*"
             ]
           }
         ],
         "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"\",{\"map\":[[\"\",{\"arr\":[]}]]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9807,8 +9982,8 @@
       "equivalence": null,
       "key": {
         "mutation": "5708652ffbb1fd93",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9876,18 +10051,18 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4539,
+        "cases": 4505,
+        "agree": 4500,
         "outside": 0,
-        "divergences": 7,
+        "divergences": 5,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1473,
-        "occurrences": 7,
+        "casesToDetect": 2038,
+        "occurrences": 5,
         "minimalInput": [
           {
             "map": [
@@ -9896,9 +10071,16 @@
                 {
                   "map": [
                     [
-                      "toString",
+                      "",
                       {
-                        "map": []
+                        "map": [
+                          [
+                            "",
+                            {
+                              "arr": []
+                            }
+                          ]
+                        ]
                       }
                     ]
                   ]
@@ -9908,13 +10090,12 @@
           },
           {
             "arr": [
-              "*",
-              "toString"
+              "*"
             ]
           }
         ],
         "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"\",{\"map\":[[\"\",{\"arr\":[]}]]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9928,8 +10109,8 @@
       "equivalence": null,
       "key": {
         "mutation": "bbac10b8179af96e",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -9945,10 +10126,10 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4541,
+        "cases": 4505,
+        "agree": 4499,
         "outside": 0,
-        "divergences": 5,
+        "divergences": 6,
         "flaky": 0,
         "harness": 0
       },
@@ -9956,7 +10137,7 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 319,
-        "occurrences": 5,
+        "occurrences": 6,
         "minimalInput": [
           {
             "map": [
@@ -9990,8 +10171,8 @@
       "equivalence": null,
       "key": {
         "mutation": "bdae7fe533f32914",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -10007,184 +10188,8 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4542,
-        "outside": 0,
-        "divergences": 4,
-        "flaky": 0,
-        "harness": 0
-      },
-      "killedBy": {
-        "key": "v:apps/field-path-project.ts#project",
-        "kind": "ok/ok",
-        "casesToDetect": 319,
-        "occurrences": 4,
-        "minimalInput": [
-          {
-            "map": [
-              [
-                "**",
-                {
-                  "undef": true
-                }
-              ]
-            ]
-          },
-          {
-            "arr": [
-              "**.*",
-              "**.**"
-            ]
-          }
-        ],
-        "node": "ok {\"map\":[[\"**\",{\"undef\":true}]]}",
-        "lean": "{\"ok\":{\"map\":[]}}"
-      },
-      "profile": "nightly",
-      "pr": {
-        "cases": 200,
-        "agree": 200,
-        "outside": 0,
-        "divergences": 0,
-        "flaky": 0,
-        "harness": 0
-      },
-      "equivalence": null,
-      "key": {
-        "mutation": "7295ac9ebc02840b",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
-      }
-    },
-    {
-      "id": "apps/field-path-project.ts#projectRec:const-1:2",
-      "kind": "translator",
-      "op": "const-1",
-      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
-      "line": 73,
-      "original": "let eq_13 ← TsLean.JsNum.strictEq (TsLean.Array.length t) (TsLean.JsNum.int 1)",
-      "mutated": "let eq_13 ← TsLean.JsNum.strictEq (TsLean.Array.length t) (TsLean.JsNum.int 0)",
-      "status": "survived",
-      "modules": [
-        "apps/field-path-project.ts"
-      ],
-      "run": {
-        "cases": 200,
-        "agree": 200,
-        "outside": 0,
-        "divergences": 0,
-        "flaky": 0,
-        "harness": 0
-      },
-      "nightly": {
-        "status": "survived",
-        "run": {
-          "cases": 4546,
-          "agree": 4546,
-          "outside": 0,
-          "divergences": 0,
-          "flaky": 0,
-          "harness": 0
-        }
-      },
-      "equivalence": "In the filter for `deeper`, the length test of the second operand becomes `t.length === 0`. `grantsWhole(tails)` answered false, so no tail is empty and none is `[\"**\"]`: the operand is true for each tail as it was (`t[0] !== \"**\"` for a tail of one part, the constant for a longer one), and the constant that the mutant compares is not `\"**\"` either.",
-      "key": {
-        "mutation": "a0bc21c514eaa640",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
-      }
-    },
-    {
-      "id": "apps/field-path-project.ts#projectRec:const+1:3",
-      "kind": "translator",
-      "op": "const+1",
-      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
-      "line": 74,
-      "original": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
-      "mutated": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 1) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
-      "status": "survived",
-      "modules": [
-        "apps/field-path-project.ts"
-      ],
-      "run": {
-        "cases": 200,
-        "agree": 200,
-        "outside": 0,
-        "divergences": 0,
-        "flaky": 0,
-        "harness": 0
-      },
-      "nightly": {
-        "status": "survived",
-        "run": {
-          "cases": 4546,
-          "agree": 4546,
-          "outside": 0,
-          "divergences": 0,
-          "flaky": 0,
-          "harness": 0
-        }
-      },
-      "equivalence": "In the filter for `deeper`, the second operand reads `t[1]` for a tail of one part, which is absent and so not `\"**\"`. `t[0]` is not `\"**\"` there either, since `grantsWhole(tails)` answered false: the operand is true both ways.",
-      "key": {
-        "mutation": "c6635d8aabdc158c",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
-      }
-    },
-    {
-      "id": "apps/field-path-project.ts#projectRec:const-1:3",
-      "kind": "translator",
-      "op": "const-1",
-      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
-      "line": 74,
-      "original": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
-      "mutated": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int (-1)) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
-      "status": "survived",
-      "modules": [
-        "apps/field-path-project.ts"
-      ],
-      "run": {
-        "cases": 200,
-        "agree": 200,
-        "outside": 0,
-        "divergences": 0,
-        "flaky": 0,
-        "harness": 0
-      },
-      "nightly": {
-        "status": "survived",
-        "run": {
-          "cases": 4546,
-          "agree": 4546,
-          "outside": 0,
-          "divergences": 0,
-          "flaky": 0,
-          "harness": 0
-        }
-      },
-      "equivalence": "In the filter for `deeper`, the second operand reads `t[-1]` for a tail of one part, which is absent and so not `\"**\"`. `t[0]` is not `\"**\"` there either, since `grantsWhole(tails)` answered false: the operand is true both ways.",
-      "key": {
-        "mutation": "5b1555c43386a78a",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
-      }
-    },
-    {
-      "id": "apps/field-path-project.ts#projectRec:if-negate:4",
-      "kind": "translator",
-      "op": "if-negate",
-      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
-      "line": 74,
-      "original": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
-      "mutated": "pure ((if ¬(eq_13) then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
-      "status": "killed",
-      "modules": [
-        "apps/field-path-project.ts"
-      ],
-      "run": {
-        "cases": 4546,
-        "agree": 4541,
+        "cases": 4505,
+        "agree": 4500,
         "outside": 0,
         "divergences": 5,
         "flaky": 0,
@@ -10227,9 +10232,185 @@
       },
       "equivalence": null,
       "key": {
+        "mutation": "7295ac9ebc02840b",
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
+      }
+    },
+    {
+      "id": "apps/field-path-project.ts#projectRec:const-1:2",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
+      "line": 73,
+      "original": "let eq_13 ← TsLean.JsNum.strictEq (TsLean.Array.length t) (TsLean.JsNum.int 1)",
+      "mutated": "let eq_13 ← TsLean.JsNum.strictEq (TsLean.Array.length t) (TsLean.JsNum.int 0)",
+      "status": "survived",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 200,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "nightly": {
+        "status": "survived",
+        "run": {
+          "cases": 4505,
+          "agree": 4505,
+          "outside": 0,
+          "divergences": 0,
+          "flaky": 0,
+          "harness": 0
+        }
+      },
+      "equivalence": "In the filter for `deeper`, the length test of the second operand becomes `t.length === 0`. `grantsWhole(tails)` answered false, so no tail is empty and none is `[\"**\"]`: the operand is true for each tail as it was (`t[0] !== \"**\"` for a tail of one part, the constant for a longer one), and the constant that the mutant compares is not `\"**\"` either.",
+      "key": {
+        "mutation": "a0bc21c514eaa640",
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
+      }
+    },
+    {
+      "id": "apps/field-path-project.ts#projectRec:const+1:3",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
+      "line": 74,
+      "original": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
+      "mutated": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 1) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
+      "status": "survived",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 200,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "nightly": {
+        "status": "survived",
+        "run": {
+          "cases": 4505,
+          "agree": 4505,
+          "outside": 0,
+          "divergences": 0,
+          "flaky": 0,
+          "harness": 0
+        }
+      },
+      "equivalence": "In the filter for `deeper`, the second operand reads `t[1]` for a tail of one part, which is absent and so not `\"**\"`. `t[0]` is not `\"**\"` there either, since `grantsWhole(tails)` answered false: the operand is true both ways.",
+      "key": {
+        "mutation": "c6635d8aabdc158c",
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
+      }
+    },
+    {
+      "id": "apps/field-path-project.ts#projectRec:const-1:3",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
+      "line": 74,
+      "original": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
+      "mutated": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int (-1)) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
+      "status": "survived",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 200,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "nightly": {
+        "status": "survived",
+        "run": {
+          "cases": 4505,
+          "agree": 4505,
+          "outside": 0,
+          "divergences": 0,
+          "flaky": 0,
+          "harness": 0
+        }
+      },
+      "equivalence": "In the filter for `deeper`, the second operand reads `t[-1]` for a tail of one part, which is absent and so not `\"**\"`. `t[0]` is not `\"**\"` there either, since `grantsWhole(tails)` answered false: the operand is true both ways.",
+      "key": {
+        "mutation": "5b1555c43386a78a",
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
+      }
+    },
+    {
+      "id": "apps/field-path-project.ts#projectRec:if-negate:4",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathProject.lean",
+      "line": 74,
+      "original": "pure ((if eq_13 then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
+      "mutated": "pure ((if ¬(eq_13) then TsLean.Array.getIndex t (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 \"\"))) != (TsLean.JsString.ofUtf16 \"**\"))",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "run": {
+        "cases": 4505,
+        "agree": 4499,
+        "outside": 0,
+        "divergences": 6,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-project.ts#project",
+        "kind": "ok/ok",
+        "casesToDetect": 319,
+        "occurrences": 6,
+        "minimalInput": [
+          {
+            "map": [
+              [
+                "**",
+                {
+                  "undef": true
+                }
+              ]
+            ]
+          },
+          {
+            "arr": [
+              "**.*",
+              "**.**"
+            ]
+          }
+        ],
+        "node": "ok {\"map\":[[\"**\",{\"undef\":true}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
+      },
+      "profile": "nightly",
+      "pr": {
+        "cases": 200,
+        "agree": 200,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "equivalence": null,
+      "key": {
         "mutation": "cfee55011ec43bd3",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -10849,10 +11030,10 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 4534,
+        "cases": 4505,
+        "agree": 4492,
         "outside": 0,
-        "divergences": 12,
+        "divergences": 13,
         "flaky": 0,
         "harness": 0
       },
@@ -10860,7 +11041,7 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 435,
-        "occurrences": 12,
+        "occurrences": 13,
         "minimalInput": [
           {
             "map": [
@@ -10900,8 +11081,8 @@
       "equivalence": null,
       "key": {
         "mutation": "68ced623e1adeabe",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -11165,8 +11346,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -11176,8 +11357,8 @@
       "equivalence": "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
       "key": {
         "mutation": "e1404ce0d2ae6bbc",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -11203,8 +11384,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -11214,8 +11395,8 @@
       "equivalence": "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
       "key": {
         "mutation": "68cc424fba1ef2a8",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -11241,8 +11422,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -11252,8 +11433,8 @@
       "equivalence": "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
       "key": {
         "mutation": "2a68126dc1f00326",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -11279,8 +11460,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -11290,8 +11471,8 @@
       "equivalence": "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
       "key": {
         "mutation": "1ace4f76b3dc47be",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -11551,8 +11732,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -11562,8 +11743,8 @@
       "equivalence": "The last line of the callback is reached by no child: one that is no plain object returned at the guard, and any other enters `if (isPlainObject(child))`, whose two paths return.",
       "key": {
         "mutation": "d1f03664ee75617d",
-        "program": "0452d342f145efd9",
-        "shared": "3b6910c718d4e54e"
+        "program": "b2809696c0647ef5",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -11957,8 +12138,8 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 785,
-        "outside": 15,
+        "agree": 784,
+        "outside": 16,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -11966,9 +12147,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 18184,
-          "agree": 17762,
-          "outside": 422,
+          "cases": 18020,
+          "agree": 17532,
+          "outside": 488,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -11977,8 +12158,8 @@
       "equivalence": "`isStrictPrefix` is not exported; its only callers (`compareShapes`, through `compareFieldPaths`) call it after `samePath(a.path, b.path)` answered false. `<` and `<=` on the lengths differ only for equal lengths, and two equal-length paths that are not `samePath` differ at some index, so the `every` over the segments answers false either way (for both argument orders).",
       "key": {
         "mutation": "804aae78cab9134d",
-        "program": "998b7fd79a01d112",
-        "shared": "3b6910c718d4e54e"
+        "program": "e8919a72005707e3",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -12285,8 +12466,8 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 785,
-        "outside": 15,
+        "agree": 784,
+        "outside": 16,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -12294,9 +12475,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 18184,
-          "agree": 17762,
-          "outside": 422,
+          "cases": 18020,
+          "agree": 17532,
+          "outside": 488,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -12305,8 +12486,8 @@
       "equivalence": "`a.reach < b.reach` is evaluated only after `a.reach === b.reach` answered false. `JsNum.lt` and `JsNum.le` differ only on operands the model orders as equal (the same `int`, or the same infinity), and on exactly those `strictEq` answered true and the function returned \"Equal\"; NaN makes both false; a `frac` pair fails `nonIntegral` at `strictEq` first.",
       "key": {
         "mutation": "adf3f65c1059e0bd",
-        "program": "998b7fd79a01d112",
-        "shared": "3b6910c718d4e54e"
+        "program": "e8919a72005707e3",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -13784,8 +13965,8 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 157,
-        "outside": 43,
+        "agree": 155,
+        "outside": 45,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -13793,9 +13974,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 3617,
-          "outside": 929,
+          "cases": 4505,
+          "agree": 3413,
+          "outside": 1092,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -13804,8 +13985,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in the `else` of `Array.isArray(frame.value)`: it never gets an array, so `!Array.isArray(value)` is true there.",
       "key": {
         "mutation": "ccb34afb55b4236d",
-        "program": "cfca4c9f63795e68",
-        "shared": "3b6910c718d4e54e"
+        "program": "98ae5f880230a1d1",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -13912,8 +14093,8 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 157,
-        "outside": 43,
+        "agree": 155,
+        "outside": 45,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -13921,9 +14102,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 3617,
-          "outside": 929,
+          "cases": 4505,
+          "agree": 3413,
+          "outside": 1092,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -13932,8 +14113,8 @@
       "equivalence": "`stack.length > 0` becomes `>= 0`, which holds for the empty stack too. `pop` then gives `undefined` and the next line breaks out of the loop, to the same `return false`.",
       "key": {
         "mutation": "39e483a7b07751f8",
-        "program": "cfca4c9f63795e68",
-        "shared": "3b6910c718d4e54e"
+        "program": "98ae5f880230a1d1",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -14036,8 +14217,8 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 157,
-        "outside": 43,
+        "agree": 155,
+        "outside": 45,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -14045,9 +14226,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 3617,
-          "outside": 929,
+          "cases": 4505,
+          "agree": 3413,
+          "outside": 1092,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -14056,8 +14237,8 @@
       "equivalence": "`stack.length > 0` becomes `> -1`: as `rel-flip:gt->ge:0`, the empty stack enters the loop once and `frame === undefined` breaks.",
       "key": {
         "mutation": "24403ca2e71e4bee",
-        "program": "cfca4c9f63795e68",
-        "shared": "3b6910c718d4e54e"
+        "program": "98ae5f880230a1d1",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -14495,68 +14676,45 @@
         "apps/iterative-json-depth-guard.ts"
       ],
       "run": {
-        "cases": 4546,
-        "agree": 3571,
-        "outside": 929,
-        "divergences": 46,
+        "cases": 200,
+        "agree": 154,
+        "outside": 45,
+        "divergences": 1,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
         "kind": "ok/ok",
-        "casesToDetect": 556,
-        "occurrences": 46,
+        "casesToDetect": 79,
+        "occurrences": 1,
         "minimalInput": [
           {
             "map": [
               [
+                "",
                 {
-                  "utf16": [
-                    55296
-                  ]
-                },
-                {
-                  "map": [
-                    [
-                      "a",
-                      {
-                        "map": [
-                          [
-                            "a",
-                            {
-                              "int": "0"
-                            }
-                          ]
-                        ]
-                      }
-                    ]
+                  "arr": [
+                    {
+                      "frac": "0.125"
+                    }
                   ]
                 }
               ]
             ]
           },
           {
-            "int": "5"
+            "int": "2"
           }
         ],
         "node": "ok false",
         "lean": "{\"ok\":true}"
       },
-      "profile": "nightly",
-      "pr": {
-        "cases": 200,
-        "agree": 157,
-        "outside": 43,
-        "divergences": 0,
-        "flaky": 0,
-        "harness": 0
-      },
       "equivalence": null,
       "key": {
         "mutation": "541784147166dabf",
-        "program": "cfca4c9f63795e68",
-        "shared": "3b6910c718d4e54e"
+        "program": "ee6c89c53af8394a",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -15885,8 +16043,8 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 155,
-        "outside": 45,
+        "agree": 149,
+        "outside": 51,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -15894,9 +16052,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 3633,
-          "outside": 913,
+          "cases": 4505,
+          "agree": 3453,
+          "outside": 1052,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -15905,8 +16063,8 @@
       "equivalence": "The third operand is `!Array.isArray(value)`, after `if (Array.isArray(value)) return`: it is true for each value that gets there.",
       "key": {
         "mutation": "514b5465271f9bb6",
-        "program": "ff9eaa4db6d6e820",
-        "shared": "3b6910c718d4e54e"
+        "program": "277078c04a8a076f",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16233,8 +16391,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16244,8 +16402,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
       "key": {
         "mutation": "b441b27a86868e89",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16271,8 +16429,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16282,8 +16440,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
       "key": {
         "mutation": "6f28b339669263d3",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16309,8 +16467,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16320,8 +16478,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
       "key": {
         "mutation": "d713611051055588",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16347,8 +16505,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16358,8 +16516,8 @@
       "equivalence": "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
       "key": {
         "mutation": "616da1f5075b2f96",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16630,8 +16788,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16641,8 +16799,8 @@
       "equivalence": "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
       "key": {
         "mutation": "b10cd5fe261949f0",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16668,8 +16826,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16679,8 +16837,8 @@
       "equivalence": "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
       "key": {
         "mutation": "9d73069fecd8a3c0",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16706,8 +16864,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16717,8 +16875,8 @@
       "equivalence": "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
       "key": {
         "mutation": "13c45f633150bd76",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -16744,8 +16902,8 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 4546,
-          "agree": 4546,
+          "cases": 4505,
+          "agree": 4505,
           "outside": 0,
           "divergences": 0,
           "flaky": 0,
@@ -16755,8 +16913,8 @@
       "equivalence": "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
       "key": {
         "mutation": "41aea4b1e3e40769",
-        "program": "ecfd424c12cc6fe7",
-        "shared": "3b6910c718d4e54e"
+        "program": "97bfd6c68abaa8c8",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -17308,9 +17466,9 @@
         "apps/json-parse.ts"
       ],
       "run": {
-        "cases": 31823,
-        "agree": 30721,
-        "outside": 1102,
+        "cases": 31536,
+        "agree": 30444,
+        "outside": 1092,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -17337,8 +17495,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c640eae63e95d7bb",
-        "program": "69974ca4b6857aae",
-        "shared": "3b6910c718d4e54e"
+        "program": "3882d8f613973af1",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -17848,10 +18006,10 @@
         "apps/json-parse.ts"
       ],
       "run": {
-        "cases": 31823,
-        "agree": 30705,
-        "outside": 1095,
-        "divergences": 23,
+        "cases": 31536,
+        "agree": 30429,
+        "outside": 1085,
+        "divergences": 22,
         "flaky": 0,
         "harness": 0
       },
@@ -17859,7 +18017,7 @@
         "key": "v:apps/json-parse.ts#scoreOf",
         "kind": "ok/ok",
         "casesToDetect": 334,
-        "occurrences": 23,
+        "occurrences": 22,
         "minimalInput": [
           "{\"score\":null}"
         ],
@@ -17878,8 +18036,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c1d7191f25b43540",
-        "program": "69974ca4b6857aae",
-        "shared": "3b6910c718d4e54e"
+        "program": "3882d8f613973af1",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -17895,10 +18053,10 @@
         "apps/json-parse.ts"
       ],
       "run": {
-        "cases": 31823,
-        "agree": 30705,
-        "outside": 1095,
-        "divergences": 23,
+        "cases": 31536,
+        "agree": 30429,
+        "outside": 1085,
+        "divergences": 22,
         "flaky": 0,
         "harness": 0
       },
@@ -17906,7 +18064,7 @@
         "key": "v:apps/json-parse.ts#scoreOf",
         "kind": "ok/ok",
         "casesToDetect": 334,
-        "occurrences": 23,
+        "occurrences": 22,
         "minimalInput": [
           "{\"score\":null}"
         ],
@@ -17925,8 +18083,8 @@
       "equivalence": null,
       "key": {
         "mutation": "fbe21da68e68f5ee",
-        "program": "69974ca4b6857aae",
-        "shared": "3b6910c718d4e54e"
+        "program": "3882d8f613973af1",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -19456,8 +19614,8 @@
       ],
       "run": {
         "cases": 1000,
-        "agree": 773,
-        "outside": 227,
+        "agree": 743,
+        "outside": 257,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -19465,9 +19623,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 22730,
-          "agree": 18188,
-          "outside": 4542,
+          "cases": 22525,
+          "agree": 17224,
+          "outside": 5301,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -19476,8 +19634,8 @@
       "equivalence": "`a.level >= b.level ? a.level : b.level`: `>=` and `>` differ only when the model orders the operands as equal (the same `int` or the same infinity), where both branches yield the same model number; NaN makes both false (same branch); a `frac` operand fails `nonIntegral` in both.",
       "key": {
         "mutation": "ece1bf9c7b28799c",
-        "program": "8e537308149ea44f",
-        "shared": "3b6910c718d4e54e"
+        "program": "7077c3c858269a84",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -19843,8 +20001,8 @@
       ],
       "run": {
         "cases": 1000,
-        "agree": 773,
-        "outside": 227,
+        "agree": 743,
+        "outside": 257,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -19852,9 +20010,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 22730,
-          "agree": 18188,
-          "outside": 4542,
+          "cases": 22525,
+          "agree": 17224,
+          "outside": 5301,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -19863,8 +20021,8 @@
       "equivalence": "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
       "key": {
         "mutation": "0065380a2ea62dcc",
-        "program": "8e537308149ea44f",
-        "shared": "3b6910c718d4e54e"
+        "program": "7077c3c858269a84",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -23924,10 +24082,10 @@
         "apps/number-guard-erasure.ts"
       ],
       "run": {
-        "cases": 18184,
-        "agree": 17210,
-        "outside": 943,
-        "divergences": 31,
+        "cases": 18020,
+        "agree": 16865,
+        "outside": 1122,
+        "divergences": 33,
         "flaky": 0,
         "harness": 0
       },
@@ -23935,7 +24093,7 @@
         "key": "v:apps/number-guard-erasure.ts#isBoundedValue",
         "kind": "ok/ok",
         "casesToDetect": 315,
-        "occurrences": 31,
+        "occurrences": 33,
         "minimalInput": [
           "+Inf",
           {
@@ -23948,8 +24106,8 @@
       "profile": "nightly",
       "pr": {
         "cases": 800,
-        "agree": 754,
-        "outside": 46,
+        "agree": 746,
+        "outside": 54,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -23957,8 +24115,8 @@
       "equivalence": null,
       "key": {
         "mutation": "839d70db7f05bf00",
-        "program": "6f27231b45759796",
-        "shared": "3b6910c718d4e54e"
+        "program": "d19fab6a954a7bd9",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -32475,8 +32633,8 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 612,
-        "outside": 188,
+        "agree": 565,
+        "outside": 235,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -32484,9 +32642,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 18184,
-          "agree": 13692,
-          "outside": 4492,
+          "cases": 18020,
+          "agree": 12813,
+          "outside": 5207,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -32495,8 +32653,8 @@
       "equivalence": "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
       "key": {
         "mutation": "a7011a431bc5a9f0",
-        "program": "cbb7f73d797bf5c0",
-        "shared": "3b6910c718d4e54e"
+        "program": "f2634a0b9692db63",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -38343,8 +38501,8 @@
       ],
       "run": {
         "cases": 10800,
-        "agree": 10615,
-        "outside": 185,
+        "agree": 10614,
+        "outside": 186,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -38352,9 +38510,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 245484,
-          "agree": 241582,
-          "outside": 3902,
+          "cases": 243270,
+          "agree": 239435,
+          "outside": 3835,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -38363,8 +38521,8 @@
       "equivalence": "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
       "key": {
         "mutation": "4679e793bea98b28",
-        "program": "68010132903adbfa",
-        "shared": "3b6910c718d4e54e"
+        "program": "e9110c9982b45534",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -38381,8 +38539,8 @@
       ],
       "run": {
         "cases": 10800,
-        "agree": 10615,
-        "outside": 185,
+        "agree": 10614,
+        "outside": 186,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -38390,9 +38548,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 245484,
-          "agree": 241582,
-          "outside": 3902,
+          "cases": 243270,
+          "agree": 239435,
+          "outside": 3835,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -38401,8 +38559,8 @@
       "equivalence": "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
       "key": {
         "mutation": "4679e793bea98b28",
-        "program": "68010132903adbfa",
-        "shared": "3b6910c718d4e54e"
+        "program": "e9110c9982b45534",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -38419,8 +38577,8 @@
       ],
       "run": {
         "cases": 10800,
-        "agree": 10615,
-        "outside": 185,
+        "agree": 10614,
+        "outside": 186,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -38428,9 +38586,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 245484,
-          "agree": 241582,
-          "outside": 3902,
+          "cases": 243270,
+          "agree": 239435,
+          "outside": 3835,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -38439,8 +38597,8 @@
       "equivalence": "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
       "key": {
         "mutation": "be5c8ed6bd23c280",
-        "program": "68010132903adbfa",
-        "shared": "3b6910c718d4e54e"
+        "program": "e9110c9982b45534",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -38457,8 +38615,8 @@
       ],
       "run": {
         "cases": 10800,
-        "agree": 10615,
-        "outside": 185,
+        "agree": 10614,
+        "outside": 186,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -38466,9 +38624,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 245484,
-          "agree": 241582,
-          "outside": 3902,
+          "cases": 243270,
+          "agree": 239435,
+          "outside": 3835,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -38477,8 +38635,8 @@
       "equivalence": "`plain` is not exported and has one call, in `stillPlain`, as `isPlainObject(v) && plain(v)`: each value it gets passes all three tests, so it answers true with any two of them as with three. It is there to ask the questions of the type a test gives to a value, not for its answer.",
       "key": {
         "mutation": "3465483c2f1d64f4",
-        "program": "68010132903adbfa",
-        "shared": "3b6910c718d4e54e"
+        "program": "e9110c9982b45534",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
@@ -41015,8 +41173,8 @@
       ],
       "run": {
         "cases": 2400,
-        "agree": 1858,
-        "outside": 542,
+        "agree": 1832,
+        "outside": 568,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -41024,9 +41182,9 @@
       "nightly": {
         "status": "survived",
         "run": {
-          "cases": 54552,
-          "agree": 41888,
-          "outside": 12664,
+          "cases": 54060,
+          "agree": 40979,
+          "outside": 13081,
           "divergences": 0,
           "flaky": 0,
           "harness": 0
@@ -41035,8 +41193,8 @@
       "equivalence": "`n > 100` becomes `n > 101`; they differ only for `n` in (100, 101]. `n` is `lookup(key)`'s success, `JsNum.mul key (int 10)` after `key <= 0` failed: an `int` key gives a multiple of 10 (never 101, and no `int` lies strictly between 100 and 101), NaN gives NaN (both false), an infinity gives the same infinity (both true or both false), a `frac` key fails `nonIntegral` at `key <= 0` (outside, before the guard), and an unsafe product fails `unsafeNumber` in both. JavaScript's `10.1 * 10 === 101` is such a key, but the model has no fraction that becomes an integer, so no compared input reaches the difference.",
       "key": {
         "mutation": "08732a2078d80c3e",
-        "program": "02e6b9316a361a4c",
-        "shared": "3b6910c718d4e54e"
+        "program": "b85c0980023cfe36",
+        "shared": "4628c0bbd80987ca"
       }
     },
     {
