@@ -62,3 +62,11 @@ Every row that expects the model to stop names the failure, and a new row that d
 - Checks: `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `check-plan --touches-diff` (7 paths) and `affected-tests` exit 0. In the last, the three cases of `evaluate-decision.differential.test.ts` fail as the listed known failures. No full check was run (§9.2).
 - Deviations: `support/union-answers.ts` was added to `touches`.
 - Next: review by a868d9042a7000864, then a7951d5ea849e3dc6 lands it.
+
+### 2026-12-29T15:00Z · obj-O9 · review → review
+- Head: ff61bda26 on `tsl/T-P6-528`, rebased onto 2420b3b61. The first commit is "=" to the reviewed 14632dd00; the second is new, after the review of a868d9042a7000864.
+- New: `support/throw-free.ts`, which came with T-P6-573, took any failure of the model. It counts any stop on purpose, so it names all four constructors of `ModelError` in patterns of their own, and `.thrown _` too. The match has no wildcard for a failure: with one name left out Lean says "Missing cases", so a fifth constructor turns it red.
+- The guard also sees more than one space and `.model m =>` without a bracket. Two more forms are planted. `modelFails(undefined!)` is not seen.
+- A first repair with the alternatives inside one bracket was wrong: this Lean does not read it, and 12 tests failed. It is not in the branch.
+- Checks at the head: `value-printer-guard`, `value-printer`, `throw-free-*` and `contradicting-constants` 99 of 99; `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `check-plan --touches-diff` (8 paths) and `affected-tests` exit 0, but for the three listed known failures in the last.
+- Next: a868d9042a7000864 looks at the new commit, then a7951d5ea849e3dc6 lands it.
