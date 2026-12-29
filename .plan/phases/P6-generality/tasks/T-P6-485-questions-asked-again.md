@@ -161,3 +161,12 @@ The three that were looked at differ in the id of the symbol or in its `checkFla
 - **Rows** (`trust-one-question.test.ts`): a nil pointer; the words of the empty tuple without a stack; the same panic from the checker itself; the empty tuple with its real caller; an infinite literal, whose node is no unknown because its type is a number; a node whose own request then panics in another way, which is the only unknown.
 - **Runs:** on the text of 55de89bdf, `trust-one-question` and `lower-panic` 157/157; `record-tsir.mjs --check --jobs 2` exit 0, 463 recordings equal.
 - **Not done:** the time before and after, in the quiet time; the rebase on main, the quick checks. The memory for repeated plain names is not begun: only if it brings 5 % or more.
+
+### 2026-12-29T02:50Z · obj-O3-rev-409 · measured in the first quiet window: not shown; the rule of the second
+- **First window:** `results-0328.tsv`, 8 pairs a program, processor time of one extraction, median: luxon 2.88 → 2.59 s (9.9 % less), tempo 2.95 → 2.78 s (5.6 %), zod 3.11 → 3.09 s (0.6 %). The spread of equal runs is 5 to 19 %. The rule asked for 2 % at the most, so the gain is not shown, and the branch `tsl/T-P6-485-on-main` (454f3ebd9) does not land.
+- **The rule of the second window, by the coordinator, written before its numbers exist:**
+  1. 30 pairs a program (luxon, tempo, zod), the order turned round in each second pair; the processor time of the whole process tree.
+  2. All runs count. No run is made again for `others`: for runs of 2 s this number is an error of counting (it jumps between about +3.5 and -1.5 processors). The 8 pairs of the first window do not count.
+  3. The branch lands if the lower end of the 95 % interval of the mean gain over the three programs is above 2 %, and the interval of no single program lies wholly below 0.
+  4. Otherwise T-P6-485 is taken back for good.
+- **How it is computed, fixed here too:** the gain of a pair is 1 - after / before. The interval of a program is the mean of its 30 gains ± 2.045 standard errors (t, 29 degrees of freedom). The mean over the three programs weighs them equally; its standard error is the root of the sum of the three squared standard errors, divided by 3, and its interval is ± 1.99 of it (t, 87 degrees of freedom).
