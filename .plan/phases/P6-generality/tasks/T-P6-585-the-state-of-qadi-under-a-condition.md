@@ -3,7 +3,7 @@ id: T-P6-585
 title: "qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T01:05Z
 size: M
@@ -97,3 +97,29 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 
 ## Handoff log
 (append-only)
+
+### 2026-12-29T02:19Z · obj-O6 · claimed → review
+- Did: head b0dde982f of `tsl/T-P6-585`, on cfe8b5d69. **The rule:** a read under a key gives Function only where the key is the text "constructor". So the reads and the calls in sight refuse the state only where some code of the project can make that text itself, or hands on the global object. Else the reads are the condition `a:keyed-reads.<name>.1`, which now names the calls too. New `packages/front/src/lower/text-makers.ts` asks this of all code of the project at once, by its texts, names and seams; it follows no value. It uses a type for one question only, whether a value turned into a text is a function. `module-init.ts` and `keyed-reads.ts` use it; `visible-calls.ts` gives all calls, not the first. EL-COMP-005 §2.1 "Who gives the key", CCR-EL-588.
+- Acceptance:
+  - The twelve of qadi, each extracted again under the entry, none refused: `ERROR_CODES`, `errorCode`, `ENFORCEMENT_ERROR_CLASSES`, `classifyEnforcementError`, `enforcementErrorTags`, `ENFORCEMENT_ERROR_TAGS`, `enforcementDenialTags`, `ENFORCEMENT_DENIAL_TAGS`, `MEANINGS`, `hydrationDropMeaning`, `sharedQuestionKeys`, `SIGNATURE_MEANINGS`.
+  - qadi (core, one program): 103 → 115 extracted, TSL-E244 20 → 11, reads that refuse 36 → 0 (at most 15 asked), places that make the name 0. A user gets the twelve back with no line changed. The entry lists the 32 places of the 36 reads.
+  - tempo 67, zod 18: extracted as before. `node scripts/compare-outputs.mjs --base cfe8b5d69` on fc00849b8, all 723 programs: 3 changed. Two in a message only (tempo with its whole tsconfig, `literal-at-a-record`); `panic-function-key` was accepted under the condition, since a caller gives its key, so the fixture now makes the name itself and is refused again. On b0dde982f the 11 programs of these three and `generality` were compared again: the same three.
+  - `text-makers.test.ts` and `keys-that-a-caller-decides.test.ts` with four others: 205 passed. `function-through-a-key`, `keyed-reads-of-the-project`, `values-of-a-package`, `lower-panic-fixtures` and the guards: 1153 passed, 5 failed on 12c8a5826; the 5 are repaired in b0dde982f, and the tests they belong to passed there. The other rows of those files were not run again on b0dde982f.
+  - `tsc -p packages/tsconfig.json` exit 0; spec registries, links, ccr and front hygiene ok.
+  - `node scripts/run-check.mjs --step 89-generality-proofs` on 12c8a5826: A 27 and B 82 theorems PROVEN (exit 3, a partial run).
+- Tree: 9043d257e5b72f96d00b441006a0c5d6a1c2f201; base cfe8b5d69
+- Baseline-only: no; no full `pnpm check`
+- Probes: by hand, three rounds over `text-makers.ts`, `module-init.ts` and `keyed-reads.ts`, on the two test files of this task. Each survivor got a row, or its code went out, but for these: the cache of states and the bound of the depth in `#repeated` (speed and safety only), the first name of a file left out (a bad mutant), a name without a symbol (counts as a global; no row reaches it), and the sort of the lines in the entry. The mutants of the first round were not run again on the last code. No Stryker.
+- Generated programs against Node: 400 in the test, 6000 each for seeds 1 and 2 (on f67a75a72; later changes to the finder: a bound taken out, fewer conditions for a name of a variable, a panic counts as a place). Every function of the ES library is called with parts of the word, and what was called is compared with what TypeScript declares: a new function fails the test. It does not refuse at run time.
+- Regenerated artifacts: one recording (`literal-at-a-record`, the message); `record-tsir --check` 496 as recorded on 12c8a5826 with it.
+- Flakes: none
+- Evidence: commits 851809a01..b0dde982f
+- Deviations:
+  1. Instruction 2: `shown-value.ts` is not used. Following keys would have needed the heap and callbacks (frames on a stack in qadi). The question to the whole program needs neither.
+  2. Instruction 3 is not done: a read out of a table in the source stays in the list. It refuses nothing any more; the list has the 32 places it had.
+  3. Rows of `STILL_REFUSED`: all stay refused as they stand, for their program makes the name (`c`). They stand a second time without `c`: "a text with a brand" is refused (it joins two texts with nothing between), the others are the condition, since nothing there makes the name. No row of `SEEN_CALLED` or `SEEN_STEPS` moved.
+- Open:
+  1. **Not seen, and in the entry:** a text of the engine that is cut in another place than it is made: the source of a function whose type does not show one (`const s = String(x)`, `x` unknown), the message of an error. Both ways to count them cost all twelve (a read of `message` 13 places, a conversion of a value that is not plainly a text 31 places: 115 → 103). Counted are a value whose type is a function, and an unknown value or a message that the same expression cuts. Two rows show what is let through.
+  2. For the reviewer: `Object.prototype.toString.call(x)` is known by its spelling, so a program that declares its own `Object` is not seen there.
+  3. Found on the way and closed, each with a row: `("uctor, con" + "str").repeat(2)`, `o.constructor = 1` with `Object.keys(o)`, a global such as `URLSearchParams`, `Intl.ListFormat`.
+- Next: a868d9042a7000864 reads `text-makers.ts` whole. The weakest places are the list `MAKERS`, `HARMLESS_OF_HOST`, `#isGiven` (a member whose name no code of the program can write) and `isOnlyRead`. The rebase follows that of T-P6-461/497/498.
