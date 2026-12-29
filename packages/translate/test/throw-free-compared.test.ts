@@ -74,6 +74,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       "BareToo.gap": "value",
       "BareToo.size": "value",
       "Merged.next": `not compared: ${UNREAD_CLASS}`,
+      "Called.kind": `not compared: ${REFUSED_MAKER}`,
       applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
     })
     // Its constructor throws at some calls, and Lean cannot be asked whether the model fails there first.

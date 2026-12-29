@@ -140,3 +140,5 @@ export class BareToo extends Bare {
 /** An interface merges with it, so its source alone does not say what its objects hold. */
 export class Merged { readonly n!: number; next(): number { return this.n + 1 } }
 export interface Merged { readonly n: number }
+/** The front end refuses the constructor, for the method that it calls. */
+export class Called { readonly n: number; constructor() { this.n = this.kind() } kind(): number { return 1 } }

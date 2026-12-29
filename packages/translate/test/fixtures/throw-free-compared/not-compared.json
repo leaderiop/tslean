@@ -66,6 +66,7 @@
  "v:packages/translate/test/fixtures/nonnull-in-chain/input.ts#bangPlain": "throws in Node, and Lean cannot be asked",
  "v:packages/translate/test/fixtures/oracle/input.ts#forever": "Node: does not end",
  "v:packages/translate/test/fixtures/oracle/input.ts#spin": "Node: does not end",
+ "v:packages/translate/test/fixtures/throw-free-compared/input.ts#Called.kind": "no object: the constructor of its class, or an initialiser, is refused",
  "v:packages/translate/test/fixtures/throw-free-compared/input.ts#LateOrdered.isAfter": "throws in Node, and Lean cannot be asked",
  "v:packages/translate/test/fixtures/throw-free-compared/input.ts#Merged.next": "no object: its class is not read from the source",
  "v:packages/translate/test/fixtures/throw-free-compared/input.ts#Tupled.hasIt": "no object: the constructor of its class, or an initialiser, is refused",
