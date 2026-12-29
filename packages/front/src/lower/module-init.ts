@@ -386,6 +386,10 @@ export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlyS
   return { ...judgement, refusals: [...judgement.refusals, ...never].sort((a, b) => a.decl.localeCompare(b.decl) || a.code.localeCompare(b.code)) }
 }
 
+/** What stands at module level, a statement or a variable of one, and can make code out of a text or hand out a module that is loaded: it can
+ * get at every function of a CommonJS file whose name it does not write (T-P6-640). */
+export const codeBuilders = (inputs: ModuleInitInputs): readonly Node[] => new ModuleInitAnalysis(inputs).codeBuilders()
+
 /** The declarations of the files whose loading surely throws (T-P6-640): none of them has a value in Node, or can be called when it is over. */
 function neverLoaded({ adapter, program, sourceFiles, repoRoot }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
@@ -3243,6 +3247,12 @@ class ModuleInitAnalysis {
     const anyway = new Set(refusals.map(({ decl }) => decl))
     const underReads = withReads.filter(({ decl }) => !anyway.has(decl))
     return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), keys: open.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(underReads.map(({ decl }) => decl)) }, underReads }
+  }
+
+  /** {@link codeBuilders}. The names in an import or an `export { … }` are no use of a value: `importsLoader` judges the statement. */
+  codeBuilders(): readonly Node[] {
+    const isImport = ({ statement }: Unit): boolean => statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration
+    return [...this.unitByKey.values()].filter((unit) => this.importsLoader(unit) || (!isImport(unit) && this.summary(unit).universal !== false)).map(({ node }) => node)
   }
 
   private placeOf(at: Node): SourceSpan {

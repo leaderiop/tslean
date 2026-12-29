@@ -115,6 +115,8 @@ interface Imports {
   readonly handed: ReadonlyMap<string, Handed>
   /** The files whose names it hands on with `export *`. */
   readonly stars: readonly Load[]
+  /** Where it hands on a name that no file of the program declares, one of a package or of Node; without a name `export *` from such code. */
+  readonly fromOutside: readonly { readonly name?: string; readonly at: number }[]
   /** `export = …`, or code that names `module` or `exports`: it can put any value in the place of a name, at any time. */
   readonly isReplaced: boolean
   /** It waits, or it loads code that nobody read and that may wait. A module that waits lets the modules beside it run. */
@@ -203,7 +205,7 @@ export function loadOrder<U extends LoadedUnit>(program: LoadedProgram<U>): Load
         lines.push({ path, at: way.at })
         if (imports.get(way.path)?.isReplaced === true) lines.push({ path: way.path })
         return false
-      })
+      }, (path, name) => pushAll(lines, imports.get(path)!.fromOutside.filter((line) => line.name === undefined || line.name === name).map(({ at }) => ({ path, at }))))
       return end === undefined ? lines : undefined
     },
   }
@@ -285,6 +287,9 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
   /** The statements that copy: `import x = A.x` gives the name to this file, `export default A.x` to the others. */
   const copies: { readonly by: Node; readonly from: readonly string[]; readonly alias?: string }[] = []
   const stars: Load[] = []
+  const fromOutside: { readonly name?: string; readonly at: number }[] = []
+  /** The names of this file that come from outside the program. */
+  const outside = new Map<string, number>()
   let isReplaced = false
   let isUnread = false
   let lastAt = -1
@@ -326,7 +331,8 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
       const taken = [...(clause?.name === undefined ? [] : [clause]), ...(bindings === undefined ? [] : (bindings.elements ?? [bindings]))].filter((node) => (node as unknown as ImportView).isTypeOnly !== true)
       if (clause !== undefined && !isKept && !isAnyUsed && !taken.some((node) => usesOf(node).length > 0)) continue
       const found = load(moduleSpecifier!, at, clause === undefined || isKept || taken.some((node) => usesOf(node).some((use) => isValueOf(adapter, node, use))))
-      if (found !== undefined) for (const node of taken) names.set(textOf(nameOf(node))!, { ...found, ...(node === bindings ? {} : { name: node === clause ? "default" : originalOf(node) }) })
+      if (found === undefined) for (const node of taken) outside.set(textOf(nameOf(node))!, at)
+      else for (const node of taken) names.set(textOf(nameOf(node))!, { ...found, ...(node === bindings ? {} : { name: node === clause ? "default" : originalOf(node) }) })
     } else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) {
       if (has(statement, SyntaxKind.ExportKeyword)) own.push({ name: textOf(nameOf(statement))!, local: textOf(nameOf(statement))! })
       if (moduleReference?.kind !== SyntaxKind.ExternalModuleReference) {
@@ -334,11 +340,13 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
         continue
       }
       const found = load(moduleReference.expression!, at, isKept || usesOf(statement).some((use) => isValueOf(adapter, statement, use)))
-      if (found !== undefined) names.set(textOf(nameOf(statement))!, found)
+      if (found === undefined) outside.set(textOf(nameOf(statement))!, at)
+      else names.set(textOf(nameOf(statement))!, found)
     } else if (statement.kind === SyntaxKind.ExportDeclaration && moduleSpecifier !== undefined) {
       const elements = exportClause?.elements
       if (!isKept && elements !== undefined && !elements.some((element) => (element as unknown as ImportView).isTypeOnly !== true && !namesOnlyType(adapter, element))) continue
       const found = load(moduleSpecifier, at, isKept || elements === undefined || elements.some((element) => (element as unknown as ImportView).isTypeOnly !== true && isValue(declarationsAt(adapter, nameOf(element)!))))
+      if (found === undefined) pushAll(fromOutside, exportClause === undefined ? [{ at }] : (elements ?? [exportClause]).map((node) => ({ name: textOf(nameOf(node))!, at })))
       if (found !== undefined && exportClause === undefined) stars.push(found)
       // `export * as inner from` has one name, for the whole module.
       if (found !== undefined && exportClause !== undefined) for (const node of elements ?? [exportClause]) handed.set(textOf(nameOf(node))!, { ...found, ...(elements === undefined ? {} : { name: originalOf(node) }) })
@@ -360,6 +368,8 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
   for (const { name, local } of own) {
     const from = names.get(local)
     if (from !== undefined) handed.set(name, from)
+    const at = outside.get(local)
+    if (at !== undefined) fromOutside.push({ name, at })
   }
   const { asked, waits } = requiresOf(file)
   for (const { argument, at } of asked) {
@@ -370,7 +380,7 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
   }
   if (writesExports(adapter, file)) isReplaced = true
   const copiesUntil = copies.reduce((last, { by, alias }) => (alias === undefined ? last : Math.max(last, by.pos)), -1)
-  return { loads, lastAt, copiesUntil, names, handed, stars, isReplaced, waits: waits || isUnread, isUnread }
+  return { loads, lastAt, copiesUntil, names, handed, stars, fromOutside, isReplaced, waits: waits || isUnread, isUnread }
 }
 
 /** `["A", "b", "c"]` of `A.b.c`, in an `import x = A.b.c` or an `export default A.b.c`; none of any other code. */
@@ -553,8 +563,9 @@ function keptReads<U extends LoadedUnit>(program: LoadedProgram<U>, imports: Rea
   return found
 }
 
-/** The first file between an imported name, or a member of the object of a module, and its declaration that hands it on in a way `isAsked`. */
-function onTheWay(adapter: CheckerAdapter, imports: ReadonlyMap<string, Imports>, reader: string, identifier: Node, object: Node | undefined, isAsked: (path: string, way: Handed) => boolean): string | undefined {
+/** The first file between an imported name, or a member of the object of a module, and its declaration that hands it on in a way `isAsked`.
+ * `isLost` gets each file on the way that neither declares the name nor has it from a file of the program by its name. */
+function onTheWay(adapter: CheckerAdapter, imports: ReadonlyMap<string, Imports>, reader: string, identifier: Node, object: Node | undefined, isAsked: (path: string, way: Handed) => boolean, isLost?: (path: string, name: string) => void): string | undefined {
   const sources = (node: Node): readonly string[] => {
     const symbol = certain(() => (node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(node.parent) : adapter.symbolAt(node)))
     return symbol === undefined ? [] : certain(() => adapter.declarationsOf(adapter.canonicalSymbol(symbol))).map((declaration) => keyOf(declaration.getSourceFile() as SourceFile))
@@ -575,6 +586,7 @@ function onTheWay(adapter: CheckerAdapter, imports: ReadonlyMap<string, Imports>
     const next = file.handed.get(wanted)
     // The name can come from any `export *` of a file that neither declares it nor names it.
     const ways = next !== undefined ? [next] : declared.has(path) ? [] : file.stars.map((star) => ({ ...star, name: wanted }))
+    if (next === undefined && !declared.has(path)) isLost?.(path, wanted)
     if (ways.some((way) => isAsked(path, way))) return path
     pushAll(open, ways)
   }

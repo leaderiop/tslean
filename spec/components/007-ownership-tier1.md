@@ -1164,6 +1164,9 @@ function, and somebody can have the function by then:
   a list of these without a spread, a key that is a literal, `===`, `!`, `&&`, `||`, `??`, `?:`, `typeof`, and a read of a member that the program
   declares and that no accessor of the program shares its name with, whatever its type says. So a pattern, a `using` and a key that is a value count, and a class with
   a decorator counts as a whole, for the decorator is handed all of it;
+- code that runs before that line asks the loader for a module, or makes code out of a text, in a way whose module the source does not show
+  (`createRequire`, `module.require`, `require.cache`, a `require` that is handed on, `eval`, `Function`; the list is that of the module state, EL-COMP-005 §2.1): a CommonJS file that has not ended is handed out as far as it is, so
+  such code counts as code that names every function of every file that is not surely an ES module (below). Node never hands out an ES module that has not ended;
 - or a file of the same import cycle keeps it after the loading has thrown. Here a line is harmless only when it cannot throw either: a name, a
   read of a member and an `extends` call nothing, but they throw when what they ask for is not there yet, so they count. Under CommonJS a file that has ended stays loaded when the one that
   asked for it fails. Of ES modules every file of the cycle fails with it, so this way counts unless every file of the cycle is surely an ES
@@ -1172,8 +1175,8 @@ function, and somebody can have the function by then:
   which TypeScript does not read it (`ESNext`, `Preserve`): there only the ending says it.
 
 A `function` declaration exists before the first line of its module, so a value above it can be missing as well. The entry names the first
-such value and the code that can have the function. A module that merely can throw while it loads gives no entry: without one of the two ways
-nobody gets the function.
+such value and the code that can have the function. A module that merely can throw while it loads gives no entry: without one of these ways
+nobody gets the function, for Node drops a module whose loading threw, and an `import()` or a `require` that asks again throws again.
 
 A `throw` that stands at module level, itself or in a bare block, always ends the loading. Every declaration of that module, and of each
 module that surely loads it, is refused `TSL-E242`: nobody ever has it.

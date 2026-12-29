@@ -187,8 +187,13 @@ class Holders {
   /** The names of the accessors of the program; `undefined`: one of them can have any name. */
   private readonly accessors: ReadonlySet<string> | undefined
 
-  constructor(adapter: CheckerAdapter, options: LoadedProgram<Unit>["options"], files: ReadonlyMap<string, SourceFile>, isEsModule: (file: string) => boolean) {
+  /** Where the program makes code out of a text, or can get at a module that is loaded. */
+  private readonly codeBuilders: () => readonly Node[]
+  private builders: ReadonlySet<Unit> | undefined
+
+  constructor(adapter: CheckerAdapter, options: LoadedProgram<Unit>["options"], files: ReadonlyMap<string, SourceFile>, isEsModule: (file: string) => boolean, codeBuilders: () => readonly Node[]) {
     this.adapter = adapter
+    this.codeBuilders = codeBuilders
     this.isEsModule = isEsModule
     this.files = files
     this.accessors = accessorNames(files.values())
@@ -214,18 +219,34 @@ class Holders {
     return this.units.get(path)?.find(({ node }) => within(declaration, node))
   }
 
+  /** Whether nobody can have a value of the file before its code has ended, but by the name: only an ES module is not handed out half loaded. */
+  private isWhole(path: string): boolean {
+    return this.order.areEs || this.isEsModule(path)
+  }
+
+  /** Whether `unit` can get at the functions of the program without their names (it asks the loader for a module, or makes code out of a text). */
+  private buildsCode(unit: Unit): boolean {
+    this.builders ??= new Set([...this.units.keys()].every((path) => this.isWhole(path)) ? [] : this.codeBuilders().flatMap((at) => this.unitAt((at.getSourceFile() as SourceFile).fileName.toLowerCase(), at) ?? []))
+    return this.builders.has(unit)
+  }
+
   /** The units that the code of `unit` names, its functions with it. */
   private names(unit: Unit): ReadonlySet<Unit> {
     const known = this.named.get(unit.key)
     if (known !== undefined) return known
     // Whoever uses one name of an import asks for no other of it.
-    const found = isLoading(unit.statement) ? new Set<Unit>() : this.namesIn(unit, [unit.node])
+    const found = isLoading(unit.statement) ? this.gotBy(unit) : this.namesIn(unit, [unit.node])
     this.named.set(unit.key, found)
     return found
   }
 
+  /** What `unit` gets at without a name: everything in the files that can be handed out half loaded. */
+  private gotBy(unit: Unit): Set<Unit> {
+    return new Set(this.buildsCode(unit) ? [...this.units].flatMap(([path, units]) => (this.isWhole(path) ? [] : units)) : [])
+  }
+
   private namesIn(unit: Unit, nodes: readonly Node[]): Set<Unit> {
-    const found = new Set<Unit>()
+    const found = this.gotBy(unit)
     const all = (path: string): void => this.units.get(path)?.forEach((other) => found.add(other))
     const everything = (): void => [...this.units.keys()].forEach(all)
     /** The lines that hand a name on: before they have run it is not there. */
@@ -304,7 +325,7 @@ class Holders {
   private isMissing(unit: Unit, value: Unit): boolean {
     if (!value.isValue || value === unit) return false
     // An ES module has what it imports before its first line runs.
-    if (isLoading(value.statement) && (this.order.areEs || this.isEsModule(value.path))) return false
+    if (isLoading(value.statement) && this.isWhole(value.path)) return false
     if (value.path === unit.path) return unit.isHoisted || startsAbove(unit.node, value.node)
     // On a cycle a `function` declaration can be called before the other imports of its file are loaded.
     if (this.order.cycleOf(unit.path).size > 0) return unit.isHoisted || this.order.isLate(unit.path, unit.node.pos, value.path)
@@ -350,7 +371,7 @@ class Holders {
 
 /** The functions, and the constants and classes with one, that can run before a value they read is there: one assumption for each, by the
  * path of its module. */
-export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly DeclarationOutcome[], { adapter, program: checked, sourceFiles }: LoadedProject, repoRoot: string): ReadonlyMap<string, readonly Assumption[]> {
+export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly DeclarationOutcome[], { adapter, program: checked, sourceFiles }: LoadedProject, repoRoot: string, codeBuilders: () => readonly Node[]): ReadonlyMap<string, readonly Assumption[]> {
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
   const options = checked.getCompilerOptions()
   // Node takes a file for an ES module by its ending or by the nearest package.json, unless TypeScript writes CommonJS. The checker says it only
@@ -358,7 +379,7 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
   const isEsModule = (path: string): boolean => options.module !== COMMON_JS && checked.getSourceFileMetadata(files.get(path)!.fileName)?.impliedNodeFormat === ES_FORMAT
   const out = new Map<string, Assumption[]>()
   const modules = new Map(program.modules.map((module) => [module.path as string, module]))
-  for (const { unit, value, holder } of new Holders(adapter, options, files, isEsModule).held()) {
+  for (const { unit, value, holder } of new Holders(adapter, options, files, isEsModule, codeBuilders).held()) {
     const span = spanOf(unit.statement, unit.file, repoRoot)
     const module = modules.get(span.file)
     if (module === undefined) continue
