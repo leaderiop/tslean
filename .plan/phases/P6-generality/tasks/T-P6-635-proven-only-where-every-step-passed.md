@@ -141,6 +141,7 @@ What can fail, each with a row:
 - **The coordinator's question, does a real map have every name:** no. A type predicate that claims a field makes the translator write a type of its own (`Sum_XHeld`), which no declaration has. In the fixture `container-of-a-claimed-record`, 1 right theorem of 180 lost PROVEN by it (`effectKinds`). The source map names these types now (`made`), and the rule knows them. No committed map changes. What Lean makes private to a module (`match_1.splitter`) counts to its declaration.
 - **Rows** (`every-name-has-an-owner.test.ts`): each name in the text of the 431 recorded programs (41,235 declarations); each constant that Lean has of the corpus (3,655) and of that fixture; a theorem about each function of the fixture is PROVEN.
 - **Known and left:** the `opaque` type that stands for a refused type is unknown: whatever uses it is refused too. The `Oracle` files are not in the library that a proof imports.
+- **Memory:** the suite of the gate ended at its limit of 16 GiB. `lean-compiled-files.test.ts` took 11.4 GiB of it in one Lean process: the row "the file of another module" (T-P6-615) put the file of a module in the place of one that it imports, so that module imported itself. It takes a module beside it now: 2.9 GiB, 14 of 14.
 - **Mistakes planted, 2:** the types of the translator not known, the private names not known. Both found.
 - **Not run yet:** the whole suites of cli, translate and drt on this head; once, after the yes to the content (§9.2).
 - **Next:** a868d9042a7000864.
