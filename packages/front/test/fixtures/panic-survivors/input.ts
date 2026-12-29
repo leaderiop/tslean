@@ -25,6 +25,9 @@ export type InterOpt = { readonly a?: number } & { readonly a: number }
 export const useInterOpt = (i: InterOpt): number => i.a
 export type InterNarrow = { readonly a: 1 | 2 } & { readonly a: 2 | 3 }
 export const useInterNarrow = (i: InterNarrow): number => i.a
+// The narrower type is that of the field that may be absent, so its parts are asked for (T-P6-492).
+export type InterThere = { readonly a?: 1 } & { readonly a: number }
+export const useInterThere = (i: InterThere): number => i.a
 export type InterSame = { readonly a: number } & { readonly a: number; readonly b: string }
 export const useInterSame = (i: InterSame): string => i.b
 export type InterConflict = { readonly a: number } & { readonly a: string }
