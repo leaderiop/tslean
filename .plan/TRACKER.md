@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 207 |
-| `claimed` | 23 |
+| `todo` | 206 |
+| `claimed` | 24 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1088,7 +1088,7 @@ Sizes: S = 531, M = 462, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-613](phases/P6-generality/tasks/T-P6-613-the-foreign-census-is-asked-for-by-the-code.md) | A change of the front end, the TSIR or the translator asks for the census of the foreign projects | process | S |  | — |  | `review` | obj-O7 |
 | [T-P6-614](phases/P6-generality/tasks/T-P6-614-the-longest-test-files-repeat-less.md) | The longest test files do no work twice: they set the length of every gate and of the check of main | process | M | ★ | — |  | `in-progress` | obj-O7 |
 | [T-P6-615](phases/P6-generality/tasks/T-P6-615-a-compiled-file-of-tslean-is-what-its-build-made.md) | verify compares each compiled file of TsLean that it loads with what the build of that file wrote down | evidence | S | ★ | T-P6-614 |  | `todo` | — |
-| [T-P6-616](phases/P6-generality/tasks/T-P6-616-work-that-node-does-not-list.md) | what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged | evidence | S |  | T-P6-604 |  | `todo` | — |
+| [T-P6-616](phases/P6-generality/tasks/T-P6-616-work-that-node-does-not-list.md) | what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged | evidence | S |  | T-P6-604 |  | `claimed` | obj-O2 |
 | [T-P6-617](phases/P6-generality/tasks/T-P6-617-the-canary-list-follows-the-imports.md) | The list of the TypeScript canary names each module that we import and the candidate does not have | process | S | ★ | T-P6-501 |  | `done` | obj-O3-rev-409 |
 | [T-P6-618](phases/P6-generality/tasks/T-P6-618-a-failed-answer-ends-no-judgement-of-module-state.md) | A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place | front | S |  | T-P6-608 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-619](phases/P6-generality/tasks/T-P6-619-the-order-of-a-unions-variants.md) | The order of a union's variants does not depend on the order in which the checker is asked | front | M |  | T-P6-605 |  | `todo` | — |

@@ -3,9 +3,9 @@ id: T-P6-616
 title: "what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-29T13:15Z
 size: S
 priority: normal
 depends_on: [T-P6-604]
